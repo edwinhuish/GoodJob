@@ -16,7 +16,7 @@ import { contentDisposition, FILE_CHUNK_BYTES, FILE_MAX_BYTES, getFileRepository
 import { deriveQueue, isHeicFile, isOfficeFile, previewCapabilityIssue, probeDeriveCapabilities, retryDerivation } from "../file-derive.js";
 import { buildWatermarkText, createShareToken, hashSharePassword, SHARE_BLOCK_TEXT, shareBlockReason, shareCookieMatches, shareCookieName, shareCookieValue, sharePageHtml, verifySharePassword, watermarkPdf } from "../file-share.js";
 import { buildZipStream, mergePdfs } from "../file-bundle.js";
-import { type SessionUser } from "../types.js";
+import { ORDER_FILE_KINDS, type SessionUser } from "../types.js";
 import { getStore } from "../store.js";
 import { asyncRoute, enforceIamTenantPermission, fileIsAdmin, loadAccessibleFile, orderVisible } from "../server-core.js";
 
@@ -155,6 +155,17 @@ async function resolveUploadContext(user: SessionUser, contextType: string, cont
   if (!order || !orderVisible(user, order)) return { ok: false, status: 404, message: "订单不存在或无权上传" };
   if (!hasIamPermission(user, "order.manage")) return { ok: false, status: 403, message: "没有维护该订单的权限" };
   return { ok: true, ownerId: order.ownerId, teamId: order.teamId, order, supplier: null };
+}
+
+/**
+ * 订单语境的 kind 只认 ORDER_FILE_KINDS；非法值收敛成 other 而不是 400，
+ * 避免旧客户端（或手写请求）因为枚举扩容/拼错就上传失败。
+ * 供应商等其他语境保持原来的宽松字符串。
+ */
+function normalizeUploadKind(raw: string, contextType: string): string {
+  const value = raw.trim().slice(0, 20) || "other";
+  if (contextType !== "order") return value;
+  return (ORDER_FILE_KINDS as readonly string[]).includes(value) ? value : "other";
 }
 
 /** 建文件行 + 建关联 + 写订单事件。字节已经落盘，这一步失败由调用方负责删字节。 */
@@ -450,7 +461,7 @@ export function registerFilesRoutes(app: Express) {
       res.status(context.status).json({ message: context.message });
       return;
     }
-    const kind = String(req.query.kind || "other").slice(0, 20);
+    const kind = normalizeUploadKind(String(req.query.kind || "other"), contextType);
 
     const sha256 = createHash("sha256").update(buffer).digest("hex");
     const duplicate = await repository.findBySha(sha256);
@@ -548,6 +559,7 @@ export function registerFilesRoutes(app: Express) {
       res.status(context.status).json({ message: context.message });
       return;
     }
+    const kind = normalizeUploadKind(parsed.data.kind, parsed.data.contextType);
     const session = await repository.createUploadSession({
       clientToken: parsed.data.clientToken,
       ownerId: req.user!.id,
@@ -557,7 +569,7 @@ export function registerFilesRoutes(app: Express) {
       chunkSize: FILE_CHUNK_BYTES,
       contextType: parsed.data.contextType,
       contextId: parsed.data.contextId,
-      kind: parsed.data.kind,
+      kind,
       sha256: parsed.data.sha256,
       expiresAt: new Date(Date.now() + UPLOAD_SESSION_TTL_MS)
     });
