@@ -947,6 +947,21 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
       </tr>`;
   };
 
+  // 图片墙只收「能直接当图片看」的真文件：有 fileId 且是图片 MIME（外链资料没有本地副本，裂图没意义）。
+  // HEIC 首次访问 /preview 可能返回 425（后台转换中），onerror 降级成占位块，不让整面墙出现裂图。
+  const galleryFiles = files.filter((file) => file.fileId && !file.assetMissing
+    && ((file.mime || "").startsWith("image/")
+      || ((file.kind === "product_photo" || file.kind === "inspection")
+        && /\.(jpe?g|png|webp|heic|gif)$/iu.test(file.assetName || ""))));
+  const filesGallery = galleryFiles.length
+    ? `<div class="od-gallery" data-od-gallery>
+        ${galleryFiles.map((file) => `<button type="button" class="od-gallery-item" data-ord-preview="${escapeHtml(file.fileId!)}" title="${escapeHtml(file.assetName)}">
+          <img class="od-gallery-thumb" src="/api/files/${encodeURIComponent(file.fileId!)}/preview" alt="${escapeHtml(file.assetName)}" loading="lazy" decoding="async" />
+          <span class="od-gallery-tag">${escapeHtml(ORD_FILE_KIND_LABEL[file.kind] || "其他")}</span>
+        </button>`).join("")}
+      </div>`
+    : "";
+
   const filesTable = files.length
     ? `<table class="od-table is-files">
         <thead><tr><th>类型</th><th>文件名</th><th class="od-num">大小</th><th class="od-num">关联时间</th><th></th></tr></thead>
@@ -1170,6 +1185,7 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
             </div>`
       : `<span class="od-note">${files.length} 份</span>`}
           </div>
+          ${filesGallery}
           ${filesTable}
         </div>
       </section>
@@ -1217,6 +1233,17 @@ function ordWireDetail(detail: OrdDetailResponse, host: HTMLElement) {
   );
   qsa<HTMLElement>("[data-ord-preview]", host).forEach((node) =>
     node.addEventListener("click", () => ordPreviewFile(node.dataset.ordPreview || "")));
+  // 图片墙缩略图加载失败（HEIC 转换中返回 425 / 已损坏 / 无权）时换成占位块，不留裂图
+  qsa<HTMLImageElement>(".od-gallery-thumb", host).forEach((img) => {
+    img.addEventListener("error", () => {
+      const item = img.closest(".od-gallery-item");
+      const tag = item?.querySelector(".od-gallery-tag")?.textContent || "";
+      img.replaceWith(Object.assign(document.createElement("span"), {
+        className: "od-gallery-thumb is-fallback",
+        textContent: tag || "图片"
+      }));
+    }, { once: true });
+  });
   qsa<HTMLElement>("[data-ord-download]", host).forEach((node) =>
     node.addEventListener("click", () => ordDownloadFile(node.dataset.ordDownload || "")));
   qsa<HTMLElement>("[data-ord-share]", host).forEach((node) =>
