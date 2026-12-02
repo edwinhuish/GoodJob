@@ -29,7 +29,8 @@ jobs:
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
-        # 版本从根 package.json 的 engines.pnpm 读取。
+        with:
+          version: 10
 
       - name: 安装 Node.js 22
         uses: actions/setup-node@v4
@@ -98,7 +99,8 @@ jobs:
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
-        # 版本从根 package.json 的 engines.pnpm 读取。
+        with:
+          version: 10
 
       - name: 安装 Node.js 22
         uses: actions/setup-node@v4
