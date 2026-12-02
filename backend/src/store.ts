@@ -34,9 +34,14 @@ import {
   memos,
   monthlySalesRecords,
   ocrJobs,
+  orderEvents,
+  orderFiles,
+  orderItems,
+  orders,
   planTemplates,
   planTasks,
   problems,
+  products,
   providerCatalog,
   providerConnections,
   providerRequestLogs,
@@ -107,6 +112,7 @@ import {
   marketOpportunityCalculationEvents,
   reminders,
   salesRecordAudits,
+  shipments,
   todos,
   tradeDocuments,
   users,
@@ -203,7 +209,7 @@ export interface PersistedStoreMutation<T> {
 }
 
 export interface CrmStore {
-  mode: "memory" | "mysql";
+  mode: "memory" | "mysql" | "sqlite";
   users: User[];
   companyProfiles: CompanyProfile[];
   documentLetterheads: DocumentLetterhead[];
@@ -497,12 +503,12 @@ export const memoryStore: CrmStore = {
   agentJobs,
   agentJobIdempotencyAliases,
   agentRuns: [],
-  products: [],
-  shipments: [],
-  orders: [],
-  orderItems: [],
-  orderEvents: [],
-  orderFiles: [],
+  products,
+  shipments,
+  orders,
+  orderItems,
+  orderEvents,
+  orderFiles,
   logs: [],
   agentRunSteps: [],
   agentRunEvents: [],

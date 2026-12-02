@@ -16,8 +16,6 @@ permissions:
 env:
   NPM_CONFIG_FUND: "false"
   NPM_CONFIG_AUDIT: "false"
-  # whatsapp-web.js 会连带安装 puppeteer；构建与测试都不需要 Chrome，跳过下载（与 Dockerfile.backend 一致）。
-  PUPPETEER_SKIP_DOWNLOAD: "true"
 
 jobs:
   # 基础校验：安装依赖 → 全量构建 → 各 workspace 单元测试（内存 store，不需要数据库）。
@@ -29,23 +27,22 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
       - name: 安装 Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            whatsapp-plugin/package-lock.json
+          cache: pnpm
 
-      - name: 安装根 workspaces 依赖
-        run: npm ci
-
-      - name: 安装 whatsapp-plugin 依赖
-        run: npm --prefix whatsapp-plugin ci
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
 
       - name: 全量构建
-        run: npm run build
+        run: pnpm run build
 
       - name: 路由产物守卫
         run: |
@@ -69,7 +66,7 @@ jobs:
           exit $missing
 
       - name: 单元测试
-        run: npm test
+        run: pnpm test
 
   # MySQL 集成测试：测试脚本自行建临时库，因此 app 账号必须能 CREATE DATABASE 并 GRANT。
   # 这里直接用 root 作为 admin 与 app 连接账号，绕开 scripts/provision-local-databases.mjs。
@@ -100,21 +97,20 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
       - name: 安装 Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            whatsapp-plugin/package-lock.json
+          cache: pnpm
 
-      - name: 安装根 workspaces 依赖
-        run: npm ci
-
-      - name: 安装 whatsapp-plugin 依赖
-        run: npm --prefix whatsapp-plugin ci
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
 
       # 直接调用 backend 的 suite 脚本：根级 test:mysql 会经 run-with-profile.mjs 强制读 .env.test.local。
       - name: 运行 MySQL 集成测试
-        run: npm run test:mysql:suite --workspace backend
+        run: pnpm --filter goodjob-crm-backend run test:mysql:suite

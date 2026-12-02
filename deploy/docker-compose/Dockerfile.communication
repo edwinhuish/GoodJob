@@ -7,9 +7,11 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app/whatsapp-plugin
-COPY whatsapp-plugin/package.json whatsapp-plugin/package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund \
-    && npm cache clean --force
+COPY whatsapp-plugin/package.json ../pnpm-workspace.yaml ../pnpm-lock.yaml ../package.json ../
+COPY whatsapp-plugin/package.json ./
+RUN corepack enable \
+    && pnpm --filter whatsapp-crm-plugin... --dir /app install --frozen-lockfile --prod --ignore-scripts --no-fund \
+    && pnpm store prune
 
 COPY whatsapp-plugin/dist-server dist-server
 COPY deploy/docker-compose/communication-entrypoint.sh /usr/local/bin/goodjob-communication-entrypoint

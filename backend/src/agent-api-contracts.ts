@@ -962,6 +962,7 @@ define("POST /api/tools/products/{id}/certificates", objectSchema(["name"], prod
 define("PATCH /api/tools/products/{id}/certificates/{certId}", objectSchema([], productCertificateFields), "更新指定产品的某张证书，只需提交用户确认变更的字段；产品与证书 ID 均来自路径并由服务端校验归属。");
 define("DELETE /api/tools/products/{id}/certificates/{certId}", emptySchema, "删除指定产品的某张证书；必须明确确认目标证书 ID，删除后不可恢复。");
 define("DELETE /api/tools/products/{id}/photos/{fileId}", emptySchema, "移除产品图片墙上的一张图片（解引用并回收文件）；文件 ID 来自路径，必须明确确认目标图片。");
+define("POST /api/tools/products/certificate-alerts/notify", emptySchema, "把当前账号可见的到期/临期产品证书汇总成一条站内通知发给自己；无入参，范围由登录身份与团队设置 certificateAlertDays 决定，同批证书重复发送会被去重。");
 define("POST /api/tools/product-categories", objectSchema(["name"], { name: string({ minLength: 1, maxLength: 80 }) }), "创建当前团队的产品分类。");
 define("PATCH /api/tools/product-categories", objectSchema(["currentName", "name"], { currentName: string({ minLength: 1, maxLength: 80 }), name: string({ minLength: 1, maxLength: 80 }) }), "重命名当前团队的产品分类，并同步更新相关产品。");
 define("DELETE /api/tools/product-categories/{name}", emptySchema, "删除当前团队的产品分类并清空相关产品分类字段，需要明确确认。");
@@ -1320,7 +1321,8 @@ function completionFor(method: string, path: string): AgentCompletionEvidence {
     "/api/agent/memories": ["memory.id"], "/api/agent/knowledge/documents": ["document.id"], "/api/agent/triggers": ["rule.id"],
     "/api/lead-finder/launch": ["run.id"],
     "/api/prospect-strategies/{id}/schedules": ["schedule.id"],
-    "/api/tools/products": ["product.id"], "/api/tools/shipments": ["shipment.id"], "/api/orders": ["order.id"]
+    "/api/tools/products": ["product.id"], "/api/tools/shipments": ["shipment.id"], "/api/orders": ["order.id"],
+    "/api/tools/products/certificate-alerts/notify": ["message.id"]
   };
   const responsePaths = createPaths[path];
   return responsePaths

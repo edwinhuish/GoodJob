@@ -43,14 +43,14 @@ copy_tree() {
 
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || die "版本号格式无效：$VERSION"
 command -v node >/dev/null || die "构建机缺少 Node.js"
-command -v npm >/dev/null || die "构建机缺少 npm"
+command -v pnpm >/dev/null || die "构建机缺少 pnpm"
 command -v bsdtar >/dev/null || die "构建机缺少 bsdtar"
 command -v zip >/dev/null || die "构建机缺少 zip"
 command -v rsync >/dev/null || die "构建机缺少 rsync"
 
 log "1/9 构建 CRM 与 Communication"
 cd "$PROJECT_ROOT"
-npm run build
+pnpm run build
 
 log "2/9 创建最小生产依赖树"
 rm -rf "$BUILD_ROOT"
@@ -76,6 +76,7 @@ NODE
 (
   cd "$STAGING_DEPS"
   PUPPETEER_SKIP_DOWNLOAD=true npm install --omit=dev --ignore-scripts --no-audit --no-fund --os=win32 --cpu=x64 --registry="${NPM_CONFIG_REGISTRY:-https://registry.npmmirror.com}"
+  # pnpm 无法直接按 --os/--cpu 安装跨平台依赖树，这里保留独立的 npm install（仅用于组装便携包的扁平 node_modules）。
 )
 
 log "3/9 组装仅运行所需应用文件"

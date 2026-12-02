@@ -1168,8 +1168,14 @@ export function registerToolsRoutes(app: Express) {
 
   app.get("/api/tools/shipments", requireAuth, (req, res) => {
     const store = getStore();
+    // 管理/经理看本团队全部发货单；销售只看到自己名下的，和订单的数据范围保持一致
+    const canSeeTeamShipments = isPlatformIdentity(req.user!)
+      ? false
+      : ["super_admin", "admin", "manager"].includes(req.user!.role);
     const shipments = store.shipments
-      .filter((item) => item.ownerId === req.user!.id)
+      .filter((item) => (canSeeTeamShipments
+        ? item.teamId === req.user!.teamId
+        : item.ownerId === req.user!.id))
       .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
     res.json({ shipments });
   });

@@ -59,7 +59,7 @@ import { ensureExchangeSchema, MysqlExchangeRepository, setExchangeRepository } 
 import { ensureKbTrainingSchema, MysqlKbTrainingRepository, setKbTrainingRepository } from "./kb-training/kb-training-repository.js";
 import { ensureOutreachJourneySchema, MysqlBackgroundResearchRepository, setBackgroundResearchRepository } from "./outreach-journey.js";
 import { ensureAppSettingsSchema, setAppSettingsPool } from "./app-settings.js";
-import { ensureProductCertificateSchema, setProductCertificatePool } from "./product-certificates.js";
+import { ensureProductCertificateSchema, createProductCertificate, listProductCertificates, setProductCertificatePool } from "./product-certificates.js";
 import { ensureFinanceSchema, setFinancePool } from "./finance-repository.js";
 import { ensureAiEngineSchema, MysqlAiEngineJobRepository, setAiEngineJobRepository } from "./ai-engine-jobs.js";
 import { createMysqlSenderMailboxRepository, ensureSenderMailboxSchema, setSenderMailboxRepository } from "./sender-mailbox.js";
@@ -73,7 +73,7 @@ import {
   ensureKnowledgeGovernanceSchema,
   setKnowledgeGovernanceRepository
 } from "./knowledge-governance.js";
-import { ensureIamFoundationSchema } from "./iam/iam-foundation.js";
+import { ensureIamFoundationSchema, seedLegacyCompatibility } from "./iam/iam-foundation.js";
 import { loadIamCapabilitySnapshot } from "./iam/iam-capabilities.js";
 import { createIamManagementService } from "./iam/iam-management-service.js";
 import { createMysqlApprovalService, ensureApprovalIndexes, ensureApprovalSchema } from "./iam/approval-service.js";
@@ -133,7 +133,7 @@ import {
   isEncryptedAiModelApiKey,
   validateProviderCredentialSecurity
 } from "./credential-security.js";
-import { agentJobIdempotencyAliases, agentJobs, aiModelConfigs, caseStudies, commissionCalculations, commissionExports, commissionItems, commissionProducts, commissionRules, competitors, customerActivities, customerIntelligenceSuggestions, customers, dailyReportComments, dailyReports, dealEvents, deals, documentLetterheads, documentStamps, examAssignments, examAttempts, examQuestionLinks, examQuestions, examSnapshots, exams, importExportJobs, internalMessages, knowledgeAssets, leadActivities, leadSourceConfigs, leadSourceEvents, leads, marketOpportunityBatches, marketOpportunityCalculationEvents, marketOpportunitySnapshots, marketTradeObservations, memos, monthlySalesRecords, ocrJobs, planTasks, planTemplates, problems, prospectCampaignEvents, prospectCampaigns, prospectCampaignVersions, prospectRunQueueChildBindings, prospectRunQueueParentBindings, prospectTouchpoints, providerCatalog as defaultProviderCatalog, providerConnections, providerRequestLogs, providerResponseCache, reminders, salesRecordAudits, skillResources, todos, tradeDocuments, users, wecomCommandEndpoints, wecomCommandReceipts, wecomMemberBindings, wecomMessages, websiteOpportunities, whatsappBindings, whatsappMessages } from "./data.js";
+import { agentJobIdempotencyAliases, agentJobs, aiModelConfigs, caseStudies, commissionCalculations, commissionExports, commissionItems, commissionProducts, commissionRules, competitors, customerActivities, customerIntelligenceSuggestions, customers, dailyReportComments, dailyReports, dealEvents, deals, documentLetterheads, documentStamps, examAssignments, examAttempts, examQuestionLinks, examQuestions, examSnapshots, exams, importExportJobs, internalMessages, knowledgeAssets, leadActivities, leadSourceConfigs, leadSourceEvents, leads, marketOpportunityBatches, marketOpportunityCalculationEvents, marketOpportunitySnapshots, marketTradeObservations, memos, monthlySalesRecords, ocrJobs, orderEvents, orderFiles, orderItems, orders, planTasks, planTemplates, problems, productCertificates, products, prospectCampaignEvents, prospectCampaigns, prospectCampaignVersions, prospectRunQueueChildBindings, prospectRunQueueParentBindings, prospectTouchpoints, providerCatalog as defaultProviderCatalog, providerConnections, providerRequestLogs, providerResponseCache, reminders, salesRecordAudits, shipments, skillResources, todos, tradeDocuments, users, wecomCommandEndpoints, wecomCommandReceipts, wecomMemberBindings, wecomMessages, websiteOpportunities, whatsappBindings, whatsappMessages } from "./data.js";
 import { companyProfiles } from "./data.js";
 import type { CrmStore, PersistedStoreMutation } from "./store.js";
 import type { LogEntry, OutboundEmailLog, WhatsAppBinding, WhatsAppMessage } from "./types.js";
@@ -2109,6 +2109,12 @@ export async function createMysqlStore(
       store.commissionExports.push(...commissionExports);
       store.whatsappBindings.push(...whatsappBindings);
       store.whatsappMessages.push(...whatsappMessages);
+      store.products.push(...products);
+      store.orders.push(...orders);
+      store.orderItems.push(...orderItems);
+      store.orderEvents.push(...orderEvents);
+      store.orderFiles.push(...orderFiles);
+      store.shipments.push(...shipments);
     }
     await store.persist();
   }
@@ -2165,12 +2171,37 @@ export async function createMysqlStore(
     store.examSnapshots.push(...examSnapshots);
     await store.persist();
   }
+  if (seedDevelopmentData && !store.products.length) {
+    store.products.push(...products);
+    await store.persist();
+  }
+  if (seedDevelopmentData && !store.orders.length) {
+    store.orders.push(...orders);
+    store.orderItems.push(...orderItems);
+    store.orderEvents.push(...orderEvents);
+    store.orderFiles.push(...orderFiles);
+    await store.persist();
+  }
+  if (seedDevelopmentData && !store.shipments.length) {
+    store.shipments.push(...shipments);
+    await store.persist();
+  }
+  if (seedDevelopmentData && productCertificates.length) {
+    const existingCertificateIds = new Set((await listProductCertificates({})).map((item) => item.id));
+    for (const certificate of productCertificates) {
+      if (existingCertificateIds.has(certificate.id)) continue;
+      await createProductCertificate(certificate, certificate.id);
+    }
+  }
   const missingSeedUsers = seedDevelopmentData
     ? users.filter((seedUser) => !store.users.some((user) => user.id === seedUser.id || user.email === seedUser.email))
     : [];
   if (missingSeedUsers.length) {
     store.users.push(...missingSeedUsers);
     await store.persist();
+    // 种子用户晚于 IAM 兼容播种（启动时 users 表还是空的），这里补跑一次幂等播种，
+    // 否则种子用户没有 tenant_memberships/角色授权，登录后会被 IAM 闸拦成 403。
+    await seedLegacyCompatibility(pool);
   }
   if (missingDefaultProviders.length && store.users.length) {
     await store.persist();

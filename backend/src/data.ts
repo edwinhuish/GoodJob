@@ -13,7 +13,7 @@ import type {
   ProspectIcpPolicySnapshot,
   ProspectSuppressionEvent
 } from "./types.js";
-import type { CompanyProfile, DocumentLetterhead, DocumentStamp } from "./types.js";
+import type { CompanyProfile, DocumentLetterhead, DocumentStamp, Order, OrderEvent, OrderFile, OrderItem, Product, Shipment } from "./types.js";
 
 export const providerCatalog: ProviderCatalogItem[] = createDefaultProviderCatalog();
 export const providerConnections: ProviderConnection[] = [];
@@ -351,6 +351,270 @@ export const commissionRules: CommissionRule[] = [
   { id: "cr_temp", productId: "cpd_temp", ruleType: "rate", rate: 0.025, fixedAmount: 0, tierJson: "", grossProfitRate: 0, effectiveFrom: "2026-01", effectiveTo: "", enabled: true, remark: "销售额 2.5%", createdBy: "u_admin", createdAt: "2026-07-01T09:10:00.000Z" },
   { id: "cr_flow", productId: "cpd_flow", ruleType: "tier", rate: 0, fixedAmount: 0, tierJson: "[{\"from\":0,\"to\":30000,\"rate\":0.02},{\"from\":30000,\"to\":999999999,\"rate\":0.035}]", grossProfitRate: 0, effectiveFrom: "2026-01", effectiveTo: "", enabled: true, remark: "阶梯提成", createdBy: "u_admin", createdAt: "2026-07-01T09:20:00.000Z" },
   { id: "cr_gauge", productId: "cpd_gauge", ruleType: "gross_profit", rate: 0, fixedAmount: 0, tierJson: "", grossProfitRate: 0.12, effectiveFrom: "2026-01", effectiveTo: "", enabled: true, remark: "毛利 12%", createdBy: "u_admin", createdAt: "2026-07-01T09:30:00.000Z" }
+];
+
+export const products: Product[] = [
+  { id: "p_led_gl200", nameZh: "LED 工程灯", nameEn: "LED Project Light", model: "GJ-GL200", category: "照明产品", unit: "PCS", price: 185, currency: "USD", hsCode: "9405410000", descriptionZh: "200W 高流明工程投光灯，适用于仓储、港口与工业照明场景。", descriptionEn: "200W high-lumen industrial floodlight for warehouse and port lighting.", tags: ["工程照明", "LED", "主推"], sku: "GJ-GL200-200W", material: "压铸铝 + 钢化玻璃", color: "深灰", sizeSpec: "400 × 320 × 120 mm", netWeight: 6.8, packWeight: 7.6, packLength: 45, packWidth: 36, packHeight: 18, unitsPerCarton: 1, hasBattery: false, imageUrl: "", ownerId: "u_sales_shirley", teamId: "europe", updatedAt: "2026-07-01T08:00:00.000Z" },
+  { id: "p_led_sl100", nameZh: "LED 样品灯", nameEn: "LED Sample Light", model: "GJ-SL100", category: "照明产品", unit: "PCS", price: 46, currency: "USD", hsCode: "9405410000", descriptionZh: "客户样品与展会用小型 LED 灯具，出货快、单价低。", descriptionEn: "Compact LED sample light for client demonstrations.", tags: ["样品", "LED"], sku: "GJ-SL100-50W", material: "铝合金", color: "银色", sizeSpec: "220 × 180 × 90 mm", netWeight: 1.2, packWeight: 1.5, packLength: 26, packWidth: 22, packHeight: 12, unitsPerCarton: 4, hasBattery: false, imageUrl: "", ownerId: "u_sales_shirley", teamId: "europe", updatedAt: "2026-07-01T08:10:00.000Z" },
+  { id: "p_smart_sh100", nameZh: "智能家居套装", nameEn: "Smart Home Kit", model: "SH-100", category: "家居产品", unit: "SET", price: 550, currency: "USD", hsCode: "8531100000", descriptionZh: "含智能网关、人体传感器与智能开关的家居套装，支持 App 联动。", descriptionEn: "Smart home starter kit with gateway, motion sensor and smart switch.", tags: ["智能家居", "套装"], sku: "SH-100-EU", material: "ABS + 电子元件", color: "白色", sizeSpec: "网关 90 × 90 × 30 mm", netWeight: 1.9, packWeight: 2.4, packLength: 32, packWidth: 26, packHeight: 14, unitsPerCarton: 6, hasBattery: true, imageUrl: "", ownerId: "u_sales_shirley", teamId: "europe", updatedAt: "2026-07-02T09:00:00.000Z" },
+  { id: "p_industrial_ic300", nameZh: "工业组件", nameEn: "Industrial Component", model: "IC-300", category: "工业组件", unit: "SET", price: 600, currency: "USD", hsCode: "8537109090", descriptionZh: "标准工业控制组件，适配产线控制柜，支持定制接线。", descriptionEn: "Standard industrial control component for production cabinets.", tags: ["工业", "控制组件"], sku: "IC-300-STD", material: "钣金 + PCB", color: "工业灰", sizeSpec: "300 × 220 × 150 mm", netWeight: 8.4, packWeight: 9.6, packLength: 38, packWidth: 30, packHeight: 24, unitsPerCarton: 1, hasBattery: false, imageUrl: "", ownerId: "u_sales_mia", teamId: "europe", updatedAt: "2026-07-02T09:30:00.000Z" },
+  { id: "p_temp_tc90", nameZh: "温度控制器", nameEn: "Temperature Controller", model: "TC-90", category: "温控产品", unit: "PCS", price: 600, currency: "USD", hsCode: "9032100000", descriptionZh: "工业级数字温度控制器，支持 -40~120℃ 宽温测量。", descriptionEn: "Industrial digital temperature controller with wide range.", tags: ["温控", "仪表"], sku: "TC-90-DIN", material: "阻燃工程塑料", color: "黑色", sizeSpec: "96 × 96 × 80 mm", netWeight: 0.45, packWeight: 0.6, packLength: 14, packWidth: 14, packHeight: 11, unitsPerCarton: 10, hasBattery: false, imageUrl: "", ownerId: "u_sales_mia", teamId: "europe", updatedAt: "2026-07-03T02:00:00.000Z" },
+  { id: "p_pack_pe100", nameZh: "包装设备", nameEn: "Packaging Machine", model: "PE-100", category: "包装设备", unit: "SET", price: 600, currency: "USD", hsCode: "8422309090", descriptionZh: "半自动缠绕包装设备，适合出口装箱与托盘打包。", descriptionEn: "Semi-automatic wrapping machine for export pallet packing.", tags: ["包装设备", "复购"], sku: "PE-100-220V", material: "碳钢喷涂机架", color: "蓝色", sizeSpec: "1250 × 900 × 1500 mm", netWeight: 210, packWeight: 240, packLength: 135, packWidth: 100, packHeight: 160, unitsPerCarton: 1, hasBattery: false, imageUrl: "", ownerId: "u_sales_shirley", teamId: "europe", updatedAt: "2026-07-03T06:00:00.000Z" }
+];
+
+export const orders: Order[] = [
+  {
+    id: "o_2607_0001",
+    orderNo: "GJ-SO-2607-0001",
+    companyOrderNo: "EG-2026-PO-0117",
+    dealId: "d5",
+    splitSeq: 1,
+    customerId: "c5",
+    customerName: "Evergreen GmbH",
+    status: "in_production",
+    currency: "USD",
+    amount: 57000,
+    incoterm: "FOB",
+    paymentTerm: "30% T/T deposit, 70% before shipment",
+    portLoading: "Shanghai, China",
+    portDischarge: "Hamburg, Germany",
+    buyerPoNo: "EG-2026-PO-0117",
+    productionRequired: true,
+    expectedShipAt: "2026-08-05",
+    confirmedAt: "2026-07-11T02:00:00.000Z",
+    shippedAt: "",
+    deliveredAt: "",
+    completedAt: "",
+    cancelledAt: "",
+    cancelReason: "",
+    erpOrderNo: "",
+    erpSyncStatus: "none",
+    source: "deal_auto",
+    ownerId: "u_sales_shirley",
+    teamId: "europe",
+    remark: "复购订单，客户要求 8 月上旬发运。",
+    createdBy: "u_sales_shirley",
+    createdAt: "2026-07-10T06:00:00.000Z",
+    updatedAt: "2026-07-18T03:20:00.000Z"
+  },
+  {
+    id: "o_2606_0007",
+    orderNo: "GJ-SO-2606-0007",
+    companyOrderNo: "",
+    dealId: "d1",
+    splitSeq: 1,
+    customerId: "c1",
+    customerName: "Nordic Tools AB",
+    status: "shipped",
+    currency: "USD",
+    amount: 3700,
+    incoterm: "FOB",
+    paymentTerm: "T/T in advance",
+    portLoading: "Shanghai, China",
+    portDischarge: "Stockholm, Sweden",
+    buyerPoNo: "NT-PO-77120",
+    productionRequired: true,
+    expectedShipAt: "2026-07-05",
+    confirmedAt: "2026-06-24T08:00:00.000Z",
+    shippedAt: "2026-07-06T02:30:00.000Z",
+    deliveredAt: "",
+    completedAt: "",
+    cancelledAt: "",
+    cancelReason: "",
+    erpOrderNo: "ERP-2026-06-0007",
+    erpSyncStatus: "synced",
+    source: "manual",
+    ownerId: "u_sales_shirley",
+    teamId: "europe",
+    remark: "首单样品试单，客户已收到提单。",
+    createdBy: "u_sales_shirley",
+    createdAt: "2026-06-23T07:10:00.000Z",
+    updatedAt: "2026-07-06T02:30:00.000Z"
+  },
+  {
+    id: "o_2605_0012",
+    orderNo: "GJ-SO-2605-0012",
+    companyOrderNo: "KR-2405-88",
+    dealId: "d3",
+    splitSeq: 1,
+    customerId: "c3",
+    customerName: "Kanto Retail",
+    status: "completed",
+    currency: "USD",
+    amount: 9600,
+    incoterm: "CIF",
+    paymentTerm: "T/T before shipment",
+    portLoading: "Shanghai, China",
+    portDischarge: "Yokohama, Japan",
+    buyerPoNo: "KR-2405-88",
+    productionRequired: true,
+    expectedShipAt: "2026-05-28",
+    confirmedAt: "2026-05-12T01:00:00.000Z",
+    shippedAt: "2026-05-29T04:00:00.000Z",
+    deliveredAt: "2026-06-18T05:00:00.000Z",
+    completedAt: "2026-06-20T09:00:00.000Z",
+    cancelledAt: "",
+    cancelReason: "",
+    erpOrderNo: "ERP-2026-05-0012",
+    erpSyncStatus: "synced",
+    source: "manual",
+    ownerId: "u_sales_mia",
+    teamId: "europe",
+    remark: "已完成回款，客户反馈良好。",
+    createdBy: "u_sales_mia",
+    createdAt: "2026-05-11T03:00:00.000Z",
+    updatedAt: "2026-06-20T09:00:00.000Z"
+  },
+  {
+    id: "o_2607_0003",
+    orderNo: "GJ-SO-2607-0003",
+    companyOrderNo: "",
+    dealId: "d2",
+    splitSeq: 1,
+    customerId: "c2",
+    customerName: "Atlas Home Inc",
+    status: "pending",
+    currency: "USD",
+    amount: 2750,
+    incoterm: "EXW",
+    paymentTerm: "T/T 30% deposit, 70% before shipment",
+    portLoading: "Shanghai, China",
+    portDischarge: "Los Angeles, USA",
+    buyerPoNo: "",
+    productionRequired: true,
+    expectedShipAt: "2026-08-20",
+    confirmedAt: "",
+    shippedAt: "",
+    deliveredAt: "",
+    completedAt: "",
+    cancelledAt: "",
+    cancelReason: "",
+    erpOrderNo: "",
+    erpSyncStatus: "none",
+    source: "manual",
+    ownerId: "u_sales_shirley",
+    teamId: "europe",
+    remark: "样品单待客户确认付款。",
+    createdBy: "u_sales_shirley",
+    createdAt: "2026-07-19T08:15:00.000Z",
+    updatedAt: "2026-07-19T08:15:00.000Z"
+  }
+];
+
+export const orderItems: OrderItem[] = [
+  { id: "oi_1", orderId: "o_2607_0001", lineNo: 1, product: "包装设备 PE-100", spec: "PE-100 / 220V 半自动", qty: 95, unit: "SET", unitPrice: 600, amount: 57000, shippedQty: 0, remark: "分批生产，首批 40 台。" },
+  { id: "oi_2", orderId: "o_2606_0007", lineNo: 1, product: "LED 工程灯 GL-200", spec: "GJ-GL200 / 200W 深灰", qty: 20, unit: "PCS", unitPrice: 185, amount: 3700, shippedQty: 20, remark: "" },
+  { id: "oi_3", orderId: "o_2605_0012", lineNo: 1, product: "工业组件 IC-300", spec: "IC-300 / 标准接线", qty: 16, unit: "SET", unitPrice: 600, amount: 9600, shippedQty: 16, remark: "" },
+  { id: "oi_4", orderId: "o_2607_0003", lineNo: 1, product: "智能家居套装 SH-100", spec: "SH-100 / EU 标准套装", qty: 5, unit: "SET", unitPrice: 550, amount: 2750, shippedQty: 0, remark: "样品测试单。" }
+];
+
+export const orderEvents: OrderEvent[] = [
+  { id: "oe_1", orderId: "o_2607_0001", type: "created", content: "由商机「Evergreen GmbH 复购订单」自动生成订单。", operatorId: "u_sales_shirley", refType: "deal", refId: "d5", createdAt: "2026-07-10T06:00:00.000Z" },
+  { id: "oe_2", orderId: "o_2607_0001", type: "status", fromStatus: "pending", toStatus: "confirmed", content: "收到客户 30% 定金，订单转已确认。", operatorId: "u_sales_shirley", createdAt: "2026-07-11T02:00:00.000Z" },
+  { id: "oe_3", orderId: "o_2607_0001", type: "status", fromStatus: "confirmed", toStatus: "in_production", content: "工厂已排产，预计 7 月 30 日完成首批。", operatorId: "u_sales_shirley", createdAt: "2026-07-18T03:20:00.000Z" },
+  { id: "oe_4", orderId: "o_2606_0007", type: "created", content: "手工创建订单并关联商机「Nordic Tools 年度采购」。", operatorId: "u_sales_shirley", refType: "deal", refId: "d1", createdAt: "2026-06-23T07:10:00.000Z" },
+  { id: "oe_5", orderId: "o_2606_0007", type: "status", fromStatus: "ready_to_ship", toStatus: "shipped", content: "已装柜出运，提单号 COSCO-7845123。", operatorId: "u_sales_shirley", createdAt: "2026-07-06T02:30:00.000Z" },
+  { id: "oe_6", orderId: "o_2605_0012", type: "status", fromStatus: "delivered", toStatus: "completed", content: "客户已签收并完成尾款支付，订单关闭。", operatorId: "u_sales_mia", createdAt: "2026-06-20T09:00:00.000Z" },
+  { id: "oe_7", orderId: "o_2607_0003", type: "created", content: "手工创建样品订单，等待客户付款。", operatorId: "u_sales_shirley", createdAt: "2026-07-19T08:15:00.000Z" }
+];
+
+export const orderFiles: OrderFile[] = [
+  // assetId 使用演示占位值：MySQL 端 uk_order_files(order_id, asset_id) 要求非空且唯一。
+  { id: "ofd_1", orderId: "o_2606_0007", assetId: "asset_demo_pi_1", kind: "pi", note: "PI-2026-0623-001 已发送客户。", createdBy: "u_sales_shirley", createdAt: "2026-06-23T08:00:00.000Z" },
+  { id: "ofd_2", orderId: "o_2606_0007", assetId: "asset_demo_pl_1", kind: "pl", note: "装箱单（含 20 台 GL-200）。", createdBy: "u_sales_shirley", createdAt: "2026-07-05T09:00:00.000Z" },
+  { id: "ofd_3", orderId: "o_2606_0007", assetId: "asset_demo_cert_1", kind: "certificate", note: "CE 认证与 RoHS 报告。", createdBy: "u_sales_shirley", createdAt: "2026-07-05T09:05:00.000Z" },
+  { id: "ofd_4", orderId: "o_2607_0001", assetId: "asset_demo_contract_1", kind: "contract", note: "复购框架合同（2026 年度）。", createdBy: "u_sales_shirley", createdAt: "2026-07-10T07:00:00.000Z" },
+  { id: "ofd_5", orderId: "o_2607_0001", assetId: "asset_demo_payment_1", kind: "payment", note: "定金水单 17,100 USD。", createdBy: "u_sales_shirley", createdAt: "2026-07-11T01:50:00.000Z" }
+];
+
+export const shipments: Shipment[] = [
+  {
+    id: "sh_2607_0001",
+    shipmentNo: "GJ-SH-2607-0001",
+    dealId: "d1",
+    dealTitle: "Nordic Tools 年度采购",
+    customerName: "Nordic Tools AB",
+    destinationCountry: "瑞典",
+    destinationPort: "Stockholm",
+    destinationAddress: "Sveavagen 45, Stockholm, Sweden",
+    courier: "COSCO",
+    trackingCode: "COSCO-7845123",
+    trackingImageUrl: "",
+    status: "in_transit",
+    statusSource: "carrier",
+    lastSyncedAt: "2026-07-20T01:00:00.000Z",
+    trackingEvents: [
+      { id: "te_2607_1", time: "2026-07-06T02:30:00.000Z", status: "shipped", location: "Shanghai, China", description: "已装船出运" },
+      { id: "te_2607_2", time: "2026-07-14T06:00:00.000Z", status: "in_transit", location: "Singapore", description: "中转港换装" },
+      { id: "te_2607_3", time: "2026-07-20T01:00:00.000Z", status: "in_transit", location: "Suez Canal", description: "苏伊士运河通行" }
+    ],
+    shippedAt: "2026-07-06",
+    estimatedArrival: "2026-08-02",
+    note: "含 GL-200 20 台。",
+    items: [
+      { id: "shi_1", orderItemId: "oi_2", productName: "LED 工程灯 GL-200", model: "GJ-GL200", hsCode: "9405410000", quantity: 20, unit: "PCS", netWeight: 136, grossWeight: 152, length: 45, width: 36, height: 18, volume: 0.29, note: "" }
+    ],
+    orderId: "o_2606_0007",
+    ownerId: "u_sales_shirley",
+    teamId: "europe",
+    updatedAt: "2026-07-20T01:00:00.000Z"
+  },
+  {
+    id: "sh_2605_0002",
+    shipmentNo: "GJ-SH-2605-0002",
+    dealId: "d3",
+    dealTitle: "Kanto Retail 付款条款谈判",
+    customerName: "Kanto Retail",
+    destinationCountry: "日本",
+    destinationPort: "Yokohama",
+    destinationAddress: "1-1 Minatomirai, Yokohama, Japan",
+    courier: "ONE",
+    trackingCode: "ONE-5512340",
+    trackingImageUrl: "",
+    status: "delivered",
+    statusSource: "carrier",
+    lastSyncedAt: "2026-06-18T05:00:00.000Z",
+    trackingEvents: [
+      { id: "te_2605_1", time: "2026-05-29T04:00:00.000Z", status: "shipped", location: "Shanghai, China", description: "已装船出运" },
+      { id: "te_2605_2", time: "2026-06-16T02:00:00.000Z", status: "in_transit", location: "Yokohama, Japan", description: "抵达目的港" },
+      { id: "te_2605_3", time: "2026-06-18T05:00:00.000Z", status: "delivered", location: "Yokohama, Japan", description: "客户已签收" }
+    ],
+    shippedAt: "2026-05-29",
+    estimatedArrival: "2026-06-18",
+    note: "16 套工业组件。",
+    items: [
+      { id: "shi_2", orderItemId: "oi_3", productName: "工业组件 IC-300", model: "IC-300", hsCode: "8537109090", quantity: 16, unit: "SET", netWeight: 134.4, grossWeight: 153.6, length: 38, width: 30, height: 24, volume: 0.44, note: "" }
+    ],
+    orderId: "o_2605_0012",
+    ownerId: "u_sales_mia",
+    teamId: "europe",
+    updatedAt: "2026-06-18T05:00:00.000Z"
+  }
+];
+
+export interface ProductCertificateSeed {
+  id: string;
+  productId: string;
+  name: string;
+  certType: string;
+  certNo: string;
+  issuer: string;
+  issuedAt: string;
+  expiresAt: string;
+  fileId: string;
+  note: string;
+  createdBy: string;
+  teamId: string;
+}
+
+export const productCertificates: ProductCertificateSeed[] = [
+  { id: "pc_ce_gl200", productId: "p_led_gl200", name: "CE 认证证书", certType: "CE", certNo: "CE-2023-GL200-0088", issuer: "TÜV Rheinland", issuedAt: "2023-02-10", expiresAt: "2028-02-09", fileId: "", note: "覆盖 GL 系列工程灯具，长期有效资质。", createdBy: "u_sales_shirley", teamId: "europe" },
+  { id: "pc_rohs_gl200", productId: "p_led_gl200", name: "RoHS 检测报告", certType: "RoHS", certNo: "RoHS-2024-0113", issuer: "SGS", issuedAt: "2024-01-13", expiresAt: "2026-12-31", fileId: "", note: "临期证书：年底到期，需提前安排复检。", createdBy: "u_sales_shirley", teamId: "europe" },
+  { id: "pc_ce_sh100", productId: "p_smart_sh100", name: "CE EMC 证书", certType: "CE", certNo: "CE-2022-SH100-0451", issuer: "Intertek", issuedAt: "2022-11-05", expiresAt: "2025-11-04", fileId: "", note: "已过期证书：需重新送检后方可对欧盟出货。", createdBy: "u_sales_shirley", teamId: "europe" },
+  { id: "pc_fcc_sh100", productId: "p_smart_sh100", name: "FCC 认证", certType: "FCC", certNo: "FCC-2024-SH100-0302", issuer: "Bureau Veritas", issuedAt: "2024-03-02", expiresAt: "2027-03-01", fileId: "", note: "面向美国市场必备。", createdBy: "u_sales_shirley", teamId: "europe" },
+  { id: "pc_iso_ic300", productId: "p_industrial_ic300", name: "ISO 9001 体系证书", certType: "ISO9001", certNo: "ISO9001-2023-IC300", issuer: "TÜV SÜD", issuedAt: "2023-06-20", expiresAt: "2026-12-20", fileId: "", note: "临期证书：12 月下旬到期。", createdBy: "u_sales_mia", teamId: "europe" },
+  { id: "pc_cal_tc90", productId: "p_temp_tc90", name: "计量校准证书", certType: "CALIBRATION", certNo: "CAL-2026-TC90-0009", issuer: "中国计量院", issuedAt: "2026-01-09", expiresAt: "2027-01-08", fileId: "", note: "每年校准一次。", createdBy: "u_sales_mia", teamId: "europe" },
+  { id: "pc_ce_pe100", productId: "p_pack_pe100", name: "机械安全 CE 证书", certType: "CE", certNo: "CE-2021-PE100-0661", issuer: "TÜV Rheinland", issuedAt: "2021-09-15", expiresAt: "2026-09-14", fileId: "", note: "即将到期：需在发运前完成换证。", createdBy: "u_sales_shirley", teamId: "europe" }
 ];
 
 export const monthlySalesRecords: MonthlySalesRecord[] = [];
