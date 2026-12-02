@@ -62,7 +62,7 @@ export interface StoredFile {
 export interface FileReferenceRecord {
   id: string;
   fileId: string;
-  entityType: "order" | "customer" | "lead" | "kb" | "mail" | "supplier";
+  entityType: "order" | "customer" | "lead" | "kb" | "mail" | "supplier" | "product";
   entityId: string;
   kind: string;
   createdBy: string;

@@ -6,7 +6,7 @@
  */
 import { confirmAction, openModal, productViewMode, state } from "../prototype-api";
 import { type Product } from "./models";
-import { escapeHtml, qs, qsa } from "./shared";
+import { escapeHtml, qs, qsa, cookieValue } from "./shared";
 import { api, setButtonPending, toast } from "./ui";
 import { uploadDocumentImage } from "./trade-documents";
 import { recordLog } from "./logs";
@@ -370,6 +370,21 @@ export function openProductDrawer(p: Product) {
       <div class="pc-drawer-sec"><h4>标签</h4><div class="pc-tags">${tags}</div></div>
       ${p.descriptionZh ? `<div class="pc-drawer-sec"><h4>中文描述</h4><p class="pc-desc">${escapeHtml(p.descriptionZh)}</p></div>` : ""}
       ${p.descriptionEn ? `<div class="pc-drawer-sec"><h4>英文描述</h4><p class="pc-desc">${escapeHtml(p.descriptionEn)}</p></div>` : ""}
+      <div class="pc-drawer-sec" id="productAssetsSec">
+        <h4>产品图片</h4>
+        <div class="pc-asset-photos" id="productPhotoGrid"><span class="pc-dim">加载中…</span></div>
+        <div class="pc-asset-actions">
+          <label class="btn btn-sm" for="productPhotoInput">上传图片</label>
+          <input id="productPhotoInput" type="file" accept="image/*" multiple hidden>
+        </div>
+        <h4>产品证书</h4>
+        <div class="pc-cert-list" id="productCertList"><span class="pc-dim">加载中…</span></div>
+        <div class="pc-cert-create">
+          <input id="productCertName" maxlength="80" placeholder="证书名称（如 UN38.3）" autocomplete="off">
+          <button class="btn btn-sm primary" id="productCertUpload" type="button">上传证书</button>
+          <input id="productCertFile" type="file" hidden>
+        </div>
+      </div>
     </div>
     <footer class="pc-drawer-foot">
       <button class="btn btn-ghost danger" id="productDrawerDelete" type="button">删除</button>
@@ -383,6 +398,178 @@ export function openProductDrawer(p: Product) {
   qs<HTMLElement>("#productDrawerEdit")?.addEventListener("click", () => { closeProductDrawer(); openProductModal(p); });
   qs<HTMLElement>("#productDrawerDelete")?.addEventListener("click", () => { closeProductDrawer(); if (p.id) void deleteProduct(p.id); });
   scrim?.addEventListener("click", closeProductDrawer, { once: true });
+  bindProductAssets(p);
+}
+
+interface ProductCertificate {
+  id: string;
+  name: string;
+  certType?: string;
+  certNo?: string;
+  issuer?: string;
+  issuedAt?: string;
+  expiresAt?: string;
+  fileId?: string;
+  fileName?: string;
+  note?: string;
+}
+
+interface ProductPhotoFile {
+  id: string;
+  name: string;
+  mime?: string;
+}
+
+/** 产品素材（图片 / 证书）只对 product.manage 开放写操作，读操作由后端按可见性放行。 */
+function canManageProduct(): boolean {
+  return Boolean(state.user?.iamPermissions?.["product.manage"]?.length);
+}
+
+/** 直传一个文件到产品语境，返回 fileId。协议见后端 routes/files.ts 的 POST /api/files。 */
+async function uploadProductFile(productId: string, kind: "certificate" | "product_photo", file: File): Promise<string> {
+  const csrfToken = cookieValue("gj_csrf");
+  const query = new URLSearchParams({ contextType: "product", contextId: productId, kind });
+  const response = await fetch(`/api/files?${query.toString()}`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "content-type": "application/octet-stream",
+      "x-file-name": encodeURIComponent(file.name),
+      "x-file-type": file.type || "application/octet-stream",
+      ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+    },
+    body: await file.arrayBuffer()
+  });
+  const body = await response.json().catch(() => ({ message: "上传失败" })) as { file?: { id?: string }; message?: string };
+  if (!response.ok) throw new Error(body.message || "上传失败");
+  if (!body.file?.id) throw new Error("上传成功但没有拿到文件号，请重试");
+  return body.file.id;
+}
+
+function certMetaText(cert: ProductCertificate): string {
+  return [cert.certType, cert.certNo, cert.issuer].filter((v): v is string => Boolean(v && v.trim())).join(" · ");
+}
+
+async function loadProductAssets(productId: string) {
+  const photosEl = qs<HTMLElement>("#productPhotoGrid");
+  const certEl = qs<HTMLElement>("#productCertList");
+  try {
+    const [certResp, photoResp] = await Promise.all([
+      api<{ certificates: ProductCertificate[] }>(`/api/tools/products/${encodeURIComponent(productId)}/certificates`),
+      api<{ photos: ProductPhotoFile[] }>(`/api/tools/products/${encodeURIComponent(productId)}/photos`)
+    ]);
+    if (photosEl) {
+      const photos = (photoResp.photos || []).filter((f) => f.id);
+      const canDel = canManageProduct();
+      photosEl.innerHTML = photos.length
+        ? photos.map((f) => `<span class="pc-asset-photo"><a href="/api/files/${encodeURIComponent(f.id)}/preview" target="_blank" rel="noopener" title="${escapeHtml(f.name)}"><img src="/api/files/${encodeURIComponent(f.id)}/raw" alt="${escapeHtml(f.name)}" loading="lazy"></a>${canDel ? `<button class="pc-asset-del" type="button" data-photo-delete="${escapeHtml(f.id)}" title="删除图片">×</button>` : ""}</span>`).join("")
+        : `<span class="pc-dim">暂无产品图片</span>`;
+      qsa<HTMLButtonElement>("[data-photo-delete]", photosEl).forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const fileId = btn.dataset.photoDelete || "";
+          if (!fileId) return;
+          if (!await confirmAction({ title: "删除图片", message: "确认从产品素材中移除这张图片？" })) return;
+          btn.disabled = true;
+          try {
+            await api(`/api/tools/products/${encodeURIComponent(productId)}/photos/${encodeURIComponent(fileId)}`, { method: "DELETE" });
+            toast("已删除图片");
+            await loadProductAssets(productId);
+          } catch (error) {
+            btn.disabled = false;
+            toast((error as Error).message || "删除失败", "error");
+          }
+        });
+      });
+    }
+    if (certEl) {
+      const certs = certResp.certificates || [];
+      certEl.innerHTML = certs.length
+        ? certs.map((c) => {
+          const canDel = canManageProduct();
+          const fileLink = c.fileId
+            ? `<a class="pc-cert-file" href="/api/files/${encodeURIComponent(c.fileId)}/raw" target="_blank" rel="noopener">${escapeHtml(c.fileName || "查看附件")}</a>`
+            : `<span class="pc-dim">无附件</span>`;
+          const dates = [c.issuedAt ? `发证 ${formatProductDate(c.issuedAt)}` : "", c.expiresAt ? `到期 ${formatProductDate(c.expiresAt)}` : ""].filter(Boolean).join(" · ");
+          return `<div class="pc-cert-item" data-cert-id="${escapeHtml(c.id)}">
+            <div class="pc-cert-main"><strong>${escapeHtml(c.name)}</strong>${certMetaText(c) ? `<small>${escapeHtml(certMetaText(c))}</small>` : ""}${dates ? `<small class="pc-cert-dates">${escapeHtml(dates)}</small>` : ""}</div>
+            <div class="pc-cert-side">${fileLink}${canDel ? `<button class="pc-iconbtn ghost" type="button" data-cert-delete="${escapeHtml(c.id)}">删除</button>` : ""}</div>
+          </div>`;
+        }).join("")
+        : `<span class="pc-dim">暂无证书</span>`;
+      qsa<HTMLButtonElement>("[data-cert-delete]", certEl).forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const certId = btn.dataset.certDelete || "";
+          if (!certId) return;
+          if (!await confirmAction({ title: "删除证书", message: "确认删除这份证书记录？" })) return;
+          btn.disabled = true;
+          try {
+            await api(`/api/tools/products/${encodeURIComponent(productId)}/certificates/${encodeURIComponent(certId)}`, { method: "DELETE" });
+            toast("已删除证书");
+            await loadProductAssets(productId);
+          } catch (error) {
+            btn.disabled = false;
+            toast((error as Error).message || "删除失败", "error");
+          }
+        });
+      });
+    }
+  } catch (error) {
+    if (photosEl) photosEl.innerHTML = `<span class="pc-dim">${escapeHtml((error as Error).message || "加载失败")}</span>`;
+    if (certEl) certEl.innerHTML = `<span class="pc-dim">${escapeHtml((error as Error).message || "加载失败")}</span>`;
+  }
+}
+
+function bindProductAssets(p: Product) {
+  void loadProductAssets(p.id);
+  if (!canManageProduct()) return;
+
+  const photoInput = qs<HTMLInputElement>("#productPhotoInput");
+  photoInput?.addEventListener("change", async () => {
+    const files = Array.from(photoInput.files || []);
+    if (!files.length) return;
+    photoInput.disabled = true;
+    try {
+      for (const file of files) await uploadProductFile(p.id, "product_photo", file);
+      toast(files.length > 1 ? `已上传 ${files.length} 张图片` : "已上传图片");
+      await loadProductAssets(p.id);
+    } catch (error) {
+      toast((error as Error).message || "上传失败", "error");
+    } finally {
+      photoInput.disabled = false;
+      photoInput.value = "";
+    }
+  });
+
+  const certFileInput = qs<HTMLInputElement>("#productCertFile");
+  const certNameInput = qs<HTMLInputElement>("#productCertName");
+  const certButton = qs<HTMLButtonElement>("#productCertUpload");
+  certButton?.addEventListener("click", () => {
+    const name = (certNameInput?.value || "").trim();
+    if (!name) { toast("请先填写证书名称", "error"); certNameInput?.focus(); return; }
+    certFileInput?.click();
+  });
+  certFileInput?.addEventListener("change", async () => {
+    const file = certFileInput.files?.[0];
+    if (!file) return;
+    const name = (certNameInput?.value || "").trim();
+    if (!name) { toast("请先填写证书名称", "error"); certFileInput.value = ""; return; }
+    setButtonPending(certButton, true, "上传证书", "上传中…");
+    try {
+      const fileId = await uploadProductFile(p.id, "certificate", file);
+      await api(`/api/tools/products/${encodeURIComponent(p.id)}/certificates`, {
+        method: "POST",
+        body: JSON.stringify({ name, fileId })
+      });
+      toast("已添加证书");
+      if (certNameInput) certNameInput.value = "";
+      await loadProductAssets(p.id);
+    } catch (error) {
+      toast((error as Error).message || "上传失败", "error");
+    } finally {
+      setButtonPending(certButton, false, "上传证书", "上传中…");
+      certFileInput.value = "";
+    }
+  });
 }
 
 function closeProductDrawer() {

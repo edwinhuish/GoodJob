@@ -24136,6 +24136,28 @@
 .pc-drawer-sec h4, .sh-drawer-sec h4 { font-size:12px; color:var(--pc-ink-2); margin:0 0 7px; letter-spacing:.04em; }
 .pc-desc { font-size:13px; line-height:1.6; color:var(--pc-ink-2); margin:0; white-space:pre-wrap; }
 .pc-dim { color:var(--pc-muted); }
+/* 产品素材：图片墙 + 证书列表 */
+.pc-asset-photos { display:flex; flex-wrap:wrap; gap:8px; }
+.pc-asset-photos .pc-dim { font-size:12.5px; }
+.pc-asset-photo { position:relative; display:block; width:78px; height:78px; border:1px solid var(--pc-line); border-radius:8px; overflow:hidden; background:#f6f7f9; }
+.pc-asset-photo img { width:100%; height:100%; object-fit:cover; display:block; }
+.pc-asset-del { position:absolute; top:2px; right:2px; width:18px; height:18px; line-height:16px; text-align:center; padding:0; border:none; border-radius:50%; background:rgba(24,28,36,.62); color:#fff; font-size:13px; cursor:pointer; }
+.pc-asset-del:hover { background:var(--pc-red); }
+.pc-asset-actions { display:flex; gap:8px; margin-top:9px; }
+.pc-cert-list { display:flex; flex-direction:column; gap:7px; }
+.pc-cert-list .pc-dim { font-size:12.5px; }
+.pc-cert-item { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:9px 11px; border:1px solid var(--pc-line); border-radius:8px; background:#fff; }
+.pc-cert-main { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.pc-cert-main strong { font-size:13px; color:var(--pc-ink); font-weight:600; }
+.pc-cert-main small { font-size:11.5px; color:var(--pc-muted); }
+.pc-cert-side { display:flex; align-items:center; gap:8px; flex:none; }
+.pc-cert-file { font-size:12px; color:var(--pc-blue); text-decoration:none; }
+.pc-cert-file:hover { text-decoration:underline; }
+.pc-cert-create { display:flex; gap:8px; margin-top:9px; }
+.pc-cert-create input { flex:1; min-width:0; padding:6px 10px; border:1px solid var(--pc-line); border-radius:7px; font-size:12.5px; font-family:var(--font-sans); }
+/* 订单文件：继承自产品的行 */
+.od-file-inherited { background:#fbfaf6; }
+.od-file-inherited .od-file-source { color:var(--pc-teal); }
 .pc-drawer-foot, .sh-drawer-foot { display:flex; align-items:center; gap:10px; padding:14px 22px; border-top:1px solid var(--pc-line); }
 .pc-foot-spacer, .sh-foot-spacer { flex:1; }
 

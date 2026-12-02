@@ -4955,6 +4955,11 @@ async function fileReferenceOwners(
       if (supplier) owners.push({ ownerId: supplier.ownerId, teamId: supplier.teamId, label: `供应商 ${supplier.code || supplier.company}` });
       continue;
     }
+    if (reference.entityType === "product") {
+      const product = store.products.find((item) => item.id === reference.entityId);
+      if (product) owners.push({ ownerId: product.ownerId, teamId: product.teamId, label: `产品 ${product.nameZh}` });
+      continue;
+    }
     if (reference.entityType === "kb") {
       const asset = store.knowledgeAssets.find((item) => item.id === reference.entityId);
       if (asset) owners.push({ ownerId: asset.ownerId, teamId: asset.teamId || "", label: asset.title });

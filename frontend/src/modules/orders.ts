@@ -166,6 +166,10 @@ interface OrdDetailResponse {
     previewable?: boolean;
     deriveStatus?: "none" | "processing" | "ready" | "failed";
     deriveError?: string;
+    /** 产品级证书继承来的行：没有可改/可删的关联记录，界面只读。 */
+    inherited?: boolean;
+    /** 继承来源的产品中文名。 */
+    productName?: string;
   }>;
   shipments: Array<{
     id: string;
@@ -264,6 +268,7 @@ function ordFileSourceText(sourceType?: string) {
   if (sourceType === "baidu_share") return "网盘";
   if (sourceType === "external_url") return "外链";
   if (sourceType === "upload") return "已上传";
+  if (sourceType === "inherited") return "继承自产品";
   return "";
 }
 
@@ -914,15 +919,15 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
     const name = file.assetMissing ? "文件已删除" : file.assetRestricted ? "无权查看" : file.assetName;
     const meta = [
       file.fileType && file.fileType !== "other" ? knowledgeAssetTypeText(file.fileType) : "",
-      ordFileSourceText(file.sourceType),
-      // 没有链接的「外链资料」点「打开」是死路：先说明它缺什么，就不给这个按钮。
+      // 继承行优先说清来源：它挂的是产品级证书，订单这边只能看，改不了
+      file.inherited ? `继承自产品 ${file.productName || ""}`.trim() : ordFileSourceText(file.sourceType),
       file.fileId || file.sourceUrl ? "" : "待补链接",
       // Office/HEIC 要转一次才能预览，把状态说清楚，别让用户点了预览干等
       file.deriveStatus === "processing" ? "转换中" : "",
       file.deriveStatus === "failed" ? "预览需转换" : "",
       file.createdByName ? `由 ${file.createdByName} 关联` : ""
     ].filter(Boolean).map(escapeHtml).join(" · ");
-    return `<tr class="${file.assetMissing ? "od-file-broken" : ""}">
+    return `<tr class="${file.assetMissing ? "od-file-broken" : ""}${file.inherited ? " od-file-inherited" : ""}">
         <td><span class="od-file-kind">${escapeHtml(ORD_FILE_KIND_LABEL[file.kind] || "其他")}</span></td>
         <td>
           <div class="od-cell-main">${escapeHtml(name)}</div>
@@ -939,9 +944,9 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
                  ${permissions.manage ? `<button type="button" class="od-link" data-ord-share="${escapeHtml(file.fileId)}">分享</button>
                  <button type="button" class="od-link" data-ord-versions="${escapeHtml(file.fileId)}">版本</button>` : ""}`
         : (file.assetRestricted || file.assetMissing || !file.sourceUrl ? "" : `<button type="button" class="od-link" data-ord-open-file="${escapeHtml(file.assetId)}" title="${file.shareCode ? "打开链接并自动复制提取码" : "打开文件"}">打开</button>`)}
-            ${permissions.manage && !file.assetMissing && !file.assetRestricted
+            ${permissions.manage && !file.inherited && !file.assetMissing && !file.assetRestricted
         ? `<button type="button" class="od-link" data-ord-file-kind="${escapeHtml(file.id)}" title="修改分类">改分类</button>` : ""}
-            ${permissions.manage ? `<button type="button" class="od-link danger" data-ord-unlink="${escapeHtml(file.id)}">移除</button>` : ""}
+            ${permissions.manage && !file.inherited ? `<button type="button" class="od-link danger" data-ord-unlink="${escapeHtml(file.id)}">移除</button>` : ""}
           </div>
         </td>
       </tr>`;
