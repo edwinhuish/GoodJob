@@ -4137,6 +4137,8 @@ export interface Product {
   packHeight?: number;
   /** 每箱装箱数（pcs/ctn），装柜量与订舱用。 */
   unitsPerCarton?: number;
+  /** 含电池 SKU：出货前需校验电池类运输证书（UN38.3 / MSDS 等），发货时只告警不硬拦。 */
+  hasBattery?: boolean;
   imageUrl: string;
   ownerId: string;
   teamId: string;

@@ -531,7 +531,7 @@ export async function saveShipment() {
   if (btn) { btn.disabled = true; btn.textContent = "保存中…"; }
   const wasEditing = !!editingShipmentId;
   try {
-    const result = await api<{ shipment: Shipment; shipments: Shipment[] }>("/api/tools/shipments", {
+    const result = await api<{ shipment: Shipment; shipments: Shipment[]; warnings?: string[] }>("/api/tools/shipments", {
       method: "POST",
       body: JSON.stringify(payload)
     });
@@ -539,6 +539,9 @@ export async function saveShipment() {
     closeShipmentModal();
     renderShipments();
     toast(wasEditing ? "已更新发货单" : "已新增发货单", "ok");
+    // 含电池 SKU 缺电池运输证书：只告警不阻断，发货单照常保存。
+    const warnings = result.warnings || [];
+    if (warnings.length) toast(`电池证书提醒：${warnings.join(" ")}`, "error");
     void recordLog({
       level: "success", category: "shipment", action: wasEditing ? "update_shipment" : "create_shipment",
       message: `${wasEditing ? "更新" : "新增"}发货单「${payload.shipmentNo || payload.dealTitle}」`,

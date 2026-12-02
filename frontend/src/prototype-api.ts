@@ -147,7 +147,7 @@ import {
 } from "./modules/database-maintenance";
 import {
   bulkDeleteProducts, closeProductModal, currentProductVisibleIds, deleteProduct, editingProductId,
-  openProductCategoryManager, openProductDrawer, openProductModal, renderProducts, saveProduct
+  openProductCategoryManager, openProductCertAlerts, openProductDrawer, openProductModal, renderProducts, saveProduct
 } from "./modules/products";
 import {
   addShipmentItemRow, bulkDeleteShipments, currentShipmentVisibleIds, deleteShipment, openShipmentDrawer,
@@ -3555,6 +3555,7 @@ function installEvents() {
   qs<HTMLButtonElement>("#productAddButton")?.addEventListener("click", () => openProductModal());
   qs<HTMLButtonElement>("#productEmptyAdd")?.addEventListener("click", () => openProductModal());
   qs<HTMLButtonElement>("#productCategoryManageButton")?.addEventListener("click", openProductCategoryManager);
+  qs<HTMLButtonElement>("#productCertAlertsButton")?.addEventListener("click", () => void openProductCertAlerts());
   qs<HTMLButtonElement>("#productBulkDelete")?.addEventListener("click", () => void bulkDeleteProducts());
   qs<HTMLInputElement>("#productSelectAll")?.addEventListener("change", (event) => {
     const checked = (event.currentTarget as HTMLInputElement).checked;
