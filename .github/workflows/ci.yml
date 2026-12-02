@@ -94,6 +94,8 @@ jobs:
     env:
       MYSQL_TEST_ADMIN_URL: mysql://root:goodjob_ci_root_password@127.0.0.1:3306/
       MYSQL_TEST_APP_URL: mysql://root:goodjob_ci_root_password@127.0.0.1:3306/
+      # 测试会把随机临时库写进 DATABASE_URL，createMysqlStore 要求显式声明档位。
+      APP_DATABASE_PROFILE: test
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
