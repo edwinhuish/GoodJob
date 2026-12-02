@@ -1,0 +1,163 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_OWNER: edwinhuish
+  NPM_CONFIG_FUND: "false"
+  NPM_CONFIG_AUDIT: "false"
+  # whatsapp-web.js 会连带安装 puppeteer；镜像内由 Dockerfile 自行安装浏览器，这里跳过下载。
+  PUPPETEER_SKIP_DOWNLOAD: "true"
+
+jobs:
+  publish:
+    name: Build & Push Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 校验 tag 与产品版本一致
+        id: version
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "tag 必须是 v主版本.次版本.修订号 形式，当前为：$tag"
+            exit 1
+          fi
+          version="${tag#v}"
+          product_version=$(node -p "require('./frontend/public/product-config.json').version")
+          if [[ "$version" != "$product_version" ]]; then
+            echo "tag 版本（$version）与 frontend/public/product-config.json（$product_version）不一致"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "版本校验通过：$version"
+
+      - name: 安装 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            whatsapp-plugin/package-lock.json
+
+      - name: 安装根 workspaces 依赖
+        run: npm ci
+
+      - name: 安装 whatsapp-plugin 依赖
+        run: npm --prefix whatsapp-plugin ci
+
+      - name: 全量构建
+        run: npm run build
+
+      - name: 产物守卫
+        run: |
+          set -euo pipefail
+          required=(
+            backend/dist/server.js
+            backend/dist/migrate-mysql.js
+            backend/resources/document-templates/proforma-invoice-variable-base.xlsx
+            frontend/dist/index.html
+            whatsapp-plugin/dist/index.html
+            whatsapp-plugin/dist-server/server/index.js
+          )
+          for path in "${required[@]}"; do
+            if [[ ! -e "$path" ]]; then
+              echo "缺少构建产物：$path"
+              exit 1
+            fi
+          done
+          server=backend/dist/server.js
+          routes=$(grep -oE '"\./routes/[A-Za-z0-9._-]+\.js"' "$server" | tr -d '"' | sort -u || true)
+          if [[ -z "$routes" ]]; then
+            echo "未在 $server 中找到任何 ./routes/*.js 引用，请核对守卫规则"
+            exit 1
+          fi
+          while IFS= read -r rel; do
+            target="backend/dist/${rel#./}"
+            if [[ ! -f "$target" ]]; then
+              echo "路由产物缺失：$target（引用自 $server）"
+              exit 1
+            fi
+          done <<< "$routes"
+          echo "产物守卫通过"
+
+      - name: 设置 Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录 GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 推送 backend 镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker-compose/Dockerfile.backend
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-backend:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: 推送 gateway 镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker-compose/Dockerfile.gateway
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-gateway:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-gateway:latest
+          cache-from: type=gha,scope=gateway
+          cache-to: type=gha,mode=max,scope=gateway
+
+      - name: 推送 communication 镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker-compose/Dockerfile.communication
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-communication:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-communication:latest
+          cache-from: type=gha,scope=communication
+          cache-to: type=gha,mode=max,scope=communication
+
+      - name: 汇总发布信息
+        run: |
+          {
+            echo "### GoodJob ${{ github.ref_name }} 镜像已推送"
+            echo
+            echo '```'
+            echo "ghcr.io/edwinhuish/goodjob-backend:${{ steps.version.outputs.version }}"
+            echo "ghcr.io/edwinhuish/goodjob-gateway:${{ steps.version.outputs.version }}"
+            echo "ghcr.io/edwinhuish/goodjob-communication:${{ steps.version.outputs.version }}"
+            echo '```'
+            echo
+            echo "将三个包在 GitHub Packages 中设为 Public，或部署服务器先执行："
+            echo '`echo $GHCR_TOKEN | docker login ghcr.io -u <用户名> --password-stdin`'
+          } >> "$GITHUB_STEP_SUMMARY"
