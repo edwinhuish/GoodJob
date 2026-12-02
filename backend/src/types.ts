@@ -4328,6 +4328,13 @@ export interface OrderFile {
    * 非空时订单详情不再读这条旧记录，而是读 files 那条 —— 双读要能收敛成单读。
    */
   supersededByFileId?: string;
+  /**
+   * 继承自产品的证书（F7）：产品级证书挂到订单上展示，订单这边不能改分类、不能移除。
+   * 这类行没有 order_files / file_references 记录，id 是派生出来的。
+   */
+  inherited?: boolean;
+  /** 继承来源的产品名，界面用来标「继承自产品 X」。 */
+  productName?: string;
 }
 
 export interface TrackingEvent {

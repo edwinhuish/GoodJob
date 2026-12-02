@@ -13,6 +13,7 @@ import { ORDER_FILE_KINDS, type Order, type OrderFile, type OrderFileKind, type 
 import { getStore } from "../store.js";
 import { checkOrderTransition, clearForwardTimestamps, deriveOrder, ensureOrderForWonDeal, nextOrderNo, nextSplitSeq, ORDER_STATUS_LABELS, orderShipments, recalcShippedQty, sumOrderItems, syncOrderFulfillment } from "../order-service.js";
 import { asyncRoute, fileIsAdmin, loadAccessibleFile, orderVisible } from "../server-core.js";
+import { listProductCertificates } from "../product-certificates.js";
 
 /* ==========================================================================
  * 订单（履约主档）
@@ -273,13 +274,71 @@ export function registerOrdersRoutes(app: Express) {
       : [];
     const files = [...legacyFiles, ...uploaded];
 
+    // 证书继承：产品级证书（product_certificates）作为订单的「默认证书」。
+    // 订单自己上传的同类证书视为覆盖 —— 同一产品下同名证书只留订单级那份，避免重复。
+    // 订单行只存产品名快照（无 productId），这里按行项目名称匹配产品的中文名。
+    const inheritedCertificates: Array<Record<string, unknown>> = [];
+    // 订单级证书的「覆盖键」：产品中文名|证书名。订单级证书的 note 就是证书名，
+    // 所以这里只认 note，不去猜文件名 —— 文件名带扩展名，拿它比对一定对不上。
+    const ownCertificateKeys = new Set<string>();
+    const itemProductNames = new Set(items.map((item) => String(item.product || "").trim()).filter(Boolean));
+    const relatedProducts = store.products.filter((product) => itemProductNames.has(product.nameZh)
+      && canSeeOwner(req.user!, product.ownerId, product.teamId));
+    for (const file of uploaded) {
+      if (file.kind !== "certificate") continue;
+      const name = String(file.note || "").trim();
+      if (!name) continue;
+      for (const product of relatedProducts) ownCertificateKeys.add(`${product.nameZh}|${name}`);
+    }
+    if (relatedProducts.length) {
+      const certificates = await listProductCertificates({ productIds: relatedProducts.map((product) => product.id) });
+      for (const certificate of certificates) {
+        if (!certificate.fileId) continue;
+        const file = await fileRepository?.findFile(certificate.fileId);
+        if (!file || file.status === "recycled") continue;
+        const product = relatedProducts.find((item) => item.id === certificate.productId);
+        if (!product) continue;
+        // 覆盖键用的是「产品中文名|证书名」：订单级证书的 note 是自由文本，
+        // 没法反查它属于哪个产品，所以只要同名就视为覆盖，宁可少继承也不重复。
+        if (ownCertificateKeys.has(`${product.nameZh}|${certificate.name}`)) continue;
+        inheritedCertificates.push({
+          id: `inherited_${certificate.id}`,
+          orderId: order.id,
+          assetId: "",
+          fileId: file.id,
+          kind: "certificate" as OrderFileKind,
+          note: certificate.name,
+          createdBy: certificate.createdBy,
+          createdAt: certificate.createdAt,
+          assetName: file.originalName,
+          assetMissing: false,
+          assetRestricted: false,
+          sourceUrl: "",
+          fileType: "",
+          shareCode: "",
+          sourceType: "inherited",
+          assetCategory: "",
+          assetStatus: "",
+          size: file.size,
+          mime: file.mime,
+          previewable: isPreviewable(file.mime) || isOfficeFile(file.mime, file.originalName) || isHeicFile(file.mime, file.originalName),
+          deriveStatus: file.deriveStatus,
+          deriveError: file.deriveError,
+          inherited: true,
+          productName: product.nameZh,
+          createdByName: store.users.find((user) => user.id === certificate.createdBy)?.name || ""
+        });
+      }
+    }
+    const allFiles = [...files, ...inheritedCertificates];
+
     res.json({
       order: orderView(store, order),
       items,
       events: store.orderEvents
         .filter((event) => event.orderId === order.id)
         .sort((left, right) => String(right.createdAt).localeCompare(String(left.createdAt))),
-      files,
+      files: allFiles,
       shipments: orderShipments(store, order.id),
       documents,
       derived: deriveOrder(order, items, documents),

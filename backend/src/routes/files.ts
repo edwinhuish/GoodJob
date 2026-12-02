@@ -10,7 +10,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, stat, statfs } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { hasIamPermission, requireAuth } from "../auth.js";
+import { canSeeOwner, hasIamPermission, requireAuth } from "../auth.js";
 import { getSupplierRepository } from "../supplier-repository.js";
 import { contentDisposition, FILE_CHUNK_BYTES, FILE_MAX_BYTES, getFileRepository, isPreviewable, LocalStorageDriver, type MysqlFileRepository, sanitizeOriginalName, sniffFileType, type StoredFile, UPLOAD_SESSION_MAX_OPEN, UPLOAD_SESSION_TTL_MS } from "../file-storage.js";
 import { deriveQueue, isHeicFile, isOfficeFile, previewCapabilityIssue, probeDeriveCapabilities, retryDerivation } from "../file-derive.js";
@@ -124,16 +124,17 @@ type UploadContextResult =
     teamId: string;
     order: ReturnType<typeof getStore>["orders"][number] | null;
     supplier: { id: string; company: string; ownerId: string; teamId: string; code: string } | null;
+    product: { id: string; nameZh: string; ownerId: string; teamId: string } | null;
   }
   | { ok: false; status: number; message: string };
 
 /**
- * 归属继承业务对象（订单 / 供应商），不是上传者：销售离职后文件不该变成孤儿。
+ * 归属继承业务对象（订单 / 供应商 / 产品），不是上传者：销售离职后文件不该变成孤儿。
  * 供应商是团队共享资产，所以按团队查（find 自带 team 过滤），并要求 supplier.update 才能加附件。
  */
 async function resolveUploadContext(user: SessionUser, contextType: string, contextId: string): Promise<UploadContextResult> {
   const store = getStore();
-  if (!contextType) return { ok: true, ownerId: user.id, teamId: user.teamId, order: null, supplier: null };
+  if (!contextType) return { ok: true, ownerId: user.id, teamId: user.teamId, order: null, supplier: null, product: null };
   if (contextType === "supplier") {
     const repository = getSupplierRepository();
     if (!repository) return { ok: false, status: 503, message: "供应商库不可用" };
@@ -147,14 +148,32 @@ async function resolveUploadContext(user: SessionUser, contextType: string, cont
       ownerId: supplier.ownerId || user.id,
       teamId: supplier.teamId || user.teamId,
       order: null,
-      supplier: { id: supplier.id, company: supplier.company, ownerId: supplier.ownerId, teamId: supplier.teamId, code: supplier.code }
+      supplier: { id: supplier.id, company: supplier.company, ownerId: supplier.ownerId, teamId: supplier.teamId, code: supplier.code },
+      product: null
+    };
+  }
+  if (contextType === "product") {
+    const product = store.products.find((item) => item.id === contextId) || null;
+    if (!product || !canSeeOwner(user, product.ownerId, product.teamId)) {
+      return { ok: false, status: 404, message: "产品不存在或无权上传" };
+    }
+    if (!hasIamPermission(user, "product.manage")) {
+      return { ok: false, status: 403, message: "没有维护该产品的权限" };
+    }
+    return {
+      ok: true,
+      ownerId: product.ownerId || user.id,
+      teamId: product.teamId || user.teamId,
+      order: null,
+      supplier: null,
+      product: { id: product.id, nameZh: product.nameZh, ownerId: product.ownerId, teamId: product.teamId }
     };
   }
   if (contextType !== "order") return { ok: false, status: 400, message: "不支持的关联对象" };
   const order = store.orders.find((item) => item.id === contextId) || null;
   if (!order || !orderVisible(user, order)) return { ok: false, status: 404, message: "订单不存在或无权上传" };
   if (!hasIamPermission(user, "order.manage")) return { ok: false, status: 403, message: "没有维护该订单的权限" };
-  return { ok: true, ownerId: order.ownerId, teamId: order.teamId, order, supplier: null };
+  return { ok: true, ownerId: order.ownerId, teamId: order.teamId, order, supplier: null, product: null };
 }
 
 /**
@@ -164,7 +183,7 @@ async function resolveUploadContext(user: SessionUser, contextType: string, cont
  */
 function normalizeUploadKind(raw: string, contextType: string): string {
   const value = raw.trim().slice(0, 20) || "other";
-  if (contextType !== "order") return value;
+  if (contextType !== "order" && contextType !== "product") return value;
   return (ORDER_FILE_KINDS as readonly string[]).includes(value) ? value : "other";
 }
 
@@ -189,7 +208,9 @@ async function registerUploadedFile(input: {
     ? { contextType: "order", contextId: input.context.order.id, kind: input.kind, scanned }
     : input.context.supplier
       ? { contextType: "supplier", contextId: input.context.supplier.id, kind: input.kind, scanned }
-      : {};
+      : input.context.product
+        ? { contextType: "product", contextId: input.context.product.id, kind: input.kind, scanned }
+        : {};
   const file = await input.repository.createFile({
     key: input.key,
     sha256: input.sha256,
@@ -239,6 +260,18 @@ async function registerUploadedFile(input: {
       fileId: file.id,
       entityType: "supplier",
       entityId: supplier.id,
+      kind: input.kind,
+      createdBy: input.user.id
+    });
+    referenceId = reference.id;
+  }
+  const product = input.context.product;
+  if (product) {
+    // 产品不进 persistAll 体系，这里同样只补关联行
+    const reference = await input.repository.addReference({
+      fileId: file.id,
+      entityType: "product",
+      entityId: product.id,
       kind: input.kind,
       createdBy: input.user.id
     });

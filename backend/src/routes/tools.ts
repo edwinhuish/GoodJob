@@ -18,6 +18,8 @@ import { callAiModel, callAiModelWithWebSearch } from "../ai-model-runtime.js";
 import { aiWebSearchPolicy } from "../ai-web-search-policy.js";
 import { type AiModelConfig, type LogEntry, type OcrJob, type Order, type Product, type SessionUser, type Shipment, type ShipmentItem, type TeamSystemSettings } from "../types.js";
 import { getStore } from "../store.js";
+import { getFileRepository } from "../file-storage.js";
+import { createProductCertificate, findProductCertificate, listProductCertificates, removeProductCertificate, removeProductCertificatesForProduct, updateProductCertificate, type ProductCertificateRecord } from "../product-certificates.js";
 import { providerErrorFromUnknown } from "../provider-contract.js";
 import { syncOrderFulfillment } from "../order-service.js";
 import { recognizeTrackingCode } from "../shipment-ocr.js";
@@ -853,7 +855,156 @@ export function registerToolsRoutes(app: Express) {
     const removed = store.products[index];
     store.products.splice(index, 1);
     await store.persistProducts().catch((err) => console.error("products delete persist failed:", err));
+    // 产品删了，挂在它上面的文件引用和证书行不能留着变成孤儿
+    await removeProductCertificatesForProduct(removed.id).catch((err) => console.error("product certificates cleanup failed:", err));
+    await getFileRepository()?.removeReferencesForEntity("product", removed.id).catch((err) => console.error("product file references cleanup failed:", err));
     res.json({ product: removed, products: store.products.filter((item) => canSeeOwner(req.user!, item.ownerId, item.teamId)), categories: productCategoriesForUser(req.user!) });
+  }));
+
+  // --- 产品证书（F6）：产品级为主，订单级在订单详情里补充/覆盖 ---
+  const productCertificatePatchSchema = z.object({
+    name: z.string().trim().min(1, "证书名称不能为空").max(200),
+    certType: z.string().max(40).default(""),
+    certNo: z.string().max(120).default(""),
+    issuer: z.string().max(200).default(""),
+    issuedAt: z.string().max(20).default(""),
+    expiresAt: z.string().max(20).default(""),
+    fileId: z.string().max(64).default(""),
+    note: z.string().max(1000).default("")
+  });
+
+  function visibleProductForUser(user: SessionUser, productId: string) {
+    return getStore().products.find((item) => item.id === productId && canSeeOwner(user, item.ownerId, item.teamId)) || null;
+  }
+
+  async function withCertificateFiles(records: ProductCertificateRecord[]) {
+    const repository = getFileRepository();
+    const items = [];
+    for (const record of records) {
+      let fileName = "";
+      if (record.fileId && repository) {
+        const file = await repository.findFile(record.fileId);
+        if (file && file.status !== "recycled") fileName = file.originalName;
+      }
+      items.push({ ...record, fileName });
+    }
+    return items;
+  }
+
+  app.get("/api/tools/products/:id/certificates", requireAuth, asyncRoute(async (req, res) => {
+    const product = visibleProductForUser(req.user!, req.params.id);
+    if (!product) {
+      res.status(404).json({ message: "产品不存在或无权访问" });
+      return;
+    }
+    const records = await listProductCertificates({ productId: product.id });
+    res.json({ certificates: await withCertificateFiles(records) });
+  }));
+
+  /** 产品图片墙：直接读文件引用里 kind=product_photo 的那批，只回文件视图，不外泄存储键。 */
+  app.get("/api/tools/products/:id/photos", requireAuth, asyncRoute(async (req, res) => {
+    const product = visibleProductForUser(req.user!, req.params.id);
+    if (!product) {
+      res.status(404).json({ message: "产品不存在或无权访问" });
+      return;
+    }
+    const repository = getFileRepository();
+    if (!repository) {
+      res.json({ photos: [] });
+      return;
+    }
+    const references = await repository.referencesForEntity("product", product.id);
+    const photos = [];
+    for (const { reference, file } of references) {
+      if (reference.kind !== "product_photo" || file.status === "recycled") continue;
+      photos.push({
+        id: file.id,
+        referenceId: reference.id,
+        name: file.originalName,
+        size: file.size,
+        mime: file.mime,
+        createdAt: file.createdAt
+      });
+    }
+    res.json({ photos });
+  }));
+
+  /** 删除一张产品图片：解掉引用并回收文件，避免图片墙越积越多。 */
+  app.delete("/api/tools/products/:id/photos/:fileId", requireAuth, asyncRoute(async (req, res) => {
+    const product = visibleProductForUser(req.user!, req.params.id);
+    if (!product) {
+      res.status(404).json({ message: "产品不存在或无权维护" });
+      return;
+    }
+    const repository = getFileRepository();
+    if (!repository) {
+      res.status(503).json({ message: "文件存储未就绪" });
+      return;
+    }
+    const references = await repository.referencesForEntity("product", product.id);
+    const target = references.find(({ reference, file }) => reference.kind === "product_photo" && file.id === req.params.fileId);
+    if (!target) {
+      res.status(404).json({ message: "图片不存在" });
+      return;
+    }
+    await repository.removeReference(target.reference.id);
+    await repository.recycle(target.file.id, req.user!.id, "产品图片移除");
+    res.json({ ok: true });
+  }));
+
+  app.post("/api/tools/products/:id/certificates", requireAuth, asyncRoute(async (req, res) => {
+    const product = visibleProductForUser(req.user!, req.params.id);
+    if (!product) {
+      res.status(404).json({ message: "产品不存在或无权维护" });
+      return;
+    }
+    const body = productCertificatePatchSchema.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ message: body.error.issues[0]?.message || "证书参数不合法" });
+      return;
+    }
+    const record = await createProductCertificate({
+      ...body.data,
+      productId: product.id,
+      createdBy: req.user!.id,
+      teamId: product.teamId || req.user!.teamId
+    });
+    res.status(201).json({ certificate: record });
+  }));
+
+  app.patch("/api/tools/products/:id/certificates/:certId", requireAuth, asyncRoute(async (req, res) => {
+    const product = visibleProductForUser(req.user!, req.params.id);
+    if (!product) {
+      res.status(404).json({ message: "产品不存在或无权维护" });
+      return;
+    }
+    const existing = await findProductCertificate(req.params.certId);
+    if (!existing || existing.productId !== product.id) {
+      res.status(404).json({ message: "证书不存在" });
+      return;
+    }
+    const body = productCertificatePatchSchema.partial().safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ message: body.error.issues[0]?.message || "证书参数不合法" });
+      return;
+    }
+    const record = await updateProductCertificate(existing.id, body.data);
+    res.json({ certificate: record });
+  }));
+
+  app.delete("/api/tools/products/:id/certificates/:certId", requireAuth, asyncRoute(async (req, res) => {
+    const product = visibleProductForUser(req.user!, req.params.id);
+    if (!product) {
+      res.status(404).json({ message: "产品不存在或无权维护" });
+      return;
+    }
+    const existing = await findProductCertificate(req.params.certId);
+    if (!existing || existing.productId !== product.id) {
+      res.status(404).json({ message: "证书不存在" });
+      return;
+    }
+    await removeProductCertificate(existing.id);
+    res.json({ ok: true });
   }));
 
   app.use("/uploads", express.static(uploadsDir));
