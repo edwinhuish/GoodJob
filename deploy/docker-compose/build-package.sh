@@ -16,7 +16,7 @@ trap 'rm -rf "$STAGING_ROOT"' EXIT
 
 command -v rsync >/dev/null 2>&1 || { printf '缺少 rsync\n' >&2; exit 1; }
 printf '执行 CRM、前端和 Communication 生产构建...\n'
-npm --prefix "$PROJECT_ROOT" run build
+pnpm --dir "$PROJECT_ROOT" run build
 
 for required in \
   backend/dist/server.js \
@@ -32,13 +32,12 @@ done
 install -d "$OUTPUT_DIR" "$STAGING_DIR/backend" "$STAGING_DIR/frontend" \
   "$STAGING_DIR/whatsapp-plugin" "$STAGING_DIR/integration-sdk" \
   "$STAGING_DIR/integration-worker" "$STAGING_DIR/deploy"
-cp "$PROJECT_ROOT/package.json" "$PROJECT_ROOT/package-lock.json" "$STAGING_DIR/"
+cp "$PROJECT_ROOT/package.json" "$PROJECT_ROOT/pnpm-lock.yaml" "$PROJECT_ROOT/pnpm-workspace.yaml" "$STAGING_DIR/"
 cp "$PROJECT_ROOT/backend/package.json" "$STAGING_DIR/backend/"
 cp "$PROJECT_ROOT/frontend/package.json" "$STAGING_DIR/frontend/"
 cp "$PROJECT_ROOT/integration-sdk/package.json" "$STAGING_DIR/integration-sdk/"
 cp "$PROJECT_ROOT/integration-worker/package.json" "$STAGING_DIR/integration-worker/"
-cp "$PROJECT_ROOT/whatsapp-plugin/package.json" \
-  "$PROJECT_ROOT/whatsapp-plugin/package-lock.json" "$STAGING_DIR/whatsapp-plugin/"
+cp "$PROJECT_ROOT/whatsapp-plugin/package.json" "$STAGING_DIR/whatsapp-plugin/"
 rsync -a "$PROJECT_ROOT/backend/dist/" "$STAGING_DIR/backend/dist/"
 rsync -a "$PROJECT_ROOT/backend/resources/" "$STAGING_DIR/backend/resources/"
 rsync -a "$PROJECT_ROOT/integration-sdk/dist/" "$STAGING_DIR/integration-sdk/dist/"

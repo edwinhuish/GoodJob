@@ -3,13 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.5.0",
+    "pnpm": ">=9.0.0"
+  },
   "scripts": {
-    "pretest": "npm run build --workspace @goodjob/integration-connector-sdk",
-    "dev": "npm run app:dev",
-    "dev:mysql": "npm run app:dev",
-    "dev:services": "concurrently -k -n crm-api,crm-web,whatsapp \"npm run dev:mysql --workspace backend\" \"npm run dev --workspace frontend\" \"DATABASE_CLIENT=mysql PORT=3100 npm --prefix whatsapp-plugin run dev\"",
-    "app:personal": "node scripts/run-with-profile.mjs personal npm run dev:services",
-    "app:dev": "node scripts/run-with-profile.mjs development npm run dev:services",
+    "pretest": "pnpm --filter @goodjob/integration-connector-sdk run build",
+    "dev": "pnpm run app:dev",
+    "dev:sqlite": "pnpm run app:dev",
+    "dev:mysql": "node scripts/crm-control.mjs mysql-start && pnpm run app:dev:mysql",
+    "dev:services": "concurrently -k -n crm-api,crm-web,whatsapp \"pnpm --filter goodjob-crm-backend run dev\" \"pnpm --filter goodjob-crm-frontend run dev\" \"pnpm --filter whatsapp-crm-plugin run dev\"",
+    "app:personal": "node scripts/run-with-profile.mjs personal --store=mysql pnpm run dev:services",
+    "app:dev": "node scripts/run-with-profile.mjs development pnpm run dev:services",
+    "app:dev:mysql": "node scripts/run-with-profile.mjs development --store=mysql pnpm run dev:services",
     "crm:doctor": "node scripts/crm-control.mjs doctor",
     "crm:status": "node scripts/crm-control.mjs status",
     "crm:start": "node scripts/crm-control.mjs start",
@@ -18,23 +24,16 @@
     "crm:logs": "node scripts/crm-control.mjs logs",
     "crm:mysql-start": "node scripts/crm-control.mjs mysql-start",
     "crm:mysql-stop": "node scripts/crm-control.mjs mysql-stop",
-    "db:migrate:personal": "node scripts/run-with-profile.mjs personal npm run db:migrate:mysql --workspace backend",
-    "db:migrate:dev": "node scripts/run-with-profile.mjs development npm run db:migrate:mysql --workspace backend",
+    "db:migrate:personal": "node scripts/run-with-profile.mjs personal pnpm --filter goodjob-crm-backend run db:migrate:mysql",
+    "db:migrate:dev": "node scripts/run-with-profile.mjs development --store=mysql pnpm --filter goodjob-crm-backend run db:migrate:mysql",
     "db:profiles:provision": "node scripts/provision-local-databases.mjs",
     "db:profiles:status": "node scripts/database-profile-status.mjs",
-    "test:mysql": "node scripts/run-with-profile.mjs test npm run test:mysql:suite --workspace backend",
+    "test:mysql": "node scripts/run-with-profile.mjs test pnpm --filter goodjob-crm-backend run test:mysql:suite",
     "svn:check-database": "node scripts/check-database-safety.mjs",
-    "build": "npm run build --workspace @goodjob/integration-connector-sdk && npm run build --workspace backend && npm run build --workspace frontend && npm run build --workspace integration-worker && npm run build --workspace @goodjob/local-runner && npm --prefix whatsapp-plugin run build",
-    "test": "npm run test --workspace @goodjob/integration-connector-sdk && npm run test --workspace backend && npm run test --workspace frontend && npm run test --workspace integration-worker && npm run test --workspace @goodjob/local-runner && npm --prefix whatsapp-plugin test",
-    "test:e2e": "npm run test:e2e --workspace frontend"
+    "build": "pnpm --filter @goodjob/integration-connector-sdk run build && pnpm --filter goodjob-crm-backend run build && pnpm --filter goodjob-crm-frontend run build && pnpm --filter goodjob-crm-integration-worker run build && pnpm --filter @goodjob/local-runner run build && pnpm --filter whatsapp-crm-plugin run build",
+    "test": "pnpm --filter @goodjob/integration-connector-sdk --filter goodjob-crm-backend --filter goodjob-crm-frontend --filter goodjob-crm-integration-worker --filter @goodjob/local-runner --filter whatsapp-crm-plugin run test",
+    "test:e2e": "pnpm --filter goodjob-crm-frontend run test:e2e"
   },
-  "workspaces": [
-    "backend",
-    "frontend",
-    "integration-worker",
-    "integration-sdk",
-    "goodjob-runner"
-  ],
   "devDependencies": {
     "concurrently": "^9.2.1"
   },

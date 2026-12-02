@@ -44,6 +44,27 @@ export interface ProductCertificateInput {
 
 let poolRef: Pool | null = null;
 
+/**
+ * 非 MySQL 档位（SQLite / 内存）的证书仓库。
+ *
+ * MySQL 走 poolRef；开发档位的证书同样需要落地，但不想为它建一张表，
+ * 于是抽出一层仓储接口，由 sqlite-store 注入「内存数组 + 快照持久化」实现。
+ */
+export interface ProductCertificateStore {
+  list(filter: { productId?: string; productIds?: string[]; teamId?: string }): ProductCertificateRecord[];
+  find(id: string): ProductCertificateRecord | null;
+  create(record: ProductCertificateRecord): ProductCertificateRecord;
+  update(id: string, patch: Partial<Omit<ProductCertificateInput, "productId" | "createdBy" | "teamId">>): ProductCertificateRecord | null;
+  remove(id: string): boolean;
+  removeForProduct(productId: string): number;
+}
+
+let memoryRepository: ProductCertificateStore | null = null;
+
+export function setProductCertificateStore(repository: ProductCertificateStore | null) {
+  memoryRepository = repository;
+}
+
 export function ensureProductCertificateSchema(pool: Pool) {
   return pool.query(`CREATE TABLE IF NOT EXISTS product_certificates (
     id VARCHAR(64) PRIMARY KEY,
@@ -101,7 +122,7 @@ function toRecord(row: Record<string, unknown>): ProductCertificateRecord {
 
 /** 列出（可限定产品 / 团队）的证书，按到期日升序（无到期日排后） */
 export async function listProductCertificates(filter: { productId?: string; productIds?: string[]; teamId?: string }): Promise<ProductCertificateRecord[]> {
-  if (!poolRef) return [];
+  if (!poolRef) return memoryRepository ? sortByExpiry(memoryRepository.list(filter)) : [];
   const where: string[] = [];
   const params: unknown[] = [];
   if (filter.productId) {
@@ -119,6 +140,14 @@ export async function listProductCertificates(filter: { productId?: string; prod
   const sql = `SELECT * FROM product_certificates${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY product_id, expires_at`;
   const [rows] = await poolRef.query(sql, params);
   return (rows as Record<string, unknown>[]).map(toRecord);
+}
+
+/** 与 SQL 端 `ORDER BY product_id, expires_at` 保持一致 */
+function sortByExpiry(records: ProductCertificateRecord[]) {
+  return [...records].sort((a, b) => {
+    if (a.productId !== b.productId) return a.productId < b.productId ? -1 : 1;
+    return (a.expiresAt || "9999-12-31") < (b.expiresAt || "9999-12-31") ? -1 : 1;
+  });
 }
 
 /** 证书到期提醒窗口（天）：剩余有效期 ≤ 此值即视为「即将到期」。 */
@@ -147,15 +176,34 @@ export function withCertificateExpiry<T extends { expiresAt: string }>(records: 
 }
 
 export async function findProductCertificate(id: string): Promise<ProductCertificateRecord | null> {
-  if (!poolRef) return null;
+  if (!poolRef) return memoryRepository ? memoryRepository.find(id) : null;
   const [rows] = await poolRef.query("SELECT * FROM product_certificates WHERE id = ?", [id]);
   const row = (rows as Record<string, unknown>[])[0];
   return row ? toRecord(row) : null;
 }
 
-export async function createProductCertificate(input: ProductCertificateInput): Promise<ProductCertificateRecord> {
-  if (!poolRef) throw new Error("产品证书仓库未初始化");
-  const id = `pcert_${input.productId}_${Date.now()}_${randomUUID().slice(0, 8)}`;
+export async function createProductCertificate(input: ProductCertificateInput, id?: string): Promise<ProductCertificateRecord> {
+  id = id || `pcert_${input.productId}_${Date.now()}_${randomUUID().slice(0, 8)}`;
+  if (!poolRef) {
+    if (!memoryRepository) throw new Error("产品证书仓库未初始化");
+    const now = new Date().toISOString();
+    return memoryRepository.create({
+      id,
+      productId: input.productId,
+      name: input.name.slice(0, 200),
+      certType: (input.certType || "").slice(0, 40),
+      certNo: (input.certNo || "").slice(0, 120),
+      issuer: (input.issuer || "").slice(0, 200),
+      issuedAt: dateOnly(input.issuedAt || ""),
+      expiresAt: dateOnly(input.expiresAt || ""),
+      fileId: (input.fileId || "").slice(0, 64),
+      note: (input.note || "").slice(0, 1000),
+      createdBy: input.createdBy || "",
+      teamId: input.teamId || "",
+      createdAt: now,
+      updatedAt: now
+    });
+  }
   await poolRef.query(
     `INSERT INTO product_certificates
       (id, product_id, name, cert_type, cert_no, issuer, issued_at, expires_at, file_id, note, created_by, team_id, created_at, updated_at)
@@ -181,7 +229,10 @@ export async function createProductCertificate(input: ProductCertificateInput): 
 }
 
 export async function updateProductCertificate(id: string, patch: Partial<Omit<ProductCertificateInput, "productId" | "createdBy" | "teamId">>): Promise<ProductCertificateRecord | null> {
-  if (!poolRef) throw new Error("产品证书仓库未初始化");
+  if (!poolRef) {
+    if (!memoryRepository) throw new Error("产品证书仓库未初始化");
+    return memoryRepository.update(id, patch);
+  }
   const columns: Record<string, string> = {
     name: "name",
     certType: "cert_type",
@@ -208,14 +259,14 @@ export async function updateProductCertificate(id: string, patch: Partial<Omit<P
 }
 
 export async function removeProductCertificate(id: string): Promise<boolean> {
-  if (!poolRef) return false;
+  if (!poolRef) return memoryRepository ? memoryRepository.remove(id) : false;
   const [result] = await poolRef.query("DELETE FROM product_certificates WHERE id = ?", [id]);
   return Number((result as { affectedRows?: number }).affectedRows || 0) > 0;
 }
 
 /** 产品删除时清空其证书（附件引用由调用方一并清理） */
 export async function removeProductCertificatesForProduct(productId: string): Promise<number> {
-  if (!poolRef) return 0;
+  if (!poolRef) return memoryRepository ? memoryRepository.removeForProduct(productId) : 0;
   const [result] = await poolRef.query("DELETE FROM product_certificates WHERE product_id = ?", [productId]);
   return Number((result as { affectedRows?: number }).affectedRows || 0);
 }

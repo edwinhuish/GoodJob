@@ -1,0 +1,23 @@
+packages:
+  - backend
+  - frontend
+  - integration-worker
+  - integration-sdk
+  - goodjob-runner
+  - whatsapp-plugin
+
+# 与旧 npm workspaces 行为保持一致：依赖尽量平铺到根 node_modules，避免各包内相对路径解析差异。
+shamefullyHoist: true
+
+# 允许执行安装脚本的依赖：
+# - esbuild / protobufjs / msgpackr-extract：编译或原生二进制安装需要。
+# - puppeteer / baileys：下载环节由 PUPPETEER_SKIP_DOWNLOAD 控制，保留脚本执行能力。
+# - core-js / @scarf/scarf：仅统计或提示用途。
+allowBuilds:
+  '@scarf/scarf': true
+  '@whiskeysockets/baileys': true
+  core-js: true
+  esbuild: true
+  msgpackr-extract: true
+  protobufjs: true
+  puppeteer: true

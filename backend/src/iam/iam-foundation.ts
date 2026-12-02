@@ -500,7 +500,7 @@ async function seedPermissionCatalog(pool: mysql.Pool) {
   }
 }
 
-async function seedLegacyCompatibility(pool: mysql.Pool) {
+export async function seedLegacyCompatibility(pool: mysql.Pool) {
   await pool.query(`INSERT INTO tenants
     (id, code, name, status, plan_code, seat_limit, timezone, locale, authz_revision, created_at, updated_at)
     SELECT DISTINCT u.team_id, u.team_id,

@@ -17,8 +17,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node dist/connector-manifest-test.js",
-    "prepare": "npm run build"
+    "test": "pnpm run build && node dist/connector-manifest-test.js",
+    "prepare": "pnpm run build"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

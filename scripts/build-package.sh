@@ -56,7 +56,7 @@ cd "$PROJECT_ROOT"
 # 安装 javascript-obfuscator (如果尚未安装)
 if ! npx javascript-obfuscator --version >/dev/null 2>&1; then
   warn "javascript-obfuscator 未安装，跳过混淆 (源码保护降级)"
-  warn "如需混淆: npm install -g javascript-obfuscator"
+  warn "如需混淆: pnpm add -g javascript-obfuscator"
 else
   OBFUSCATED_DIR="$BUILD_DIR/backend-obfuscated"
   mkdir -p "$OBFUSCATED_DIR"

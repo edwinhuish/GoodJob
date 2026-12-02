@@ -141,6 +141,7 @@ import "./credential-security.js"; // 保持模块加载顺序与拆分前一致
 import { decryptProviderConfiguration, validateProviderCredentialSecurity } from "./credential-security.js";
 import "./market-analysis-runs.js"; // 保持模块加载顺序与拆分前一致
 import { createMysqlStore } from "./mysql-store.js";
+import { createSqliteStore } from "./sqlite-store.js";
 import { validateIntegrationControlPlaneConfig } from "./integrations/integration-runtime-config.js";
 import { integrationHttpRouter } from "./integrations/integration-http-routes.js";
 import "./exchange/exchange-repository.js"; // 保持模块加载顺序与拆分前一致
@@ -6954,6 +6955,16 @@ export async function startServer() {
       console.error(`GoodJob CRM MySQL unavailable, startup aborted: ${error instanceof Error ? error.message : String(error)}`);
       process.exit(1);
     }
+  } else if (process.env.CRM_STORE !== "memory") {
+    // 未显式指定 memory 且没有 MySQL 连接串时，默认落到 SQLite 文件库（开发档位）。
+    try {
+      const store = createSqliteStore({ seed: process.env.CRM_SEED_DEVELOPMENT_DATA !== "false" });
+      setStore(store);
+      console.log(`GoodJob CRM using SQLite persistence (${process.env.SQLITE_FILE || ".data/goodjob.sqlite"})`);
+    } catch (error) {
+      console.error(`GoodJob CRM SQLite unavailable, startup aborted: ${error instanceof Error ? error.message : String(error)}`);
+      process.exit(1);
+    }
   }
   if (integrationEnabled) {
     try {
@@ -7417,7 +7428,19 @@ export async function startServer() {
   }
 
   const httpServer = app.listen(port, host, () => {
-    console.log(`GoodJob CRM API listening on http://${host}:${port}`);
+    const address = httpServer.address();
+    const actualPort = typeof address === "object" && address ? address.port : port;
+    console.log(`GoodJob CRM API listening on http://${host}:${actualPort}`);
+  });
+  httpServer.on("error", (error: NodeJS.ErrnoException) => {
+    // 开发环境端口被占用（例如残留的测试进程）时自动换一个可用端口，避免 pnpm dev 直接崩溃。
+    if (error.code === "EADDRINUSE" && process.env.NODE_ENV !== "production" && process.env.CRM_PORT_STRICT !== "true") {
+      console.warn(`GoodJob CRM 端口 ${port} 已被占用，自动改用其他可用端口`);
+      httpServer.listen(0, host);
+      return;
+    }
+    console.error("GoodJob CRM API 启动失败：", error);
+    process.exit(1);
   });
   httpServer.on("upgrade", (request, socket, head) => {
     if (!request.url?.startsWith("/whatsapp-plugin/socket.io")) return;

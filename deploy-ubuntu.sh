@@ -342,7 +342,7 @@ validate_domain
 (( ${#ORGANIZATION_IDENTITY_MASTER_SECRET} >= 32 )) || die "ORGANIZATION_IDENTITY_MASTER_SECRET 至少需要 32 位"
 (( ${#PROSPECT_SOURCE_RAW_ENVELOPE_SECRET} >= 32 )) || die "PROSPECT_SOURCE_RAW_ENVELOPE_SECRET 至少需要 32 位"
 
-for required_file in package.json package-lock.json backend/package.json frontend/package.json backend/src/server.ts; do
+for required_file in package.json pnpm-lock.yaml backend/package.json frontend/package.json backend/src/server.ts; do
   [[ -f "$SOURCE_DIR/$required_file" ]] || die "源码目录缺少 $required_file：$SOURCE_DIR"
 done
 if [[ -n "$BETA_ADMIN_CREDENTIALS_SOURCE" ]]; then
@@ -396,6 +396,13 @@ if (( node_major < 20 )); then
 fi
 node_major="$(node -p 'Number(process.versions.node.split(".")[0])')"
 (( node_major >= 20 )) || die "Node.js 安装失败，需要 20 或更高版本"
+
+log "启用 pnpm（corepack）"
+if ! command -v pnpm >/dev/null 2>&1; then
+  corepack enable
+fi
+corepack prepare pnpm@12 --activate
+pnpm --version >/dev/null 2>&1 || die "pnpm 安装失败"
 
 log "2/9 准备运行用户和发布目录"
 if ! id "$APP_USER" >/dev/null 2>&1; then
@@ -465,11 +472,11 @@ rsync -a --delete \
 chown -R "$APP_USER:$APP_USER" "$RELEASE_DIR"
 
 runuser -u "$APP_USER" -- env HOME="/var/lib/$APP_USER" \
-  npm ci --no-audit --no-fund --prefix "$RELEASE_DIR"
+  corepack pnpm install --frozen-lockfile --no-fund --dir "$RELEASE_DIR"
 
 log "5/9 构建后端和前端"
 runuser -u "$APP_USER" -- env HOME="/var/lib/$APP_USER" \
-  npm run build --prefix "$RELEASE_DIR"
+  corepack pnpm run build --dir "$RELEASE_DIR"
 [[ -f "$RELEASE_DIR/backend/dist/server.js" ]] || die "后端构建产物不存在"
 [[ -f "$RELEASE_DIR/backend/dist/migrate-mysql.js" ]] || die "MySQL 增量迁移程序不存在"
 [[ -f "$RELEASE_DIR/frontend/dist/index.html" ]] || die "前端构建产物不存在"
@@ -635,7 +642,7 @@ if is_true "$PROVISION_BETA_ADMINS"; then
     HOME="/var/lib/$APP_USER" \
     DATABASE_URL="mysql://$DB_USER:$encoded_password@127.0.0.1:3306/$DB_NAME" \
     BETA_ADMIN_CREDENTIALS_FILE="$BETA_ADMIN_CREDENTIALS_FILE" \
-    npm run provision:beta-admins --prefix "$CURRENT_LINK"
+    pnpm --dir "$CURRENT_LINK" run provision:beta-admins
   chmod 0600 "$BETA_ADMIN_CREDENTIALS_FILE"
 fi
 

@@ -13,9 +13,8 @@ AES-256-GCM AuthState、Socket.IO、AI 翻译、测试和部署文档，不使�
 首次拉取后分别安装依赖：
 
 ```bash
-npm install
-npm --prefix whatsapp-plugin install --workspaces=false
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 默认地址：CRM `http://127.0.0.1:5188/`，WhatsApp 插件前端
@@ -249,11 +248,23 @@ GoodJob CRM 是一款面向外贸销售团队的网页版客户管理软件，�
 
 ## 7. 本地开发与验证
 
-数据库首次拆分（只执行一次）：
+最简启动（无需任何数据库配置，默认使用内置 SQLite 存储，自动写入演示数据）：
 
 ```bash
-cd GoodJob/CRM
-npm run db:profiles:provision
+pnpm install
+pnpm dev
+```
+
+需要使用 MySQL 时（自动启动 Docker 容器 `goodjob-mysql-dev` 并执行迁移与种子）：
+
+```bash
+pnpm dev:mysql
+```
+
+数据库首次拆分（个人库/开发库/测试库隔离部署，只执行一次）：
+
+```bash
+pnpm run db:profiles:provision
 ```
 
 该命令会先备份当前 `.env` 指向的数据库，再建立互相隔离的个人库、开发库和测试账号。
@@ -263,35 +274,35 @@ npm run db:profiles:provision
 日常使用个人库：
 
 ```bash
-npm run app:personal
+pnpm run app:personal
 ```
 
-开发时使用开发库：
+开发时使用开发库（MySQL）：
 
 ```bash
-npm run dev
+pnpm run dev:mysql
 ```
 
-`npm run dev` 固定等同于 `npm run app:dev`。每次启动都会校验数据库档位和数据库名；
+每次启动都会校验数据库档位和数据库名；
 个人档位只能连接 `goodjob_crm_personal`，开发档位只能连接 `goodjob_crm_dev`。
 
 查看两套数据库的连接状态：
 
 ```bash
-npm run db:profiles:status
+pnpm run db:profiles:status
 ```
 
 分别执行迁移：
 
 ```bash
-npm run db:migrate:personal
-npm run db:migrate:dev
+pnpm run db:migrate:personal
+pnpm run db:migrate:dev
 ```
 
 运行隔离的 MySQL 集成测试：
 
 ```bash
-npm run test:mysql
+pnpm run test:mysql
 ```
 
 MySQL 测试必须使用 `.env.test.local` 中的 `MYSQL_TEST_ADMIN_URL`，测试用例只创建并删除
@@ -300,7 +311,7 @@ MySQL 测试必须使用 `.env.test.local` 中的 `MYSQL_TEST_ADMIN_URL`，测�
 提交 SVN 前执行：
 
 ```bash
-npm run svn:check-database
+pnpm run svn:check-database
 ```
 
 SVN 只保存 `backend/schema.mysql.sql`、迁移代码及程序内的虚构开发种子；
@@ -359,8 +370,8 @@ INTEGRATION_ERPNEXT_BASE_URL=https://erp.example.com/
 先启动 CRM API，再单独启动 Worker：
 
 ```bash
-npm run start:mysql --workspace backend
-npm run start --workspace integration-worker
+pnpm --filter goodjob-crm-backend run start:mysql
+pnpm --filter integration-worker run start
 ```
 
 开发环境可设置 `INTEGRATION_FAKE_MCP_URL=http://127.0.0.1:<端口>/mcp` 验证连接、发现、审核、授权和只读调用闭环。生产环境不会注册 Fake MCP，也不接受用户输入任意 MCP URL；正式连接器必须由服务端目录预置 HTTPS 地址和主机白名单。
@@ -400,9 +411,9 @@ curl http://127.0.0.1:4188/api/health
 验证：
 
 ```bash
-npm run build
-npm run test
-npm run test:e2e
+pnpm run build
+pnpm test
+pnpm run test:e2e
 ```
 
 页面级自动化测试覆盖登录、待办、客户、资料维护、在线考试、OCR 同步和经营汇报导出。

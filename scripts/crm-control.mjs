@@ -4,32 +4,44 @@
 //   node scripts/crm-control.mjs doctor   # 前置环境检查
 //   node scripts/crm-control.mjs status   # 运行状态
 //   node scripts/crm-control.mjs start    # 后台启动 development 档（自动检查 MySQL）
-//   node scripts/crm-control.mjs stop     # 只停止本控制台/桌面启动器启动的服务组
+//   node scripts/crm-control.mjs stop     # 只停止本控制台启动的服务组
 //   node scripts/crm-control.mjs restart
 //   node scripts/crm-control.mjs logs [行数]
-//   node scripts/crm-control.mjs mysql-start | mysql-stop   # 需要 sudo 密码
+//   node scripts/crm-control.mjs mysql-start | mysql-stop   # Docker 容器启停
 //
-// 安全原则沿用桌面启动器：不结束任何不是自己启动的进程。
+// MySQL 走 Docker 容器（mysql:8.4），不依赖本机已安装的 MySQL 服务，
+// 也不需要 sudo。安全原则：不结束任何不是自己启动的进程。
 import { spawn, spawnSync } from "node:child_process";
 import {
   closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync
 } from "node:fs";
 import { get as httpGet } from "node:http";
 import { createConnection } from "node:net";
-import { homedir } from "node:os";
 import { resolve } from "node:path";
 import process from "node:process";
 import { createInterface } from "node:readline/promises";
 
 const projectRoot = resolve(import.meta.dirname, "..");
-const stateDir = resolve(homedir(), "Library/Application Support/GoodJobCRM");
+const stateDir = resolve(projectRoot, ".crm-control");
 const pidFile = resolve(stateDir, "launcher.pid");
 const logFile = resolve(stateDir, "logs/app-dev.log");
+// .env.development.local 不再是必需项：run-with-profile.mjs 会给 development 档兜底配置。
 const envFile = resolve(projectRoot, ".env.development.local");
 const appUrl = "http://127.0.0.1:5188";
-const mysqlDaemon = "system/com.oracle.oss.mysql.mysqld";
-const mysqlServerScript = "/usr/local/mysql/support-files/mysql.server";
-const MIN_NODE_MAJOR = 20;
+const MIN_NODE_MAJOR = 22;
+
+// ---- Docker MySQL 配置 ----
+const MYSQL_CONTAINER = process.env.GOODJOB_MYSQL_CONTAINER || "goodjob-mysql-dev";
+const MYSQL_IMAGE = process.env.GOODJOB_MYSQL_IMAGE || "mysql:8.4";
+const MYSQL_HOST_PORT = Number(process.env.GOODJOB_MYSQL_PORT || 3306);
+const MYSQL_ROOT_PASSWORD = process.env.GOODJOB_MYSQL_ROOT_PASSWORD || "goodjob";
+// 库名必须与 backend/src/database-profile.ts 的开发档校验一致。
+const MYSQL_DATABASE = process.env.GOODJOB_MYSQL_DATABASE || "goodjob_crm_dev";
+const MYSQL_USER = process.env.GOODJOB_MYSQL_USER || "goodjob";
+const MYSQL_PASSWORD = process.env.GOODJOB_MYSQL_PASSWORD || "goodjob";
+// run-with-profile.mjs 为 MySQL 档生成的默认连接串，与上面的容器参数保持一致。
+const defaultDatabaseUrl =
+  `mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@127.0.0.1:${MYSQL_HOST_PORT}/${MYSQL_DATABASE}`;
 
 const services = [
   { name: "CRM 前端 (vite)", port: 5188 },
@@ -60,6 +72,11 @@ function parseEnv(path) {
 
 function loadEnv() {
   return existsSync(envFile) ? parseEnv(envFile) : null;
+}
+
+function effectiveEnv() {
+  const env = loadEnv() || {};
+  return { ...env, DATABASE_URL: env.DATABASE_URL || defaultDatabaseUrl };
 }
 
 function mysqlTarget(env) {
@@ -141,14 +158,6 @@ function belongsToGroup(pid, pgid) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function ask(question) {
-  if (!process.stdin.isTTY) return false;
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = (await rl.question(`${question} [y/N] `)).trim().toLowerCase();
-  rl.close();
-  return answer === "y" || answer === "yes";
-}
-
 async function checkMysql(env) {
   const target = mysqlTarget(env);
   if (!(await portOpen(target.port, target.host))) {
@@ -178,35 +187,38 @@ async function doctor() {
 
   const major = Number(process.versions.node.split(".")[0]);
   line(major >= MIN_NODE_MAJOR ? OK : FAIL, `Node.js ${process.version}`, `需要 >= ${MIN_NODE_MAJOR}`);
-  const npm = spawnSync("npm", ["-v"], { encoding: "utf8" });
-  line(npm.status === 0 ? OK : FAIL, `npm ${npm.stdout?.trim() || "未找到"}`);
+  const pnpmVersion = spawnSync("pnpm", ["-v"], { encoding: "utf8" });
+  const pnpmOk = pnpmVersion.status === 0;
+  line(pnpmOk ? OK : FAIL, `pnpm ${pnpmVersion.stdout?.trim() || "未找到"}`,
+    pnpmOk ? "" : "运行 npm i -g pnpm 或 corepack enable");
 
   for (const dir of [".", "backend", "frontend", "whatsapp-plugin"]) {
     const has = existsSync(resolve(projectRoot, dir, "node_modules"));
     line(has ? OK : FAIL, `依赖已安装：${dir === "." ? "根目录" : dir}`,
-      has ? "" : `运行 ${dir === "whatsapp-plugin" ? "npm --prefix whatsapp-plugin install" : "npm install"}`);
+      has ? "" : "运行 pnpm install");
   }
 
-  const env = loadEnv();
-  if (!env) {
-    line(FAIL, ".env.development.local 不存在", "运行 npm run db:profiles:provision");
+  const env = effectiveEnv();
+  if (!loadEnv()) {
+    line(WARN, ".env.development.local 不存在", "使用内置默认配置（SQLite，无需手工准备）");
   } else {
-    line(env.APP_DATABASE_PROFILE === "development" ? OK : FAIL, ".env.development.local",
+    line(env.APP_DATABASE_PROFILE === "development" ? OK : WARN, ".env.development.local",
       `APP_DATABASE_PROFILE=${env.APP_DATABASE_PROFILE || "(空)"}`);
-    line(env.CRM_STORE === "mysql" ? OK : WARN, `CRM_STORE=${env.CRM_STORE || "(空)"}`);
-    line(env.DATABASE_URL ? OK : FAIL, "DATABASE_URL 已配置", mysqlTarget(env).database);
+    line(env.CRM_STORE === "mysql" ? OK : WARN, `CRM_STORE=${env.CRM_STORE || "(默认 sqlite)"}`);
   }
 
-  const mysqlBin = existsSync("/usr/local/mysql/bin/mysqld");
-  line(mysqlBin ? OK : FAIL, "MySQL 已安装", mysqlBin ? "/usr/local/mysql" : "未找到 /usr/local/mysql");
-  if (env?.DATABASE_URL) {
+  const docker = spawnSync("docker", ["version", "--format", "{{.Server.Version}}"], { encoding: "utf8" });
+  const dockerOk = docker.status === 0;
+  line(dockerOk ? OK : WARN, `Docker ${dockerOk ? docker.stdout.trim() : "不可用"}`,
+    dockerOk ? "可用于 pnpm dev:mysql" : "可选：仅 MySQL 档需要");
+  if (dockerOk) {
     const db = await checkMysql(env);
     if (db.ok) line(OK, `MySQL 连接正常 ${db.version}`, `${db.db}，${db.tables} 张表`);
-    else line(FAIL, "MySQL 不可用", db.listening ? db.error : `${db.error}，运行 npm run crm:mysql-start`);
-    if (db.ok && db.tables === 0) line(WARN, "数据库是空的", "运行 npm run db:migrate:dev");
+    else line(WARN, "MySQL 未运行", `${db.target.host}:${db.target.port}，运行 pnpm crm:mysql-start`);
+    if (db.ok && db.tables === 0) line(WARN, "数据库是空的", "运行 pnpm db:migrate:dev");
   }
 
-  if (env?.REDIS_URL) {
+  if (env.REDIS_URL) {
     const u = new URL(env.REDIS_URL);
     const up = await portOpen(Number(u.port || 6379), u.hostname);
     line(up ? OK : (env.PROSPECT_QUEUE_REQUIRED === "true" ? FAIL : WARN), "Redis", env.REDIS_URL);
@@ -214,10 +226,10 @@ async function doctor() {
     line(OK, "Redis 未启用", "REDIS_URL 为空，队列走内存模式");
   }
 
-  if (env?.LIBREOFFICE_BIN) {
+  if (env.LIBREOFFICE_BIN) {
     const has = existsSync(env.LIBREOFFICE_BIN);
     line(has ? OK : WARN, "LibreOffice", has ? env.LIBREOFFICE_BIN
-      : `${env.LIBREOFFICE_BIN} 不存在（文档转换不可用；mac 上通常是 /Applications/LibreOffice.app/Contents/MacOS/soffice）`);
+      : `${env.LIBREOFFICE_BIN} 不存在（文档转换不可用；Linux 上通常是 /usr/bin/soffice）`);
   }
 
   const pid = managedPid();
@@ -235,9 +247,9 @@ async function doctor() {
 
 // ---------- status：运行状态 ----------
 async function status({ json = false } = {}) {
-  const env = loadEnv();
+  const env = effectiveEnv();
   const pid = managedPid();
-  const db = env ? await checkMysql(env) : { ok: false, error: "缺少 .env.development.local" };
+  const db = await checkMysql(env);
   const rows = [];
   for (const svc of services) {
     const owner = portOwner(svc.port);
@@ -246,7 +258,9 @@ async function status({ json = false } = {}) {
     rows.push(row);
   }
   const appHealth = await fetchJson(`${appUrl}/api/health`);
-  const healthy = Boolean(appHealth?.ok && appHealth.store === "mysql");
+  // 默认 SQLite 档也算健康；只有 CPU 显式声明 mysql 时才要求 store === "mysql"。
+  const expectedStore = env.CRM_STORE === "mysql" ? "mysql" : null;
+  const healthy = Boolean(appHealth?.ok && (!expectedStore || appHealth.store === expectedStore));
 
   if (json) {
     console.log(JSON.stringify({ healthy, launcherPid: pid, mysql: db, services: rows, appHealth }, null, 2));
@@ -254,7 +268,7 @@ async function status({ json = false } = {}) {
   }
 
   console.log(color.b("\nGoodJob CRM 运行状态\n"));
-  console.log(`  ${db.ok ? OK : FAIL} MySQL ${db.ok ? `${db.db} (${db.version})` : color.r(db.error)}`);
+  console.log(`  ${db.ok ? OK : color.d(WARN)} MySQL ${db.ok ? `${db.db} (${db.version})` : color.d(db.error)}`);
   for (const r of rows) {
     const tag = r.up ? (r.managed ? color.d("本控制台启动") : color.y("其他方式启动")) : "";
     let extra = "";
@@ -266,24 +280,73 @@ async function status({ json = false } = {}) {
   return healthy;
 }
 
-// ---------- MySQL 启停（官方安装包的 launchd 服务，需 sudo） ----------
-function mysqlStart() {
-  console.log("启动 MySQL 需要管理员密码（sudo）。");
-  let r = spawnSync("sudo", ["launchctl", "kickstart", mysqlDaemon], { stdio: "inherit" });
-  if (r.status !== 0 && existsSync(mysqlServerScript)) {
-    r = spawnSync("sudo", [mysqlServerScript, "start"], { stdio: "inherit" });
+// ---------- MySQL 启停（Docker 容器） ----------
+function docker(args, options = {}) {
+  return spawnSync("docker", args, { encoding: "utf8", ...options });
+}
+
+function containerState() {
+  const r = docker(["inspect", "-f", "{{.State.Running}}", MYSQL_CONTAINER]);
+  if (r.status !== 0) return "missing";
+  return r.stdout.trim() === "true" ? "running" : "stopped";
+}
+
+function waitForMysqlReady(seconds = 90) {
+  return waitFor(async () => {
+    const r = docker(["exec", MYSQL_CONTAINER, "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot",
+      `-p${MYSQL_ROOT_PASSWORD}`, "--silent"]);
+    return r.status === 0;
+  }, seconds);
+}
+
+async function mysqlStart() {
+  const d = docker(["version", "--format", "{{.Server.Version}}"]);
+  if (d.status !== 0) { console.log(`${FAIL} 未检测到 Docker，请先安装并启动 Docker（https://docs.docker.com/engine/install/）`); return false; }
+
+  const state = containerState();
+  if (state === "running") {
+    console.log(`${OK} MySQL 容器 ${MYSQL_CONTAINER} 已在运行（127.0.0.1:${MYSQL_HOST_PORT}）`);
+    return true;
   }
-  return r.status === 0;
+  if (state === "stopped") {
+    console.log(`启动已有容器 ${MYSQL_CONTAINER}...`);
+    if (docker(["start", MYSQL_CONTAINER], { stdio: "inherit" }).status !== 0) return false;
+  } else {
+    console.log(`创建 MySQL 容器 ${MYSQL_CONTAINER}（镜像 ${MYSQL_IMAGE}）...`);
+    const run = docker([
+      "run", "-d", "--name", MYSQL_CONTAINER,
+      "-p", `${MYSQL_HOST_PORT}:3306`,
+      "-e", `MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}`,
+      "-e", `MYSQL_DATABASE=${MYSQL_DATABASE}`,
+      "-e", `MYSQL_USER=${MYSQL_USER}`,
+      "-e", `MYSQL_PASSWORD=${MYSQL_PASSWORD}`,
+      MYSQL_IMAGE,
+      // 开发用：开启原生密码认证、统一 utf8mb4、关闭 binlog（本项目要求 binlog 关闭）
+      "--mysql-native-password=ON",
+      "--character-set-server=utf8mb4",
+      "--collation-server=utf8mb4_unicode_ci",
+      "--disable-log-bin"
+    ], { stdio: "inherit" });
+    if (run.status !== 0) return false;
+  }
+
+  console.log("等待 MySQL 就绪...");
+  if (!(await waitForMysqlReady(90))) {
+    console.log(`${FAIL} MySQL 90 秒内未就绪，运行 docker logs ${MYSQL_CONTAINER} 查看原因`);
+    return false;
+  }
+  console.log(`${OK} MySQL 已就绪：${defaultDatabaseUrl.replace(/:[^:@/]+@/u, ":****@")}`);
+  return true;
 }
 
 function mysqlStop() {
-  console.log("停止 MySQL 需要管理员密码（sudo）。");
-  // launchd 的 KeepAlive 会自动拉起，必须用 kill 指定服务而不是直接杀进程。
-  let r = spawnSync("sudo", ["launchctl", "kill", "SIGTERM", mysqlDaemon], { stdio: "inherit" });
-  if (r.status !== 0 && existsSync(mysqlServerScript)) {
-    r = spawnSync("sudo", [mysqlServerScript, "stop"], { stdio: "inherit" });
-  }
-  return r.status === 0;
+  const state = containerState();
+  if (state === "missing") { console.log(`${OK} 未找到容器 ${MYSQL_CONTAINER}，无需停止。`); return true; }
+  if (state === "stopped") { console.log(`${OK} MySQL 容器 ${MYSQL_CONTAINER} 已停止。`); return true; }
+  console.log(`停止 MySQL 容器 ${MYSQL_CONTAINER}...`);
+  if (docker(["stop", MYSQL_CONTAINER], { stdio: "inherit" }).status !== 0) return false;
+  console.log(`${OK} 已停止（数据仍在容器内，容器名保留，下次 pnpm dev:mysql 会复用）。`);
+  return true;
 }
 
 async function waitFor(check, seconds) {
@@ -297,10 +360,11 @@ async function waitFor(check, seconds) {
 
 // ---------- start / stop ----------
 async function start({ open = true } = {}) {
+  const env = effectiveEnv();
+  const useMysql = env.CRM_STORE === "mysql";
   const existing = await fetchJson(`${appUrl}/api/health`);
-  if (existing?.ok && existing.store === "mysql") {
+  if (existing?.ok && existing.store === (useMysql ? "mysql" : "sqlite")) {
     console.log(`${OK} CRM 已在运行且健康：${appUrl}`);
-    if (open) spawnSync("open", [appUrl]);
     return true;
   }
   if (managedPid()) {
@@ -308,19 +372,18 @@ async function start({ open = true } = {}) {
     return false;
   }
 
-  const env = loadEnv();
-  if (!env) { console.log(`${FAIL} 缺少 .env.development.local，先运行 npm run db:profiles:provision`); return false; }
-
-  let db = await checkMysql(env);
-  if (!db.listening) {
-    console.log(`${WARN} MySQL 未运行（${db.target.host}:${db.target.port}）。`);
-    if (await ask("现在启动 MySQL？") && mysqlStart()) {
-      await waitFor(() => portOpen(db.target.port, db.target.host), 30);
+  if (useMysql) {
+    let db = await checkMysql(env);
+    if (!db.ok) {
+      console.log(`${WARN} MySQL 未运行（${db.target.host}:${db.target.port}），尝试启动 Docker 容器...`);
+      if (!(await mysqlStart())) return false;
       db = await checkMysql(env);
     }
+    if (!db.ok) { console.log(`${FAIL} MySQL 不可用：${db.error}`); return false; }
+    console.log(`${OK} MySQL 正常：${db.db}`);
+  } else {
+    console.log(`${OK} 使用 SQLite 持久化（backend/.data/goodjob.sqlite）`);
   }
-  if (!db.ok) { console.log(`${FAIL} MySQL 不可用：${db.error}`); return false; }
-  console.log(`${OK} MySQL 正常：${db.db}`);
 
   for (const svc of services) {
     const owner = portOwner(svc.port);
@@ -332,8 +395,8 @@ async function start({ open = true } = {}) {
 
   mkdirSync(resolve(stateDir, "logs"), { recursive: true });
   const fd = openSync(logFile, "a");
-  writeFileSync(fd, `\n===== ${new Date().toISOString()} crm-control start =====\n`);
-  const child = spawn("npm", ["run", "app:dev"], {
+  writeFileSync(fd, `\n===== ${new Date().toISOString()} crm-control start (${useMysql ? "mysql" : "sqlite"}) =====\n`);
+  const child = spawn("pnpm", ["run", useMysql ? "app:dev:mysql" : "app:dev"], {
     cwd: projectRoot,
     env: { ...process.env, GOODJOB_DESKTOP_LAUNCHER: "goodjob-crm-control", FORCE_COLOR: "0" },
     detached: true, // 新进程组，pgid === child.pid，stop 时整组结束
@@ -347,7 +410,7 @@ async function start({ open = true } = {}) {
   const ok = await waitFor(async () => {
     if (!alive(child.pid)) return true;
     const h = await fetchJson(`${appUrl}/api/health`, 2000);
-    return Boolean(h?.ok && h.store === "mysql");
+    return Boolean(h?.ok && h.store === (useMysql ? "mysql" : "sqlite"));
   }, 120);
   if (!alive(child.pid)) {
     console.log(`${FAIL} 服务组已退出，最近日志：`);
@@ -356,8 +419,7 @@ async function start({ open = true } = {}) {
     return false;
   }
   if (!ok) { console.log(`${WARN} 120 秒内健康检查未通过，服务仍在后台运行，请看日志。`); return false; }
-  console.log(`${OK} CRM 和 MySQL 健康检查通过：${appUrl}`);
-  if (open) spawnSync("open", [appUrl]);
+  console.log(`${OK} CRM 健康检查通过：${appUrl}`);
   return true;
 }
 
@@ -404,15 +466,15 @@ const flags = new Set(process.argv.slice(2));
 const commands = {
   doctor: () => doctor(),
   status: () => status({ json: flags.has("--json") }),
-  start: () => start({ open: !flags.has("--no-open") }),
+  start: () => start(),
   stop: () => stop(),
-  restart: async () => (await stop()) && start({ open: !flags.has("--no-open") }),
+  restart: async () => (await stop()) && start(),
   logs: () => { tail(Number(arg) || 80); return true; },
   "mysql-start": () => mysqlStart(),
   "mysql-stop": () => mysqlStop()
 };
 if (!commands[command]) {
-  console.log("用法：node scripts/crm-control.mjs <doctor|status|start|stop|restart|logs|mysql-start|mysql-stop> [--json] [--no-open]");
+  console.log("用法：node scripts/crm-control.mjs <doctor|status|start|stop|restart|logs|mysql-start|mysql-stop> [--json]");
   process.exit(2);
 }
 process.exitCode = (await commands[command]()) ? 0 : 1;
