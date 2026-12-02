@@ -93,6 +93,7 @@ import {
 } from "./modules/outreach";
 import { bindExchangeEvents, loadExchangeData } from "./modules/exchange";
 import { bindLeadAdsEvents, loadLeadAdsData } from "./modules/lead-ads";
+import { loadFinanceData, renderFinance } from "./modules/finance";
 import { bindSalesSkillCenterEvents, loadSalesSkillCenter } from "./modules/sales-skill-center";
 import { type ConfirmActionOptions, type ModalOptions, api, setButtonPending, toast } from "./modules/ui";
 import {
@@ -4437,6 +4438,12 @@ export function activateNavView(view: string, after?: () => void) {
   }
   if (view === "peers") {
     renderPeers();
+  }
+  if (view === "finance") {
+    renderFinance();
+    void loadFinanceData()
+      .then(() => renderFinance())
+      .catch((error) => toast(error instanceof Error ? error.message : "财务数据加载失败", "error"));
   }
   if (view === "reports") {
     void refreshExecutiveReport();

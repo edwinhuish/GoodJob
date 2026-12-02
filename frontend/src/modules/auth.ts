@@ -258,6 +258,7 @@ export const viewPermissionRequirements: Record<string, string> = {
   documents: "document.read",
   "file-center": "training.read",
   commission: "commission.read",
+  finance: "finance.read",
   reports: "report.read",
   leaderboard: "report.read",
   "daily-reports": "daily_report.read",

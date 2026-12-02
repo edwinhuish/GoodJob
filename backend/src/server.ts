@@ -41,6 +41,7 @@ import { registerProspectingRoutes } from "./routes/prospecting.js";
 import { registerReportsRoutes } from "./routes/reports.js";
 import { registerNotifyRoutes } from "./routes/notify.js";
 import { registerSocialRoutes } from "./routes/social.js";
+import { registerFinanceRoutes } from "./routes/finance.js";
 
 registerCommunicationRoutes(app);
 registerProspectListRoutes(app);
@@ -71,6 +72,7 @@ registerFilesRoutes(app);
 registerLeadFinderRoutes(app);
 registerProspectingRoutes(app);
 registerReportsRoutes(app);
+registerFinanceRoutes(app);
 
 registerSwagger(app);
 

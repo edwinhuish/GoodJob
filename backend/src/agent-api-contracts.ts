@@ -1191,6 +1191,44 @@ define("POST /api/tools/website-scrape/sync-opportunities", objectSchema(["reque
 defineMany(["POST /api/prospect-strategy-suggestions/{id}/accept", "POST /api/prospect-strategy-suggestions/{id}/reject"], objectSchema([], { note: string({ maxLength: 500 }) }), "接受或拒绝本人获客策略建议。");
 define("POST /api/prospect-strategies/{id}/schedules", objectSchema(["frequency"], { frequency: oneOf("daily", "weekly", "monthly"), timezone: string({ minLength: 1, maxLength: 100 }), recurringCostApproved: boolean() }), "为已批准策略建立定时获客计划；重复外部成本必须明确授权。");
 define("PATCH /api/reports/executive/note", objectSchema([], { note: string({ maxLength: 1000 }) }), "维护本人经营报告备注。");
+// V2 财务第一档：进项票据归集 + 银行流水台账（金额一律按分存储的整数 cents）
+const financeInvoiceFields = {
+  invoiceNo: string({ maxLength: 40 }),
+  invoiceCode: string({ maxLength: 40 }),
+  invoiceType: string({ maxLength: 40 }),
+  sellerName: string({ maxLength: 200 }),
+  sellerTaxNo: string({ maxLength: 40 }),
+  buyerName: string({ maxLength: 200 }),
+  buyerTaxNo: string({ maxLength: 40 }),
+  amountCents: integer({ minimum: 0 }),
+  taxCents: integer({ minimum: 0 }),
+  totalCents: integer({ minimum: 0 }),
+  taxRate: number({ minimum: 0, maximum: 1 }),
+  currency: string({ pattern: "^$|^[A-Z]{3}$" }),
+  issueDate: string({ maxLength: 20 }),
+  note: string({ maxLength: 1000 })
+};
+define("POST /api/tools/finance/invoices", objectSchema([], financeInvoiceFields), "手工录入一张进项发票；发票号与价税合计至少提供一项，金额只能用分（cents）整数，不得把元估成票面金额。响应 invoice.id 是写入证据。");
+define("POST /api/tools/finance/invoices/import", emptySchema, "上传一张进项发票 PDF 并抽取文本。二进制内容由用户上传流程提供，文件名走 x-file-name 头，Agent 不得伪造票面。返回的 parseStatus 为 partial/failed 时仍需人工补录。");
+define("POST /api/tools/finance/invoices/{id}/reparse", emptySchema, "对已上传发票重新做一次文本抽取与启发式解析；扫描件没有文本层会返回 422。");
+define("PATCH /api/tools/finance/invoices/{id}", objectSchema([], financeInvoiceFields), "修正当前账号可见发票的字段；只提交用户确认过的修改，不得顺手改写金额与票号。");
+define("DELETE /api/tools/finance/invoices/{id}", emptySchema, "删除发票记录并解除其与流水的绑定；附件转入回收站而不是物理删除。需要明确确认。");
+const financeTransactionFields = {
+  accountName: string({ maxLength: 200 }),
+  transactionDate: string({ maxLength: 20 }),
+  direction: oneOf("in", "out"),
+  amountCents: integer({ minimum: 0 }),
+  counterparty: string({ maxLength: 200 }),
+  summary: string({ maxLength: 500 }),
+  balanceCents: integer({ minimum: 0 }),
+  invoiceId: string({ maxLength: 64 }),
+  matchStatus: oneOf("matched", "suggested", "unmatched", "ignored"),
+  note: string({ maxLength: 1000 })
+};
+define("POST /api/tools/finance/transactions", objectSchema(["transactionDate", "direction", "amountCents"], financeTransactionFields), "手工登记一条银行流水；金额用分（cents）整数，方向必填。这条流水只是台账入账，不会自动核销发票。");
+define("POST /api/tools/finance/transactions/import", objectSchema(["csv"], { csv: string({ minLength: 1, maxLength: 500000 }), accountName: string({ maxLength: 200 }), autoSuggest: boolean() }), "粘贴银行导出的 CSV 批量导入流水；autoSuggest 只标记疑似匹配发票，不自动绑定，导入前应让用户核对 skipped 数量。");
+define("PATCH /api/tools/finance/transactions/{id}", objectSchema([], financeTransactionFields), "修改流水或确认/解除与发票的绑定；invoiceId 设为空串表示解除。手工改绑属于业务事实变更，需要用户确认。");
+define("DELETE /api/tools/finance/transactions/{id}", emptySchema, "删除一条流水记录；需要明确确认，已绑定的发票不会因此被改动。");
 // 知识库训练：整条 `/api/kb` 前缀在 agent-api-policy 里被拒收（治理控制面），
 // 契约仍然登记 —— 一旦哪天 deny 被误删，这里能立刻接住，而不是让 Agent 裸奔发布语料。
 define("POST /api/kb/training/runs", objectSchema([], {
