@@ -1010,11 +1010,11 @@ define("POST /api/orders/{id}/notes", objectSchema(["content"], {
 define("POST /api/orders/{id}/files", objectSchema([], {
   assetId: string({ minLength: 1, maxLength: 64 }),
   fileId: string({ minLength: 1, maxLength: 64 }),
-  kind: oneOf("contract", "pi", "ci", "pl", "inspection", "other"),
+  kind: oneOf("contract", "pi", "ci", "pl", "inspection", "certificate", "product_photo", "customs", "payment", "other"),
   note: string({ maxLength: 200 })
 }), "把文件关联到订单：assetId 指向文件中心的链接资料，fileId 指向已上传的真文件，二者必填其一且都必须是用户可见的真实对象。");
 define("PATCH /api/orders/{id}/files/{fileId}", objectSchema([], {
-  kind: oneOf("contract", "pi", "ci", "pl", "inspection", "other"),
+  kind: oneOf("contract", "pi", "ci", "pl", "inspection", "certificate", "product_photo", "customs", "payment", "other"),
   note: string({ maxLength: 200 })
 }), "只调整订单文件的分类与备注，不改变关联关系；分类必须取受控值，不能由模型自造。");
 define("DELETE /api/orders/{id}/files/{fileId}", emptySchema, "取消订单与文件的关联，不删除文件本身；需要明确确认关联 ID。");

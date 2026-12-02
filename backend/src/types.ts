@@ -4295,12 +4295,31 @@ export interface OrderEvent {
   createdAt: string;
 }
 
+/**
+ * 订单文件分类：唯一来源。
+ * 后端 zod 校验、前端下拉与标签、agent 接口契约都从这里取值，不要再各处手抄一份枚举。
+ */
+export const ORDER_FILE_KINDS = [
+  "contract",
+  "pi",
+  "ci",
+  "pl",
+  "inspection",
+  "certificate",
+  "product_photo",
+  "customs",
+  "payment",
+  "other"
+] as const;
+
+export type OrderFileKind = (typeof ORDER_FILE_KINDS)[number];
+
 export interface OrderFile {
   id: string;
   orderId: string;
   /** 指向文件中心 knowledge_assets.id；订单不存文件本体。 */
   assetId: string;
-  kind: "contract" | "pi" | "ci" | "pl" | "inspection" | "other";
+  kind: OrderFileKind;
   note: string;
   createdBy: string;
   createdAt: string;

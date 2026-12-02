@@ -233,9 +233,13 @@ const ORD_FILE_KIND_LABEL: Record<string, string> = {
   ci: "CI",
   pl: "PL",
   inspection: "验货",
+  certificate: "证书",
+  product_photo: "产品图片",
+  customs: "报关单",
+  payment: "付款凭证",
   other: "其他"
 };
-const ORD_FILE_KIND_ORDER = ["contract", "pi", "ci", "pl", "inspection", "other"];
+const ORD_FILE_KIND_ORDER = ["contract", "pi", "ci", "pl", "inspection", "certificate", "product_photo", "customs", "payment", "other"];
 
 /** 单据状态是后端枚举，界面上直接写 ready / draft 等于没翻译。 */
 const ORD_DOC_STATUS_LABEL: Record<string, string> = {
@@ -297,6 +301,10 @@ function ordInferFileKind(asset: { title?: string; category?: string; tags?: str
   if (/(^|[^a-z])pl([^a-z]|$)|packing list|装箱单/.test(text)) return "pl";
   if (/验货|inspection|inspect/.test(text)) return "inspection";
   if (/合同|contract|agreement|协议/.test(text)) return "contract";
+  if (/证书|certificate|certif|认证|msds|un38|电池|battery|rohs|ce认证/.test(text)) return "certificate";
+  if (/报关|customs|declaration|清关/.test(text)) return "customs";
+  if (/水单|付款|汇款|payment|receipt|tt copy|银行回单/.test(text)) return "payment";
+  if (/产品图|实拍|样品照|photo|product image|图片/.test(text)) return "product_photo";
   return "other";
 }
 

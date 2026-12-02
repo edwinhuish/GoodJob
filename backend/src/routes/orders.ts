@@ -9,7 +9,7 @@ import { z } from "zod";
 import { canSeeOwner, hasIamPermission, requireAuth } from "../auth.js";
 import { getFileRepository, isPreviewable } from "../file-storage.js";
 import { isHeicFile, isOfficeFile } from "../file-derive.js";
-import { type Order, type OrderFile, type OrderItem, type OrderStatus, type TradeDocument } from "../types.js";
+import { ORDER_FILE_KINDS, type Order, type OrderFile, type OrderFileKind, type OrderItem, type OrderStatus, type TradeDocument } from "../types.js";
 import { getStore } from "../store.js";
 import { checkOrderTransition, clearForwardTimestamps, deriveOrder, ensureOrderForWonDeal, nextOrderNo, nextSplitSeq, ORDER_STATUS_LABELS, orderShipments, recalcShippedQty, sumOrderItems, syncOrderFulfillment } from "../order-service.js";
 import { asyncRoute, fileIsAdmin, loadAccessibleFile, orderVisible } from "../server-core.js";
@@ -249,7 +249,7 @@ export function registerOrdersRoutes(app: Express) {
         // 旧结构要求 assetId 是字符串；新文件没有资产 id，留空并由 fileId 区分
         assetId: "",
         fileId: file.id,
-        kind: (["contract", "pi", "ci", "pl", "inspection", "other"].includes(reference.kind) ? reference.kind : "other") as OrderFile["kind"],
+        kind: (ORDER_FILE_KINDS.includes(reference.kind as OrderFileKind) ? reference.kind : "other") as OrderFileKind,
         note: "",
         createdBy: reference.createdBy,
         createdAt: reference.createdAt,
@@ -683,7 +683,7 @@ export function registerOrdersRoutes(app: Express) {
     const schema = z.object({
       assetId: z.string().trim().min(1).max(64).optional(),
       fileId: z.string().trim().min(1).max(64).optional(),
-      kind: z.enum(["contract", "pi", "ci", "pl", "inspection", "other"]).default("other"),
+      kind: z.enum(ORDER_FILE_KINDS).default("other"),
       note: z.string().trim().max(200).optional().default("")
     });
     const parsed = schema.safeParse(req.body);
@@ -784,11 +784,13 @@ export function registerOrdersRoutes(app: Express) {
   app.patch("/api/orders/:id/files/:fileId", requireAuth, asyncRoute(async (req, res) => {
     // 分类只能在关联时选一次，是这版最容易出错的地方：合同点成「其他」之后，
     // 详情页按类型筛选就再也找不回来。给一个只改分类/备注的入口，不动关联本身。
-    const ORDER_FILE_KIND_LABELS: Record<OrderFile["kind"], string> = {
-      contract: "合同", pi: "PI", ci: "CI", pl: "PL", inspection: "验货报告", other: "其他"
+    const ORDER_FILE_KIND_LABELS: Record<OrderFileKind, string> = {
+      contract: "合同", pi: "PI", ci: "CI", pl: "PL", inspection: "验货报告",
+      certificate: "证书", product_photo: "产品图片", customs: "报关单", payment: "付款凭证",
+      other: "其他"
     };
     const schema = z.object({
-      kind: z.enum(["contract", "pi", "ci", "pl", "inspection", "other"]).optional(),
+      kind: z.enum(ORDER_FILE_KINDS).optional(),
       note: z.string().trim().max(200).optional()
     });
     const parsed = schema.safeParse(req.body);
