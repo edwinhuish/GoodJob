@@ -17,8 +17,9 @@ import {
   type ResearchEngineSource, type Todo, type User, type WebsiteOpportunity, type WebsiteProbeAttempt,
   type WebsiteProbeEvent, type WebsiteProbeStage
 } from "./models";
+import { ACQUISITION_ROLE_LABELS } from "./models";
 import { formatTime, loadLeadProviders, renderTodos, requestDashboardRefresh, updateTodoChips } from "./dashboard";
-import { type LeadAiParsed, badge, escapeHtml, leadFinderDisplayText, prospectQualificationLoading, qs, qsa } from "./shared";
+import { type LeadAiParsed, badge, bindContactChannelCopy, contactChannelsHtml, contactScoreDimensionsHtml, escapeHtml, extractedContactTagsHtml, extractedContactsSummary, leadFinderDisplayText, prospectQualificationLoading, qs, qsa, sortExtractedContacts } from "./shared";
 import {
   leadFinderStreamConnected, leadFinderStreamRunId, leadTaskDetailLogs, leadTaskDetailTime, renderLeadFinderDetail,
   renderProspectScorecard, scheduleWebsiteProbeRefresh
@@ -383,16 +384,23 @@ export function formatProspectJoinedAt(value: string) {
 function prospectBuyerContacts(item: WebsiteOpportunity) {
   return (item.extractedContacts || []).filter((contact) =>
     (contact.emails || []).length > 0
-    && (contact.reasonCodes || []).some((code) => code === "decision_maker" || code === "purchasing")
+    && (contact.reasonCodes || []).some((code) =>
+      code in ACQUISITION_ROLE_LABELS && code !== "other")
   );
 }
 
-/** 列表行上的角色徽章：决策人优先，其次采购；没有合格联系人的候选不显示 */
+/** 列表行上的角色徽章：保留旧文案，新增部门角色用通用标签 */
 export function prospectBuyerRoleBadge(item: WebsiteOpportunity) {
+  // 全岗位多联系人：除角色徽章外，人数 > 1 时同时显示联系人总数，避免看起来「一家只有一个人」
+  const people = (item.extractedContacts || []).filter((contact) => contact.kind === "person").length;
+  const countBadge = people > 1 ? ` ${badge(`${people} 位联系人`, "gray")}` : "";
   const contacts = prospectBuyerContacts(item);
-  if (!contacts.length) return "";
-  const codes = new Set(contacts.flatMap((contact) => contact.reasonCodes || []));
-  return codes.has("decision_maker") ? badge("决策人邮箱", "green") : badge("采购人邮箱", "blue");
+  if (!contacts.length) return countBadge.trim();
+  const codes = new Set(contacts.flatMap((contact) => [...(contact.reasonCodes || []), ...(contact.roles || [])]));
+  if (codes.has("decision_maker")) return badge("决策人邮箱", "green") + countBadge;
+  if (codes.has("purchasing")) return badge("采购人邮箱", "blue") + countBadge;
+  const other = [...codes].find((code) => code in ACQUISITION_ROLE_LABELS && code !== "other");
+  return (other ? badge(`${ACQUISITION_ROLE_LABELS[other]}联系人`, "gray") : "") + countBadge;
 }
 
 export function prospectFilteredRows() {
@@ -877,6 +885,7 @@ function openProspectChannelQualification(item: WebsiteOpportunity) {
       <div class="form-field"><label>联系人类型</label><select id="prospectChannelContactType"><option value="department">部门</option><option value="named_person">具名联系人</option><option value="company_public">企业公开通道</option></select></div>
       <div class="form-field"><label>姓名</label><input id="prospectChannelName" value="${escapeHtml(item.contact)}"></div>
       <div class="form-field"><label>部门</label><input id="prospectChannelDepartment" value="${escapeHtml(item.contact || "Sales")}"></div>
+      <div class="form-field"><label>职位</label><input id="prospectChannelTitle" placeholder="例如 Purchasing Manager"></div>
       <div class="form-field"><label>通道</label><select id="prospectChannelType"><option value="email">Email</option><option value="phone">电话</option><option value="whatsapp">WhatsApp</option><option value="website_form">官网表单</option></select></div>
       <div class="form-field full"><label>联系方式</label><input id="prospectChannelValue" value="${escapeHtml(email || item.contactInfo)}"></div>
       <div class="form-field full"><label>公开来源 URL</label><input id="prospectChannelSource" value="${escapeHtml(item.website)}"></div>
@@ -897,7 +906,7 @@ function openProspectChannelQualification(item: WebsiteOpportunity) {
       contactType,
       name: value("#prospectChannelName"),
       department: value("#prospectChannelDepartment"),
-      title: "",
+      title: value("#prospectChannelTitle"),
       identityStatus: "source_confirmed",
       channelType: value("#prospectChannelType"),
       value: contactValue,
@@ -1635,8 +1644,23 @@ export function renderWebsiteProbePanel(
     </section>`;
 }
 
+const PROSPECT_SOURCE_LABELS: Record<string, string> = {
+  cli_acquisition: "本机 CLI 获客",
+  lfind: "Lfind 公开来源获客",
+  website_probe: "境外企业官网",
+  native_web_search: "AI 联网搜索",
+  codex_runner: "Codex Runner"
+};
+
+/** 候选的全部获客来源：首个来源 + 来源证据里的全部 provider（后来的入口不覆盖首个来源） */
+export function prospectAllSources(item: WebsiteOpportunity) {
+  const ids = [item.source || "", ...(item.sourceEvidence || []).map((evidence) => evidence.providerId)].filter(Boolean);
+  return [...new Set(ids)].map((id) => PROSPECT_SOURCE_LABELS[id] || (id === item.source ? item.sourceLabel || id : id));
+}
+
 export function renderExtractedContactsPanel(item: WebsiteOpportunity) {
-  const contacts = item.extractedContacts || [];
+  const contacts = sortExtractedContacts(item.extractedContacts || []);
+  const contactSummary = extractedContactsSummary(contacts);
   const attempt = latestContactEnrichment(item);
   const running = attempt?.status === "queued" || attempt?.status === "running";
   const attemptStartedAt = new Date(attempt?.startedAt || attempt?.createdAt || 0).getTime();
@@ -1700,13 +1724,8 @@ export function renderExtractedContactsPanel(item: WebsiteOpportunity) {
     if (source.status === "failed") return { text: "Review failed", cls: "is-blocked" };
     return { text: "Not identified", cls: "is-muted" };
   };
-  const channelLine = (c: { emails: string[]; phones: string[]; whatsapp: string[] }) => {
-    const parts: string[] = [];
-    if (c.emails.length) parts.push(`<span class="pe-tag">Email ${escapeHtml(c.emails.join(", "))}</span>`);
-    if (c.phones.length) parts.push(`<span class="pe-tag">Phone ${escapeHtml(c.phones.join(", "))}</span>`);
-    if (c.whatsapp.length) parts.push(`<span class="pe-tag">WhatsApp ${escapeHtml(c.whatsapp.join(", "))}</span>`);
-    return parts.join(" ") || `<span class="pe-tag">No channel</span>`;
-  };
+  // D1/D4：逐条渠道由统一渲染器生成；不在详情页另建一套链接/号码解析
+  const channelLine = (c: (typeof contacts)[number]) => contactChannelsHtml(c);
   return `
     <section class="prospect-contact-hub">
       <div class="prospect-contact-hub-head">
@@ -1736,7 +1755,8 @@ export function renderExtractedContactsPanel(item: WebsiteOpportunity) {
         ${item.ownerId === state.user?.id ? `<button class="btn prospect-contact-enrichment-button" type="button" id="prospectContactEnrichmentButton" ${running && !recoverable ? "disabled" : ""}>${running && !recoverable ? "查询中" : "深入查询"}</button>` : ""}
         <span>No qualification review is required first; AI organizes public contact details from the reviewed pages and does not guess channels.</span>
       </div>
-      ${contacts.length ? `<details class="prospect-contact-evidence"><summary>View ${contacts.length} source record(s)</summary>
+      ${contactSummary.people ? `<div class="prospect-contact-coverage"><b>联系人覆盖</b><span>${escapeHtml(contactSummary.text)}</span></div>` : ""}
+      ${contacts.length ? `<details class="prospect-contact-evidence" ${contactSummary.people > 1 ? "open" : ""}><summary>查看全部 ${contacts.length} 条联系人记录</summary>
         <div class="prospect-extracted-list">
           ${contacts.map((c) => `
             <div class="prospect-extracted-row ${c.kind === "person" ? "is-person" : "is-company"}">
@@ -1745,9 +1765,12 @@ export function renderExtractedContactsPanel(item: WebsiteOpportunity) {
                 <span class="prospect-extracted-kind">${escapeHtml(c.sourceLabel || (c.source === "website_probe" ? "Foreign company website" : c.source))} · ${escapeHtml(verificationLabel(c.verificationStatus || (c.source === "website_probe" ? "source_confirmed" : "unverified")))}</span>
               </div>
               ${c.title ? `<div class="prospect-extracted-title">${escapeHtml(c.title)}</div>` : ""}
+              ${c.kind === "person" ? `<div class="prospect-extracted-channels">${extractedContactTagsHtml(c)}</div>` : ""}
               <div class="prospect-extracted-channels">${channelLine(c)}</div>
+              ${c.evidenceQuote ? `<blockquote class="prospect-contact-evidence-quote">联系人原文：${escapeHtml(c.evidenceQuote)}</blockquote>` : ""}
               ${c.evidenceExcerpt ? `<blockquote class="prospect-contact-evidence-quote">${escapeHtml(c.evidenceExcerpt)}</blockquote>` : ""}
-              <div class="prospect-extracted-meta"><span>Confidence ${Math.round(c.confidence ?? (c.source === "website_probe" ? 82 : 65))}%</span><span>${(c.corroboratedSources || []).length > 1 ? `${c.corroboratedSources!.length} sources cross-checked` : "Single source"}</span>${c.evidenceUrl ? `<a class="prospect-extracted-src" href="${escapeHtml(c.evidenceUrl)}" target="_blank" rel="noopener">View evidence</a>` : ""}</div>
+              ${contactScoreDimensionsHtml(c)}
+              <div class="prospect-extracted-meta"><span>Confidence ${Math.round(c.confidence ?? (c.source === "website_probe" ? 82 : 65))}%</span>${typeof c.contactScore === "number" ? `<span>综合分 ${Math.round(c.contactScore)}</span>` : ""}${c.alternateTitles?.length ? `<span>其它来源职位 ${escapeHtml(c.alternateTitles.join(" / "))}</span>` : ""}<span>${(c.corroboratedSources || []).length > 1 ? `${c.corroboratedSources!.length} sources cross-checked` : "Single source"}</span>${c.evidenceUrl ? `<a class="prospect-extracted-src" href="${escapeHtml(c.evidenceUrl)}" target="_blank" rel="noopener">View evidence</a>` : ""}</div>
             </div>`).join("")}
         </div>
       </details>` : ""}
@@ -1962,6 +1985,7 @@ export function renderProspectDetail(item?: WebsiteOpportunity | null) {
       <div class="form-field"><label>联系方式</label><input id="prospectEditContactInfo" value="${escapeHtml(item.contactInfo)}" ${readonly}></div>
       <div class="prospect-field"><span>归属业务员</span><b>${escapeHtml(owner?.name || (item.ownerId === state.user?.id ? state.user?.name || "本人" : item.ownerId || "待分配"))}</b></div>
       <div class="prospect-field"><span>来源</span><b>${escapeHtml(item.sourceLabel || item.source || "自动获客")}</b></div>
+      ${prospectAllSources(item).length > 1 ? `<div class="prospect-field"><span>全部获客来源</span><b>${escapeHtml(prospectAllSources(item).join("、"))}</b></div>` : ""}
       <div class="prospect-field"><span>最近开发信</span><b>${item.lastDevelopmentEmailAt ? `${formatTime(item.lastDevelopmentEmailAt)} · ${escapeHtml(item.lastDevelopmentEmailSubject || "开发信")}` : "尚未发送"}</b></div>
       <div class="prospect-field"><span>最近触达</span><b>${item.lastTouchpointAt ? `${formatTime(item.lastTouchpointAt)} · ${escapeHtml(PROSPECT_CHANNEL_LABELS[item.lastTouchpointChannel || "email"])}` : "尚未记录"}</b></div>
       <div class="prospect-field"><span>最近回复</span><b>${item.lastReplyClassification ? escapeHtml(PROSPECT_REPLY_LABELS[item.lastReplyClassification]) : "尚未记录"}</b></div>
@@ -1998,6 +2022,7 @@ export function renderProspectDetail(item?: WebsiteOpportunity | null) {
       ${canWriteOutreach && item.status === "synced" && item.leadId ? `<button class="btn" id="prospectTodoButton">生成待办</button>` : ""}
     </div>
   `;
+  bindContactChannelCopy(box);
   qs<HTMLButtonElement>("#prospectSaveButton", box)?.addEventListener("click", (event) => void saveProspectVerification(item, event.currentTarget as HTMLButtonElement));
   qs<HTMLButtonElement>("#prospectRestoreButton", box)?.addEventListener("click", (event) => void updateProspectBatch("restore", [item.id], event.currentTarget as HTMLButtonElement));
   qs<HTMLButtonElement>("#prospectDetailSyncButton", box)?.addEventListener("click", (event) => void syncProspects([item.id], event.currentTarget as HTMLButtonElement));

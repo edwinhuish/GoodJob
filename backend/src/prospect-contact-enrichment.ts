@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { mergeCompanyContacts, type ContactEngineContext } from "./contact-engine.js";
 import type {
   ExtractedWebsiteContact,
   ProspectContactEnrichmentAttempt,
@@ -9,7 +10,8 @@ import type {
 } from "./types.js";
 
 const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/giu;
-const PHONE_PATTERN = /(?:\+|00)?\d[\d\s().-]{6,}\d/gu;
+// 号码后可跟分机（x368 / ext. 368），一起捕获后由 normalizedPhone 保留为「号码 x分机」
+const PHONE_PATTERN = /(?:\+|00)?\d[\d\s().-]{6,}\d(?:\s*\(?\s*(?:x|ext\.?|extension)\s*[:.]?\s*\d{1,6}\)?)?/giu;
 
 function unique(values: string[]) {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
@@ -17,8 +19,12 @@ function unique(values: string[]) {
 
 function normalizedPhone(value: string) {
   const prefix = value.trim().startsWith("+") ? "+" : "";
-  const digits = value.replace(/\D/gu, "");
-  return digits.length >= 7 ? `${prefix}${digits}` : "";
+  // 分机单独保留（「号码 x分机」），不能拼进号码——拼进去就成了打不通的假号码
+  const extMatch = value.match(/(?:\bx|\bext\.?|\bextension)\s*[:.]?\s*(\d{1,6})\b/iu);
+  const base = extMatch ? value.replace(extMatch[0], " ") : value;
+  const digits = base.replace(/\D/gu, "");
+  if (digits.length < 7) return "";
+  return extMatch ? `${prefix}${digits} x${extMatch[1]}` : `${prefix}${digits}`;
 }
 
 export function contactChannelsFromText(value: string) {
@@ -31,19 +37,38 @@ export function contactChannelsFromText(value: string) {
   return { emails, phones };
 }
 
-function contactIdentity(contact: ExtractedWebsiteContact) {
-  const channels = [
-    ...contact.emails.map((value) => `email:${value.toLocaleLowerCase("en-US")}`),
-    ...contact.phones.map((value) => `phone:${normalizedPhone(value)}`),
-    ...contact.whatsapp.map((value) => `whatsapp:${normalizedPhone(value)}`)
-  ].filter((value) => !value.endsWith(":"));
-  if (channels.length) return channels.sort()[0]!;
-  return [
-    contact.kind,
-    contact.name.trim().toLocaleLowerCase("en-US"),
-    contact.title.trim().toLocaleLowerCase("en-US"),
-    contact.source
-  ].join("|");
+const SOCIAL_URL_PATTERN = /https?:\/\/[^\s<>"']+/giu;
+const WHATSAPP_URL_PATTERN = /(?:https?:\/\/)?(?:wa\.me\/|whatsapp\.com\/(?:send\/?\?phone=)?)(?:\+?\d[\d\s().-]{6,}\d)/giu;
+
+/**
+ * 第一阶段 D5：Lfind 的公开来源文本支持 email/phone/whatsapp/linkedin/social 五类渠道。
+ * 只接受文本中真实出现的 URL/号码；社交主页按平台白名单归类，未知平台一律不收。
+ * 不做姓名/域名拼接，也不因为出现任意链接就认定是合格采购联系人。
+ */
+export function sourceBackedContactChannels(contactInfo: string, evidenceText = "") {
+  const text = String(contactInfo || "");
+  // WhatsApp 链接里的数字不能再当成普通电话重复抽取
+  const nonWhatsappText = text.replace(new RegExp(WHATSAPP_URL_PATTERN.source, "giu"), " ");
+  const basic = contactChannelsFromText(nonWhatsappText);
+  const evidence = String(evidenceText || "").toLocaleLowerCase("en-US");
+  const inEvidence = (value: string) => !evidence || evidence.includes(value.toLocaleLowerCase("en-US"));
+  const whatsapp = unique([...text.matchAll(new RegExp(WHATSAPP_URL_PATTERN.source, "giu"))].map((match) => {
+    const digits = match[0].replace(/\D/gu, "");
+    return digits.length >= 7 && digits.length <= 15 ? `+${digits}` : "";
+  }).filter(Boolean)).filter((value) => {
+    if (inEvidence(value)) return true;
+    // 证据里是 wa.me/<digits> 原始形式，号码按数字逐字比对（不补国家码）
+    const digits = value.replace(/\D/gu, "");
+    return evidence.replace(/\D/gu, "").includes(digits);
+  });
+  const urls = unique((text.match(SOCIAL_URL_PATTERN) || []).map((url) => url.replace(/[),.;]+$/u, "")));
+  const linkedin = urls.filter((url) => /^https?:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/(?:in|pub|company)\//iu.test(url) && inEvidence(url));
+  const social = urls.filter((url) => {
+    if (linkedin.includes(url)) return false;
+    if (/(?:wa\.me\/|whatsapp\.com\/)/iu.test(url)) return false;
+    return /^https?:\/\/(?:www\.)?(?:facebook\.com|instagram\.com|x\.com|twitter\.com|youtube\.com)\//iu.test(url) && inEvidence(url);
+  });
+  return { ...basic, whatsapp, linkedin, social };
 }
 
 const verificationRank: Record<ProspectContactEvidenceVerification, number> = {
@@ -53,63 +78,18 @@ const verificationRank: Record<ProspectContactEvidenceVerification, number> = {
   unverified: 1
 };
 
-function strongerContact(
-  left: ExtractedWebsiteContact,
-  right: ExtractedWebsiteContact
-) {
-  const leftVerification = left.verificationStatus || "unverified";
-  const rightVerification = right.verificationStatus || "unverified";
-  const leftScore = verificationRank[leftVerification] * 100
-    + (left.confidence || 0)
-    + (left.kind === "person" ? 15 : 0);
-  const rightScore = verificationRank[rightVerification] * 100
-    + (right.confidence || 0)
-    + (right.kind === "person" ? 15 : 0);
-  return rightScore > leftScore ? right : left;
-}
-
+/**
+ * 联系人证据合并：委托统一多联系人引擎（contact-engine.ts）。
+ * 保留旧函数名，是为了让官网审查、深入查询、补全服务、候选入库等全部 9 处调用点
+ * 不改调用方式就走同一套规范化 / 去重 / 合并 / 评分 / 阶段规则。
+ * context.companyWebsite 决定来源层级与邮箱域名印证，调用方应尽量传入候选官网。
+ */
 export function mergeProspectContactEvidence(
   existing: ExtractedWebsiteContact[],
-  incoming: ExtractedWebsiteContact[]
+  incoming: ExtractedWebsiteContact[],
+  context: ContactEngineContext = {}
 ) {
-  const merged = new Map<string, ExtractedWebsiteContact>();
-  for (const candidate of [...existing, ...incoming]) {
-    const contact: ExtractedWebsiteContact = {
-      ...candidate,
-      emails: unique(candidate.emails.map((value) => value.toLocaleLowerCase("en-US"))),
-      phones: unique(candidate.phones.map(normalizedPhone).filter(Boolean)),
-      whatsapp: unique(candidate.whatsapp.map(normalizedPhone).filter(Boolean)),
-      corroboratedSources: candidate.corroboratedSources || [{
-        sourceId: candidate.source,
-        sourceLabel: candidate.sourceLabel || candidate.source,
-        evidenceUrl: candidate.evidenceUrl
-      }]
-    };
-    const key = contactIdentity(contact);
-    const previous = merged.get(key);
-    if (!previous) {
-      merged.set(key, contact);
-      continue;
-    }
-    const preferred = strongerContact(previous, contact);
-    merged.set(key, {
-      ...preferred,
-      emails: unique([...previous.emails, ...contact.emails]),
-      phones: unique([...previous.phones, ...contact.phones]),
-      whatsapp: unique([...previous.whatsapp, ...contact.whatsapp]),
-      confidence: Math.max(previous.confidence || 0, contact.confidence || 0),
-      reasonCodes: unique([
-        ...(previous.reasonCodes || []),
-        ...(contact.reasonCodes || []),
-        "MULTI_SOURCE_DEDUPED"
-      ]),
-      corroboratedSources: [...new Map([
-        ...(previous.corroboratedSources || []),
-        ...(contact.corroboratedSources || [])
-      ].map((source) => [`${source.sourceId}|${source.evidenceUrl}`, source])).values()]
-    });
-  }
-  return [...merged.values()];
+  return mergeCompanyContacts(existing, incoming, context).contacts;
 }
 
 function websiteProbeProgress(attempt: NonNullable<WebsiteOpportunity["websiteProbeAttempts"]>[number]) {
@@ -153,7 +133,8 @@ export function mergeWebsiteProbeCandidateProgress(
   );
   latest.extractedContacts = mergeProspectContactEvidence(
     latest.extractedContacts || [],
-    incoming.extractedContacts || []
+    incoming.extractedContacts || [],
+    { companyWebsite: latest.website || incoming.website, companyName: latest.company, perRunLimit: Number.POSITIVE_INFINITY }
   );
   if (!latest.contactInfo && incoming.contactInfo) latest.contactInfo = incoming.contactInfo;
   if ((!latest.contact?.trim() || /^(?:待维护|待确认|未知|-|—)$/u.test(latest.contact.trim()))
@@ -297,7 +278,8 @@ export function createContactEnrichmentAttempt(input: {
   const sourceContacts = sourceRecordContactEvidence(input.candidate);
   input.candidate.extractedContacts = mergeProspectContactEvidence(
     input.candidate.extractedContacts || [],
-    sourceContacts
+    sourceContacts,
+    { companyWebsite: input.candidate.website, companyName: input.candidate.company }
   );
   const sources: ProspectContactEnrichmentSourceResult[] = [{
     id: `ces_${randomUUID()}`,

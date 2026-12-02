@@ -20,6 +20,7 @@ import {
   readProspectSourceRawRecord
 } from "./prospect-source-raw.js";
 import { withProspectVerificationReport } from "./prospect-verification.js";
+import { mergeProspectContactEvidence, sourceRecordContactEvidence } from "./prospect-contact-enrichment.js";
 import type { ProviderRecord } from "./provider-contract.js";
 import type { CrmStore } from "./store.js";
 import type {
@@ -486,6 +487,19 @@ function candidateFromRecord(
   }, hit.createdAt);
 }
 
+/** 超级搜索候选只带 contact / contactInfo 文本：按来源记录规则转结构化联系人，并入统一多联系人引擎 */
+function mergeCandidateContacts(target: WebsiteOpportunity, incoming: WebsiteOpportunity) {
+  const incomingContacts = incoming.extractedContacts?.length
+    ? incoming.extractedContacts
+    : sourceRecordContactEvidence(incoming);
+  if (!incomingContacts.length && !target.extractedContacts?.length) return;
+  target.extractedContacts = mergeProspectContactEvidence(
+    target.extractedContacts || [],
+    incomingContacts,
+    { companyWebsite: target.website || incoming.website, companyName: target.company }
+  );
+}
+
 function mergeCandidate(
   store: CrmStore,
   incoming: WebsiteOpportunity
@@ -508,6 +522,7 @@ function mergeCandidate(
         "候选确定性标识已被其它记录占用"
       );
     }
+    mergeCandidateContacts(incoming, { ...incoming, extractedContacts: incoming.extractedContacts });
     store.websiteOpportunities.unshift(incoming);
     return { candidate: incoming, created: true, materialChanges: ["new_candidate"], evidenceAdded: true };
   }
@@ -537,11 +552,20 @@ function mergeCandidate(
     existing.website = preferCandidateValue(existing.website, incoming.website, 255);
     existing.contact = preferCandidateValue(existing.contact, incoming.contact, 120);
     existing.contactInfo = preferCandidateValue(existing.contactInfo, incoming.contactInfo, 255);
+    mergeCandidateContacts(existing, incoming);
     withProspectVerificationReport(existing);
     return { candidate: existing, created: false, materialChanges, evidenceAdded: sourceEvidence.length > previousEvidenceCount };
   }
   Object.assign(existing, incoming, {
     id: existing.id,
+    // 首个获客来源不被覆盖；全部来源与证据在 sourceEvidence 中合并保留
+    source: existing.source || incoming.source,
+    sourceLabel: existing.sourceLabel || incoming.sourceLabel,
+    // 已有公司资料不被后来的入口覆盖，只补空值或占位值
+    company: preferCandidateValue(existing.company, incoming.company, 240),
+    business: /^(待维护|未知)$/u.test(existing.business || "") ? incoming.business : existing.business || incoming.business,
+    country: /^(待维护|未知)$/u.test(existing.country || "") ? incoming.country : existing.country || incoming.country,
+    description: existing.description && !/待业务员核实|待核实/u.test(existing.description) ? existing.description : incoming.description || existing.description,
     createdAt: existing.createdAt,
     status: existing.status,
     customerId: existing.customerId,
@@ -553,6 +577,7 @@ function mergeCandidate(
     sourceEvidence,
     confidence
   });
+  mergeCandidateContacts(existing, incoming);
   withProspectVerificationReport(existing);
   return { candidate: existing, created: false, materialChanges, evidenceAdded: sourceEvidence.length > previousEvidenceCount };
 }

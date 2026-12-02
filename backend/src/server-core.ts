@@ -100,7 +100,7 @@ import {
 import "./ai-engine-settings.js"; // 保持模块加载顺序与拆分前一致
 import { aiEngineAdapterLabel, clampAiEngineTimeout, engineCliProfile, readTeamAiEngineSettings, RESEARCH_ENGINE_SOURCES, resolveEngineSource } from "./ai-engine-settings.js";
 import "./ai-engine-prompts.js"; // 保持模块加载顺序与拆分前一致
-import { acquisitionExtractedContacts, acquisitionPrimaryContact, applyResearchEnginePatch, buildEmailCliPrompt, buildResearchCliPrompt, type EngineAcquisitionCompany, extractAcquisitionFindings, extractEngineJson, normalizeAcquisitionCompanies, normalizeEmailPatch, normalizeKeyPeople, normalizeTenderReport, type ResearchKeyPerson, type TenderDailyReport } from "./ai-engine-prompts.js";
+import { acquisitionExtractedContacts, acquisitionFindingContactKey, acquisitionPrimaryContact, applyResearchEnginePatch, buildEmailCliPrompt, buildResearchCliPrompt, type EngineAcquisitionCompany, extractAcquisitionFindings, extractEngineJson, normalizeAcquisitionCompanies, normalizeEmailPatch, normalizeKeyPeople, normalizeTenderReport, type ResearchKeyPerson, type TenderDailyReport } from "./ai-engine-prompts.js";
 import { getAiEngineJobRepository, type AiEngineJob } from "./ai-engine-jobs.js";
 import "./ai-engine-service.js"; // 保持模块加载顺序与拆分前一致
 import { cliTaskDone, engineInlineWaitMilliseconds, EngineUnavailableError, enqueueEngineCliTask, pickEngineRunner, readEngineCliTask, waitForEngineCliTask } from "./ai-engine-service.js";
@@ -177,7 +177,8 @@ import "./prospect-super-search.js"; // 保持模块加载顺序与拆分前一�
 import { ProspectSuperSearchError, ProspectSuperSearchRunner } from "./prospect-super-search.js";
 import { ProspectWorkerService } from "./prospect-worker-service.js";
 import "./prospect-contact-enrichment.js"; // 保持模块加载顺序与拆分前一致
-import { contactChannelsFromText, contactEnrichmentSource, createContactEnrichmentAttempt, mergeProspectContactEvidence, mergeWebsiteProbeCandidateProgress, providerContactEvidence, refreshContactEnrichmentAttempt } from "./prospect-contact-enrichment.js";
+import { finalizeCompanyContacts } from "./contact-engine.js";
+import { contactChannelsFromText, contactEnrichmentSource, createContactEnrichmentAttempt, mergeProspectContactEvidence, mergeWebsiteProbeCandidateProgress, providerContactEvidence, refreshContactEnrichmentAttempt, sourceRecordContactEvidence } from "./prospect-contact-enrichment.js";
 import { discoverProspectWebsite } from "./prospect-website-discovery.js";
 import { loadLocalEnv } from "./runtime-env.js";
 import "./swagger.js"; // 保持模块加载顺序与拆分前一致
@@ -2884,8 +2885,20 @@ export async function finalizeEngineCliJob(
     // 获客作业收尾：把 CLI 找到的公司直接同步进候选清单（website_opportunities）。
     // 无论用户还在不在页面上，这一步都必须发生——补收工序也会走这里。
     const query = (context.query || {}) as Record<string, unknown>;
-    const companies = normalizeAcquisitionCompanies(parsed);
-    const acquisition = await syncAcquisitionCandidates(user, query, companies);
+    const companies = normalizeAcquisitionCompanies(parsed, { contactLimit: Number(query.contactLimit) || undefined });
+    const finalStats = await syncAcquisitionCandidates(user, query, companies);
+    // 增量阶段（@@FOUND@@）已经新建/更新过的候选，收尾同步只会看到「未变化」；
+    // 把增量阶段的计数并回来，否则界面会显示「新增 0」而候选清单里其实多了几家（2026-11-28 验收发现）。
+    const streamed = acquisitionStreamedStats.get(job.id);
+    acquisitionStreamedStats.delete(job.id);
+    const acquisition = streamed
+      ? {
+          ...finalStats,
+          created: finalStats.created + streamed.created,
+          evidenceUpdated: finalStats.evidenceUpdated + streamed.evidenceUpdated,
+          unchanged: Math.max(0, finalStats.unchanged - streamed.created - streamed.evidenceUpdated)
+        }
+      : finalStats;
     const payload = { acquisition: { ...acquisition, query }, engineJob: publicEngineJob(doneJob), pending: false };
     await repository.finish(job.id, "succeeded", JSON.stringify(payload), "");
     return payload;
@@ -3065,10 +3078,15 @@ async function syncAcquisitionCandidates(
 ) {
   const store = getStore();
   const observedAt = new Date().toISOString();
-  // 用户口径：CLI 获客只要「决策人或采购人邮箱」。没有这种联系人的公司一律不入池，
-  // 但要如实回报被挡掉多少家——否则用户只看到「返回 12 家、新增 3 条」会以为程序漏数据。
+  // 全岗位多联系人口径：至少有一位可保存的真实具名联系人才入池（不再只收决策人/采购人邮箱），
+  // 被挡掉的家数仍要如实回报——否则用户只看到「返回 12 家、新增 3 条」会以为程序漏数据。
   const accepted = companies.filter((record) => record.qualified);
   const rejected = companies.length - accepted.length;
+  // 统一联系人引擎给出最终阶段/评分：统计与落库用同一份结果，不能各算各的
+  const unifiedContacts = new Map(accepted.map((record) => [record, finalizeCompanyContacts(
+    acquisitionExtractedContacts(record, observedAt),
+    { companyWebsite: record.website, companyName: record.company }
+  )]));
   const opportunities: WebsiteOpportunity[] = accepted.map((record) => {
     const primary = acquisitionPrimaryContact(record);
     return {
@@ -3091,7 +3109,7 @@ async function syncAcquisitionCandidates(
       confidence: record.confidence ?? undefined,
       // extracted_contacts_json 是候选池既有的结构化联系人字段（网页抽取也写这里），
       // CLI 找到的人写同一处：候选详情、角色徽章、发信收件人都能直接读到，无需新表新列。
-      extractedContacts: acquisitionExtractedContacts(record, observedAt)
+      extractedContacts: unifiedContacts.get(record) || []
     };
   });
   const { opportunities: touched, incrementalStats } = persistProviderOpportunities(opportunities, {
@@ -3102,10 +3120,18 @@ async function syncAcquisitionCandidates(
   // 全量 persist 又要几分钟才轮到——内存态新插入会被 reload 抹掉（2026-10-06 实锤）。
   // 所以这里必须走 persistProspectCandidates 定向立即写库，保证增量结果「搜到即落库」。
   await persistCandidateChanges(store, touched, false);
+  const savedContacts = [...unifiedContacts.values()].flat().filter((contact) => contact.kind === "person");
   return {
     rawCount: companies.length,
     qualifiedCount: accepted.length,
     rejected,
+    // 全岗位多联系人：如实报告找到多少人、各阶段多少人
+    contactsFound: savedContacts.length,
+    contactsByStage: {
+      discovered: savedContacts.filter((contact) => contact.stage === "discovered").length,
+      verified: savedContacts.filter((contact) => contact.stage === "verified").length,
+      recommended: savedContacts.filter((contact) => contact.stage === "recommended").length
+    },
     created: incrementalStats.newCount,
     evidenceUpdated: incrementalStats.evidenceUpdatedCount,
     unchanged: incrementalStats.unchangedCount,
@@ -3118,18 +3144,34 @@ async function syncAcquisitionCandidates(
 // 提示词（buildAcquisitionCliPrompt）要求 CLI 边搜边打标记行；这里从任务事件流
 // （assistant 文本，Runner 实时推给 CRM 存档）里逐行抠出来、去重后立刻入池，
 // 不再等整个任务结束。搜到多少返回多少，用户在候选清单里实时可见。
-/** 每个作业已同步过的发现签名（company|website），避免轮询重复触发；进程重启后丢失也只是多跑一次幂等同步 */
+/** 每个作业已同步过的发现签名（公司 + 联系人集合），避免轮询重复触发；进程重启后丢失也只是多跑一次幂等同步 */
 const acquisitionFindingsSeen = new Map<string, Set<string>>();
+/** 每个作业在增量阶段新建/更新的候选数，收尾时并入作业统计 */
+const acquisitionStreamedStats = new Map<string, { created: number; evidenceUpdated: number }>();
 
 function acquisitionFindingKey(record: EngineAcquisitionCompany) {
-  return `${record.company.trim().toLowerCase()}|${record.website.trim().toLowerCase()}`;
+  const contacts = record.contacts
+    .map((contact) => acquisitionFindingContactKey(contact, record.company, record.website))
+    .sort()
+    .join(",");
+  return `${record.company.trim().toLowerCase()}|${record.website.trim().toLowerCase()}|${contacts}`;
 }
 
 /** 把作业事件流里还没同步过的发现同步进候选清单；返回该作业累计已同步数（供前端实时展示） */
 export async function syncAcquisitionFindingsFromEvents(job: AiEngineJob, texts: string[]): Promise<number> {
   if (job.kind !== "search") return 0;
-  const findings = extractAcquisitionFindings(texts.join("\n"));
-  // 增量入池同样按「决策人/采购人邮箱」准入：没有合格联系人的公司不落库，
+  const requestQuery = (() => {
+    try {
+      const request = JSON.parse(job.requestJson || "{}") as { query?: Record<string, unknown> };
+      return request.query || {};
+    } catch {
+      return {} as Record<string, unknown>;
+    }
+  })();
+  const findings = extractAcquisitionFindings(texts.join("\n"), {
+    contactLimit: Number(requestQuery.contactLimit) || undefined
+  });
+  // 增量入池同样按「至少一位可保存的具名联系人」准入：没有的公司不落库，
   // 但留在 findings 里被 dedupe 记一次，避免同一家被反复重试。
   const qualified = findings.filter((record) => record.qualified);
   let seen = acquisitionFindingsSeen.get(job.id);
@@ -3156,7 +3198,12 @@ export async function syncAcquisitionFindingsFromEvents(job: AiEngineJob, texts:
           return {} as Record<string, unknown>;
         }
       })();
-      await syncAcquisitionCandidates(publicUser(owner), (context.query || {}) as Record<string, unknown>, fresh);
+      const stats = await syncAcquisitionCandidates(publicUser(owner), (context.query || {}) as Record<string, unknown>, fresh);
+      const previous = acquisitionStreamedStats.get(job.id) || { created: 0, evidenceUpdated: 0 };
+      acquisitionStreamedStats.set(job.id, {
+        created: previous.created + stats.created,
+        evidenceUpdated: previous.evidenceUpdated + stats.evidenceUpdated
+      });
     }
   }
   return seen.size;
@@ -4296,6 +4343,7 @@ async function convertAgentProspectToLead(
     item.teamId === session.teamId && item.ownerId === session.id && item.tenantProspectId === candidate.tenantProspectId
   );
   linkedCandidates.forEach((item) => {
+    item.leadId = result.lead.id;
     migrateProspectFollowUpTodos(store, item, result.lead.id);
     linkProcurementContextToLead(store, item, result.lead.id);
   });
@@ -5020,7 +5068,7 @@ const contactResearchResultSchema = z.object({
     value: z.string().trim().max(320),
     sourceUrl: z.string().trim().url().max(1200),
     sourceQuote: z.string().trim().max(1200)
-  }).passthrough()).max(20).default([]),
+  }).passthrough()).max(60).default([]),
   noResultReason: z.string().trim().max(1000).optional().default("")
 }).passthrough();
 
@@ -5056,6 +5104,32 @@ function researchContactEvidence(input: {
     const sourceUrl = normalizedResearchUrl(item.sourceUrl);
     if (!sourceUrl || !nativeResearchCitationAllowed(sourceUrl)) continue;
     if (allowedUrls?.length && !allowedUrls.includes(sourceUrl)) continue;
+    // 全岗位多联系人：没有联系方式、但原文同时出现姓名与职位的人也保留（统一引擎记为「发现」）
+    if (!item.value.trim()) {
+      const quote = item.sourceQuote.toLocaleLowerCase("en-US");
+      if (item.name && item.title
+        && quote.includes(item.name.toLocaleLowerCase("en-US").split(/\s+/u).at(-1) || "\u0000")) {
+        contacts.push({
+          kind: "person",
+          name: item.name,
+          title: item.title,
+          emails: [],
+          phones: [],
+          whatsapp: [],
+          source: input.sourceId,
+          sourceLabel: input.sourceLabel,
+          sourceKind: input.sourceKind,
+          confidence: input.sourceKind === "web_search" ? 60 : 55,
+          verificationStatus: "unverified",
+          observedAt: new Date().toISOString(),
+          reasonCodes: [input.sourceKind === "web_search" ? "CONTACT_NATIVE_WEB_SEARCH_CITED" : "CONTACT_RUNNER_RESEARCH_CITED"],
+          evidenceQuote: item.sourceQuote,
+          corroboratedSources: [{ sourceId: input.sourceId, sourceLabel: input.sourceLabel, evidenceUrl: sourceUrl }],
+          evidenceUrl: sourceUrl
+        });
+      }
+      continue;
+    }
     if (!contactValueInEvidence(item.value, item.sourceQuote)) continue;
     const channels = contactChannelsFromText(item.value);
     const whatsapp = /whatsapp/iu.test(item.channel) ? channels.phones : [];
@@ -5099,8 +5173,11 @@ function contactResearchPrompt(candidate: WebsiteOpportunity) {
     "Only research companies outside China, Hong Kong, Macau and Taiwan. Do not use .cn, .hk, .mo or .tw websites.",
     "Do not log in, bypass CAPTCHA, automatically collect content from social networks, download files or invent likely email patterns.",
     "Prefer the official company website, official business directory API results and regulator or chamber pages.",
+    "Cover ALL relevant named people, not one best contact: purchasing/procurement, sales/business development, supply chain, operations, production/plant, engineering/technical/quality and management. Keep several people per department; do not stop after finding the CEO or owner.",
+    "Return one entry per person per channel. A person with name + title on a cited page but no personal channel is still valid: use an empty value and quote the text showing the name and title.",
+    "A company switchboard is not a personal phone: only attach a phone or extension to a person when the page prints it next to that person. Write extensions as \"<number> x<ext>\".",
     "Return only one JSON object with this shape:",
-    '{"contacts":[{"name":"","title":"","channel":"email|phone|whatsapp","value":"","sourceUrl":"https://...","sourceQuote":"exact text containing the contact value"}],"noResultReason":""}',
+    '{"contacts":[{"name":"","title":"","channel":"email|phone|whatsapp|none","value":"","sourceUrl":"https://...","sourceQuote":"exact text containing the name/title and the contact value"}],"noResultReason":""}',
     "If no contact value has an exact source quote and URL, return an empty contacts array and explain why."
   ].join("\n");
 }
@@ -5287,7 +5364,8 @@ async function executeNativeContactResearch(
       });
       context.candidate.extractedContacts = mergeProspectContactEvidence(
         context.candidate.extractedContacts || [],
-        parsed.contacts
+        parsed.contacts,
+        { companyWebsite: context.candidate.website, companyName: context.candidate.company }
       );
       const preferred = parsed.contacts[0];
       if (preferred && !context.candidate.contactInfo) {
@@ -5460,7 +5538,8 @@ async function executeRunnerContactResearch(
       });
       context.candidate.extractedContacts = mergeProspectContactEvidence(
         context.candidate.extractedContacts || [],
-        parsed.contacts
+        parsed.contacts,
+        { companyWebsite: context.candidate.website, companyName: context.candidate.company }
       );
       const preferred = parsed.contacts[0];
       if (preferred && !context.candidate.contactInfo) {
@@ -5658,7 +5737,8 @@ async function executeContactEnrichment(
     }) : [];
     latestCandidate.extractedContacts = mergeProspectContactEvidence(
       latestCandidate.extractedContacts || [],
-      contacts
+      contacts,
+      { companyWebsite: latestCandidate.website, companyName: latestCandidate.company }
     );
     if (enriched) {
       latestCandidate.sourceEvidence = mergeProviderEvidence(
@@ -6026,6 +6106,8 @@ export function isSameProviderOpportunity(existing: WebsiteOpportunity, incoming
   // 但携带各自 providerRecordId 的记录是独立证据，必须保留（见 self-test 契约）。
   // 名字键过短（<4 字符）不参与，避免误并「3M」之类的短名牌。
   if (existingRecordKeys.size > 0 || incomingRecordKeys.size > 0) return false;
+  // 双方都有官网且域名不同 → 视为不同公司（与 CLI 获客的公司归并口径一致）
+  if (existingDomain && incomingDomain && existingDomain !== incomingDomain) return false;
   const existingNameKey = normalizeCrmCompanyName(existing.company || "");
   const incomingNameKey = normalizeCrmCompanyName(incoming.company || "");
   return Boolean(
@@ -6088,6 +6170,27 @@ function providerOpportunityDetailsChanged(
   );
 }
 
+const CANDIDATE_PLACEHOLDER_TEXT = /^(待维护|待确认|未知|unknown|n\/a|-|—|公开来源候选，待核实。|本机 CLI 获客候选，待业务员核实。|公开来源候选，待业务员核实。)$/iu;
+
+/**
+ * 已有候选的公司资料不被后来的入口覆盖：已有值非空且不是占位文本就保留，后来的入口只补空值。
+ * 2026-11-28 验收实测：数据源搜索按域名命中 East Bay Tire Co. 后，把公司名改成了网页标题
+ * 「East Bay Tire Wholesale Distributor & Fleet Solutions」，业务、描述、官网写法也被一并覆盖。
+ */
+function preferExistingCandidateText(existing: string | undefined, incoming: string | undefined) {
+  const current = String(existing || "").trim();
+  return current && !CANDIDATE_PLACEHOLDER_TEXT.test(current) ? existing! : incoming || existing || "";
+}
+
+/**
+ * 候选带来的联系人：结构化 extractedContacts 优先；只有 contact / contactInfo 文本字段的入口
+ * （数据源搜索、官网抓取工具、超级搜索）用来源记录规则转成结构化联系人，再进统一引擎。
+ */
+function candidateIncomingContacts(item: WebsiteOpportunity) {
+  if (item.extractedContacts?.length) return item.extractedContacts;
+  return sourceRecordContactEvidence(item);
+}
+
 export function persistProviderOpportunities(
   opportunities: WebsiteOpportunity[],
   inputStats: Pick<LeadFinderIncrementalStats, "rawCount" | "deduplicatedCount"> & {
@@ -6114,6 +6217,10 @@ export function persistProviderOpportunities(
     withProspectVerificationReport(item);
     const existing = store.websiteOpportunities.find((row) => isSameProviderOpportunity(row, item));
     if (!existing) {
+      // 新候选同样走统一联系人引擎（单次上限、评分、阶段），不让「首次入库」绕过规则
+      item.extractedContacts = mergeProspectContactEvidence([], candidateIncomingContacts(item), {
+        companyWebsite: item.website, companyName: item.company
+      });
       store.websiteOpportunities.unshift(item);
       newIds.add(item.id);
       incrementalStats.newCount += 1;
@@ -6181,7 +6288,12 @@ export function persistProviderOpportunities(
       // 「待维护」，CLI 再次找到决策人/采购人邮箱也写不进去（用户会以为获客没生效）。
       if (!existing.contactInfo && item.contactInfo) existing.contactInfo = item.contactInfo;
       if ((!existing.contact || existing.contact === "待维护") && item.contact) existing.contact = item.contact;
-      if (!existing.extractedContacts?.length && item.extractedContacts?.length) existing.extractedContacts = item.extractedContacts;
+      // 合并而非只在空时赋值：重复获客发现的新联系人要补进来，已有联系人（含评分与 scoreDimensions）不被覆盖
+      existing.extractedContacts = mergeProspectContactEvidence(
+        existing.extractedContacts || [],
+        candidateIncomingContacts(item),
+        { companyWebsite: existing.website || item.website, companyName: existing.company }
+      );
       existing.sourceEvidence = sourceEvidence;
       existing.confidence = confidence;
       existing.searchReport = item.searchReport || prospectSearchReport({
@@ -6191,17 +6303,35 @@ export function persistProviderOpportunities(
       if (reportNeedsRefresh) withProspectVerificationReport(existing);
       return existing;
     }
+    const mergedExtractedContacts = mergeProspectContactEvidence(
+      existing.extractedContacts || [],
+      candidateIncomingContacts(item),
+      { companyWebsite: existing.website || item.website, companyName: existing.company }
+    );
     Object.assign(existing, item, {
       id: existing.id,
+      // 首个获客来源不被后来的入口覆盖（2026-11-28：Lfind 曾把 CLI 获客候选的 source 改成 lfind）；
+      // 全部来源及其证据保存在 sourceEvidence（mergeProviderEvidence 合并，不丢历史）
+      source: existing.source || item.source,
+      sourceLabel: existing.sourceLabel || item.sourceLabel,
+      company: preferExistingCandidateText(existing.company, item.company),
+      business: preferExistingCandidateText(existing.business, item.business),
+      country: preferExistingCandidateText(existing.country, item.country),
+      website: preferExistingCandidateText(existing.website, item.website),
+      description: preferExistingCandidateText(existing.description, item.description),
       status: existing.status,
       customerId: existing.customerId,
       dealId: existing.dealId,
       leadId: existing.leadId,
       createdAt: existing.createdAt,
+      // 主联系方式不被新候选覆盖；新候选只补空值
+      contact: existing.contact && existing.contact !== "待维护" ? existing.contact : item.contact,
+      contactInfo: existing.contactInfo || item.contactInfo,
       sourceEvidence,
       confidence,
       verificationReport: existingVerificationReport
     });
+    existing.extractedContacts = mergedExtractedContacts;
     if (reportNeedsRefresh) withProspectVerificationReport(existing);
     return existing;
   });

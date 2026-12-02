@@ -12,6 +12,34 @@ export type DashboardPeriod = "today" | "week" | "month";
 export const DASHBOARD_LIVE_REFRESH_MS = 30_000;
 export const EXCHANGE_RATE_REFRESH_MS = 15 * 60 * 1000;
 
+/** CLI 获客联系人角色码 → 中文标签（含旧的两类，旧数据徽章文案不变） */
+/** 采购中心角色（可多选） */
+export const ACQUISITION_BUYING_ROLE_LABELS: Record<string, string> = {
+  decision_maker: "决策人",
+  purchaser: "采购执行",
+  influencer: "影响者",
+  technical_evaluator: "技术评估",
+  end_user: "使用方"
+};
+
+/** 联系人阶段：发现 → 验证 → 推荐 */
+export const CONTACT_STAGE_LABELS: Record<string, string> = {
+  discovered: "已发现",
+  verified: "已验证",
+  recommended: "推荐"
+};
+
+export const ACQUISITION_ROLE_LABELS: Record<string, string> = {
+  decision_maker: "决策人",
+  purchasing: "采购人",
+  supply_chain: "供应链",
+  technical: "技术",
+  production: "生产",
+  operations: "运营",
+  commercial: "商务",
+  other: "其他"
+};
+
 export interface User {
   id: string;
   name: string;
@@ -1993,6 +2021,19 @@ export interface WebsiteOpportunity {
     emails: string[];
     phones: string[];
     whatsapp: string[];
+    /** 公开页面逐字出现的 LinkedIn 主页；历史 JSON 缺省，按空数组处理 */
+    linkedin?: string[];
+    /** 其它公开商务社交主页（Facebook / X / Instagram / YouTube 等） */
+    socialProfiles?: string[];
+    /** 逐条联系方式：类型 / 值 / 来源 / 证据 / 来源验证 / 身份归属；历史 JSON 缺省 */
+    channels?: Array<{
+      channelType: "email" | "phone" | "whatsapp" | "linkedin" | "social";
+      value: string;
+      sourceUrl: string;
+      evidenceQuote: string;
+      verificationStatus: "verified" | "source_confirmed" | "syntax_valid" | "unverified";
+      identityAttribution?: "identity_confirmed" | "identity_unconfirmed" | "company_channel";
+    }>;
     source: string;
     sourceLabel?: string;
     sourceKind?: "source_record" | "contact_provider" | "web_search" | "official_website" | "local_runner" | "manual";
@@ -2001,8 +2042,32 @@ export interface WebsiteOpportunity {
     observedAt?: string;
     reasonCodes?: string[];
     evidenceExcerpt?: string;
+    /** 逐维评分与证据，随候选 JSON 保存；客户详情可据此追溯 */
+    scoreDimensions?: Array<{
+      key: string;
+      score: number;
+      verified: boolean;
+      inferred: boolean;
+      evidence: string;
+      code: string;
+      reason: string;
+    }>;
     corroboratedSources?: Array<{ sourceId: string; sourceLabel: string; evidenceUrl: string }>;
     evidenceUrl: string;
+    /** 全岗位多联系人字段（CLI 获客写入，其它来源可缺省） */
+    department?: string;
+    roles?: string[];
+    buyingRoles?: string[];
+    declaredBuyingRoles?: string[];
+    stage?: "discovered" | "verified" | "recommended";
+    rank?: number;
+    evidenceQuote?: string;
+    evidenceUrlFallback?: boolean;
+    /** 统一联系人引擎综合分（所有入口同一算法） */
+    contactScore?: number;
+    engineReasons?: string[];
+    alternateTitles?: string[];
+    mergeLog?: Array<{ at: string; source: string; change: string }>;
   }>;
   contactEnrichmentAttempts?: Array<{
     id: string;

@@ -1932,6 +1932,31 @@ export type ProspectContactEvidenceVerification =
   | "syntax_valid"
   | "unverified";
 
+/** 逐条联系方式类型：随 extracted_contacts_json 保存，不新增数据库列/表 */
+export type ExtractedContactChannelType = "email" | "phone" | "whatsapp" | "linkedin" | "social";
+
+/**
+ * 身份归属状态：与「来源验证」严格分开。
+ * - identity_confirmed：同一段逐字证据同时出现联系人姓名与该渠道值，足以归属到当前联系人；
+ * - identity_unconfirmed：渠道在公开页面可见，但没有足够证据归属到当前联系人（默认）；
+ * - company_channel：公司公开渠道（公司级社交主页、总机等），不属于任何员工。
+ * 旧 JSON 没有该字段：前端按 identity_unconfirmed 显示，绝不自动升级为已确认。
+ */
+export type ExtractedContactIdentityAttribution =
+  | "identity_confirmed"
+  | "identity_unconfirmed"
+  | "company_channel";
+
+/** 单条联系方式：值 + 类型 + 来源页 + 逐字证据 + 来源验证状态 + 身份归属状态 */
+export interface ExtractedContactChannel {
+  channelType: ExtractedContactChannelType;
+  value: string;
+  sourceUrl: string;
+  evidenceQuote: string;
+  verificationStatus: ProspectContactEvidenceVerification;
+  identityAttribution?: ExtractedContactIdentityAttribution;
+}
+
 // 多来源联系人快照与既有 contactInfo 字符串并存，不自动越过人工触达审核。
 export interface ExtractedWebsiteContact {
   kind: "company" | "person";
@@ -1940,6 +1965,12 @@ export interface ExtractedWebsiteContact {
   emails: string[];
   phones: string[];
   whatsapp: string[];
+  /** 公开页面上逐字可见的 LinkedIn 主页链接；不登录、不抓取领英平台 */
+  linkedin?: string[];
+  /** 其它公开商务社交主页链接（X/Twitter、Facebook、Instagram 等） */
+  socialProfiles?: string[];
+  /** 逐条联系方式（类型/值/来源/证据/状态），与上面的数组同源，便于按类型消费 */
+  channels?: ExtractedContactChannel[];
   source: string;
   sourceLabel?: string;
   sourceKind?: ProspectContactEvidenceSourceKind;
@@ -1948,12 +1979,49 @@ export interface ExtractedWebsiteContact {
   observedAt?: string;
   reasonCodes?: string[];
   evidenceExcerpt?: string;
+  /** 逐维评分与证据，随 extracted_contacts_json 保存；不新增列/表 */
+  scoreDimensions?: Array<{
+    key: string;
+    score: number;
+    verified: boolean;
+    inferred: boolean;
+    evidence: string;
+    code: string;
+    reason: string;
+  }>;
   corroboratedSources?: Array<{
     sourceId: string;
     sourceLabel: string;
     evidenceUrl: string;
   }>;
   evidenceUrl: string;
+  /** 以下为全岗位多联系人字段（CLI 获客写入；其它来源可缺省），均随 extracted_contacts_json 保存 */
+  /** 部门（页面原文优先，否则按职能推导） */
+  department?: string;
+  /** 全部职能角色，可多选：decision_maker / purchasing / supply_chain / technical / production / operations / commercial / other */
+  roles?: string[];
+  /** 采购中心角色，可多选：decision_maker / purchaser / influencer / technical_evaluator / end_user（职位原文推导） */
+  buyingRoles?: string[];
+  /** 模型声明、未经职位原文印证的采购中心角色 */
+  declaredBuyingRoles?: string[];
+  /** 发现 → 验证 → 推荐 */
+  stage?: "discovered" | "verified" | "recommended";
+  /** 公司内按业务相关性的排序位次（1 起） */
+  rank?: number;
+  /** 来源页面上的逐字证据 */
+  evidenceQuote?: string;
+  /** evidenceUrl 是公司级回退来源（不是此人自己的来源页），不能据此验证个人 */
+  evidenceUrlFallback?: boolean;
+  /** 统一联系人引擎的综合分（与 confidence 的来源置信度区分；所有入口同一算法） */
+  contactScore?: number;
+  /** 统一引擎的判定原因码（阶段、总机、待核查等），每次重算时整体替换 */
+  engineReasons?: string[];
+  /** 同一人在其它来源出现过的不同职位（不覆盖主职位） */
+  alternateTitles?: string[];
+  /** 已合并进本记录的其它姓名写法（如 Joseph M. Pehanick）：后续合并要与全部写法比对，防止经由无中间名的记录把 J. 与 M. 间接合并 */
+  nameVariants?: string[];
+  /** 合并变更记录：只在真正有变化时追加（保证幂等），最多 20 条 */
+  mergeLog?: Array<{ at: string; source: string; change: string }>;
 }
 
 export type ProspectContactEnrichmentSourceStatus =
