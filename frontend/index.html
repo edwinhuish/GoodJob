@@ -24150,6 +24150,16 @@
 .pc-cert-main { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .pc-cert-main strong { font-size:13px; color:var(--pc-ink); font-weight:600; }
 .pc-cert-main small { font-size:11.5px; color:var(--pc-muted); }
+/* 到期色标：已过期 / 60 天内到期，靠左侧竖条 + 文字色区分，不抢主信息。 */
+.pc-cert-item.pc-cert-expired { border-color:var(--pc-red); box-shadow:inset 3px 0 0 var(--pc-red); }
+.pc-cert-item.pc-cert-expired .pc-cert-expiry { color:var(--pc-red); font-weight:600; }
+.pc-cert-item.pc-cert-soon { border-color:#e0a327; box-shadow:inset 3px 0 0 #e0a327; }
+.pc-cert-item.pc-cert-soon .pc-cert-expiry { color:#a06d00; font-weight:600; }
+/* .form-item input 默认撑满宽度 + 32px 高，复选框必须在这里抵消，否则会被拉成大方块。 */
+.form-item .pc-check-row { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--pc-muted); }
+.form-item .pc-check-row input[type="checkbox"] { width:15px; height:15px; padding:0; margin:0; flex:none; accent-color:var(--brand); cursor:pointer; }
+.pc-cert-alert-list { display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow:auto; }
+.pc-cert-alert-hint { margin:0 0 4px; font-size:12.5px; color:var(--pc-muted); }
 .pc-cert-side { display:flex; align-items:center; gap:8px; flex:none; }
 .pc-cert-file { font-size:12px; color:var(--pc-blue); text-decoration:none; }
 .pc-cert-file:hover { text-decoration:underline; }
@@ -34763,6 +34773,7 @@ body.platform-mode .workspace-tabs { display:none !important; }
               </div>
               <span class="selection-count" id="productSelCount" hidden>已选 0 项</span>
               <button class="btn btn-ghost danger" id="productBulkDelete" type="button" data-permission="product.manage" disabled>删除</button>
+              <button class="btn btn-ghost" id="productCertAlertsButton" type="button">证书预警 <i id="productCertAlertsCount" hidden>0</i></button>
               <button class="btn btn-primary" id="productAddButton" data-permission="product.manage">+ 新增产品</button>
             </div>
 
@@ -34813,6 +34824,10 @@ body.platform-mode .workspace-tabs { display:none !important; }
               <label class="form-item">
                 <span>SKU / 内部货号</span>
                 <input type="text" id="productSku" placeholder="留空则用型号充当编码" maxlength="64">
+              </label>
+              <label class="form-item pc-check-item">
+                <span>含电池</span>
+                <span class="pc-check-row"><input type="checkbox" id="productHasBattery"> 该 SKU 含电池（出货时校验电池运输证书）</span>
               </label>
               <label class="form-item">
                 <span>材质</span>

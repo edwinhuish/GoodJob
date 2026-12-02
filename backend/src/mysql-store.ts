@@ -760,9 +760,11 @@ export async function createMysqlStore(
           item.netWeight ?? null, item.packWeight ?? null,
           item.packLength ?? null, item.packWidth ?? null, item.packHeight ?? null,
           item.unitsPerCarton ?? null,
+          // 含电池标记：undefined 落 0，读回统一按 0/1 处理。
+          item.hasBattery ? 1 : 0,
           item.ownerId, item.teamId, mysqlDate(item.updatedAt)
         ],
-        "(id,name_zh,name_en,model,category,unit,price,currency,hs_code,description_zh,description_en,tags,image_url,sku,material,color,size_spec,net_weight,pack_weight,pack_length,pack_width,pack_height,units_per_carton,owner_id,team_id,updated_at)"
+        "(id,name_zh,name_en,model,category,unit,price,currency,hs_code,description_zh,description_en,tags,image_url,sku,material,color,size_spec,net_weight,pack_weight,pack_length,pack_width,pack_height,units_per_carton,has_battery,owner_id,team_id,updated_at)"
       );
       await connection.commit();
     } catch (err) {
@@ -3596,6 +3598,7 @@ async function ensureSchema(pool: mysql.Pool) {
     pack_width DECIMAL(10,2) NULL,
     pack_height DECIMAL(10,2) NULL,
     units_per_carton INT NULL,
+    has_battery TINYINT(1) NOT NULL DEFAULT 0,
     owner_id VARCHAR(64) NOT NULL,
     team_id VARCHAR(64) NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -3614,6 +3617,7 @@ async function ensureSchema(pool: mysql.Pool) {
   await ensureColumn(pool, "products", "pack_width", "DECIMAL(10,2) NULL");
   await ensureColumn(pool, "products", "pack_height", "DECIMAL(10,2) NULL");
   await ensureColumn(pool, "products", "units_per_carton", "INT NULL");
+  await ensureColumn(pool, "products", "has_battery", "TINYINT(1) NOT NULL DEFAULT 0");
   await pool.query(`CREATE TABLE IF NOT EXISTS shipments (
     id VARCHAR(64) PRIMARY KEY,
     shipment_no VARCHAR(80) NOT NULL DEFAULT '',
@@ -7872,6 +7876,7 @@ async function loadProducts(
     packWidth: optNum(row.pack_width),
     packHeight: optNum(row.pack_height),
     unitsPerCarton: optNum(row.units_per_carton),
+    hasBattery: Number(row.has_battery || 0) === 1,
     ownerId: row.owner_id,
     teamId: row.team_id,
     updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at

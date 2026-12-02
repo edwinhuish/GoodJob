@@ -121,6 +121,31 @@ export async function listProductCertificates(filter: { productId?: string; prod
   return (rows as Record<string, unknown>[]).map(toRecord);
 }
 
+/** 证书到期提醒窗口（天）：剩余有效期 ≤ 此值即视为「即将到期」。 */
+export const CERT_EXPIRY_SOON_DAYS = 60;
+
+export type CertificateExpiryState = "valid" | "soon" | "expired" | "unknown";
+
+/**
+ * 由到期日算状态。到期日按自然日理解：当天仍算有效，次日才过期。
+ * expires_at 是 VARCHAR 里的 'YYYY-MM-DD'，解析不出就回 unknown（不瞎报警）。
+ */
+export function certificateExpiryState(expiresAt: string, now = new Date()): { state: CertificateExpiryState; daysLeft: number | null } {
+  const raw = String(expiresAt || "").trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { state: "unknown", daysLeft: null };
+  const expiry = new Date(`${raw}T23:59:59`);
+  if (Number.isNaN(expiry.getTime())) return { state: "unknown", daysLeft: null };
+  const daysLeft = Math.floor((expiry.getTime() - now.getTime()) / 86_400_000);
+  if (daysLeft < 0) return { state: "expired", daysLeft };
+  if (daysLeft <= CERT_EXPIRY_SOON_DAYS) return { state: "soon", daysLeft };
+  return { state: "valid", daysLeft };
+}
+
+/** 给证书记录附加到期状态，供前端直接着色，避免前后端各算一套阈值。 */
+export function withCertificateExpiry<T extends { expiresAt: string }>(records: T[], now = new Date()) {
+  return records.map((record) => ({ ...record, ...certificateExpiryState(record.expiresAt, now) }));
+}
+
 export async function findProductCertificate(id: string): Promise<ProductCertificateRecord | null> {
   if (!poolRef) return null;
   const [rows] = await poolRef.query("SELECT * FROM product_certificates WHERE id = ?", [id]);

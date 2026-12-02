@@ -4,8 +4,8 @@
  * 由 prototype-api.ts 拆分而来：代码逐字迁移。本模块只包含函数、类型和字面量初始化的状态，
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
-import { confirmAction, openModal, productViewMode, state } from "../prototype-api";
-import { type Product } from "./models";
+import { closeModal, confirmAction, openModal, productViewMode, state } from "../prototype-api";
+import type { Product } from "./models";
 import { escapeHtml, qs, qsa, cookieValue } from "./shared";
 import { api, setButtonPending, toast } from "./ui";
 import { uploadDocumentImage } from "./trade-documents";
@@ -87,6 +87,54 @@ function productHasImage(imageUrl: string): boolean {
 
 export let currentProductVisibleIds: string[] = [];
 
+/**
+ * 产品页「证书预警」入口：按钮上的数字来自后端汇总，覆盖所有可见产品，
+ * 不受当前分类 / 搜索筛选影响 —— 预警的意义就是「即使没筛到也能看到」。
+ */
+export async function refreshProductCertAlerts() {
+  const badge = qs<HTMLElement>("#productCertAlertsCount");
+  if (!badge) return;
+  try {
+    const result = await api<{ alerts: ProductCertAlert[] }>("/api/tools/products/certificate-alerts");
+    const count = (result.alerts || []).length;
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+  } catch {
+    // 预警是辅助信息，接口失败就不显示，不打扰用户。
+    badge.hidden = true;
+  }
+}
+
+export async function openProductCertAlerts() {
+  let alerts: ProductCertAlert[] = [];
+  try {
+    const result = await api<{ alerts: ProductCertAlert[] }>("/api/tools/products/certificate-alerts");
+    alerts = result.alerts || [];
+  } catch (err) {
+    toast(err instanceof Error ? err.message : "加载证书预警失败", "error");
+    return;
+  }
+  const rows = alerts.map((cert) => {
+    const expired = cert.state === "expired";
+    const days = cert.daysLeft;
+    const expiryText = expired
+      ? (typeof days === "number" ? `已过期 ${Math.abs(days)} 天` : "已过期")
+      : (typeof days === "number" ? `${days} 天后到期` : "即将到期");
+    const meta = [cert.productName, cert.productModel, cert.certNo ? `证书号 ${cert.certNo}` : "", cert.hasBattery ? "含电池" : ""]
+      .filter(Boolean).map((v) => escapeHtml(String(v))).join(" · ");
+    return `<div class="pc-cert-item${expired ? " pc-cert-expired" : " pc-cert-soon"}">
+      <div class="pc-cert-main"><strong>${escapeHtml(cert.name || cert.certType || "证书")}</strong><small>${meta}</small></div>
+      <span class="pc-cert-expiry">${escapeHtml(expiryText)}</span>
+    </div>`;
+  }).join("");
+  openModal("证书预警", `
+    <div class="pc-cert-alert-list">
+      <p class="pc-cert-alert-hint">以下证书已过期或将在 60 天内到期，请提前安排续期，避免影响出货与报关。</p>
+      ${rows || `<div class="pc-noresult">暂无即将到期或已过期的证书</div>`}
+    </div>`, `<button class="btn" data-modal-close type="button">关闭</button>`);
+  qsa("[data-modal-close]").forEach((node) => node.addEventListener("click", closeModal));
+}
+
 let productCategoryFilterValue = "";
 
 function productCategoryOptions() {
@@ -99,6 +147,7 @@ function productCategoryOptions() {
 }
 
 export function renderProducts() {
+  void refreshProductCertAlerts();
   const all = state.products.slice();
   state.selectedProductIds = state.selectedProductIds.filter((id) => all.some((p) => p.id === id));
   const search = (qs<HTMLInputElement>("#productSearch")?.value || "").trim().toLowerCase();
@@ -412,6 +461,16 @@ interface ProductCertificate {
   fileId?: string;
   fileName?: string;
   note?: string;
+  /** 后端算好的到期状态，前端只用来着色，不再自己算阈值。 */
+  state?: "valid" | "soon" | "expired" | "unknown";
+  daysLeft?: number | null;
+}
+
+/** 证书预警汇总项：在证书记录上附带所属产品信息，便于列表里直接认人。 */
+interface ProductCertAlert extends ProductCertificate {
+  productName?: string;
+  productModel?: string;
+  hasBattery?: boolean;
 }
 
 interface ProductPhotoFile {
@@ -490,8 +549,14 @@ async function loadProductAssets(productId: string) {
             ? `<a class="pc-cert-file" href="/api/files/${encodeURIComponent(c.fileId)}/raw" target="_blank" rel="noopener">${escapeHtml(c.fileName || "查看附件")}</a>`
             : `<span class="pc-dim">无附件</span>`;
           const dates = [c.issuedAt ? `发证 ${formatProductDate(c.issuedAt)}` : "", c.expiresAt ? `到期 ${formatProductDate(c.expiresAt)}` : ""].filter(Boolean).join(" · ");
-          return `<div class="pc-cert-item" data-cert-id="${escapeHtml(c.id)}">
-            <div class="pc-cert-main"><strong>${escapeHtml(c.name)}</strong>${certMetaText(c) ? `<small>${escapeHtml(certMetaText(c))}</small>` : ""}${dates ? `<small class="pc-cert-dates">${escapeHtml(dates)}</small>` : ""}</div>
+          const expiryText = c.state === "expired"
+            ? `已过期 ${Math.abs(c.daysLeft ?? 0)} 天`
+            : c.state === "soon"
+              ? `${c.daysLeft ?? 0} 天后到期`
+              : "";
+          const stateClass = c.state === "expired" ? " pc-cert-expired" : c.state === "soon" ? " pc-cert-soon" : "";
+          return `<div class="pc-cert-item${stateClass}" data-cert-id="${escapeHtml(c.id)}">
+            <div class="pc-cert-main"><strong>${escapeHtml(c.name)}</strong>${certMetaText(c) ? `<small>${escapeHtml(certMetaText(c))}</small>` : ""}${dates ? `<small class="pc-cert-dates">${escapeHtml(dates)}</small>` : ""}${expiryText ? `<small class="pc-cert-expiry">${escapeHtml(expiryText)}</small>` : ""}</div>
             <div class="pc-cert-side">${fileLink}${canDel ? `<button class="pc-iconbtn ghost" type="button" data-cert-delete="${escapeHtml(c.id)}">删除</button>` : ""}</div>
           </div>`;
         }).join("")
@@ -615,6 +680,8 @@ export function openProductModal(product?: Product) {
   set("#productPackWidth", numText(product?.packWidth));
   set("#productPackHeight", numText(product?.packHeight));
   set("#productUnitsPerCarton", numText(product?.unitsPerCarton));
+  const batteryEl = qs<HTMLInputElement>("#productHasBattery");
+  if (batteryEl) batteryEl.checked = Boolean(product?.hasBattery);
   set("#productImageUrl", product?.imageUrl || "");
   set("#productDescriptionZh", product?.descriptionZh || "");
   set("#productDescriptionEn", product?.descriptionEn || "");
@@ -685,6 +752,7 @@ export async function saveProduct() {
     packWidth: nums["#productPackWidth"],
     packHeight: nums["#productPackHeight"],
     unitsPerCarton: nums["#productUnitsPerCarton"],
+    hasBattery: Boolean(qs<HTMLInputElement>("#productHasBattery")?.checked),
     imageUrl
   };
   const btn = qs<HTMLButtonElement>("#productSaveButton");

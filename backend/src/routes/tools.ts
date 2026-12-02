@@ -19,7 +19,7 @@ import { aiWebSearchPolicy } from "../ai-web-search-policy.js";
 import { type AiModelConfig, type LogEntry, type OcrJob, type Order, type Product, type SessionUser, type Shipment, type ShipmentItem, type TeamSystemSettings } from "../types.js";
 import { getStore } from "../store.js";
 import { getFileRepository } from "../file-storage.js";
-import { createProductCertificate, findProductCertificate, listProductCertificates, removeProductCertificate, removeProductCertificatesForProduct, updateProductCertificate, type ProductCertificateRecord } from "../product-certificates.js";
+import { certificateExpiryState, createProductCertificate, findProductCertificate, listProductCertificates, removeProductCertificate, removeProductCertificatesForProduct, updateProductCertificate, withCertificateExpiry, type ProductCertificateRecord } from "../product-certificates.js";
 import { providerErrorFromUnknown } from "../provider-contract.js";
 import { syncOrderFulfillment } from "../order-service.js";
 import { recognizeTrackingCode } from "../shipment-ocr.js";
@@ -797,7 +797,8 @@ export function registerToolsRoutes(app: Express) {
       packWidth: z.number().min(0).nullable().optional(),
       packHeight: z.number().min(0).nullable().optional(),
       packWeight: z.number().min(0).nullable().optional(),
-      unitsPerCarton: z.number().int().min(0).max(1000000).nullable().optional()
+      unitsPerCarton: z.number().int().min(0).max(1000000).nullable().optional(),
+      hasBattery: z.boolean().optional()
     });
     let body;
     try {
@@ -838,6 +839,8 @@ export function registerToolsRoutes(app: Express) {
       specPatch[key] = value === null ? undefined : value;
     }
     Object.assign(product, specPatch);
+    // 布尔字段不走 specPatch（那条通道只收 string | number），单独按「传了才写」合并。
+    if (body.hasBattery !== undefined) product.hasBattery = body.hasBattery;
     if (existing) Object.assign(existing, product);
     else store.products.unshift(product);
     // 轻量级、同步落库：仅写 products 表，毫秒级完成，避免全量快照的卡顿，同时保证刷新不丢数据
@@ -898,8 +901,73 @@ export function registerToolsRoutes(app: Express) {
       return;
     }
     const records = await listProductCertificates({ productId: product.id });
-    res.json({ certificates: await withCertificateFiles(records) });
+    res.json({ certificates: withCertificateExpiry(await withCertificateFiles(records)) });
   }));
+
+  /**
+   * 证书预警汇总：跨产品列出「已过期」与「60 天内到期」的证书。
+   * 只覆盖当前用户可见的产品，避免越权看到别人产品的证书。
+   */
+  app.get("/api/tools/products/certificate-alerts", requireAuth, asyncRoute(async (req, res) => {
+    const products = getStore().products.filter((item) => canSeeOwner(req.user!, item.ownerId, item.teamId));
+    const byId = new Map(products.map((item) => [item.id, item]));
+    if (!byId.size) {
+      res.json({ alerts: [] });
+      return;
+    }
+    const records = await listProductCertificates({ productIds: [...byId.keys()] });
+    const alerts = withCertificateExpiry(await withCertificateFiles(records))
+      .filter((item) => item.state === "expired" || item.state === "soon")
+      .map((item) => {
+        const product = byId.get(item.productId);
+        return {
+          ...item,
+          productName: product?.nameZh || "",
+          productModel: product?.model || "",
+          hasBattery: Boolean(product?.hasBattery)
+        };
+      });
+    // 已过期排前面，同状态内按剩余天数升序（过期最久 / 最先到期在前）。
+    alerts.sort((a, b) => {
+      if (a.state !== b.state) return a.state === "expired" ? -1 : 1;
+      return (a.daysLeft ?? 0) - (b.daysLeft ?? 0);
+    });
+    res.json({ alerts });
+  }));
+
+  /**
+   * 电池件出货校验：发货单里的行按品名（或型号）匹配到带 hasBattery 的产品，
+   * 若该产品没有任何「未过期」的证书（valid / soon），则追加一条告警。
+   *
+   * 之所以只告警不硬拦：ShipmentItem 没有 productId，只能靠品名弱匹配，
+   * 误报成本必须低于拦死正常发货的成本。
+   */
+  async function batteryCertificateWarnings(items: ShipmentItem[], user: SessionUser): Promise<string[]> {
+    const products = getStore().products.filter((item) => canSeeOwner(user, item.ownerId, item.teamId));
+    const byName = new Map<string, Product>();
+    products.forEach((item) => {
+      if (!item.hasBattery) return;
+      const key = String(item.nameZh || "").trim().toLowerCase();
+      if (key) byName.set(key, item);
+    });
+    if (!byName.size) return [];
+    const warnings: string[] = [];
+    const checked = new Set<string>();
+    for (const item of items) {
+      const product = byName.get(String(item.productName || "").trim().toLowerCase());
+      if (!product || checked.has(product.id)) continue;
+      checked.add(product.id);
+      const records = await listProductCertificates({ productId: product.id });
+      const hasValid = records.some((record) => {
+        const state = certificateExpiryState(record.expiresAt).state;
+        return state === "valid" || state === "soon";
+      });
+      if (!hasValid) {
+        warnings.push(`「${product.nameZh}」是含电池产品，但没有有效的电池运输证书（如 UN38.3 / MSDS），出货前请确认。`);
+      }
+    }
+    return warnings;
+  }
 
   /** 产品图片墙：直接读文件引用里 kind=product_photo 的那批，只回文件视图，不外泄存储键。 */
   app.get("/api/tools/products/:id/photos", requireAuth, asyncRoute(async (req, res) => {
@@ -1104,7 +1172,8 @@ export function registerToolsRoutes(app: Express) {
       syncOrderFulfillment({ store, orderId: shipment.orderId, operatorId: req.user!.id });
       await store.persist().catch((err) => console.error("order progress persist failed:", err));
     }
-    res.json({ shipment, shipments: store.shipments.filter((item) => item.ownerId === req.user!.id) });
+    const warnings = await batteryCertificateWarnings(shipment.items, req.user!);
+    res.json({ shipment, shipments: store.shipments.filter((item) => item.ownerId === req.user!.id), warnings });
   }));
 
   app.delete("/api/tools/shipments/:id", requireAuth, asyncRoute(async (req, res) => {

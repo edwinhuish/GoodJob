@@ -2826,6 +2826,8 @@ export interface Product {
   packHeight?: number;
   /** 每箱装箱数 pcs/ctn。 */
   unitsPerCarton?: number;
+  /** 含电池 SKU：出货时校验电池类运输证书（仅告警不硬拦）。 */
+  hasBattery?: boolean;
   ownerId: string;
   teamId: string;
   updatedAt: string;
