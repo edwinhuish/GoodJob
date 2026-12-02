@@ -213,7 +213,19 @@ const productFields: Record<string, JsonSchema> = {
   packWidth: number({ minimum: 0 }),
   packHeight: number({ minimum: 0 }),
   packWeight: number({ minimum: 0 }),
-  unitsPerCarton: integer({ minimum: 0, maximum: 1000000 })
+  unitsPerCarton: integer({ minimum: 0, maximum: 1000000 }),
+  hasBattery: boolean()
+};
+
+const productCertificateFields: Record<string, JsonSchema> = {
+  name: string({ minLength: 1, maxLength: 200 }),
+  certType: string({ maxLength: 40 }),
+  certNo: string({ maxLength: 120 }),
+  issuer: string({ maxLength: 200 }),
+  issuedAt: string({ maxLength: 20 }),
+  expiresAt: string({ maxLength: 20 }),
+  fileId: string({ maxLength: 64 }),
+  note: string({ maxLength: 1000 })
 };
 
 const shipmentItemSchema = objectSchema([], {
@@ -946,6 +958,10 @@ define("POST /api/prospect-list/{id}/qualification/suppress", objectSchema([
 const leadFinderFields: Record<string, JsonSchema> = { productKeywords: string(), countries: string(), industry: string(), customerType: string(), goal: string(), excludeKeywords: string(), sources: array(string({ pattern: "^[a-z0-9_]+$" }), { maxItems: 64 }), useAi: boolean(), limit: number({ minimum: 1, maximum: 30 }) };
 define("POST /api/tools/products", objectSchema(["nameZh"], productFields), "创建或更新本人的产品资料；只能提交用户确认的产品字段，ownerId 和 teamId 由服务端写入。");
 define("DELETE /api/tools/products/{id}", emptySchema, "删除本人的产品资料；必须明确确认目标产品 ID。");
+define("POST /api/tools/products/{id}/certificates", objectSchema(["name"], productCertificateFields), "为本人有权维护的产品新增证书记录；产品 ID 来自路径且由服务端校验归属，证书名称必填，到期日请按用户确认的日期填写。");
+define("PATCH /api/tools/products/{id}/certificates/{certId}", objectSchema([], productCertificateFields), "更新指定产品的某张证书，只需提交用户确认变更的字段；产品与证书 ID 均来自路径并由服务端校验归属。");
+define("DELETE /api/tools/products/{id}/certificates/{certId}", emptySchema, "删除指定产品的某张证书；必须明确确认目标证书 ID，删除后不可恢复。");
+define("DELETE /api/tools/products/{id}/photos/{fileId}", emptySchema, "移除产品图片墙上的一张图片（解引用并回收文件）；文件 ID 来自路径，必须明确确认目标图片。");
 define("POST /api/tools/product-categories", objectSchema(["name"], { name: string({ minLength: 1, maxLength: 80 }) }), "创建当前团队的产品分类。");
 define("PATCH /api/tools/product-categories", objectSchema(["currentName", "name"], { currentName: string({ minLength: 1, maxLength: 80 }), name: string({ minLength: 1, maxLength: 80 }) }), "重命名当前团队的产品分类，并同步更新相关产品。");
 define("DELETE /api/tools/product-categories/{name}", emptySchema, "删除当前团队的产品分类并清空相关产品分类字段，需要明确确认。");
