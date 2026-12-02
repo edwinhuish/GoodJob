@@ -500,6 +500,21 @@ function formatSyncTime(iso?: string): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+/** 后端在出货校验里返回的含电池缺证告警（与 backend routes/tools.ts 的 BatteryCertificateWarning 对齐） */
+interface BatteryCertWarning {
+  productId: string;
+  productName: string;
+  productModel: string;
+  certCount: number;
+  message: string;
+}
+
+function batteryWarningSummary(warnings: BatteryCertWarning[]): string {
+  return warnings
+    .map((w) => `${w.productName || w.productModel || "未命名产品"}${w.productModel ? `（${w.productModel}）` : ""}`)
+    .join("、");
+}
+
 export async function saveShipment() {
   const trackingCode = (qs<HTMLInputElement>("#shipmentTrackingCode")?.value || "").trim();
   if (!trackingCode) { toast("请填写运单号（可上传图片 AI 识别）", "error"); return; }
@@ -531,7 +546,7 @@ export async function saveShipment() {
   if (btn) { btn.disabled = true; btn.textContent = "保存中…"; }
   const wasEditing = !!editingShipmentId;
   try {
-    const result = await api<{ shipment: Shipment; shipments: Shipment[]; warnings?: string[] }>("/api/tools/shipments", {
+    const result = await api<{ shipment: Shipment; shipments: Shipment[]; warnings?: BatteryCertWarning[]; batteryPolicy?: "warn" | "block" }>("/api/tools/shipments", {
       method: "POST",
       body: JSON.stringify(payload)
     });
@@ -539,15 +554,22 @@ export async function saveShipment() {
     closeShipmentModal();
     renderShipments();
     toast(wasEditing ? "已更新发货单" : "已新增发货单", "ok");
-    // 含电池 SKU 缺电池运输证书：只告警不阻断，发货单照常保存。
+    // 含电池 SKU 缺电池运输证书：warn 策略下放行，但仍要提示本次被放行的产品。
     const warnings = result.warnings || [];
-    if (warnings.length) toast(`电池证书提醒：${warnings.join(" ")}`, "error");
+    if (warnings.length) {
+      toast(`含电池产品缺少有效运输证书：${batteryWarningSummary(warnings)}；本次已按「仅告警放行」策略保存，请尽快补齐证书以免影响后续出货。`, "warn");
+    }
     void recordLog({
       level: "success", category: "shipment", action: wasEditing ? "update_shipment" : "create_shipment",
       message: `${wasEditing ? "更新" : "新增"}发货单「${payload.shipmentNo || payload.dealTitle}」`,
-      meta: { id: result.shipment?.id, shipmentNo: payload.shipmentNo, status: payload.status }
+      meta: { id: result.shipment?.id, shipmentNo: payload.shipmentNo, status: payload.status, batteryWarnings: warnings.length }
     });
   } catch (err) {
+    if ((err as Error & { status?: number }).status === 409) {
+      // 409 = block 策略拦截。api() 抛错时不带响应体，只能给出后端返回的原因与处置建议。
+      toast(`${err instanceof Error ? err.message : "含电池产品缺少有效运输证书，已阻止出货"}。补齐运输证书后重新提交，或请管理员把团队策略调整为「仅告警放行」。`, "error");
+      return;
+    }
     toast(err instanceof Error ? err.message : "保存失败", "error");
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "保存"; }

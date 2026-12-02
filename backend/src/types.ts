@@ -698,11 +698,18 @@ export interface DocumentDefaultProfile {
   updatedAt: string;
 }
 
+/** 含电池 SKU 出货校验策略：warn = 只告警放行，block = 有告警时拒绝出货 */
+export type BatteryShipmentPolicy = "warn" | "block";
+
 export interface TeamSystemSettings {
   teamId: string;
   requireDocumentExcelApproval: boolean;
   productCategories?: string[];
   ocrProviderConfigEncrypted?: string;
+  /** 含电池产品出货校验策略 */
+  batteryShipmentPolicy?: BatteryShipmentPolicy;
+  /** 证书到期提醒窗口（天），到期日在此范围内即视为即将到期 */
+  certificateAlertDays?: number;
   updatedBy: string;
   updatedAt: string;
 }

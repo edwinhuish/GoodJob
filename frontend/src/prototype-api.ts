@@ -859,16 +859,22 @@ async function saveTradeDocumentOcrProvider(button?: HTMLButtonElement) {
 async function saveTeamSystemSettings(button?: HTMLButtonElement) {
   if (!teamSystemSettingsCanManage) return;
   const requireDocumentExcelApproval = Boolean(qs<HTMLInputElement>("#documentExcelApprovalSetting")?.checked);
+  const policyEl = qs<HTMLSelectElement>("#batteryShipmentPolicySetting");
+  const batteryShipmentPolicy = policyEl?.value === "block" ? "block" : "warn";
+  const alertDaysEl = qs<HTMLInputElement>("#certificateAlertDaysSetting");
+  const parsedDays = Number(alertDaysEl?.value);
+  // 后端校验 1..365，脏输入直接按默认 60 处理，避免保存被拒。
+  const certificateAlertDays = Number.isFinite(parsedDays) && parsedDays >= 1 && parsedDays <= 365 ? Math.floor(parsedDays) : 60;
   try {
     if (button) setButtonPending(button, true, "保存设置", "保存中");
     const result = await api<{ settings: TeamSystemSettings; canManage: boolean }>("/api/system-settings", {
       method: "PUT",
-      body: JSON.stringify({ requireDocumentExcelApproval })
+      body: JSON.stringify({ requireDocumentExcelApproval, batteryShipmentPolicy, certificateAlertDays })
     });
     teamSystemSettings = result.settings;
     teamSystemSettingsCanManage = result.canManage;
     renderTeamSystemSettings();
-    toast(requireDocumentExcelApproval ? "Excel 正式导出审批已开启" : "Excel 正式导出审批已关闭", "success");
+    toast("系统设置已保存", "success");
   } catch (error) {
     renderTeamSystemSettings();
     toast(error instanceof Error ? error.message : "系统设置保存失败", "error");

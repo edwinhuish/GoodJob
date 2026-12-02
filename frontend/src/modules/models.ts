@@ -529,6 +529,10 @@ export interface CompanyProfile {
 export interface TeamSystemSettings {
   teamId: string;
   requireDocumentExcelApproval: boolean;
+  /** 含电池 SKU 出货校验策略：warn = 只告警放行，block = 有告警时拒绝出货 */
+  batteryShipmentPolicy?: "warn" | "block";
+  /** 证书到期提醒窗口（天），默认 60 */
+  certificateAlertDays?: number;
   updatedBy: string;
   updatedAt: string;
 }

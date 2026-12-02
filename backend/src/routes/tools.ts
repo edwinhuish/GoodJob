@@ -16,10 +16,10 @@ import { assertAiBaseUrlAllowed } from "../ai-http-security.js";
 import { buildTrackingUpdate, getTrackingProvider, isSyncable } from "../tracking-provider.js";
 import { callAiModel, callAiModelWithWebSearch } from "../ai-model-runtime.js";
 import { aiWebSearchPolicy } from "../ai-web-search-policy.js";
-import { type AiModelConfig, type LogEntry, type OcrJob, type Order, type Product, type SessionUser, type Shipment, type ShipmentItem, type TeamSystemSettings } from "../types.js";
+import { type AiModelConfig, type InternalMessage, type LogEntry, type OcrJob, type Order, type Product, type SessionUser, type Shipment, type ShipmentItem, type TeamSystemSettings } from "../types.js";
 import { getStore } from "../store.js";
 import { getFileRepository } from "../file-storage.js";
-import { certificateExpiryState, createProductCertificate, findProductCertificate, listProductCertificates, removeProductCertificate, removeProductCertificatesForProduct, updateProductCertificate, withCertificateExpiry, type ProductCertificateRecord } from "../product-certificates.js";
+import { CERT_EXPIRY_SOON_DAYS, certificateExpiryState, createProductCertificate, findProductCertificate, listProductCertificates, removeProductCertificate, removeProductCertificatesForProduct, updateProductCertificate, withCertificateExpiry, type ProductCertificateRecord } from "../product-certificates.js";
 import { providerErrorFromUnknown } from "../provider-contract.js";
 import { syncOrderFulfillment } from "../order-service.js";
 import { recognizeTrackingCode } from "../shipment-ocr.js";
@@ -177,6 +177,9 @@ function saveTeamProductCategoryConfig(user: SessionUser, categories: string[]) 
     teamId: user.teamId,
     requireDocumentExcelApproval: current?.requireDocumentExcelApproval || false,
     productCategories: categories,
+    ocrProviderConfigEncrypted: current?.ocrProviderConfigEncrypted || "",
+    batteryShipmentPolicy: current?.batteryShipmentPolicy || "warn",
+    certificateAlertDays: current?.certificateAlertDays || CERT_EXPIRY_SOON_DAYS,
     updatedBy: user.id,
     updatedAt: new Date().toISOString()
   };
@@ -880,6 +883,15 @@ export function registerToolsRoutes(app: Express) {
     return getStore().products.find((item) => item.id === productId && canSeeOwner(user, item.ownerId, item.teamId)) || null;
   }
 
+  /** 含电池产品缺有效证书时的结构化告警（前端按此展示，block 策略下作为 409 响应体） */
+  interface BatteryCertificateWarning {
+    productId: string;
+    productName: string;
+    productModel: string;
+    certCount: number;
+    message: string;
+  }
+
   async function withCertificateFiles(records: ProductCertificateRecord[]) {
     const repository = getFileRepository();
     const items = [];
@@ -905,19 +917,26 @@ export function registerToolsRoutes(app: Express) {
   }));
 
   /**
-   * 证书预警汇总：跨产品列出「已过期」与「60 天内到期」的证书。
+   * 证书预警汇总：跨产品列出「已过期」与「N 天内到期」的证书，N 取团队设置 certificateAlertDays。
    * 只覆盖当前用户可见的产品，避免越权看到别人产品的证书。
    */
   app.get("/api/tools/products/certificate-alerts", requireAuth, asyncRoute(async (req, res) => {
-    const products = getStore().products.filter((item) => canSeeOwner(req.user!, item.ownerId, item.teamId));
+    const alertDays = teamSystemSettingsForTeam(req.user!.teamId).certificateAlertDays || CERT_EXPIRY_SOON_DAYS;
+    const alerts = await collectCertificateAlerts(req.user!, alertDays);
+    res.json({ alerts, alertDays });
+  }));
+
+  /**
+   * 证书到期预警的统一采集逻辑：GET 查询与「发送提醒」共用，保证两边口径一致。
+   * windowDays 由团队设置提供（certificateAlertDays）。
+   */
+  async function collectCertificateAlerts(user: SessionUser, windowDays: number) {
+    const products = getStore().products.filter((item) => canSeeOwner(user, item.ownerId, item.teamId));
     const byId = new Map(products.map((item) => [item.id, item]));
-    if (!byId.size) {
-      res.json({ alerts: [] });
-      return;
-    }
+    if (!byId.size) return [];
     const records = await listProductCertificates({ productIds: [...byId.keys()] });
     const alerts = withCertificateExpiry(await withCertificateFiles(records))
-      .filter((item) => item.state === "expired" || item.state === "soon")
+      .filter((item) => item.state === "expired" || (item.state === "soon" && (item.daysLeft ?? 0) <= windowDays))
       .map((item) => {
         const product = byId.get(item.productId);
         return {
@@ -932,29 +951,93 @@ export function registerToolsRoutes(app: Express) {
       if (a.state !== b.state) return a.state === "expired" ? -1 : 1;
       return (a.daysLeft ?? 0) - (b.daysLeft ?? 0);
     });
-    res.json({ alerts });
+    return alerts;
+  }
+
+  /**
+   * 证书到期主动触达：把当前可见的到期/临期证书汇总成一条站内通知发给当前用户。
+   * 用 idempotencyKey = 窗口 + 每条证书 id + 状态 + 到期日 去重，
+   * 同一批证书同一天重复点「发送提醒」不会刷屏，证书有个数/状态变化才会再发一条。
+   */
+  app.post("/api/tools/products/certificate-alerts/notify", requireAuth, asyncRoute(async (req, res) => {
+    const store = getStore();
+    const alertDays = teamSystemSettingsForTeam(req.user!.teamId).certificateAlertDays || CERT_EXPIRY_SOON_DAYS;
+    const alerts = await collectCertificateAlerts(req.user!, alertDays);
+    if (!alerts.length) {
+      res.json({ sent: false, created: 0, message: `当前没有 ${alertDays} 天内到期或已过期的证书`, alerts: [] });
+      return;
+    }
+    const idempotencyKey = `cert_alerts_${createHash("sha256")
+      .update(alerts.map((item) => `${item.id}:${item.state}:${item.expiresAt}`).join("|"))
+      .digest("hex")
+      .slice(0, 32)}`;
+    const existing = store.internalMessages.find((item) =>
+      item.recipientId === req.user!.id && item.idempotencyKey === idempotencyKey
+    );
+    if (existing) {
+      res.json({ sent: false, created: 0, deduplicated: true, message: "同一批证书到期提醒已发送过", alerts });
+      return;
+    }
+    const expired = alerts.filter((item) => item.state === "expired");
+    const soon = alerts.filter((item) => item.state === "soon");
+    const lines = [
+      expired.length ? `已过期 ${expired.length} 项：` : "",
+      ...expired.map((item) => `· ${item.productName || item.productModel}「${item.name}」已于 ${item.expiresAt} 过期`),
+      soon.length ? `${alertDays} 天内到期 ${soon.length} 项：` : "",
+      ...soon.map((item) => `· ${item.productName || item.productModel}「${item.name}」将在 ${item.expiresAt} 到期（剩余 ${item.daysLeft} 天）`)
+    ].filter(Boolean);
+    const now = new Date().toISOString();
+    const message: InternalMessage = {
+      id: `msg_${randomUUID()}`,
+      threadId: `certificate_alerts_${req.user!.teamId || req.user!.id}`,
+      senderId: "system",
+      recipientId: req.user!.id,
+      teamId: req.user!.teamId,
+      type: "system",
+      subject: `产品证书到期提醒：${expired.length} 项已过期、${soon.length} 项 ${alertDays} 天内到期`,
+      content: `以下产品证书需要尽快换证或补充：\n${lines.join("\n")}`,
+      relatedType: "message",
+      relatedId: "",
+      idempotencyKey,
+      readAt: "",
+      createdAt: now,
+      updatedAt: now
+    };
+    store.internalMessages.unshift(message);
+    try {
+      await store.persist();
+    } catch (error) {
+      store.internalMessages = store.internalMessages.filter((item) => item.id !== message.id);
+      throw error;
+    }
+    res.status(201).json({ sent: true, created: 1, message, alerts });
   }));
 
   /**
-   * 电池件出货校验：发货单里的行按品名（或型号）匹配到带 hasBattery 的产品，
-   * 若该产品没有任何「未过期」的证书（valid / soon），则追加一条告警。
+   * 电池件出货校验：发货单里的行按品名 / 型号匹配到带 hasBattery 的产品，
+   * 若该产品没有任何「未过期」的证书（valid / soon），则返回一条结构化告警。
    *
-   * 之所以只告警不硬拦：ShipmentItem 没有 productId，只能靠品名弱匹配，
-   * 误报成本必须低于拦死正常发货的成本。
+   * 是否拦截由团队设置 batteryShipmentPolicy 决定（warn 只告警，block 拒绝出货），
+   * 因为 ShipmentItem 没有 productId，只能靠品名 / 型号弱匹配，所以默认只告警。
    */
-  async function batteryCertificateWarnings(items: ShipmentItem[], user: SessionUser): Promise<string[]> {
+  async function batteryCertificateWarnings(items: ShipmentItem[], user: SessionUser): Promise<BatteryCertificateWarning[]> {
     const products = getStore().products.filter((item) => canSeeOwner(user, item.ownerId, item.teamId));
     const byName = new Map<string, Product>();
+    const byModel = new Map<string, Product>();
     products.forEach((item) => {
       if (!item.hasBattery) return;
-      const key = String(item.nameZh || "").trim().toLowerCase();
-      if (key) byName.set(key, item);
+      const name = String(item.nameZh || "").trim().toLowerCase();
+      if (name) byName.set(name, item);
+      const model = String(item.model || "").trim().toLowerCase();
+      if (model) byModel.set(model, item);
     });
-    if (!byName.size) return [];
-    const warnings: string[] = [];
+    if (!byName.size && !byModel.size) return [];
+    const warnings: BatteryCertificateWarning[] = [];
     const checked = new Set<string>();
     for (const item of items) {
-      const product = byName.get(String(item.productName || "").trim().toLowerCase());
+      const name = String(item.productName || "").trim().toLowerCase();
+      const model = String(item.model || "").trim().toLowerCase();
+      const product = byName.get(name) || (model ? byModel.get(model) : undefined);
       if (!product || checked.has(product.id)) continue;
       checked.add(product.id);
       const records = await listProductCertificates({ productId: product.id });
@@ -963,7 +1046,13 @@ export function registerToolsRoutes(app: Express) {
         return state === "valid" || state === "soon";
       });
       if (!hasValid) {
-        warnings.push(`「${product.nameZh}」是含电池产品，但没有有效的电池运输证书（如 UN38.3 / MSDS），出货前请确认。`);
+        warnings.push({
+          productId: product.id,
+          productName: product.nameZh || product.model || "",
+          productModel: product.model || "",
+          certCount: records.length,
+          message: `「${product.nameZh || product.model}」是含电池产品，但没有有效的电池运输证书（如 UN38.3 / MSDS），出货前请确认。`
+        });
       }
     }
     return warnings;
@@ -1136,6 +1225,17 @@ export function registerToolsRoutes(app: Express) {
       });
       return;
     }
+    const items = coerceShipmentItems(body.items);
+    // 含电池产品缺有效证书的校验必须在落库前完成：block 策略下不允许写入任何数据。
+    const warnings = await batteryCertificateWarnings(items, req.user!);
+    const batteryPolicy = teamSystemSettingsForTeam(req.user!.teamId).batteryShipmentPolicy || "warn";
+    if (batteryPolicy === "block" && warnings.length) {
+      res.status(409).json({
+        message: "含电池产品缺少有效的运输证书，已按团队策略阻止出货",
+        warnings
+      });
+      return;
+    }
     const shipment: Shipment = {
       id: existing?.id || body.id || `ship_${req.user!.id}_${Date.now()}`,
       shipmentNo: body.shipmentNo,
@@ -1156,7 +1256,7 @@ export function registerToolsRoutes(app: Express) {
       shippedAt: body.shippedAt,
       estimatedArrival: body.estimatedArrival,
       note: body.note,
-      items: coerceShipmentItems(body.items),
+      items,
       orderId: body.orderId || existing?.orderId || "",
       ownerId: req.user!.id,
       teamId: req.user!.teamId,
@@ -1172,8 +1272,8 @@ export function registerToolsRoutes(app: Express) {
       syncOrderFulfillment({ store, orderId: shipment.orderId, operatorId: req.user!.id });
       await store.persist().catch((err) => console.error("order progress persist failed:", err));
     }
-    const warnings = await batteryCertificateWarnings(shipment.items, req.user!);
-    res.json({ shipment, shipments: store.shipments.filter((item) => item.ownerId === req.user!.id), warnings });
+    // 告警已在落库前算好（warn 策略下放行，仅随响应返回供前端展示）。
+    res.json({ shipment, shipments: store.shipments.filter((item) => item.ownerId === req.user!.id), warnings, batteryPolicy });
   }));
 
   app.delete("/api/tools/shipments/:id", requireAuth, asyncRoute(async (req, res) => {

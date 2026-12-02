@@ -95,7 +95,7 @@ export async function refreshProductCertAlerts() {
   const badge = qs<HTMLElement>("#productCertAlertsCount");
   if (!badge) return;
   try {
-    const result = await api<{ alerts: ProductCertAlert[] }>("/api/tools/products/certificate-alerts");
+    const result = await api<{ alerts: ProductCertAlert[]; alertDays?: number }>("/api/tools/products/certificate-alerts");
     const count = (result.alerts || []).length;
     badge.textContent = String(count);
     badge.hidden = count === 0;
@@ -107,9 +107,11 @@ export async function refreshProductCertAlerts() {
 
 export async function openProductCertAlerts() {
   let alerts: ProductCertAlert[] = [];
+  let alertDays = 60;
   try {
-    const result = await api<{ alerts: ProductCertAlert[] }>("/api/tools/products/certificate-alerts");
+    const result = await api<{ alerts: ProductCertAlert[]; alertDays?: number }>("/api/tools/products/certificate-alerts");
     alerts = result.alerts || [];
+    alertDays = Number(result.alertDays) > 0 ? Number(result.alertDays) : 60;
   } catch (err) {
     toast(err instanceof Error ? err.message : "加载证书预警失败", "error");
     return;
@@ -129,10 +131,33 @@ export async function openProductCertAlerts() {
   }).join("");
   openModal("证书预警", `
     <div class="pc-cert-alert-list">
-      <p class="pc-cert-alert-hint">以下证书已过期或将在 60 天内到期，请提前安排续期，避免影响出货与报关。</p>
+      <p class="pc-cert-alert-hint">以下证书已过期或将在 ${alertDays} 天内到期，请提前安排续期，避免影响出货与报关。</p>
       ${rows || `<div class="pc-noresult">暂无即将到期或已过期的证书</div>`}
-    </div>`, `<button class="btn" data-modal-close type="button">关闭</button>`);
+    </div>`,
+    `<button class="btn ghost" data-cert-notify type="button"${alerts.length ? "" : " disabled"}>发送站内提醒</button>` +
+    `<button class="btn" data-modal-close type="button">关闭</button>`);
   qsa("[data-modal-close]").forEach((node) => node.addEventListener("click", closeModal));
+  qs<HTMLButtonElement>("[data-cert-notify]")?.addEventListener("click", (event) => {
+    void notifyProductCertAlerts(event.currentTarget as HTMLButtonElement);
+  });
+}
+
+/** 主动触达：把当前证书预警以站内信推给团队管理员/成员，后端按天去重。 */
+async function notifyProductCertAlerts(button: HTMLButtonElement) {
+  setButtonPending(button, true, "发送站内提醒", "发送中…");
+  try {
+    // 后端按批次的 idempotencyKey 去重：sent=false 表示这批提醒已经发过。
+    const result = await api<{ sent: boolean; created: number; deduplicated?: boolean; message?: string }>(
+      "/api/tools/products/certificate-alerts/notify", { method: "POST", body: JSON.stringify({}) }
+    );
+    if (result.sent) toast(result.message || "已发送证书到期站内提醒", "ok");
+    else toast(result.message || "这批证书到期提醒已发送过，无需重复提醒", "info");
+  } catch (err) {
+    toast(err instanceof Error ? err.message : "发送提醒失败", "error");
+  } finally {
+    setButtonPending(button, false, "发送站内提醒", "发送中…");
+    button.disabled = false;
+  }
 }
 
 let productCategoryFilterValue = "";

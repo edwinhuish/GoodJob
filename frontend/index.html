@@ -34662,6 +34662,10 @@ body.platform-mode .workspace-tabs { display:none !important; }
               <div class="section-head"><div class="section-title"><span class="icon"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h5"/></svg></span><div><h2>单据设置</h2></div></div></div>
               <div class="setting-row"><span>Excel 正式导出审批</span><div class="system-setting-control"><span class="badge green" id="documentExcelApprovalStatus">默认关闭</span><label class="system-setting-switch" title="控制正式 Excel 导出是否需要审批"><input id="documentExcelApprovalSetting" type="checkbox"><i></i></label></div></div>
               <p class="system-setting-help">关闭时，已保存的单据可直接预览和导出；开启后，只有正式 Excel 导出需要审批，预览始终可用。</p>
+              <div class="setting-row"><span>含电池 SKU 出货校验</span><div class="system-setting-control"><select id="batteryShipmentPolicySetting" title="含电池产品缺少有效运输证书时的处理方式"><option value="warn">仅告警放行</option><option value="block">阻止出货</option></select></div></div>
+              <p class="system-setting-help">含电池产品出货时若缺少有效的运输证书：仅告警放行只提示不拦截；阻止出货会直接拒绝本次出货，需补齐证书后再提交。</p>
+              <div class="setting-row"><span>证书到期提醒窗口</span><div class="system-setting-control"><input id="certificateAlertDaysSetting" type="number" min="1" max="365" step="1" style="width:88px;" title="剩余有效期不超过该天数即视为即将到期"> <span class="badge">天</span></div></div>
+              <p class="system-setting-help">产品证书剩余有效期不超过该天数时进入「证书预警」，可在此一键发送站内提醒。默认 60 天。</p>
             </div>
           </div>
 
