@@ -2075,7 +2075,7 @@ assert.match(apiLayer, /function autoFlowSenderForIndex\(index: number, sentOkBe
 assert.match(apiLayer, /function autoFlowAssertSenderReady\(\)[\s\S]{0,600}已不在发件邮箱池里/u, "选定的邮箱被删除/停用时必须明确拦下，不能悄悄回落主邮箱");
 assert.match(apiLayer, /function autoFlowStart\(\) \{[\s\S]{0,400}autoFlowSyncCommandFromDom\(state\);/u, "启动/继续前必须以输入框为准回写目标，否则重置后会出现「输入框有字却报先用一句话描述」");
 assert.match(apiLayer, /function autoFlowRenderCommand\(\)[\s\S]{0,500}if \(state\.command\) input\.value = state\.command;/u, "状态为空时不得清空输入框：界面有字、状态为空是最难查的错位");
-assert.match(apiLayer, /artifacts\.lfindTaskId = undefined;[\s\S]{0,200}throw new Error\(`没有候选入池/u, "终态失败的 Lfind 任务必须清掉任务号，否则重试永远卡在同一个坏任务上");
+assert.match(apiLayer, /artifacts\.lfindTaskId = undefined;[\s\S]{0,400}throw new Error\((?:duplicateHint \|\| )?`没有候选入池/u, "终态失败的 Lfind 任务必须清掉任务号，否则重试永远卡在同一个坏任务上");
 // ---- 自动流不能被前置产出卡死（2026-11-19）----
 // 现场：第 3 步标着「已完成」但 0 封草稿，第 4 步报「没有草稿可发送」，点「重试第 4 步」永远同一句，
 // 用户既没法继续也没法回上一步。修法：缺前置产出时回退到真正没产出的那一步。
