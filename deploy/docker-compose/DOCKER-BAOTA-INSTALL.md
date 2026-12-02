@@ -24,7 +24,7 @@ cd /root/GoodJob-CRM-Registry-1.7.2
 
 不要把 Token 写入前端、Compose 文件、公开仓库或聊天记录。
 
-这是 GoodJob CRM 的最小 Docker 部署包。安装包只包含部署脚本和 Compose 配置，服务器会从公开 ACR 仓库拉取三个镜像，不包含源码、数据库备份或业务数据。
+这是 GoodJob CRM 的最小 Docker 部署包。安装包只包含部署脚本和 Compose 配置，服务器会从 GHCR 仓库拉取三个镜像，不包含源码、数据库备份或业务数据。
 
 ## 1. 固定信息
 
@@ -36,15 +36,15 @@ cd /root/GoodJob-CRM-Registry-1.7.2
 数据目录：/opt/goodjobcrm/shared
 ```
 
-公开镜像：
+公开镜像（由 GitHub Release workflow 推送，版本号与 git tag 一致）：
 
 ```text
-crpi-f1g4pi9vyexdaer5.cn-hongkong.personal.cr.aliyuncs.com/kevin_goodjobcrm/backend:1.7.2
-crpi-f1g4pi9vyexdaer5.cn-hongkong.personal.cr.aliyuncs.com/kevin_goodjobcrm/communication:1.7.2
-crpi-f1g4pi9vyexdaer5.cn-hongkong.personal.cr.aliyuncs.com/kevin_goodjobcrm/gateway:1.7.2
+ghcr.io/edwinhuish/goodjob-backend:3.6.1
+ghcr.io/edwinhuish/goodjob-communication:3.6.1
+ghcr.io/edwinhuish/goodjob-gateway:3.6.1
 ```
 
-仓库是公开的，服务器端**不需要执行 `docker login`**。
+这三个包首次创建时是私有的。把 GitHub Packages 中的包访问权限改为 Public 后，服务器端**不需要执行 `docker login`**；若保持私有，需要先在服务器上 `docker login ghcr.io`。
 
 首次全新安装会创建 1 个超级管理员和 50 个团队管理员：
 
@@ -451,6 +451,10 @@ curl -I http://127.0.0.1:4188/assets/index-CA-XoN24.js
 
 这是设计行为。4188 只监听 `127.0.0.1`，公网访问必须经过宝塔 Nginx 的 80/443 反向代理。
 
-### 安装包需要登录 ACR 吗
+### 安装包需要登录 GHCR 吗
 
-不需要。本版本使用公开镜像，直接执行 `./install.sh` 或 `./update-registry.sh 1.7.2` 即可拉取。
+包设为 Public 时不需要，直接执行 `./install.sh` 或更新脚本即可拉取。包为私有时需先登录：
+
+```bash
+echo "$GHCR_TOKEN" | docker login ghcr.io -u <GitHub 用户名> --password-stdin
+```
