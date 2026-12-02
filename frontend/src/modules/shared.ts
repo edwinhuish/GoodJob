@@ -319,6 +319,7 @@ export const viewLabels: Record<string, string> = {
   documents: "单据平台",
   "file-center": "文件中心",
   commission: "提成对账",
+  finance: "财务票据",
   leaderboard: "排行",
   reports: "报表",
   knowledge: "资料维护",

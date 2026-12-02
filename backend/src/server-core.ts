@@ -125,6 +125,8 @@ import "./mail-center.js"; // 保持模块加载顺序与拆分前一致
 import { getMailCenterSyncService } from "./mail-center.js";
 import "./file-storage.js"; // 保持模块加载顺序与拆分前一致
 import { evaluateFileAccess, getFileRepository } from "./file-storage.js";
+import "./finance-repository.js"; // 保持模块加载顺序与拆分前一致
+import { findFinanceInvoice } from "./finance-repository.js";
 import "./file-derive.js"; // 保持模块加载顺序与拆分前一致
 import { deriveQueue, startDerivePipeline } from "./file-derive.js";
 import "./file-share.js"; // 保持模块加载顺序与拆分前一致
@@ -529,6 +531,10 @@ app.use(["/api/trade-documents", "/api/trade-document-imports", "/api/trade-docu
 }));
 app.use(["/api/tools/products", "/api/tools/product-categories"], requireAuth, asyncRoute(async (req, res, next) => {
   await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "product.read" : "product.manage");
+}));
+// 财务票据/流水同样依赖 canSeeOwner 过滤，必须挂闸门填充 iamDataScope。
+app.use("/api/tools/finance", requireAuth, asyncRoute(async (req, res, next) => {
+  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "finance.read" : "finance.manage");
 }));
 app.use("/api/reminders", requireAuth, asyncRoute(async (req, res, next) => {
   await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "reminder.read" : "reminder.manage");
@@ -4963,6 +4969,12 @@ async function fileReferenceOwners(
     if (reference.entityType === "kb") {
       const asset = store.knowledgeAssets.find((item) => item.id === reference.entityId);
       if (asset) owners.push({ ownerId: asset.ownerId, teamId: asset.teamId || "", label: asset.title });
+      continue;
+    }
+    if (reference.entityType === "finance_invoice") {
+      // 票据在独立表里；查不到（已删除）按「没有关联业务」处理
+      const invoice = await findFinanceInvoice(reference.entityId);
+      if (invoice) owners.push({ ownerId: invoice.ownerId, teamId: invoice.teamId, label: `票据 ${invoice.invoiceNo || invoice.id}` });
     }
   }
   return owners;

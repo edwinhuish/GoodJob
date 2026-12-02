@@ -82,6 +82,8 @@ export const IAM_PERMISSION_CATALOG: IamPermissionDefinition[] = [
   { code: "training.manage", module: "培训", name: "管理资料与训练", riskLevel: "sensitive", scopeModes: ["org_subtree", "tenant"] },
   { code: "product.read", module: "产品", name: "查看产品资料", riskLevel: "normal", scopeModes: ["self", "org_subtree", "tenant"] },
   { code: "product.manage", module: "产品", name: "维护产品资料", riskLevel: "sensitive", scopeModes: ["org_subtree", "tenant"] },
+  { code: "finance.read", module: "财务", name: "查看票据与流水", riskLevel: "sensitive", scopeModes: ["self", "org_subtree", "tenant"] },
+  { code: "finance.manage", module: "财务", name: "维护票据与流水", riskLevel: "sensitive", scopeModes: ["self", "org_subtree", "tenant"] },
   { code: "shipment.read", module: "发货", name: "查看发货信息", riskLevel: "normal", scopeModes: ["self", "org_subtree", "tenant"] },
   { code: "shipment.manage", module: "发货", name: "维护发货信息", riskLevel: "sensitive", scopeModes: ["self", "org_subtree", "tenant"] },
   { code: "order.read", module: "订单", name: "查看订单", riskLevel: "normal", scopeModes: ["self", "org_subtree", "tenant"] },
@@ -127,7 +129,8 @@ const salesPermissions = new Set([
   "communication.read", "communication.send", "agent.use", "integration.read", "integration.connect",
   "integration.execute", "training.read",
   "product.read", "shipment.read", "shipment.manage", "approval.read",
-  "order.read", "order.manage"
+  "order.read", "order.manage",
+  "finance.read", "finance.manage"
 ]);
 
 const managerExtraPermissions = new Set([

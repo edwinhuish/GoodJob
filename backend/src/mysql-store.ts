@@ -60,6 +60,7 @@ import { ensureKbTrainingSchema, MysqlKbTrainingRepository, setKbTrainingReposit
 import { ensureOutreachJourneySchema, MysqlBackgroundResearchRepository, setBackgroundResearchRepository } from "./outreach-journey.js";
 import { ensureAppSettingsSchema, setAppSettingsPool } from "./app-settings.js";
 import { ensureProductCertificateSchema, setProductCertificatePool } from "./product-certificates.js";
+import { ensureFinanceSchema, setFinancePool } from "./finance-repository.js";
 import { ensureAiEngineSchema, MysqlAiEngineJobRepository, setAiEngineJobRepository } from "./ai-engine-jobs.js";
 import { createMysqlSenderMailboxRepository, ensureSenderMailboxSchema, setSenderMailboxRepository } from "./sender-mailbox.js";
 import { createMysqlSupplierRepository, ensureSupplierSchema, setSupplierRepository } from "./supplier-repository.js";
@@ -682,9 +683,11 @@ export async function createMysqlStore(
   await ensureAppSettingsSchema(pool);
   await ensureAiEngineSchema(pool);
   await ensureProductCertificateSchema(pool);
+  await ensureFinanceSchema(pool);
   await ensureBuiltInSuperAdmin(pool);
   setAppSettingsPool(pool);
   setProductCertificatePool(pool);
+  setFinancePool(pool);
   setAiEngineJobRepository(new MysqlAiEngineJobRepository(pool));
   // 时钟体检：容器 UTC + 数据库 CST 的错位曾让配对码一生出来就过期，启动时先量一次
   void reportDatabaseClockSkew(pool);
@@ -1380,6 +1383,7 @@ export async function createMysqlStore(
     setAiEngineJobRepository(null);
     setAppSettingsPool(null);
     setProductCertificatePool(null);
+    setFinancePool(null);
     await releaseProductionInstanceLock?.();
     await pool.end();
     await integrationPool.end().catch(() => undefined);
@@ -2366,6 +2370,7 @@ export async function migrateMysqlSchema(input: {
     await ensureAppSettingsSchema(pool);
     await ensureAiEngineSchema(pool);
     await ensureProductCertificateSchema(pool);
+    await ensureFinanceSchema(pool);
     const prospectRunSnapshotRepair =
       await repairProspectRunExecutionSnapshotIntegrity(pool);
     const attemptsBloatRepair =
