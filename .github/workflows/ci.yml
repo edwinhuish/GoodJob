@@ -84,15 +84,13 @@ jobs:
           MYSQL_ROOT_PASSWORD: goodjob_ci_root_password
         ports:
           - 3306:3306
-        # 与生产部署保持一致：关闭 binlog。
+        # 只放 health 参数：其余以 -- 开头的项会被当作 docker create 的参数透传，导致启动失败。
+        # 建库语句自带 CHARACTER SET utf8mb4，不依赖服务端默认字符集。
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pgoodjob_ci_root_password"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=20
-          --disable-log-bin
-          --character-set-server=utf8mb4
-          --collation-server=utf8mb4_unicode_ci
     env:
       MYSQL_TEST_ADMIN_URL: mysql://root:goodjob_ci_root_password@127.0.0.1:3306/
       MYSQL_TEST_APP_URL: mysql://root:goodjob_ci_root_password@127.0.0.1:3306/
