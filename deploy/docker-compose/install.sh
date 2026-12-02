@@ -61,7 +61,7 @@ if [[ -n "$current_release" ]]; then
 fi
 
 if [[ "$(image_mode)" == "registry" ]]; then
-  log "拉取 GoodJob $new_release ACR 镜像（服务器不在本地编译）"
+  log "拉取 GoodJob $new_release 发布镜像（服务器不在本地编译）"
   compose pull backend-migrate communication-migrate backend communication gateway
 else
   log "构建 GoodJob $new_release 本地镜像（不会重启 Docker daemon）"

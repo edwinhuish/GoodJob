@@ -439,9 +439,23 @@ export class CliEngine {
   private readonly warm = new Map<string, WarmWorker[]>();
   /** 正在后台补位的数量，避免一批请求同时各补一个把进程数打爆。 */
   private warming = 0;
-  /** 已 spawn 但还没就绪的进程：dispose 时也要能收掉，否则会漏。 */
+  /**
+   * 已 spawn、尚未入池的进程（含还在等 `warmReadyMs` 的那段空窗）。
+   *
+   * 必须从 `spawnWarm` 一返回就登记，**不能**等就绪后再登记：`ensureWarm` 里
+   * `await spawnWarm()` 之后还有一段 `await sleep(readyMs)`，这期间 dispose() 什么都看不到，
+   * 进程就成了孤儿（回测里表现为「上一个用例的 CLI 进程写进了下一个用例的日志」）。
+   */
   private readonly booting = new Set<WarmWorker>();
   private warmTimer: NodeJS.Timeout | null = null;
+  /** 已关停：之后的 `ensureWarm` / `run` 不得再 spawn 新进程。 */
+  private disposed = false;
+  /**
+   * 已从池里取走、正在跑任务的进程（以及 `runCold` 的一次性进程）。
+   * `dispose()` 只看池与 `booting`，而 `run()` 一取就走 —— 关停时这一轮还在跑就成了孤儿，
+   * 继续往共享的日志/工作区里写东西。
+   */
+  private readonly active = new Set<ChildProcessWithoutNullStreams>();
 
   constructor(options: CliEngineOptions = {}) {
     this.options = {
@@ -592,12 +606,22 @@ export class CliEngine {
 
   /** 关停：把池里的进程全部收掉（测试 / 进程退出时用）。 */
   dispose(): void {
+    this.disposed = true;
     if (this.warmTimer) clearInterval(this.warmTimer);
     this.warmTimer = null;
     for (const worker of this.booting) this.kill(worker);
     this.booting.clear();
     for (const list of this.warm.values()) for (const worker of list) this.kill(worker);
     this.warm.clear();
+    // 已取走正在跑的一轮、`runCold` 的一次性进程：没有 kill 包装，直接强杀。
+    for (const child of this.active) {
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        /* 已经退了 */
+      }
+    }
+    this.active.clear();
   }
 
   private warmCount(): number {
@@ -608,13 +632,14 @@ export class CliEngine {
 
   /** 后台补一个干净进程。失败静默：真实请求自己会把错误报出来。 */
   private async ensureWarm(model: string, effort: string): Promise<void> {
-    if (!this.options.warm) return;
+    if (!this.options.warm || this.disposed) return;
     const target = Math.max(1, this.options.warmTarget ?? WARM_TARGET_DEFAULT);
     if (this.warmCount() + this.warming >= target) return;
     this.warming += 1;
     let worker: WarmWorker | null = null;
     try {
       worker = await this.spawnWarm(model, effort);
+      // spawnWarm 已把进程登记进 booting：从这里到入池之前 dispose() 都能收掉它。
       this.booting.add(worker);
       /**
        * 等它真正加载完再入池。进程刚 spawn 时写进去的请求，仍然要陪它把
@@ -624,6 +649,11 @@ export class CliEngine {
       const readyMs = Math.max(0, this.options.warmReadyMs ?? WARM_READY_MS);
       if (readyMs) await new Promise((resolve) => setTimeout(resolve, readyMs));
       if (worker.closed) return;
+      // 等就绪的这段时间里可能已经被 dispose 收掉，不能再入池。
+      if (this.disposed) {
+        this.kill(worker);
+        return;
+      }
       const list = this.warm.get(worker.key) ?? [];
       list.push(worker);
       this.warm.set(worker.key, list);
@@ -752,6 +782,8 @@ export class CliEngine {
       worker.onLine?.(line);
     });
     const onGone = (): void => {
+      this.active.delete(child);
+      this.booting.delete(worker);
       if (worker.closed) return;
       worker.closed = true;
       worker.onExit?.();
@@ -759,6 +791,9 @@ export class CliEngine {
     worker.reader.on("close", onGone);
     child.on("error", onGone);
     child.stdin.on("error", () => undefined);
+    // 一 spawn 就登记：就绪等待窗口里的 dispose() 也能收掉它。
+    this.active.add(child);
+    this.booting.add(worker);
     return worker;
   }
 
@@ -865,7 +900,7 @@ export class CliEngine {
    * 池空则现场起一个（等价于老行为，第一次请求不会更慢）。
    */
   async run(input: CliRunOptions): Promise<CliRunResult> {
-    if (!this.options.warm) return this.runCold(input);
+    if (!this.options.warm || this.disposed) return this.runCold(input);
     const model = sanitizeCliModel(input.model);
     const effort = sanitizeCliEffort(input.effort);
     const worker = this.takeWarm(model, effort) ?? (await this.spawnWarm(model, effort));
@@ -876,7 +911,6 @@ export class CliEngine {
       void this.ensureWarm(model, effort);
     }
   }
-
   /** 一次性进程：老路径，保留给 `warm:false`（回测里的假 CLI 就是这种形态）。 */
   private async runCold(input: CliRunOptions): Promise<CliRunResult> {
     const binary = this.binary();

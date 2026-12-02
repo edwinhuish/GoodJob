@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# 同一分支的旧任务自动取消，节省 runner 时间。
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NPM_CONFIG_FUND: "false"
+  NPM_CONFIG_AUDIT: "false"
+  # whatsapp-web.js 会连带安装 puppeteer；构建与测试都不需要 Chrome，跳过下载（与 Dockerfile.backend 一致）。
+  PUPPETEER_SKIP_DOWNLOAD: "true"
+
+jobs:
+  # 基础校验：安装依赖 → 全量构建 → 各 workspace 单元测试（内存 store，不需要数据库）。
+  build-test:
+    name: Build & Unit Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            whatsapp-plugin/package-lock.json
+
+      - name: 安装根 workspaces 依赖
+        run: npm ci
+
+      - name: 安装 whatsapp-plugin 依赖
+        run: npm --prefix whatsapp-plugin ci
+
+      - name: 全量构建
+        run: npm run build
+
+      - name: 路由产物守卫
+        run: |
+          set -euo pipefail
+          server=backend/dist/server.js
+          test -f "$server" || { echo "缺少 $server"; exit 1; }
+          routes=$(grep -oE '"\./routes/[A-Za-z0-9._-]+\.js"' "$server" | tr -d '"' | sort -u || true)
+          if [[ -z "$routes" ]]; then
+            echo "未在 $server 中找到任何 ./routes/*.js 引用，构建方式可能已变化，请核对守卫规则"
+            exit 1
+          fi
+          missing=0
+          while IFS= read -r rel; do
+            target="backend/dist/${rel#./}"
+            if [[ ! -f "$target" ]]; then
+              echo "路由产物缺失：$target（引用自 $server）"
+              missing=1
+            fi
+          done <<< "$routes"
+          echo "已校验 $(wc -l <<< "$routes") 个路由产物"
+          exit $missing
+
+      - name: 单元测试
+        run: npm test
+
+  # MySQL 集成测试：测试脚本自行建临时库，因此 app 账号必须能 CREATE DATABASE 并 GRANT。
+  # 这里直接用 root 作为 admin 与 app 连接账号，绕开 scripts/provision-local-databases.mjs。
+  mysql-integration:
+    name: MySQL Integration Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4.6
+        env:
+          MYSQL_ROOT_PASSWORD: goodjob_ci_root_password
+        ports:
+          - 3306:3306
+        # 只放 health 参数：其余以 -- 开头的项会被当作 docker create 的参数透传，导致启动失败。
+        # 建库语句自带 CHARACTER SET utf8mb4，不依赖服务端默认字符集。
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pgoodjob_ci_root_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      MYSQL_TEST_ADMIN_URL: mysql://root:goodjob_ci_root_password@127.0.0.1:3306/
+      MYSQL_TEST_APP_URL: mysql://root:goodjob_ci_root_password@127.0.0.1:3306/
+      # 测试会把随机临时库写进 DATABASE_URL，createMysqlStore 要求显式声明档位。
+      APP_DATABASE_PROFILE: test
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            whatsapp-plugin/package-lock.json
+
+      - name: 安装根 workspaces 依赖
+        run: npm ci
+
+      - name: 安装 whatsapp-plugin 依赖
+        run: npm --prefix whatsapp-plugin ci
+
+      # 直接调用 backend 的 suite 脚本：根级 test:mysql 会经 run-with-profile.mjs 强制读 .env.test.local。
+      - name: 运行 MySQL 集成测试
+        run: npm run test:mysql:suite --workspace backend

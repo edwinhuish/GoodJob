@@ -96,13 +96,20 @@ afterEach(() => {
 });
 
 function makeEngine(options: Record<string, unknown> = {}): CliEngine {
+  // 每个引擎默认用独立日志：上一个用例的进程可能在我们断言之后才写 start，
+  // 写进下一个用例的共享日志就会被算成「多起了一个进程」。
+  if (options.logFile === undefined) {
+    options = { ...options, logFile: logPath() };
+  }
+  const { logFile, ...rest } = options as Record<string, unknown> & { logFile?: string };
+  if (logFile) process.env.FAKE_WARM_LOG = logFile;
   const engine = new CliEngine({
     binary: fakeCli,
     workspacePath: directory,
     warm: true,
     warmTarget: 1,
     warmReadyMs: 60,
-    ...options
+    ...rest
   });
   engines.push(engine);
   return engine;
@@ -139,8 +146,7 @@ async function waitFor(predicate: () => Promise<boolean>, timeoutMs = 3_000): Pr
 describe("常驻预热池", () => {
   it("预热后第一个请求复用预热进程，而不是现场再起一个", async () => {
     const log = logPath();
-    process.env.FAKE_WARM_LOG = log;
-    const engine = makeEngine();
+    const engine = makeEngine({ logFile: log });
     await engine.warmup("deepseek-v4.1-flash", "");
     // 子进程写日志是异步的：warmup 只保证进程已 spawn 且过了就绪等待。
     await waitFor(async () => (await logOf(log)).some((entry) => entry.event === "start"));
@@ -158,8 +164,7 @@ describe("常驻预热池", () => {
 
   it("用完即弃：两次请求不共用进程（共用就意味着上一轮内容会进下一轮上下文）", async () => {
     const log = logPath();
-    process.env.FAKE_WARM_LOG = log;
-    const engine = makeEngine();
+    const engine = makeEngine({ logFile: log });
     await engine.warmup("deepseek-v4.1-flash", "");
 
     await engine.run({ prompt: "first", model: "deepseek-v4.1-flash" });
@@ -180,9 +185,8 @@ describe("常驻预热池", () => {
 
   it("池空也能工作：没预热时现场起一个（等价老行为，不会更慢）", async () => {
     const log = logPath();
-    process.env.FAKE_WARM_LOG = log;
     // 不调 warmup：池子就是空的。
-    const engine = makeEngine({ warmReadyMs: 0 });
+    const engine = makeEngine({ warmReadyMs: 0, logFile: log });
     const result = await engine.run({ prompt: "no-warm", model: "deepseek-v4.1-flash" });
     expect(result.text).toContain("ok");
     expect((await logOf(log)).filter((entry) => entry.event === "request").length).toBe(1);
@@ -191,7 +195,7 @@ describe("常驻预热池", () => {
   it("进程启动即失败时报可读原因，而不是等到超时", async () => {
     process.env.FAKE_WARM_EXIT = "1";
     try {
-      const engine = makeEngine({ warmTarget: 0, warmReadyMs: 0 });
+      const engine = makeEngine({ warmTarget: 0, warmReadyMs: 0, logFile: logPath() });
       await expect(engine.run({ prompt: "x" })).rejects.toThrow(/提前退出|无法启动/u);
     } finally {
       delete process.env.FAKE_WARM_EXIT;
@@ -200,9 +204,13 @@ describe("常驻预热池", () => {
 
   it("warm 关闭时走老路径：参数里没有 --input-format，行为与之前完全一致", async () => {
     const log = logPath();
+    // 先让 it 的同步段跑完（前一个用例 dispose 后仍在补位的进程在这段里写入日志），
+    // 再设本用例的日志路径——否则残留进程也会写进这份日志，被算成「多起了一个进程」。
+    await new Promise((resolve) => setTimeout(resolve, 200));
     process.env.FAKE_WARM_LOG = log;
     const plain = new CliEngine({ binary: fakeCli, workspacePath: directory });
     engines.push(plain);
+    // 子进程环境在 spawn 时读取，所以日志路径必须在 run 之前设好，故不走 makeEngine。
     const result = await plain.run({ prompt: "cold", model: "deepseek-v4.1-flash" });
     expect(result.text).toContain("ok");
 
@@ -213,8 +221,7 @@ describe("常驻预热池", () => {
 
   it("参数不同的请求不会捡走参数不对的预热进程（否则模型会被悄悄换掉）", async () => {
     const log = logPath();
-    process.env.FAKE_WARM_LOG = log;
-    const engine = makeEngine();
+    const engine = makeEngine({ logFile: log });
     // 预热的是 glm-5.3，请求的是 flash：必须另起一个，不能拿错的那个凑合。
     await engine.warmup("glm-5.3", "");
     await engine.run({ prompt: "flash-please", model: "deepseek-v4.1-flash" });
