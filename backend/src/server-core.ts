@@ -22,6 +22,7 @@ import "./trade-document-recognition-template.js"; // 保持模块加载顺序�
 import "node:events"; // 保持模块加载顺序与拆分前一致
 import { resolveTxt } from "node:dns/promises";
 import "./auth.js"; // 保持模块加载顺序与拆分前一致
+import { CERT_EXPIRY_SOON_DAYS } from "./product-certificates.js";
 import { canSeeOwner, hasIamPermission, isPlatformIdentity, publicUser, requireAuth, signToken, userExpired, validateAuthSecurity } from "./auth.js";
 import "./access-control-overview.js"; // 保持模块加载顺序与拆分前一致
 import "./ai-http-security.js"; // 保持模块加载顺序与拆分前一致
@@ -3250,6 +3251,8 @@ function defaultTeamSystemSettings(teamId: string): TeamSystemSettings {
     requireDocumentExcelApproval: false,
     productCategories: [],
     ocrProviderConfigEncrypted: "",
+    batteryShipmentPolicy: "warn",
+    certificateAlertDays: CERT_EXPIRY_SOON_DAYS,
     updatedBy: "",
     updatedAt: ""
   };
@@ -3259,6 +3262,8 @@ export function teamSystemSettingsForTeam(teamId: string) {
   const settings = getStore().teamSystemSettings.find((item) => item.teamId === teamId)
     || defaultTeamSystemSettings(teamId);
   settings.productCategories ||= [];
+  settings.batteryShipmentPolicy ||= "warn";
+  settings.certificateAlertDays = settings.certificateAlertDays || CERT_EXPIRY_SOON_DAYS;
   return settings;
 }
 

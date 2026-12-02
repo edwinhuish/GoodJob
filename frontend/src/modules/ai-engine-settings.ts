@@ -548,6 +548,16 @@ export function renderTeamSystemSettings() {
     status.className = `badge ${teamSystemSettings.requireDocumentExcelApproval ? "amber" : "green"}`;
     status.textContent = teamSystemSettings.requireDocumentExcelApproval ? "已开启" : "默认关闭";
   }
+  const policy = qs<HTMLSelectElement>("#batteryShipmentPolicySetting");
+  if (policy) {
+    policy.value = teamSystemSettings.batteryShipmentPolicy === "block" ? "block" : "warn";
+    policy.disabled = !teamSystemSettingsCanManage;
+  }
+  const alertDays = qs<HTMLInputElement>("#certificateAlertDaysSetting");
+  if (alertDays) {
+    alertDays.value = String(teamSystemSettings.certificateAlertDays || 60);
+    alertDays.disabled = !teamSystemSettingsCanManage;
+  }
   const provider = qs<HTMLSelectElement>("#tradeDocumentOcrProvider");
   const apiKey = qs<HTMLInputElement>("#tradeDocumentOcrApiKey");
   const secretKey = qs<HTMLInputElement>("#tradeDocumentOcrSecretKey");

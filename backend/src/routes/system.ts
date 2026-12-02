@@ -10,6 +10,7 @@ import { z } from "zod";
 import { canManageAccounts, hasIamPermission, isPlatformIdentity, requireAuth } from "../auth.js";
 import { type TradeDocumentOcrProvider, type TradeDocumentOcrProviderConfig } from "../trade-document-ocr.js";
 import { type CompanyProfile, type SessionUser, type TeamSystemSettings } from "../types.js";
+import { CERT_EXPIRY_SOON_DAYS } from "../product-certificates.js";
 import { encryptProviderConfiguration } from "../credential-security.js";
 import { assertMysqlDataImportToken, beginMysqlDataImport, cancelMysqlDataImport, completeMysqlDataImport, failMysqlDataImport, getMysqlDataImport, importMysqlDataBatch, listMysqlDataImports, mysqlDataImportEnabled, MysqlDataImportError, mysqlImportableSchema } from "../mysql-data-import.js";
 import { beginDatabaseBackup, cancelDatabaseBackup, databaseBackupDownload, deleteDatabaseBackup, getDatabaseBackupJob, listDatabaseBackupJobs, mysqlLocalBackupConfig } from "../database-backup.js";
@@ -320,7 +321,11 @@ export function registerSystemRoutes(app: Express) {
       res.status(403).json({ message: "当前账号没有系统设置权限" });
       return;
     }
-    const body = z.object({ requireDocumentExcelApproval: z.boolean() }).parse(req.body);
+    const body = z.object({
+      requireDocumentExcelApproval: z.boolean(),
+      batteryShipmentPolicy: z.enum(["warn", "block"]).optional(),
+      certificateAlertDays: z.number().int().min(1).max(365).optional()
+    }).parse(req.body);
     const store = getStore();
     const current = store.teamSystemSettings.find((item) => item.teamId === req.user!.teamId);
     const settings: TeamSystemSettings = {
@@ -328,6 +333,8 @@ export function registerSystemRoutes(app: Express) {
       requireDocumentExcelApproval: body.requireDocumentExcelApproval,
       productCategories: current?.productCategories || [],
       ocrProviderConfigEncrypted: current?.ocrProviderConfigEncrypted || "",
+      batteryShipmentPolicy: body.batteryShipmentPolicy ?? current?.batteryShipmentPolicy ?? "warn",
+      certificateAlertDays: body.certificateAlertDays ?? current?.certificateAlertDays ?? CERT_EXPIRY_SOON_DAYS,
       updatedBy: req.user!.id,
       updatedAt: new Date().toISOString()
     };

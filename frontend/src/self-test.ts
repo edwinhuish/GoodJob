@@ -2589,4 +2589,42 @@ assert.match(
   );
 }
 
+// F8 闭环：证书到期提醒触达 + 含电池出货校验策略，前后端必须同时具备
+{
+  const toolsSource = readFileSync(new URL("../../backend/src/routes/tools.ts", import.meta.url), "utf8");
+  const settingsSource = readFileSync(new URL("../../backend/src/routes/system.ts", import.meta.url), "utf8");
+  assert.ok(
+    toolsSource.includes("/api/tools/products/certificate-alerts/notify")
+    && toolsSource.includes("idempotencyKey")
+    && toolsSource.includes("batteryCertificateWarnings")
+    && toolsSource.includes("certificateExpiryState"),
+    "后端必须提供证书预警查询/站内提醒接口与含电池出货校验"
+  );
+  assert.ok(
+    settingsSource.includes("batteryShipmentPolicy")
+    && settingsSource.includes("certificateAlertDays"),
+    "团队系统设置必须能配置出货策略与提醒窗口"
+  );
+  assert.ok(
+    prototype.includes('id="batteryShipmentPolicySetting"')
+    && prototype.includes('id="certificateAlertDaysSetting"'),
+    "前端系统设置面板必须有出货策略与提醒窗口控件"
+  );
+  assert.ok(
+    apiLayer.includes("batteryShipmentPolicy")
+    && apiLayer.includes("certificateAlertDays"),
+    "前端保存系统设置必须提交出货策略与提醒窗口"
+  );
+  assert.ok(
+    apiLayer.includes("/api/tools/products/certificate-alerts/notify")
+    && apiLayer.includes("notifyProductCertAlerts"),
+    "证书预警弹窗必须能一键发送站内提醒"
+  );
+  assert.ok(
+    apiLayer.includes("BatteryCertWarning")
+    && apiLayer.includes("batteryWarningSummary"),
+    "出货保存后必须向后端返回的含电池缺证告警提示用户"
+  );
+}
+
 console.log(JSON.stringify({ ok: true, checked: required.length }, null, 2));
