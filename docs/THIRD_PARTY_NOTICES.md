@@ -2,7 +2,7 @@
 
 GoodJob CRM may be used commercially. Commercial use does not remove the
 obligations of the licenses below. The exact dependency versions are pinned
-in `package-lock.json` and `whatsapp-plugin/package-lock.json`. The canonical
+in the workspace `pnpm-lock.yaml`. The canonical
 license texts are published by the upstream projects listed below and are not
 duplicated in this repository; redistributed artifacts must keep the license
 files shipped inside each installed package.
@@ -28,8 +28,27 @@ property of their upstream authors.
 The CRM and Communication applications also use React, Express, Vite,
 PostgreSQL/MySQL clients, Socket.IO, Lucide, BullMQ and other packages. Their
 copyright and license notices remain in the installed package trees and are
-identified by the two lockfiles. Redistributing a built package must retain
-the corresponding package license files and this notice.
+identified by the workspace lockfile. Redistributing a built package must
+retain the corresponding package license files and this notice.
+
+Across the production dependency graph the license distribution is
+overwhelmingly permissive:
+
+| License | Approx. package count |
+| --- | --- |
+| MIT | 417 |
+| Apache-2.0 | 45 |
+| ISC | 40 |
+| BSD-3-Clause | 20 |
+| BSD-2-Clause | 15 |
+| BlueOak-1.0.0, 0BSD, Unlicense, MIT-0, Python-2.0, CC-BY-4.0 | 6 |
+| MIT with an alternative (EUPL-1.1, MPL-2.0 or Zlib) | 3 |
+| GPL-3.0 and LGPL-3.0-or-later | 2 (communication only) |
+
+The only copyleft entries are `libsignal` (GPL-3.0) and `node-webpmux`
+(LGPL-3.0-or-later), both reached exclusively through the Communication
+service and both listed above. Regenerate this table with
+`pnpm licenses list --prod` after dependency changes.
 
 ## Platform and trademark notice
 

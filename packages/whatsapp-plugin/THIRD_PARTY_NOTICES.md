@@ -25,7 +25,7 @@ Evolution API 的服务端代码。
 | TanStack Query | 5.101.2 | MIT | 前端数据同步 |
 | Lucide React | 0.468.0 | ISC | 界面图标 |
 
-完整直接与传递依赖及精确版本以 `package-lock.json` 为准。发布制品时应保留各依赖包内的
+完整直接与传递依赖及精确版本以仓库根的 workspace `pnpm-lock.yaml` 为准。发布制品时应保留各依赖包内的
 许可证文件，并按 Meta/WhatsApp 的当前平台条款另行完成账号、模板、隐私和消息合规审核。
 
 Communication 的完整 GPL 文本位于本目录 `LICENSE`，上游 MIT、GPL 和 LGPL 文本由其发布项目
