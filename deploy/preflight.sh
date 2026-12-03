@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
 load_env
-validate_image_mode
+validate_image_repository
 require_command docker
 require_command curl
 require_command ss
@@ -16,9 +16,9 @@ if [[ -f "$PACKAGE_ROOT/PACKAGE-MANIFEST.sha256" ]]; then
   (cd "$PACKAGE_ROOT" && sha256sum -c PACKAGE-MANIFEST.sha256 >/dev/null) \
     || die "安装包文件完整性校验失败，请重新上传并解压"
 else
-  [[ -f "$PACKAGE_ROOT/package.json" && -f "$PACKAGE_ROOT/backend/package.json" ]] \
-    || die "当前目录既不是完整安装包，也不是可构建的 SVN 源码目录"
-  log "检测到 SVN 源码部署模式；跳过压缩包清单校验"
+  [[ -f "$PACKAGE_ROOT/package.json" && -f "$PACKAGE_ROOT/packages/backend/package.json" ]] \
+    || die "当前目录既不是完整安装包，也不是 SVN 源码目录"
+  log "检测到 SVN 源码目录；跳过压缩包清单校验"
 fi
 
 log "检查 Docker 与 Compose"

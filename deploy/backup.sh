@@ -18,16 +18,6 @@ compose exec -T mysql sh -ec \
   | gzip -c > "$target/mysql.sql.gz"
 gzip -t "$target/mysql.sql.gz" || die "MySQL 备份压缩文件校验失败"
 
-archive_volume() {
-  local volume_name="$1"
-  local archive_name="$2"
-  local mountpoint=""
-  mountpoint="$(docker volume inspect --format '{{.Mountpoint}}' "$volume_name" 2>/dev/null || true)"
-  [[ -n "$mountpoint" && -d "$mountpoint" ]] || die "找不到数据卷：$volume_name"
-  tar -C "$mountpoint" -czf "$target/$archive_name" .
-  gzip -t "$target/$archive_name" || die "数据卷备份损坏：$archive_name"
-}
-
 if ! docker volume inspect goodjobcrm_uploads_data >/dev/null 2>&1; then
   log "首次创建上传文件持久卷"
   docker volume create \
@@ -36,8 +26,8 @@ if ! docker volume inspect goodjobcrm_uploads_data >/dev/null 2>&1; then
     goodjobcrm_uploads_data >/dev/null
   legacy_backend_container="$(compose ps --quiet backend 2>/dev/null || true)"
   if [[ -n "$legacy_backend_container" ]]; then
-    uploads_mountpoint="$(docker volume inspect --format '{{.Mountpoint}}' goodjobcrm_uploads_data)"
-    if docker cp "$legacy_backend_container:/app/uploads/." "$uploads_mountpoint/" >/dev/null 2>&1; then
+    volume_mountpoint goodjobcrm_uploads_data
+    if docker cp "$legacy_backend_container:/app/uploads/." "$VOLUME_MOUNTPOINT/" >/dev/null 2>&1; then
       log "已把旧后端容器中的上传文件迁入持久卷"
     else
       warn "旧后端容器没有可迁移的 /app/uploads，使用空上传卷继续"
@@ -46,8 +36,8 @@ if ! docker volume inspect goodjobcrm_uploads_data >/dev/null 2>&1; then
 fi
 
 log "备份上传文件、Logo、公章、签名与 Communication 媒体"
-archive_volume goodjobcrm_uploads_data uploads.tar.gz
-archive_volume goodjobcrm_communication_media communication-media.tar.gz
+archive_volume goodjobcrm_uploads_data "$target/uploads.tar.gz"
+archive_volume goodjobcrm_communication_media "$target/communication-media.tar.gz"
 
 cp -p "$ENV_FILE" "$target/deploy.env"
 cp -a "$SECRETS_DIR" "$target/secrets"

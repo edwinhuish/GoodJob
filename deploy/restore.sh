@@ -19,14 +19,7 @@ gzip -t "$target/mysql.sql.gz" || die "MySQL 备份压缩文件已损坏"
 gzip -t "$target/uploads.tar.gz" || die "上传文件备份已损坏"
 gzip -t "$target/communication-media.tar.gz" || die "Communication 媒体备份已损坏"
 
-legacy_postgres_started=false
-cleanup_legacy_postgres() {
-  if [[ "$legacy_postgres_started" == true ]]; then
-    compose --profile legacy-migration stop postgres >/dev/null 2>&1 || true
-    compose --profile legacy-migration rm -f postgres >/dev/null 2>&1 || true
-  fi
-}
-trap cleanup_legacy_postgres EXIT
+trap stop_legacy_postgres EXIT
 
 warn "恢复会覆盖 GoodJob 自己的统一 MySQL 数据库，但不会操作其他容器或数据库"
 read -r -p "输入 RESTORE-GOODJOB 确认：" confirmation
@@ -37,16 +30,6 @@ log "覆盖前先备份当前统一 MySQL"
 "$SCRIPT_DIR/backup.sh"
 compose stop gateway backend communication
 
-restore_volume() {
-  local volume_name="$1"
-  local archive_name="$2"
-  local mountpoint=""
-  mountpoint="$(docker volume inspect --format '{{.Mountpoint}}' "$volume_name" 2>/dev/null || true)"
-  [[ -n "$mountpoint" && -d "$mountpoint" ]] || die "找不到数据卷：$volume_name"
-  find "$mountpoint" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
-  tar -xzf "$target/$archive_name" -C "$mountpoint"
-}
-
 log "恢复 GoodJob MySQL"
 compose exec -T mysql sh -ec \
   'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -u root -e "DROP DATABASE IF EXISTS \`$MYSQL_DATABASE\`; CREATE DATABASE \`$MYSQL_DATABASE\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON \`$MYSQL_DATABASE\`.* TO '\''$MYSQL_USER'\''@'\''%'\''; FLUSH PRIVILEGES;"'
@@ -54,8 +37,8 @@ gzip -dc "$target/mysql.sql.gz" | compose exec -T mysql sh -ec \
   'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" exec mysql -u root'
 
 log "恢复上传文件与 Communication 媒体"
-restore_volume goodjobcrm_uploads_data uploads.tar.gz
-restore_volume goodjobcrm_communication_media communication-media.tar.gz
+restore_volume goodjobcrm_uploads_data "$target/uploads.tar.gz"
+restore_volume goodjobcrm_communication_media "$target/communication-media.tar.gz"
 
 compose --profile tools run --rm backend-migrate
 compose --profile tools run --rm communication-migrate
@@ -68,8 +51,7 @@ elif [[ -s "$target/legacy-postgres.dump" ]]; then
 fi
 if [[ -n "$legacy_dump" ]]; then
   warn "检测到旧双数据库备份，将先恢复 PostgreSQL 快照，再迁入统一 MySQL"
-  compose --profile legacy-migration up -d --wait postgres
-  legacy_postgres_started=true
+  start_legacy_postgres
   compose --profile legacy-migration exec -T postgres sh -ec \
     'PGPASSWORD="$(cat /run/secrets/postgres_password)" dropdb -U "$POSTGRES_USER" --if-exists "$POSTGRES_DB" && PGPASSWORD="$(cat /run/secrets/postgres_password)" createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
   compose --profile legacy-migration exec -T postgres sh -ec \
@@ -79,8 +61,7 @@ if [[ -n "$legacy_dump" ]]; then
     -e MIGRATE_FROM_POSTGRES=true \
     communication-migrate \
     node dist-server/server/scripts/migrate-postgres-to-mysql.js --apply --resume-completed
-  cleanup_legacy_postgres
-  legacy_postgres_started=false
+  stop_legacy_postgres
 fi
 
 compose up -d --no-build communication backend gateway

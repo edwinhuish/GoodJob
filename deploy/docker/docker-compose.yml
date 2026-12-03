@@ -38,7 +38,7 @@ services:
       timeout: 5s
       retries: 20
       start_period: 40s
-    mem_limit: ${MYSQL_MEMORY_LIMIT:-640m}
+    mem_limit: ${MYSQL_MEMORY_LIMIT:-768m}
     cpus: ${MYSQL_CPU_LIMIT:-1.0}
     security_opt:
       - no-new-privileges:true
@@ -78,10 +78,7 @@ services:
       - no-new-privileges:true
 
   backend-migrate:
-    image: ${GOODJOB_BACKEND_IMAGE:-goodjobcrm-backend}:${GOODJOB_RELEASE_ID}
-    build:
-      context: ../..
-      dockerfile: deploy/docker-compose/Dockerfile.backend
+    image: ${GOODJOB_BACKEND_IMAGE:-ghcr.io/edwinhuish/goodjob-backend}:${GOODJOB_RELEASE_ID}
     restart: "no"
     environment: &backend_environment
       NODE_ENV: production
@@ -121,8 +118,8 @@ services:
       OUTBOUND_EMAIL_APPEND_OPTOUT: "true"
       OUTBOUND_EMAIL_REQUIRE_DNS_AUTH: "false"
       EMAIL_DKIM_SELECTORS: ""
-      AGENT_KNOWLEDGE_DIR: /app/agent-knowledge
-      AGENT_SKILLS_DIR: /app/agent-skills
+      AGENT_KNOWLEDGE_DIR: /app/packages/backend/resources/agent-knowledge
+      AGENT_SKILLS_DIR: /app/packages/backend/resources/agent-skills
       GOODJOB_UPLOADS_DIR: /app/uploads
       MYSQL_LOCAL_BACKUP_ENABLED: "false"
       GOODJOB_RELEASE_ID: ${GOODJOB_RELEASE_ID}
@@ -136,7 +133,7 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
-    command: ["node", "backend/dist/migrate-mysql.js"]
+    command: ["node", "packages/backend/dist/migrate-mysql.js"]
     profiles:
       - tools
     mem_limit: 512m
@@ -145,10 +142,7 @@ services:
       - no-new-privileges:true
 
   communication-migrate:
-    image: ${GOODJOB_COMMUNICATION_IMAGE:-goodjobcrm-communication}:${GOODJOB_RELEASE_ID}
-    build:
-      context: ../..
-      dockerfile: deploy/docker-compose/Dockerfile.communication
+    image: ${GOODJOB_COMMUNICATION_IMAGE:-ghcr.io/edwinhuish/goodjob-communication}:${GOODJOB_RELEASE_ID}
     restart: "no"
     environment: &communication_environment
       NODE_ENV: production
@@ -189,7 +183,7 @@ services:
       - no-new-privileges:true
 
   backend:
-    image: ${GOODJOB_BACKEND_IMAGE:-goodjobcrm-backend}:${GOODJOB_RELEASE_ID}
+    image: ${GOODJOB_BACKEND_IMAGE:-ghcr.io/edwinhuish/goodjob-backend}:${GOODJOB_RELEASE_ID}
     restart: unless-stopped
     environment: *backend_environment
     secrets: *backend_secrets
@@ -216,7 +210,7 @@ services:
       - no-new-privileges:true
 
   communication:
-    image: ${GOODJOB_COMMUNICATION_IMAGE:-goodjobcrm-communication}:${GOODJOB_RELEASE_ID}
+    image: ${GOODJOB_COMMUNICATION_IMAGE:-ghcr.io/edwinhuish/goodjob-communication}:${GOODJOB_RELEASE_ID}
     restart: unless-stopped
     environment: *communication_environment
     secrets:
@@ -244,10 +238,7 @@ services:
       - no-new-privileges:true
 
   gateway:
-    image: ${GOODJOB_GATEWAY_IMAGE:-goodjobcrm-gateway}:${GOODJOB_RELEASE_ID}
-    build:
-      context: ../..
-      dockerfile: deploy/docker-compose/Dockerfile.gateway
+    image: ${GOODJOB_GATEWAY_IMAGE:-ghcr.io/edwinhuish/goodjob-gateway}:${GOODJOB_RELEASE_ID}
     restart: unless-stopped
     ports:
       - "127.0.0.1:${GOODJOB_HTTP_PORT:-4188}:8080"

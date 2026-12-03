@@ -5,7 +5,7 @@ umask 077
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
-[[ "${EUID:-$(id -u)}" -eq 0 ]] || die "请使用 root 执行"
+require_root
 require_command openssl
 
 if [[ -e "$APP_ROOT" ]]; then
@@ -112,7 +112,6 @@ PUBLIC_SCHEME=$PUBLIC_SCHEME
 PUBLIC_ORIGIN=$PUBLIC_SCHEME://$DOMAIN
 SESSION_COOKIE_SECURE=$SESSION_COOKIE_SECURE
 GOODJOB_HTTP_PORT=4188
-GOODJOB_IMAGE_MODE=registry
 GOODJOB_BACKEND_IMAGE=ghcr.io/edwinhuish/goodjob-backend
 GOODJOB_GATEWAY_IMAGE=ghcr.io/edwinhuish/goodjob-gateway
 GOODJOB_COMMUNICATION_IMAGE=ghcr.io/edwinhuish/goodjob-communication

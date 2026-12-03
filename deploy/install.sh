@@ -6,23 +6,11 @@ source "$SCRIPT_DIR/lib.sh"
 load_env
 "$SCRIPT_DIR/preflight.sh"
 
-if [[ "$(image_mode)" == "local" && ( ! -f "$PACKAGE_ROOT/backend/dist/server.js" || "${GOODJOB_BUILD_BEFORE_INSTALL:-false}" == "true" ) ]]; then
-  log "未检测到可用生产构建，使用 Node.js Docker 构建器生成构建产物"
-  "$SCRIPT_DIR/build-in-docker.sh"
-fi
-
-legacy_postgres_started=false
 current_release=""
 new_release=""
-cleanup_legacy_postgres() {
-  if [[ "$legacy_postgres_started" == true ]]; then
-    compose --profile legacy-migration stop postgres >/dev/null 2>&1 || true
-    compose --profile legacy-migration rm -f postgres >/dev/null 2>&1 || true
-  fi
-}
 cleanup_install() {
   local exit_code="$?"
-  cleanup_legacy_postgres
+  stop_legacy_postgres
   if (( exit_code != 0 )); then
     if [[ -n "$current_release" ]]; then
       rm -f "$STATE_DIR/install-intent"
@@ -60,13 +48,8 @@ if [[ -n "$current_release" ]]; then
   "$SCRIPT_DIR/backup.sh"
 fi
 
-if [[ "$(image_mode)" == "registry" ]]; then
-  log "拉取 GoodJob $new_release 发布镜像（服务器不在本地编译）"
-  compose pull backend-migrate communication-migrate backend communication gateway
-else
-  log "构建 GoodJob $new_release 本地镜像（不会重启 Docker daemon）"
-  COMPOSE_PARALLEL_LIMIT=1 compose --profile tools build backend-migrate communication-migrate gateway
-fi
+log "拉取 GoodJob $new_release 发布镜像（镜像由 CI 从仓库 build/docker 构建推送，服务器不编译）"
+compose pull backend-migrate communication-migrate backend communication gateway
 
 legacy_postgres_volume=false
 if docker volume inspect goodjobcrm_postgres_data >/dev/null 2>&1; then
@@ -82,15 +65,14 @@ assert_mysql_binlog_disabled
 compose --profile tools run --rm communication-migrate
 
 log "预置 50 个团队管理员（凭据只保存在 $SECRETS_DIR/admin_credentials.tsv）"
-compose --profile tools run --rm backend-migrate node backend/dist/provision-beta-admins.js
+compose --profile tools run --rm backend-migrate node packages/backend/dist/provision-beta-admins.js
 
 if [[ "$legacy_postgres_volume" == true ]]; then
   migration_complete="$(compose exec -T mysql sh -ec \
     'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -u root -N -B "$MYSQL_DATABASE" -e "SELECT COUNT(*) FROM communication_data_migrations WHERE id='\''postgres-to-mysql-v1'\'';"' \
     2>/dev/null || printf '0')"
   log "检测到旧 Communication PostgreSQL 卷，启动只读校验窗口"
-  compose --profile legacy-migration up -d --wait postgres
-  legacy_postgres_started=true
+  start_legacy_postgres
   if [[ "$migration_complete" != "1" ]]; then
     log "首次把旧 Communication PostgreSQL 数据迁移到统一 MySQL"
     legacy_backup_dir="$BACKUP_DIR/legacy-postgres-$(date +%Y%m%d-%H%M%S)"
@@ -113,8 +95,7 @@ if [[ "$legacy_postgres_volume" == true ]]; then
       node dist-server/server/scripts/migrate-postgres-to-mysql.js --verify-only
     log "已完成迁移重试核验，未重写任何数据"
   fi
-  cleanup_legacy_postgres
-  legacy_postgres_started=false
+  stop_legacy_postgres
   warn "旧 PostgreSQL 数据卷 goodjobcrm_postgres_data 已停用但未删除，可用于人工回滚"
 fi
 
@@ -135,25 +116,15 @@ chmod 0600 "$STATE_DIR"/*
 
 log "安装宝塔一键更新入口"
 runtime_dir="$APP_ROOT/ops/runtime-$new_release"
-install -d -m 0700 "$APP_ROOT/ops" "$runtime_dir"
-cp -a "$PACKAGE_ROOT/deploy/docker-compose/." "$runtime_dir/"
-chmod +x "$runtime_dir"/*.sh
+install -d -m 0700 "$APP_ROOT/ops" "$runtime_dir/deploy"
+cp -a "$PACKAGE_ROOT/deploy/." "$runtime_dir/deploy/"
+for entry in configure.sh preflight.sh install.sh backup.sh restore.sh manage.sh rollback.sh update-from-svn.sh; do
+  install -m 0700 "$runtime_dir/deploy/root-command.sh" "$runtime_dir/$entry"
+done
 ln -sfn "$runtime_dir" "$APP_ROOT/ops/runtime"
-install -m 0700 "$PACKAGE_ROOT/deploy/docker-compose/baota-update.sh" \
-  "$APP_ROOT/ops/baota-update.sh"
 
 log "清理旧应用镜像，仅保留当前版和上一版"
-for service in backend communication gateway; do
-  repository="$(image_repository "$service")"
-  while IFS= read -r image_ref; do
-    [[ -n "$image_ref" ]] || continue
-    image_tag="${image_ref##*:}"
-    if [[ "$image_tag" != "$new_release" && "$image_tag" != "$current_release" ]]; then
-      docker image rm "$image_ref" >/dev/null 2>&1 \
-        || warn "旧镜像仍被占用，暂未清理：$image_ref"
-    fi
-  done < <(docker image ls "$repository" --format '{{.Repository}}:{{.Tag}}')
-done
+prune_release_images "$new_release" "$current_release"
 
 log "容器部署完成：http://127.0.0.1:${GOODJOB_HTTP_PORT}"
 log "下一步按 DOCKER-BAOTA-INSTALL.md 给 GoodJob 专属宝塔网站添加反向代理"
