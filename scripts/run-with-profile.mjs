@@ -1,3 +1,4 @@
+// 按数据库档位注入环境变量后执行命令：node scripts/run-with-profile.mjs <profile> <命令...>
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";

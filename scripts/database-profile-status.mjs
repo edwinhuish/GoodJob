@@ -1,3 +1,4 @@
+// 查看本地各数据库档位（personal / development / test）的初始化与连接状态。
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import mysql from "mysql2/promise";

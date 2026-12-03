@@ -1,3 +1,4 @@
+// 老库升级补丁：为 whatsapp_bindings 补齐后续版本新增的列（幂等，可重复执行）。
 import mysql from "mysql2/promise";
 
 const dbUrl = process.env.DATABASE_URL || "mysql://goodjob:change_me@127.0.0.1:3306/goodjob_crm";

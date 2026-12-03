@@ -1,10 +1,11 @@
+// 提交前检查：改动涉及数据库时提示执行档位初始化与迁移（pnpm run svn:check-database）。
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 
 const projectRoot = resolve(import.meta.dirname, "..");
-const allowedSchemaPath = "backend/schema.mysql.sql";
+const allowedSchemaPath = "packages/backend/schema.mysql.sql";
 const forbiddenPath = /(?:^|\/)(?:\.env(?:\..+)?\.local|backups?|personal-data|\.wwebjs_auth|uploads|dist-packages)(?:\/|$)|\.(?:dump|db|sqlite|sql|sql\.gz)$/iu;
 
 let status = "";
@@ -34,7 +35,7 @@ const schemaSql = readFileSync(
 );
 if (!/CREATE TABLE(?: IF NOT EXISTS)?\b/iu.test(schemaSql)
   || /goodjob_crm_(?:personal|local)\b/u.test(schemaSql)) {
-  console.error("backend/schema.mysql.sql 必须是无个人数据库引用的结构文件");
+  console.error("packages/backend/schema.mysql.sql 必须是无个人数据库引用的结构文件");
   process.exit(1);
 }
 

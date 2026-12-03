@@ -35,7 +35,7 @@ const MYSQL_CONTAINER = process.env.GOODJOB_MYSQL_CONTAINER || "goodjob-mysql-de
 const MYSQL_IMAGE = process.env.GOODJOB_MYSQL_IMAGE || "mysql:8.4";
 const MYSQL_HOST_PORT = Number(process.env.GOODJOB_MYSQL_PORT || 3306);
 const MYSQL_ROOT_PASSWORD = process.env.GOODJOB_MYSQL_ROOT_PASSWORD || "goodjob";
-// 库名必须与 backend/src/database-profile.ts 的开发档校验一致。
+// 库名必须与 packages/backend/src/database-profile.ts 的开发档校验一致。
 const MYSQL_DATABASE = process.env.GOODJOB_MYSQL_DATABASE || "goodjob_crm_dev";
 const MYSQL_USER = process.env.GOODJOB_MYSQL_USER || "goodjob";
 const MYSQL_PASSWORD = process.env.GOODJOB_MYSQL_PASSWORD || "goodjob";
@@ -102,7 +102,16 @@ function portOpen(port, host = "127.0.0.1", timeout = 800) {
   });
 }
 
+const IS_WINDOWS = process.platform === "win32";
+
+// 找出监听某个端口的进程。lsof 只在 macOS / Linux 有，Windows 走 netstat。
 function portOwner(port) {
+  if (IS_WINDOWS) {
+    const out = spawnSync("netstat", ["-ano", "-p", "TCP"], { encoding: "utf8" }).stdout || "";
+    const line = out.split(/\r?\n/u).find((row) => new RegExp(`[:.]${port}\\s+.*LISTENING`, "u").test(row));
+    const pid = line?.trim().split(/\s+/u).pop();
+    return pid && /^\d+$/u.test(pid) ? { pid: Number(pid), cmd: "unknown" } : null;
+  }
   const out = spawnSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-Fpc"], { encoding: "utf8" }).stdout || "";
   const pid = out.match(/^p(\d+)/mu)?.[1];
   const cmd = out.match(/^c(.+)$/mu)?.[1];
@@ -147,12 +156,19 @@ function managedPid() {
 
 /** 收集一个进程组里所有进程的 PID（npm → concurrently → tsx/vite 都在同一组）。 */
 function groupPids(pgid) {
+  if (IS_WINDOWS) {
+    // Windows 没有进程组概念，ps 也不存在；这里只保留组长进程，
+    // 结束整棵树交给 stop() 里的 taskkill /T。
+    return alive(pgid) ? [pgid] : [];
+  }
   const out = spawnSync("ps", ["-A", "-o", "pid=,pgid="], { encoding: "utf8" }).stdout || "";
   return out.split("\n").map((l) => l.trim().split(/\s+/u).map(Number))
     .filter(([pid, g]) => g === pgid && pid).map(([pid]) => pid);
 }
 
 function belongsToGroup(pid, pgid) {
+  // Windows 上无法可靠读取副进程的父 PID，只认组长进程，宁可漏判也不误杀。
+  if (IS_WINDOWS) return pid === pgid;
   return groupPids(pgid).includes(pid);
 }
 
@@ -190,7 +206,7 @@ async function doctor() {
   const pnpmVersion = spawnSync("pnpm", ["-v"], { encoding: "utf8" });
   const pnpmOk = pnpmVersion.status === 0;
   line(pnpmOk ? OK : FAIL, `pnpm ${pnpmVersion.stdout?.trim() || "未找到"}`,
-    pnpmOk ? "" : "运行 npm i -g pnpm 或 corepack enable");
+    pnpmOk ? "" : "先运行根目录的环境安装脚本（setup-node-env.sh / setup-node-env.ps1）");
 
   for (const dir of [".", "backend", "frontend", "whatsapp-plugin"]) {
     const has = existsSync(resolve(projectRoot, dir, "node_modules"));
@@ -382,7 +398,7 @@ async function start({ open = true } = {}) {
     if (!db.ok) { console.log(`${FAIL} MySQL 不可用：${db.error}`); return false; }
     console.log(`${OK} MySQL 正常：${db.db}`);
   } else {
-    console.log(`${OK} 使用 SQLite 持久化（backend/.data/goodjob.sqlite）`);
+    console.log(`${OK} 使用 SQLite 持久化（packages/backend/.data/goodjob.sqlite）`);
   }
 
   for (const svc of services) {
@@ -399,7 +415,7 @@ async function start({ open = true } = {}) {
   const child = spawn("pnpm", ["run", useMysql ? "app:dev:mysql" : "app:dev"], {
     cwd: projectRoot,
     env: { ...process.env, GOODJOB_DESKTOP_LAUNCHER: "goodjob-crm-control", FORCE_COLOR: "0" },
-    detached: true, // 新进程组，pgid === child.pid，stop 时整组结束
+    detached: !IS_WINDOWS, // POSIX 新进程组，pgid === child.pid；Windows 改用 taskkill /T 结束进程树
     stdio: ["ignore", fd, fd]
   });
   closeSync(fd);
@@ -436,11 +452,19 @@ async function stop() {
     return true;
   }
   console.log(`正在停止服务组 pid ${pid}...`);
-  try { process.kill(-pid, "SIGTERM"); } catch { /* 已退出 */ }
+  // POSIX 用负 PID 结束整个进程组；Windows 没有进程组，用 taskkill /T 结束进程树。
+  const killTree = (signal) => {
+    if (IS_WINDOWS) {
+      spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { encoding: "utf8" });
+    } else {
+      try { process.kill(-pid, signal); } catch { /* 已退出 */ }
+    }
+  };
+  killTree("SIGTERM");
   const gone = await waitFor(() => groupPids(pid).length === 0, 15);
   if (!gone) {
     console.log(`${WARN} 15 秒内未退出，强制结束服务组。`);
-    try { process.kill(-pid, "SIGKILL"); } catch { /* 已退出 */ }
+    killTree("SIGKILL");
     await sleep(1000);
   }
   // 桌面启动器的 Python 进程会自己清理 PID 文件；这里兜底。

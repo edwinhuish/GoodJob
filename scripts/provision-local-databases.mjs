@@ -1,3 +1,4 @@
+// 初始化本地数据库档位：创建库、设置账号密码、写入对应 profile 的环境变量文件。
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -50,6 +51,18 @@ function randomPassword() {
   return randomBytes(30).toString("base64url");
 }
 
+// 解析 MySQL 客户端可执行文件：优先用 MYSQL_BIN_DIR，其次走 PATH，
+// 全部平台上都按同一规则查找，不硬编码 /opt/homebrew 之类的单平台路径。
+// Windows 的发行版里客户端带 .exe 后缀。
+function mysqlClient(name) {
+  const suffix = process.platform === "win32" ? ".exe" : "";
+  const explicit = process.env.MYSQL_BIN_DIR
+    ? resolve(process.env.MYSQL_BIN_DIR, `${name}${suffix}`)
+    : "";
+  if (explicit && existsSync(explicit)) return explicit;
+  return `${name}${suffix}`;
+}
+
 async function waitForExit(child, label) {
   let stderr = "";
   child.stderr?.on("data", (chunk) => {
@@ -67,7 +80,7 @@ async function waitForExit(child, label) {
 function dumpProcess(sourceUrl) {
   const url = new URL(sourceUrl);
   const database = decodeURIComponent(url.pathname.replace(/^\//u, ""));
-  const child = spawn("/opt/homebrew/bin/mysqldump", [
+  const child = spawn(mysqlClient("mysqldump"), [
     "--protocol=TCP",
     `--host=${url.hostname}`,
     `--port=${url.port || 3306}`,
@@ -96,7 +109,7 @@ async function backupDatabase(sourceUrl, backupPath) {
 
 async function cloneDatabase(sourceUrl, targetDatabase) {
   const dump = dumpProcess(sourceUrl);
-  const restore = spawn("/opt/homebrew/bin/mysql", [
+  const restore = spawn(mysqlClient("mysql"), [
     "--protocol=TCP",
     "--host=127.0.0.1",
     "--port=3306",
@@ -158,7 +171,7 @@ await cloneDatabase(sourceUrl, personalDatabase);
 await admin.query(
   `CREATE DATABASE \`${developmentDatabase}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
 );
-const schema = readFileSync(resolve(projectRoot, "backend/schema.mysql.sql"), "utf8");
+const schema = readFileSync(resolve(projectRoot, "packages/backend/schema.mysql.sql"), "utf8");
 const schemaConnection = await mysql.createConnection({
   uri: adminUrl.replace(/\/mysql$/u, `/${developmentDatabase}`),
   multipleStatements: true
