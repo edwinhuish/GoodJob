@@ -38,8 +38,8 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "tag 必须是 v主版本.次版本.修订号 形式，当前为：$tag"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "tag 必须是 v主版本.次版本.修订号 形式（可带预发布后缀），当前为：$tag"
             exit 1
           fi
           version="${tag#v}"
