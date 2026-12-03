@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,green \"pnpm:dev:api\" \"pnpm:dev:web\"",
-    "dev:api": "run-with-env PORT=3100 tsx watch src/server/index.ts",
+    "dev:api": "cross-env PORT=3100 tsx watch src/server/index.ts",
     "dev:web": "vite --host 127.0.0.1",
     "build": "pnpm run build:web && pnpm run build:server",
     "build:web": "vite build",
@@ -51,7 +51,6 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
-    "@goodjob/dev-tools": "workspace:*",
     "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
     "@types/jsonwebtoken": "^9.0.6",
@@ -63,6 +62,7 @@
     "@types/supertest": "6.0.3",
     "@vitejs/plugin-react": "4.7.0",
     "concurrently": "9.2.4",
+    "cross-env": "^10.1.0",
     "supertest": "7.2.2",
     "tsx": "4.23.1",
     "typescript": "5.7.3",

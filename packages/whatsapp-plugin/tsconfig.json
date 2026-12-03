@@ -18,7 +18,13 @@
     "baseUrl": ".",
     "paths": {
       "@shared/*": ["src/shared/*"],
-      "@web/*": ["src/web/*"]
+      "@web/*": ["src/web/*"],
+      // 本包锁定 React 18。pnpm 会把 frontend 的 @types/react 19 提升到根 node_modules，
+      // 依赖包（如 lucide-react）的 .d.ts 会顺着目录上溯解析到 19，与本包 18 冲突。
+      // 显式映射到本包 node_modules，保证类型解析不外溢。
+      "react": ["./node_modules/@types/react"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],
+      "react-dom": ["./node_modules/@types/react-dom"]
     }
   },
   "include": ["src/web", "src/shared", "vite.config.ts"]

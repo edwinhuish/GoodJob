@@ -1,10 +1,5 @@
 packages:
-  - backend
-  - frontend
-  - integration-worker
-  - integration-sdk
-  - goodjob-runner
-  - whatsapp-plugin
+  - packages/*
 
 # 与旧 npm workspaces 行为保持一致：依赖尽量平铺到根 node_modules，避免各包内相对路径解析差异。
 shamefullyHoist: true

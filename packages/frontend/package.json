@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5188",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true});try{require('node:fs').rmSync('tsconfig.tsbuildinfo',{force:true})}catch{}\"",
+    "typecheck": "tsc -b",
     "build": "tsc -b && vite build",
     "test": "tsx src/self-test.ts && tsx src/integrations/integration-api-test.ts",
     "test:mysql-import": "tsx src/mysql-dump-import-test.ts",
@@ -17,6 +19,7 @@
     "echarts": "^6.1.0",
     "flag-icons": "7.5.0",
     "globe.gl": "^2.46.1",
+    "html-to-image": "^1.11.13",
     "html2canvas": "^1.4.1",
     "i18n-iso-countries": "^7.14.0",
     "jspdf": "4.2.1",

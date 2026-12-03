@@ -29,17 +29,21 @@
     "db:profiles:provision": "node scripts/provision-local-databases.mjs",
     "db:profiles:status": "node scripts/database-profile-status.mjs",
     "test:mysql": "node scripts/run-with-profile.mjs test pnpm --filter goodjob-crm-backend run test:mysql:suite",
+    "check:whatsapp-connectivity": "node scripts/check-whatsapp-connectivity.mjs",
+    "db:patch:whatsapp-bindings": "node scripts/patch-whatsapp-binding-columns.mjs",
     "svn:check-database": "node scripts/check-database-safety.mjs",
-    "build": "pnpm --filter @goodjob/integration-connector-sdk run build && pnpm --filter goodjob-crm-backend run build && pnpm --filter goodjob-crm-frontend run build && pnpm --filter goodjob-crm-integration-worker run build && pnpm --filter @goodjob/local-runner run build && pnpm --filter whatsapp-crm-plugin run build",
-    "test": "pnpm --filter @goodjob/integration-connector-sdk --filter goodjob-crm-backend --filter goodjob-crm-frontend --filter goodjob-crm-integration-worker --filter @goodjob/local-runner --filter whatsapp-crm-plugin run test",
-    "test:e2e": "pnpm --filter goodjob-crm-frontend run test:e2e"
+    "install:all": "pnpm install",
+    "build": "pnpm -r --if-present run build",
+    "clean": "pnpm -r --if-present run clean",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "test": "pnpm -r --if-present run test",
+    "test:e2e": "pnpm --filter goodjob-crm-frontend run test:e2e",
+    "deps:install-libreoffice": "node scripts/install-libreoffice.mjs"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
-  },
-  "dependencies": {
-    "html-to-image": "^1.11.13",
-    "imapflow": "^1.6.5",
-    "mailparser": "^3.9.14"
+    "archiver": "^8.0.0",
+    "concurrently": "^9.2.1",
+    "tar-stream": "^3.3.0",
+    "yauzl": "^2.10.0"
   }
 }
