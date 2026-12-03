@@ -201,9 +201,11 @@ export function imageDecoder(caps: DeriveCapabilities = probeDeriveCapabilities(
 export function fontConfigFile(): string {
   if (process.platform === "win32") return "";
   const filename = process.platform === "darwin" ? "fonts.conf" : "fonts.linux.conf";
+  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
   const candidates = [
     envPath("GOODJOB_FONTCONFIG_FILE"),
-    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "deploy", "fontconfig", filename)
+    // src 与 dist 都在 packages/backend 下一层，resources 目录恒定相邻
+    path.resolve(moduleDir, "..", "resources", "fontconfig", filename)
   ];
   return candidates.find((candidate) => candidate && existsSync(candidate)) || "";
 }

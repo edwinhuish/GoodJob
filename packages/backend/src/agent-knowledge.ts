@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { dirname } from "node:path";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -59,12 +60,14 @@ function hashKnowledge(value: unknown) {
 }
 
 function knowledgeDirectories() {
-  const moduleRelative = fileURLToPath(new URL("../../agent-knowledge/", import.meta.url));
-  return [...new Set([
+  // 系统知识随 backend 包存放：源码（src）与编译产物（dist）都位于 packages/backend 下一层，
+  // 因此 ../resources/agent-knowledge 在开发、构建和打包产物三种布局下都成立。
+  const moduleDir = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
     process.env.AGENT_KNOWLEDGE_DIR || "",
-    path.resolve(process.cwd(), "agent-knowledge"),
-    moduleRelative
-  ].filter(Boolean))];
+    path.resolve(moduleDir, "../resources/agent-knowledge")
+  ];
+  return [...new Set(candidates.filter(Boolean))];
 }
 
 function fallbackSystemDocument(): AgentKnowledgeDocument {

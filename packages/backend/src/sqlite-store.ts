@@ -93,7 +93,7 @@ const SNAPSHOT_KEYS = [
 type SnapshotKey = (typeof SNAPSHOT_KEYS)[number];
 
 export interface CreateSqliteStoreOptions {
-  /** 数据库文件路径；默认 `backend/.data/goodjob.sqlite`。 */
+  /** 数据库文件路径；默认 `packages/backend/.data/goodjob.sqlite`。 */
   file?: string;
   /** 空库时是否写入 data.ts 的演示种子，默认 true。 */
   seed?: boolean;

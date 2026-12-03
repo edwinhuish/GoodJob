@@ -22,7 +22,7 @@ export type HostThemeTokens = Partial<{
   brandRing: string;
 }>;
 
-/** 宿主 → iframe 的主题消息类型。宿主侧同名常量见 frontend/src/prototype-api.ts。 */
+/** 宿主 → iframe 的主题消息类型。宿主侧同名常量见 packages/frontend/src/prototype-api.ts。 */
 export const HOST_THEME_MESSAGE = "goodjob:theme";
 
 /**

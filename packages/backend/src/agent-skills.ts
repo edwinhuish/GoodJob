@@ -33,12 +33,11 @@ export interface AgentSkill extends z.infer<typeof skillManifestSchema> {
 }
 
 function skillsDirectory() {
+  // 技能清单随 backend 包存放：src 与 dist 都在 packages/backend 下一层，故 ../resources 恒定成立。
   const moduleDir = dirname(fileURLToPath(import.meta.url));
   const candidates = [
     process.env.AGENT_SKILLS_DIR?.trim() || "",
-    resolve(process.cwd(), "agent-skills"),
-    resolve(process.cwd(), "../agent-skills"),
-    resolve(moduleDir, "../../agent-skills")
+    resolve(moduleDir, "../resources/agent-skills")
   ].filter(Boolean);
   return candidates.find((candidate) => existsSync(candidate)) || candidates[0] || "";
 }

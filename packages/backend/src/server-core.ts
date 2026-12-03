@@ -7390,9 +7390,15 @@ export async function startServer() {
     }
   }
   // ── 生产模式：后端直接 serve 前端静态文件（单端口模式）────────────
+  // 兼容 monorepo（packages/frontend/dist）与打包布局（frontend/dist）两种位置。
+  const frontendDistCandidates = [
+    path.resolve(process.cwd(), "../frontend/dist"),
+    path.resolve(process.cwd(), "frontend/dist"),
+    path.resolve(process.cwd(), "../../frontend/dist")
+  ];
   const frontendDist = process.env.FRONTEND_DIST
-    || path.resolve(process.cwd(), "../frontend/dist")
-    || path.resolve(process.cwd(), "frontend/dist");
+    || frontendDistCandidates.find((candidate) => existsSync(candidate))
+    || frontendDistCandidates[0];
   const communicationFrontendDist = process.env.COMMUNICATION_FRONTEND_DIST?.trim();
   if (communicationFrontendDist && existsSync(communicationFrontendDist)) {
     app.use("/whatsapp-plugin", express.static(communicationFrontendDist, {

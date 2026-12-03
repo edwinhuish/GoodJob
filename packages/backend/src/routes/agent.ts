@@ -502,7 +502,7 @@ export function registerAgentRoutes(app: Express) {
       ? new Set(selectAgentSkills(query, { activeView, limit: 4 }).map((skill) => skill.id))
       : new Set<string>();
     res.json({
-      directory: process.env.AGENT_SKILLS_DIR || "agent-skills",
+      directory: process.env.AGENT_SKILLS_DIR || "packages/backend/resources/agent-skills",
       skills: all.map((skill) => ({
         ...publicAgentSkill(skill),
         matched: matched.has(skill.id)

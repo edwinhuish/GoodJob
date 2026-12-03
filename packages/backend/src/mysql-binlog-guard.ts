@@ -19,7 +19,7 @@ export interface BinlogStatus {
 }
 
 export const BINLOG_DISABLED_HINT =
-  "请在 mysqld 启动参数中加入 --disable-log-bin（Docker 部署见 deploy/docker-compose/compose.yml），"
+  "请在 mysqld 启动参数中加入 --disable-log-bin（Docker 部署见 deploy/docker/docker-compose.yml），"
   + "或在 my.cnf 的 [mysqld] 段加入 skip-log-bin，然后重启 MySQL。";
 
 export async function readBinlogStatus(pool: BinlogQueryable): Promise<BinlogStatus> {

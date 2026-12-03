@@ -1651,13 +1651,13 @@ assert.ok(
 {
   const readRepoFile = (rel: string) => {
     try {
-      return readFileSync(new URL(`../../${rel}`, import.meta.url), "utf8");
+      return readFileSync(new URL(`../../../${rel}`, import.meta.url), "utf8");
     } catch {
       return "";
     }
   };
   // 只检查真实配置，不检查注释：注释里提一句「别用 macOS 的目录」不该触发断言
-  const linuxFontconf = readRepoFile("deploy/fontconfig/fonts.linux.conf").replace(/<!--[\s\S]*?-->/gu, "");
+  const linuxFontconf = readRepoFile("packages/backend/resources/fontconfig/fonts.linux.conf").replace(/<!--[\s\S]*?-->/gu, "");
   assert.ok(
     linuxFontconf.includes("/usr/share/fonts") && !linuxFontconf.includes("/System/Library/Fonts"),
     "Linux fontconfig 用了 macOS 的字体目录：容器里会被当成「系统没有字体」，中文全丢"
@@ -1667,24 +1667,24 @@ assert.ok(
     "Linux fontconfig 缺字体名别名：docx 里写的「宋体/微软雅黑」在 Linux 上会退到无中文字形的字体"
   );
 
-  const winInstall = readRepoFile("deploy/install-libreoffice.ps1");
-  const findBody = winInstall.match(/function Find-Soffice[\s\S]*?\n}/)?.[0] || "";
+  const winInstall = readRepoFile("scripts/install-libreoffice.mjs");
+  const findBody = winInstall.match(/function windowsSofficeCandidates[\s\S]*?\n}/)?.[0] || "";
   assert.ok(
     findBody.includes("soffice.com") && !findBody.includes("soffice.exe"),
     "Windows 安装脚本的探测没有只认 soffice.com：用 soffice.exe 会立刻返回 0，转换实际没完成"
   );
   assert.ok(
-    winInstall.includes("/a") && winInstall.includes("TARGETDIR"),
+    winInstall.includes('"/a"') && winInstall.includes("TARGETDIR"),
     "Windows 安装脚本没有免管理员的解包路径：普通用户装不上就没法预览"
   );
 
-  const dockerfile = readRepoFile("deploy/docker-compose/Dockerfile.backend");
+  const dockerfile = readRepoFile("build/docker/backend/Dockerfile");
   assert.ok(
     dockerfile.includes("libreoffice-writer") && dockerfile.includes("libreoffice-impress"),
     "后端镜像只装了 libreoffice-calc：docx/pptx 预览会全部转换失败"
   );
   assert.ok(
-    dockerfile.includes("poppler-utils") && dockerfile.includes("deploy/fontconfig"),
+    dockerfile.includes("poppler-utils") && dockerfile.includes("packages/backend/resources"),
     "后端镜像缺 pdftoppm 或 fontconfig：缩略图没有，中文也可能整段消失"
   );
 }

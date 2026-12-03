@@ -704,7 +704,7 @@ export async function whatsappPluginRequest<T>(path: string, init: RequestInit =
 // 送的是宿主**算好的最终取值**（getComputedStyle 读的就是级联结果），所以 15 套预设
 // 与「自定义取色」（applyTheme 把令牌写成 <html> 的行内样式）走的是同一条路，
 // 不需要在插件里再维护一份预设表。
-// 与插件侧同名常量：whatsapp-plugin/src/web/theme.ts
+// 与插件侧同名常量：packages/whatsapp-plugin/src/web/theme.ts
 const WHATSAPP_THEME_MESSAGE = "goodjob:theme";
 
 function readHostThemeTokens(): Record<string, string> {

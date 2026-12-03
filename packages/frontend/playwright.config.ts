@@ -17,14 +17,14 @@ export default defineConfig({
   webServer: [
     {
       command: "NODE_ENV=e2e CRM_STORE=memory PORT=4288 pnpm --filter goodjob-crm-backend run dev",
-      cwd: "..",
+      cwd: "../..",
       url: "http://127.0.0.1:4288/api/health",
       reuseExistingServer: false,
       timeout: 20_000
     },
     {
       command: "VITE_API_TARGET=http://127.0.0.1:4288 pnpm --filter goodjob-crm-frontend run dev --port 5288",
-      cwd: "..",
+      cwd: "../..",
       url: "http://127.0.0.1:5288/",
       reuseExistingServer: false,
       timeout: 20_000

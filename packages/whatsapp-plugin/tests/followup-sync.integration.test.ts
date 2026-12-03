@@ -16,7 +16,7 @@ import { inMemoryDatabasePaths } from "./helpers/test-database";
  *  - CRM 不可达/报错：整批会话都留失败明细、整轮 partial，且推进下次时点；
  *  - 扫描 0 个时记录必须说明为什么是 0（库空 vs 当天没消息）；
  *  - 定时器只在开关打开且到点时才跑。
- * 结论生成/客户匹配/写跟进的红线测试在 `backend/src/whatsapp-followup-sync-test.ts`。
+ * 结论生成/客户匹配/写跟进的红线测试在 `packages/backend/src/whatsapp-followup-sync-test.ts`。
  */
 
 const DAY = "2026-08-09";

@@ -17,7 +17,7 @@ import { localDate, nextDaily } from "./time-zone.js";
  * 扫描会话库 → 打包当天消息推给 CRM → 记录运行明细。
  * 客户匹配、跟进结论生成（CRM 自己配置的 AI 模型）、写跟进/线索、站内信
  * 全部在 CRM 侧 `POST /api/whatsapp/followup-sync` 完成（见
- * `backend/src/whatsapp-followup-sync.ts`）——插件不再自己调模型，也不再写 CRM。
+ * `packages/backend/src/whatsapp-followup-sync.ts`）——插件不再自己调模型，也不再写 CRM。
  *
  * 不变的约束：
  * 1. **只传库里的消息，原文不落 CRM 库**（CRM 只写整理过的结论）；
@@ -33,7 +33,7 @@ const CONVERSATIONS_PER_BATCH = 5;
 /** 单批请求超时。CRM 侧逐会话调模型（各 45s 上限），本机进程给足余量。 */
 const DISPATCH_TIMEOUT_MS = 180_000;
 
-/** CRM 返回的逐会话明细（backend/src/whatsapp-followup-sync.ts 的 FollowupSyncOutcome）。 */
+/** CRM 返回的逐会话明细（packages/backend/src/whatsapp-followup-sync.ts 的 FollowupSyncOutcome）。 */
 export interface FollowupSyncDispatchOutcome {
   conversationId: string;
   contactName: string;

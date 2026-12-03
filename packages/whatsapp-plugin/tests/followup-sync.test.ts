@@ -5,7 +5,7 @@ import { isSummarizable, selectDayMessages } from "../src/server/services/follow
 /**
  * 插件侧剩余职责的自测（2026-10-15 起「结论在 CRM 做」）：
  * 插件只负责扫描会话库、按时区挑出当天的消息、打包推给 CRM。
- * 内容生成/客户匹配/写跟进的判据测试在 `backend/src/whatsapp-followup-sync-test.ts`。
+ * 内容生成/客户匹配/写跟进的判据测试在 `packages/backend/src/whatsapp-followup-sync-test.ts`。
  */
 
 function message(overrides: Partial<ChatMessage> = {}): ChatMessage {

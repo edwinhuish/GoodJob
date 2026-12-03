@@ -678,7 +678,7 @@ async function openStorageSettingsModal() {
     const platformName = platform === "win32" ? "Windows" : platform === "darwin" ? "macOS" : "Linux";
     const installHints = platform === "win32"
       ? {
-        office: "winget install TheDocumentFoundation.LibreOffice（或 deploy\\install-libreoffice.ps1）",
+        office: "pnpm run deps:install-libreoffice（或 winget install TheDocumentFoundation.LibreOffice）",
         heic: "winget install ImageMagick.ImageMagick",
         pdf: "winget install oschwartz10612.Poppler"
       }
