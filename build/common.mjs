@@ -201,8 +201,8 @@ async function pruneNodeModules(nodeModulesDir) {
         continue;
       }
       if (STRIPPED_DIR_NAMES.has(entry.dirent.name)) {
-        // 文档目录里只保留许可证文件（部分包把 LICENSE 放在 docs/ 下）。
-        if (entry.dirent.name === "docs" && !(await hasLicenseFile(entry.full))) {
+        // 文档目录里只保留许可证文件（部分包把 LICENSE 放在 docs/ 下），其余受管目录整棵删除。
+        if (entry.dirent.name !== "docs" || !(await hasLicenseFile(entry.full))) {
           await removeTree(entry.full);
         }
         continue;
