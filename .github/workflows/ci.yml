@@ -84,7 +84,10 @@ jobs:
           MYSQL_ROOT_PASSWORD: goodjob_ci_root_password
         ports:
           - 3306:3306
-        # 只放 health 参数：其余以 -- 开头的项会被当作 docker create 的参数透传，导致启动失败。
+        # mysqld 启动参数走 command：本项目要求关闭 binlog，MySQL 8.0+ 默认 log_bin=ON，
+        # 只能在启动时关闭（应用连上后无法修改），否则后端 binlog 守卫会打印警告。
+        command: --disable-log-bin
+        # options 只放 health 参数：以 -- 开头的项会被当作 docker create 的参数透传，导致启动失败。
         # 建库语句自带 CHARACTER SET utf8mb4，不依赖服务端默认字符集。
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pgoodjob_ci_root_password"

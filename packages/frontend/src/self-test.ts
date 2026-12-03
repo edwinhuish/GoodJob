@@ -884,7 +884,11 @@ assert.match(
   "Agent 失败链必须给出可读诊断",
 );
 assert.equal(productConfig.productName, "GoodJob CRM");
-assert.match(productConfig.version || "", /^\d+\.\d+(?:\.\d+)?$/);
+assert.match(
+  productConfig.version || "",
+  /^\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$/,
+  "版本号必须是 semver（允许预发布后缀）",
+);
 
 if (
   !prototype.includes(".report-hero") ||
