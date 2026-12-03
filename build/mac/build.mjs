@@ -186,6 +186,11 @@ async function step5AssemblePackage() {
     "utf8",
   );
 
+  // 5.10 许可证与第三方声明（与 Windows 包保持一致）
+  for (const file of ["LICENSE", "NOTICE", path.join("docs", "THIRD_PARTY_NOTICES.md")]) {
+    await fs.copyFile(path.join(PROJECT_ROOT, file), path.join(packageDir, path.basename(file)));
+  }
+
   log("包结构组装完成");
   return packageDir;
 }
