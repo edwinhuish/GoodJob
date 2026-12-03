@@ -11,8 +11,6 @@ dist/
 test-results/
 playwright-report/
 *.log
-packages/backend/.wwebjs_auth/
-packages/backend/uploads/
 # 文件中心本体字节（默认根目录 storage/，可由 GOODJOB_FILE_ROOT 改到外部磁盘/云盘）
 storage/
 dist-packages/
