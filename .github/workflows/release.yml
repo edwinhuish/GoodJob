@@ -22,10 +22,13 @@ env:
   PUPPETEER_SKIP_DOWNLOAD: "true"
 
 jobs:
-  publish:
-    name: Build & Push Images
+  # 版本校验只做一次，其余 job 复用其输出，避免各自解析 tag。
+  validate:
+    name: Validate Version
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -40,13 +43,22 @@ jobs:
             exit 1
           fi
           version="${tag#v}"
-          product_version=$(node -p "require('./frontend/public/product-config.json').version")
+          product_version=$(node -p "require('./packages/frontend/public/product-config.json').version")
           if [[ "$version" != "$product_version" ]]; then
-            echo "tag 版本（$version）与 frontend/public/product-config.json（$product_version）不一致"
+            echo "tag 版本（$version）与 packages/frontend/public/product-config.json（$product_version）不一致"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "版本校验通过：$version"
+
+  publish:
+    name: Build & Push Images
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
@@ -64,17 +76,16 @@ jobs:
 
       - name: 全量构建
         run: pnpm run build
-
       - name: 产物守卫
         run: |
           set -euo pipefail
           required=(
-            backend/dist/server.js
-            backend/dist/migrate-mysql.js
-            backend/resources/document-templates/proforma-invoice-variable-base.xlsx
-            frontend/dist/index.html
-            whatsapp-plugin/dist/index.html
-            whatsapp-plugin/dist-server/server/index.js
+            packages/backend/dist/server.js
+            packages/backend/dist/migrate-mysql.js
+            packages/backend/resources/document-templates/proforma-invoice-variable-base.xlsx
+            packages/frontend/dist/index.html
+            packages/whatsapp-plugin/dist/index.html
+            packages/whatsapp-plugin/dist-server/server/index.js
           )
           for path in "${required[@]}"; do
             if [[ ! -e "$path" ]]; then
@@ -82,14 +93,14 @@ jobs:
               exit 1
             fi
           done
-          server=backend/dist/server.js
+          server=packages/backend/dist/server.js
           routes=$(grep -oE '"\./routes/[A-Za-z0-9._-]+\.js"' "$server" | tr -d '"' | sort -u || true)
           if [[ -z "$routes" ]]; then
             echo "未在 $server 中找到任何 ./routes/*.js 引用，请核对守卫规则"
             exit 1
           fi
           while IFS= read -r rel; do
-            target="backend/dist/${rel#./}"
+            target="packages/backend/dist/${rel#./}"
             if [[ ! -f "$target" ]]; then
               echo "路由产物缺失：$target（引用自 $server）"
               exit 1
@@ -111,11 +122,11 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: deploy/docker-compose/Dockerfile.backend
+          file: build/docker/backend/Dockerfile
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-backend:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-backend:${{ needs.validate.outputs.version }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-backend:latest
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
@@ -124,11 +135,11 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: deploy/docker-compose/Dockerfile.gateway
+          file: build/docker/gateway/Dockerfile
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-gateway:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-gateway:${{ needs.validate.outputs.version }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-gateway:latest
           cache-from: type=gha,scope=gateway
           cache-to: type=gha,mode=max,scope=gateway
@@ -137,11 +148,11 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: deploy/docker-compose/Dockerfile.communication
+          file: build/docker/communication/Dockerfile
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-communication:${{ steps.version.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-communication:${{ needs.validate.outputs.version }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-communication:latest
           cache-from: type=gha,scope=communication
           cache-to: type=gha,mode=max,scope=communication
@@ -152,11 +163,88 @@ jobs:
             echo "### GoodJob ${{ github.ref_name }} 镜像已推送"
             echo
             echo '```'
-            echo "ghcr.io/edwinhuish/goodjob-backend:${{ steps.version.outputs.version }}"
-            echo "ghcr.io/edwinhuish/goodjob-gateway:${{ steps.version.outputs.version }}"
-            echo "ghcr.io/edwinhuish/goodjob-communication:${{ steps.version.outputs.version }}"
+            echo "ghcr.io/edwinhuish/goodjob-backend:${{ needs.validate.outputs.version }}"
+            echo "ghcr.io/edwinhuish/goodjob-gateway:${{ needs.validate.outputs.version }}"
+            echo "ghcr.io/edwinhuish/goodjob-communication:${{ needs.validate.outputs.version }}"
             echo '```'
             echo
             echo "将三个包在 GitHub Packages 中设为 Public，或部署服务器先执行："
             echo '`echo $GHCR_TOKEN | docker login ghcr.io -u <用户名> --password-stdin`'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # macOS 产物必须在 Darwin 上构建：build/mac/build.sh 会直接拒绝非 Darwin 主机。
+  build-macos:
+    name: Build macOS Package
+    needs: validate
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 构建 macOS 安装包
+        run: bash build/mac/build.sh
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+
+      - name: 上传 macOS 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-package
+          path: dist-packages/goodjob-crm-v*-mac.tar.gz
+          if-no-files-found: error
+
+  # Windows 便携包由 build/win/build.ps1 自带独立 Node/pnpm，不依赖 runner 的 Node。
+  build-windows:
+    name: Build Windows Package
+    needs: validate
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 构建 Windows 便携包
+        shell: pwsh
+        run: ./build/win/build.ps1 -Task package -Version ${{ needs.validate.outputs.version }}
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+
+      - name: 上传 Windows 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-package
+          path: dist-packages/GoodJob-CRM-v*-Windows-x64-Portable.zip
+          if-no-files-found: error
+
+  # 三个 platform job 全部成功后才创建 Release，避免发布半套产物。
+  release:
+    name: Create GitHub Release
+    needs: [validate, publish, build-macos, build-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 下载 macOS 产物
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-package
+          path: dist-packages
+
+      - name: 下载 Windows 产物
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-package
+          path: dist-packages
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: GoodJob CRM ${{ needs.validate.outputs.version }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist-packages/goodjob-crm-v*-mac.tar.gz
+            dist-packages/GoodJob-CRM-v*-Windows-x64-Portable.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -16,6 +16,8 @@ permissions:
 env:
   NPM_CONFIG_FUND: "false"
   NPM_CONFIG_AUDIT: "false"
+  # whatsapp-web.js 的传递依赖会安装 puppeteer；CI 不跑浏览器，跳过下载避免超时。
+  PUPPETEER_SKIP_DOWNLOAD: "true"
 
 jobs:
   # 基础校验：安装依赖 → 全量构建 → 各 workspace 单元测试（内存 store，不需要数据库）。
@@ -41,13 +43,16 @@ jobs:
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
 
+      - name: 类型检查
+        run: pnpm run typecheck
+
       - name: 全量构建
         run: pnpm run build
 
       - name: 路由产物守卫
         run: |
           set -euo pipefail
-          server=backend/dist/server.js
+          server=packages/backend/dist/server.js
           test -f "$server" || { echo "缺少 $server"; exit 1; }
           routes=$(grep -oE '"\./routes/[A-Za-z0-9._-]+\.js"' "$server" | tr -d '"' | sort -u || true)
           if [[ -z "$routes" ]]; then
@@ -56,7 +61,7 @@ jobs:
           fi
           missing=0
           while IFS= read -r rel; do
-            target="backend/dist/${rel#./}"
+            target="packages/backend/dist/${rel#./}"
             if [[ ! -f "$target" ]]; then
               echo "路由产物缺失：$target（引用自 $server）"
               missing=1
