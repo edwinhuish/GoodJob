@@ -1,4 +1,4 @@
-# GoodJob CRM 1.7.2 安装与更新说明
+# GoodJob CRM 3.6.1 安装与更新说明
 
 ## 真实物流查询
 
@@ -18,7 +18,7 @@ printf '\\n'
 printf 'TRACKING_PROVIDER=17track\\nTRACKING_17TRACK_TOKEN=%s\\n' "$TRACKING_TOKEN" >> /opt/goodjobcrm/shared/secrets/crm_runtime_env
 unset TRACKING_TOKEN
 chmod 0640 /opt/goodjobcrm/shared/secrets/crm_runtime_env
-cd /root/GoodJob-CRM-Registry-1.7.2
+cd /root/GoodJob-CRM-Registry-3.6.1
 ./manage.sh restart
 ```
 
@@ -29,7 +29,7 @@ cd /root/GoodJob-CRM-Registry-1.7.2
 ## 1. 固定信息
 
 ```text
-版本：1.7.2
+版本：3.6.1
 前端域名：https://crm.nanmianyun.com
 宿主机内部入口：http://127.0.0.1:4188
 项目名：goodjobcrm
@@ -67,6 +67,15 @@ ghcr.io/edwinhuish/goodjob-gateway:3.6.1
 - 宝塔中已创建 `crm.nanmianyun.com` 网站，并已准备该域名证书；
 - 防火墙允许 80/tcp、443/tcp。不要对公网开放 3306、3100、4188。
 
+尚未安装 Docker 的 Ubuntu 服务器，可在解压后的部署包目录执行：
+
+```bash
+sudo ./install-docker-ubuntu.sh
+```
+
+该脚本安装 Docker Engine、Compose v2 与 Subversion。镜像由 CI 构建并推送到 GHCR，
+服务器只负责拉取，不需要在服务器上编译源码。
+
 查看已有资源：
 
 ```bash
@@ -84,8 +93,8 @@ df -h
 
 ```bash
 scp \
-  "dist-packages/GoodJob-CRM-Registry-1.7.2.tar.gz" \
-  "dist-packages/GoodJob-CRM-Registry-1.7.2.tar.gz.sha256" \
+  "dist-packages/GoodJob-CRM-Registry-3.6.1.tar.gz" \
+  "dist-packages/GoodJob-CRM-Registry-3.6.1.tar.gz.sha256" \
   root@服务器公网IP:/root/
 ```
 
@@ -93,16 +102,16 @@ scp \
 
 ```bash
 cd /root
-sha256sum -c GoodJob-CRM-Registry-1.7.2.tar.gz.sha256
-tar -xzf GoodJob-CRM-Registry-1.7.2.tar.gz
-cd GoodJob-CRM-Registry-1.7.2
+sha256sum -c GoodJob-CRM-Registry-3.6.1.tar.gz.sha256
+tar -xzf GoodJob-CRM-Registry-3.6.1.tar.gz
+cd GoodJob-CRM-Registry-3.6.1
 chmod +x *.sh
 ```
 
 校验必须显示：
 
 ```text
-GoodJob-CRM-Registry-1.7.2.tar.gz: OK
+GoodJob-CRM-Registry-3.6.1.tar.gz: OK
 ```
 
 ## 4. 首次配置
@@ -150,7 +159,7 @@ export GOODJOB_ALLOW_LOW_MEMORY=true
 ./install.sh
 ```
 
-安装脚本会拉取三个 `1.7.2` 镜像、创建 GoodJob 专属网络和数据卷、启动 MySQL 8.4、执行幂等迁移、创建首次超级管理员和 50 个团队管理员、启动三个应用容器并检查健康状态。
+安装脚本会拉取三个 `3.6.1` 镜像、创建 GoodJob 专属网络和数据卷、启动 MySQL 8.4、执行幂等迁移、创建首次超级管理员和 50 个团队管理员、启动三个应用容器并检查健康状态。
 
 查看状态：
 
@@ -281,13 +290,13 @@ column -t -s $'\t' /opt/goodjobcrm/shared/secrets/admin_credentials.tsv
 
 ### MySQL binlog 必须关闭
 
-本项目要求 MySQL 关闭 binlog。MySQL 8.0 起 binlog 默认开启，所以 `compose.yml` 给 mysql
+本项目要求 MySQL 关闭 binlog。MySQL 8.0 起 binlog 默认开启，所以 `docker-compose.yml` 给 mysql
 加了 `--disable-log-bin`，安装/升级脚本在迁移后会验收 `@@log_bin`，后端和迁移程序启动时也会检查，
 生产环境发现开启会拒绝启动。手动确认：
 
 ```bash
-cd /opt/goodjobcrm/current/deploy/docker-compose
-docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/deploy.env -f compose.yml \
+cd /opt/goodjobcrm/current/deploy
+docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/deploy.env -f docker/docker-compose.yml \
   exec -T mysql sh -c 'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -e "SELECT @@log_bin"'
 ```
 
@@ -295,14 +304,14 @@ docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/deplo
 它们不再被使用，确认 `@@log_bin` 为 0 后可以删除以释放磁盘：
 
 ```bash
-docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/deploy.env -f compose.yml \
+docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/deploy.env -f docker/docker-compose.yml \
   exec -T mysql sh -c 'ls -lh /var/lib/mysql/binlog.* 2>/dev/null; rm -f /var/lib/mysql/binlog.[0-9]* /var/lib/mysql/binlog.index'
 ```
 
 ## 8. 日常管理
 
 ```bash
-cd /root/GoodJob-CRM-Registry-1.7.2
+cd /root/GoodJob-CRM-Registry-3.6.1
 ./manage.sh status
 ./manage.sh logs 200
 ./manage.sh restart
@@ -337,49 +346,45 @@ docker compose down -v
 首次安装成功后，`install.sh` 会自动创建：
 
 ```text
-/opt/goodjobcrm/ops/baota-update.sh
 /opt/goodjobcrm/ops/runtime/
 ```
 
-如果当前服务器是在加入此入口前安装的 1.7.2，先在当前部署包目录执行一次：
+`runtime/` 内是本版本 `deploy/` 的完整副本，包根目录下的 `manage.sh`、`backup.sh`、
+`install.sh` 等入口脚本都会转发到其中的对应脚本执行。
+
+如果当前服务器是在加入此入口前安装的旧版本，先在当前部署包目录执行一次：
 
 ```bash
-install -d -m 0700 /opt/goodjobcrm/ops /opt/goodjobcrm/ops/runtime
-cp -a ./deploy/docker-compose/. /opt/goodjobcrm/ops/runtime/
-chmod +x /opt/goodjobcrm/ops/runtime/*.sh
-install -m 0700 ./baota-update.sh /opt/goodjobcrm/ops/baota-update.sh
+install -d -m 0700 /opt/goodjobcrm/ops /opt/goodjobcrm/ops/runtime/deploy
+cp -a ./deploy/. /opt/goodjobcrm/ops/runtime/deploy/
 ```
 
 在宝塔“计划任务”中添加 Shell 脚本任务，任务类型选择“Shell 脚本”，脚本内容填写：
 
 ```bash
-/opt/goodjobcrm/ops/baota-update.sh 1.7.3 >> /opt/goodjobcrm/shared/baota-update.log 2>&1
+/opt/goodjobcrm/ops/runtime/deploy/update-from-svn.sh >> /opt/goodjobcrm/shared/baota-update.log 2>&1
 ```
 
-执行用户选择 `root`，周期选择“手动执行”或按你的发布节奏设置。以后更新只需要：
+执行用户选择 `root`，周期选择“手动执行”或按你的发布节奏设置；结果在计划任务日志或
+`/opt/goodjobcrm/shared/baota-update.log` 查看。
 
-1. 在电脑发布三个新镜像；
-2. 把计划任务脚本中的版本号改成新版本，例如 `1.7.3`；
-3. 点击计划任务的“执行”；
-4. 在计划任务日志或 `/opt/goodjobcrm/shared/baota-update.log` 查看结果。
+入口 `update-from-svn.sh` 会 `svn update` 拉取源码与部署配置，按 `product-config.json`
+的版本号从 GHCR 拉取对应镜像，然后备份 MySQL、上传文件和 Communication 媒体，执行迁移、
+健康检查和应用回退；不会在服务器上编译，也不会执行 `docker compose down -v` 或删除 GoodJob 数据卷。
+服务器需能访问 GHCR；若镜像仓库为私有，请先执行 `docker login ghcr.io`。
 
-入口会直接调用现有更新流程，拉取对应版本的公开镜像。它会备份 MySQL、上传文件和
-Communication 媒体，执行迁移、健康检查和应用回退；不会执行 `docker compose down -v`，
-也不会删除 GoodJob 数据卷。服务器端不需要 `docker login`。
-
-仍可使用命令行方式排查或手动更新：
+也可以不使用 SVN，直接下载新版本的部署包，解压后在包目录执行更新（见下节）。
 
 ```bash
-cd /root/GoodJob-CRM-Registry-新版本目录
 export GOODJOB_ALLOW_LOW_MEMORY=true
-./update-registry.sh 新版本号
+./install.sh
 ```
 
-例如更新到 `1.7.3`：
+例如更新到 `3.6.2`：
 
 ```bash
-cd /root/GoodJob-CRM-Registry-1.7.3
-./update-registry.sh 1.7.3
+cd /root/GoodJob-CRM-Registry-3.6.2
+./install.sh
 ```
 
 更新脚本会拉取三个新镜像、先备份 MySQL、执行数据库迁移并启动新容器。数据保存在 MySQL Docker 卷和 `/opt/goodjobcrm/shared`，正常更新不会删除业务数据。

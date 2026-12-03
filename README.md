@@ -5,7 +5,7 @@
 
 ## WhatsApp 集成
 
-CRM 的 `WhatsApp` 页面加载仓库内的独立服务 `whatsapp-plugin/`。该目录从已验收的
+CRM 的 `WhatsApp` 页面加载仓库内的独立服务 `packages/whatsapp-plugin/`。该目录从已验收的
 `桌面/GoodJob/CRM系统对接` 迁入，保留 Baileys/Meta Provider、PGlite/MySQL、
 AES-256-GCM AuthState、Socket.IO、AI 翻译、测试和部署文档，不使用 CRM 原有的
 `whatsapp-web.js` 页面作为聊天入口。
@@ -17,15 +17,175 @@ pnpm install
 pnpm dev
 ```
 
+开发环境要求 Node.js >= 22.5 与 pnpm >= 9。环境尚未就绪时，可在仓库根目录运行
+可选的环境安装辅助脚本（脚本本身不参与开发流程，`scripts/` 下的脚本也不会自行安装环境）：
+
+```bash
+# macOS / Linux
+bash setup-node-env.sh            # 或 --check 只检查、--node 22 指定大版本
+```
+
+```powershell
+# Windows（PowerShell）
+powershell -ExecutionPolicy Bypass -File .\setup-node-env.ps1
+```
+
 默认地址：CRM `http://127.0.0.1:5188/`，WhatsApp 插件前端
 `http://127.0.0.1:5193/whatsapp-plugin/`，插件 API `http://127.0.0.1:3100/`。
-根目录的 `build` 和 `test` 会同时验证 CRM 与 WhatsApp 插件。
 
-本机迁移数据位于 `whatsapp-plugin/.data/`，其中数据库和 `dev-master.key` 必须成对备份，
-不得提交；生产环境必须按 `whatsapp-plugin/docs/PRODUCTION_DEPLOYMENT.md` 与 CRM 共用 MySQL、
+### 工作区与命令作用域
+
+本仓库是 pnpm monorepo，`packages/` 下每个目录是一个可独立构建的包：
+
+| 目录 | 包名 | 职责 |
+| --- | --- | --- |
+| `packages/backend` | `goodjob-crm-backend` | CRM 后端 API、数据与 AI 能力 |
+| `packages/frontend` | `goodjob-crm-frontend` | CRM 前端页面 |
+| `packages/integration-sdk` | `@goodjob/integration-connector-sdk` | 集成连接器 SDK 与清单 |
+| `packages/integration-worker` | `goodjob-crm-integration-worker` | 集成任务执行器 |
+| `packages/goodjob-runner` | `@goodjob/local-runner` | 本地运行器 CLI |
+| `packages/whatsapp-plugin` | `whatsapp-crm-plugin` | WhatsApp 插件（前后端一体的独立服务） |
+
+命令作用域严格区分：
+
+- **在仓库根目录**，`pnpm run <script>` 只做全局操作：`pnpm install`（全量依赖）、
+  `pnpm run build` / `clean` / `typecheck` / `test`（按依赖拓扑递归全部包）。
+  发行打包不注册在根 `package.json`，直接执行 `build/<平台>/build.*` 原生脚本。
+- **在单个包目录内**，`pnpm run <script>` 只作用于该包：`build`、`clean`、`typecheck`、`test`、`dev` 等。
+  各包不依赖仓库根目录的脚本文件，可脱离根目录单独构建。
+
+需要在根目录只操作某一个包时，用 `pnpm --filter <包名> run <script>`。
+
+仓库按生命周期分三类目录，职责不混放：
+
+- `scripts/`：只在开发机运行的脚本（统一 `.mjs`），不进入部署包。
+- `build/`：构建与多平台打包资源（镜像定义、安装包载荷模板），按平台分子目录。
+- `deploy/`：生产部署所需的配置与运维脚本，随部署包分发到服务器。
+
+```text
+build/
+├── docker/                     # 容器镜像定义：CI 从这里构建并推送 GHCR
+│   ├── backend/                # Dockerfile + entrypoint.sh
+│   ├── communication/          # Dockerfile + entrypoint.sh
+│   └── gateway/                # Dockerfile + nginx.conf + 宝塔反代片段
+├── common.mjs                  # 平台无关：日志、命令执行、复制、剪枝、sha256 清单
+├── archive.mjs                 # 平台无关：tar.gz / zip 打包与 zip 解压
+├── mac/                        # macOS 构建
+│   ├── build.sh                # 唯一构建入口（准备 Node/pnpm 运行时后调用 build.mjs）
+│   ├── build.mjs               # macOS 打包逻辑
+│   └── payload/                # 打进产物的资源（launcher.sh）
+└── win/                        # Windows 构建
+    ├── build.ps1               # 唯一构建入口（-Task package|test|mirror）
+    ├── build.mjs               # Windows 打包 / 校验 / 镜像逻辑
+    └── payload/                # 打进产物的资源（cmd/ps1/psm1/公钥）
+
+deploy/
+├── docker/
+│   ├── docker-compose.yml      # Docker Compose 编排（只引用 GHCR 镜像，不写 build）
+│   └── .env.example            # 部署环境变量样例（密码不写入）
+├── lib.sh                      # 公共函数库：包根解析、Compose 调用、数据卷归档/恢复
+├── root-command.sh             # 部署包根入口转发器
+└── install.sh / configure.sh / preflight.sh / manage.sh / backup.sh /
+    restore.sh / rollback.sh / update-from-svn.sh / install-docker-ubuntu.sh
+
+docs/                           # 项目文档（详见 docs/README.md）
+├── README.md                   # 文档索引
+├── AUTHORS.md                  # 贡献者与版权署名
+├── THIRD_PARTY_NOTICES.md      # 第三方组件归属与许可证
+├── deployment/                 # 生产部署与运维手册
+```
+
+`deploy/` 下的脚本不依赖固定工作目录，会向上查找含 `deploy/docker/docker-compose.yml`
+的目录作为部署包根目录（也可用 `GOODJOB_PACKAGE_ROOT` 指定）。
+
+与 `build/common.mjs` 的思路一致，`deploy/lib.sh` 集中了所有运维脚本共用的能力：包根解析、
+环境加载、Compose 调用、数据卷归档/恢复、legacy PostgreSQL 启停、旧镜像清理。
+各脚本只保留自己的业务流程，不再各自复制这些实现。
+
+镜像统一由 CI（`.github/workflows/release.yml`）从 `build/docker` 构建并推送到
+`ghcr.io/edwinhuish/goodjob-{backend,gateway,communication}`；服务器只按版本号拉取镜像，
+不在本地编译。
+
+`build/mac/payload` 与 `build/win/payload` 是安装包的载荷模板：它们会被复制进最终产物，
+在客户机器上运行，客户机没有 Node，所以只能是 shell / cmd / PowerShell。
+`build/mac/build.sh` 与 `build/win/build.ps1` 是唯一的构建入口，各自下载独立的
+Node.js 与 pnpm 到 `.runtime-cache/`，不依赖系统已安装的 node / npm / pnpm。
+平台无关的打包能力放在 `build/common.mjs` 与 `build/archive.mjs`：两个入口只负责运行时准备，
+实际打包分别由同目录的 `build/mac/build.mjs`、`build/win/build.mjs` 执行，公共部分（命令执行、
+复制、剪枝、sha256 清单、归档解压）从 `build/` 根目录复用。
+
+运维脚本只放在 `deploy/`，仅随部署包分发，不注册到根 `package.json`；开发脚本只放在
+根 `scripts/`，只在开发机使用。两类脚本不混放。
+
+| 脚本 | 用途 |
+| --- | --- |
+| `install-docker-ubuntu.sh` | Ubuntu 一键安装 Docker 并拉起服务 |
+| `install.sh` | 首次安装部署（含迁移与启动） |
+| `configure.sh` | 生成/更新 `shared/deploy.env` 与密钥 |
+| `preflight.sh` | 部署前环境与端口体检 |
+| `manage.sh` | 日常起停、状态、日志、升级容器 |
+| `backup.sh` / `restore.sh` | 数据卷备份与恢复 |
+| `rollback.sh` | 回滚到上一个 release |
+| `update-from-svn.sh` | 服务器源码目录内拉取更新并拉取对应版本镜像 |
+| `lib.sh` / `root-command.sh` | 公共函数库（路径解析、Compose 调用、数据卷归档/恢复、legacy PostgreSQL 启停、旧镜像清理）与部署包根入口转发 |
+
+根目录 `scripts/` 只放开发机脚本，不进入部署包。所有开发期脚本都在根 `package.json`
+的 `scripts` 字段注册，无需进入目录逐个执行。发行打包不进 `package.json`，见下节。
+
+| 命令 | 脚本 | 用途 |
+| --- | --- | --- |
+| `pnpm run crm:doctor` | `crm-control.mjs` | 本地前置环境检查 |
+| `pnpm run crm:status` / `crm:start` / `crm:stop` / `crm:restart` | `crm-control.mjs` | 本地服务起停与状态 |
+| `pnpm run crm:logs` | `crm-control.mjs` | 查看本地服务日志 |
+| `pnpm run crm:mysql-start` / `crm:mysql-stop` | `crm-control.mjs` | 本地 MySQL 实例控制 |
+| `pnpm run db:profiles:provision` | `provision-local-databases.mjs` | 初始化个人/开发/测试三套数据库 |
+| `pnpm run db:profiles:status` | `database-profile-status.mjs` | 查看各档位连接状态 |
+| `pnpm run db:patch:whatsapp-bindings` | `patch-whatsapp-binding-columns.mjs` | 老库补齐 `whatsapp_bindings` 字段 |
+| `pnpm run svn:check-database` | `check-database-safety.mjs` | 提交前检查数据库相关改动 |
+| `pnpm run check:whatsapp-connectivity` | `check-whatsapp-connectivity.mjs` | 检查代理、前端与代理出口连通性 |
+| `pnpm run deps:install-libreoffice` | `install-libreoffice.mjs` | 安装文档预览依赖 LibreOffice（自动适配 macOS / Windows / Linux） |
+
+目录说明：
+
+```text
+scripts/
+├── crm-control.mjs                       # 本地起停、日志、MySQL 实例控制（crm:*）
+├── run-with-profile.mjs                  # 按 profile 注入环境变量后执行命令（其余 db:* 复用）
+├── provision-local-databases.mjs         # 初始化本地数据库档位（db:profiles:provision）
+├── database-profile-status.mjs           # 查看数据库档位状态（db:profiles:status）
+├── check-database-safety.mjs             # 提交前检查数据库相关改动（svn:check-database）
+├── check-whatsapp-connectivity.mjs       # 检查 WhatsApp 代理与本地服务连通性
+├── patch-whatsapp-binding-columns.mjs    # 补齐 whatsapp_bindings 缺失字段（老库升级）
+└── install-libreoffice.mjs               # 安装 LibreOffice，按平台自动分派（deps:install-libreoffice）
+```
+
+发行打包使用 `build/` 下的平台原生脚本，不注册到 `package.json`：
+
+| 平台 | 命令 | 产物 |
+| --- | --- | --- |
+| macOS | `bash build/mac/build.sh [版本号]` | `dist-packages/goodjob-crm-v<版本>-mac.tar.gz` |
+| Windows | `powershell -ExecutionPolicy Bypass -File build\win\build.ps1` | `dist-packages/GoodJob-CRM-v<版本>-Windows-x64-Portable.zip` |
+| Windows 校验 | `... build.ps1 -Task test -Archive <ZIP>` | 便携包结构校验报告 |
+| Windows 更新镜像 | `... build.ps1 -Task mirror -Version <版本> -MirrorDir <目录> [-AssetBaseUrl <前缀>]` | `manifest.json` + `manifest.sig` + 增量包 |
+| 容器镜像 | GitHub Actions `release.yml`（tag `v*` 触发） | GHCR 上的三个镜像 |
+
+两个构建脚本都会先把独立 Node.js 与 pnpm 下载到 `.runtime-cache/`，再据此执行安装、
+编译与打包，不读取系统 PATH 上的 node / npm / pnpm。
+
+根 `scripts/` 下全部是 `.mjs`：同一份脚本在 macOS / Linux / Windows 上行为一致，
+不依赖 `rsync` / `bsdtar` / `zip` / `shasum` / `find` 这些各平台行为不一致的外部命令。
+
+`scripts/` 下的脚本一律假设 Node.js 与 npm/pnpm 已就绪，脚本内部不包含任何安装
+Node.js、npm 或 pnpm 的逻辑与判断分支。环境准备只由根目录的 `setup-node-env.sh`
+（macOS / Linux）和 `setup-node-env.ps1`（Windows）负责，它们是可选辅助工具，不参与
+构建与打包流程。`build/` 下的构建脚本例外：它们自带运行时引导，会把官方 Node.js
+与 pnpm 下载到 `.runtime-cache/`，供构建自身使用，也不读系统 PATH。
+
+本机迁移数据位于 `packages/whatsapp-plugin/.data/`，其中数据库和 `dev-master.key` 必须成对备份，
+不得提交；生产环境必须按 `packages/whatsapp-plugin/docs/PRODUCTION_DEPLOYMENT.md` 与 CRM 共用 MySQL、
 固定 `SESSION_MASTER_KEY`，并在 CRM 鉴权网关后发布。当前插件是单租户、单实例、私网部署边界。
 
-第三方组件归属见 `whatsapp-plugin/THIRD_PARTY_NOTICES.md`。
+第三方组件归属见 `packages/whatsapp-plugin/THIRD_PARTY_NOTICES.md`。
 
 ## 1. 产品定位
 
@@ -314,7 +474,7 @@ MySQL 测试必须使用 `.env.test.local` 中的 `MYSQL_TEST_ADMIN_URL`，测�
 pnpm run svn:check-database
 ```
 
-SVN 只保存 `backend/schema.mysql.sql`、迁移代码及程序内的虚构开发种子；
+SVN 只保存 `packages/backend/schema.mysql.sql`、迁移代码及程序内的虚构开发种子；
 真实数据库、备份和 `.env.*.local` 均不得提交。
 
 访问：
@@ -371,7 +531,7 @@ INTEGRATION_ERPNEXT_BASE_URL=https://erp.example.com/
 
 ```bash
 pnpm --filter goodjob-crm-backend run start:mysql
-pnpm --filter integration-worker run start
+pnpm --filter goodjob-crm-integration-worker run start
 ```
 
 开发环境可设置 `INTEGRATION_FAKE_MCP_URL=http://127.0.0.1:<端口>/mcp` 验证连接、发现、审核、授权和只读调用闭环。生产环境不会注册 Fake MCP，也不接受用户输入任意 MCP URL；正式连接器必须由服务端目录预置 HTTPS 地址和主机白名单。
@@ -541,7 +701,7 @@ Swagger 文档默认启用，但必须先使用管理员或超级管理员账号
 
 ## 9. 文件说明
 
-- `frontend/index.html`：Vite 应用页面骨架，业务数据由后端接口加载。
+- `packages/frontend/index.html`：Vite 应用页面骨架，业务数据由后端接口加载。
 - `README.md`：产品、功能辩论、架构与页面说明。
 - `WEBSITE_LEAD_INGRESS.md`：官网到 CRM 的 HMAC 签名、重放保护与无中断密钥轮换方案。
 
@@ -553,5 +713,5 @@ GoodJob CRM 自有核心代码使用 Apache-2.0，允许使用、修改、商用
 分发时必须按 GPL 提供对应源代码并保留声明。
 
 WhatsApp 相关上游项目、版本和许可证见
-[`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。本项目不属于 Meta
+[`THIRD_PARTY_NOTICES.md`](./docs/THIRD_PARTY_NOTICES.md)。本项目不属于 Meta
 或 WhatsApp 官方产品。
