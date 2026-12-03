@@ -28,6 +28,7 @@ Evolution API 的服务端代码。
 完整直接与传递依赖及精确版本以 `package-lock.json` 为准。发布制品时应保留各依赖包内的
 许可证文件，并按 Meta/WhatsApp 的当前平台条款另行完成账号、模板、隐私和消息合规审核。
 
-Communication 的完整 GPL 文本位于本目录 `LICENSE`，上游 MIT、GPL 和 LGPL 文本位于
-仓库根目录 `LICENSES/`。允许商业使用，但分发 Communication 时必须同时提供源代码或
+Communication 的完整 GPL 文本位于本目录 `LICENSE`，上游 MIT、GPL 和 LGPL 文本由其发布项目
+（如 WhiskeySockets/Baileys、WhiskeySockets/libsignal-node、ApeironTsuka/node-webpmux）维护，
+本仓库不再另行复制。允许商业使用，但分发 Communication 时必须同时提供源代码或
 符合 GPL-3.0 的源代码获取方式，并保留上游版权和许可证声明。

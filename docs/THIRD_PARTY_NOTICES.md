@@ -2,8 +2,10 @@
 
 GoodJob CRM may be used commercially. Commercial use does not remove the
 obligations of the licenses below. The exact dependency versions are pinned
-in `package-lock.json` and `whatsapp-plugin/package-lock.json`. The full
-license texts included in this distribution are under `LICENSES/`.
+in `package-lock.json` and `whatsapp-plugin/package-lock.json`. The canonical
+license texts are published by the upstream projects listed below and are not
+duplicated in this repository; redistributed artifacts must keep the license
+files shipped inside each installed package.
 
 ## Communication and WhatsApp components
 
