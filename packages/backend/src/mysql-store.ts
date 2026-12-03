@@ -833,7 +833,7 @@ export async function createMysqlStore(
   setLocalRunnerService(new LocalRunnerService(new MysqlLocalRunnerRepository(integrationPool)));
 
   // store 在下方整体构造，但上面的闭包（persist / persistAll）需要提前引用
-  const store: CrmStore = {} as CrmStore;
+  const store: CrmStore = { mode: "mysql" } as CrmStore;
   const enqueuePersistence = createSerializedTaskQueue();
   const persist = () => enqueuePersistence(() => persistAll(pool, persistenceSnapshot(store)));
   const persistProspectSuperSearches = () => {
