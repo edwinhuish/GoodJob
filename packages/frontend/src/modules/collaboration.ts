@@ -5,14 +5,25 @@
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
 import { activateNavView, closeModal, dailyAutoDate, openModal, state } from "../prototype-api";
-import { type CollaborationUser, type DailyReport, type DailyReportComment, type InternalMessage } from "./models";
+import {
+  type CollaborationUser,
+  type DailyReport,
+  type DailyReportComment,
+  type InternalMessage,
+} from "./models";
 import { integrationCenterController } from "./events";
 import { badge, escapeHtml, qs, qsa, roleLabel, setFieldValue } from "./shared";
 import { api, setButtonPending, toast } from "./ui";
 import { openLead, reloadLeads } from "./leads";
 import { setDocumentWorkspaceMode } from "./trade-documents";
 import { LOG_CATEGORY_LABEL, LOG_LEVEL_ICON, type LogCategory } from "./logs";
-import { collaborationAvatar, collaborationDate, collaborationDateTime, localDateValue, updateInternalMessageBadge } from "./reports";
+import {
+  collaborationAvatar,
+  collaborationDate,
+  collaborationDateTime,
+  localDateValue,
+  updateInternalMessageBadge,
+} from "./reports";
 import { openEmailReturnDetail } from "./email-return-flow";
 
 function renderDailyReports() {
@@ -26,9 +37,12 @@ function renderDailyReports() {
 
   if (ownerWrap) ownerWrap.hidden = !state.dailyReportCanViewTeam;
   if (ownerFilter) {
-    ownerFilter.innerHTML = `<option value="">全部成员</option>${state.dailyReportOwners.map((owner) =>
-      `<option value="${escapeHtml(owner.id)}">${escapeHtml(owner.name)} · ${escapeHtml(roleLabel[owner.role])}</option>`
-    ).join("")}`;
+    ownerFilter.innerHTML = `<option value="">全部成员</option>${state.dailyReportOwners
+      .map(
+        (owner) =>
+          `<option value="${escapeHtml(owner.id)}">${escapeHtml(owner.name)} · ${escapeHtml(roleLabel[owner.role])}</option>`,
+      )
+      .join("")}`;
     ownerFilter.value = state.dailyReportOwnerId;
   }
   setFieldValue("#dailyReportFromInput", state.dailyReportFrom);
@@ -42,7 +56,10 @@ function renderDailyReports() {
   const weekStart = localDateValue(monday);
   const weekCount = state.dailyReports.filter((item) => item.reportDate >= weekStart).length;
   const ownerCount = new Set(state.dailyReports.map((item) => item.ownerId)).size;
-  const commentCount = state.dailyReports.reduce((sum, item) => sum + Number(item.commentCount || 0), 0);
+  const commentCount = state.dailyReports.reduce(
+    (sum, item) => sum + Number(item.commentCount || 0),
+    0,
+  );
   if (kpis) {
     kpis.innerHTML = `
       <div><span>可见日报</span><b>${state.dailyReports.length}</b><small>当前筛选结果</small></div>
@@ -52,7 +69,10 @@ function renderDailyReports() {
     `;
   }
 
-  list.innerHTML = state.dailyReports.length ? state.dailyReports.map((report) => `
+  list.innerHTML = state.dailyReports.length
+    ? state.dailyReports
+        .map(
+          (report) => `
     <button class="daily-report-row ${report.id === state.selectedDailyReportId ? "active" : ""}" data-daily-report-id="${escapeHtml(report.id)}" type="button">
       <span class="daily-report-row-top">
         ${collaborationAvatar(report.owner)}
@@ -62,10 +82,16 @@ function renderDailyReports() {
       <p>${escapeHtml(report.completedWork || "未填写完成工作")}</p>
       <span class="daily-report-row-foot"><span>${escapeHtml(report.results || report.customerProgress || "暂无结果摘要")}</span><span>${report.commentCount || 0} 条评论</span></span>
     </button>
-  `).join("") : `<div class="collab-empty"><b>当前范围暂无日报</b></div>`;
+  `,
+        )
+        .join("")
+    : `<div class="collab-empty"><b>当前范围暂无日报</b></div>`;
 
   qsa<HTMLButtonElement>("[data-daily-report-id]", list).forEach((button) => {
-    button.addEventListener("click", () => void loadDailyReportDetail(button.dataset.dailyReportId || ""));
+    button.addEventListener(
+      "click",
+      () => void loadDailyReportDetail(button.dataset.dailyReportId || ""),
+    );
   });
 
   if (!state.selectedDailyReportId) {
@@ -79,9 +105,11 @@ export async function refreshDailyReports(showToast = false) {
     if (state.dailyReportFrom) query.set("from", state.dailyReportFrom);
     if (state.dailyReportTo) query.set("to", state.dailyReportTo);
     if (state.dailyReportOwnerId) query.set("ownerId", state.dailyReportOwnerId);
-    const result = await api<{ reports: DailyReport[]; owners: CollaborationUser[]; canViewTeam: boolean }>(
-      `/api/daily-reports${query.size ? `?${query.toString()}` : ""}`
-    );
+    const result = await api<{
+      reports: DailyReport[];
+      owners: CollaborationUser[];
+      canViewTeam: boolean;
+    }>(`/api/daily-reports${query.size ? `?${query.toString()}` : ""}`);
     state.dailyReports = result.reports;
     state.dailyReportOwners = result.owners;
     state.dailyReportCanViewTeam = result.canViewTeam;
@@ -90,7 +118,8 @@ export async function refreshDailyReports(showToast = false) {
       state.dailyReportComments = [];
     }
     renderDailyReports();
-    if (state.selectedDailyReportId) await loadDailyReportDetail(state.selectedDailyReportId, false);
+    if (state.selectedDailyReportId)
+      await loadDailyReportDetail(state.selectedDailyReportId, false);
     if (showToast) toast("团队日报已刷新");
   } catch (error) {
     toast(error instanceof Error ? error.message : "团队日报加载失败", "error");
@@ -106,7 +135,11 @@ function reportSection(title: string, content: string, className = "", full = fa
   `;
 }
 
-function reportCommentHtml(comment: DailyReportComment, comments: DailyReportComment[], depth = 0): string {
+function reportCommentHtml(
+  comment: DailyReportComment,
+  comments: DailyReportComment[],
+  depth = 0,
+): string {
   const children = comments.filter((item) => item.parentId === comment.id);
   return `
     <article class="report-comment ${depth ? "reply" : ""}">
@@ -125,7 +158,9 @@ function reportCommentHtml(comment: DailyReportComment, comments: DailyReportCom
 function renderDailyReportDetail(report: DailyReport, comments: DailyReportComment[]) {
   const detail = qs<HTMLElement>("#dailyReportDetail");
   if (!detail) return;
-  const roots = comments.filter((item) => !item.parentId || !comments.some((candidate) => candidate.id === item.parentId));
+  const roots = comments.filter(
+    (item) => !item.parentId || !comments.some((candidate) => candidate.id === item.parentId),
+  );
   const canEdit = report.ownerId === state.user?.id;
   detail.innerHTML = `
     <div class="collab-detail-head">
@@ -155,11 +190,22 @@ function renderDailyReportDetail(report: DailyReport, comments: DailyReportComme
       </div>
     </section>
   `;
-  qs<HTMLButtonElement>("#editDailyReportButton", detail)?.addEventListener("click", () => openDailyReportModal(report));
-  qs<HTMLButtonElement>("#submitDailyReportCommentButton", detail)?.addEventListener("click", (event) => {
-    const content = qs<HTMLTextAreaElement>("#dailyReportCommentInput", detail)?.value.trim() || "";
-    void submitDailyReportComment(report.id, "", content, event.currentTarget as HTMLButtonElement);
-  });
+  qs<HTMLButtonElement>("#editDailyReportButton", detail)?.addEventListener("click", () =>
+    openDailyReportModal(report),
+  );
+  qs<HTMLButtonElement>("#submitDailyReportCommentButton", detail)?.addEventListener(
+    "click",
+    (event) => {
+      const content =
+        qs<HTMLTextAreaElement>("#dailyReportCommentInput", detail)?.value.trim() || "";
+      void submitDailyReportComment(
+        report.id,
+        "",
+        content,
+        event.currentTarget as HTMLButtonElement,
+      );
+    },
+  );
   qsa<HTMLButtonElement>("[data-reply-daily-comment]", detail).forEach((button) => {
     button.addEventListener("click", () => {
       const comment = comments.find((item) => item.id === button.dataset.replyDailyComment);
@@ -171,9 +217,12 @@ function renderDailyReportDetail(report: DailyReport, comments: DailyReportComme
 async function loadDailyReportDetail(id: string, rerenderList = true) {
   if (!id) return;
   const detail = qs<HTMLElement>("#dailyReportDetail");
-  if (detail) detail.innerHTML = `<div class="collab-empty"><b>正在读取日报</b><span>正在加载正文与评论。</span></div>`;
+  if (detail)
+    detail.innerHTML = `<div class="collab-empty"><b>正在读取日报</b><span>正在加载正文与评论。</span></div>`;
   try {
-    const result = await api<{ report: DailyReport; comments: DailyReportComment[] }>(`/api/daily-reports/${encodeURIComponent(id)}`);
+    const result = await api<{ report: DailyReport; comments: DailyReportComment[] }>(
+      `/api/daily-reports/${encodeURIComponent(id)}`,
+    );
     state.selectedDailyReportId = result.report.id;
     state.dailyReportComments = result.comments;
     const index = state.dailyReports.findIndex((item) => item.id === result.report.id);
@@ -181,7 +230,8 @@ async function loadDailyReportDetail(id: string, rerenderList = true) {
     if (rerenderList) renderDailyReports();
     renderDailyReportDetail(result.report, result.comments);
   } catch (error) {
-    if (detail) detail.innerHTML = `<div class="collab-empty"><b>日报读取失败</b><span>${escapeHtml(error instanceof Error ? error.message : "请稍后重试")}</span></div>`;
+    if (detail)
+      detail.innerHTML = `<div class="collab-empty"><b>日报读取失败</b><span>${escapeHtml(error instanceof Error ? error.message : "请稍后重试")}</span></div>`;
   }
 }
 
@@ -191,10 +241,14 @@ export function openDailyReportModal(editing?: DailyReport) {
     return;
   }
   const todayReport = !editing
-    ? state.dailyReports.find((item) => item.ownerId === state.user?.id && item.reportDate === localDateValue())
+    ? state.dailyReports.find(
+        (item) => item.ownerId === state.user?.id && item.reportDate === localDateValue(),
+      )
     : undefined;
   const report = editing || todayReport;
-  openModal(report ? "修改日报" : "填写日报", `
+  openModal(
+    report ? "修改日报" : "填写日报",
+    `
     <div class="form-grid daily-report-form">
       <div class="form-field"><label>日报日期</label><input id="dailyReportDateInput" type="date" value="${escapeHtml(report?.reportDate || localDateValue())}"></div>
       <div class="form-field"><label>提交人</label><input value="${escapeHtml(state.user?.name || "")}" disabled></div>
@@ -206,8 +260,13 @@ export function openDailyReportModal(editing?: DailyReport) {
       <div class="form-field"><label>需要协助</label><textarea id="dailyReportSupportInput" placeholder="需要主管或团队支持的事项">${escapeHtml(report?.supportNeeded || "")}</textarea></div>
       <p class="modal-note full">同一账号同一日期再次提交会更新原日报，不会产生重复记录。</p>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveDailyReportButton">${report ? "保存更新" : "提交日报"}</button>`);
-  qs<HTMLButtonElement>("#saveDailyReportButton")?.addEventListener("click", (event) => void saveDailyReport(event.currentTarget as HTMLButtonElement));
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveDailyReportButton">${report ? "保存更新" : "提交日报"}</button>`,
+  );
+  qs<HTMLButtonElement>("#saveDailyReportButton")?.addEventListener(
+    "click",
+    (event) => void saveDailyReport(event.currentTarget as HTMLButtonElement),
+  );
 }
 
 async function saveDailyReport(button: HTMLButtonElement) {
@@ -229,8 +288,8 @@ async function saveDailyReport(button: HTMLButtonElement) {
         results: qs<HTMLTextAreaElement>("#dailyReportResultsInput")?.value.trim() || "",
         risks: qs<HTMLTextAreaElement>("#dailyReportRisksInput")?.value.trim() || "",
         nextPlan: qs<HTMLTextAreaElement>("#dailyReportNextPlanInput")?.value.trim() || "",
-        supportNeeded: qs<HTMLTextAreaElement>("#dailyReportSupportInput")?.value.trim() || ""
-      })
+        supportNeeded: qs<HTMLTextAreaElement>("#dailyReportSupportInput")?.value.trim() || "",
+      }),
     });
     closeModal();
     state.dailyReportFrom = "";
@@ -252,11 +311,25 @@ interface DailyDraft {
   date: string;
   total: number;
   logins: number;
-  productCreated: number; productUpdated: number; productDeleted: number;
-  shipmentCreated: number; shipmentUpdated: number; shipmentDeleted: number; shipmentStatus: number;
-  warnings: number; errors: number; exceptions: number;
-  completedWork: string; customerProgress: string; results: string; risks: string; nextPlan: string; supportNeeded: string;
-  attentionHtml: string; breakdownHtml: string; markdown: string;
+  productCreated: number;
+  productUpdated: number;
+  productDeleted: number;
+  shipmentCreated: number;
+  shipmentUpdated: number;
+  shipmentDeleted: number;
+  shipmentStatus: number;
+  warnings: number;
+  errors: number;
+  exceptions: number;
+  completedWork: string;
+  customerProgress: string;
+  results: string;
+  risks: string;
+  nextPlan: string;
+  supportNeeded: string;
+  attentionHtml: string;
+  breakdownHtml: string;
+  markdown: string;
 }
 
 function metaVal(meta: Record<string, unknown> | undefined, key: string): string {
@@ -271,9 +344,16 @@ export function nl2br(text: string): string {
 export function buildDailyDraft(dateStr: string): DailyDraft {
   const logs = (state.logs || []).filter((l) => (l.createdAt || "").slice(0, 10) === dateStr);
   const byCat: Record<string, number> = {};
-  let logins = 0, productCreated = 0, productUpdated = 0, productDeleted = 0;
-  let shipmentCreated = 0, shipmentUpdated = 0, shipmentDeleted = 0, shipmentStatus = 0;
-  let warnings = 0, errors = 0;
+  let logins = 0,
+    productCreated = 0,
+    productUpdated = 0,
+    productDeleted = 0;
+  let shipmentCreated = 0,
+    shipmentUpdated = 0,
+    shipmentDeleted = 0,
+    shipmentStatus = 0;
+  let warnings = 0,
+    errors = 0;
   const productNames: string[] = [];
   const shipmentRefs: string[] = [];
   const actors = new Set<string>();
@@ -283,29 +363,66 @@ export function buildDailyDraft(dateStr: string): DailyDraft {
     if (l.level === "warning") warnings++;
     if (l.level === "error") errors++;
     switch (l.action) {
-      case "login": logins++; break;
-      case "create_product": { productCreated++; const n = metaVal(l.meta, "nameZh"); if (n) productNames.push(n); } break;
-      case "update_product": productUpdated++; break;
+      case "login":
+        logins++;
+        break;
+      case "create_product":
+        {
+          productCreated++;
+          const n = metaVal(l.meta, "nameZh");
+          if (n) productNames.push(n);
+        }
+        break;
+      case "update_product":
+        productUpdated++;
+        break;
       case "delete_product":
-      case "bulk_delete_product": productDeleted++; break;
-      case "create_shipment": { shipmentCreated++; const no = metaVal(l.meta, "shipmentNo"); if (no) shipmentRefs.push(no); } break;
-      case "update_shipment": shipmentUpdated++; break;
-      case "delete_shipment": shipmentDeleted++; break;
-      case "change_status": { shipmentStatus++; const no = metaVal(l.meta, "shipmentNo"); if (no) shipmentRefs.push(no); } break;
-      default: break;
+      case "bulk_delete_product":
+        productDeleted++;
+        break;
+      case "create_shipment":
+        {
+          shipmentCreated++;
+          const no = metaVal(l.meta, "shipmentNo");
+          if (no) shipmentRefs.push(no);
+        }
+        break;
+      case "update_shipment":
+        shipmentUpdated++;
+        break;
+      case "delete_shipment":
+        shipmentDeleted++;
+        break;
+      case "change_status":
+        {
+          shipmentStatus++;
+          const no = metaVal(l.meta, "shipmentNo");
+          if (no) shipmentRefs.push(no);
+        }
+        break;
+      default:
+        break;
     }
   }
   const exceptions = (state.shipments || []).filter((s) => s.status === "exception");
-  const inTransit = (state.shipments || []).filter((s) => s.status === "in_transit" || s.status === "shipped").length;
+  const inTransit = (state.shipments || []).filter(
+    (s) => s.status === "in_transit" || s.status === "shipped",
+  ).length;
   const uniqueRefs = Array.from(new Set(shipmentRefs));
   const actorText = actors.size ? `（${Array.from(actors).join("、")}）` : "";
 
   const completed: string[] = [];
   if (logins) completed.push(`系统登录 ${logins} 次${actorText}`);
-  if (productCreated) completed.push(`新增产品 ${productCreated} 个${productNames.length ? `：${productNames.join("、")}` : ""}`);
+  if (productCreated)
+    completed.push(
+      `新增产品 ${productCreated} 个${productNames.length ? `：${productNames.join("、")}` : ""}`,
+    );
   if (productUpdated) completed.push(`更新产品 ${productUpdated} 个`);
   if (productDeleted) completed.push(`删除产品 ${productDeleted} 个`);
-  if (shipmentCreated) completed.push(`新增发货单 ${shipmentCreated} 个${uniqueRefs.length ? `（${uniqueRefs.slice(0, 3).join("、")}${uniqueRefs.length > 3 ? " 等" : ""}）` : ""}`);
+  if (shipmentCreated)
+    completed.push(
+      `新增发货单 ${shipmentCreated} 个${uniqueRefs.length ? `（${uniqueRefs.slice(0, 3).join("、")}${uniqueRefs.length > 3 ? " 等" : ""}）` : ""}`,
+    );
   if (shipmentUpdated) completed.push(`更新发货单 ${shipmentUpdated} 个`);
   if (shipmentStatus) completed.push(`完成状态流转 ${shipmentStatus} 次`);
   if (shipmentDeleted) completed.push(`删除发货单 ${shipmentDeleted} 个`);
@@ -321,11 +438,16 @@ export function buildDailyDraft(dateStr: string): DailyDraft {
     `新增产品 ${productCreated} 个，更新 ${productUpdated} 个`,
     `新增发货单 ${shipmentCreated} 个，状态流转 ${shipmentStatus} 次`,
     `当前在途发货 ${inTransit} 单，异常发货 ${exceptions.length} 单`,
-    `今日系统操作合计 ${logs.length} 条（登录 ${logins} 次）`
-  ].map((c) => `· ${c}`).join("\n");
+    `今日系统操作合计 ${logs.length} 条（登录 ${logins} 次）`,
+  ]
+    .map((c) => `· ${c}`)
+    .join("\n");
 
   const riskLines: string[] = [];
-  if (exceptions.length) riskLines.push(`· ${exceptions.length} 个发货单处于异常状态，需核实运单号与物流：${exceptions.map((e) => e.shipmentNo || e.dealTitle || e.id).join("、")}`);
+  if (exceptions.length)
+    riskLines.push(
+      `· ${exceptions.length} 个发货单处于异常状态，需核实运单号与物流：${exceptions.map((e) => e.shipmentNo || e.dealTitle || e.id).join("、")}`,
+    );
   const warnLogs = logs.filter((l) => l.level === "warning" || l.level === "error");
   if (warnLogs.length) riskLines.push(`· ${warnLogs.length} 条警告/错误日志待关注`);
   if (!riskLines.length) riskLines.push("· 暂无重大风险");
@@ -335,27 +457,38 @@ export function buildDailyDraft(dateStr: string): DailyDraft {
     exceptions.length ? `跟进 ${exceptions.length} 个异常发货单，核实运单与物流状态` : "",
     `推进 ${inTransit} 个运输中/已发货单，预计到达前主动同步客户`,
     `梳理今日新增询盘与商机，安排次日跟进`,
-    `对今日新增产品更新目录与报价资料`
-  ].filter(Boolean).map((c) => `· ${c}`).join("\n");
+    `对今日新增产品更新目录与报价资料`,
+  ]
+    .filter(Boolean)
+    .map((c) => `· ${c}`)
+    .join("\n");
 
   const supportNeeded = errors ? `· ${errors} 个系统错误待技术排查` : "· 暂无需要协助事项";
 
   const attItems: string[] = [];
   exceptions.forEach((e) => {
-    attItems.push(`<div class="dy-att-item dy-att-ex"><span class="dy-att-ico">${LOG_LEVEL_ICON.error}</span><div><b>${escapeHtml(e.shipmentNo || e.dealTitle || "发货单")}</b><span>异常 · ${escapeHtml(e.customerName || "")}</span></div></div>`);
+    attItems.push(
+      `<div class="dy-att-item dy-att-ex"><span class="dy-att-ico">${LOG_LEVEL_ICON.error}</span><div><b>${escapeHtml(e.shipmentNo || e.dealTitle || "发货单")}</b><span>异常 · ${escapeHtml(e.customerName || "")}</span></div></div>`,
+    );
   });
   warnLogs.forEach((l) => {
-    attItems.push(`<div class="dy-att-item dy-att-warn"><span class="dy-att-ico">${LOG_LEVEL_ICON[l.level]}</span><div><b>${escapeHtml(l.message)}</b><span>${LOG_CATEGORY_LABEL[l.category]} · ${escapeHtml(l.actorName || "")}</span></div></div>`);
+    attItems.push(
+      `<div class="dy-att-item dy-att-warn"><span class="dy-att-ico">${LOG_LEVEL_ICON[l.level]}</span><div><b>${escapeHtml(l.message)}</b><span>${LOG_CATEGORY_LABEL[l.category]} · ${escapeHtml(l.actorName || "")}</span></div></div>`,
+    );
   });
-  const attentionHtml = attItems.length ? attItems.join("") : `<div class="dy-att-empty">暂无需要关注的事项</div>`;
+  const attentionHtml = attItems.length
+    ? attItems.join("")
+    : `<div class="dy-att-empty">暂无需要关注的事项</div>`;
 
   const cats: LogCategory[] = ["auth", "product", "shipment", "system"];
   const maxCat = Math.max(1, ...cats.map((c) => byCat[c] || 0));
-  const breakdownHtml = cats.map((c) => {
-    const v = byCat[c] || 0;
-    const pct = v ? Math.round((v / maxCat) * 100) : 0;
-    return `<div class="dy-bar"><span class="dy-bar-label">${LOG_CATEGORY_LABEL[c]}</span><span class="dy-bar-track"><i style="width:${pct}%"></i></span><span class="dy-bar-val">${v}</span></div>`;
-  }).join("");
+  const breakdownHtml = cats
+    .map((c) => {
+      const v = byCat[c] || 0;
+      const pct = v ? Math.round((v / maxCat) * 100) : 0;
+      return `<div class="dy-bar"><span class="dy-bar-label">${LOG_CATEGORY_LABEL[c]}</span><span class="dy-bar-track"><i style="width:${pct}%"></i></span><span class="dy-bar-val">${v}</span></div>`;
+    })
+    .join("");
 
   const markdown = `# GoodJob CRM 每日经营日报（${dateStr}）
 
@@ -382,12 +515,28 @@ ${supportNeeded}
 `;
 
   return {
-    date: dateStr, total: logs.length, logins,
-    productCreated, productUpdated, productDeleted,
-    shipmentCreated, shipmentUpdated, shipmentDeleted, shipmentStatus,
-    warnings, errors, exceptions: exceptions.length,
-    completedWork, customerProgress, results, risks, nextPlan, supportNeeded,
-    attentionHtml, breakdownHtml, markdown
+    date: dateStr,
+    total: logs.length,
+    logins,
+    productCreated,
+    productUpdated,
+    productDeleted,
+    shipmentCreated,
+    shipmentUpdated,
+    shipmentDeleted,
+    shipmentStatus,
+    warnings,
+    errors,
+    exceptions: exceptions.length,
+    completedWork,
+    customerProgress,
+    results,
+    risks,
+    nextPlan,
+    supportNeeded,
+    attentionHtml,
+    breakdownHtml,
+    markdown,
   };
 }
 
@@ -395,7 +544,10 @@ export function fillDailyReportFromDraft(): void {
   const draft = buildDailyDraft(dailyAutoDate || localDateValue());
   openDailyReportModal();
   window.setTimeout(() => {
-    const setVal = (sel: string, v: string) => { const el = qs<HTMLTextAreaElement>(sel); if (el) el.value = v; };
+    const setVal = (sel: string, v: string) => {
+      const el = qs<HTMLTextAreaElement>(sel);
+      if (el) el.value = v;
+    };
     setVal("#dailyReportCompletedInput", draft.completedWork);
     setVal("#dailyReportCustomerInput", draft.customerProgress);
     setVal("#dailyReportResultsInput", draft.results);
@@ -406,7 +558,12 @@ export function fillDailyReportFromDraft(): void {
   toast("已自动生成并填入日报，请检查后提交", "ok");
 }
 
-async function submitDailyReportComment(reportId: string, parentId: string, content: string, button?: HTMLButtonElement) {
+async function submitDailyReportComment(
+  reportId: string,
+  parentId: string,
+  content: string,
+  button?: HTMLButtonElement,
+) {
   if (!content) {
     toast("请输入评论内容", "error");
     return;
@@ -418,7 +575,7 @@ async function submitDailyReportComment(reportId: string, parentId: string, cont
   try {
     await api(`/api/daily-reports/${encodeURIComponent(reportId)}/comments`, {
       method: "POST",
-      body: JSON.stringify({ content, parentId })
+      body: JSON.stringify({ content, parentId }),
     });
     closeModal();
     await Promise.all([loadDailyReportDetail(reportId), refreshInternalMessages(false)]);
@@ -434,16 +591,25 @@ async function submitDailyReportComment(reportId: string, parentId: string, cont
 }
 
 function openDailyReportReplyModal(report: DailyReport, comment: DailyReportComment) {
-  openModal(`回复 ${comment.author.name}`, `
+  openModal(
+    `回复 ${comment.author.name}`,
+    `
     <div class="form-field full">
       <label>回复内容</label>
       <textarea id="dailyReportReplyInput" rows="6" placeholder="针对这条评论继续沟通"></textarea>
     </div>
     <p class="modal-note">回复会保留在 ${escapeHtml(collaborationDate(report.reportDate))} 日报下，并通过消息通知提醒对方。</p>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="sendDailyReportReplyButton">发送回复</button>`);
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="sendDailyReportReplyButton">发送回复</button>`,
+  );
   qs<HTMLButtonElement>("#sendDailyReportReplyButton")?.addEventListener("click", (event) => {
     const content = qs<HTMLTextAreaElement>("#dailyReportReplyInput")?.value.trim() || "";
-    void submitDailyReportComment(report.id, comment.id, content, event.currentTarget as HTMLButtonElement);
+    void submitDailyReportComment(
+      report.id,
+      comment.id,
+      content,
+      event.currentTarget as HTMLButtonElement,
+    );
   });
 }
 
@@ -468,7 +634,9 @@ function internalMessageIcon(message: InternalMessage) {
 }
 
 function showInternalMessage(message: InternalMessage) {
-  openModal("消息详情", `
+  openModal(
+    "消息详情",
+    `
     <div class="collab-detail-head">
       <div class="collab-author">
         ${collaborationAvatar(message.sender)}
@@ -480,7 +648,9 @@ function showInternalMessage(message: InternalMessage) {
       ${message.type === "system" ? badge("系统通知", "amber") : badge("团队消息", "green")}
     </div>
     <div class="inbox-message-content">${escapeHtml(message.content)}</div>
-  `, `<button class="btn primary" data-modal-close>关闭</button>`);
+  `,
+    `<button class="btn primary" data-modal-close>关闭</button>`,
+  );
 }
 
 function navigateFromInternalMessage(message: InternalMessage) {
@@ -494,9 +664,11 @@ function navigateFromInternalMessage(message: InternalMessage) {
   }
   if (message.relatedType === "lead" && message.relatedId) {
     activateNavView("leads");
-    void reloadLeads().then(() => openLead(message.relatedId)).catch((error) => {
-      toast(error instanceof Error ? error.message : "线索加载失败", "error");
-    });
+    void reloadLeads()
+      .then(() => openLead(message.relatedId))
+      .catch((error) => {
+        toast(error instanceof Error ? error.message : "线索加载失败", "error");
+      });
     return;
   }
   if (message.relatedType === "email_return" && message.relatedId) {
@@ -511,13 +683,27 @@ function navigateFromInternalMessage(message: InternalMessage) {
     setDocumentWorkspaceMode("quote-history");
     return;
   }
-  if (["integration_approval", "integration_call", "integration_connection", "integration_event", "integration_connector"].includes(message.relatedType)) {
+  if (
+    [
+      "integration_approval",
+      "integration_call",
+      "integration_connection",
+      "integration_event",
+      "integration_connector",
+    ].includes(message.relatedType)
+  ) {
     activateNavView("integration-center");
     void integrationCenterController?.refresh(false).finally(() => {
-      const tab = message.relatedType === "integration_approval" ? "approvals"
-        : message.relatedType === "integration_connection" ? "connected"
-          : message.relatedType === "integration_event" ? "events"
-            : message.relatedType === "integration_connector" ? "connector-reviews" : "activity";
+      const tab =
+        message.relatedType === "integration_approval"
+          ? "approvals"
+          : message.relatedType === "integration_connection"
+            ? "connected"
+            : message.relatedType === "integration_event"
+              ? "events"
+              : message.relatedType === "integration_connector"
+                ? "connector-reviews"
+                : "activity";
       qs<HTMLButtonElement>(`#integration-center [data-integration-tab="${tab}"]`)?.click();
     });
     return;
@@ -529,9 +715,11 @@ function renderInbox() {
   const list = qs<HTMLElement>("#inboxMessageList");
   if (!list) return;
   updateInternalMessageBadge();
-  list.innerHTML = state.internalMessages.length ? state.internalMessages.map((message) => {
-    const unread = !message.readAt;
-    return `
+  list.innerHTML = state.internalMessages.length
+    ? state.internalMessages
+        .map((message) => {
+          const unread = !message.readAt;
+          return `
       <button class="notification-message-row ${unread ? "unread" : ""}" data-internal-message-id="${escapeHtml(message.id)}" type="button">
         <span class="notification-message-icon">${internalMessageIcon(message)}</span>
         <span class="notification-message-body">
@@ -548,9 +736,14 @@ function renderInbox() {
         </span>
       </button>
     `;
-  }).join("") : `<div class="notification-center-empty"><span class="notification-empty-icon" aria-hidden="true">✓</span><b>消息已全部处理</b><span>每日跟进待办、客户风险和系统提醒会集中显示在这里。</span></div>`;
+        })
+        .join("")
+    : `<div class="notification-center-empty"><span class="notification-empty-icon" aria-hidden="true">✓</span><b>消息已全部处理</b><span>每日跟进待办、客户风险和系统提醒会集中显示在这里。</span></div>`;
   qsa<HTMLButtonElement>("[data-internal-message-id]", list).forEach((button) => {
-    button.addEventListener("click", () => void openInternalMessage(button.dataset.internalMessageId || ""));
+    button.addEventListener(
+      "click",
+      () => void openInternalMessage(button.dataset.internalMessageId || ""),
+    );
   });
 }
 
@@ -562,7 +755,9 @@ export async function refreshInternalMessages(showToast = false) {
   }
   if (showToast) setButtonPending(refreshButton, true, "刷新", "正在刷新");
   try {
-    const messages = await api<{ messages: InternalMessage[]; unreadCount: number }>("/api/internal-messages?box=inbox");
+    const messages = await api<{ messages: InternalMessage[]; unreadCount: number }>(
+      "/api/internal-messages?box=inbox",
+    );
     state.internalMessages = messages.messages;
     state.internalUnreadCount = messages.unreadCount;
     renderInbox();
@@ -570,7 +765,10 @@ export async function refreshInternalMessages(showToast = false) {
   } catch (error) {
     if (!state.internalMessages.length && list) {
       list.innerHTML = `<div class="notification-center-error" role="alert"><span class="notification-error-icon" aria-hidden="true">!</span><b>消息暂时无法加载</b><span>${escapeHtml(error instanceof Error ? error.message : "请检查网络后重试")}</span><button class="btn" id="inboxInlineRetryButton" type="button">重新加载</button></div>`;
-      qs<HTMLButtonElement>("#inboxInlineRetryButton")?.addEventListener("click", () => void refreshInternalMessages(false));
+      qs<HTMLButtonElement>("#inboxInlineRetryButton")?.addEventListener(
+        "click",
+        () => void refreshInternalMessages(false),
+      );
     }
     toast(error instanceof Error ? error.message : "消息通知加载失败", "error");
   } finally {
@@ -593,7 +791,10 @@ export async function markAllInternalMessagesRead() {
   const button = qs<HTMLButtonElement>("#inboxMarkAllReadButton");
   if (button) setButtonPending(button, true, "全部已读", "处理中");
   try {
-    const result = await api<{ updatedCount: number; unreadCount: number }>("/api/internal-messages/read-all", { method: "POST" });
+    const result = await api<{ updatedCount: number; unreadCount: number }>(
+      "/api/internal-messages/read-all",
+      { method: "POST" },
+    );
     const readAt = new Date().toISOString();
     state.internalMessages.forEach((message) => {
       if (!message.readAt) message.readAt = readAt;
@@ -613,7 +814,10 @@ async function openInternalMessage(id: string) {
   if (!message) return;
   if (!message.readAt) {
     try {
-      const result = await api<{ message: InternalMessage }>(`/api/internal-messages/${encodeURIComponent(id)}/read`, { method: "POST" });
+      const result = await api<{ message: InternalMessage }>(
+        `/api/internal-messages/${encodeURIComponent(id)}/read`,
+        { method: "POST" },
+      );
       Object.assign(message, result.message);
       state.internalUnreadCount = Math.max(0, state.internalUnreadCount - 1);
     } catch (error) {

@@ -6,7 +6,7 @@ import { ProviderContractError } from "./provider-contract.js";
 import {
   isForbiddenNetworkHostname,
   isPrivateNetworkAddress,
-  normalizeNetworkHostname
+  normalizeNetworkHostname,
 } from "./provider-network-security.js";
 import { recordProviderHttpResult } from "./provider-request-logging.js";
 
@@ -21,21 +21,16 @@ const FORBIDDEN_REQUEST_HEADERS = [
   "te",
   "trailer",
   "transfer-encoding",
-  "upgrade"
+  "upgrade",
 ];
 const SENSITIVE_REQUEST_HEADERS = [
   "authorization",
   "cookie",
   "proxy-authorization",
   "x-api-key",
-  "x-subscription-token"
+  "x-subscription-token",
 ];
-const SAFE_CROSS_HOST_HEADERS = [
-  "accept",
-  "accept-language",
-  "cache-control",
-  "user-agent"
-];
+const SAFE_CROSS_HOST_HEADERS = ["accept", "accept-language", "cache-control", "user-agent"];
 
 type ProviderHttpTestTransport = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -48,7 +43,7 @@ function policyError(message: string) {
     retryAfterAt: null,
     publicMessage: message,
     httpStatus: null,
-    phase: "contract"
+    phase: "contract",
   });
 }
 
@@ -72,13 +67,12 @@ export async function resolveProviderPublicAddresses(hostname: string) {
   const addresses = isIP(normalizedHostname)
     ? [{ address: normalizedHostname, family: isIP(normalizedHostname) }]
     : await lookup(normalizedHostname, { all: true, verbatim: true });
-  if (!addresses.length
-    || addresses.some((item) => isPrivateNetworkAddress(item.address))) {
+  if (!addresses.length || addresses.some((item) => isPrivateNetworkAddress(item.address))) {
     throw policyError("数据源地址未通过公网安全检查");
   }
   return addresses.map((item) => ({
     address: item.address,
-    family: item.family
+    family: item.family,
   }));
 }
 
@@ -89,7 +83,12 @@ function validateTarget(rawUrl: string, policy: ProviderNetworkPolicy, redirect 
   } catch {
     throw policyError("数据源地址格式无效");
   }
-  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) {
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    (url.port && url.port !== "443")
+  ) {
     throw policyError("数据源只允许使用不含账号密码的 HTTPS 标准端口");
   }
   const hostname = normalizeNetworkHostname(url.hostname);
@@ -105,8 +104,10 @@ function validateTarget(rawUrl: string, policy: ProviderNetworkPolicy, redirect 
   const allowedPathPrefixes = redirect
     ? [...policy.allowedPathPrefixes, ...(policy.redirectPathPrefixes || [])]
     : policy.allowedPathPrefixes;
-  if (!(policy.allowedPaths || []).includes(url.pathname)
-    && !allowedPathPrefixes.some((prefix) => url.pathname.startsWith(prefix))) {
+  if (
+    !(policy.allowedPaths || []).includes(url.pathname) &&
+    !allowedPathPrefixes.some((prefix) => url.pathname.startsWith(prefix))
+  ) {
     throw policyError("数据源目标路径不在已批准范围");
   }
   return url;
@@ -116,7 +117,7 @@ function redirectTarget(
   current: URL,
   location: string,
   policy: ProviderNetworkPolicy,
-  hasSensitiveRequest: boolean
+  hasSensitiveRequest: boolean,
 ) {
   const unresolvedNext = new URL(location, current);
   const currentHost = normalizeNetworkHostname(current.hostname);
@@ -156,10 +157,15 @@ function errorCode(error: unknown) {
 function requestContainsCredentials(url: URL, init: RequestInit) {
   const headers = new Headers(init.headers);
   if (SENSITIVE_REQUEST_HEADERS.some((header) => headers.has(header))) return true;
-  if ([...headers.keys()].some((header) => !SAFE_CROSS_HOST_HEADERS.includes(header.toLocaleLowerCase()))) return true;
+  if (
+    [...headers.keys()].some(
+      (header) => !SAFE_CROSS_HOST_HEADERS.includes(header.toLocaleLowerCase()),
+    )
+  )
+    return true;
   if (init.body !== undefined && init.body !== null) return true;
   return [...url.searchParams.keys()].some((key) =>
-    /(api.?key|token|secret|password|signature|credential)/i.test(key)
+    /(api.?key|token|secret|password|signature|credential)/i.test(key),
   );
 }
 
@@ -180,7 +186,7 @@ function redirectInit(status: number, init: RequestInit): RequestInit {
     ...init,
     method: "GET",
     body: undefined,
-    headers
+    headers,
   };
 }
 
@@ -191,7 +197,7 @@ async function withinDeadline<T>(operation: Promise<T>, timeoutMs: number) {
       operation,
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => reject(new Error("Provider request timeout")), timeoutMs);
-      })
+      }),
     ]);
   } finally {
     if (timer) clearTimeout(timer);
@@ -208,7 +214,7 @@ async function requestOnce(
   url: URL,
   init: RequestInit,
   policy: ProviderNetworkPolicy,
-  deadlineAt: number
+  deadlineAt: number,
 ): Promise<Response> {
   const maxBytes = policy.maxResponseBytes || DEFAULT_MAX_RESPONSE_BYTES;
   const requestedAt = new Date().toISOString();
@@ -224,7 +230,7 @@ async function requestOnce(
     recordProviderHttpResult({
       ...result,
       durationMs: Date.now() - startedAt,
-      requestedAt
+      requestedAt,
     });
   };
   let method: string;
@@ -244,7 +250,10 @@ async function requestOnce(
     headers.set("accept-encoding", "identity");
     if (body) headers.set("content-length", String(body.length));
     if (!providerHttpTestTransport) {
-      address = await withinDeadline(resolveAllowedAddress(url.hostname), remainingDeadlineMs(deadlineAt));
+      address = await withinDeadline(
+        resolveAllowedAddress(url.hostname),
+        remainingDeadlineMs(deadlineAt),
+      );
     }
   } catch (error) {
     recordResult({ httpStatus: 0, responseSize: 0, errorCode: errorCode(error) });
@@ -253,34 +262,34 @@ async function requestOnce(
 
   if (providerHttpTestTransport) {
     try {
-      const response = await withinDeadline(providerHttpTestTransport(url.toString(), {
-        ...init,
-        method,
-        headers,
-        body: init.body
-      }), remainingDeadlineMs(deadlineAt));
-      const responseBody = Buffer.from(await withinDeadline(
-        response.arrayBuffer(),
-        remainingDeadlineMs(deadlineAt)
-      ));
+      const response = await withinDeadline(
+        providerHttpTestTransport(url.toString(), {
+          ...init,
+          method,
+          headers,
+          body: init.body,
+        }),
+        remainingDeadlineMs(deadlineAt),
+      );
+      const responseBody = Buffer.from(
+        await withinDeadline(response.arrayBuffer(), remainingDeadlineMs(deadlineAt)),
+      );
       const truncated = responseBody.length > maxBytes;
       if (truncated && !policy.truncateResponse) {
         throw policyError("数据源响应超过允许大小");
       }
-      const returnedBody = truncated
-        ? responseBody.subarray(0, maxBytes)
-        : responseBody;
+      const returnedBody = truncated ? responseBody.subarray(0, maxBytes) : responseBody;
       recordResult({
         httpStatus: response.status,
         responseSize: returnedBody.length,
-        errorCode: response.ok ? "" : `http_${response.status}`
+        errorCode: response.ok ? "" : `http_${response.status}`,
       });
       const responseHeaders = new Headers(response.headers);
       if (truncated) responseHeaders.set("x-goodjob-response-truncated", "true");
       const result = new Response(responsePayload(response.status, returnedBody), {
         status: response.status,
         statusText: response.statusText,
-        headers: responseHeaders
+        headers: responseHeaders,
       });
       Object.defineProperty(result, "url", { value: url.toString() });
       return result;
@@ -304,105 +313,113 @@ async function requestOnce(
       recordResult({
         httpStatus: 0,
         responseSize: 0,
-        errorCode: errorCode(error)
+        errorCode: errorCode(error),
       });
       reject(error);
     };
     const requestHostname = normalizeNetworkHostname(url.hostname);
-    const request = httpsRequest({
-      protocol: "https:",
-      hostname: requestHostname,
-      port: 443,
-      method,
-      path: `${url.pathname}${url.search}`,
-      servername: isIP(requestHostname) ? undefined : requestHostname,
-      headers: Object.fromEntries(headers.entries()),
-      lookup(_hostname, options, callback) {
-        const resolved = address!;
-        if (typeof options === "object" && options.all) {
-          (callback as unknown as (
-            error: NodeJS.ErrnoException | null,
-            addresses: Array<{ address: string; family: number }>
-          ) => void)(null, [resolved]);
-          return;
-        }
-        (callback as unknown as (
-          error: NodeJS.ErrnoException | null,
-          address: string,
-          family: number
-        ) => void)(null, resolved.address, resolved.family);
-      }
-    }, (response) => {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      let bufferedSize = 0;
-      const finishResolve = (truncated: boolean) => {
-        if (settled) return;
-        settled = true;
-        clearDeadline();
-        recordResult({
-          httpStatus: response.statusCode || 502,
-          responseSize: bufferedSize,
-          errorCode: response.statusCode && response.statusCode >= 200 && response.statusCode < 400
-            ? ""
-            : `http_${response.statusCode || 502}`
-        });
-        const responseHeaders: Array<[string, string]> = Object.entries(response.headers).flatMap(
-          ([key, value]): Array<[string, string]> => {
-            if (Array.isArray(value)) return value.map((item) => [key, item]);
-            return value === undefined ? [] : [[key, String(value)]];
-          }
-        );
-        if (truncated) responseHeaders.push(["x-goodjob-response-truncated", "true"]);
-        const status = response.statusCode || 502;
-        const result = new Response(responsePayload(status, Buffer.concat(chunks)), {
-          status,
-          headers: responseHeaders
-        });
-        Object.defineProperty(result, "url", { value: url.toString() });
-        resolve(result);
-      };
-      response.on("data", (chunk: Buffer) => {
-        const payload = Buffer.from(chunk);
-        size += payload.length;
-        const remaining = Math.max(0, maxBytes - bufferedSize);
-        if (remaining) {
-          const accepted = payload.subarray(0, remaining);
-          chunks.push(accepted);
-          bufferedSize += accepted.length;
-        }
-        if (size > maxBytes) {
-          if (policy.truncateResponse) {
-            finishResolve(true);
-            response.destroy();
-            request.destroy();
+    const request = httpsRequest(
+      {
+        protocol: "https:",
+        hostname: requestHostname,
+        port: 443,
+        method,
+        path: `${url.pathname}${url.search}`,
+        servername: isIP(requestHostname) ? undefined : requestHostname,
+        headers: Object.fromEntries(headers.entries()),
+        lookup(_hostname, options, callback) {
+          const resolved = address!;
+          if (typeof options === "object" && options.all) {
+            (
+              callback as unknown as (
+                error: NodeJS.ErrnoException | null,
+                addresses: Array<{ address: string; family: number }>,
+              ) => void
+            )(null, [resolved]);
             return;
           }
-          const error = policyError("数据源响应超过允许大小");
-          if (!settled) {
-            settled = true;
-            clearDeadline();
-            recordResult({
-              httpStatus: response.statusCode || 0,
-              responseSize: size,
-              errorCode: "response_too_large"
-            });
-            reject(error);
+          (
+            callback as unknown as (
+              error: NodeJS.ErrnoException | null,
+              address: string,
+              family: number,
+            ) => void
+          )(null, resolved.address, resolved.family);
+        },
+      },
+      (response) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        let bufferedSize = 0;
+        const finishResolve = (truncated: boolean) => {
+          if (settled) return;
+          settled = true;
+          clearDeadline();
+          recordResult({
+            httpStatus: response.statusCode || 502,
+            responseSize: bufferedSize,
+            errorCode:
+              response.statusCode && response.statusCode >= 200 && response.statusCode < 400
+                ? ""
+                : `http_${response.statusCode || 502}`,
+          });
+          const responseHeaders: Array<[string, string]> = Object.entries(response.headers).flatMap(
+            ([key, value]): Array<[string, string]> => {
+              if (Array.isArray(value)) return value.map((item) => [key, item]);
+              return value === undefined ? [] : [[key, String(value)]];
+            },
+          );
+          if (truncated) responseHeaders.push(["x-goodjob-response-truncated", "true"]);
+          const status = response.statusCode || 502;
+          const result = new Response(responsePayload(status, Buffer.concat(chunks)), {
+            status,
+            headers: responseHeaders,
+          });
+          Object.defineProperty(result, "url", { value: url.toString() });
+          resolve(result);
+        };
+        response.on("data", (chunk: Buffer) => {
+          const payload = Buffer.from(chunk);
+          size += payload.length;
+          const remaining = Math.max(0, maxBytes - bufferedSize);
+          if (remaining) {
+            const accepted = payload.subarray(0, remaining);
+            chunks.push(accepted);
+            bufferedSize += accepted.length;
           }
-          response.destroy(error);
-          request.destroy(error);
-          return;
-        }
-      });
-      response.on("end", () => {
-        finishResolve(false);
-      });
-      response.on("error", finishReject);
-    });
+          if (size > maxBytes) {
+            if (policy.truncateResponse) {
+              finishResolve(true);
+              response.destroy();
+              request.destroy();
+              return;
+            }
+            const error = policyError("数据源响应超过允许大小");
+            if (!settled) {
+              settled = true;
+              clearDeadline();
+              recordResult({
+                httpStatus: response.statusCode || 0,
+                responseSize: size,
+                errorCode: "response_too_large",
+              });
+              reject(error);
+            }
+            response.destroy(error);
+            request.destroy(error);
+            return;
+          }
+        });
+        response.on("end", () => {
+          finishResolve(false);
+        });
+        response.on("error", finishReject);
+      },
+    );
     const remainingMs = Math.max(1, deadlineAt - Date.now());
     deadlineTimer = setTimeout(
       () => request.destroy(new Error("Provider request timeout")),
-      remainingMs
+      remainingMs,
     );
     request.setTimeout(remainingMs, () => request.destroy(new Error("Provider request timeout")));
     request.on("error", finishReject);
@@ -410,7 +427,11 @@ async function requestOnce(
       if (init.signal.aborted) {
         request.destroy(new Error("Provider request aborted"));
       } else {
-        init.signal.addEventListener("abort", () => request.destroy(new Error("Provider request aborted")), { once: true });
+        init.signal.addEventListener(
+          "abort",
+          () => request.destroy(new Error("Provider request aborted")),
+          { once: true },
+        );
       }
     }
     if (body) request.write(body);
@@ -424,10 +445,10 @@ export function createProviderHttpClient(policy: ProviderNetworkPolicy): Provide
       const deadlineAt = Date.now() + (policy.timeoutMs || DEFAULT_TIMEOUT_MS);
       let current = validateTarget(rawUrl, policy);
       let currentInit = init;
-      const maxRedirects = Math.max(0, Math.min(
-        MAX_REDIRECTS,
-        policy.maxRedirects ?? MAX_REDIRECTS
-      ));
+      const maxRedirects = Math.max(
+        0,
+        Math.min(MAX_REDIRECTS, policy.maxRedirects ?? MAX_REDIRECTS),
+      );
       for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
         const response = await requestOnce(current, currentInit, policy, deadlineAt);
         if (![301, 302, 303, 307, 308].includes(response.status)) return response;
@@ -438,13 +459,13 @@ export function createProviderHttpClient(policy: ProviderNetworkPolicy): Provide
           current,
           location,
           policy,
-          requestContainsCredentials(current, currentInit)
+          requestContainsCredentials(current, currentInit),
         );
         currentInit = redirectInit(response.status, currentInit);
         current = next;
       }
       throw policyError("数据源重定向失败");
-    }
+    },
   };
 }
 
@@ -462,7 +483,12 @@ export function assertProviderBaseUrlAllowed(rawUrl: string, policy: ProviderNet
   } catch {
     throw policyError("数据源地址格式无效");
   }
-  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) {
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    (url.port && url.port !== "443")
+  ) {
     throw policyError("数据源只允许使用不含账号密码的 HTTPS 标准端口");
   }
   const hostname = normalizeNetworkHostname(url.hostname);
@@ -474,11 +500,12 @@ export function assertProviderBaseUrlAllowed(rawUrl: string, policy: ProviderNet
   }
   const basePath = url.pathname.endsWith("/") ? url.pathname : `${url.pathname}/`;
   const approvedPaths = [...policy.allowedPathPrefixes, ...(policy.allowedPaths || [])];
-  const pathAllowed = approvedPaths.some((prefix) =>
-    url.pathname === prefix
-    || url.pathname.startsWith(prefix)
-    || prefix.startsWith(basePath)
-    || (url.pathname === "/" && prefix.startsWith("/"))
+  const pathAllowed = approvedPaths.some(
+    (prefix) =>
+      url.pathname === prefix ||
+      url.pathname.startsWith(prefix) ||
+      prefix.startsWith(basePath) ||
+      (url.pathname === "/" && prefix.startsWith("/")),
   );
   if (!pathAllowed || url.search || url.hash) {
     throw policyError("数据源基础地址不在已批准路径范围");
@@ -488,7 +515,7 @@ export function assertProviderBaseUrlAllowed(rawUrl: string, policy: ProviderNet
 export function assertProviderRequestAllowed(
   rawUrl: string,
   method: string,
-  policy: ProviderNetworkPolicy
+  policy: ProviderNetworkPolicy,
 ) {
   validateTarget(rawUrl, policy);
   if (!policy.allowedMethods.includes(method.toUpperCase() as "GET" | "HEAD" | "POST")) {
@@ -500,7 +527,7 @@ export function assertProviderRedirectAllowed(
   currentUrl: string,
   nextUrl: string,
   policy: ProviderNetworkPolicy,
-  hasSensitiveRequest = false
+  hasSensitiveRequest = false,
 ) {
   redirectTarget(validateTarget(currentUrl, policy), nextUrl, policy, hasSensitiveRequest);
 }

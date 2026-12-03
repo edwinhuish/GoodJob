@@ -6,7 +6,7 @@ import {
   parseBoolean,
   parseMetaProxyUrl,
   parsePort,
-  parseWebOrigin
+  parseWebOrigin,
 } from "../src/server/config";
 
 const productionEnvironment = (overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
@@ -15,7 +15,7 @@ const productionEnvironment = (overrides: NodeJS.ProcessEnv = {}): NodeJS.Proces
   DATABASE_URL: "mysql://app:password@db.example.test:3306/goodjob_crm",
   SESSION_MASTER_KEY: Buffer.alloc(32, 7).toString("base64"),
   WEB_ORIGIN: "https://crm.example.test",
-  ...overrides
+  ...overrides,
 });
 
 describe("server configuration", () => {
@@ -30,7 +30,7 @@ describe("server configuration", () => {
       enableDemoProvider: false,
       autoMigrate: true,
       officialOnly: false,
-      allowPrivateAiEndpoints: false
+      allowPrivateAiEndpoints: false,
     });
   });
 
@@ -52,7 +52,9 @@ describe("server configuration", () => {
     expect(parseBaileysProxyUrl(undefined)).toBeUndefined();
     expect(parseBaileysProxyUrl("  ")).toBeUndefined();
     expect(parseBaileysProxyUrl("http://127.0.0.1:7897")).toBe("http://127.0.0.1:7897/");
-    expect(parseBaileysProxyUrl("https://proxy.example.test/connect")).toBe("https://proxy.example.test/connect");
+    expect(parseBaileysProxyUrl("https://proxy.example.test/connect")).toBe(
+      "https://proxy.example.test/connect",
+    );
     expect(() => parseBaileysProxyUrl("socks5://127.0.0.1:1080")).toThrow(/http or https/u);
     expect(() => parseBaileysProxyUrl("not a url")).toThrow(/valid HTTP\(S\) URL/u);
   });
@@ -61,16 +63,24 @@ describe("server configuration", () => {
     expect(parseMetaProxyUrl(undefined)).toBeUndefined();
     expect(parseMetaProxyUrl("  ")).toBeUndefined();
     expect(parseMetaProxyUrl("http://127.0.0.1:29290")).toBe("http://127.0.0.1:29290/");
-    expect(parseMetaProxyUrl("https://proxy.example.test/connect")).toBe("https://proxy.example.test/connect");
+    expect(parseMetaProxyUrl("https://proxy.example.test/connect")).toBe(
+      "https://proxy.example.test/connect",
+    );
     expect(() => parseMetaProxyUrl("socks5://127.0.0.1:1080")).toThrow(/http or https/u);
     expect(() => parseMetaProxyUrl("not a url")).toThrow(/valid HTTP\(S\) URL/u);
-    expect(loadConfig({ META_PROXY_URL: "http://127.0.0.1:29290" }).metaProxyUrl).toBe("http://127.0.0.1:29290/");
+    expect(loadConfig({ META_PROXY_URL: "http://127.0.0.1:29290" }).metaProxyUrl).toBe(
+      "http://127.0.0.1:29290/",
+    );
     expect(loadConfig({}).metaProxyUrl).toBeUndefined();
   });
 
   it("allows non-production runtimes to opt into the official-only boundary", () => {
-    expect(loadConfig({ NODE_ENV: "test", WHATSAPP_OFFICIAL_ONLY: "true" }).officialOnly).toBe(true);
-    expect(loadConfig({ NODE_ENV: "test", WHATSAPP_OFFICIAL_ONLY: "false" }).officialOnly).toBe(false);
+    expect(loadConfig({ NODE_ENV: "test", WHATSAPP_OFFICIAL_ONLY: "true" }).officialOnly).toBe(
+      true,
+    );
+    expect(loadConfig({ NODE_ENV: "test", WHATSAPP_OFFICIAL_ONLY: "false" }).officialOnly).toBe(
+      false,
+    );
   });
 
   it("uses fail-closed production defaults", () => {
@@ -80,26 +90,40 @@ describe("server configuration", () => {
       seedDemo: false,
       enableDemoProvider: false,
       autoMigrate: false,
-      officialOnly: true
+      officialOnly: true,
     });
-    expect(loadConfig(productionEnvironment({ META_GRAPH_BASE_URL: "https://graph.facebook.com/" })).metaGraphBaseUrl)
-      .toBe("https://graph.facebook.com");
+    expect(
+      loadConfig(productionEnvironment({ META_GRAPH_BASE_URL: "https://graph.facebook.com/" }))
+        .metaGraphBaseUrl,
+    ).toBe("https://graph.facebook.com");
   });
 
   it("rejects ambiguous or unsafe production configuration", () => {
     expect(() => loadConfig({ NODE_ENV: "prod" })).toThrow(/NODE_ENV/u);
     expect(() => loadConfig({ DATABASE_CLIENT: "postres" })).toThrow(/DATABASE_CLIENT/u);
-    expect(() => loadConfig(productionEnvironment({ DATABASE_CLIENT: "pglite" }))).toThrow(/mysql in production/u);
+    expect(() => loadConfig(productionEnvironment({ DATABASE_CLIENT: "pglite" }))).toThrow(
+      /mysql in production/u,
+    );
     expect(() => loadConfig(productionEnvironment({ DATABASE_URL: "" }))).toThrow(/DATABASE_URL/u);
-    expect(() => loadConfig(productionEnvironment({ SESSION_MASTER_KEY: "not-base64" }))).toThrow(/32 bytes/u);
-    expect(() => loadConfig(productionEnvironment({ SEED_DEMO: "true", ALLOW_DEMO_PROVIDER: "true" }))).toThrow(
-      /SEED_DEMO/u
+    expect(() => loadConfig(productionEnvironment({ SESSION_MASTER_KEY: "not-base64" }))).toThrow(
+      /32 bytes/u,
     );
-    expect(() => loadConfig(productionEnvironment({ ALLOW_DEMO_PROVIDER: "true" }))).toThrow(/ALLOW_DEMO_PROVIDER/u);
-    expect(() => loadConfig(productionEnvironment({ AUTO_MIGRATE: "true" }))).toThrow(/AUTO_MIGRATE/u);
-    expect(() => loadConfig(productionEnvironment({ WHATSAPP_OFFICIAL_ONLY: "false" }))).toThrow(/WHATSAPP_OFFICIAL_ONLY/u);
-    expect(() => loadConfig(productionEnvironment({ META_GRAPH_BASE_URL: "https://graph-proxy.example.test" }))).toThrow(
-      /graph\.facebook\.com/u
+    expect(() =>
+      loadConfig(productionEnvironment({ SEED_DEMO: "true", ALLOW_DEMO_PROVIDER: "true" })),
+    ).toThrow(/SEED_DEMO/u);
+    expect(() => loadConfig(productionEnvironment({ ALLOW_DEMO_PROVIDER: "true" }))).toThrow(
+      /ALLOW_DEMO_PROVIDER/u,
     );
+    expect(() => loadConfig(productionEnvironment({ AUTO_MIGRATE: "true" }))).toThrow(
+      /AUTO_MIGRATE/u,
+    );
+    expect(() => loadConfig(productionEnvironment({ WHATSAPP_OFFICIAL_ONLY: "false" }))).toThrow(
+      /WHATSAPP_OFFICIAL_ONLY/u,
+    );
+    expect(() =>
+      loadConfig(
+        productionEnvironment({ META_GRAPH_BASE_URL: "https://graph-proxy.example.test" }),
+      ),
+    ).toThrow(/graph\.facebook\.com/u);
   });
 });

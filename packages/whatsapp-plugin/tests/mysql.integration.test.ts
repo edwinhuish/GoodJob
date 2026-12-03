@@ -24,7 +24,7 @@ describeMysql("MySQL Communication persistence", () => {
     pglitePath: ".data/mysql-integration-unused",
     sessionMasterKey: randomBytes(32).toString("base64"),
     seedDemo: false,
-    allowPrivateAiEndpoints: false
+    allowPrivateAiEndpoints: false,
   };
 
   beforeAll(async () => {
@@ -39,44 +39,58 @@ describeMysql("MySQL Communication persistence", () => {
 
   it("creates all schema versions idempotently and rolls transactions back", async () => {
     const versions = await database.query<{ version: number }>(
-      "SELECT version FROM communication_schema_migrations ORDER BY version"
+      "SELECT version FROM communication_schema_migrations ORDER BY version",
     );
-    expect(versions.rows.map((row) => Number(row.version))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(versions.rows.map((row) => Number(row.version))).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    ]);
     const collations = await database.query<{ table_collation: string }>(
       `SELECT DISTINCT table_collation AS table_collation FROM information_schema.tables
-       WHERE table_schema=DATABASE() AND table_name IN ('channel_accounts','provider_session_keys','messages')`
+       WHERE table_schema=DATABASE() AND table_name IN ('channel_accounts','provider_session_keys','messages')`,
     );
     expect(collations.rows.map((row) => row.table_collation)).toEqual(["utf8mb4_bin"]);
 
     const id = randomUUID();
-    await expect(database.transaction(async (transaction) => {
-      await transaction.query(
-        `INSERT INTO channel_accounts(
+    await expect(
+      database.transaction(async (transaction) => {
+        await transaction.query(
+          `INSERT INTO channel_accounts(
           id,name,provider,status,purpose_label,lead_types_json,region,priority,risk_accepted,created_at,updated_at
         ) VALUES($1,'rollback','demo','unconfigured','','[]','',100,0,$2,$2)`,
-        [id, databaseTimestamp(new Date())]
-      );
-      throw new Error("rollback marker");
-    })).rejects.toThrow("rollback marker");
-    expect((await database.query("SELECT id FROM channel_accounts WHERE id=$1", [id])).rows).toHaveLength(0);
+          [id, databaseTimestamp(new Date())],
+        );
+        throw new Error("rollback marker");
+      }),
+    ).rejects.toThrow("rollback marker");
+    expect(
+      (await database.query("SELECT id FROM channel_accounts WHERE id=$1", [id])).rows,
+    ).toHaveLength(0);
   });
 
   it("self-heals owner defaults when legacy defaults are absent", async () => {
     await database.query("DELETE FROM integration_preferences WHERE id='default'");
     await database.query("DELETE FROM media_retention_settings WHERE id='default'");
 
-    await expect(repository.getIntegrationPreference("mysql-default-recovery-user")).resolves.toMatchObject({
+    await expect(
+      repository.getIntegrationPreference("mysql-default-recovery-user"),
+    ).resolves.toMatchObject({
       strategy: "free_first",
-      defaultProvider: "baileys"
+      defaultProvider: "baileys",
     });
-    await expect(repository.getMediaRetentionPolicy("mysql-default-recovery-user")).resolves.toMatchObject({
+    await expect(
+      repository.getMediaRetentionPolicy("mysql-default-recovery-user"),
+    ).resolves.toMatchObject({
       mode: "immediate",
-      days: 0
+      days: 0,
     });
 
     await seed(database, repository, config);
-    expect((await database.query("SELECT id FROM integration_preferences WHERE id='default'")).rows).toHaveLength(1);
-    expect((await database.query("SELECT id FROM media_retention_settings WHERE id='default'")).rows).toHaveLength(1);
+    expect(
+      (await database.query("SELECT id FROM integration_preferences WHERE id='default'")).rows,
+    ).toHaveLength(1);
+    expect(
+      (await database.query("SELECT id FROM media_retention_settings WHERE id='default'")).rows,
+    ).toHaveLength(1);
   });
 
   it("round-trips automation timestamps as UTC instants", async () => {
@@ -92,7 +106,7 @@ describeMysql("MySQL Communication persistence", () => {
       timezone: "Asia/Shanghai",
       enabled: true,
       nextAnalysisAt,
-      nextDailyTodoAt
+      nextDailyTodoAt,
     });
 
     expect(new Date(settings.nextAnalysisAt!).getTime()).toBe(new Date(nextAnalysisAt).getTime());
@@ -104,7 +118,7 @@ describeMysql("MySQL Communication persistence", () => {
       name: "MySQL protected account",
       provider: "baileys",
       riskAccepted: true,
-      ownerUserId: "mysql-test-user"
+      ownerUserId: "mysql-test-user",
     });
     await repository.setSessionValue(account.id, "creds", "primary", "encrypted-session-payload");
     const firstContact = await repository.upsertContact({
@@ -112,14 +126,14 @@ describeMysql("MySQL Communication persistence", () => {
       providerContactId: "12025550123@s.whatsapp.net",
       displayName: "First name",
       phone: "+12025550123",
-      source: "baileys"
+      source: "baileys",
     });
     const updatedContact = await repository.upsertContact({
       accountId: account.id,
       providerContactId: "12025550123@s.whatsapp.net",
       displayName: "Updated name",
       phone: "+12025550123",
-      source: "baileys"
+      source: "baileys",
     });
     expect(updatedContact).toMatchObject({ id: firstContact.id, displayName: "Updated name" });
 
@@ -130,7 +144,7 @@ describeMysql("MySQL Communication persistence", () => {
       clientMessageId: "mysql-idempotency-key",
       direction: "outbound",
       body: "MySQL persistence",
-      status: "queued"
+      status: "queued",
     });
     const duplicate = await repository.createMessage({
       accountId: account.id,
@@ -138,7 +152,7 @@ describeMysql("MySQL Communication persistence", () => {
       clientMessageId: "mysql-idempotency-key",
       direction: "outbound",
       body: "must not replace original",
-      status: "queued"
+      status: "queued",
     });
     expect(duplicate.id).toBe(firstMessage.id);
     expect(duplicate.body).toBe("MySQL persistence");
@@ -147,7 +161,7 @@ describeMysql("MySQL Communication persistence", () => {
       name: "MySQL AI",
       kind: "openai",
       model: "test-model",
-      ownerUserId: "mysql-test-user"
+      ownerUserId: "mysql-test-user",
     });
     await repository.updateTranslationPreference({ providerId: profile.id }, "mysql-test-user");
     const translation = await repository.createPendingTranslation({
@@ -156,21 +170,32 @@ describeMysql("MySQL Communication persistence", () => {
       targetLanguage: "zh-CN",
       profileId: profile.id,
       model: profile.model,
-      trigger: "manual"
+      trigger: "manual",
     });
-    expect((await repository.completeTranslation(translation.id, "MySQL 持久化", 3)).status).toBe("translated");
+    expect((await repository.completeTranslation(translation.id, "MySQL 持久化", 3)).status).toBe(
+      "translated",
+    );
 
     await repository.updateMediaRetentionPolicy("days", 30, "mysql-test-user");
-    expect(await repository.getMediaRetentionPolicy("mysql-test-user")).toMatchObject({ mode: "days", days: 30 });
-    expect((await repository.listAccounts("mysql-test-user")).map((item) => item.id)).toContain(account.id);
-    expect(await repository.getSessionValue(account.id, "creds", "primary")).toBe("encrypted-session-payload");
+    expect(await repository.getMediaRetentionPolicy("mysql-test-user")).toMatchObject({
+      mode: "days",
+      days: 30,
+    });
+    expect((await repository.listAccounts("mysql-test-user")).map((item) => item.id)).toContain(
+      account.id,
+    );
+    expect(await repository.getSessionValue(account.id, "creds", "primary")).toBe(
+      "encrypted-session-payload",
+    );
 
     await seedDemo(database, repository, { nodeEnv: "test" });
     const plan = await planDemoCleanup(database);
     const result = await applyDemoCleanup(database, plan.planDigest);
     expect(result.deleted.accounts).toBe(2);
     expect(await repository.getAccount(account.id)).not.toBeNull();
-    expect(await repository.getSessionValue(account.id, "creds", "primary")).toBe("encrypted-session-payload");
+    expect(await repository.getSessionValue(account.id, "creds", "primary")).toBe(
+      "encrypted-session-payload",
+    );
   });
 
   it("starts the production runtime on MySQL and reports readiness", async () => {
@@ -180,7 +205,7 @@ describeMysql("MySQL Communication persistence", () => {
       webOrigin: "https://crm.example.test",
       autoMigrate: false,
       enableDemoProvider: false,
-      crmJwtSecret: "mysql-runtime-test-secret-at-least-32-characters"
+      crmJwtSecret: "mysql-runtime-test-secret-at-least-32-characters",
     });
     try {
       const ready = await request(runtime.app).get("/api/health/ready").expect(200);

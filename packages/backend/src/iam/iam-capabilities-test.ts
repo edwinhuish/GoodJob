@@ -9,7 +9,7 @@ const actor = (role: SessionUser["role"]): SessionUser => ({
   role,
   teamId: role === "super_admin" ? "all" : "tenant_a",
   avatar: "T",
-  authVersion: 1
+  authVersion: 1,
 });
 
 const sales = buildLegacyCapabilitySnapshot(actor("sales"));
@@ -29,4 +29,6 @@ assert.equal(platform.source, "platform");
 assert.equal(platform.permissions["audit.read"], undefined);
 assert.ok(platform.permissions["platform.audit.read"]?.includes("tenant"));
 
-console.log(JSON.stringify({ ok: true, capabilitySnapshot: true, roleNamesIgnoredByUi: true }, null, 2));
+console.log(
+  JSON.stringify({ ok: true, capabilitySnapshot: true, roleNamesIgnoredByUi: true }, null, 2),
+);

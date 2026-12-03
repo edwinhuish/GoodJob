@@ -1,8 +1,5 @@
 import { Queue, QueueEvents } from "bullmq";
-import {
-  redisConnectionOptions,
-  type IntegrationWorkerConfig
-} from "./runtime-config.js";
+import { redisConnectionOptions, type IntegrationWorkerConfig } from "./runtime-config.js";
 
 export interface IntegrationWorkerDependencies {
   toolCallQueue: Queue;
@@ -11,7 +8,7 @@ export interface IntegrationWorkerDependencies {
 }
 
 export async function connectIntegrationWorkerDependencies(
-  config: IntegrationWorkerConfig
+  config: IntegrationWorkerConfig,
 ): Promise<IntegrationWorkerDependencies> {
   if (!config.enabled || !config.workerEnabled) {
     throw new Error("Integration Worker 未启用");
@@ -24,25 +21,21 @@ export async function connectIntegrationWorkerDependencies(
     await Promise.all([
       toolCallQueue.waitUntilReady(),
       toolCallEvents.waitUntilReady(),
-      eventQueue.waitUntilReady()
+      eventQueue.waitUntilReady(),
     ]);
     return { toolCallQueue, toolCallEvents, eventQueue };
   } catch (error) {
-    await Promise.allSettled([
-      toolCallQueue.close(),
-      toolCallEvents.close(),
-      eventQueue.close()
-    ]);
+    await Promise.allSettled([toolCallQueue.close(), toolCallEvents.close(), eventQueue.close()]);
     throw error;
   }
 }
 
 export async function closeIntegrationWorkerDependencies(
-  dependencies: IntegrationWorkerDependencies
+  dependencies: IntegrationWorkerDependencies,
 ) {
   await Promise.allSettled([
     dependencies.toolCallQueue.close(),
     dependencies.toolCallEvents.close(),
-    dependencies.eventQueue.close()
+    dependencies.eventQueue.close(),
   ]);
 }

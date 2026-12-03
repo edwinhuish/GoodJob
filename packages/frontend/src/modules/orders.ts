@@ -11,7 +11,13 @@ import { api, setButtonPending, toast } from "./ui";
 import { openArchivedDealInPipeline, refreshDealsData } from "./deals";
 import { knowledgeAssetTypeText, knowledgeStatusText } from "./wecom";
 import { SHIPMENT_STATUS_LABEL } from "./products";
-import { openFileShareModal, openFileVersionsModal, ordAddNote, ordBackfill, ordUnlinkFile } from "./file-center";
+import {
+  openFileShareModal,
+  openFileVersionsModal,
+  ordAddNote,
+  ordBackfill,
+  ordUnlinkFile,
+} from "./file-center";
 
 /* ==========================================================================
  * 订单履约
@@ -202,15 +208,23 @@ export const ORD_STATUS_META: Record<OrdStatus, { label: string; tone: string }>
   shipped: { label: "已发货", tone: "t-info" },
   delivered: { label: "已签收", tone: "t-ok" },
   completed: { label: "已完成", tone: "t-done" },
-  cancelled: { label: "已取消", tone: "t-muted" }
+  cancelled: { label: "已取消", tone: "t-muted" },
 };
 
-const ORD_FLOW: OrdStatus[] = ["pending", "confirmed", "in_production", "ready_to_ship", "shipped", "delivered", "completed"];
+const ORD_FLOW: OrdStatus[] = [
+  "pending",
+  "confirmed",
+  "in_production",
+  "ready_to_ship",
+  "shipped",
+  "delivered",
+  "completed",
+];
 
 const ORD_SOURCE_LABEL: Record<string, string> = {
   deal_auto: "商机成交自动生成",
   manual: "手工建单",
-  backfill: "历史补建"
+  backfill: "历史补建",
 };
 
 /**
@@ -226,7 +240,7 @@ export function ordIdentity(order: { orderNo: string; companyOrderNo?: string })
     primary: company || order.orderNo,
     company,
     system: order.orderNo,
-    missing: !company
+    missing: !company,
   };
 }
 
@@ -241,9 +255,20 @@ const ORD_FILE_KIND_LABEL: Record<string, string> = {
   product_photo: "产品图片",
   customs: "报关单",
   payment: "付款凭证",
-  other: "其他"
+  other: "其他",
 };
-const ORD_FILE_KIND_ORDER = ["contract", "pi", "ci", "pl", "inspection", "certificate", "product_photo", "customs", "payment", "other"];
+const ORD_FILE_KIND_ORDER = [
+  "contract",
+  "pi",
+  "ci",
+  "pl",
+  "inspection",
+  "certificate",
+  "product_photo",
+  "customs",
+  "payment",
+  "other",
+];
 
 /** 单据状态是后端枚举，界面上直接写 ready / draft 等于没翻译。 */
 const ORD_DOC_STATUS_LABEL: Record<string, string> = {
@@ -253,7 +278,7 @@ const ORD_DOC_STATUS_LABEL: Record<string, string> = {
   sent: "已发送客户",
   archived: "已归档",
   void: "已作废",
-  cancelled: "已作废"
+  cancelled: "已作废",
 };
 /** 草稿与作废不该显示成绿色「已完成」的样子，只有真正可用的单据才是绿的。 */
 function ordDocStatusView(status?: string) {
@@ -284,8 +309,13 @@ export function ordFileSize(bytes?: number) {
 function ordAssetTypeBadge(asset: { fileType?: string; sourceType?: string }) {
   if (asset.sourceType === "baidu_share") return "网盘";
   const codes: Record<string, string> = {
-    pdf: "PDF", word: "DOC", excel: "XLS", image: "IMG",
-    video: "VID", archive: "ZIP", link: "URL"
+    pdf: "PDF",
+    word: "DOC",
+    excel: "XLS",
+    image: "IMG",
+    video: "VID",
+    archive: "ZIP",
+    link: "URL",
   };
   // 文件中心里多数资料只登记了链接，fileType 是空的：这时标「网盘/外链/链接」，
   // 比三行都写 FILE 有用 —— 它解释的是点「打开」会发生什么。
@@ -300,13 +330,16 @@ function ordAssetTypeBadge(asset: { fileType?: string; sourceType?: string }) {
  * 关联时默认走它：外贸单里 90% 的资料标题就写着 PI/CI/PL/合同，让用户逐份去选下拉没意义。
  */
 function ordInferFileKind(asset: { title?: string; category?: string; tags?: string[] }) {
-  const text = [asset.title || "", asset.category || "", ...(asset.tags || [])].join(" ").toLowerCase();
+  const text = [asset.title || "", asset.category || "", ...(asset.tags || [])]
+    .join(" ")
+    .toLowerCase();
   if (/(^|[^a-z])pi([^a-z]|$)|proforma|形式发票/.test(text)) return "pi";
   if (/(^|[^a-z])ci([^a-z]|$)|commercial invoice|商业发票/.test(text)) return "ci";
   if (/(^|[^a-z])pl([^a-z]|$)|packing list|装箱单/.test(text)) return "pl";
   if (/验货|inspection|inspect/.test(text)) return "inspection";
   if (/合同|contract|agreement|协议/.test(text)) return "contract";
-  if (/证书|certificate|certif|认证|msds|un38|电池|battery|rohs|ce认证/.test(text)) return "certificate";
+  if (/证书|certificate|certif|认证|msds|un38|电池|battery|rohs|ce认证/.test(text))
+    return "certificate";
   if (/报关|customs|declaration|清关/.test(text)) return "customs";
   if (/水单|付款|汇款|payment|receipt|tt copy|银行回单/.test(text)) return "payment";
   if (/产品图|实拍|样品照|photo|product image|图片/.test(text)) return "product_photo";
@@ -314,7 +347,7 @@ function ordInferFileKind(asset: { title?: string; category?: string; tags?: str
 }
 
 const ORD_PAGE_SIZE = 20;
-let ordFilter = { status: "all", q: "", page: 1 };
+const ordFilter = { status: "all", q: "", page: 1 };
 /** 请求序号：快速切 chips 时只认最后一次响应，避免旧结果盖掉新筛选。 */
 let ordReqSeq = 0;
 let ordSearchTimer: number | undefined;
@@ -323,7 +356,7 @@ function ordMoney(amount: number, currency: string, digits = 2) {
   const value = Number(amount) || 0;
   return `${currency || "USD"} ${value.toLocaleString("en-US", {
     minimumFractionDigits: digits,
-    maximumFractionDigits: digits
+    maximumFractionDigits: digits,
   })}`;
 }
 
@@ -362,12 +395,15 @@ function renderOrdKpis(summary: OrdSummary | null) {
     awaitingDelivery: 0,
     completedThisMonth: 0,
     wonThisMonth: 0,
-    wonThisMonthByCurrency: {}
+    wonThisMonthByCurrency: {},
   };
   // 逾期卡的副文案原本是「1 单等待发货」，和上面那个 1 重复；改成占执行中的比例，才是新信息。
-  const overdueRatio = data.overdueOrders && data.activeOrders
-    ? `占执行中 ${Math.round((data.overdueOrders / data.activeOrders) * 100)}%`
-    : data.overdueOrders ? "需优先处理" : "全部按期";
+  const overdueRatio =
+    data.overdueOrders && data.activeOrders
+      ? `占执行中 ${Math.round((data.overdueOrders / data.activeOrders) * 100)}%`
+      : data.overdueOrders
+        ? "需优先处理"
+        : "全部按期";
   host.innerHTML = `
     <div class="ord-kpi">
       <div class="ord-kpi-label">执行中订单</div>
@@ -450,15 +486,17 @@ function renderOrdTable(data: OrdListResponse | null, error?: string) {
         </tr>
       </thead>
       <tbody>
-        ${data.orders.map((order) => {
-          // 取消/完成的单，后端 nextAction 会回吐状态名（「已取消」「已归档」），和状态列重复，
-          // 而且「已取消」不是下一步动作；这种时候显示破折号更诚实。
-          const statusLabel = ORD_STATUS_META[order.status].label || "";
-          const nextAction = order.derived.nextAction && order.derived.nextAction !== statusLabel
-            ? order.derived.nextAction
-            : "—";
-          const ident = ordIdentity(order);
-          return `
+        ${data.orders
+          .map((order) => {
+            // 取消/完成的单，后端 nextAction 会回吐状态名（「已取消」「已归档」），和状态列重复，
+            // 而且「已取消」不是下一步动作；这种时候显示破折号更诚实。
+            const statusLabel = ORD_STATUS_META[order.status].label || "";
+            const nextAction =
+              order.derived.nextAction && order.derived.nextAction !== statusLabel
+                ? order.derived.nextAction
+                : "—";
+            const ident = ordIdentity(order);
+            return `
           <tr class="ord-row${order.derived.isOverdue ? " is-overdue" : ""}" data-ord-open="${order.id}" tabindex="0" aria-label="打开订单 ${escapeHtml(ident.primary)}，客户 ${escapeHtml(order.customerName || "未知")}" title="打开详情（回车键）">
             <td>
               <div class="ord-no">${escapeHtml(ident.primary)}</div>
@@ -469,12 +507,14 @@ function renderOrdTable(data: OrdListResponse | null, error?: string) {
             </td>
             <td><div class="ord-amount">${ordMoney(order.amount, order.currency)}</div></td>
             <td>
-              ${order.derived.shippingProgress > 0
-                ? `<div class="ord-progress">
+              ${
+                order.derived.shippingProgress > 0
+                  ? `<div class="ord-progress">
                     <div class="ord-progress-track"><span class="${order.derived.shippingProgress >= 1 ? "is-full" : ""}" style="width:${Math.round(order.derived.shippingProgress * 100)}%"></span></div>
                     <em>${Math.round(order.derived.shippingProgress * 100)}%</em>
                   </div>`
-                : `<div class="ord-progress is-empty">—</div>`}
+                  : `<div class="ord-progress is-empty">—</div>`
+              }
             </td>
             <td>${ordBadge(order.status)}</td>
             <td>
@@ -486,16 +526,21 @@ function renderOrdTable(data: OrdListResponse | null, error?: string) {
             <td><div class="ord-owner"><span class="ord-avatar">${escapeHtml(ordInitial(order.ownerName || order.ownerId))}</span>${escapeHtml(order.ownerName || "—")}</div></td>
             <td class="ord-next" title="${escapeHtml(nextAction)}">${escapeHtml(nextAction)}</td>
           </tr>`;
-        }).join("")}
+          })
+          .join("")}
       </tbody>
     </table>
     <div class="ord-pager">
       <span class="ord-pager-total">共 <b>${data.total}</b> 单${data.total > data.orders.length ? `，本页 ${data.orders.length} 单` : ""}</span>
-      ${totalPages > 1 ? `<span class="ord-pager-nav">
+      ${
+        totalPages > 1
+          ? `<span class="ord-pager-nav">
         <button type="button" class="ord-page-btn" data-ord-page="prev" ${data.page <= 1 ? "disabled" : ""}>上一页</button>
         <span class="ord-page-now">${data.page} / ${totalPages}</span>
         <button type="button" class="ord-page-btn" data-ord-page="next" ${data.page >= totalPages ? "disabled" : ""}>下一页</button>
-      </span>` : ""}
+      </span>`
+          : ""
+      }
     </div>`;
 }
 
@@ -507,11 +552,11 @@ export async function loadOrders() {
       status: ordFilter.status,
       q: ordFilter.q,
       page: String(ordFilter.page),
-      pageSize: String(ORD_PAGE_SIZE)
+      pageSize: String(ORD_PAGE_SIZE),
     });
     const [list, summary] = await Promise.all([
       api<OrdListResponse>(`/api/orders?${params.toString()}`),
-      api<OrdSummary>("/api/orders/summary").catch(() => null)
+      api<OrdSummary>("/api/orders/summary").catch(() => null),
     ]);
     // 慢请求先发后到：只让最后一次点击的结果上屏
     if (seq !== ordReqSeq) return;
@@ -533,7 +578,7 @@ export async function loadOrders() {
         ordChip("delivered", "已签收", list.counts.delivered),
         ordChip("completed", "已完成", list.counts.completed),
         ordChip("overdue", "逾期", list.counts.overdue, true),
-        ordChip("cancelled", "已取消", list.counts.cancelled)
+        ordChip("cancelled", "已取消", list.counts.cancelled),
       ].join("");
     }
     renderOrdBanner(list);
@@ -633,7 +678,7 @@ function ordRail(order: OrdRow) {
     ready_to_ship: order.confirmedAt,
     shipped: order.shippedAt,
     delivered: order.deliveredAt,
-    completed: order.completedAt
+    completed: order.completedAt,
   };
   return `<div class="od-flow">${ORD_FLOW.map((status, index) => {
     const done = currentIndex >= 0 && index < currentIndex;
@@ -660,7 +705,7 @@ const ORD_TAB_LABEL: Record<OrdTabKey, string> = {
   docs: "单证",
   ship: "发货",
   files: "文件",
-  logs: "操作记录"
+  logs: "操作记录",
 };
 
 /**
@@ -713,7 +758,10 @@ function ordPrimaryAction(order: OrdRow, missingDocs: string[]) {
     case "shipped":
       return { label: "登记签收", attr: `data-ord-status="delivered"` };
     case "delivered":
-      return { label: `完成订单${missingDocs.length ? "（需豁免）" : ""}`, attr: `data-ord-status="completed"` };
+      return {
+        label: `完成订单${missingDocs.length ? "（需豁免）" : ""}`,
+        attr: `data-ord-status="completed"`,
+      };
     default:
       return null;
   }
@@ -727,18 +775,25 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
   const coreDocs = ["PI", "CI", "PL"] as const;
   const readyDocs = coreDocs.filter((type) => docsByType.has(type));
   const missingCore = coreDocs.filter((type) => !docsByType.has(type));
-  const extraDocs = documents.filter((doc) => !coreDocs.includes(doc.type as (typeof coreDocs)[number]));
+  const extraDocs = documents.filter(
+    (doc) => !coreDocs.includes(doc.type as (typeof coreDocs)[number]),
+  );
   const shipPct = Math.round(derived.shippingProgress * 100);
   const qtyTotal = derived.qtyTotal ?? items.reduce((sum, item) => sum + item.qty, 0);
-  const shippedQtyTotal = derived.shippedQtyTotal ?? items.reduce((sum, item) => sum + item.shippedQty, 0);
+  const shippedQtyTotal =
+    derived.shippedQtyTotal ?? items.reduce((sum, item) => sum + item.shippedQty, 0);
   const locked = order.status === "completed" || order.status === "cancelled";
   // 空态文案必须和当前状态说得通：已取消的单提示「进入待发货后建单」是错误引导。
-  const shipEmptyCopy = order.status === "cancelled"
-    ? "订单已取消，不再建发货单。"
-    : order.status === "ready_to_ship"
-      ? "货备好后点「建发货单」，填运单号与数量，发出后自动回写履约进度。"
-      : "订单进入「待发货」后才能建发货单。";
-  const amountText = order.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const shipEmptyCopy =
+    order.status === "cancelled"
+      ? "订单已取消，不再建发货单。"
+      : order.status === "ready_to_ship"
+        ? "货备好后点「建发货单」，填运单号与数量，发出后自动回写履约进度。"
+        : "订单进入「待发货」后才能建发货单。";
+  const amountText = order.amount.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   const updatedText = order.updatedAt
     ? `${ordDay(order.updatedAt)} ${String(order.updatedAt).slice(11, 16)}`
     : "—";
@@ -749,7 +804,9 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
   if (derived.isOverdue && !shippedAlready && !locked) {
     blockers.push({ text: `已逾期 ${derived.overdueDays} 天`, tone: "alert", edit: true });
   }
-  const missingTerms = [!order.incoterm && "Incoterm", !order.paymentTerm && "付款条件"].filter(Boolean) as string[];
+  const missingTerms = [!order.incoterm && "Incoterm", !order.paymentTerm && "付款条件"].filter(
+    Boolean,
+  ) as string[];
   if (missingTerms.length && !locked) {
     blockers.push({ text: `条款缺 ${missingTerms.join(" / ")}`, edit: true });
   }
@@ -762,10 +819,12 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
   if (order.status === "ready_to_ship" && !shipments.length) {
     blockers.push({ text: "待建发货单", goto: "ship" });
   }
-  const blockersHtml = blockers.map((item) => {
-    const attr = item.edit ? "data-ord-edit" : `data-od-goto="${item.goto}"`;
-    return `<button type="button" class="od-blocker${item.tone === "alert" ? " is-alert" : ""}" ${attr}>${escapeHtml(item.text)}</button>`;
-  }).join("");
+  const blockersHtml = blockers
+    .map((item) => {
+      const attr = item.edit ? "data-ord-edit" : `data-od-goto="${item.goto}"`;
+      return `<button type="button" class="od-blocker${item.tone === "alert" ? " is-alert" : ""}" ${attr}>${escapeHtml(item.text)}</button>`;
+    })
+    .join("");
 
   const primary = ordPrimaryAction(order, derived.missingDocs);
   const focusTone = blockers.some((item) => item.tone === "alert")
@@ -773,25 +832,38 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
     : locked || (!primary && !blockers.length)
       ? " is-done"
       : "";
-  const focusTitle = order.status === "completed"
-    ? `订单已完成归档 · ${ordDay(order.completedAt)}`
-    : order.status === "cancelled"
-      ? `订单已取消：${order.cancelReason || "未填写原因"}`
-      : derived.nextAction;
+  const focusTitle =
+    order.status === "completed"
+      ? `订单已完成归档 · ${ordDay(order.completedAt)}`
+      : order.status === "cancelled"
+        ? `订单已取消：${order.cancelReason || "未填写原因"}`
+        : derived.nextAction;
   const focusOps = [
-    primary ? `<button type="button" class="ord-btn primary" ${primary.attr}>${escapeHtml(primary.label)}</button>` : "",
-    shipments.length && !locked ? `<button type="button" class="od-link" data-od-goto="ship">查看发货 →</button>` : ""
-  ].filter(Boolean).join("");
+    primary
+      ? `<button type="button" class="ord-btn primary" ${primary.attr}>${escapeHtml(primary.label)}</button>`
+      : "",
+    shipments.length && !locked
+      ? `<button type="button" class="od-link" data-od-goto="ship">查看发货 →</button>`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("");
 
   /* ---------- 各页签内容 ---------- */
-  const eventTitle = (event: OrdDetailResponse["events"][number]) => event.type === "status"
-    ? `${ORD_STATUS_META[event.fromStatus || "pending"].label} → ${ORD_STATUS_META[event.toStatus || "pending"].label}`
-    : event.type === "created" ? "订单创建"
-      : event.type === "shipment" ? "发货同步"
-        : event.type === "file" ? "文件"
-          // 单号变更写的是 note 事件（后端没有单独的事件类型），标题就要单独认出来，
-          // 否则时间轴上只显示「备注」，看不出这行改的是单号。
-          : /^(公司单号|客户 PO|ERP 单号)\s/u.test(String(event.content || "")) ? "更新单号" : "备注";
+  const eventTitle = (event: OrdDetailResponse["events"][number]) =>
+    event.type === "status"
+      ? `${ORD_STATUS_META[event.fromStatus || "pending"].label} → ${ORD_STATUS_META[event.toStatus || "pending"].label}`
+      : event.type === "created"
+        ? "订单创建"
+        : event.type === "shipment"
+          ? "发货同步"
+          : event.type === "file"
+            ? "文件"
+            : // 单号变更写的是 note 事件（后端没有单独的事件类型），标题就要单独认出来，
+              // 否则时间轴上只显示「备注」，看不出这行改的是单号。
+              /^(公司单号|客户 PO|ERP 单号)\s/u.test(String(event.content || ""))
+              ? "更新单号"
+              : "备注";
   /** 标题已经说清楚的事，正文里不再重复一遍。 */
   const eventDetail = (event: OrdDetailResponse["events"][number], title: string) => {
     const content = String(event.content || "").trim();
@@ -800,17 +872,20 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
   };
 
   const feedHtml = events.length
-    ? `<div class="od-feed">${events.slice(0, 4).map((event) => {
-      const title = eventTitle(event);
-      const content = eventDetail(event, title);
-      return `<div class="od-feed-item${event.type === "status" || event.type === "created" ? " is-key" : ""}">
+    ? `<div class="od-feed">${events
+        .slice(0, 4)
+        .map((event) => {
+          const title = eventTitle(event);
+          const content = eventDetail(event, title);
+          return `<div class="od-feed-item${event.type === "status" || event.type === "created" ? " is-key" : ""}">
           <span class="od-feed-dot"></span>
           <div>
             <div class="od-feed-t">${escapeHtml(title)}</div>
             <div class="od-feed-m">${escapeHtml(`${ordDay(event.createdAt)} ${String(event.createdAt).slice(11, 16)}`)}${content && content !== title ? ` · ${escapeHtml(content)}` : ""}</div>
           </div>
         </div>`;
-    }).join("")}</div>`
+        })
+        .join("")}</div>`
     : `<div class="od-feed-empty">还没有事件记录</div>`;
 
   const termRow = (label: string, value: string, emptyHint = "待补全") =>
@@ -822,28 +897,35 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
     termRow("ERP 单号", order.erpOrderNo || "", "—"),
     termRow("装运港", order.portLoading || "", "—"),
     termRow("目的港", order.portDischarge || "", "—"),
-    termRow("预计发运", order.expectedShipAt ? ordDay(order.expectedShipAt) : "", "未设置")
+    termRow("预计发运", order.expectedShipAt ? ordDay(order.expectedShipAt) : "", "未设置"),
   ].join("");
 
   const itemsTable = items.length
     ? `<table class="od-table is-items">
         <thead><tr><th>品项</th><th class="od-num">数量</th><th class="od-num">已发</th><th class="od-num">单价</th><th class="od-num">金额</th></tr></thead>
-        <tbody>${items.map((item) => {
-      const percent = item.qty > 0 ? Math.min(100, Math.round((item.shippedQty / item.qty) * 100)) : 0;
-      return `<tr>
+        <tbody>${items
+          .map((item) => {
+            const percent =
+              item.qty > 0 ? Math.min(100, Math.round((item.shippedQty / item.qty) * 100)) : 0;
+            return `<tr>
             <td><div class="od-cell-main">${escapeHtml(item.product)}</div>${item.spec ? `<div class="od-cell-sub">${escapeHtml(item.spec)}</div>` : ""}</td>
             <td class="od-num">${item.qty}${item.unit ? ` ${escapeHtml(item.unit)}` : ""}</td>
             <td class="od-num"><span class="od-ship-qty${percent >= 100 ? " is-full" : ""}">${item.shippedQty}<i>/${item.qty}</i></span></td>
             <td class="od-num">${item.unitPrice.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
             <td class="od-num">${item.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           </tr>`;
-    }).join("")}</tbody>
+          })
+          .join("")}</tbody>
       </table>
       <div class="od-items-total"><span>订单合计 · ${escapeHtml(order.currency)}</span><b>${amountText}</b></div>`
     : `<div class="od-blank"><h3>还没有商品明细</h3><p>成交时应当带过来；如果这张单是手工建的，用「编辑订单」补上品项与数量。</p></div>`;
 
   const docLabel: Record<string, string> = { PI: "形式发票", CI: "商业发票", PL: "装箱单" };
-  const docPurpose: Record<string, string> = { PI: "客户预付 / 开证", CI: "随货报关", PL: "箱数 / 毛净重，报关必需" };
+  const docPurpose: Record<string, string> = {
+    PI: "客户预付 / 开证",
+    CI: "随货报关",
+    PL: "箱数 / 毛净重，报关必需",
+  };
   const docTableRow = (type: string) => {
     const doc = docsByType.get(type);
     const label = docLabel[type] || type;
@@ -889,9 +971,10 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
     </table>`;
 
   const shipHtml = shipments.length
-    ? shipments.map((shipment) => {
-      const shippedItems = shipment.items || [];
-      return `<div class="od-ship">
+    ? shipments
+        .map((shipment) => {
+          const shippedItems = shipment.items || [];
+          return `<div class="od-ship">
           <div class="od-ship-head">
             <div>
               <div class="od-ship-no">${escapeHtml(shipment.shipmentNo || shipment.trackingCode || "未填单号")}</div>
@@ -907,7 +990,8 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
           </div>
           ${shippedItems.length ? `<div class="od-ship-items">${shippedItems.map((item) => `<div class="od-ship-item"><b>${escapeHtml(item.productName || "—")}</b><span>${item.quantity} 件</span></div>`).join("")}</div>` : ""}
         </div>`;
-    }).join("")
+        })
+        .join("")
     : `<div class="od-blank">
         <h3>还没有发货单</h3>
         <p>${escapeHtml(shipEmptyCopy)}</p>
@@ -916,17 +1000,26 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
 
   const fileRow = (file: OrdDetailResponse["files"][number]) => {
     const canOpen = file.fileId && file.previewable;
-    const name = file.assetMissing ? "文件已删除" : file.assetRestricted ? "无权查看" : file.assetName;
+    const name = file.assetMissing
+      ? "文件已删除"
+      : file.assetRestricted
+        ? "无权查看"
+        : file.assetName;
     const meta = [
       file.fileType && file.fileType !== "other" ? knowledgeAssetTypeText(file.fileType) : "",
       // 继承行优先说清来源：它挂的是产品级证书，订单这边只能看，改不了
-      file.inherited ? `继承自产品 ${file.productName || ""}`.trim() : ordFileSourceText(file.sourceType),
+      file.inherited
+        ? `继承自产品 ${file.productName || ""}`.trim()
+        : ordFileSourceText(file.sourceType),
       file.fileId || file.sourceUrl ? "" : "待补链接",
       // Office/HEIC 要转一次才能预览，把状态说清楚，别让用户点了预览干等
       file.deriveStatus === "processing" ? "转换中" : "",
       file.deriveStatus === "failed" ? "预览需转换" : "",
-      file.createdByName ? `由 ${file.createdByName} 关联` : ""
-    ].filter(Boolean).map(escapeHtml).join(" · ");
+      file.createdByName ? `由 ${file.createdByName} 关联` : "",
+    ]
+      .filter(Boolean)
+      .map(escapeHtml)
+      .join(" · ");
     return `<tr class="${file.assetMissing ? "od-file-broken" : ""}${file.inherited ? " od-file-inherited" : ""}">
         <td><span class="od-file-kind">${escapeHtml(ORD_FILE_KIND_LABEL[file.kind] || "其他")}</span></td>
         <td>
@@ -939,13 +1032,24 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
         <td>
           <div class="od-row-ops">
             ${canOpen ? `<button type="button" class="od-link" data-ord-preview="${escapeHtml(file.fileId!)}">预览</button>` : ""}
-            ${file.fileId
-        ? `<button type="button" class="od-link" data-ord-download="${escapeHtml(file.fileId)}">下载</button>
-                 ${permissions.manage ? `<button type="button" class="od-link" data-ord-share="${escapeHtml(file.fileId)}">分享</button>
-                 <button type="button" class="od-link" data-ord-versions="${escapeHtml(file.fileId)}">版本</button>` : ""}`
-        : (file.assetRestricted || file.assetMissing || !file.sourceUrl ? "" : `<button type="button" class="od-link" data-ord-open-file="${escapeHtml(file.assetId)}" title="${file.shareCode ? "打开链接并自动复制提取码" : "打开文件"}">打开</button>`)}
-            ${permissions.manage && !file.inherited && !file.assetMissing && !file.assetRestricted
-        ? `<button type="button" class="od-link" data-ord-file-kind="${escapeHtml(file.id)}" title="修改分类">改分类</button>` : ""}
+            ${
+              file.fileId
+                ? `<button type="button" class="od-link" data-ord-download="${escapeHtml(file.fileId)}">下载</button>
+                 ${
+                   permissions.manage
+                     ? `<button type="button" class="od-link" data-ord-share="${escapeHtml(file.fileId)}">分享</button>
+                 <button type="button" class="od-link" data-ord-versions="${escapeHtml(file.fileId)}">版本</button>`
+                     : ""
+                 }`
+                : file.assetRestricted || file.assetMissing || !file.sourceUrl
+                  ? ""
+                  : `<button type="button" class="od-link" data-ord-open-file="${escapeHtml(file.assetId)}" title="${file.shareCode ? "打开链接并自动复制提取码" : "打开文件"}">打开</button>`
+            }
+            ${
+              permissions.manage && !file.inherited && !file.assetMissing && !file.assetRestricted
+                ? `<button type="button" class="od-link" data-ord-file-kind="${escapeHtml(file.id)}" title="修改分类">改分类</button>`
+                : ""
+            }
             ${permissions.manage && !file.inherited ? `<button type="button" class="od-link danger" data-ord-unlink="${escapeHtml(file.id)}">移除</button>` : ""}
           </div>
         </td>
@@ -954,16 +1058,26 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
 
   // 图片墙只收「能直接当图片看」的真文件：有 fileId 且是图片 MIME（外链资料没有本地副本，裂图没意义）。
   // HEIC 首次访问 /preview 可能返回 425（后台转换中），onerror 降级成占位块，不让整面墙出现裂图。
-  const galleryFiles = files.filter((file) => file.fileId && !file.assetMissing
-    && ((file.mime || "").startsWith("image/")
-      || ((file.kind === "product_photo" || file.kind === "inspection")
-        && /\.(jpe?g|png|webp|heic|gif)$/iu.test(file.assetName || ""))));
+  const galleryFiles = files.filter(
+    (file) =>
+      file.fileId &&
+      !file.assetMissing &&
+      ((file.mime || "").startsWith("image/") ||
+        ((file.kind === "product_photo" || file.kind === "inspection") &&
+          /\.(jpe?g|png|webp|heic|gif)$/iu.test(file.assetName || ""))),
+  );
   const filesGallery = galleryFiles.length
     ? `<div class="od-gallery" data-od-gallery>
-        ${galleryFiles.map((file) => `<button type="button" class="od-gallery-item" data-ord-preview="${escapeHtml(file.fileId!)}" title="${escapeHtml(file.assetName)}">
+        ${galleryFiles
+          .map(
+            (
+              file,
+            ) => `<button type="button" class="od-gallery-item" data-ord-preview="${escapeHtml(file.fileId!)}" title="${escapeHtml(file.assetName)}">
           <img class="od-gallery-thumb" src="/api/files/${encodeURIComponent(file.fileId!)}/preview" alt="${escapeHtml(file.assetName)}" loading="lazy" decoding="async" />
           <span class="od-gallery-tag">${escapeHtml(ORD_FILE_KIND_LABEL[file.kind] || "其他")}</span>
-        </button>`).join("")}
+        </button>`,
+          )
+          .join("")}
       </div>`
     : "";
 
@@ -971,21 +1085,26 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
     ? `<table class="od-table is-files">
         <thead><tr><th>类型</th><th>文件名</th><th class="od-num">大小</th><th class="od-num">关联时间</th><th></th></tr></thead>
         <tbody>${files
-      .slice()
-      .sort((left, right) => ORD_FILE_KIND_ORDER.indexOf(left.kind) - ORD_FILE_KIND_ORDER.indexOf(right.kind))
-      .map(fileRow).join("")}</tbody>
+          .slice()
+          .sort(
+            (left, right) =>
+              ORD_FILE_KIND_ORDER.indexOf(left.kind) - ORD_FILE_KIND_ORDER.indexOf(right.kind),
+          )
+          .map(fileRow)
+          .join("")}</tbody>
       </table>`
     : `<div class="od-blank"><h3>还没有挂文件</h3><p>合同、PI、CI、PL、验货报告都可以挂在这里：上传新文件，或关联资料维护里已有的资料。</p></div>`;
 
   let lastLogDay = "";
   const logsHtml = events.length
-    ? `<div class="od-logs">${events.map((event) => {
-      const day = ordDay(event.createdAt);
-      const showDay = day !== lastLogDay;
-      lastLogDay = day;
-      const title = eventTitle(event);
-      const detailText = eventDetail(event, title);
-      return `<div class="od-log-row${event.type === "status" || event.type === "created" ? " is-key" : ""}">
+    ? `<div class="od-logs">${events
+        .map((event) => {
+          const day = ordDay(event.createdAt);
+          const showDay = day !== lastLogDay;
+          lastLogDay = day;
+          const title = eventTitle(event);
+          const detailText = eventDetail(event, title);
+          return `<div class="od-log-row${event.type === "status" || event.type === "created" ? " is-key" : ""}">
           <div class="od-log-day">${showDay ? escapeHtml(day) : ""}</div>
           <div class="od-log-main">
             <span class="od-log-dot"></span>
@@ -995,7 +1114,8 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
             </div>
           </div>
         </div>`;
-    }).join("")}</div>`
+        })
+        .join("")}</div>`
     : `<div class="od-blank"><h3>还没有操作记录</h3><p>状态变更、文件关联、备注都会按时间记在这里。</p></div>`;
 
   const noteBox = permissions.manage
@@ -1016,19 +1136,20 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
 
   const dueTone = derived.isOverdue && !locked && !shippedAlready ? " is-alert" : "";
   const ident = ordIdentity(order);
-  const dueSmall = order.status === "completed"
-    ? `已于 ${ordDay(order.completedAt)} 完成`
-    : order.status === "cancelled"
-      ? `已于 ${ordDay(order.cancelledAt)} 取消`
-      : shippedAlready
-        ? `发运于 ${ordDay(order.shippedAt)}`
-        : derived.isOverdue
-          ? `逾期 ${derived.overdueDays} 天`
-          : derived.daysToShip === null
-            ? "补上发运日期可自动预警"
-            : derived.daysToShip >= 0
-              ? `剩 ${derived.daysToShip} 天`
-              : "已过发运日";
+  const dueSmall =
+    order.status === "completed"
+      ? `已于 ${ordDay(order.completedAt)} 完成`
+      : order.status === "cancelled"
+        ? `已于 ${ordDay(order.cancelledAt)} 取消`
+        : shippedAlready
+          ? `发运于 ${ordDay(order.shippedAt)}`
+          : derived.isOverdue
+            ? `逾期 ${derived.overdueDays} 天`
+            : derived.daysToShip === null
+              ? "补上发运日期可自动预警"
+              : derived.daysToShip >= 0
+                ? `剩 ${derived.daysToShip} 天`
+                : "已过发运日";
 
   host.innerHTML = `
     <div class="od-page">
@@ -1056,9 +1177,13 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
             </div>
             <div class="od-hero-meta">
               <b>${escapeHtml(order.customerName || "—")}</b>
-              ${ident.missing
-                ? (permissions.manage ? `<span class="od-sep"></span><button type="button" class="od-link is-miss" data-ord-numbers>＋ 填公司单号</button>` : "")
-                : `<span class="od-sep"></span><span class="od-sysno">系统编号 ${escapeHtml(ident.system)}</span>${permissions.manage ? `<button type="button" class="od-link" style="margin-left:6px" data-ord-numbers>改单号</button>` : ""}`}
+              ${
+                ident.missing
+                  ? permissions.manage
+                    ? `<span class="od-sep"></span><button type="button" class="od-link is-miss" data-ord-numbers>＋ 填公司单号</button>`
+                    : ""
+                  : `<span class="od-sep"></span><span class="od-sysno">系统编号 ${escapeHtml(ident.system)}</span>${permissions.manage ? `<button type="button" class="od-link" style="margin-left:6px" data-ord-numbers>改单号</button>` : ""}`
+              }
               ${order.buyerPoNo ? `<span class="od-sep"></span><span>客户 PO ${escapeHtml(order.buyerPoNo)}</span>` : ""}
               <span class="od-sep"></span><span>负责人 ${escapeHtml(order.ownerName || "—")}</span>
               <span class="od-sep"></span><span>创建 ${ordDay(order.createdAt)}</span>
@@ -1113,9 +1238,13 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
             </div>
             ${focusOps ? `<div class="od-focus-ops">${focusOps}</div>` : ""}
           </div>
-          ${blockers.length
-      ? `<div class="od-focus-meta"><span>卡在哪</span>${blockersHtml}</div>`
-      : (locked ? "" : `<div class="od-focus-ok">当前没有待处理项，按交期推进即可。</div>`)}
+          ${
+            blockers.length
+              ? `<div class="od-focus-meta"><span>卡在哪</span>${blockersHtml}</div>`
+              : locked
+                ? ""
+                : `<div class="od-focus-ok">当前没有待处理项，按交期推进即可。</div>`
+          }
         </div>
 
         <div class="od-ov-grid">
@@ -1156,10 +1285,14 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
       </section>
 
       <section class="od-tabpage${ordDetailTab === "docs" ? " is-on" : ""}" data-od-page="docs" role="tabpanel">
-        ${missingCore.length && !locked ? `<div class="od-notice">
+        ${
+          missingCore.length && !locked
+            ? `<div class="od-notice">
           <span>还差 <b>${missingCore.length} 份（${missingCore.map(escapeHtml).join(" / ")}）</b>，报关与结汇都要用，建议发货前补齐。</span>
           <button type="button" class="ord-btn is-sm" data-ord-documents>去补单证</button>
-        </div>` : ""}
+        </div>`
+            : ""
+        }
         <div class="od-panel">
           <div class="od-panel-head">
             <h3>本单单据</h3>
@@ -1183,12 +1316,14 @@ function renderOrderDetail(detail: OrdDetailResponse, host: HTMLElement) {
         <div class="od-panel">
           <div class="od-panel-head">
             <h3>本单文件</h3>
-            ${permissions.manage
-      ? `<div class="od-panel-ops">
+            ${
+              permissions.manage
+                ? `<div class="od-panel-ops">
               <button type="button" class="ord-btn is-sm" data-ord-attach="assets">从资料维护关联</button>
               <button type="button" class="ord-btn is-sm primary" data-ord-attach="upload">＋ 上传文件</button>
             </div>`
-      : `<span class="od-note">${files.length} 份</span>`}
+                : `<span class="od-note">${files.length} 份</span>`
+            }
           </div>
           ${filesGallery}
           ${filesTable}
@@ -1215,12 +1350,18 @@ function ordWireDetail(detail: OrdDetailResponse, host: HTMLElement) {
   const orderId = detail.order.id;
   // 页签是纯展示切换：六个页面已经全部渲染好，切页不重新请求接口。
   qsa<HTMLElement>("[data-od-tab]", host).forEach((node) =>
-    node.addEventListener("click", () => ordShowTab(host, (node.dataset.odTab || "ov") as OrdTabKey))
+    node.addEventListener("click", () =>
+      ordShowTab(host, (node.dataset.odTab || "ov") as OrdTabKey),
+    ),
   );
   qsa<HTMLElement>("[data-od-goto]", host).forEach((node) =>
-    node.addEventListener("click", () => ordShowTab(host, (node.dataset.odGoto || "ov") as OrdTabKey))
+    node.addEventListener("click", () =>
+      ordShowTab(host, (node.dataset.odGoto || "ov") as OrdTabKey),
+    ),
   );
-  qs<HTMLElement>("[data-ord-back]", host)?.addEventListener("click", () => activateNavView("orders"));
+  qs<HTMLElement>("[data-ord-back]", host)?.addEventListener("click", () =>
+    activateNavView("orders"),
+  );
   qs<HTMLElement>("[data-ord-deal]", host)?.addEventListener("click", () => {
     const dealId = detail.order.dealId;
     if (!dealId) return;
@@ -1234,59 +1375,78 @@ function ordWireDetail(detail: OrdDetailResponse, host: HTMLElement) {
       .catch(() => toast("来源商机加载失败", "error"));
   });
   qsa<HTMLElement>("[data-ord-documents]", host).forEach((node) =>
-    node.addEventListener("click", () => activateNavView("documents"))
+    node.addEventListener("click", () => activateNavView("documents")),
   );
   qsa<HTMLElement>("[data-ord-preview]", host).forEach((node) =>
-    node.addEventListener("click", () => ordPreviewFile(node.dataset.ordPreview || "")));
+    node.addEventListener("click", () => ordPreviewFile(node.dataset.ordPreview || "")),
+  );
   // 图片墙缩略图加载失败（HEIC 转换中返回 425 / 已损坏 / 无权）时换成占位块，不留裂图
   qsa<HTMLImageElement>(".od-gallery-thumb", host).forEach((img) => {
-    img.addEventListener("error", () => {
-      const item = img.closest(".od-gallery-item");
-      const tag = item?.querySelector(".od-gallery-tag")?.textContent || "";
-      img.replaceWith(Object.assign(document.createElement("span"), {
-        className: "od-gallery-thumb is-fallback",
-        textContent: tag || "图片"
-      }));
-    }, { once: true });
+    img.addEventListener(
+      "error",
+      () => {
+        const item = img.closest(".od-gallery-item");
+        const tag = item?.querySelector(".od-gallery-tag")?.textContent || "";
+        img.replaceWith(
+          Object.assign(document.createElement("span"), {
+            className: "od-gallery-thumb is-fallback",
+            textContent: tag || "图片",
+          }),
+        );
+      },
+      { once: true },
+    );
   });
   qsa<HTMLElement>("[data-ord-download]", host).forEach((node) =>
-    node.addEventListener("click", () => ordDownloadFile(node.dataset.ordDownload || "")));
+    node.addEventListener("click", () => ordDownloadFile(node.dataset.ordDownload || "")),
+  );
   qsa<HTMLElement>("[data-ord-share]", host).forEach((node) =>
-    node.addEventListener("click", () => void openFileShareModal(node.dataset.ordShare || "")));
+    node.addEventListener("click", () => void openFileShareModal(node.dataset.ordShare || "")),
+  );
   qsa<HTMLElement>("[data-ord-versions]", host).forEach((node) =>
-    node.addEventListener("click", () => void openFileVersionsModal(node.dataset.ordVersions || "")));
+    node.addEventListener(
+      "click",
+      () => void openFileVersionsModal(node.dataset.ordVersions || ""),
+    ),
+  );
   qsa<HTMLElement>("[data-ord-open-file]", host).forEach((node) =>
-    node.addEventListener("click", () => void ordOpenAsset(node.dataset.ordOpenFile || ""))
+    node.addEventListener("click", () => void ordOpenAsset(node.dataset.ordOpenFile || "")),
   );
   qsa<HTMLElement>("[data-ord-file-kind]", host).forEach((node) =>
-    node.addEventListener("click", () => ordEditFileKind(detail, node.dataset.ordFileKind || ""))
+    node.addEventListener("click", () => ordEditFileKind(detail, node.dataset.ordFileKind || "")),
   );
   qsa<HTMLElement>("[data-ord-status]", host).forEach((node) =>
-    node.addEventListener("click", () => void ordAdvance(orderId, detail.order, node.dataset.ordStatus as OrdStatus))
+    node.addEventListener(
+      "click",
+      () => void ordAdvance(orderId, detail.order, node.dataset.ordStatus as OrdStatus),
+    ),
   );
   // 这些动作在「下一步」清单和卡片里可能各有一个入口，必须逐个绑定（qs 只会绑到第一个）
   qsa<HTMLElement>("[data-ord-cancel]", host).forEach((node) =>
-    node.addEventListener("click", () => void ordCancel(detail))
+    node.addEventListener("click", () => void ordCancel(detail)),
   );
   qsa<HTMLElement>("[data-ord-ship]", host).forEach((node) =>
-    node.addEventListener("click", () => ordShipmentModal(detail))
+    node.addEventListener("click", () => ordShipmentModal(detail)),
   );
   qsa<HTMLElement>("[data-ord-edit]", host).forEach((node) =>
-    node.addEventListener("click", () => ordEditTermsModal(detail))
+    node.addEventListener("click", () => ordEditTermsModal(detail)),
   );
   qsa<HTMLElement>("[data-ord-numbers]", host).forEach((node) =>
-    node.addEventListener("click", () => ordNumbersModal(detail))
+    node.addEventListener("click", () => ordNumbersModal(detail)),
   );
   qsa<HTMLElement>("[data-ord-attach]", host).forEach((node) =>
     node.addEventListener("click", () => {
       // 文件页两个入口各自落到对应页签：从「从资料维护关联」进来却停在上传页是白费一次点击
       const initial = node.dataset.ordAttach;
-      void ordFilePicker(detail, initial === "upload" || initial === "assets" ? initial : undefined);
-    })
+      void ordFilePicker(
+        detail,
+        initial === "upload" || initial === "assets" ? initial : undefined,
+      );
+    }),
   );
   // 「下一步」里的出口复用同一批动作（data-od-goto / data-ord-edit），不再维护第二套语义
   qsa<HTMLElement>("[data-ord-unlink]", host).forEach((node) =>
-    node.addEventListener("click", () => void ordUnlinkFile(orderId, node.dataset.ordUnlink || ""))
+    node.addEventListener("click", () => void ordUnlinkFile(orderId, node.dataset.ordUnlink || "")),
   );
   qs<HTMLElement>("#ordNoteBtn", host)?.addEventListener("click", () => void ordAddNote(orderId));
   qs<HTMLElement>("#ordNoteInput", host)?.addEventListener("keydown", (event) => {
@@ -1306,7 +1466,7 @@ async function ordOpenAsset(assetId: string) {
   try {
     const result = await api<{ access: { url: string; shareCode: string } }>(
       `/api/knowledge/assets/${assetId}/access`,
-      { method: "POST", body: "{}" }
+      { method: "POST", body: "{}" },
     );
     if (result.access.shareCode && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(result.access.shareCode).catch(() => undefined);
@@ -1334,7 +1494,7 @@ function ordEditFileKind(detail: OrdDetailResponse, fileId: string) {
      <label class="field-label" style="margin-top:12px">备注</label>
      <input id="ordFileNoteEdit" value="${escapeHtml(file.note || "")}" maxlength="200" placeholder="例如：客户回签版" style="width:100%" />`,
     `<button type="button" class="ord-btn ghost" data-modal-close>取消</button>
-     <button type="button" class="ord-btn primary" id="ordFileKindSave">保存</button>`
+     <button type="button" class="ord-btn primary" id="ordFileKindSave">保存</button>`,
   );
   qs<HTMLElement>("#ordFileKindSave")?.addEventListener("click", async () => {
     try {
@@ -1342,8 +1502,8 @@ function ordEditFileKind(detail: OrdDetailResponse, fileId: string) {
         method: "PATCH",
         body: JSON.stringify({
           kind: qs<HTMLSelectElement>("#ordFileKindEdit")?.value || "other",
-          note: qs<HTMLInputElement>("#ordFileNoteEdit")?.value.trim() || ""
-        })
+          note: qs<HTMLInputElement>("#ordFileNoteEdit")?.value.trim() || "",
+        }),
       });
       closeModal();
       toast("文件分类已更新");
@@ -1368,13 +1528,13 @@ async function ordAdvance(orderId: string, order: OrdRow, toStatus: OrdStatus) {
     title: `推进到「${labels}」`,
     message: `确认订单 ${ordIdentity(order).primary} 进入「${labels}」？`,
     consequences: ["状态变更会写入履约时间轴", "已发货状态只能由发货单回写，不能手工设置"],
-    confirmLabel: "确认推进"
+    confirmLabel: "确认推进",
   });
   if (!confirmed) return;
   try {
     await api(`/api/orders/${orderId}/status`, {
       method: "POST",
-      body: JSON.stringify({ toStatus, expectedStatus: order.status })
+      body: JSON.stringify({ toStatus, expectedStatus: order.status }),
     });
     toast(`已更新为${labels}`);
     void openOrderDetail(orderId);
@@ -1390,7 +1550,7 @@ function ordCompleteWithWaiver(orderId: string, order: OrdRow, missing: string[]
      <label class="field-label">豁免原因</label>
      <textarea id="ordWaiverReason" rows="3" style="width:100%;border:1px solid #e6dfd1;border-radius:9px;padding:10px;font-size:13px" placeholder="例如：客户同意电子归档，纸质件后补"></textarea>`,
     `<button type="button" class="ord-btn ghost" data-modal-close>取消</button>
-     <button type="button" class="ord-btn primary" id="ordWaiverConfirm">豁免并完成</button>`
+     <button type="button" class="ord-btn primary" id="ordWaiverConfirm">豁免并完成</button>`,
   );
   qs<HTMLElement>("#ordWaiverConfirm")?.addEventListener("click", async () => {
     const reason = qs<HTMLTextAreaElement>("#ordWaiverReason")?.value.trim() || "";
@@ -1401,7 +1561,12 @@ function ordCompleteWithWaiver(orderId: string, order: OrdRow, missing: string[]
     try {
       await api(`/api/orders/${orderId}/status`, {
         method: "POST",
-        body: JSON.stringify({ toStatus: "completed", expectedStatus: order.status, docsWaiver: true, reason })
+        body: JSON.stringify({
+          toStatus: "completed",
+          expectedStatus: order.status,
+          docsWaiver: true,
+          reason,
+        }),
       });
       closeModal();
       toast("订单已完成");
@@ -1422,7 +1587,7 @@ function ordCancel(detail: OrdDetailResponse) {
      <label class="field-label">取消原因</label>
      <textarea id="ordCancelReason" rows="3" style="width:100%;border:1px solid #e6dfd1;border-radius:9px;padding:10px;font-size:13px" placeholder="例如：客户资金问题，订单作废"></textarea>`,
     `<button type="button" class="ord-btn ghost" data-modal-close>返回</button>
-     <button type="button" class="ord-btn danger" id="ordCancelConfirm">确认取消</button>`
+     <button type="button" class="ord-btn danger" id="ordCancelConfirm">确认取消</button>`,
   );
   qs<HTMLElement>("#ordCancelConfirm")?.addEventListener("click", async () => {
     const reason = qs<HTMLTextAreaElement>("#ordCancelReason")?.value.trim() || "";
@@ -1437,8 +1602,8 @@ function ordCancel(detail: OrdDetailResponse) {
           toStatus: "cancelled",
           expectedStatus: order.status,
           reason,
-          secondConfirm: needsSecond
-        })
+          secondConfirm: needsSecond,
+        }),
       });
       closeModal();
       toast("订单已取消");
@@ -1496,7 +1661,7 @@ function ordEditTermsModal(detail: OrdDetailResponse) {
     </div>`,
     `<button type="button" class="ord-btn ghost" data-modal-close>取消</button>
      <button type="button" class="ord-btn primary" id="ordEditSave">保存</button>`,
-    { modalClass: "ord-edit-modal" }
+    { modalClass: "ord-edit-modal" },
   );
 
   const lineBody = qs<HTMLElement>("#ordEditLineBody");
@@ -1506,10 +1671,16 @@ function ordEditTermsModal(detail: OrdDetailResponse) {
     lineBody.querySelectorAll<HTMLElement>("tr[data-ord-line]").forEach((row) => {
       const qty = Number(row.querySelector<HTMLInputElement>("[data-line-qty]")?.value || 0);
       const price = Number(row.querySelector<HTMLInputElement>("[data-line-price]")?.value || 0);
-      const amount = Math.round((Number.isFinite(qty) ? qty : 0) * (Number.isFinite(price) ? price : 0) * 100) / 100;
+      const amount =
+        Math.round((Number.isFinite(qty) ? qty : 0) * (Number.isFinite(price) ? price : 0) * 100) /
+        100;
       total += amount;
       const sub = row.querySelector<HTMLElement>("[data-line-sub]");
-      if (sub) sub.textContent = amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (sub)
+        sub.textContent = amount.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
     });
     const host = qs<HTMLElement>("#ordEditTotal");
     if (host) host.textContent = ordMoney(Math.round(total * 100) / 100, order.currency);
@@ -1534,13 +1705,15 @@ function ordEditTermsModal(detail: OrdDetailResponse) {
   });
 
   qs<HTMLElement>("#ordEditSave")?.addEventListener("click", async () => {
-    const lines = [...(lineBody?.querySelectorAll<HTMLElement>("tr[data-ord-line]") || [])].map((row) => ({
-      product: row.querySelector<HTMLInputElement>("[data-line-product]")?.value.trim() || "",
-      spec: row.querySelector<HTMLInputElement>("[data-line-spec]")?.value.trim() || "",
-      qty: Number(row.querySelector<HTMLInputElement>("[data-line-qty]")?.value || 0),
-      unit: row.querySelector<HTMLInputElement>("[data-line-unit]")?.value.trim() || "",
-      unitPrice: Number(row.querySelector<HTMLInputElement>("[data-line-price]")?.value || 0)
-    }));
+    const lines = [...(lineBody?.querySelectorAll<HTMLElement>("tr[data-ord-line]") || [])].map(
+      (row) => ({
+        product: row.querySelector<HTMLInputElement>("[data-line-product]")?.value.trim() || "",
+        spec: row.querySelector<HTMLInputElement>("[data-line-spec]")?.value.trim() || "",
+        qty: Number(row.querySelector<HTMLInputElement>("[data-line-qty]")?.value || 0),
+        unit: row.querySelector<HTMLInputElement>("[data-line-unit]")?.value.trim() || "",
+        unitPrice: Number(row.querySelector<HTMLInputElement>("[data-line-price]")?.value || 0),
+      }),
+    );
     if (!lines.length) {
       toast("订单至少要有一行明细", "error");
       return;
@@ -1550,7 +1723,13 @@ function ordEditTermsModal(detail: OrdDetailResponse) {
       toast(`第 ${blank + 1} 行品名不能为空`, "error");
       return;
     }
-    const invalid = lines.some((line) => !Number.isFinite(line.qty) || line.qty < 0 || !Number.isFinite(line.unitPrice) || line.unitPrice < 0);
+    const invalid = lines.some(
+      (line) =>
+        !Number.isFinite(line.qty) ||
+        line.qty < 0 ||
+        !Number.isFinite(line.unitPrice) ||
+        line.unitPrice < 0,
+    );
     if (invalid) {
       toast("数量与单价必须是不小于 0 的数字", "error");
       return;
@@ -1574,8 +1753,8 @@ function ordEditTermsModal(detail: OrdDetailResponse) {
           productionRequired: Boolean(qs<HTMLInputElement>("#ordEditProduction")?.checked),
           // 数量已锁定时不发 items，否则后端会整单 409，条款也一起保存不了
           ...(itemsLocked ? {} : { items: lines }),
-          expectedUpdatedAt: order.updatedAt
-        })
+          expectedUpdatedAt: order.updatedAt,
+        }),
       });
       closeModal();
       toast("订单已保存，金额已按明细重算");
@@ -1614,7 +1793,7 @@ function ordNumbersModal(detail: OrdDetailResponse) {
      </div>
      <p style="margin:10px 0 0;color:#98a1b3;font-size:11.5px">留空表示未填；三个号在任何订单状态下都能再改。</p>`,
     `<button type="button" class="ord-btn ghost" data-modal-close>取消</button>
-     <button type="button" class="ord-btn primary" id="ordNumbersSave">保存</button>`
+     <button type="button" class="ord-btn primary" id="ordNumbersSave">保存</button>`,
   );
   const save = qs<HTMLButtonElement>("#ordNumbersSave");
   save?.addEventListener("click", async () => {
@@ -1635,7 +1814,7 @@ function ordNumbersModal(detail: OrdDetailResponse) {
     try {
       await api(`/api/orders/${order.id}`, {
         method: "PATCH",
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
       });
       closeModal();
       toast("订单单号已保存");
@@ -1647,10 +1826,11 @@ function ordNumbersModal(detail: OrdDetailResponse) {
   });
 }
 
-function ordShipmentModal(detail: OrdDetailResponse) {  const { order, items } = detail;
+function ordShipmentModal(detail: OrdDetailResponse) {
+  const { order, items } = detail;
   const remaining = items.map((item) => ({
     ...item,
-    remain: Math.max(0, item.qty - item.shippedQty)
+    remain: Math.max(0, item.qty - item.shippedQty),
   }));
   openModal(
     "建发货单",
@@ -1663,15 +1843,19 @@ function ordShipmentModal(detail: OrdDetailResponse) {  const { order, items } =
      <table class="od-items" style="margin-top:14px">
        <thead><tr><th>品名</th><th class="num">待发</th><th style="width:110px">本次发货</th></tr></thead>
        <tbody>
-         ${remaining.map((item, index) => `<tr>
+         ${remaining
+           .map(
+             (item) => `<tr>
            <td>${escapeHtml(item.product)}${item.spec ? `<small style="color:#9b937f"> / ${escapeHtml(item.spec)}</small>` : ""}</td>
            <td class="num">${item.remain}</td>
            <td><input data-ord-ship-qty="${item.id}" type="number" min="0" max="${item.remain}" value="${item.remain}" style="width:100%;height:30px;border:1px solid #e6dfd1;border-radius:8px;padding:0 8px" /></td>
-         </tr>`).join("")}
+         </tr>`,
+           )
+           .join("")}
        </tbody>
      </table>`,
     `<button type="button" class="ord-btn ghost" data-modal-close>取消</button>
-     <button type="button" class="ord-btn primary" id="ordShipSave">创建发货单</button>`
+     <button type="button" class="ord-btn primary" id="ordShipSave">创建发货单</button>`,
   );
   qs<HTMLElement>("#ordShipSave")?.addEventListener("click", async () => {
     const lines = remaining
@@ -1680,7 +1864,7 @@ function ordShipmentModal(detail: OrdDetailResponse) {  const { order, items } =
         productName: item.product,
         model: item.spec,
         quantity: Number(qs<HTMLInputElement>(`[data-ord-ship-qty="${item.id}"]`)?.value || 0),
-        unit: item.unit || "PCS"
+        unit: item.unit || "PCS",
       }))
       .filter((line) => line.quantity > 0);
     if (!lines.length) {
@@ -1699,8 +1883,8 @@ function ordShipmentModal(detail: OrdDetailResponse) {  const { order, items } =
           trackingCode: qs<HTMLInputElement>("#ordShipTracking")?.value.trim() || "",
           status: "shipped",
           shippedAt: new Date().toISOString().slice(0, 10),
-          items: lines
-        })
+          items: lines,
+        }),
       });
       closeModal();
       toast("发货单已创建，进度已回写");
@@ -1729,7 +1913,11 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
     // 同一个文件的重试必须复用 clientToken，否则弱网下会传出两份一样的文件
     const uploadTokens = new Map<File, string>();
     // 每个文件的上传状态：进度/失败原因都要让用户当场看见，而不是只弹一句「上传失败」
-    type OrdUploadState = { status: "idle" | "uploading" | "done" | "failed"; percent: number; note: string };
+    type OrdUploadState = {
+      status: "idle" | "uploading" | "done" | "failed";
+      percent: number;
+      note: string;
+    };
     const uploadState = new Map<File, OrdUploadState>();
     const setUploadState = (file: File, patch: Partial<OrdUploadState>) => {
       const current = uploadState.get(file) || { status: "idle" as const, percent: 0, note: "" };
@@ -1747,15 +1935,23 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
     };
     const kindForUpload = () => {
       const chosen = qs<HTMLSelectElement>("#ordUploadKind")?.value || "auto";
-      return (name: string) => chosen === "auto" ? ordInferFileKind({ title: name }) : chosen;
+      return (name: string) => (chosen === "auto" ? ordInferFileKind({ title: name }) : chosen);
     };
 
     const renderRows = (keyword: string) => {
       const needle = keyword.trim().toLowerCase();
       const matched = selectable.filter((asset) => {
         if (!needle) return true;
-        return [asset.title, asset.category, knowledgeAssetTypeText(asset.fileType), ...(asset.tags || [])]
-          .some((value) => String(value || "").toLowerCase().includes(needle));
+        return [
+          asset.title,
+          asset.category,
+          knowledgeAssetTypeText(asset.fileType),
+          ...(asset.tags || []),
+        ].some((value) =>
+          String(value || "")
+            .toLowerCase()
+            .includes(needle),
+        );
       });
       const sorted = matched.slice().sort((left, right) => {
         const byLinked = Number(linked.has(left.id)) - Number(linked.has(right.id));
@@ -1765,13 +1961,17 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
         return String(left.title).localeCompare(String(right.title), "zh-Hans-CN");
       });
       if (!sorted.length) {
-        return `<div class="od-pick-empty">${assets.length
-          ? `没有匹配「${escapeHtml(keyword.trim())}」的资料`
-          : "资料维护里还没有资料——切到「上传新文件」，传完会自动关联本单。"}</div>`;
+        return `<div class="od-pick-empty">${
+          assets.length
+            ? `没有匹配「${escapeHtml(keyword.trim())}」的资料`
+            : "资料维护里还没有资料——切到「上传新文件」，传完会自动关联本单。"
+        }</div>`;
       }
-      return sorted.slice(0, 200).map((asset) => {
-        const isLinked = linked.has(asset.id);
-        return `<label class="od-pick-row${isLinked ? " is-linked" : ""}${picked.has(asset.id) ? " is-checked" : ""}">
+      return sorted
+        .slice(0, 200)
+        .map((asset) => {
+          const isLinked = linked.has(asset.id);
+          return `<label class="od-pick-row${isLinked ? " is-linked" : ""}${picked.has(asset.id) ? " is-checked" : ""}">
           <input type="checkbox" class="od-pick-check" data-ord-pick="${escapeHtml(asset.id)}" ${isLinked ? "disabled" : ""} ${picked.has(asset.id) ? "checked" : ""} />
           <span class="od-pick-type">${escapeHtml(ordAssetTypeBadge(asset))}</span>
           <span class="od-pick-main">
@@ -1780,14 +1980,22 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
               asset.category || "未分类",
               knowledgeStatusText(asset.status),
               asset.shareCode ? "需提取码" : "",
-              asset.linkedOrderCount ? `已用于 ${asset.linkedOrderCount} 单` : ""
-            ].filter(Boolean).map(escapeHtml).join(" · ")}</small>
+              asset.linkedOrderCount ? `已用于 ${asset.linkedOrderCount} 单` : "",
+            ]
+              .filter(Boolean)
+              .map(escapeHtml)
+              .join(" · ")}</small>
           </span>
-          <span class="od-pick-side${!isLinked && picked.has(asset.id) ? " is-will" : ""}">${isLinked
-            ? "已关联"
-            : picked.has(asset.id) ? escapeHtml(`记为${ORD_FILE_KIND_LABEL[kindOf(asset)] || "其他"}`) : ""}</span>
+          <span class="od-pick-side${!isLinked && picked.has(asset.id) ? " is-will" : ""}">${
+            isLinked
+              ? "已关联"
+              : picked.has(asset.id)
+                ? escapeHtml(`记为${ORD_FILE_KIND_LABEL[kindOf(asset)] || "其他"}`)
+                : ""
+          }</span>
         </label>`;
-      }).join("");
+        })
+        .join("");
     };
 
     const renderUploadRows = () => {
@@ -1795,33 +2003,39 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
         return `<div class="od-pick-empty">选择一个或多个文件；PDF、Word、Excel、图片（含 iPhone 的 HEIC）、ZIP 都支持，单个不超过 100MB。超过 8MB 会自动走分片续传，断网后点重试只补没传完的片。</div>`;
       }
       const kindFn = kindForUpload();
-      return uploadFiles.map((file, index) => {
-        const state = uploadState.get(file) || { status: "idle" as const, percent: 0, note: "" };
-        const oversized = file.size > 100 * 1024 * 1024;
-        const statusText = oversized
-          ? "超过 100MB，无法上传"
-          : state.status === "uploading"
-            ? state.note || `上传中 ${state.percent}%`
-            : state.status === "done"
-              ? "已上传"
-              : state.status === "failed"
-                ? `失败：${state.note}`
-                : "等待上传";
-        return `<div class="od-upload-row is-${state.status}">
+      return uploadFiles
+        .map((file, index) => {
+          const state = uploadState.get(file) || { status: "idle" as const, percent: 0, note: "" };
+          const oversized = file.size > 100 * 1024 * 1024;
+          const statusText = oversized
+            ? "超过 100MB，无法上传"
+            : state.status === "uploading"
+              ? state.note || `上传中 ${state.percent}%`
+              : state.status === "done"
+                ? "已上传"
+                : state.status === "failed"
+                  ? `失败：${state.note}`
+                  : "等待上传";
+          return `<div class="od-upload-row is-${state.status}">
         <span class="od-pick-type">${escapeHtml(ORD_FILE_KIND_LABEL[kindFn(file.name)] || "其他")}</span>
         <span class="od-pick-main">
           <b>${escapeHtml(file.name)}</b>
           <small>${escapeHtml(ordFileSize(file.size) || "—")} · ${escapeHtml(statusText)}</small>
-          ${state.status === "uploading" || state.status === "done"
-            ? `<span class="od-upload-bar"><i style="width:${Math.max(2, Math.min(100, state.percent))}%"></i></span>`
-            : ""}
+          ${
+            state.status === "uploading" || state.status === "done"
+              ? `<span class="od-upload-bar"><i style="width:${Math.max(2, Math.min(100, state.percent))}%"></i></span>`
+              : ""
+          }
         </span>
-        ${state.status === "failed"
-          ? `<button type="button" class="od-link" data-ord-upload-retry="${index}">重试</button>`
-          : ""}
+        ${
+          state.status === "failed"
+            ? `<button type="button" class="od-link" data-ord-upload-retry="${index}">重试</button>`
+            : ""
+        }
         <button type="button" class="od-link danger" data-ord-upload-remove="${index}" ${state.status === "uploading" ? "disabled" : ""}>移除</button>
       </div>`;
-      }).join("");
+        })
+        .join("");
     };
 
     const syncSummary = () => {
@@ -1835,9 +2049,16 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
         }
         if (summary) {
           const chosen = activeKind();
-          const kinds = chosen === "auto"
-            ? [...new Set([...picked].map((id) => ORD_FILE_KIND_LABEL[ordInferFileKind(byId.get(id) || {})] || "其他"))]
-            : [ORD_FILE_KIND_LABEL[chosen] || "其他"];
+          const kinds =
+            chosen === "auto"
+              ? [
+                  ...new Set(
+                    [...picked].map(
+                      (id) => ORD_FILE_KIND_LABEL[ordInferFileKind(byId.get(id) || {})] || "其他",
+                    ),
+                  ),
+                ]
+              : [ORD_FILE_KIND_LABEL[chosen] || "其他"];
           summary.textContent = count
             ? `已选 ${count} 份 · 分类：${kinds.join(" / ")}`
             : "勾选要关联的资料，可一次选多份。";
@@ -1868,7 +2089,8 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
     const switchTab = (next: "assets" | "upload") => {
       tab = next;
       qsa<HTMLElement>("[data-ord-pick-tab]").forEach((node) =>
-        node.classList.toggle("is-active", node.dataset.ordPickTab === next));
+        node.classList.toggle("is-active", node.dataset.ordPickTab === next),
+      );
       const assetsPanel = qs<HTMLElement>("#ordAssetPanel");
       const uploadPanel = qs<HTMLElement>("#ordUploadPanel");
       // 直接切 style.display：hidden 属性会被任意 display 规则压住（项目里踩过多次）
@@ -1912,18 +2134,23 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
        <button type="button" class="ord-btn primary" id="ordAttachGo" disabled>关联</button>`,
       {
         modalClass: "od-pick-modal",
-        description: "上传的文件保存到本机存储目录并自动关联本订单；关联资料维护里已有的资料不会复制文件。"
-      }
+        description:
+          "上传的文件保存到本机存储目录并自动关联本订单；关联资料维护里已有的资料不会复制文件。",
+      },
     );
     syncSummary();
 
     qsa<HTMLElement>("[data-ord-pick-tab]").forEach((node) =>
-      node.addEventListener("click", () => switchTab(node.dataset.ordPickTab === "upload" ? "upload" : "assets")));
+      node.addEventListener("click", () =>
+        switchTab(node.dataset.ordPickTab === "upload" ? "upload" : "assets"),
+      ),
+    );
 
     qs<HTMLInputElement>("#ordAssetSearch")?.addEventListener("input", redraw);
     // 分类下拉会改变每一行的「记为 X」，必须整表重绘
     ["#ordFileKind", "#ordUploadKind"].forEach((selector) =>
-      qs<HTMLSelectElement>(selector)?.addEventListener("change", redraw));
+      qs<HTMLSelectElement>(selector)?.addEventListener("change", redraw),
+    );
 
     qs<HTMLInputElement>("#ordUploadInput")?.addEventListener("change", (event) => {
       const input = event.target as HTMLInputElement;
@@ -1934,7 +2161,8 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
       redraw();
     });
 
-    const useableState = (file: File) => uploadState.get(file) || { status: "idle" as const, percent: 0, note: "" };
+    const useableState = (file: File) =>
+      uploadState.get(file) || { status: "idle" as const, percent: 0, note: "" };
     qs<HTMLElement>("#ordUploadList")?.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
       const retry = target.closest<HTMLElement>("[data-ord-upload-retry]");
@@ -1971,7 +2199,8 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
       const side = node.closest(".od-pick-row")?.querySelector(".od-pick-side");
       if (side) {
         const asset = byId.get(id);
-        side.textContent = node.checked && asset ? `记为${ORD_FILE_KIND_LABEL[kindOf(asset)] || "其他"}` : "";
+        side.textContent =
+          node.checked && asset ? `记为${ORD_FILE_KIND_LABEL[kindOf(asset)] || "其他"}` : "";
         side.classList.toggle("is-will", node.checked);
       }
       syncSummary();
@@ -1982,7 +2211,9 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
 
     const sha256Of = async (file: File) => {
       const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-      return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      return Array.from(new Uint8Array(digest))
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
     };
 
     const uploadDirect = async (file: File, kind: string, token: string) => {
@@ -1997,10 +2228,10 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
             "x-file-name": encodeURIComponent(file.name),
             "x-file-type": file.type || "application/octet-stream",
             "x-client-token": token,
-            ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+            ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
           },
-          body: file
-        }
+          body: file,
+        },
       );
       if (!response.ok) {
         const body = await response.json().catch(() => ({ message: "上传失败" }));
@@ -2012,12 +2243,12 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
       file: File,
       kind: string,
       token: string,
-      onProgress: (percent: number, note: string) => void
+      onProgress: (percent: number, note: string) => void,
     ) => {
       const csrfToken = cookieValue("gj_csrf");
       const headers = {
         "content-type": "application/json",
-        ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+        ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
       };
       onProgress(1, "计算校验值…");
       const sha256 = await sha256Of(file);
@@ -2032,47 +2263,61 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
           clientToken: token,
           contextType: "order",
           contextId: orderId,
-          kind
-        })
+          kind,
+        }),
       });
       const started = await startResponse.json().catch(() => ({}));
-      if (!startResponse.ok) throw new Error(started.message || `创建上传会话失败（HTTP ${startResponse.status}）`);
+      if (!startResponse.ok)
+        throw new Error(started.message || `创建上传会话失败（HTTP ${startResponse.status}）`);
       // 同一个 token 之前已经传完：服务端直接把文件还回来，不会重复落库
       if (started.file) return;
 
-      const session = started.session as { id: string; chunkSize: number; totalChunks: number; received: number[] };
+      const session = started.session as {
+        id: string;
+        chunkSize: number;
+        totalChunks: number;
+        received: number[];
+      };
       const received = new Set(session.received || []);
       let sent = received.size;
       for (let index = 0; index < session.totalChunks; index += 1) {
         if (received.has(index)) continue;
         const begin = index * session.chunkSize;
         const blob = file.slice(begin, Math.min(file.size, begin + session.chunkSize));
-        const chunkResponse = await fetch(`/api/files/uploads/${encodeURIComponent(session.id)}/chunks/${index}`, {
-          method: "PUT",
-          credentials: "same-origin",
-          headers: {
-            "content-type": "application/octet-stream",
-            ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+        const chunkResponse = await fetch(
+          `/api/files/uploads/${encodeURIComponent(session.id)}/chunks/${index}`,
+          {
+            method: "PUT",
+            credentials: "same-origin",
+            headers: {
+              "content-type": "application/octet-stream",
+              ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
+            },
+            body: blob,
           },
-          body: blob
-        });
+        );
         if (!chunkResponse.ok) {
           const body = await chunkResponse.json().catch(() => ({ message: "分片上传失败" }));
-          throw new Error(body.message || `分片 ${index + 1} 上传失败（HTTP ${chunkResponse.status}）`);
+          throw new Error(
+            body.message || `分片 ${index + 1} 上传失败（HTTP ${chunkResponse.status}）`,
+          );
         }
         sent += 1;
         onProgress(
           Math.round((sent / session.totalChunks) * 96),
-          `断点续传 ${sent}/${session.totalChunks} 片（${Math.min(100, Math.round((sent / session.totalChunks) * 100))}%）`
+          `断点续传 ${sent}/${session.totalChunks} 片（${Math.min(100, Math.round((sent / session.totalChunks) * 100))}%）`,
         );
       }
       onProgress(98, "拼装校验中…");
-      const completeResponse = await fetch(`/api/files/uploads/${encodeURIComponent(session.id)}/complete`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers,
-        body: "{}"
-      });
+      const completeResponse = await fetch(
+        `/api/files/uploads/${encodeURIComponent(session.id)}/complete`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers,
+          body: "{}",
+        },
+      );
       if (!completeResponse.ok) {
         const body = await completeResponse.json().catch(() => ({ message: "拼装失败" }));
         throw new Error(body.message || `拼装失败（HTTP ${completeResponse.status}）`);
@@ -2096,7 +2341,9 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
         go.disabled = true;
         go.textContent = "上传中…";
       }
-      usable.forEach((file) => setUploadState(file, { status: "uploading", percent: 0, note: "准备上传" }));
+      usable.forEach((file) =>
+        setUploadState(file, { status: "uploading", percent: 0, note: "准备上传" }),
+      );
       redraw();
 
       let cursor = 0;
@@ -2106,10 +2353,15 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
           cursor += 1;
           try {
             if (file.size > CHUNK_THRESHOLD) {
-              await uploadChunked(file, kindForUpload()(file.name), tokenFor(file), (percent, note) => {
-                setUploadState(file, { status: "uploading", percent, note });
-                redrawThrottled();
-              });
+              await uploadChunked(
+                file,
+                kindForUpload()(file.name),
+                tokenFor(file),
+                (percent, note) => {
+                  setUploadState(file, { status: "uploading", percent, note });
+                  redrawThrottled();
+                },
+              );
             } else {
               await uploadDirect(file, kindForUpload()(file.name), tokenFor(file));
             }
@@ -2117,7 +2369,7 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
           } catch (error) {
             setUploadState(file, {
               status: "failed",
-              note: error instanceof Error ? error.message : "上传失败"
+              note: error instanceof Error ? error.message : "上传失败",
             });
           }
           redraw();
@@ -2164,7 +2416,7 @@ async function ordFilePicker(detail: OrdDetailResponse, initial?: "assets" | "up
         try {
           await api(`/api/orders/${orderId}/files`, {
             method: "POST",
-            body: JSON.stringify({ assetId: id, kind: asset ? kindOf(asset) : "other" })
+            body: JSON.stringify({ assetId: id, kind: asset ? kindOf(asset) : "other" }),
           });
           done += 1;
         } catch (error) {
@@ -2201,7 +2453,7 @@ export function ordPreviewFile(fileId: string) {
     `<div class="od-preview-frame" id="odPreviewHost"><div class="od-preview-state">正在加载…</div></div>`,
     `<a class="ord-btn ghost" href="${rawUrl}">下载</a>
      <button type="button" class="ord-btn primary" data-modal-close>关闭</button>`,
-    { modalClass: "od-preview-modal", description: "预览不会修改文件；需要原始文件请点下载。" }
+    { modalClass: "od-preview-modal", description: "预览不会修改文件；需要原始文件请点下载。" },
   );
   // 用外层容器当宿主：里面每画一次都会换内容，靠内层 id 会「画完就找不到自己」
   const host = qs<HTMLElement>("#odPreviewHost") || null;
@@ -2226,8 +2478,11 @@ export function ordPreviewFile(fileId: string) {
       await fetch(`/api/files/${encodeURIComponent(fileId)}/derive`, {
         method: "POST",
         credentials: "same-origin",
-        headers: { "content-type": "application/json", ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) },
-        body: "{}"
+        headers: {
+          "content-type": "application/json",
+          ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
+        },
+        body: "{}",
       }).catch(() => undefined);
       void poll(0);
     });
@@ -2313,9 +2568,13 @@ async function ordOpenCreateModal() {
       state.customers = result.customers;
       customers = result.customers;
     }
-    const options = customers.slice(0, 300).map((customer) =>
-      `<option value="${customer.id}">${escapeHtml(customer.company)}${customer.country ? ` · ${escapeHtml(customer.country)}` : ""}</option>`
-    ).join("");
+    const options = customers
+      .slice(0, 300)
+      .map(
+        (customer) =>
+          `<option value="${customer.id}">${escapeHtml(customer.company)}${customer.country ? ` · ${escapeHtml(customer.country)}` : ""}</option>`,
+      )
+      .join("");
     if (!options) {
       toast("还没有客户，先建客户再下单", "error");
       return;
@@ -2338,7 +2597,7 @@ async function ordOpenCreateModal() {
          <div><label class="field-label">付款条件</label><input id="ordNewPayment" placeholder="30% T/T" style="width:100%" /></div>
        </div>`,
       `<button type="button" class="ord-btn ghost" data-modal-close>取消</button>
-       <button type="button" class="ord-btn primary" id="ordNewSave">创建订单</button>`
+       <button type="button" class="ord-btn primary" id="ordNewSave">创建订单</button>`,
     );
     qs<HTMLElement>("#ordNewSave")?.addEventListener("click", async () => {
       const product = qs<HTMLInputElement>("#ordNewProduct")?.value.trim() || "";
@@ -2355,15 +2614,19 @@ async function ordOpenCreateModal() {
             currency: qs<HTMLInputElement>("#ordNewCurrency")?.value.trim() || "USD",
             incoterm: qs<HTMLInputElement>("#ordNewIncoterm")?.value.trim() || "",
             paymentTerm: qs<HTMLInputElement>("#ordNewPayment")?.value.trim() || "",
-            items: [{
-              product,
-              qty: Number(qs<HTMLInputElement>("#ordNewQty")?.value || 1),
-              unitPrice: Number(qs<HTMLInputElement>("#ordNewPrice")?.value || 0)
-            }]
-          })
+            items: [
+              {
+                product,
+                qty: Number(qs<HTMLInputElement>("#ordNewQty")?.value || 1),
+                unitPrice: Number(qs<HTMLInputElement>("#ordNewPrice")?.value || 0),
+              },
+            ],
+          }),
         });
         closeModal();
-        toast(`已创建 ${result.order.companyOrderNo || result.order.orderNo}（系统编号 ${result.order.orderNo}）`);
+        toast(
+          `已创建 ${result.order.companyOrderNo || result.order.orderNo}（系统编号 ${result.order.orderNo}）`,
+        );
         void openOrderDetail(result.order.id);
       } catch (error) {
         toast(error instanceof Error ? error.message : "建单失败", "error");

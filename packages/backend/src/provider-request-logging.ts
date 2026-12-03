@@ -34,18 +34,19 @@ function stableValue(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, item]) => [key, stableValue(item)])
+        .map(([key, item]) => [key, stableValue(item)]),
     );
   }
   return value;
 }
 
 export function providerRequestFingerprint(value: unknown) {
-  const secret = process.env.PROVIDER_CREDENTIAL_KEY
-    || process.env.JWT_SECRET
-    || process.env.DATABASE_URL
-    || process.env.MYSQL_URL
-    || "goodjob-provider-request-fingerprint-development";
+  const secret =
+    process.env.PROVIDER_CREDENTIAL_KEY ||
+    process.env.JWT_SECRET ||
+    process.env.DATABASE_URL ||
+    process.env.MYSQL_URL ||
+    "goodjob-provider-request-fingerprint-development";
   return createHmac("sha256", secret)
     .update(JSON.stringify(stableValue(value)))
     .digest("hex");
@@ -54,7 +55,7 @@ export function providerRequestFingerprint(value: unknown) {
 export async function withProviderRequestLogging<T>(
   context: ProviderRequestContext,
   operation: () => Promise<T>,
-  onLogs: (logs: ProviderRequestLog[]) => void
+  onLogs: (logs: ProviderRequestLog[]) => void,
 ) {
   const state: ProviderRequestState = { ...context, logs: [] };
   try {
@@ -85,7 +86,7 @@ export function recordProviderHttpResult(result: ProviderHttpResult) {
     durationMs: Math.max(0, Math.trunc(result.durationMs)),
     responseSize: Math.max(0, Math.trunc(result.responseSize)),
     errorCode: result.errorCode.slice(0, 80),
-    requestedAt: result.requestedAt
+    requestedAt: result.requestedAt,
   });
 }
 
@@ -102,6 +103,6 @@ export function recordProviderCacheHit(requestedAt = new Date().toISOString()) {
     responseSize: 0,
     errorCode: "",
     requestedAt,
-    quotaUnits: 0
+    quotaUnits: 0,
   });
 }

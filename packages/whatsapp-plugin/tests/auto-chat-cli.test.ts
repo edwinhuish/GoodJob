@@ -5,7 +5,14 @@ import os from "node:os";
 import path from "node:path";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AutoChatDraft, AutoChatSettings, ChannelAccount, ChatMessage, CliEngineStatus, TrainingProfile } from "../src/shared/types";
+import type {
+  AutoChatDraft,
+  AutoChatSettings,
+  ChannelAccount,
+  ChatMessage,
+  CliEngineStatus,
+  TrainingProfile,
+} from "../src/shared/types";
 import { createAppRuntime, type AppRuntime } from "../src/server/app";
 import { inMemoryDatabasePaths } from "./helpers/test-database";
 import { createDatabase } from "../src/server/db/database";
@@ -92,7 +99,7 @@ process.stdin.on("end", () => {
       allowPrivateAiEndpoints: true,
       cliBinary: fakeCli,
       cliWorkspacePath: path.join(directory, "cli-ws"),
-      autoChatSweep: false
+      autoChatSweep: false,
     } as const;
     const fixtureDatabase = await createDatabase(config);
     await migrate(fixtureDatabase);
@@ -128,10 +135,12 @@ process.stdin.on("end", () => {
   };
 
   const inbound = async (phone: string, body: string): Promise<ChatMessage> =>
-    (await api()
-      .post("/api/v1/demo/inbound")
-      .send({ accountId: europe.id, displayName: `CLI 客户 ${phone.slice(-4)}`, phone, body })
-      .expect(201)).body as ChatMessage;
+    (
+      await api()
+        .post("/api/v1/demo/inbound")
+        .send({ accountId: europe.id, displayName: `CLI 客户 ${phone.slice(-4)}`, phone, body })
+        .expect(201)
+    ).body as ChatMessage;
 
   const listDrafts = async (): Promise<AutoChatDraft[]> =>
     (await api().get("/api/v1/auto-chat/drafts?limit=100").expect(200)).body as AutoChatDraft[];
@@ -142,7 +151,9 @@ process.stdin.on("end", () => {
     // 让超时报清楚的原因而不是含糊的「Test timed out」。
     const deadline = Date.now() + 15_000;
     while (Date.now() < deadline) {
-      const found = (await listDrafts()).find((draft) => draft.conversationId === conversationId && draft.inboundBody === inboundBody);
+      const found = (await listDrafts()).find(
+        (draft) => draft.conversationId === conversationId && draft.inboundBody === inboundBody,
+      );
       if (found) return found;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
@@ -150,14 +161,20 @@ process.stdin.on("end", () => {
   };
 
   const outbound = async (conversationId: string): Promise<string[]> => {
-    const messages = (await api().get(`/api/v1/conversations/${conversationId}/messages`).expect(200)).body as ChatMessage[];
-    return messages.filter((message) => message.direction === "outbound").map((message) => message.body);
+    const messages = (
+      await api().get(`/api/v1/conversations/${conversationId}/messages`).expect(200)
+    ).body as ChatMessage[];
+    return messages
+      .filter((message) => message.direction === "outbound")
+      .map((message) => message.body);
   };
 
   let profile: TrainingProfile;
 
   /** 训练档案 → 打开 CLI 引擎的自动回复。 */
-  const enableCliAutoReply = async (overrides: Record<string, unknown> = {}): Promise<AutoChatSettings> => {
+  const enableCliAutoReply = async (
+    overrides: Record<string, unknown> = {},
+  ): Promise<AutoChatSettings> => {
     const response = await putSettings({
       enabled: true,
       mode: "auto",
@@ -172,7 +189,7 @@ process.stdin.on("end", () => {
       activeHoursStart: 0,
       activeHoursEnd: 0,
       confidenceThreshold: 0.6,
-      ...overrides
+      ...overrides,
     }).expect(200);
     return response.body as AutoChatSettings;
   };
@@ -180,7 +197,12 @@ process.stdin.on("end", () => {
   it("探测接口报出本机 CLI 可用与默认模型", async () => {
     const response = await api().get("/api/v1/auto-chat/engine").expect(200);
     const status = response.body as CliEngineStatus;
-    expect(status).toMatchObject({ available: true, binary: fakeCli, version: "2.161.4 (fake)", reason: "" });
+    expect(status).toMatchObject({
+      available: true,
+      binary: fakeCli,
+      version: "2.161.4 (fake)",
+      reason: "",
+    });
     expect(status.models).toContain(status.defaultModel);
     expect(status.efforts).toContain("low");
 
@@ -196,21 +218,37 @@ process.stdin.on("end", () => {
       .post(`/api/v1/conversations/${message.conversationId}/messages`)
       .send({ accountId: europe.id, clientMessageId: "cli-seed-reply-0001", body: SEEDED_REPLY })
       .expect(201);
-    profile = ((await api()
-      .post("/api/v1/training/profiles")
-      .send({ name: "CLI 话术档案", useAi: false, conversationIds: [message.conversationId] })
-      .expect(201)).body as { profile: TrainingProfile }).profile;
+    profile = (
+      (
+        await api()
+          .post("/api/v1/training/profiles")
+          .send({ name: "CLI 话术档案", useAi: false, conversationIds: [message.conversationId] })
+          .expect(201)
+      ).body as { profile: TrainingProfile }
+    ).profile;
     expect(profile.status).toBe("ready");
 
     const settings = await enableCliAutoReply();
-    expect(settings).toMatchObject({ engine: "cli", cliModel: "glm-5.3", cliEffort: "low", mode: "auto", enabled: true });
+    expect(settings).toMatchObject({
+      engine: "cli",
+      cliModel: "glm-5.3",
+      cliEffort: "low",
+      mode: "auto",
+      enabled: true,
+    });
   });
 
   it("引擎选 CLI 时，回复由 CLI 生成并真的发出去", async () => {
     const message = await inbound("+8613900000302", "What is your MOQ for this model?");
     const draft = await draftFor(message.conversationId, message.body);
 
-    expect(draft).toMatchObject({ engine: "cli", status: "sent", mode: "auto", body: CLI_REPLY, model: "glm-5.3" });
+    expect(draft).toMatchObject({
+      engine: "cli",
+      status: "sent",
+      mode: "auto",
+      body: CLI_REPLY,
+      model: "glm-5.3",
+    });
     // CLI 自报的模型必须落进草稿：这是「配的模型到底生效没有」的唯一直接证据。
     expect(draft.reason).toContain("本机 CLI 生成");
     expect(draft.reason).toContain("实际使用模型：glm-5.3");
@@ -218,17 +256,40 @@ process.stdin.on("end", () => {
   });
 
   it("CLI 输出带围栏或寒暄时照样能抠出 JSON", async () => {
-    setCli("fenced", { reply: "Fenced reply body.", confidence: 0.9, reason: "wrapped", language: "en" });
+    setCli("fenced", {
+      reply: "Fenced reply body.",
+      confidence: 0.9,
+      reason: "wrapped",
+      language: "en",
+    });
     const fenced = await inbound("+8613900000303", "Could you send the catalogue?");
-    expect(await draftFor(fenced.conversationId, fenced.body)).toMatchObject({ engine: "cli", status: "sent", body: "Fenced reply body." });
+    expect(await draftFor(fenced.conversationId, fenced.body)).toMatchObject({
+      engine: "cli",
+      status: "sent",
+      body: "Fenced reply body.",
+    });
 
-    setCli("chatty", { reply: "Chatty reply body.", confidence: 0.9, reason: "wrapped", language: "en" });
+    setCli("chatty", {
+      reply: "Chatty reply body.",
+      confidence: 0.9,
+      reason: "wrapped",
+      language: "en",
+    });
     const chatty = await inbound("+8613900000304", "Do you ship to Spain?");
-    expect(await draftFor(chatty.conversationId, chatty.body)).toMatchObject({ engine: "cli", status: "sent", body: "Chatty reply body." });
+    expect(await draftFor(chatty.conversationId, chatty.body)).toMatchObject({
+      engine: "cli",
+      status: "sent",
+      body: "Chatty reply body.",
+    });
   }, 45_000);
 
   it("CLI 回复里带报价时，护栏照样拦下不自动发送", async () => {
-    setCli("ok", { reply: "Our best price is USD 12 per unit.", confidence: 0.95, reason: "priced", language: "en" });
+    setCli("ok", {
+      reply: "Our best price is USD 12 per unit.",
+      confidence: 0.95,
+      reason: "priced",
+      language: "en",
+    });
     const message = await inbound("+8613900000305", "Can you quote 500 units?");
     const draft = await draftFor(message.conversationId, message.body);
 
@@ -282,7 +343,14 @@ process.stdin.on("end", () => {
   });
 
   it("引擎选 AI 却没配 Provider 时明确拒绝，而不是存下去静默降级", async () => {
-    const response = await putSettings({ enabled: true, mode: "auto", accountId: null, engine: "ai", providerId: null, profileId: profile.id });
+    const response = await putSettings({
+      enabled: true,
+      mode: "auto",
+      accountId: null,
+      engine: "ai",
+      providerId: null,
+      profileId: profile.id,
+    });
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({ code: "AI_PROVIDER_REQUIRED" });
   });
@@ -295,32 +363,52 @@ process.stdin.on("end", () => {
       {} as never,
       undefined,
       undefined,
-      new CliEngine({ binary: path.join(directory, "no-such-codebuddy"), workspacePath: directory })
+      new CliEngine({
+        binary: path.join(directory, "no-such-codebuddy"),
+        workspacePath: directory,
+      }),
     );
     const status = await service.cliStatus(true);
     expect(status.available).toBe(false);
     expect(status.reason).toContain("未找到可执行文件");
 
     // 已经是 rules 的引擎 → 切到 cli 会被挡下；而其它字段照常可改（不会因为 CLI 掉线就改不了配置）。
-    await putSettings({ enabled: true, mode: "draft", accountId: null, engine: "rules", profileId: profile.id }).expect(200);
-    await expect(service.updateSettings("test-user", { enabled: true, mode: "draft", engine: "cli" }))
-      .rejects.toThrow(/本机 CLI 当前不可用/u);
-    const kept = await service.updateSettings("test-user", { enabled: true, mode: "draft", dailyLimit: 7 });
+    await putSettings({
+      enabled: true,
+      mode: "draft",
+      accountId: null,
+      engine: "rules",
+      profileId: profile.id,
+    }).expect(200);
+    await expect(
+      service.updateSettings("test-user", { enabled: true, mode: "draft", engine: "cli" }),
+    ).rejects.toThrow(/本机 CLI 当前不可用/u);
+    const kept = await service.updateSettings("test-user", {
+      enabled: true,
+      mode: "draft",
+      dailyLimit: 7,
+    });
     expect(kept).toMatchObject({ engine: "rules", dailyLimit: 7 });
   }, 30_000);
 
   it("通话推荐：engine=rules 只回一条「快稿」，而且真的没起子进程", async () => {
     // 快稿是"先垫一句"：通话里模型要 5~9 秒，训练库命中时这条几十毫秒就能显示。
-    await putSettings({ enabled: true, mode: "draft", accountId: null, engine: "rules", profileId: profile.id }).expect(200);
+    await putSettings({
+      enabled: true,
+      mode: "draft",
+      accountId: null,
+      engine: "rules",
+      profileId: profile.id,
+    }).expect(200);
     const response = await api()
       .post("/api/v1/call-suggest")
       .send({
         engine: "rules",
         messages: [
           { direction: "inbound", body: QUESTION },
-          { direction: "outbound", body: "好的，我确认一下。" }
+          { direction: "outbound", body: "好的，我确认一下。" },
         ],
-        contact: { phone: "+8613800000001", name: "快稿客户" }
+        contact: { phone: "+8613800000001", name: "快稿客户" },
       })
       .expect(200);
 

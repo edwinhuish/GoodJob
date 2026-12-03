@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   MailCenterSyncService,
   setMailCenterRepository,
-  createMysqlMailCenterRepository
+  createMysqlMailCenterRepository,
 } from "./mail-center.js";
 import { bumpMailboxSyncCache, getMailboxSyncEpoch } from "./sender-mailbox.js";
 
@@ -18,7 +18,7 @@ const fakePool = {
   async execute() {
     executeCalls++;
     return [{ affectedRows: 1 }, undefined];
-  }
+  },
 } as unknown as import("mysql2/promise").Pool;
 
 const repo = createMysqlMailCenterRepository(fakePool);
@@ -50,7 +50,7 @@ try {
     lastSyncError: "",
     lastSyncScanned: 0,
     lastSyncSaved: 0,
-    syncCursor: {}
+    syncCursor: {},
   });
   assert.notEqual(getMailboxSyncEpoch(), before, "updateSyncState 也要 bump");
 
@@ -58,7 +58,11 @@ try {
   await service.tick();
   assert.equal(listCalls, 3, "手动 bump 同样触发重读");
 
-  console.log("mail-center 同步缓存回归：全部通过（listCalls 终值 =", listCalls, "，若没有缓存这里会是 6+）");
+  console.log(
+    "mail-center 同步缓存回归：全部通过（listCalls 终值 =",
+    listCalls,
+    "，若没有缓存这里会是 6+）",
+  );
 } finally {
   setMailCenterRepository(null);
 }

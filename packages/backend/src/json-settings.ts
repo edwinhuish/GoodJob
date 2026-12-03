@@ -7,7 +7,9 @@ import { getAppSetting, setAppSetting } from "./app-settings.js";
 const memory = new Map<string, string>();
 
 function usesMemory() {
-  return process.env.CRM_STORE === "memory" || !process.env.DATABASE_URL && !process.env.MYSQL_URL;
+  return (
+    process.env.CRM_STORE === "memory" || (!process.env.DATABASE_URL && !process.env.MYSQL_URL)
+  );
 }
 
 export async function readJsonSetting<T>(key: string, fallback: T): Promise<T> {

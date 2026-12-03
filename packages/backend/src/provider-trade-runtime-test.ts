@@ -7,18 +7,13 @@ import {
   createProviderExecutionContext,
   executeProviderHealth,
   executeProviderTradeQuery,
-  resetProviderTradeRuntimeStateForTests
+  resetProviderTradeRuntimeStateForTests,
 } from "./provider-runtime.js";
 import { getStore } from "./store.js";
 import { UN_COMTRADE_PROVIDER } from "./un-comtrade-provider.js";
-import type {
-  ProviderCatalogItem,
-  ProviderConnection,
-  ProviderRequestLog
-} from "./types.js";
+import type { ProviderCatalogItem, ProviderConnection, ProviderRequestLog } from "./types.js";
 
-const foundCatalog = createDefaultProviderCatalog()
-  .find((item) => item.code === "un_comtrade");
+const foundCatalog = createDefaultProviderCatalog().find((item) => item.code === "un_comtrade");
 assert.ok(foundCatalog);
 const defaultCatalog: ProviderCatalogItem = foundCatalog;
 
@@ -30,7 +25,7 @@ const query = {
   commodityCodes: ["940542"],
   periods: ["2023"],
   frequency: "annual" as const,
-  limit: 5
+  limit: 5,
 };
 
 function context(teamId: string, ownerId: string, runId: string) {
@@ -40,7 +35,7 @@ function context(teamId: string, ownerId: string, runId: string) {
     runId,
     providerId: UN_COMTRADE_PROVIDER.id,
     operation: "trade",
-    purpose: "market_analysis"
+    purpose: "market_analysis",
   });
 }
 
@@ -50,7 +45,7 @@ function connection(teamId: string, ownerId: string, id: string): ProviderConnec
     id,
     providerId: UN_COMTRADE_PROVIDER.id,
     ownerId,
-    teamId
+    teamId,
   };
   return {
     ...identity,
@@ -58,7 +53,7 @@ function connection(teamId: string, ownerId: string, id: string): ProviderConnec
     credentialRef: `credential_${id}`,
     configurationEncrypted: encryptProviderConfiguration(identity, {
       apiKey: "runtime-test-key",
-      baseUrl: ""
+      baseUrl: "",
     }),
     status: "active",
     quotaPolicy: {},
@@ -70,38 +65,43 @@ function connection(teamId: string, ownerId: string, id: string): ProviderConnec
     usage: "",
     createdBy: ownerId,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
 }
 
 function catalog(ratePolicy: Record<string, unknown>): ProviderCatalogItem {
   return {
     ...defaultCatalog,
-    defaultRatePolicy: ratePolicy
+    defaultRatePolicy: ratePolicy,
   };
 }
 
 function response() {
-  return new Response(JSON.stringify({
-    count: 1,
-    data: [{
-      reporterCode: 842,
-      reporterISO: "USA",
-      partnerCode: 0,
-      partnerDesc: "World",
-      flowCode: "M",
-      classificationCode: "H7",
-      classificationSearchCode: "HS",
-      cmdCode: "940542",
-      period: "2023",
-      primaryValue: 1000000,
-      netWgt: 12000,
-      qty: 12000,
-      qtyUnitAbbr: "kg",
-      isAggregate: true,
-      isReported: true
-    }]
-  }), { status: 200 });
+  return new Response(
+    JSON.stringify({
+      count: 1,
+      data: [
+        {
+          reporterCode: 842,
+          reporterISO: "USA",
+          partnerCode: 0,
+          partnerDesc: "World",
+          flowCode: "M",
+          classificationCode: "H7",
+          classificationSearchCode: "HS",
+          cmdCode: "940542",
+          period: "2023",
+          primaryValue: 1000000,
+          netWgt: 12000,
+          qty: 12000,
+          qtyUnitAbbr: "kg",
+          isAggregate: true,
+          isReported: true,
+        },
+      ],
+    }),
+    { status: 200 },
+  );
 }
 
 function clearRuntime() {
@@ -113,12 +113,10 @@ function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function expectCode(
-  operation: Promise<unknown>,
-  code: ProviderContractError["code"]
-) {
-  await assert.rejects(operation, (error: unknown) =>
-    error instanceof ProviderContractError && error.code === code
+async function expectCode(operation: Promise<unknown>, code: ProviderContractError["code"]) {
+  await assert.rejects(
+    operation,
+    (error: unknown) => error instanceof ProviderContractError && error.code === code,
   );
 }
 
@@ -138,7 +136,7 @@ const teamA = await executeProviderTradeQuery({
   query,
   onLogs(logs) {
     teamALogs.push(...logs);
-  }
+  },
 });
 assert.equal(teamA.cacheStatus, "live");
 assert.equal(teamA.observations.length, 1);
@@ -158,7 +156,7 @@ const teamB = await executeProviderTradeQuery({
   query,
   onLogs(logs) {
     teamBLogs.push(...logs);
-  }
+  },
 });
 assert.equal(teamB.cacheStatus, "cache");
 assert.equal(teamB.observations.length, 1);
@@ -179,23 +177,26 @@ await executeProviderTradeQuery({
   context: context("team_b", "owner_b", "run_team_b_new_period"),
   credential: { apiKey: "" },
   query: { ...query, periods: ["2022"] },
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(externalRequests, 2);
 assert.equal(getStore().providerResponseCache.length, 2);
 
 const blockedCatalog: ProviderCatalogItem = {
   ...defaultCatalog,
-  capabilities: []
+  capabilities: [],
 };
-await expectCode(executeProviderTradeQuery({
-  provider: UN_COMTRADE_PROVIDER,
-  catalog: blockedCatalog,
-  context: context("team_a", "owner_a", "run_blocked"),
-  credential: { apiKey: "" },
-  query,
-  onLogs() {}
-}), "PROVIDER_POLICY_BLOCKED");
+await expectCode(
+  executeProviderTradeQuery({
+    provider: UN_COMTRADE_PROVIDER,
+    catalog: blockedCatalog,
+    context: context("team_a", "owner_a", "run_blocked"),
+    credential: { apiKey: "" },
+    query,
+    onLogs() {},
+  }),
+  "PROVIDER_POLICY_BLOCKED",
+);
 
 clearRuntime();
 externalRequests = 0;
@@ -217,7 +218,7 @@ const sharedCatalog = catalog({
   cacheTtlSeconds: 86400,
   maxConcurrentPerConnection: 1,
   minIntervalMs: 50,
-  requestsPerMinute: 10
+  requestsPerMinute: 10,
 });
 const connectionA = connection("team_a", "owner_a", "connection_a");
 const connectionB = connection("team_b", "owner_b", "connection_b");
@@ -231,7 +232,7 @@ const leaderPromise = executeProviderTradeQuery({
   query,
   onLogs(logs) {
     leaderLogs.push(...logs);
-  }
+  },
 });
 await sharedRequestStarted;
 const followerPromise = executeProviderTradeQuery({
@@ -242,7 +243,7 @@ const followerPromise = executeProviderTradeQuery({
   query,
   onLogs(logs) {
     followerLogs.push(...logs);
-  }
+  },
 });
 await Promise.resolve();
 releaseSharedRequest();
@@ -271,7 +272,7 @@ const cachedResult = await executeProviderTradeQuery({
   query,
   onLogs(logs) {
     cachedLogs.push(...logs);
-  }
+  },
 });
 assert.equal(cachedResult.cacheStatus, "cache");
 assert.equal(externalRequests, 1);
@@ -299,20 +300,23 @@ const activePromise = executeProviderTradeQuery({
   context: context("team_a", "owner_a", "run_active_request"),
   connection: connectionA,
   query: { ...query, periods: ["2020"] },
-  onLogs() {}
+  onLogs() {},
 });
 await concurrentRequestStarted;
 const concurrentLogs: ProviderRequestLog[] = [];
-await expectCode(executeProviderTradeQuery({
-  provider: UN_COMTRADE_PROVIDER,
-  catalog: sharedCatalog,
-  context: context("team_a", "owner_a", "run_blocked_concurrent"),
-  connection: connectionA,
-  query: { ...query, periods: ["2021"] },
-  onLogs(logs) {
-    concurrentLogs.push(...logs);
-  }
-}), "PROVIDER_RATE_LIMITED");
+await expectCode(
+  executeProviderTradeQuery({
+    provider: UN_COMTRADE_PROVIDER,
+    catalog: sharedCatalog,
+    context: context("team_a", "owner_a", "run_blocked_concurrent"),
+    connection: connectionA,
+    query: { ...query, periods: ["2021"] },
+    onLogs(logs) {
+      concurrentLogs.push(...logs);
+    },
+  }),
+  "PROVIDER_RATE_LIMITED",
+);
 assert.equal(externalRequests, 1);
 assert.equal(concurrentLogs.length, 1);
 assert.equal(concurrentLogs[0]?.httpStatus, 429);
@@ -330,7 +334,7 @@ const intervalCatalog = catalog({
   cacheTtlSeconds: 86400,
   maxConcurrentPerConnection: 1,
   minIntervalMs: 40,
-  requestsPerMinute: 10
+  requestsPerMinute: 10,
 });
 await executeProviderTradeQuery({
   provider: UN_COMTRADE_PROVIDER,
@@ -338,16 +342,19 @@ await executeProviderTradeQuery({
   context: context("team_a", "owner_a", "run_interval_first"),
   connection: connectionA,
   query: { ...query, periods: ["2019"] },
-  onLogs() {}
+  onLogs() {},
 });
-await expectCode(executeProviderTradeQuery({
-  provider: UN_COMTRADE_PROVIDER,
-  catalog: intervalCatalog,
-  context: context("team_a", "owner_a", "run_interval_blocked"),
-  connection: connectionA,
-  query: { ...query, periods: ["2018"] },
-  onLogs() {}
-}), "PROVIDER_RATE_LIMITED");
+await expectCode(
+  executeProviderTradeQuery({
+    provider: UN_COMTRADE_PROVIDER,
+    catalog: intervalCatalog,
+    context: context("team_a", "owner_a", "run_interval_blocked"),
+    connection: connectionA,
+    query: { ...query, periods: ["2018"] },
+    onLogs() {},
+  }),
+  "PROVIDER_RATE_LIMITED",
+);
 assert.equal(externalRequests, 1);
 await delay(100);
 await executeProviderTradeQuery({
@@ -356,7 +363,7 @@ await executeProviderTradeQuery({
   context: context("team_a", "owner_a", "run_interval_after_wait"),
   connection: connectionA,
   query: { ...query, periods: ["2018"] },
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(externalRequests, 2);
 
@@ -366,7 +373,7 @@ const healthBudgetCatalog = catalog({
   cacheTtlSeconds: 86400,
   maxConcurrentPerConnection: 1,
   minIntervalMs: 40,
-  requestsPerMinute: 10
+  requestsPerMinute: 10,
 });
 setProviderHttpTestTransport(async () => {
   externalRequests += 1;
@@ -380,22 +387,25 @@ const healthResult = await executeProviderHealth({
   connection: connectionA,
   onLogs(logs) {
     healthLogs.push(...logs);
-  }
+  },
 });
 assert.equal(healthResult.ok, true);
 assert.equal(externalRequests, 1);
 assert.equal(healthLogs[0]?.quotaUnits, 1);
 const tradeAfterHealthLogs: ProviderRequestLog[] = [];
-await expectCode(executeProviderTradeQuery({
-  provider: UN_COMTRADE_PROVIDER,
-  catalog: healthBudgetCatalog,
-  context: context("team_a", "owner_a", "run_trade_after_health"),
-  connection: connectionA,
-  query: { ...query, periods: ["2014"] },
-  onLogs(logs) {
-    tradeAfterHealthLogs.push(...logs);
-  }
-}), "PROVIDER_RATE_LIMITED");
+await expectCode(
+  executeProviderTradeQuery({
+    provider: UN_COMTRADE_PROVIDER,
+    catalog: healthBudgetCatalog,
+    context: context("team_a", "owner_a", "run_trade_after_health"),
+    connection: connectionA,
+    query: { ...query, periods: ["2014"] },
+    onLogs(logs) {
+      tradeAfterHealthLogs.push(...logs);
+    },
+  }),
+  "PROVIDER_RATE_LIMITED",
+);
 assert.equal(externalRequests, 1);
 assert.equal(tradeAfterHealthLogs[0]?.quotaUnits, 0);
 assert.equal(tradeAfterHealthLogs[0]?.httpStatus, 429);
@@ -406,7 +416,7 @@ await executeProviderTradeQuery({
   context: context("team_a", "owner_a", "run_trade_after_health_wait"),
   connection: connectionA,
   query: { ...query, periods: ["2014"] },
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(externalRequests, 2);
 
@@ -416,7 +426,7 @@ const minuteCatalog = catalog({
   cacheTtlSeconds: 86400,
   maxConcurrentPerConnection: 1,
   minIntervalMs: 0,
-  requestsPerMinute: 2
+  requestsPerMinute: 2,
 });
 for (const period of ["2015", "2016"]) {
   await executeProviderTradeQuery({
@@ -425,17 +435,20 @@ for (const period of ["2015", "2016"]) {
     context: context("team_a", "owner_a", `run_minute_${period}`),
     connection: connectionA,
     query: { ...query, periods: [period] },
-    onLogs() {}
+    onLogs() {},
   });
 }
-await expectCode(executeProviderTradeQuery({
-  provider: UN_COMTRADE_PROVIDER,
-  catalog: minuteCatalog,
-  context: context("team_a", "owner_a", "run_minute_blocked"),
-  connection: connectionA,
-  query: { ...query, periods: ["2017"] },
-  onLogs() {}
-}), "PROVIDER_RATE_LIMITED");
+await expectCode(
+  executeProviderTradeQuery({
+    provider: UN_COMTRADE_PROVIDER,
+    catalog: minuteCatalog,
+    context: context("team_a", "owner_a", "run_minute_blocked"),
+    connection: connectionA,
+    query: { ...query, periods: ["2017"] },
+    onLogs() {},
+  }),
+  "PROVIDER_RATE_LIMITED",
+);
 assert.equal(externalRequests, 2);
 
 clearRuntime();
@@ -444,34 +457,40 @@ const failureCatalog = catalog({
   cacheTtlSeconds: 86400,
   maxConcurrentPerConnection: 1,
   minIntervalMs: 40,
-  requestsPerMinute: 10
+  requestsPerMinute: 10,
 });
 setProviderHttpTestTransport(async () => {
   externalRequests += 1;
   return new Response("unavailable", { status: 503 });
 });
 const failedRequestLogs: ProviderRequestLog[] = [];
-await expectCode(executeProviderTradeQuery({
-  provider: UN_COMTRADE_PROVIDER,
-  catalog: failureCatalog,
-  context: context("team_a", "owner_a", "run_failed_real_request"),
-  connection: connectionA,
-  query: { ...query, periods: ["2010"] },
-  onLogs(logs) {
-    failedRequestLogs.push(...logs);
-  }
-}), "PROVIDER_UNAVAILABLE");
+await expectCode(
+  executeProviderTradeQuery({
+    provider: UN_COMTRADE_PROVIDER,
+    catalog: failureCatalog,
+    context: context("team_a", "owner_a", "run_failed_real_request"),
+    connection: connectionA,
+    query: { ...query, periods: ["2010"] },
+    onLogs(logs) {
+      failedRequestLogs.push(...logs);
+    },
+  }),
+  "PROVIDER_UNAVAILABLE",
+);
 const failedRetryLogs: ProviderRequestLog[] = [];
-await expectCode(executeProviderTradeQuery({
-  provider: UN_COMTRADE_PROVIDER,
-  catalog: failureCatalog,
-  context: context("team_a", "owner_a", "run_failed_retry"),
-  connection: connectionA,
-  query: { ...query, periods: ["2011"] },
-  onLogs(logs) {
-    failedRetryLogs.push(...logs);
-  }
-}), "PROVIDER_RATE_LIMITED");
+await expectCode(
+  executeProviderTradeQuery({
+    provider: UN_COMTRADE_PROVIDER,
+    catalog: failureCatalog,
+    context: context("team_a", "owner_a", "run_failed_retry"),
+    connection: connectionA,
+    query: { ...query, periods: ["2011"] },
+    onLogs(logs) {
+      failedRetryLogs.push(...logs);
+    },
+  }),
+  "PROVIDER_RATE_LIMITED",
+);
 assert.equal(externalRequests, 1);
 assert.equal(failedRequestLogs[0]?.quotaUnits, 1);
 assert.equal(failedRetryLogs[0]?.quotaUnits, 0);
@@ -496,7 +515,7 @@ const sharedFailureCatalog = catalog({
   cacheTtlSeconds: 86400,
   maxConcurrentPerConnection: 1,
   minIntervalMs: 0,
-  requestsPerMinute: 10
+  requestsPerMinute: 10,
 });
 const leaderFailureLogs: ProviderRequestLog[] = [];
 const followerFailureLogs: ProviderRequestLog[] = [];
@@ -508,7 +527,7 @@ const leaderFailure = executeProviderTradeQuery({
   query: { ...query, periods: ["2009"] },
   onLogs(logs) {
     leaderFailureLogs.push(...logs);
-  }
+  },
 });
 await sharedFailureStarted;
 const followerFailure = executeProviderTradeQuery({
@@ -519,7 +538,7 @@ const followerFailure = executeProviderTradeQuery({
   query: { ...query, periods: ["2009"] },
   onLogs(logs) {
     followerFailureLogs.push(...logs);
-  }
+  },
 });
 await Promise.resolve();
 releaseSharedFailure();

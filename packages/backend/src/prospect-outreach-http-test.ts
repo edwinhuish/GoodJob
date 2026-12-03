@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  app,
-  setOutboundEmailDispatchObserverForTest
-} from "./server.js";
+import { app, setOutboundEmailDispatchObserverForTest } from "./server.js";
 import { getStore } from "./store.js";
 import type {
   CompanyProfile,
@@ -11,7 +8,7 @@ import type {
   Lead,
   LeadSourceEvent,
   WebsiteOpportunity,
-  WhatsAppBinding
+  WhatsAppBinding,
 } from "./types.js";
 
 const server = app.listen(0);
@@ -26,8 +23,8 @@ async function request(path: string, options: RequestInit = {}) {
     ...options,
     headers: {
       "content-type": "application/json",
-      ...(options.headers || {})
-    }
+      ...(options.headers || {}),
+    },
   });
   const json = await response.json();
   return { response, json };
@@ -51,22 +48,20 @@ try {
     method: "POST",
     body: JSON.stringify({
       email: "shirley@goodjob.com",
-      password: "goodjob123"
-    })
+      password: "goodjob123",
+    }),
   });
   assert.equal(login.response.ok, true);
   const token = String(login.json.token || "");
   const owner = store.users.find((item) => item.email === "shirley@goodjob.com");
   assert.ok(owner);
-  const companyProfile = store.companyProfiles.find((item) =>
-    item.teamId === owner.teamId
-  );
+  const companyProfile = store.companyProfiles.find((item) => item.teamId === owner.teamId);
   if (companyProfile) {
     originalCompanyProfile = structuredClone(companyProfile);
     Object.assign(companyProfile, {
       companyName: "GoodJob Test Exporter",
       productSummary: "Industrial test products",
-      website: "https://goodjob.example.test"
+      website: "https://goodjob.example.test",
     });
   } else {
     insertedCompanyProfile = true;
@@ -79,7 +74,7 @@ try {
       phone: "",
       email: "",
       updatedBy: owner.id,
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
     });
   }
 
@@ -96,7 +91,7 @@ try {
     teamId: owner.teamId,
     status: "preview",
     createdAt: new Date().toISOString(),
-    outreachState: "uncontacted"
+    outreachState: "uncontacted",
   };
   store.websiteOpportunities.push(candidate);
 
@@ -108,7 +103,7 @@ try {
     smtpUser: owner.smtpUser,
     smtpPassword: owner.smtpPassword,
     smtpPort: owner.smtpPort,
-    smtpSecure: owner.smtpSecure
+    smtpSecure: owner.smtpSecure,
   };
   Object.assign(owner, {
     outboundEmail: owner.outboundEmail || "sales@goodjob.example.test",
@@ -116,7 +111,7 @@ try {
     smtpUser: owner.smtpUser || "sales@goodjob.example.test",
     smtpPassword: owner.smtpPassword || "test-password",
     smtpPort: owner.smtpPort ?? 465,
-    smtpSecure: owner.smtpSecure ?? true
+    smtpSecure: owner.smtpSecure ?? true,
   });
 
   setOutboundEmailDispatchObserverForTest(() => {
@@ -125,7 +120,7 @@ try {
   const userBefore = {
     lastDevelopmentEmailAt: owner.lastDevelopmentEmailAt,
     lastDevelopmentEmailTo: owner.lastDevelopmentEmailTo,
-    lastDevelopmentEmailSubject: owner.lastDevelopmentEmailSubject
+    lastDevelopmentEmailSubject: owner.lastDevelopmentEmailSubject,
   };
   const touchpointCountBefore = store.prospectTouchpoints.length;
   const todoCountBefore = store.todos.length;
@@ -139,20 +134,23 @@ try {
         to: candidate.contactInfo,
         subject: "Outreach without qualification gates",
         body: "Qualification gates were removed, so this candidate email is accepted.",
-        requestId: "allowed-outreach-http-request"
-      })
-    }
+        requestId: "allowed-outreach-http-request",
+      }),
+    },
   );
 
   assert.equal(allowedSend.response.ok, true, JSON.stringify(allowedSend.json));
   assert.equal(dispatchCount, 1, "allowed request must dispatch exactly once");
   assert.equal(store.prospectTouchpoints.length, touchpointCountBefore + 1);
   assert.equal(candidate.lastDevelopmentEmailTo, candidate.contactInfo);
-  assert.notDeepEqual({
-    lastDevelopmentEmailAt: owner.lastDevelopmentEmailAt,
-    lastDevelopmentEmailTo: owner.lastDevelopmentEmailTo,
-    lastDevelopmentEmailSubject: owner.lastDevelopmentEmailSubject
-  }, userBefore);
+  assert.notDeepEqual(
+    {
+      lastDevelopmentEmailAt: owner.lastDevelopmentEmailAt,
+      lastDevelopmentEmailTo: owner.lastDevelopmentEmailTo,
+      lastDevelopmentEmailSubject: owner.lastDevelopmentEmailSubject,
+    },
+    userBefore,
+  );
   void todoCountBefore;
 
   const historicalCandidateBefore = structuredClone(candidate);
@@ -165,9 +163,9 @@ try {
       headers: { authorization: `Bearer ${token}` },
       body: JSON.stringify({
         channel: "email",
-        requestId: "historical-mode-required"
-      })
-    }
+        requestId: "historical-mode-required",
+      }),
+    },
   );
   assert.equal(missingRecordMode.response.status, 400);
   assert.equal(store.prospectTouchpoints.length, historicalTouchpointCount);
@@ -183,9 +181,9 @@ try {
         subject: "Previously sent outside CRM",
         content: "Historical fact only; no sending or follow-up automation.",
         occurredAt: new Date(Date.now() - 86_400_000).toISOString(),
-        requestId: "historical-fact-only-http"
-      })
-    }
+        requestId: "historical-fact-only-http",
+      }),
+    },
   );
   assert.equal(historical.response.status, 201);
   historicalTouchpointId = String(historical.json.touchpoint?.id || "");
@@ -220,7 +218,7 @@ try {
     sourceCampaign: "http-gate-test",
     externalId: "missing-formal-prospect",
     sourceUrl: candidate.website,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   };
   customer = {
     id: `customer-http-blocked-${fixtureId}`,
@@ -241,7 +239,7 @@ try {
     defaultPortDischarge: "",
     defaultIncoterm: "",
     defaultPaymentTerm: "",
-    poolStatus: "owned"
+    poolStatus: "owned",
   };
   candidate.leadId = lead.id;
   candidate.customerId = customer.id;
@@ -257,7 +255,7 @@ try {
     receivedAt: new Date().toISOString(),
     rawPayload: JSON.stringify({ prospectId: "missing-formal-prospect" }),
     ownerId: owner.id,
-    teamId: owner.teamId
+    teamId: owner.teamId,
   };
   acquisitionEvent = {
     id: `customer-source-http-blocked-${fixtureId}`,
@@ -274,7 +272,7 @@ try {
     mode: "create_new",
     processingKeyHash: "http-gate-processing",
     requestHash: "http-gate-request",
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   };
   whatsappBinding = {
     id: `whatsapp-binding-http-blocked-${fixtureId}`,
@@ -286,7 +284,7 @@ try {
     createdAt: new Date().toISOString(),
     bindingMode: "twilio-api",
     twilioPhoneNumber: "+14155238886",
-    connectionStatus: "connected"
+    connectionStatus: "connected",
   };
   store.leads.push(lead);
   store.customers.push(customer);
@@ -296,7 +294,7 @@ try {
 
   const sideEffectsBefore = {
     dispatchCount,
-    whatsappMessages: store.whatsappMessages.length
+    whatsappMessages: store.whatsappMessages.length,
   };
   // 资格审核链已移除：带搜客血缘的线索 / 客户发信不再要求正式身份与人工批准。
   const allowedRequests = [
@@ -307,8 +305,8 @@ try {
         to: lead.email,
         subject: "Managed lead email allowed",
         body: "Managed lineage emails no longer require formal identity records.",
-        requestId: "managed-lead-send-http"
-      })
+        requestId: "managed-lead-send-http",
+      }),
     }),
     request("/api/development-email/send", {
       method: "POST",
@@ -319,8 +317,8 @@ try {
         to: lead.email,
         subject: "Generic lead email allowed",
         body: "Generic lead sends no longer require formal identity records.",
-        nextFollowAt: ""
-      })
+        nextFollowAt: "",
+      }),
     }),
     request("/api/development-email/send", {
       method: "POST",
@@ -331,9 +329,9 @@ try {
         to: candidate.contactInfo,
         subject: "Generic customer email allowed",
         body: "Generic customer sends no longer require formal identity records.",
-        nextFollowAt: ""
-      })
-    })
+        nextFollowAt: "",
+      }),
+    }),
   ];
   for (const allowedRequest of await Promise.all(allowedRequests)) {
     assert.equal(allowedRequest.response.ok, true, JSON.stringify(allowedRequest.json));
@@ -349,32 +347,37 @@ try {
     if (ownerNow) Object.assign(ownerNow, ownerMailOriginal);
   }
   if (candidate) {
-    const index = store.websiteOpportunities.findIndex((item) =>
-      item.id === candidate!.id
-    );
+    const index = store.websiteOpportunities.findIndex((item) => item.id === candidate!.id);
     if (index >= 0) store.websiteOpportunities.splice(index, 1);
   }
   if (lead) store.leads = store.leads.filter((item) => item.id !== lead!.id);
   if (customer) store.customers = store.customers.filter((item) => item.id !== customer!.id);
-  if (sourceEvent) store.leadSourceEvents = store.leadSourceEvents.filter((item) => item.id !== sourceEvent!.id);
-  if (acquisitionEvent) store.customerAcquisitionSourceEvents = store.customerAcquisitionSourceEvents.filter((item) => item.id !== acquisitionEvent!.id);
-  if (whatsappBinding) store.whatsappBindings = store.whatsappBindings.filter((item) => item.id !== whatsappBinding!.id);
+  if (sourceEvent)
+    store.leadSourceEvents = store.leadSourceEvents.filter((item) => item.id !== sourceEvent!.id);
+  if (acquisitionEvent)
+    store.customerAcquisitionSourceEvents = store.customerAcquisitionSourceEvents.filter(
+      (item) => item.id !== acquisitionEvent!.id,
+    );
+  if (whatsappBinding)
+    store.whatsappBindings = store.whatsappBindings.filter(
+      (item) => item.id !== whatsappBinding!.id,
+    );
   if (historicalTouchpointId) {
-    store.prospectTouchpoints = store.prospectTouchpoints.filter((item) =>
-      item.id !== historicalTouchpointId
+    store.prospectTouchpoints = store.prospectTouchpoints.filter(
+      (item) => item.id !== historicalTouchpointId,
     );
   }
   if (insertedCompanyProfile && candidate) {
-    store.companyProfiles = store.companyProfiles.filter((item) =>
-      item.teamId !== candidate!.teamId
+    store.companyProfiles = store.companyProfiles.filter(
+      (item) => item.teamId !== candidate!.teamId,
     );
   } else if (originalCompanyProfile) {
-    const current = store.companyProfiles.find((item) =>
-      item.teamId === originalCompanyProfile!.teamId
+    const current = store.companyProfiles.find(
+      (item) => item.teamId === originalCompanyProfile!.teamId,
     );
     if (current) Object.assign(current, originalCompanyProfile);
   }
   await new Promise<void>((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
+    server.close((error) => (error ? reject(error) : resolve()));
   });
 }

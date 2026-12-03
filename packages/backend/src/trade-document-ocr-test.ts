@@ -19,33 +19,52 @@ const config: AiModelConfig = {
   useExam: false,
   ownerId: "user_1",
   teamId: "team_1",
-  updatedAt: new Date().toISOString()
+  updatedAt: new Date().toISOString(),
 };
 
-const response = new Response(JSON.stringify({
-  choices: [{ message: { content: JSON.stringify({
-    confidence: 86,
-    fieldConfidence: { seller: 94, "items.0.product": 91 },
-    document: {
-      type: "PI",
-      title: "Proforma Invoice",
-      number: "PI-1001",
-      issueDate: "2026-08-23",
-      seller: "Example Export Ltd.",
-      buyer: "Example Buyer Inc.",
-      currency: "USD",
-      totalAmount: 250,
-      items: [{ product: "LED Lamp", model: "L-01", material: "Aluminum", finish: "Anodized", quantity: 10, unit: "PCS", amount: 250 }]
-    }
-  }) } }]
-}), { status: 200, headers: { "content-type": "application/json" } });
+const response = new Response(
+  JSON.stringify({
+    choices: [
+      {
+        message: {
+          content: JSON.stringify({
+            confidence: 86,
+            fieldConfidence: { seller: 94, "items.0.product": 91 },
+            document: {
+              type: "PI",
+              title: "Proforma Invoice",
+              number: "PI-1001",
+              issueDate: "2026-08-23",
+              seller: "Example Export Ltd.",
+              buyer: "Example Buyer Inc.",
+              currency: "USD",
+              totalAmount: 250,
+              items: [
+                {
+                  product: "LED Lamp",
+                  model: "L-01",
+                  material: "Aluminum",
+                  finish: "Anodized",
+                  quantity: 10,
+                  unit: "PCS",
+                  amount: 250,
+                },
+              ],
+            },
+          }),
+        },
+      },
+    ],
+  }),
+  { status: 200, headers: { "content-type": "application/json" } },
+);
 
 const parsed = await recognizeTradeDocument(
   "data:image/png;base64,iVBORw0KGgo=",
   "image/png",
   "pi-photo.png",
   config,
-  async () => response.clone()
+  async () => response.clone(),
 );
 
 assert.equal(parsed.draft.type, "PI");
@@ -56,6 +75,8 @@ assert.equal(parsed.draft.items[0]?.finish, "Anodized");
 assert.equal(parsed.draft.items[0]?.unitPrice, 25);
 assert.equal(parsed.declaredTotal, 250);
 assert.equal(parsed.calculatedTotal, 250);
-assert.ok(parsed.evidence.some((item) => item.field === "items.0.product" && item.confidence > 0.9));
+assert.ok(
+  parsed.evidence.some((item) => item.field === "items.0.product" && item.confidence > 0.9),
+);
 assert.ok(parsed.warnings.some((item) => item.includes("单价由金额和数量计算")));
 console.log("trade-document-ocr test passed");

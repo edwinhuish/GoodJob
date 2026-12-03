@@ -7,7 +7,7 @@ import XLSX from "xlsx-js-style";
 export function generateCustomsDocumentFromDeal(
   deal: Deal,
   customer: Customer,
-  tradeDocument?: TradeDocument
+  tradeDocument?: TradeDocument,
 ): CustomsDocument {
   const date = new Date().toISOString().slice(0, 10);
   const dateShort = date.replace(/-/g, "");
@@ -15,37 +15,42 @@ export function generateCustomsDocumentFromDeal(
     ? tradeDocument.items
     : deal.items?.length
       ? deal.items.map((item, index) => ({
-        id: item.id || `customs_item_${Date.now()}_${index + 1}`,
-        productId: item.productId || "",
-        product: item.product,
-        model: item.model || "",
-        hsCode: "",
-        quantity: item.quantity,
-        unit: "PCS",
-        unitPrice: item.unitPrice,
-        originCountry: "中国",
-        weightKg: 0,
-        packageCount: 0
-      }))
-      : [{
-        id: `customs_item_${Date.now()}`,
-        product: deal.product || deal.title,
-        model: "",
-        hsCode: "",
-        quantity: deal.quantity || 1,
-        unit: "PCS",
-        unitPrice: deal.unitPrice || (deal.quantity ? deal.amount / deal.quantity : deal.amount) || 0,
-        originCountry: "中国",
-        weightKg: 0,
-        packageCount: 0
-      }];
+          id: item.id || `customs_item_${Date.now()}_${index + 1}`,
+          productId: item.productId || "",
+          product: item.product,
+          model: item.model || "",
+          hsCode: "",
+          quantity: item.quantity,
+          unit: "PCS",
+          unitPrice: item.unitPrice,
+          originCountry: "中国",
+          weightKg: 0,
+          packageCount: 0,
+        }))
+      : [
+          {
+            id: `customs_item_${Date.now()}`,
+            product: deal.product || deal.title,
+            model: "",
+            hsCode: "",
+            quantity: deal.quantity || 1,
+            unit: "PCS",
+            unitPrice:
+              deal.unitPrice || (deal.quantity ? deal.amount / deal.quantity : deal.amount) || 0,
+            originCountry: "中国",
+            weightKg: 0,
+            packageCount: 0,
+          },
+        ];
 
   return {
     id: `customs_${Date.now()}`,
     customerId: customer.id,
     dealId: deal.id,
     tradeDocumentId: tradeDocument?.id,
-    number: `CUSTOMS-${dateShort}-${Math.floor(Date.now() / 1000).toString().slice(-4)}`,
+    number: `CUSTOMS-${dateShort}-${Math.floor(Date.now() / 1000)
+      .toString()
+      .slice(-4)}`,
     issueDate: date,
 
     // 发货人信息（卖方/出口方）
@@ -62,7 +67,10 @@ export function generateCustomsDocumentFromDeal(
     manufacturerTaxNo: "",
 
     // 运输信息
-    transportMode: tradeDocument?.shippingMethod === "Sea freight" ? "水运" : tradeDocument?.shippingMethod || "水运",
+    transportMode:
+      tradeDocument?.shippingMethod === "Sea freight"
+        ? "水运"
+        : tradeDocument?.shippingMethod || "水运",
     vesselName: "",
     exitPort: tradeDocument?.portLoading || "",
     exitDate: date,
@@ -90,7 +98,7 @@ export function generateCustomsDocumentFromDeal(
     ownerId: deal.ownerId || "",
     teamId: deal.teamId || "",
     updatedAt: new Date().toISOString(),
-    items: sourceItems
+    items: sourceItems,
   };
 }
 
@@ -107,7 +115,7 @@ export function customsDocumentExportIssues(customsDoc: CustomsDocument) {
     ["出境口岸", customsDoc.exitPort],
     ["运抵国", customsDoc.destinationCountry],
     ["合同号", customsDoc.contractNo],
-    ["付款条件", customsDoc.paymentTerm]
+    ["付款条件", customsDoc.paymentTerm],
   ];
   requiredText.forEach(([label, value]) => {
     if (!String(value || "").trim()) issues.push(label);
@@ -137,8 +145,8 @@ export function customsDocumentExportIssues(customsDoc: CustomsDocument) {
  */
 export function exportCustomsDocumentToExcel(
   customsDoc: CustomsDocument,
-  customer: Customer,
-  deal: Deal
+  _customer: Customer,
+  _deal: Deal,
 ): Buffer {
   const workbook = XLSX.utils.book_new();
   const itemCount = customsDoc.items.length;
@@ -147,20 +155,47 @@ export function exportCustomsDocumentToExcel(
   const declarationSheet = createDeclarationSheet(customsDoc);
   applySheetPresentation(declarationSheet, {
     widths: [10, 18, 22, 18, 10, 10, 12, 14, 14],
-    titleRows: [1], labelRows: [2, 4, 6, 8], headerRows: [11],
-    dataRows: [12, 11 + itemCount], totalRows: [12 + itemCount],
+    titleRows: [1],
+    labelRows: [2, 4, 6, 8],
+    headerRows: [11],
+    dataRows: [12, 11 + itemCount],
+    totalRows: [12 + itemCount],
     merges: [
       "A1:I1",
-      "A2:B2", "C2:D2", "E2:F2", "G2:H2",
-      "A3:B3", "C3:D3", "E3:F3", "G3:H3",
-      "A4:B4", "C4:D4", "E4:F4", "G4:H4",
-      "A5:B5", "C5:D5", "E5:F5", "G5:H5",
-      "A6:B6", "C6:D6", "E6:F6", "G6:H6",
-      "A7:B7", "C7:D7", "E7:F7", "G7:H7",
-      "A8:B8", "C8:D8", "E8:F8", "G8:H8",
-      "A9:B9", "C9:D9", "E9:F9", "G9:H9"
+      "A2:B2",
+      "C2:D2",
+      "E2:F2",
+      "G2:H2",
+      "A3:B3",
+      "C3:D3",
+      "E3:F3",
+      "G3:H3",
+      "A4:B4",
+      "C4:D4",
+      "E4:F4",
+      "G4:H4",
+      "A5:B5",
+      "C5:D5",
+      "E5:F5",
+      "G5:H5",
+      "A6:B6",
+      "C6:D6",
+      "E6:F6",
+      "G6:H6",
+      "A7:B7",
+      "C7:D7",
+      "E7:F7",
+      "G7:H7",
+      "A8:B8",
+      "C8:D8",
+      "E8:F8",
+      "G8:H8",
+      "A9:B9",
+      "C9:D9",
+      "E9:F9",
+      "G9:H9",
     ],
-    orientation: "landscape"
+    orientation: "landscape",
   });
   applyNumberFormat(declarationSheet, 12, 12 + itemCount, [5, 7, 8]);
   XLSX.utils.book_append_sheet(workbook, declarationSheet, "报关单");
@@ -169,10 +204,13 @@ export function exportCustomsDocumentToExcel(
   const elementsSheet = createDeclarationElementsSheet(customsDoc);
   applySheetPresentation(elementsSheet, {
     widths: [8, 24, 16, 14, 14, 16, 14, 14],
-    titleRows: [1], sectionRows: [5], warningRows: [2, 3], headerRows: [6],
+    titleRows: [1],
+    sectionRows: [5],
+    warningRows: [2, 3],
+    headerRows: [6],
     dataRows: [7, 6 + itemCount],
     merges: ["A1:H1", "A2:H2", "A3:H3", "A5:H5"],
-    orientation: "landscape"
+    orientation: "landscape",
   });
   XLSX.utils.book_append_sheet(workbook, elementsSheet, "申报要素");
 
@@ -180,15 +218,14 @@ export function exportCustomsDocumentToExcel(
   const invoiceSheet = createInvoiceSheet(customsDoc);
   applySheetPresentation(invoiceSheet, {
     widths: [16, 32, 18, 14, 10, 16, 16],
-    titleRows: [1], labelRows: [2, 3, 4, 5], headerRows: [7],
-    dataRows: [8, 7 + itemCount], totalRows: [8 + itemCount],
+    titleRows: [1],
+    labelRows: [2, 3, 4, 5],
+    headerRows: [7],
+    dataRows: [8, 7 + itemCount],
+    totalRows: [8 + itemCount],
     rowHeights: { 2: 28, 3: 28, 4: 28, 5: 28 },
-    merges: [
-      "A1:G1",
-      "B2:D2", "F2:G2", "B3:D3", "F3:G3",
-      "B4:D4", "F4:G4", "B5:D5", "F5:G5"
-    ],
-    orientation: "landscape"
+    merges: ["A1:G1", "B2:D2", "F2:G2", "B3:D3", "F3:G3", "B4:D4", "F4:G4", "B5:D5", "F5:G5"],
+    orientation: "landscape",
   });
   applyNumberFormat(invoiceSheet, 8, 8 + itemCount, [4, 6, 7]);
   XLSX.utils.book_append_sheet(workbook, invoiceSheet, "发票");
@@ -197,11 +234,14 @@ export function exportCustomsDocumentToExcel(
   const packingSheet = createPackingListSheet(customsDoc);
   applySheetPresentation(packingSheet, {
     widths: [14, 32, 12, 14, 10, 14, 14],
-    titleRows: [1], labelRows: [2, 3, 4], headerRows: [6],
-    dataRows: [7, 6 + itemCount], totalRows: [7 + itemCount],
+    titleRows: [1],
+    labelRows: [2, 3, 4],
+    headerRows: [6],
+    dataRows: [7, 6 + itemCount],
+    totalRows: [7 + itemCount],
     rowHeights: { 2: 28, 3: 28, 4: 28 },
     merges: ["A1:G1", "B2:D2", "F2:G2", "B3:D3", "F3:G3", "B4:D4", "F4:G4"],
-    orientation: "landscape"
+    orientation: "landscape",
   });
   applyNumberFormat(packingSheet, 7, 7 + itemCount, [3, 4, 6, 7]);
   XLSX.utils.book_append_sheet(workbook, packingSheet, "箱单");
@@ -212,18 +252,26 @@ export function exportCustomsDocumentToExcel(
   const contractTermsRow = contractTotalRow + 2;
   applySheetPresentation(contractSheet, {
     widths: [12, 34, 16, 14, 10, 16, 16],
-    titleRows: [1], labelRows: [2, 3], headerRows: [5],
-    dataRows: [6, 5 + itemCount], totalRows: [contractTotalRow],
+    titleRows: [1],
+    labelRows: [2, 3],
+    headerRows: [5],
+    dataRows: [6, 5 + itemCount],
+    totalRows: [contractTotalRow],
     sectionRows: [contractTermsRow],
     rowHeights: { 2: 28, 3: 28 },
     merges: [
       "A1:G1",
-      "B2:D2", "F2:G2", "B3:D3", "F3:G3",
+      "B2:D2",
+      "F2:G2",
+      "B3:D3",
+      "F3:G3",
       `A${contractTermsRow}:G${contractTermsRow}`,
-      `B${contractTermsRow + 1}:D${contractTermsRow + 1}`, `F${contractTermsRow + 1}:G${contractTermsRow + 1}`,
-      `B${contractTermsRow + 2}:D${contractTermsRow + 2}`, `F${contractTermsRow + 2}:G${contractTermsRow + 2}`
+      `B${contractTermsRow + 1}:D${contractTermsRow + 1}`,
+      `F${contractTermsRow + 1}:G${contractTermsRow + 1}`,
+      `B${contractTermsRow + 2}:D${contractTermsRow + 2}`,
+      `F${contractTermsRow + 2}:G${contractTermsRow + 2}`,
     ],
-    orientation: "landscape"
+    orientation: "landscape",
   });
   applyNumberFormat(contractSheet, 6, 5 + itemCount, [4, 6, 7]);
   XLSX.utils.book_append_sheet(workbook, contractSheet, "合同");
@@ -232,20 +280,23 @@ export function exportCustomsDocumentToExcel(
   const authorizationSheet = createAuthorizationSheet(customsDoc);
   applySheetPresentation(authorizationSheet, {
     widths: [8, 20, 18, 18, 18, 18, 22],
-    titleRows: [1], labelRows: [10],
-    merges: [
-      "A1:G1", "B3:F3", "B4:F4", "B5:F5", "B6:F6", "B7:F7",
-      "A10:B10", "E10:F10"
-    ],
-    orientation: "portrait"
+    titleRows: [1],
+    labelRows: [10],
+    merges: ["A1:G1", "B3:F3", "B4:F4", "B5:F5", "B6:F6", "B7:F7", "A10:B10", "E10:F10"],
+    orientation: "portrait",
   });
   XLSX.utils.book_append_sheet(workbook, authorizationSheet, "委托书");
 
   // ── 7. 填制规范 (8 项，与模板一致) ──
   const guideSheet = createGuideSheet();
   applySheetPresentation(guideSheet, {
-    widths: [24, 92], titleRows: [1], sectionRows: [3], headerRows: [4],
-    dataRows: [5, 4 + GUIDE_ITEM_COUNT], merges: ["A1:B1", "A3:B3"], orientation: "portrait"
+    widths: [24, 92],
+    titleRows: [1],
+    sectionRows: [3],
+    headerRows: [4],
+    dataRows: [5, 4 + GUIDE_ITEM_COUNT],
+    merges: ["A1:B1", "A3:B3"],
+    orientation: "portrait",
   });
   XLSX.utils.book_append_sheet(workbook, guideSheet, "填制规范");
 
@@ -268,7 +319,7 @@ const STYLE_COLORS = {
   border: "C9D3E2",
   text: "1F2937",
   muted: "667085",
-  white: "FFFFFF"
+  white: "FFFFFF",
 } as const;
 
 interface SheetPresentation {
@@ -293,7 +344,7 @@ function applySheetPresentation(sheet: XLSX.WorkSheet, plan: SheetPresentation) 
     orientation: plan.orientation,
     fitToWidth: 1,
     fitToHeight: 0,
-    paperSize: 9
+    paperSize: 9,
   };
   const range = XLSX.utils.decode_range(sheet["!ref"] || "A1:A1");
   const rows = sheet["!rows"] || [];
@@ -307,7 +358,7 @@ function applySheetPresentation(sheet: XLSX.WorkSheet, plan: SheetPresentation) 
         font: { name: "Arial", sz: 10, color: { rgb: STYLE_COLORS.text } },
         fill: { patternType: "solid", fgColor: { rgb: STYLE_COLORS.white } },
         alignment: { vertical: "center", wrapText: true },
-        border: thinBorder()
+        border: thinBorder(),
       };
     }
   }
@@ -317,12 +368,43 @@ function applySheetPresentation(sheet: XLSX.WorkSheet, plan: SheetPresentation) 
       if ((row - start) % 2 === 1) styleRow(sheet, row, { fill: STYLE_COLORS.stripe });
     }
   }
-  (plan.labelRows || []).forEach((row) => styleRow(sheet, row, { fill: STYLE_COLORS.paleBlue, bold: true }));
-  (plan.warningRows || []).forEach((row) => styleRow(sheet, row, { fill: STYLE_COLORS.paleAmber, color: "805A00" }));
-  (plan.totalRows || []).forEach((row) => styleRow(sheet, row, { fill: STYLE_COLORS.paleTeal, bold: true }));
-  (plan.sectionRows || []).forEach((row) => styleRow(sheet, row, { fill: STYLE_COLORS.teal, color: STYLE_COLORS.white, bold: true, center: true, height: 25 }));
-  (plan.headerRows || []).forEach((row) => styleRow(sheet, row, { fill: STYLE_COLORS.brand, color: STYLE_COLORS.white, bold: true, center: true, height: 28 }));
-  (plan.titleRows || []).forEach((row) => styleRow(sheet, row, { fill: STYLE_COLORS.navy, color: STYLE_COLORS.white, bold: true, center: true, height: 34, size: 17 }));
+  (plan.labelRows || []).forEach((row) =>
+    styleRow(sheet, row, { fill: STYLE_COLORS.paleBlue, bold: true }),
+  );
+  (plan.warningRows || []).forEach((row) =>
+    styleRow(sheet, row, { fill: STYLE_COLORS.paleAmber, color: "805A00" }),
+  );
+  (plan.totalRows || []).forEach((row) =>
+    styleRow(sheet, row, { fill: STYLE_COLORS.paleTeal, bold: true }),
+  );
+  (plan.sectionRows || []).forEach((row) =>
+    styleRow(sheet, row, {
+      fill: STYLE_COLORS.teal,
+      color: STYLE_COLORS.white,
+      bold: true,
+      center: true,
+      height: 25,
+    }),
+  );
+  (plan.headerRows || []).forEach((row) =>
+    styleRow(sheet, row, {
+      fill: STYLE_COLORS.brand,
+      color: STYLE_COLORS.white,
+      bold: true,
+      center: true,
+      height: 28,
+    }),
+  );
+  (plan.titleRows || []).forEach((row) =>
+    styleRow(sheet, row, {
+      fill: STYLE_COLORS.navy,
+      color: STYLE_COLORS.white,
+      bold: true,
+      center: true,
+      height: 34,
+      size: 17,
+    }),
+  );
 }
 
 function thinBorder() {
@@ -333,7 +415,14 @@ function thinBorder() {
 function styleRow(
   sheet: XLSX.WorkSheet,
   rowNumber: number,
-  options: { fill?: string; color?: string; bold?: boolean; center?: boolean; height?: number; size?: number }
+  options: {
+    fill?: string;
+    color?: string;
+    bold?: boolean;
+    center?: boolean;
+    height?: number;
+    size?: number;
+  },
 ) {
   const range = XLSX.utils.decode_range(sheet["!ref"] || "A1:A1");
   const rowIndex = rowNumber - 1;
@@ -350,21 +439,26 @@ function styleRow(
         name: "Arial",
         sz: options.size || 10,
         bold: options.bold || false,
-        color: { rgb: options.color || STYLE_COLORS.text }
+        color: { rgb: options.color || STYLE_COLORS.text },
       },
       fill: options.fill ? { patternType: "solid", fgColor: { rgb: options.fill } } : cell.s?.fill,
       alignment: {
         vertical: "center",
         horizontal: options.center ? "center" : cell.t === "n" ? "right" : "left",
-        wrapText: true
+        wrapText: true,
       },
-      border: thinBorder()
+      border: thinBorder(),
     };
   }
 }
 
 /** 仅设置数字格式（非公式），让数值显示千分位 */
-function applyNumberFormat(sheet: XLSX.WorkSheet, startRow: number, endRow: number, columns: number[]) {
+function applyNumberFormat(
+  sheet: XLSX.WorkSheet,
+  startRow: number,
+  endRow: number,
+  columns: number[],
+) {
   for (let row = startRow; row <= endRow; row += 1) {
     columns.forEach((column) => {
       const cell = sheet[XLSX.utils.encode_cell({ r: row - 1, c: column - 1 })];
@@ -382,13 +476,53 @@ function createDeclarationSheet(customsDoc: CustomsDocument): XLSX.WorkSheet {
   const data: Array<Array<string | number>> = [
     ["中华人民共和国海关出口货物报关单"],
     ["境内发货人", "", "统一社会信用代码", "", "运输方式", "", "运输工具/航次", "", "出境口岸"],
-    [customsDoc.shipper, "", customsDoc.shipperTaxNo, "", customsDoc.transportMode, "", customsDoc.vesselName, "", customsDoc.exitPort],
+    [
+      customsDoc.shipper,
+      "",
+      customsDoc.shipperTaxNo,
+      "",
+      customsDoc.transportMode,
+      "",
+      customsDoc.vesselName,
+      "",
+      customsDoc.exitPort,
+    ],
     ["境外收货人", "", "收货人地址", "", "贸易国（地区）", "", "运抵国（地区）", "", "监管方式"],
-    [customsDoc.consignee, "", customsDoc.consigneeAddress, "", customsDoc.tradeCountry, "", customsDoc.destinationCountry, "", customsDoc.tradeMode],
+    [
+      customsDoc.consignee,
+      "",
+      customsDoc.consigneeAddress,
+      "",
+      customsDoc.tradeCountry,
+      "",
+      customsDoc.destinationCountry,
+      "",
+      customsDoc.tradeMode,
+    ],
     ["生产销售单位", "", "统一社会信用代码", "", "合同协议号", "", "成交方式", "", "付款条件"],
-    [customsDoc.manufacturer, "", customsDoc.manufacturerTaxNo, "", customsDoc.contractNo, "", customsDoc.tradeMethod, "", customsDoc.paymentTerm],
+    [
+      customsDoc.manufacturer,
+      "",
+      customsDoc.manufacturerTaxNo,
+      "",
+      customsDoc.contractNo,
+      "",
+      customsDoc.tradeMethod,
+      "",
+      customsDoc.paymentTerm,
+    ],
     ["包装种类", "", "件数", "", "毛重（千克）", "", "净重（千克）", "", "币制"],
-    [customsDoc.packageType, "", customsDoc.packageCount, "", customsDoc.grossWeight, "", customsDoc.netWeight, "", customsDoc.currency],
+    [
+      customsDoc.packageType,
+      "",
+      customsDoc.packageCount,
+      "",
+      customsDoc.grossWeight,
+      "",
+      customsDoc.netWeight,
+      "",
+      customsDoc.currency,
+    ],
     [],
     ["序号", "商品编号", "商品名称", "规格型号", "数量", "单位", "单价", "总价", "原产国"],
   ];
@@ -405,13 +539,16 @@ function createDeclarationSheet(customsDoc: CustomsDocument): XLSX.WorkSheet {
       item.unit,
       item.unitPrice,
       total,
-      item.originCountry || "中国"
+      item.originCountry || "中国",
     ]);
   });
 
   // 合计行 — 纯数值，无 SUM 公式
   const quantityTotal = customsDoc.items.reduce((sum, item) => sum + item.quantity, 0);
-  const amountTotal = customsDoc.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+  const amountTotal = customsDoc.items.reduce(
+    (sum, item) => sum + item.quantity * item.unitPrice,
+    0,
+  );
   data.push(["合计", "", "", "", quantityTotal, "", "", amountTotal, ""]);
 
   return XLSX.utils.aoa_to_sheet(data);
@@ -437,7 +574,7 @@ function createDeclarationElementsSheet(customsDoc: CustomsDocument): XLSX.WorkS
       item.brand || "无品牌",
       item.model || "",
       item.brandType || "无品牌",
-      item.exportBenefit || "不享惠"
+      item.exportBenefit || "不享惠",
     ]);
   });
 
@@ -451,9 +588,25 @@ function createInvoiceSheet(customsDoc: CustomsDocument): XLSX.WorkSheet {
     ["卖方 Seller", customsDoc.shipper, "", "", "发票号 Invoice No.", customsDoc.contractNo, ""],
     ["卖方地址 Address", customsDoc.shipperAddress, "", "", "日期 Date", customsDoc.issueDate, ""],
     ["买方 Buyer", customsDoc.consignee, "", "", "贸易术语 Incoterm", customsDoc.incoterm, ""],
-    ["买方地址 Address", customsDoc.consigneeAddress, "", "", "付款方式 Payment", customsDoc.paymentTerm, ""],
+    [
+      "买方地址 Address",
+      customsDoc.consigneeAddress,
+      "",
+      "",
+      "付款方式 Payment",
+      customsDoc.paymentTerm,
+      "",
+    ],
     [],
-    ["唛头 Mark", "货物名称 Description", "型号 Model", "数量 Quantity", "单位 Unit", `单价 Unit Price (${customsDoc.currency})`, `金额 Amount (${customsDoc.currency})`],
+    [
+      "唛头 Mark",
+      "货物名称 Description",
+      "型号 Model",
+      "数量 Quantity",
+      "单位 Unit",
+      `单价 Unit Price (${customsDoc.currency})`,
+      `金额 Amount (${customsDoc.currency})`,
+    ],
   ];
 
   let totalAmount = 0;
@@ -467,7 +620,7 @@ function createInvoiceSheet(customsDoc: CustomsDocument): XLSX.WorkSheet {
       item.quantity,
       item.unit,
       item.unitPrice,
-      amount
+      amount,
     ]);
   });
   data.push(["合计 Total", "", "", "", "", "", totalAmount]);
@@ -480,10 +633,34 @@ function createPackingListSheet(customsDoc: CustomsDocument): XLSX.WorkSheet {
   const data: Array<Array<string | number>> = [
     ["装箱单 PACKING LIST"],
     ["收货人 Consignee", customsDoc.consignee, "", "", "日期 Date", customsDoc.issueDate, ""],
-    ["地址 Address", customsDoc.consigneeAddress, "", "", "合同号 Contract No.", customsDoc.contractNo, ""],
-    ["运输路线 Route", `${customsDoc.exitPort} → ${customsDoc.destinationCountry}`, "", "", "包装种类 Package", customsDoc.packageType, ""],
+    [
+      "地址 Address",
+      customsDoc.consigneeAddress,
+      "",
+      "",
+      "合同号 Contract No.",
+      customsDoc.contractNo,
+      "",
+    ],
+    [
+      "运输路线 Route",
+      `${customsDoc.exitPort} → ${customsDoc.destinationCountry}`,
+      "",
+      "",
+      "包装种类 Package",
+      customsDoc.packageType,
+      "",
+    ],
     [],
-    ["箱号 Ctn.No.", "货物名称 Description", "箱数 Pkg", "数量 Quantity", "单位 Unit", "毛重 kg G.W.", "净重 kg N.W."],
+    [
+      "箱号 Ctn.No.",
+      "货物名称 Description",
+      "箱数 Pkg",
+      "数量 Quantity",
+      "单位 Unit",
+      "毛重 kg G.W.",
+      "净重 kg N.W.",
+    ],
   ];
 
   customsDoc.items.forEach((item, index) => {
@@ -494,7 +671,7 @@ function createPackingListSheet(customsDoc: CustomsDocument): XLSX.WorkSheet {
       item.quantity,
       item.unit,
       item.weightKg || 0,
-      Number(item.weightKg || 0) * 0.9
+      Number(item.weightKg || 0) * 0.9,
     ]);
   });
 
@@ -508,7 +685,7 @@ function createPackingListSheet(customsDoc: CustomsDocument): XLSX.WorkSheet {
     totalQuantity,
     "",
     totalWeight,
-    customsDoc.netWeight
+    customsDoc.netWeight,
   ]);
 
   return XLSX.utils.aoa_to_sheet(data);
@@ -519,9 +696,25 @@ function createContractSheet(customsDoc: CustomsDocument): XLSX.WorkSheet {
   const data: Array<Array<string | number>> = [
     ["销售合同 SALES CONTRACT"],
     ["卖方 Seller", customsDoc.shipper, "", "", "买方 Buyer", customsDoc.consignee, ""],
-    ["卖方地址 Address", customsDoc.shipperAddress, "", "", "买方地址 Address", customsDoc.consigneeAddress, ""],
+    [
+      "卖方地址 Address",
+      customsDoc.shipperAddress,
+      "",
+      "",
+      "买方地址 Address",
+      customsDoc.consigneeAddress,
+      "",
+    ],
     [],
-    ["序号 No.", "货物名称 Name of Commodity", "型号 Model", "数量 Quantity", "单位 Unit", `单价 Unit Price (${customsDoc.currency})`, `金额 Amount (${customsDoc.currency})`],
+    [
+      "序号 No.",
+      "货物名称 Name of Commodity",
+      "型号 Model",
+      "数量 Quantity",
+      "单位 Unit",
+      `单价 Unit Price (${customsDoc.currency})`,
+      `金额 Amount (${customsDoc.currency})`,
+    ],
   ];
 
   let totalAmount = 0;
@@ -535,13 +728,21 @@ function createContractSheet(customsDoc: CustomsDocument): XLSX.WorkSheet {
       item.quantity,
       item.unit,
       item.unitPrice,
-      amount
+      amount,
     ]);
   });
   data.push(["合计 Total", "", "", "", "", "", totalAmount]);
   data.push([]);
   data.push(["付款与交货条款 PAYMENT & DELIVERY TERMS"]);
-  data.push(["付款方式 Payment", customsDoc.paymentTerm, "", "", "交货条款 Delivery", `${customsDoc.incoterm} ${customsDoc.exitPort}`, ""]);
+  data.push([
+    "付款方式 Payment",
+    customsDoc.paymentTerm,
+    "",
+    "",
+    "交货条款 Delivery",
+    `${customsDoc.incoterm} ${customsDoc.exitPort}`,
+    "",
+  ]);
 
   return XLSX.utils.aoa_to_sheet(data);
 }

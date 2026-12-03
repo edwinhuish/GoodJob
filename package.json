@@ -3,11 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
+  "packageManager": "pnpm@10.24.0",
   "engines": {
     "node": ">=22.5.0",
     "pnpm": ">=9.0.0"
   },
   "scripts": {
+    "prepare": "husky",
+    "lint": "pnpm run typecheck && pnpm run lint:eslint && pnpm run format:check",
+    "lint:eslint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "pretest": "pnpm --filter @goodjob/integration-connector-sdk run build",
     "dev": "pnpm run app:dev",
     "dev:sqlite": "pnpm run app:dev",
@@ -33,9 +39,9 @@
     "db:patch:whatsapp-bindings": "node scripts/patch-whatsapp-binding-columns.mjs",
     "svn:check-database": "node scripts/check-database-safety.mjs",
     "install:all": "pnpm install",
-    "build": "pnpm -r --if-present run build",
-    "clean": "pnpm -r --if-present run clean",
-    "typecheck": "pnpm -r --if-present run typecheck",
+    "build": "turbo run build",
+    "clean": "turbo run clean --continue",
+    "typecheck": "turbo run typecheck",
     "test": "pnpm -r --if-present run test",
     "test:e2e": "pnpm --filter goodjob-crm-frontend run test:e2e",
     "deps:install-libreoffice": "node scripts/install-libreoffice.mjs"
@@ -43,7 +49,15 @@
   "devDependencies": {
     "archiver": "^8.0.0",
     "concurrently": "^9.2.1",
+    "eslint": "^9.39.4",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.1",
     "tar-stream": "^3.3.0",
+    "turbo": "^2.11.13",
+    "typescript-eslint": "^8.74.0",
     "yauzl": "^2.10.0"
   }
 }

@@ -44,7 +44,7 @@ export class EncryptionService {
       version: 1,
       iv: iv.toString("base64"),
       tag: cipher.getAuthTag().toString("base64"),
-      ciphertext: ciphertext.toString("base64")
+      ciphertext: ciphertext.toString("base64"),
     };
     return JSON.stringify(envelope);
   }
@@ -56,8 +56,7 @@ export class EncryptionService {
     decipher.setAuthTag(Buffer.from(envelope.tag, "base64"));
     return Buffer.concat([
       decipher.update(Buffer.from(envelope.ciphertext, "base64")),
-      decipher.final()
+      decipher.final(),
     ]).toString("utf8");
   }
 }
-

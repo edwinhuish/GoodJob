@@ -5,7 +5,8 @@ import type { TradeDocument, User } from "./types.js";
 
 const server = app.listen(0);
 const address = server.address();
-if (!address || typeof address === "string") throw new Error("Cannot start quote history workflow test server");
+if (!address || typeof address === "string")
+  throw new Error("Cannot start quote history workflow test server");
 const baseUrl = `http://127.0.0.1:${address.port}`;
 
 async function request(path: string, token = "", init: RequestInit = {}) {
@@ -14,8 +15,8 @@ async function request(path: string, token = "", init: RequestInit = {}) {
     headers: {
       ...(init.body ? { "content-type": "application/json" } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
-      ...(init.headers || {})
-    }
+      ...(init.headers || {}),
+    },
   });
   const json = await response.json().catch(() => ({}));
   return { response, json };
@@ -24,7 +25,7 @@ async function request(path: string, token = "", init: RequestInit = {}) {
 async function login(email: string) {
   const result = await request("/api/auth/login", "", {
     method: "POST",
-    body: JSON.stringify({ email, password: "goodjob123" })
+    body: JSON.stringify({ email, password: "goodjob123" }),
   });
   assert.equal(result.response.status, 200, `login failed: ${email}`);
   return String(result.json.token || "");
@@ -56,9 +57,29 @@ function documentBody(unitPrice = 125) {
     templateStyle: "rose",
     status: "ready",
     items: [
-      { product: "LED Flood Light", model: "FL-100", hsCode: "940541", quantity: 10, unit: "PCS", unitPrice, originCountry: "China", weightKg: 2, packageCount: 1 },
-      { product: "LED Driver", model: "DRV-24", hsCode: "850440", quantity: 5, unit: "PCS", unitPrice: 40, originCountry: "China", weightKg: 1, packageCount: 1 }
-    ]
+      {
+        product: "LED Flood Light",
+        model: "FL-100",
+        hsCode: "940541",
+        quantity: 10,
+        unit: "PCS",
+        unitPrice,
+        originCountry: "China",
+        weightKg: 2,
+        packageCount: 1,
+      },
+      {
+        product: "LED Driver",
+        model: "DRV-24",
+        hsCode: "850440",
+        quantity: 5,
+        unit: "PCS",
+        unitPrice: 40,
+        originCountry: "China",
+        weightKg: 1,
+        packageCount: 1,
+      },
+    ],
   } satisfies Partial<TradeDocument>;
 }
 
@@ -74,7 +95,7 @@ try {
     teamId: "quote-other-team",
     avatar: "QT",
     status: "active",
-    authVersion: 1
+    authVersion: 1,
   };
   store.users.push(otherTeamUser);
 
@@ -84,7 +105,10 @@ try {
   const anonymous = await request("/api/quote-history");
   assert.equal(anonymous.response.status, 401, "quote history must require authentication");
 
-  const created = await request("/api/trade-documents", adminToken, { method: "POST", body: JSON.stringify(documentBody()) });
+  const created = await request("/api/trade-documents", adminToken, {
+    method: "POST",
+    body: JSON.stringify(documentBody()),
+  });
   assert.equal(created.response.status, 200, JSON.stringify(created.json));
   assert.equal(created.json.dealSync.changed, true);
   const document = created.json.document as TradeDocument;
@@ -95,31 +119,73 @@ try {
   assert.equal(deal.items?.length, 2);
   assert.equal(store.quoteHistory.length, 1);
 
-  const duplicate = await request(`/api/trade-documents/${document.id}`, adminToken, { method: "PATCH", body: JSON.stringify(documentBody()) });
+  const duplicate = await request(`/api/trade-documents/${document.id}`, adminToken, {
+    method: "PATCH",
+    body: JSON.stringify(documentBody()),
+  });
   assert.equal(duplicate.response.status, 200, JSON.stringify(duplicate.json));
   assert.equal(duplicate.json.dealSync.changed, false);
   assert.equal(store.quoteHistory.length, 1, "identical save must not duplicate history");
 
-  const changed = await request(`/api/trade-documents/${document.id}`, adminToken, { method: "PATCH", body: JSON.stringify(documentBody(138)) });
+  const changed = await request(`/api/trade-documents/${document.id}`, adminToken, {
+    method: "PATCH",
+    body: JSON.stringify(documentBody(138)),
+  });
   assert.equal(changed.response.status, 200, JSON.stringify(changed.json));
   assert.equal(changed.json.dealSync.changed, true);
   assert.equal(deal.amount, 1580);
   assert.equal(store.quoteHistory.length, 2);
-  assert.ok(store.quoteHistory[0].changes.some((item) => item.includes("125.00") && item.includes("138.00")), "price change must include old and new values");
-  assert.ok(store.dealEvents.some((item) => item.dealId === "d1" && item.type === "quote" && item.content.includes("125.00") && item.content.includes("138.00")), "deal event must contain detailed price change");
-  assert.ok(store.internalMessages.some((item) => item.relatedType === "quote_history" && item.recipientId === "u_sales_shirley" && item.content.includes("125.00") && item.content.includes("138.00")), "deal owner notification must include the key price change");
+  assert.ok(
+    store.quoteHistory[0].changes.some(
+      (item) => item.includes("125.00") && item.includes("138.00"),
+    ),
+    "price change must include old and new values",
+  );
+  assert.ok(
+    store.dealEvents.some(
+      (item) =>
+        item.dealId === "d1" &&
+        item.type === "quote" &&
+        item.content.includes("125.00") &&
+        item.content.includes("138.00"),
+    ),
+    "deal event must contain detailed price change",
+  );
+  assert.ok(
+    store.internalMessages.some(
+      (item) =>
+        item.relatedType === "quote_history" &&
+        item.recipientId === "u_sales_shirley" &&
+        item.content.includes("125.00") &&
+        item.content.includes("138.00"),
+    ),
+    "deal owner notification must include the key price change",
+  );
 
-  const filtered = await request("/api/quote-history?dealId=d1&product=FL-100&currency=EUR", adminToken);
+  const filtered = await request(
+    "/api/quote-history?dealId=d1&product=FL-100&currency=EUR",
+    adminToken,
+  );
   assert.equal(filtered.response.status, 200);
   assert.equal(filtered.json.total, 2);
   assert.equal(filtered.json.summary.dealCount, 1);
   assert.equal(filtered.json.summary.productCount, 2);
 
-  const searchableFilters = await request("/api/quote-history?customerSearch=Nordic&dealSearch=Nordic&country=%E7%91%9E", adminToken);
+  const searchableFilters = await request(
+    "/api/quote-history?customerSearch=Nordic&dealSearch=Nordic&country=%E7%91%9E",
+    adminToken,
+  );
   assert.equal(searchableFilters.response.status, 200);
-  assert.equal(searchableFilters.json.total, 2, "typed customer, deal and country filters must support partial matching");
+  assert.equal(
+    searchableFilters.json.total,
+    2,
+    "typed customer, deal and country filters must support partial matching",
+  );
 
-  const productAnalysis = await request("/api/quote-history?mode=product&product=FL-100&country=%E7%91%9E%E5%85%B8", adminToken);
+  const productAnalysis = await request(
+    "/api/quote-history?mode=product&product=FL-100&country=%E7%91%9E%E5%85%B8",
+    adminToken,
+  );
   assert.equal(productAnalysis.response.status, 200);
   assert.equal(productAnalysis.json.productAnalysis.totalRecords, 2);
   assert.equal(productAnalysis.json.productAnalysis.rows.length, 1);
@@ -142,10 +208,27 @@ try {
   const isolated = await request("/api/quote-history?dealId=d1", otherToken);
   assert.equal(isolated.response.status, 200);
   assert.equal(isolated.json.total, 0, "other team must not see quote history");
-  const isolatedDetail = await request(`/api/quote-history/${store.quoteHistory[0].id}`, otherToken);
-  assert.equal(isolatedDetail.response.status, 404, "other team must not open quote history detail");
+  const isolatedDetail = await request(
+    `/api/quote-history/${store.quoteHistory[0].id}`,
+    otherToken,
+  );
+  assert.equal(
+    isolatedDetail.response.status,
+    404,
+    "other team must not open quote history detail",
+  );
 
-  console.log(JSON.stringify({ ok: true, pricingSync: true, deduplicated: true, changeAudit: true, wonRetention: true, teamIsolation: true, notification: true }));
+  console.log(
+    JSON.stringify({
+      ok: true,
+      pricingSync: true,
+      deduplicated: true,
+      changeAudit: true,
+      wonRetention: true,
+      teamIsolation: true,
+      notification: true,
+    }),
+  );
 } finally {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 }

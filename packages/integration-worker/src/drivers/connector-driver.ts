@@ -1,7 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import type {
   ConnectorDriverContract,
-  DriverHealthResult
+  DriverHealthResult,
 } from "@goodjob/integration-connector-sdk";
 import type { DiscoveredToolSnapshot } from "../mcp/tool-schema.js";
 import type { OAuthTransactionContext, StoredOAuthCredential } from "../oauth/oauth-types.js";
@@ -45,30 +45,53 @@ export interface DriverWebhookRegistrationInput {
   changeTypes: string;
 }
 
-export interface ConnectorDriver extends ConnectorDriverContract<DriverRuntimeContext, DriverDiscoveryResult, CallToolResult> {
-  readonly type: "native_mcp" | "microsoft_graph" | "google_workspace" | "google_drive" | "erpnext" | "easypost" | "wecom";
+export interface ConnectorDriver extends ConnectorDriverContract<
+  DriverRuntimeContext,
+  DriverDiscoveryResult,
+  CallToolResult
+> {
+  readonly type:
+    | "native_mcp"
+    | "microsoft_graph"
+    | "google_workspace"
+    | "google_drive"
+    | "erpnext"
+    | "easypost"
+    | "wecom";
   validateConfiguration(manifest: WorkerConnectorManifest): Promise<void> | void;
   healthCheck(context: DriverRuntimeContext): Promise<DriverHealthResult<DriverDiscoveryResult>>;
   prepareAuthorization(
     manifest: WorkerConnectorManifest,
     context: OAuthTransactionContext,
-    redirectUri: string
+    redirectUri: string,
   ): Promise<{ context: OAuthTransactionContext; issuer: string; resourceUri: string }>;
   completeAuthorization(
     manifest: WorkerConnectorManifest,
     context: OAuthTransactionContext,
-    redirectUri: string
+    redirectUri: string,
   ): Promise<DriverAuthorizationResult>;
-  refreshCredential(manifest: WorkerConnectorManifest, credential: StoredOAuthCredential): Promise<StoredOAuthCredential>;
-  revokeCredential(manifest: WorkerConnectorManifest, credential: StoredOAuthCredential): Promise<{ remoteRevocationSupported: boolean }>;
+  refreshCredential(
+    manifest: WorkerConnectorManifest,
+    credential: StoredOAuthCredential,
+  ): Promise<StoredOAuthCredential>;
+  revokeCredential(
+    manifest: WorkerConnectorManifest,
+    credential: StoredOAuthCredential,
+  ): Promise<{ remoteRevocationSupported: boolean }>;
   discoverTools(context: DriverRuntimeContext): Promise<DriverDiscoveryResult>;
   invokeTool(
     context: DriverRuntimeContext,
     remoteName: string,
-    input: Record<string, unknown>
+    input: Record<string, unknown>,
   ): Promise<CallToolResult>;
-  registerWebhook?(context: DriverRuntimeContext, input: DriverWebhookRegistrationInput): Promise<DriverWebhookSubscription>;
-  renewWebhook?(context: DriverRuntimeContext, subscriptionId: string): Promise<DriverWebhookSubscription>;
+  registerWebhook?(
+    context: DriverRuntimeContext,
+    input: DriverWebhookRegistrationInput,
+  ): Promise<DriverWebhookSubscription>;
+  renewWebhook?(
+    context: DriverRuntimeContext,
+    subscriptionId: string,
+  ): Promise<DriverWebhookSubscription>;
   unregisterWebhook?(context: DriverRuntimeContext, subscriptionId: string): Promise<void>;
   closeConnection(connectionId: string): Promise<void>;
 }

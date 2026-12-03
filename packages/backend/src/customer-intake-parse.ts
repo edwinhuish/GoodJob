@@ -30,7 +30,7 @@ export const CUSTOMER_INTAKE_FIELD_LIMITS: Record<string, number> = {
   otherNotes: 2000,
   defaultPortDischarge: 80,
   defaultIncoterm: 40,
-  defaultPaymentTerm: 120
+  defaultPaymentTerm: 120,
 };
 
 /**
@@ -60,10 +60,11 @@ export interface CustomerIntakeParseResult {
 
 /** 未知字段一律丢弃、超长截断、不合法的联系方式丢弃 */
 export function normalizeCustomerIntakeFields(raw: unknown) {
-  const source = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
-  const nested = source.fields && typeof source.fields === "object" && !Array.isArray(source.fields)
-    ? source.fields as Record<string, unknown>
-    : source;
+  const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const nested =
+    source.fields && typeof source.fields === "object" && !Array.isArray(source.fields)
+      ? (source.fields as Record<string, unknown>)
+      : source;
   const fields: Record<string, string> = {};
   const warnings: string[] = [];
   for (const [key, limit] of Object.entries(CUSTOMER_INTAKE_FIELD_LIMITS)) {
@@ -87,9 +88,10 @@ export function normalizeCustomerIntakeFields(raw: unknown) {
       .forEach((item) => warnings.push(item.trim().slice(0, 200)));
   }
   const summary = typeof source.summary === "string" ? source.summary.trim().slice(0, 200) : "";
-  const confidence = typeof source.confidence === "number" && Number.isFinite(source.confidence)
-    ? Math.max(0, Math.min(1, source.confidence))
-    : 0;
+  const confidence =
+    typeof source.confidence === "number" && Number.isFinite(source.confidence)
+      ? Math.max(0, Math.min(1, source.confidence))
+      : 0;
   return { fields, warnings, summary, confidence };
 }
 
@@ -112,7 +114,7 @@ export function parseCustomerIntakeResult(input: {
     confidence: 0,
     parseError: "",
     emptyReason: "",
-    rawPreview: ""
+    rawPreview: "",
   };
 
   if (!resultText) {
@@ -121,9 +123,7 @@ export function parseCustomerIntakeResult(input: {
     return {
       ...empty,
       outcome: "no_output",
-      parseError: failed
-        ? ""
-        : "CLI 没有返回任何内容，请重新识别或直接手工填写"
+      parseError: failed ? "" : "CLI 没有返回任何内容，请重新识别或直接手工填写",
     };
   }
 
@@ -142,7 +142,7 @@ export function parseCustomerIntakeResult(input: {
       rawPreview,
       parseError: input.outputTruncated
         ? "CLI 的返回内容太长被截断，没能拿到完整 JSON；请减少文件数量或改用更小的资料后重试"
-        : "CLI 返回的内容不是可解析的 JSON，请重新识别或直接手工填写"
+        : "CLI 返回的内容不是可解析的 JSON，请重新识别或直接手工填写",
     };
   }
 
@@ -157,8 +157,9 @@ export function parseCustomerIntakeResult(input: {
       summary: parsed.summary,
       confidence: parsed.confidence,
       parseError: "",
-      emptyReason: "识别已完成，但没有从这份资料里抽到可回填的客户字段（如公司名、联系人、邮箱、电话）",
-      rawPreview
+      emptyReason:
+        "识别已完成，但没有从这份资料里抽到可回填的客户字段（如公司名、联系人、邮箱、电话）",
+      rawPreview,
     };
   }
 
@@ -171,6 +172,6 @@ export function parseCustomerIntakeResult(input: {
     confidence: parsed.confidence,
     parseError: "",
     emptyReason: "",
-    rawPreview
+    rawPreview,
   };
 }

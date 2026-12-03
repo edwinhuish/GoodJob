@@ -22,7 +22,14 @@ import { existsSync } from "node:fs";
 import { fail, log, positionalArgs, run, warn } from "./lib/build-helpers.mjs";
 
 const HOME = os.homedir();
-const MAC_SOFFICE = path.join(HOME, "Applications", "LibreOffice.app", "Contents", "MacOS", "soffice");
+const MAC_SOFFICE = path.join(
+  HOME,
+  "Applications",
+  "LibreOffice.app",
+  "Contents",
+  "MacOS",
+  "soffice",
+);
 
 // Windows 上 LibreOffice 的可执行文件候选路径，顺序与安装方式对应。
 function windowsSofficeCandidates() {
@@ -91,7 +98,9 @@ async function macInstall() {
 
   const dmgPath = path.join(cacheDir, dmg);
   log(`挂载 ${dmgPath}`);
-  const attach = await run("hdiutil", ["attach", dmgPath, "-nobrowse", "-readonly"], { capture: true });
+  const attach = await run("hdiutil", ["attach", dmgPath, "-nobrowse", "-readonly"], {
+    capture: true,
+  });
   const mountLine = attach.stdout.split("\n").find((line) => line.includes("/Volumes/"));
   const mount = mountLine?.slice(mountLine.indexOf("/Volumes/")).trim();
   if (!mount) fail("挂载失败。");
@@ -99,15 +108,21 @@ async function macInstall() {
   log("复制到 ~/Applications");
   await fs.mkdir(path.join(HOME, "Applications"), { recursive: true });
   await fs.rm(path.join(HOME, "Applications", "LibreOffice.app"), { recursive: true, force: true });
-  const copied = await run("cp", ["-R", path.join(mount, "LibreOffice.app"), path.join(HOME, "Applications")], {
-    allowFailure: true,
-  });
+  const copied = await run(
+    "cp",
+    ["-R", path.join(mount, "LibreOffice.app"), path.join(HOME, "Applications")],
+    {
+      allowFailure: true,
+    },
+  );
   await run("hdiutil", ["detach", mount, "-quiet"], { allowFailure: true });
   if (copied.code !== 0) fail("复制失败。");
 
   if (!existsSync(MAC_SOFFICE)) fail("安装后仍找不到 soffice，请检查。");
   log(`完成：${MAC_SOFFICE}`);
-  log("中文字体由 packages/backend/resources/fontconfig/fonts.conf 提供，后端会自动注入，无需额外配置。");
+  log(
+    "中文字体由 packages/backend/resources/fontconfig/fonts.conf 提供，后端会自动注入，无需额外配置。",
+  );
 }
 
 async function windowsInstall({ msiPath, withPdfTools }) {
@@ -121,13 +136,15 @@ async function windowsInstall({ msiPath, withPdfTools }) {
     if (!existsSync(msiPath)) fail(`没有找到 MSI：${msiPath}`);
     // /a = administrative install：只解包、不写注册表、不要求管理员，
     // 效果等价于 macOS 上「把 .app 拖进 ~/Applications」。
-    const target = path.join(process.env.LOCALAPPDATA || path.join(HOME, "AppData", "Local"), "Programs", "LibreOffice");
-    log(`解包到用户目录（无需管理员）：${target}`);
-    const result = await run(
-      "msiexec.exe",
-      ["/a", msiPath, "/qb", `TARGETDIR=${target}`],
-      { allowFailure: true },
+    const target = path.join(
+      process.env.LOCALAPPDATA || path.join(HOME, "AppData", "Local"),
+      "Programs",
+      "LibreOffice",
     );
+    log(`解包到用户目录（无需管理员）：${target}`);
+    const result = await run("msiexec.exe", ["/a", msiPath, "/qb", `TARGETDIR=${target}`], {
+      allowFailure: true,
+    });
     if (result.code !== 0) fail(`msiexec 退出码 ${result.code}`);
   } else {
     const wingetProbe = await run("winget", ["--version"], { allowFailure: true });
@@ -175,7 +192,15 @@ async function windowsInstall({ msiPath, withPdfTools }) {
       log(`安装 ${id}...`);
       await run(
         "winget",
-        ["install", "--id", id, "--exact", "--accept-package-agreements", "--accept-source-agreements", "--silent"],
+        [
+          "install",
+          "--id",
+          id,
+          "--exact",
+          "--accept-package-agreements",
+          "--accept-source-agreements",
+          "--silent",
+        ],
         { allowFailure: true },
       );
     }

@@ -34,12 +34,15 @@ const TOKEN_MAP: Array<readonly [keyof HostThemeTokens, string]> = [
   ["brand", "--brand"],
   ["brandStrong", "--brand-hover"],
   ["brandTint", "--brand-soft"],
-  ["brandRing", "--brand-ring"]
+  ["brandRing", "--brand-ring"],
 ];
 
 /** 只接受颜色字面值，避免把任意字符串写进 CSS 自定义属性。 */
 function isSafeColor(value: string): boolean {
-  return /^#[0-9a-fA-F]{3,8}$/u.test(value) || /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*[\d.]+\s*)?\)$/u.test(value);
+  return (
+    /^#[0-9a-fA-F]{3,8}$/u.test(value) ||
+    /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*[\d.]+\s*)?\)$/u.test(value)
+  );
 }
 
 /** 把宿主主题令牌写到 `<html>` 的行内样式上，覆盖 styles.css 里的默认值。 */

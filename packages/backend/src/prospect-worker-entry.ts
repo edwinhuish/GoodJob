@@ -1,26 +1,12 @@
-import {
-  validateAuthSecurity
-} from "./auth.js";
-import {
-  validateAgentJobSecurity
-} from "./agent-job-security.js";
-import {
-  validateProviderCredentialSecurity
-} from "./credential-security.js";
-import {
-  validateMarketOpportunityCursorSecurity
-} from "./market-opportunity-list.js";
+import { validateAuthSecurity } from "./auth.js";
+import { validateAgentJobSecurity } from "./agent-job-security.js";
+import { validateProviderCredentialSecurity } from "./credential-security.js";
+import { validateMarketOpportunityCursorSecurity } from "./market-opportunity-list.js";
 import { createMysqlStore } from "./mysql-store.js";
-import {
-  ProspectWorkerService
-} from "./prospect-worker-service.js";
-import {
-  validateProspectRunSecurity
-} from "./prospect-runs.js";
+import { ProspectWorkerService } from "./prospect-worker-service.js";
+import { validateProspectRunSecurity } from "./prospect-runs.js";
 import { loadLocalEnv } from "./runtime-env.js";
-import {
-  validateTradeObservationCursorSecurity
-} from "./trade-observation-list.js";
+import { validateTradeObservationCursorSecurity } from "./trade-observation-list.js";
 
 loadLocalEnv();
 
@@ -40,17 +26,15 @@ async function startProspectWorker() {
   const shutdown = async (signal: NodeJS.Signals) => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(
-      `GoodJob CRM prospect worker received ${signal}, shutting down`
-    );
+    console.log(`GoodJob CRM prospect worker received ${signal}, shutting down`);
     try {
       await service.stop();
       await store.close?.();
       process.exit(0);
     } catch (error) {
       console.error(
-        "GoodJob CRM prospect worker shutdown failed: "
-        + (error instanceof Error ? error.message : String(error))
+        "GoodJob CRM prospect worker shutdown failed: " +
+          (error instanceof Error ? error.message : String(error)),
       );
       process.exit(1);
     }
@@ -62,8 +46,8 @@ async function startProspectWorker() {
 if (process.env.NODE_ENV !== "test") {
   void startProspectWorker().catch((error) => {
     console.error(
-      "GoodJob CRM prospect worker startup failed: "
-      + (error instanceof Error ? error.message : String(error))
+      "GoodJob CRM prospect worker startup failed: " +
+        (error instanceof Error ? error.message : String(error)),
     );
     process.exit(1);
   });

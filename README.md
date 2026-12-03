@@ -1,7 +1,7 @@
 # GoodJob CRM 外贸客户管理软件原型交付
+
 如果这个项目对你有帮助，欢迎自愿打赏支持：
 <img width="200" height="300" alt="cc8e0570ef598ec305bf7df5b98840d0" src="https://github.com/user-attachments/assets/7eb404f7-8bee-4c59-84aa-09d6b9335c59" />
-
 
 ## WhatsApp 集成
 
@@ -37,14 +37,14 @@ powershell -ExecutionPolicy Bypass -File .\setup-node-env.ps1
 
 本仓库是 pnpm monorepo，`packages/` 下每个目录是一个可独立构建的包：
 
-| 目录 | 包名 | 职责 |
-| --- | --- | --- |
-| `packages/backend` | `goodjob-crm-backend` | CRM 后端 API、数据与 AI 能力 |
-| `packages/frontend` | `goodjob-crm-frontend` | CRM 前端页面 |
-| `packages/integration-sdk` | `@goodjob/integration-connector-sdk` | 集成连接器 SDK 与清单 |
-| `packages/integration-worker` | `goodjob-crm-integration-worker` | 集成任务执行器 |
-| `packages/goodjob-runner` | `@goodjob/local-runner` | 本地运行器 CLI |
-| `packages/whatsapp-plugin` | `whatsapp-crm-plugin` | WhatsApp 插件（前后端一体的独立服务） |
+| 目录                          | 包名                                 | 职责                                  |
+| ----------------------------- | ------------------------------------ | ------------------------------------- |
+| `packages/backend`            | `goodjob-crm-backend`                | CRM 后端 API、数据与 AI 能力          |
+| `packages/frontend`           | `goodjob-crm-frontend`               | CRM 前端页面                          |
+| `packages/integration-sdk`    | `@goodjob/integration-connector-sdk` | 集成连接器 SDK 与清单                 |
+| `packages/integration-worker` | `goodjob-crm-integration-worker`     | 集成任务执行器                        |
+| `packages/goodjob-runner`     | `@goodjob/local-runner`              | 本地运行器 CLI                        |
+| `packages/whatsapp-plugin`    | `whatsapp-crm-plugin`                | WhatsApp 插件（前后端一体的独立服务） |
 
 命令作用域严格区分：
 
@@ -117,33 +117,33 @@ Node.js 与 pnpm 到 `.runtime-cache/`，不依赖系统已安装的 node / npm 
 运维脚本只放在 `deploy/`，仅随部署包分发，不注册到根 `package.json`；开发脚本只放在
 根 `scripts/`，只在开发机使用。两类脚本不混放。
 
-| 脚本 | 用途 |
-| --- | --- |
-| `install-docker-ubuntu.sh` | Ubuntu 一键安装 Docker 并拉起服务 |
-| `install.sh` | 首次安装部署（含迁移与启动） |
-| `configure.sh` | 生成/更新 `shared/deploy.env` 与密钥 |
-| `preflight.sh` | 部署前环境与端口体检 |
-| `manage.sh` | 日常起停、状态、日志、升级容器 |
-| `backup.sh` / `restore.sh` | 数据卷备份与恢复 |
-| `rollback.sh` | 回滚到上一个 release |
-| `update-from-svn.sh` | 服务器源码目录内拉取更新并拉取对应版本镜像 |
+| 脚本                         | 用途                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `install-docker-ubuntu.sh`   | Ubuntu 一键安装 Docker 并拉起服务                                                                           |
+| `install.sh`                 | 首次安装部署（含迁移与启动）                                                                                |
+| `configure.sh`               | 生成/更新 `shared/deploy.env` 与密钥                                                                        |
+| `preflight.sh`               | 部署前环境与端口体检                                                                                        |
+| `manage.sh`                  | 日常起停、状态、日志、升级容器                                                                              |
+| `backup.sh` / `restore.sh`   | 数据卷备份与恢复                                                                                            |
+| `rollback.sh`                | 回滚到上一个 release                                                                                        |
+| `update-from-svn.sh`         | 服务器源码目录内拉取更新并拉取对应版本镜像                                                                  |
 | `lib.sh` / `root-command.sh` | 公共函数库（路径解析、Compose 调用、数据卷归档/恢复、legacy PostgreSQL 启停、旧镜像清理）与部署包根入口转发 |
 
 根目录 `scripts/` 只放开发机脚本，不进入部署包。所有开发期脚本都在根 `package.json`
 的 `scripts` 字段注册，无需进入目录逐个执行。发行打包不进 `package.json`，见下节。
 
-| 命令 | 脚本 | 用途 |
-| --- | --- | --- |
-| `pnpm run crm:doctor` | `crm-control.mjs` | 本地前置环境检查 |
-| `pnpm run crm:status` / `crm:start` / `crm:stop` / `crm:restart` | `crm-control.mjs` | 本地服务起停与状态 |
-| `pnpm run crm:logs` | `crm-control.mjs` | 查看本地服务日志 |
-| `pnpm run crm:mysql-start` / `crm:mysql-stop` | `crm-control.mjs` | 本地 MySQL 实例控制 |
-| `pnpm run db:profiles:provision` | `provision-local-databases.mjs` | 初始化个人/开发/测试三套数据库 |
-| `pnpm run db:profiles:status` | `database-profile-status.mjs` | 查看各档位连接状态 |
-| `pnpm run db:patch:whatsapp-bindings` | `patch-whatsapp-binding-columns.mjs` | 老库补齐 `whatsapp_bindings` 字段 |
-| `pnpm run svn:check-database` | `check-database-safety.mjs` | 提交前检查数据库相关改动 |
-| `pnpm run check:whatsapp-connectivity` | `check-whatsapp-connectivity.mjs` | 检查代理、前端与代理出口连通性 |
-| `pnpm run deps:install-libreoffice` | `install-libreoffice.mjs` | 安装文档预览依赖 LibreOffice（自动适配 macOS / Windows / Linux） |
+| 命令                                                             | 脚本                                 | 用途                                                             |
+| ---------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------- |
+| `pnpm run crm:doctor`                                            | `crm-control.mjs`                    | 本地前置环境检查                                                 |
+| `pnpm run crm:status` / `crm:start` / `crm:stop` / `crm:restart` | `crm-control.mjs`                    | 本地服务起停与状态                                               |
+| `pnpm run crm:logs`                                              | `crm-control.mjs`                    | 查看本地服务日志                                                 |
+| `pnpm run crm:mysql-start` / `crm:mysql-stop`                    | `crm-control.mjs`                    | 本地 MySQL 实例控制                                              |
+| `pnpm run db:profiles:provision`                                 | `provision-local-databases.mjs`      | 初始化个人/开发/测试三套数据库                                   |
+| `pnpm run db:profiles:status`                                    | `database-profile-status.mjs`        | 查看各档位连接状态                                               |
+| `pnpm run db:patch:whatsapp-bindings`                            | `patch-whatsapp-binding-columns.mjs` | 老库补齐 `whatsapp_bindings` 字段                                |
+| `pnpm run svn:check-database`                                    | `check-database-safety.mjs`          | 提交前检查数据库相关改动                                         |
+| `pnpm run check:whatsapp-connectivity`                           | `check-whatsapp-connectivity.mjs`    | 检查代理、前端与代理出口连通性                                   |
+| `pnpm run deps:install-libreoffice`                              | `install-libreoffice.mjs`            | 安装文档预览依赖 LibreOffice（自动适配 macOS / Windows / Linux） |
 
 目录说明：
 
@@ -161,13 +161,13 @@ scripts/
 
 发行打包使用 `build/` 下的平台原生脚本，不注册到 `package.json`：
 
-| 平台 | 命令 | 产物 |
-| --- | --- | --- |
-| macOS | `bash build/mac/build.sh [版本号]` | `dist-packages/goodjob-crm-v<版本>-mac.tar.gz` |
-| Windows | `powershell -ExecutionPolicy Bypass -File build\win\build.ps1` | `dist-packages/GoodJob-CRM-v<版本>-Windows-x64-Portable.zip` |
-| Windows 校验 | `... build.ps1 -Task test -Archive <ZIP>` | 便携包结构校验报告 |
-| Windows 更新镜像 | `... build.ps1 -Task mirror -Version <版本> -MirrorDir <目录> [-AssetBaseUrl <前缀>]` | `manifest.json` + `manifest.sig` + 增量包 |
-| 容器镜像 | GitHub Actions `release.yml`（tag `v*` 触发） | GHCR 上的三个镜像 |
+| 平台             | 命令                                                                                  | 产物                                                         |
+| ---------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| macOS            | `bash build/mac/build.sh [版本号]`                                                    | `dist-packages/goodjob-crm-v<版本>-mac.tar.gz`               |
+| Windows          | `powershell -ExecutionPolicy Bypass -File build\win\build.ps1`                        | `dist-packages/GoodJob-CRM-v<版本>-Windows-x64-Portable.zip` |
+| Windows 校验     | `... build.ps1 -Task test -Archive <ZIP>`                                             | 便携包结构校验报告                                           |
+| Windows 更新镜像 | `... build.ps1 -Task mirror -Version <版本> -MirrorDir <目录> [-AssetBaseUrl <前缀>]` | `manifest.json` + `manifest.sig` + 增量包                    |
+| 容器镜像         | GitHub Actions `release.yml`（tag `v*` 触发）                                         | GHCR 上的三个镜像                                            |
 
 两个构建脚本都会先把独立 Node.js 与 pnpm 下载到 `.runtime-cache/`，再据此执行安装、
 编译与打包，不读取系统 PATH 上的 node / npm / pnpm。
@@ -367,20 +367,20 @@ GoodJob CRM 是一款面向外贸销售团队的网页版客户管理软件，�
 
 ## 5. 功能自我辩论与最终取舍
 
-| 功能 | 支持理由 | 反对理由 | 专业结论 |
-|---|---|---|---|
-| 客户跟进进度提醒 | 外贸销售周期长，报价和样品节点容易丢；提醒能直接减少遗忘损失 | 过多提醒会让业务员麻木 | 必做。默认只提醒高价值、逾期、报价后未回三类，允许个人自定义频率 |
-| 导入导出 | 外贸团队历史客户多，Excel 迁移是上线门槛；导出是经营分析刚需 | 导出可能带来数据泄露 | 必做。导入开放，导出按角色、字段、审批和水印控制 |
-| 美观报表 | 主管需要快速看市场、漏斗和团队效率 | 早期数据不完整时报表可能误导 | 必做但分层。先做漏斗、跟进健康度、国家分布，后续再做预测模型 |
-| 沟通企业微信 | 国内团队高频使用企微，提醒触达率高 | 外贸客户未必使用企微，且接口权限有门槛 | 必做团队侧企微，不把它当海外客户唯一沟通工具；先做提醒和会话归档 |
-| 数据本地化 MySQL | 满足企业私有化、可审计、可备份诉求 | 运维成本高于纯 SaaS | 必做。采用本地 MySQL + 标准备份 + 操作审计 |
-| 资料维护 | 外贸销售强依赖产品参数、认证资料、报价话术，资料不统一会直接影响转化 | 如果只做文件夹，会变成网盘，价值不高 | 必做。资料必须类目化、版本化、审核化，并能关联考试 |
-| 销售在线考试 | 产品知识复杂，新人培训和老销售复训需要量化结果 | 考试可能增加销售负担 | 必做但要轻量。按产品类目短考试，错题反推资料维护和复训 |
-| OCR 名片识别小工具 | 展会和拜访场景名片多，手工录入慢且容易错 | OCR 识别可能有误，需要人工复核 | 必做为小工具。识别后必须可编辑、可勾选、可去重，再同步到线索 |
-| 待办清单 | 销售每天跨客户、资料、考试、线索处理多个任务，需要统一入口 | 如果只是普通列表，会变成另一个提醒页 | 必做。必须放首页，并支持优先级、关联业务对象、筛选、负责人、进度和洞察 |
-| 自动 AI 客户评分 | 可提升线索优先级 | 首版数据样本不足，容易误判 | 暂不作为 MVP 核心。先用规则评分，保留 AI 字段扩展 |
-| 全渠道邮件收发 | 外贸邮件非常关键 | 邮箱协议和送达率复杂，首版容易拖慢进度 | 首版记录邮件与附件，二期做邮箱深度同步 |
-| 拖拽式自定义流程 | 不同行业销售阶段不同 | 太早开放会造成配置混乱 | 提供管理员阶段配置，但限制字段和状态数量 |
+| 功能               | 支持理由                                                             | 反对理由                               | 专业结论                                                               |
+| ------------------ | -------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------- |
+| 客户跟进进度提醒   | 外贸销售周期长，报价和样品节点容易丢；提醒能直接减少遗忘损失         | 过多提醒会让业务员麻木                 | 必做。默认只提醒高价值、逾期、报价后未回三类，允许个人自定义频率       |
+| 导入导出           | 外贸团队历史客户多，Excel 迁移是上线门槛；导出是经营分析刚需         | 导出可能带来数据泄露                   | 必做。导入开放，导出按角色、字段、审批和水印控制                       |
+| 美观报表           | 主管需要快速看市场、漏斗和团队效率                                   | 早期数据不完整时报表可能误导           | 必做但分层。先做漏斗、跟进健康度、国家分布，后续再做预测模型           |
+| 沟通企业微信       | 国内团队高频使用企微，提醒触达率高                                   | 外贸客户未必使用企微，且接口权限有门槛 | 必做团队侧企微，不把它当海外客户唯一沟通工具；先做提醒和会话归档       |
+| 数据本地化 MySQL   | 满足企业私有化、可审计、可备份诉求                                   | 运维成本高于纯 SaaS                    | 必做。采用本地 MySQL + 标准备份 + 操作审计                             |
+| 资料维护           | 外贸销售强依赖产品参数、认证资料、报价话术，资料不统一会直接影响转化 | 如果只做文件夹，会变成网盘，价值不高   | 必做。资料必须类目化、版本化、审核化，并能关联考试                     |
+| 销售在线考试       | 产品知识复杂，新人培训和老销售复训需要量化结果                       | 考试可能增加销售负担                   | 必做但要轻量。按产品类目短考试，错题反推资料维护和复训                 |
+| OCR 名片识别小工具 | 展会和拜访场景名片多，手工录入慢且容易错                             | OCR 识别可能有误，需要人工复核         | 必做为小工具。识别后必须可编辑、可勾选、可去重，再同步到线索           |
+| 待办清单           | 销售每天跨客户、资料、考试、线索处理多个任务，需要统一入口           | 如果只是普通列表，会变成另一个提醒页   | 必做。必须放首页，并支持优先级、关联业务对象、筛选、负责人、进度和洞察 |
+| 自动 AI 客户评分   | 可提升线索优先级                                                     | 首版数据样本不足，容易误判             | 暂不作为 MVP 核心。先用规则评分，保留 AI 字段扩展                      |
+| 全渠道邮件收发     | 外贸邮件非常关键                                                     | 邮箱协议和送达率复杂，首版容易拖慢进度 | 首版记录邮件与附件，二期做邮箱深度同步                                 |
+| 拖拽式自定义流程   | 不同行业销售阶段不同                                                 | 太早开放会造成配置混乱                 | 提供管理员阶段配置，但限制字段和状态数量                               |
 
 ## 6. MVP 范围
 
@@ -577,6 +577,7 @@ pnpm run test:e2e
 ```
 
 页面级自动化测试覆盖登录、待办、客户、资料维护、在线考试、OCR 同步和经营汇报导出。
+
 - 邮件完整双向同步
 - 多语言前台
 - 财务回款模块

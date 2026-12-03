@@ -35,25 +35,66 @@ function renderExecutiveReport(report: ExecutiveReport) {
   setHtml("#reportWeightedForecast", reportMoneyHtml(report.metrics.weightedForecast));
   setHtml("#reportExpectedAmount", reportMoneyHtml(report.metrics.expectedThisMonth));
   setHtml("#reportRiskAmount", reportMoneyHtml(report.metrics.riskAmounts));
-  setHtml("#reportWinRate", `<b>${report.metrics.winRate === null ? "暂无可计算数据" : `${report.metrics.winRate}%`}</b><span>${report.metrics.closedCount} 个本月已关闭商机</span>`);
-  setHtml("#reportConclusions", report.conclusions.map((item, index) => `
+  setHtml(
+    "#reportWinRate",
+    `<b>${report.metrics.winRate === null ? "暂无可计算数据" : `${report.metrics.winRate}%`}</b><span>${report.metrics.closedCount} 个本月已关闭商机</span>`,
+  );
+  setHtml(
+    "#reportConclusions",
+    report.conclusions
+      .map(
+        (item, index) => `
     <div class="summary-card"><strong>结论 ${index + 1}：${escapeHtml(item.title)}</strong><p>${escapeHtml(item.detail)}</p></div>
-  `).join(""));
-  setHtml("#reportFunnel", report.funnel.map((row) => `
+  `,
+      )
+      .join(""),
+  );
+  setHtml(
+    "#reportFunnel",
+    report.funnel
+      .map(
+        (row) => `
     <div class="funnel-step">
       <b>${escapeHtml(row.stage)}</b>
       <div class="bar" style="--w:${Math.max(0, Math.min(100, row.width))}%"></div>
       <span>${row.count} 单</span>
       <strong title="${escapeHtml(reportMoneyText(row.amounts))}">${escapeHtml(reportMoneyText(row.amounts))}${row.riskCount ? ` · 风险 ${row.riskCount}` : ""}</strong>
     </div>
-  `).join(""));
-  setHtml("#reportActions", report.actions.length ? report.actions.map((item, index) => `
+  `,
+      )
+      .join(""),
+  );
+  setHtml(
+    "#reportActions",
+    report.actions.length
+      ? report.actions
+          .map(
+            (item, index) => `
     <div class="insight-item"><i>${index + 1}</i><div><b>${escapeHtml(item.title)}</b><span>${escapeHtml(item.detail)}</span></div></div>
-  `).join("") : `<div class="insight-item"><i>✓</i><div><b>暂无紧急行动项</b><span>当前范围未识别到风险商机或本月预计成交商机。</span></div></div>`);
-  const marketColors = ["var(--brand)", "var(--green)", "var(--amber)", "var(--violet)", "var(--rose)"];
-  setHtml("#reportMarket", report.market.length ? report.market.map((row, index) => `
+  `,
+          )
+          .join("")
+      : `<div class="insight-item"><i>✓</i><div><b>暂无紧急行动项</b><span>当前范围未识别到风险商机或本月预计成交商机。</span></div></div>`,
+  );
+  const marketColors = [
+    "var(--brand)",
+    "var(--green)",
+    "var(--amber)",
+    "var(--violet)",
+    "var(--rose)",
+  ];
+  setHtml(
+    "#reportMarket",
+    report.market.length
+      ? report.market
+          .map(
+            (row, index) => `
     <span><i style="--color:${marketColors[index % marketColors.length]}"></i>${escapeHtml(row.region)} ${row.share}% · ${row.count} 单 · ${escapeHtml(reportMoneyText(row.amounts))}${row.riskCount ? ` · 风险 ${row.riskCount}` : ""}</span>
-  `).join("") : `<span class="report-empty">暂无市场数据</span>`);
+  `,
+          )
+          .join("")
+      : `<span class="report-empty">暂无市场数据</span>`,
+  );
   const donut = qs<HTMLElement>("#reports .donut");
   if (donut) {
     let cursor = 0;
@@ -65,15 +106,36 @@ function renderExecutiveReport(report: ExecutiveReport) {
     donut.style.background = segments.length ? `conic-gradient(${segments.join(",")})` : "#e8edf5";
   }
   const maxForecastCount = Math.max(...report.forecastByStage.map((row) => row.count), 1);
-  setHtml("#reportForecast", report.forecastByStage.map((row, index) => `
+  setHtml(
+    "#reportForecast",
+    report.forecastByStage
+      .map(
+        (row, index) => `
     <div><i style="--h:${row.count ? Math.max(18, Math.round((row.count / maxForecastCount) * 150)) : 4}px; --c:${marketColors[index % marketColors.length]}"></i>
     <span>${escapeHtml(row.stage)} ${Math.round(row.weight * 100)}%<br>${escapeHtml(reportMoneyText(row.weightedAmounts))}</span></div>
-  `).join(""));
+  `,
+      )
+      .join(""),
+  );
   setText("#reportPerformanceTitle", report.performanceTitle);
-  setHtml("#reportPerformanceRows", report.performance.length ? report.performance.map((row) => `
+  setHtml(
+    "#reportPerformanceRows",
+    report.performance.length
+      ? report.performance
+          .map(
+            (row) => `
     <tr><td>${escapeHtml(row.owner)}</td><td>${row.customerCount}</td><td>${row.followUpCount}</td><td>${row.activeDealCount}</td><td>${escapeHtml(reportMoneyText(row.forecastAmounts))}</td><td>${badge(row.riskLabel, row.riskCount ? "amber" : "green")}</td></tr>
-  `).join("") : `<tr><td colspan="6">暂无可展示人员数据</td></tr>`);
-  setHtml("#reportPerformanceCards", report.performance.length ? report.performance.map((row) => `
+  `,
+          )
+          .join("")
+      : `<tr><td colspan="6">暂无可展示人员数据</td></tr>`,
+  );
+  setHtml(
+    "#reportPerformanceCards",
+    report.performance.length
+      ? report.performance
+          .map(
+            (row) => `
     <article class="report-performance-card">
       <header><b>${escapeHtml(row.owner)}</b>${badge(row.riskLabel, row.riskCount ? "amber" : "green")}</header>
       <dl>
@@ -83,8 +145,15 @@ function renderExecutiveReport(report: ExecutiveReport) {
         <div><dt>加权预测</dt><dd>${escapeHtml(reportMoneyText(row.forecastAmounts))}</dd></div>
       </dl>
     </article>
-  `).join("") : `<div class="report-empty">暂无可展示人员数据</div>`);
-  setHtml("#reportDefinitions", report.definitions.map((item) => `<li>${escapeHtml(item)}</li>`).join(""));
+  `,
+          )
+          .join("")
+      : `<div class="report-empty">暂无可展示人员数据</div>`,
+  );
+  setHtml(
+    "#reportDefinitions",
+    report.definitions.map((item) => `<li>${escapeHtml(item)}</li>`).join(""),
+  );
   const riskButton = qs<HTMLButtonElement>("#reportRiskDetailButton");
   if (riskButton) {
     riskButton.textContent = `查看风险明细（${report.riskRows.length}）`;
@@ -95,14 +164,20 @@ function renderExecutiveReport(report: ExecutiveReport) {
 export async function refreshExecutiveReport(showToast = false) {
   const button = qs<HTMLButtonElement>("#reportRefreshButton");
   try {
-    if (button) { button.disabled = true; button.textContent = "刷新中"; }
+    if (button) {
+      button.disabled = true;
+      button.textContent = "刷新中";
+    }
     const report = await api<ExecutiveReport>("/api/reports/executive");
     renderExecutiveReport(report);
     if (showToast) toast("经营快照已刷新");
   } catch (error) {
     toast(error instanceof Error ? error.message : "经营快照加载失败", "error");
   } finally {
-    if (button) { button.disabled = false; button.textContent = "刷新数据"; }
+    if (button) {
+      button.disabled = false;
+      button.textContent = "刷新数据";
+    }
   }
 }
 
@@ -112,19 +187,27 @@ export function openReportRiskModal() {
     toast("当前范围暂无风险商机");
     return;
   }
-  openModal("风险商机明细", `
-    <div class="insight-list">${rows.map((row, index) => `
+  openModal(
+    "风险商机明细",
+    `
+    <div class="insight-list">${rows
+      .map(
+        (row, index) => `
       <div class="insight-item">
         <i>${index + 1}</i>
         <div><b>${escapeHtml(row.customer)} · ${escapeHtml(row.stage)} · ${escapeHtml(row.currency)} ${Number(row.amount).toLocaleString("en-US")}</b>
         <span>${escapeHtml(row.owner)} · ${escapeHtml(row.riskReasons.join("、"))}<br>下一动作：${escapeHtml(row.nextAction || "待补充")} · 预计成交：${escapeHtml(row.expectedCloseAt || "待补充")}</span></div>
       </div>
-    `).join("")}</div>
-  `, `<button class="btn primary" data-modal-close>关闭</button>`);
+    `,
+      )
+      .join("")}</div>
+  `,
+    `<button class="btn primary" data-modal-close>关闭</button>`,
+  );
 }
 
 export async function exportReport() {
-  const report = state.executiveReport || await api<ExecutiveReport>("/api/reports/executive");
+  const report = state.executiveReport || (await api<ExecutiveReport>("/api/reports/executive"));
   if (!state.executiveReport) renderExecutiveReport(report);
   const content = [
     report.title,
@@ -148,10 +231,12 @@ export async function exportReport() {
     ...report.conclusions.map((item, index) => `${index + 1}. ${item.title}：${item.detail}`),
     "",
     "管理动作",
-    ...(report.actions.length ? report.actions.map((item, index) => `${index + 1}. ${item.title}：${item.detail}`) : ["暂无紧急行动项"]),
+    ...(report.actions.length
+      ? report.actions.map((item, index) => `${index + 1}. ${item.title}：${item.detail}`)
+      : ["暂无紧急行动项"]),
     "",
     "统计定义",
-    ...report.definitions.map((item, index) => `${index + 1}. ${item}`)
+    ...report.definitions.map((item, index) => `${index + 1}. ${item}`),
   ].join("\n");
   const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
   const link = document.createElement("a");
@@ -163,7 +248,11 @@ export async function exportReport() {
 }
 
 export function openReportNoteModal() {
-  openModal("汇报备注", `<div class="form-field full"><label>备注</label><input id="reportNoteInput" value="${escapeHtml(state.reportNote)}" placeholder="补充本周管理重点，不会覆盖系统统计结论"></div>`, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveReportNoteButton">保存备注</button>`);
+  openModal(
+    "汇报备注",
+    `<div class="form-field full"><label>备注</label><input id="reportNoteInput" value="${escapeHtml(state.reportNote)}" placeholder="补充本周管理重点，不会覆盖系统统计结论"></div>`,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveReportNoteButton">保存备注</button>`,
+  );
   qs("#saveReportNoteButton")?.addEventListener("click", saveReportNote);
 }
 
@@ -171,7 +260,7 @@ async function saveReportNote() {
   const note = qs<HTMLInputElement>("#reportNoteInput")?.value.trim() || "";
   const result = await api<{ note: string }>("/api/reports/executive/note", {
     method: "PATCH",
-    body: JSON.stringify({ note })
+    body: JSON.stringify({ note }),
   });
   state.reportNote = result.note;
   const hero = qs<HTMLElement>("#reportHeroNote");
@@ -199,7 +288,13 @@ export function collaborationDateTime(value: string) {
   if (!value) return "";
   const date = new Date(value);
   return Number.isFinite(date.getTime())
-    ? date.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })
+    ? date.toLocaleString("zh-CN", {
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
     : value;
 }
 

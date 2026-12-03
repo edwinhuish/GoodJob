@@ -9,13 +9,14 @@
 import assert from "node:assert/strict";
 import {
   normalizeCustomerIntakeFields,
-  parseCustomerIntakeResult
+  parseCustomerIntakeResult,
 } from "./customer-intake-parse.js";
 
 // ── 1. 正常：抽到字段 ─────────────────────────────────────────────
 const ok = parseCustomerIntakeResult({
-  resultText: '{"fields":{"company":"ACME Trading","email":"buyer@acme.example"},"confidence":0.8,"warnings":[],"summary":"展会名片"}',
-  status: "succeeded"
+  resultText:
+    '{"fields":{"company":"ACME Trading","email":"buyer@acme.example"},"confidence":0.8,"warnings":[],"summary":"展会名片"}',
+  status: "succeeded",
 });
 assert.equal(ok.outcome, "ok");
 assert.equal(ok.usable, true);
@@ -30,9 +31,9 @@ const emptyResult = parseCustomerIntakeResult({
     fields: { company: "", email: "", phone: "" },
     confidence: 0,
     warnings: ["文件为二进制 .xls 格式，Read 工具无法解析其内容，需人工用表格软件打开核对"],
-    summary: "该 .xls 二进制表格未识别到任何客户信息。"
+    summary: "该 .xls 二进制表格未识别到任何客户信息。",
   }),
-  status: "succeeded"
+  status: "succeeded",
 });
 assert.equal(emptyResult.outcome, "empty");
 assert.equal(emptyResult.usable, false, "没抽到字段就仍然不算可用");
@@ -46,7 +47,7 @@ assert.match(emptyResult.rawPreview, /二进制/u, "原始返回片段要留给�
 // ── 3. 真的解析不出 JSON（模型只回了散文）────────────────────────
 const prose = parseCustomerIntakeResult({
   resultText: "我无法读取该文件，请人工核对后填写。",
-  status: "succeeded"
+  status: "succeeded",
 });
 assert.equal(prose.outcome, "unparsable");
 assert.equal(prose.parseError, "CLI 返回的内容不是可解析的 JSON，请重新识别或直接手工填写");
@@ -56,7 +57,7 @@ assert.match(prose.rawPreview, /无法读取/u);
 const truncated = parseCustomerIntakeResult({
   resultText: '{"fields":{"company":"ACME Trad',
   status: "succeeded",
-  outputTruncated: true
+  outputTruncated: true,
 });
 assert.equal(truncated.outcome, "unparsable");
 assert.match(truncated.parseError, /截断/u);
@@ -73,8 +74,9 @@ assert.equal(failed.parseError, "");
 
 // ── 7. 全角标点 / 整段裸换行 / 尾随逗号：容错修复后仍要能解析 ─────
 const messy = parseCustomerIntakeResult({
-  resultText: '｛"fields"：{"company"："宁波精锐机械有限公司","otherNotes":"第一行\n第二行"}，"confidence"：0.6，"warnings"：[]，"summary"："名片"，｝',
-  status: "succeeded"
+  resultText:
+    '｛"fields"：{"company"："宁波精锐机械有限公司","otherNotes":"第一行\n第二行"}，"confidence"：0.6，"warnings"：[]，"summary"："名片"，｝',
+  status: "succeeded",
 });
 assert.equal(messy.outcome, "ok", "全角花括号 / 全角冒号 / 裸换行 / 尾随逗号都应被修复后解析");
 assert.equal(messy.fields.company, "宁波精锐机械有限公司");
@@ -85,16 +87,24 @@ const trimmed = normalizeCustomerIntakeFields({
   fields: {
     company: "A".repeat(300),
     whatsapp: "0151 1234 5678",
-    unknownField: "不该出现"
-  }
+    unknownField: "不该出现",
+  },
 });
 assert.equal(trimmed.fields.company.length, 120, "超出上限要截断");
 assert.equal(trimmed.fields.whatsapp, undefined, "不含国家码的号码要丢掉");
-assert.ok(trimmed.warnings.some((item) => item.includes("WhatsApp")), "丢掉的号码要给出警告");
+assert.ok(
+  trimmed.warnings.some((item) => item.includes("WhatsApp")),
+  "丢掉的号码要给出警告",
+);
 assert.equal(trimmed.fields.unknownField, undefined, "白名单外的字段一律不要");
 
 // ── 9. 合法 WhatsApp 归一化 + 顶层平铺结构也要认 ──────────────────
-assert.equal(normalizeCustomerIntakeFields({ fields: { whatsapp: "+49 151 1234 5678" } }).fields.whatsapp, "+4915112345678");
-assert.deepEqual(Object.keys(normalizeCustomerIntakeFields({ company: "Flat Ltd" }).fields), ["company"]);
+assert.equal(
+  normalizeCustomerIntakeFields({ fields: { whatsapp: "+49 151 1234 5678" } }).fields.whatsapp,
+  "+4915112345678",
+);
+assert.deepEqual(Object.keys(normalizeCustomerIntakeFields({ company: "Flat Ltd" }).fields), [
+  "company",
+]);
 
 console.log("✓ 客户资料识别归因：9 组断言全部通过（含二进制表格零字段场景）");

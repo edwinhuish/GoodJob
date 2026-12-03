@@ -2,7 +2,7 @@ import {
   assertConnectorDriverContract,
   type ConnectorDriverContract,
   type ConnectorManifest,
-  type DriverHealthResult
+  type DriverHealthResult,
 } from "./connector-manifest.js";
 
 export interface DriverComplianceOptions<TContext, TDiscovery, TResult> {
@@ -31,8 +31,15 @@ export interface DriverComplianceReport {
 }
 
 const forbiddenContextKeys = new Set([
-  "actor", "currentuser", "customer", "customerdata", "lead", "opportunity",
-  "crmrecord", "user", "userdata"
+  "actor",
+  "currentuser",
+  "customer",
+  "customerdata",
+  "lead",
+  "opportunity",
+  "crmrecord",
+  "user",
+  "userdata",
 ]);
 
 function fail(message: string): never {
@@ -48,20 +55,24 @@ function assertMinimizedContext(value: unknown, path = "context", seen = new Set
     return;
   }
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-    if (forbiddenContextKeys.has(key.toLowerCase())) fail(`${path}.${key} 不得携带 CRM 用户或业务对象`);
+    if (forbiddenContextKeys.has(key.toLowerCase()))
+      fail(`${path}.${key} 不得携带 CRM 用户或业务对象`);
     assertMinimizedContext(child, `${path}.${key}`, seen);
   }
 }
 
 function assertHealthEvidence<TDiscovery>(health: DriverHealthResult<TDiscovery>) {
   if (health.ok !== true) fail("健康检查必须明确返回 ok=true");
-  if (!Number.isFinite(health.latencyMs) || health.latencyMs < 0) fail("健康检查必须返回非负 latencyMs");
-  if (!health.checkedAt || Number.isNaN(Date.parse(health.checkedAt))) fail("健康检查必须返回有效 checkedAt");
-  if (health.discovery === undefined && health.details === undefined) fail("健康检查必须返回 discovery 或 details 证据");
+  if (!Number.isFinite(health.latencyMs) || health.latencyMs < 0)
+    fail("健康检查必须返回非负 latencyMs");
+  if (!health.checkedAt || Number.isNaN(Date.parse(health.checkedAt)))
+    fail("健康检查必须返回有效 checkedAt");
+  if (health.discovery === undefined && health.details === undefined)
+    fail("健康检查必须返回 discovery 或 details 证据");
 }
 
 export async function runConnectorDriverComplianceSuite<TContext, TDiscovery, TResult>(
-  options: DriverComplianceOptions<TContext, TDiscovery, TResult>
+  options: DriverComplianceOptions<TContext, TDiscovery, TResult>,
 ): Promise<DriverComplianceReport> {
   assertConnectorDriverContract(options.driver);
   await options.driver.validateConfiguration(options.validManifest);
@@ -83,13 +94,18 @@ export async function runConnectorDriverComplianceSuite<TContext, TDiscovery, TR
     const names = options.getToolNames(discovery);
     toolsDiscovered = names.length;
     if (!names.length || names.length > options.maxTools) fail("发现工具数量必须受限且不能为空");
-    if (new Set(names).size !== names.length || names.some((name) => !name.trim())) fail("工具名称必须规范且唯一");
+    if (new Set(names).size !== names.length || names.some((name) => !name.trim()))
+      fail("工具名称必须规范且唯一");
     if (!names.includes(options.knownToolName)) fail("测试用已知工具未出现在发现结果中");
 
     const health = await options.driver.healthCheck(options.context);
     assertHealthEvidence(health);
 
-    const result = await options.driver.invokeTool(options.context, options.knownToolName, options.knownToolInput);
+    const result = await options.driver.invokeTool(
+      options.context,
+      options.knownToolName,
+      options.knownToolInput,
+    );
     options.validateKnownResult(result);
     knownToolInvoked = true;
     try {
@@ -99,7 +115,9 @@ export async function runConnectorDriverComplianceSuite<TContext, TDiscovery, TR
     }
     if (!unknownToolDenied) fail("未知工具未被明确拒绝");
   } finally {
-    await options.driver.closeConnection(String((options.context as Record<string, unknown>)?.connectionId || "compliance"));
+    await options.driver.closeConnection(
+      String((options.context as Record<string, unknown>)?.connectionId || "compliance"),
+    );
     connectionClosed = true;
   }
 
@@ -112,6 +130,6 @@ export async function runConnectorDriverComplianceSuite<TContext, TDiscovery, TR
     healthEvidence: true,
     knownToolInvoked,
     unknownToolDenied,
-    connectionClosed
+    connectionClosed,
   };
 }

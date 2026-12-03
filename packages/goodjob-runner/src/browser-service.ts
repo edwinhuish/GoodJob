@@ -44,37 +44,76 @@ function portFromEnvironment(raw: string | undefined, fallback: number, variable
 
 export function browserExecutablePath(environment: NodeJS.ProcessEnv = process.env) {
   const configured = environment.GOODJOB_BROWSER_EXECUTABLE || "";
-  const fromPath = String(environment.PATH || "").split(path.delimiter).flatMap((directory) => [
-    path.join(directory, "google-chrome"),
-    path.join(directory, "google-chrome-stable"),
-    path.join(directory, "chromium"),
-    path.join(directory, "chromium-browser")
-  ]);
+  const fromPath = String(environment.PATH || "")
+    .split(path.delimiter)
+    .flatMap((directory) => [
+      path.join(directory, "google-chrome"),
+      path.join(directory, "google-chrome-stable"),
+      path.join(directory, "chromium"),
+      path.join(directory, "chromium-browser"),
+    ]);
   const candidates = [
     configured,
-    ...(process.platform === "darwin" ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"] : []),
-    ...(process.platform === "win32" ? [
-      path.join(environment.PROGRAMFILES || "", "Google", "Chrome", "Application", "chrome.exe"),
-      path.join(environment["PROGRAMFILES(X86)"] || "", "Google", "Chrome", "Application", "chrome.exe")
-    ] : []),
-    ...fromPath
+    ...(process.platform === "darwin"
+      ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+      : []),
+    ...(process.platform === "win32"
+      ? [
+          path.join(
+            environment.PROGRAMFILES || "",
+            "Google",
+            "Chrome",
+            "Application",
+            "chrome.exe",
+          ),
+          path.join(
+            environment["PROGRAMFILES(X86)"] || "",
+            "Google",
+            "Chrome",
+            "Application",
+            "chrome.exe",
+          ),
+        ]
+      : []),
+    ...fromPath,
   ].filter(Boolean);
   const executable = candidates.find((candidate) => existsSync(candidate));
-  if (!executable) throw new Error("未找到可用的 Google Chrome/Chromium，请安装浏览器或设置 GOODJOB_BROWSER_EXECUTABLE");
+  if (!executable)
+    throw new Error(
+      "未找到可用的 Google Chrome/Chromium，请安装浏览器或设置 GOODJOB_BROWSER_EXECUTABLE",
+    );
   return executable;
 }
 
 export function browserServiceConfiguration(
   environment: NodeJS.ProcessEnv = process.env,
-  overrides: BrowserServiceOverrides = {}
+  overrides: BrowserServiceOverrides = {},
 ): BrowserServiceConfiguration {
   const host = overrides.host || DEFAULT_HOST;
   if (host !== DEFAULT_HOST) throw new Error("独立浏览器服务只允许绑定 127.0.0.1");
-  const port = overrides.port ?? portFromEnvironment(environment.GOODJOB_BROWSER_MCP_PORT, DEFAULT_PORT, "GOODJOB_BROWSER_MCP_PORT");
-  const cdpPort = overrides.cdpPort ?? portFromEnvironment(environment.GOODJOB_BROWSER_CDP_PORT, DEFAULT_CDP_PORT, "GOODJOB_BROWSER_CDP_PORT");
+  const port =
+    overrides.port ??
+    portFromEnvironment(
+      environment.GOODJOB_BROWSER_MCP_PORT,
+      DEFAULT_PORT,
+      "GOODJOB_BROWSER_MCP_PORT",
+    );
+  const cdpPort =
+    overrides.cdpPort ??
+    portFromEnvironment(
+      environment.GOODJOB_BROWSER_CDP_PORT,
+      DEFAULT_CDP_PORT,
+      "GOODJOB_BROWSER_CDP_PORT",
+    );
   if (port === cdpPort) throw new Error("浏览器 MCP 端口和 CDP 端口不能相同");
-  const dataDir = overrides.dataDir || environment.GOODJOB_BROWSER_DATA_DIR || path.join(homedir(), ".goodjob", "browser-profile");
-  const outputDir = overrides.outputDir || environment.GOODJOB_BROWSER_OUTPUT_DIR || path.join(homedir(), ".goodjob", "browser-output");
+  const dataDir =
+    overrides.dataDir ||
+    environment.GOODJOB_BROWSER_DATA_DIR ||
+    path.join(homedir(), ".goodjob", "browser-profile");
+  const outputDir =
+    overrides.outputDir ||
+    environment.GOODJOB_BROWSER_OUTPUT_DIR ||
+    path.join(homedir(), ".goodjob", "browser-output");
   return {
     host,
     port,
@@ -84,7 +123,7 @@ export function browserServiceConfiguration(
     dataDir: path.resolve(dataDir),
     outputDir: path.resolve(outputDir),
     proxyServer: overrides.proxyServer ?? environment.GOODJOB_BROWSER_PROXY_SERVER ?? "",
-    executablePath: overrides.executablePath || browserExecutablePath(environment)
+    executablePath: overrides.executablePath || browserExecutablePath(environment),
   };
 }
 
@@ -109,15 +148,21 @@ function isPortReachable(host: string, port: number, timeoutMs = 500): Promise<b
   });
 }
 
-export function isBrowserServiceReachable(configuration = browserServiceConfiguration(), timeoutMs = 500) {
+export function isBrowserServiceReachable(
+  configuration = browserServiceConfiguration(),
+  timeoutMs = 500,
+) {
   return isPortReachable(configuration.host, configuration.port, timeoutMs);
 }
 
-export async function isBrowserCdpReady(configuration = browserServiceConfiguration(), timeoutMs = 1_500) {
+export async function isBrowserCdpReady(
+  configuration = browserServiceConfiguration(),
+  timeoutMs = 1_500,
+) {
   try {
     const response = await requestLocalJson<Record<string, unknown>>(
       `${configuration.cdpUrl}/json/version`,
-      { timeoutMs }
+      { timeoutMs },
     );
     return response.ok && typeof response.data?.webSocketDebuggerUrl === "string";
   } catch {
@@ -127,7 +172,7 @@ export async function isBrowserCdpReady(configuration = browserServiceConfigurat
 
 export async function isBrowserMcpReady(
   configuration = browserServiceConfiguration(),
-  timeoutMs = 1_500
+  timeoutMs = 1_500,
 ) {
   try {
     const response = await requestLocalJson<Record<string, unknown>>(configuration.url, {
@@ -135,7 +180,7 @@ export async function isBrowserMcpReady(
       timeoutMs,
       headers: {
         accept: "application/json, text/event-stream",
-        "content-type": "application/json"
+        "content-type": "application/json",
       },
       body: JSON.stringify({
         jsonrpc: "2.0",
@@ -144,9 +189,9 @@ export async function isBrowserMcpReady(
         params: {
           protocolVersion: "2025-06-18",
           capabilities: {},
-          clientInfo: { name: "goodjob-runner-health", version: "1" }
-        }
-      })
+          clientInfo: { name: "goodjob-runner-health", version: "1" },
+        },
+      }),
     });
     return response.ok && response.text.includes('"name":"Playwright"');
   } catch {
@@ -173,18 +218,22 @@ async function stopChild(child: ChildProcess) {
 }
 
 export async function startBrowserService(
-  overrides: BrowserServiceOverrides = {}
+  overrides: BrowserServiceOverrides = {},
 ): Promise<BrowserService> {
   const configuration = browserServiceConfiguration(process.env, overrides);
   if (await isBrowserServiceReachable(configuration)) {
-    throw new Error(`浏览器 MCP 端口 ${configuration.port} 已被占用，请停止重复的 Runner 或修改 GOODJOB_BROWSER_MCP_PORT`);
+    throw new Error(
+      `浏览器 MCP 端口 ${configuration.port} 已被占用，请停止重复的 Runner 或修改 GOODJOB_BROWSER_MCP_PORT`,
+    );
   }
   if (await isPortReachable(configuration.host, configuration.cdpPort)) {
-    throw new Error(`浏览器 CDP 端口 ${configuration.cdpPort} 已被占用，请停止重复的 Runner 或修改 GOODJOB_BROWSER_CDP_PORT`);
+    throw new Error(
+      `浏览器 CDP 端口 ${configuration.cdpPort} 已被占用，请停止重复的 Runner 或修改 GOODJOB_BROWSER_CDP_PORT`,
+    );
   }
   await Promise.all([
     mkdir(configuration.dataDir, { recursive: true, mode: 0o700 }),
-    mkdir(configuration.outputDir, { recursive: true, mode: 0o700 })
+    mkdir(configuration.outputDir, { recursive: true, mode: 0o700 }),
   ]);
   await Promise.all([chmod(configuration.dataDir, 0o700), chmod(configuration.outputDir, 0o700)]);
 
@@ -195,7 +244,7 @@ export async function startBrowserService(
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-default-apps",
-    "--disable-sync"
+    "--disable-sync",
   ];
   if (configuration.proxyServer) browserArgs.push(`--proxy-server=${configuration.proxyServer}`);
   if (process.env.NODE_ENV === "test") browserArgs.push("--headless=new", "--disable-gpu");
@@ -204,46 +253,66 @@ export async function startBrowserService(
     cwd: configuration.outputDir,
     env: process.env,
     shell: false,
-    stdio: ["ignore", "pipe", "pipe"]
+    stdio: ["ignore", "pipe", "pipe"],
   });
   let browserDiagnostics = "";
-  const captureBrowser = (chunk: Buffer) => { browserDiagnostics = `${browserDiagnostics}${chunk.toString("utf8")}`.slice(-6_000); };
+  const captureBrowser = (chunk: Buffer) => {
+    browserDiagnostics = `${browserDiagnostics}${chunk.toString("utf8")}`.slice(-6_000);
+  };
   browserChild.stdout?.on("data", captureBrowser);
   browserChild.stderr?.on("data", captureBrowser);
   const browserDeadline = Date.now() + START_TIMEOUT_MS;
-  while (Date.now() < browserDeadline && browserChild.exitCode === null && !browserChild.signalCode) {
+  while (
+    Date.now() < browserDeadline &&
+    browserChild.exitCode === null &&
+    !browserChild.signalCode
+  ) {
     if (await isBrowserCdpReady(configuration, 500)) break;
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
   if (!(await isBrowserCdpReady(configuration, 1_000))) {
     await stopChild(browserChild);
-    throw new Error(`独立 Chrome 启动失败${browserDiagnostics.trim() ? `：${browserDiagnostics.trim()}` : ""}`);
+    throw new Error(
+      `独立 Chrome 启动失败${browserDiagnostics.trim() ? `：${browserDiagnostics.trim()}` : ""}`,
+    );
   }
 
   const args = [
     browserMcpCliPath(),
-    "--host", configuration.host,
-    "--port", String(configuration.port),
-    "--cdp-endpoint", configuration.cdpUrl,
-    "--cdp-timeout", "30000",
-    "--output-dir", configuration.outputDir,
-    "--output-max-size", "52428800",
+    "--host",
+    configuration.host,
+    "--port",
+    String(configuration.port),
+    "--cdp-endpoint",
+    configuration.cdpUrl,
+    "--cdp-timeout",
+    "30000",
+    "--output-dir",
+    configuration.outputDir,
+    "--output-max-size",
+    "52428800",
     "--shared-browser-context",
     "--block-service-workers",
-    "--image-responses", "omit",
-    "--timeout-action", "10000",
-    "--timeout-navigation", "60000",
-    "--allowed-hosts", `${configuration.host}:${configuration.port},localhost:${configuration.port}`
+    "--image-responses",
+    "omit",
+    "--timeout-action",
+    "10000",
+    "--timeout-navigation",
+    "60000",
+    "--allowed-hosts",
+    `${configuration.host}:${configuration.port},localhost:${configuration.port}`,
   ];
   const child = spawn(process.execPath, args, {
     cwd: configuration.outputDir,
     env: { ...process.env, NO_COLOR: "1" },
     shell: false,
-    stdio: ["ignore", "pipe", "pipe"]
+    stdio: ["ignore", "pipe", "pipe"],
   });
 
   let diagnostics = "";
-  const capture = (chunk: Buffer) => { diagnostics = `${diagnostics}${chunk.toString("utf8")}`.slice(-6_000); };
+  const capture = (chunk: Buffer) => {
+    diagnostics = `${diagnostics}${chunk.toString("utf8")}`.slice(-6_000);
+  };
   child.stdout?.on("data", capture);
   child.stderr?.on("data", capture);
 
@@ -268,7 +337,7 @@ export async function startBrowserService(
       stopped = true;
       await stopChild(child);
       await stopChild(browserChild);
-    }
+    },
   };
 }
 
@@ -283,7 +352,7 @@ export async function startBrowserService(
  * 所以这里把失败收成返回值，让 Runner 无论浏览器是否可用都保持存活。
  */
 export async function tryStartBrowserService(
-  overrides: BrowserServiceOverrides = {}
+  overrides: BrowserServiceOverrides = {},
 ): Promise<{ service: BrowserService | null; error: string }> {
   try {
     return { service: await startBrowserService(overrides), error: "" };

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { cleanTranscript, needsSimplifiedZh, pcm16ToWav, promptForLanguage, refineLanguage } from "../src/server/services/call-transcribe-service";
+import {
+  cleanTranscript,
+  needsSimplifiedZh,
+  pcm16ToWav,
+  promptForLanguage,
+  refineLanguage,
+} from "../src/server/services/call-transcribe-service";
 
 /**
  * WAV 封装的回归测试。
@@ -102,11 +108,17 @@ describe("cleanTranscript", () => {
   });
 
   it("真话一个字都不改", () => {
-    expect(cleanTranscript("Wait for my confirmation, please.")).toBe("Wait for my confirmation, please.");
-    expect(cleanTranscript("No, no, no, that is not what I meant.")).toBe("No, no, no, that is not what I meant.");
+    expect(cleanTranscript("Wait for my confirmation, please.")).toBe(
+      "Wait for my confirmation, please.",
+    );
+    expect(cleanTranscript("No, no, no, that is not what I meant.")).toBe(
+      "No, no, no, that is not what I meant.",
+    );
     expect(cleanTranscript("好的，我明天把报价单发给你。")).toBe("好的，我明天把报价单发给你。");
     // 标记只在**整句就是标记**时才丢；夹在正文里的型号/规格要留着
-    expect(cleanTranscript("We need 3000 pcs of TR-700 (black).")).toBe("We need 3000 pcs of TR-700 (black).");
+    expect(cleanTranscript("We need 3000 pcs of TR-700 (black).")).toBe(
+      "We need 3000 pcs of TR-700 (black).",
+    );
   });
 
   it("空白输入返回空串（不是 undefined，调用方要能直接判空）", () => {

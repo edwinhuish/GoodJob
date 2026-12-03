@@ -1,10 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-async function login(
-  page: import("@playwright/test").Page,
-  email: string,
-  expectedName: string
-) {
+async function login(page: import("@playwright/test").Page, email: string, expectedName: string) {
   await page.goto("/");
   await page.locator("#loginEmail").fill(email);
   await page.locator("#loginPassword").fill("goodjob123");
@@ -79,9 +75,11 @@ test("daily report and internal message collaboration flow", async ({ page }) =>
   await expect(page.locator("#internalMessageNavBadge")).toHaveText(/[1-9]\d*/);
   await expect(page.locator("#internalMessageNavBadge")).not.toHaveAttribute("hidden", "");
   await openView(page, "inbox");
-  const commentNotification = page.locator("#inboxMessageList .inbox-message-row", {
-    hasText: "评论了你的日报"
-  }).first();
+  const commentNotification = page
+    .locator("#inboxMessageList .inbox-message-row", {
+      hasText: "评论了你的日报",
+    })
+    .first();
   await expect(commentNotification).toBeVisible();
   await commentNotification.click();
   await expect(commentNotification).not.toHaveClass(/unread/);
@@ -96,9 +94,11 @@ test("daily report and internal message collaboration flow", async ({ page }) =>
   await logout(page);
   await login(page, "alex@goodjob.com", "Alex");
   await openView(page, "inbox");
-  const replyNotification = page.locator("#inboxMessageList .inbox-message-row", {
-    hasText: "回复了你的日报评论"
-  }).first();
+  const replyNotification = page
+    .locator("#inboxMessageList .inbox-message-row", {
+      hasText: "回复了你的日报评论",
+    })
+    .first();
   await expect(replyNotification).toBeVisible();
   await replyNotification.click();
   await expect(replyNotification).not.toHaveClass(/unread/);
@@ -111,9 +111,11 @@ test("collaboration pages fit a mobile viewport", async ({ page }) => {
   for (const view of ["daily-reports", "inbox"]) {
     await openView(page, view);
     const hasHorizontalOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
     );
     expect(hasHorizontalOverflow).toBe(false);
-    await expect(page.locator(`#${view} .collab-page-head .head-actions .btn`).first()).toBeVisible();
+    await expect(
+      page.locator(`#${view} .collab-page-head .head-actions .btn`).first(),
+    ).toBeVisible();
   }
 });

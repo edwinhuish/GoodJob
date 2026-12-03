@@ -25,14 +25,21 @@ try {
     delete process.env.EMAIL_TRACKING_SECRET;
     delete process.env.EMAIL_TRACKING_BASE_URL;
     const file = join(dir, "ok.json");
-    writeFileSync(file, JSON.stringify({
-      JWT_SECRET: "deploy-test-jwt-secret-0123456789abcdef",
-      EMAIL_TRACKING_SECRET: "deploy-test-tracking",
-      EMAIL_TRACKING_BASE_URL: "https://crm.example.com/"
-    }));
+    writeFileSync(
+      file,
+      JSON.stringify({
+        JWT_SECRET: "deploy-test-jwt-secret-0123456789abcdef",
+        EMAIL_TRACKING_SECRET: "deploy-test-tracking",
+        EMAIL_TRACKING_BASE_URL: "https://crm.example.com/",
+      }),
+    );
     const result = loadDeploySecrets({ file });
     assert.equal(result.loaded, true);
-    assert.deepEqual(result.appliedKeys.sort(), ["EMAIL_TRACKING_BASE_URL", "EMAIL_TRACKING_SECRET", "JWT_SECRET"]);
+    assert.deepEqual(result.appliedKeys.sort(), [
+      "EMAIL_TRACKING_BASE_URL",
+      "EMAIL_TRACKING_SECRET",
+      "JWT_SECRET",
+    ]);
     assert.equal(process.env.JWT_SECRET, "deploy-test-jwt-secret-0123456789abcdef");
     assert.equal(process.env.EMAIL_TRACKING_BASE_URL, "https://crm.example.com/");
   });
@@ -55,7 +62,10 @@ try {
   check("非字符串与空白值被忽略", () => {
     delete process.env.EMAIL_TRACKING_SECRET;
     const file = join(dir, "noise.json");
-    writeFileSync(file, JSON.stringify({ EMAIL_TRACKING_SECRET: "   ", JWT_SECRET: 123, OTHER: "x" }));
+    writeFileSync(
+      file,
+      JSON.stringify({ EMAIL_TRACKING_SECRET: "   ", JWT_SECRET: 123, OTHER: "x" }),
+    );
     const result = loadDeploySecrets({ file });
     assert.equal(result.appliedKeys.length, 0);
     assert.equal(process.env.EMAIL_TRACKING_SECRET, undefined);

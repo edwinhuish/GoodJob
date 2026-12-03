@@ -10,7 +10,7 @@ import {
   supplierCodeSequence,
   supplierDuplicateKey,
   supplierFromRow,
-  type Supplier
+  type Supplier,
 } from "./supplier-repository.js";
 
 // ---------------------------------------------------------------------------
@@ -48,7 +48,7 @@ function existing(): Supplier {
     source: "展会",
     remark: "合作 3 年",
     createdAt: "2026-10-01T00:00:00.000Z",
-    updatedAt: "2026-10-02T00:00:00.000Z"
+    updatedAt: "2026-10-02T00:00:00.000Z",
   };
 }
 
@@ -66,8 +66,10 @@ const patched = normalizeSupplierInput({ phone: "  +49 40 123  " }, existing());
 ok(patched.phone === "+49 40 123", "提交的字段要 trim 后写入");
 ok(patched.company === "Acme Sensors", "未提交的 company 不能被清空");
 ok(patched.companyFullName === "Acme Sensors GmbH", "未提交的全名要保留原值");
-ok(patched.leadTimeDays === 30 && patched.grade === "B" && patched.status === "active",
-  "未提交的交期/分级/状态要保留原值");
+ok(
+  patched.leadTimeDays === 30 && patched.grade === "B" && patched.status === "active",
+  "未提交的交期/分级/状态要保留原值",
+);
 
 // —— 显式清空全名 = 回落简称，不是留空 ——
 const cleared = normalizeSupplierInput({ companyFullName: "" }, existing());
@@ -109,38 +111,58 @@ const row = supplierFromRow({
   source: "官网",
   remark: "",
   created_at: new Date("2026-10-03T00:00:00.000Z"),
-  updated_at: new Date("2026-10-04T00:00:00.000Z")
+  updated_at: new Date("2026-10-04T00:00:00.000Z"),
 });
 ok(row.ownerId === "u_9" && row.teamId === "team_9", "归属字段要映射到 ownerId/teamId");
-ok(row.companyFullName === "Nordic Scale AB" && row.paymentTerm === "T/T 100%", "snake_case 列名要正确映射");
-ok(row.leadTimeDays === 21 && row.grade === "A" && row.status === "paused", "数值/枚举列要正确还原");
+ok(
+  row.companyFullName === "Nordic Scale AB" && row.paymentTerm === "T/T 100%",
+  "snake_case 列名要正确映射",
+);
+ok(
+  row.leadTimeDays === 21 && row.grade === "A" && row.status === "paused",
+  "数值/枚举列要正确还原",
+);
 ok(row.createdAt === "2026-10-03T00:00:00.000Z", "DATETIME 要转成 ISO 字符串给前端");
 
 // —— 缺列 / 脏行不能抛错 ——
 const sparse = supplierFromRow({});
-ok(sparse.id === "" && sparse.company === "" && sparse.grade === "C" && sparse.status === "active",
-  "空行要回落安全默认值而不是抛错");
+ok(
+  sparse.id === "" && sparse.company === "" && sparse.grade === "C" && sparse.status === "active",
+  "空行要回落安全默认值而不是抛错",
+);
 
 // —— 重复判定：大小写 / 空格 / 国家 ——
-ok(supplierDuplicateKey("Acme  Sensors", "Germany") === supplierDuplicateKey("acme sensors", "germany"),
-  "大小写与多余空格不能绕过重复拦截");
-ok(supplierDuplicateKey("Acme Sensors", "Germany") !== supplierDuplicateKey("Acme Sensors", "Austria"),
-  "同名不同国家视为两家（集团子公司很常见）");
+ok(
+  supplierDuplicateKey("Acme  Sensors", "Germany") ===
+    supplierDuplicateKey("acme sensors", "germany"),
+  "大小写与多余空格不能绕过重复拦截",
+);
+ok(
+  supplierDuplicateKey("Acme Sensors", "Germany") !==
+    supplierDuplicateKey("Acme Sensors", "Austria"),
+  "同名不同国家视为两家（集团子公司很常见）",
+);
 ok(supplierDuplicateKey("", "") === "|", "空值也要稳定，不能返回 undefined");
 
 // —— 供应商编码：清洗 / 顺延 / 人工码兼容 ——
 ok(normalizeSupplierCode("  sup-0012 ") === "SUP-0012", "编码要去空格并统一大写");
 ok(normalizeSupplierCode("acme_01.x") === "ACME_01.X", "点/下划线/连字符属于合法编码字符");
 ok(normalizeSupplierCode("供应商 12") === "12", "中文等非法字符要剔除，只留 ASCII");
-ok(normalizeSupplierCode(null) === "" && normalizeSupplierCode(undefined) === "",
-  "未填编码返回空串（由仓库自动生成），不能变成字符串 \"null\"");
+ok(
+  normalizeSupplierCode(null) === "" && normalizeSupplierCode(undefined) === "",
+  '未填编码返回空串（由仓库自动生成），不能变成字符串 "null"',
+);
 ok(normalizeSupplierCode("x".repeat(60)).length === 40, "编码超长要截断到 40 位（列宽上限）");
 
 ok(supplierCodeSequence("SUP-0007") === 7, "自动码要能解析出序号");
-ok(supplierCodeSequence("ACME-01") === 0 && supplierCodeSequence("SUP-ABC") === 0,
-  "人工码不参与自动顺延，否则会算出莫名奇妙的号");
-ok(supplierCodeFromSequence(1) === "SUP-0001" && supplierCodeFromSequence(42) === "SUP-0042",
-  "自动码固定四位补零");
+ok(
+  supplierCodeSequence("ACME-01") === 0 && supplierCodeSequence("SUP-ABC") === 0,
+  "人工码不参与自动顺延，否则会算出莫名奇妙的号",
+);
+ok(
+  supplierCodeFromSequence(1) === "SUP-0001" && supplierCodeFromSequence(42) === "SUP-0042",
+  "自动码固定四位补零",
+);
 ok(supplierCodeFromSequence(0) === "SUP-0001", "0/负数要兜到 1，不能生成 SUP-0000");
 ok(nextSupplierCode([]) === "SUP-0001", "空库第一家从 0001 起");
 ok(nextSupplierCode(["SUP-0002", "ACME-99"]) === "SUP-0003", "人工码不能把自动序号顶高");
@@ -156,7 +178,10 @@ const codeKept = normalizeSupplierInput({ code: "  " }, existing());
 ok(codeKept.code === "SUP-0007", "编辑时把编码清空要保留原值，不能改成空串");
 const codeIgnored = normalizeSupplierInput({ phone: "+49 2" }, existing());
 ok(codeIgnored.code === "SUP-0007", "未提交 code 时要保留原编码");
-ok(supplierFromRow({ supplier_code: "SUP-0042" }).code === "SUP-0042", "supplier_code 列要映射到 code");
+ok(
+  supplierFromRow({ supplier_code: "SUP-0042" }).code === "SUP-0042",
+  "supplier_code 列要映射到 code",
+);
 ok(sparse.code === "", "缺列的行编码为空串（老库尚未回填时也不能抛错）");
 
 console.log(JSON.stringify({ ok: true, checked: passed }, null, 2));

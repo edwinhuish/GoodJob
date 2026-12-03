@@ -23,7 +23,8 @@ const CRC_TABLE = (() => {
 
 export function crc32(buffer: Buffer, seed = 0): number {
   let crc = (seed ^ -1) >>> 0;
-  for (let i = 0; i < buffer.length; i += 1) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ buffer[i]) & 0xff];
+  for (let i = 0; i < buffer.length; i += 1)
+    crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ buffer[i]) & 0xff];
   return (crc ^ -1) >>> 0;
 }
 
@@ -35,7 +36,10 @@ const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/iu;
  * 非法字符 `<>:"|?*`、设备保留名（CON/NUL/COM1…）、结尾的点或空格，在 NTFS 上都会出问题。
  */
 export function sanitizeZipName(name: string, fallback = "file"): string {
-  const leaf = String(name || "").split(/[\\/]/u).pop() || "";
+  const leaf =
+    String(name || "")
+      .split(/[\\/]/u)
+      .pop() || "";
   const cleaned = leaf
     .replace(/[\u0000-\u001f\u007f]/gu, "")
     // 保留中文：只挡 Windows 非法字符，不做 ASCII 化
@@ -72,8 +76,14 @@ export function dedupeZipNames(names: string[]): string[] {
 }
 
 function dosDateTime(date: Date) {
-  const time = ((date.getHours() & 0x1f) << 11) | ((date.getMinutes() & 0x3f) << 5) | (Math.floor(date.getSeconds() / 2) & 0x1f);
-  const day = (((date.getFullYear() - 1980) & 0x7f) << 9) | (((date.getMonth() + 1) & 0x0f) << 5) | (date.getDate() & 0x1f);
+  const time =
+    ((date.getHours() & 0x1f) << 11) |
+    ((date.getMinutes() & 0x3f) << 5) |
+    (Math.floor(date.getSeconds() / 2) & 0x1f);
+  const day =
+    (((date.getFullYear() - 1980) & 0x7f) << 9) |
+    (((date.getMonth() + 1) & 0x0f) << 5) |
+    (date.getDate() & 0x1f);
   return { time, day };
 }
 
@@ -89,7 +99,10 @@ export interface ZipEntry {
  * 用 data descriptor 是因为 CRC 必须读完才知道；先把 header 发出去，
  * 用户能立刻开始下载，而不是等服务器读完整个包。
  */
-export function buildZipStream(entries: ZipEntry[], onError?: (name: string, error: Error) => void): Readable {
+export function buildZipStream(
+  entries: ZipEntry[],
+  onError?: (name: string, error: Error) => void,
+): Readable {
   const names = dedupeZipNames(entries.map((entry) => entry.name));
   const central: Buffer[] = [];
   let offset = 0;

@@ -33,7 +33,11 @@ services:
     expose:
       - "3306"
     healthcheck:
-      test: ["CMD-SHELL", "MYSQL_PWD=$$(cat /run/secrets/mysql_root_password) mysqladmin ping -h 127.0.0.1 -u root --silent"]
+      test:
+        [
+          "CMD-SHELL",
+          "MYSQL_PWD=$$(cat /run/secrets/mysql_root_password) mysqladmin ping -h 127.0.0.1 -u root --silent",
+        ]
       interval: 30s
       timeout: 5s
       retries: 20

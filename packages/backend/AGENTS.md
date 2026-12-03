@@ -5,19 +5,19 @@
 
 ## 结构
 
-| 路径 | 内容 |
-| --- | --- |
-| `src/server.ts` / `server-core.ts` / `server-network.ts` | 启动入口、核心装配、网络与端口 |
-| `src/app-settings.ts` | 环境变量与运行配置解析 |
-| `src/routes/` | 路由层（31 个文件，每个业务域一个） |
-| `src/iam/` | 权限、角色、审批图、平台 MFA |
-| `src/integrations/` | 外部集成控制面：连接器目录、凭据保险箱、OAuth、队列 |
-| `src/kb-training/` | 知识库训练与资料抽取 |
-| `src/exchange/` | Excel 交换 |
-| `schema.mysql.sql` | 全量建表脚本（132 张表），MySQL 唯一事实来源 |
-| `src/migrate-mysql.ts` | 迁移执行器 |
-| `resources/` | 运行时资源：AI 技能包、知识库种子、文档模板、字体 |
-| `uploads/` | 本地上传目录（生产挂载为数据卷） |
+| 路径                                                     | 内容                                                |
+| -------------------------------------------------------- | --------------------------------------------------- |
+| `src/server.ts` / `server-core.ts` / `server-network.ts` | 启动入口、核心装配、网络与端口                      |
+| `src/app-settings.ts`                                    | 环境变量与运行配置解析                              |
+| `src/routes/`                                            | 路由层（31 个文件，每个业务域一个）                 |
+| `src/iam/`                                               | 权限、角色、审批图、平台 MFA                        |
+| `src/integrations/`                                      | 外部集成控制面：连接器目录、凭据保险箱、OAuth、队列 |
+| `src/kb-training/`                                       | 知识库训练与资料抽取                                |
+| `src/exchange/`                                          | Excel 交换                                          |
+| `schema.mysql.sql`                                       | 全量建表脚本（132 张表），MySQL 唯一事实来源        |
+| `src/migrate-mysql.ts`                                   | 迁移执行器                                          |
+| `resources/`                                             | 运行时资源：AI 技能包、知识库种子、文档模板、字体   |
+| `uploads/`                                               | 本地上传目录（生产挂载为数据卷）                    |
 
 ## 数据与迁移
 

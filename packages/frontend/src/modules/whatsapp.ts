@@ -5,7 +5,12 @@
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
 import { activateNavView, closeModal, openModal, state } from "../prototype-api";
-import { type WhatsAppBinding, type WhatsAppMessage, type WhatsAppModes, type WhatsAppThread } from "./models";
+import {
+  type WhatsAppBinding,
+  type WhatsAppMessage,
+  type WhatsAppModes,
+  type WhatsAppThread,
+} from "./models";
 import { customerContactDetails, normalizeWhatsAppPhone } from "./customers";
 import { escapeHtml, qs, qsa } from "./shared";
 import { renderCustomerDetailPage } from "./customer-detail";
@@ -29,10 +34,14 @@ function waFormatTime(iso: string, compact = false) {
   if (Number.isNaN(date.getTime())) return iso;
   const today = new Date();
   const sameDay = date.toDateString() === today.toDateString();
-  if (compact && sameDay) return date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
-  return date.toLocaleString("zh-CN", compact
-    ? { month: "2-digit", day: "2-digit" }
-    : { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+  if (compact && sameDay)
+    return date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return date.toLocaleString(
+    "zh-CN",
+    compact
+      ? { month: "2-digit", day: "2-digit" }
+      : { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false },
+  );
 }
 
 // 客户号码 → WhatsApp 网页版直链。
@@ -42,7 +51,9 @@ export function whatsAppWebLink(phone: string, text = "") {
   const digits = (phone || "").replace(/[^0-9]/g, "");
   if (digits.length < 6) return "";
   // text 参数让 WhatsApp 打开会话时直接预填消息草稿（官方 send?phone&text= 用法）
-  return text ? `https://web.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(text)}` : `https://web.whatsapp.com/send?phone=${digits}`;
+  return text
+    ? `https://web.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(text)}`
+    : `https://web.whatsapp.com/send?phone=${digits}`;
 }
 
 // WhatsApp 入口统一可用性判定。判定源就是 openWhatsAppForContact() 用的那两个函数，
@@ -55,22 +66,34 @@ export function whatsAppEntryClass(phone: string, base = "btn") {
   return `${base} wa-action ${whatsAppEntryHref(phone) ? "is-ready" : "is-empty"}`;
 }
 
-export function whatsAppEntryAttrs(phone: string, emptyTip = "该客户未维护 WhatsApp 号码，补齐国家码手机号后即可直接打开") {
+export function whatsAppEntryAttrs(
+  phone: string,
+  emptyTip = "该客户未维护 WhatsApp 号码，补齐国家码手机号后即可直接打开",
+) {
   return whatsAppEntryHref(phone)
     ? `title="在网页版 WhatsApp 打开该客户会话"`
     : `disabled aria-disabled="true" title="${emptyTip}"`;
 }
 
 function waStatusLabel(status: string) {
-  return status === "read" ? "已读"
-    : status === "delivered" ? "已送达"
-      : status === "failed" ? "发送失败"
-        : status === "recorded" ? "已记录"
-          : status === "sent" ? "已发送" : status;
+  return status === "read"
+    ? "已读"
+    : status === "delivered"
+      ? "已送达"
+      : status === "failed"
+        ? "发送失败"
+        : status === "recorded"
+          ? "已记录"
+          : status === "sent"
+            ? "已发送"
+            : status;
 }
 
 function updateWhatsAppStatus() {
-  const unread = state.whatsappThreads.reduce((sum, item) => sum + Number(item.unreadCount || 0), 0);
+  const unread = state.whatsappThreads.reduce(
+    (sum, item) => sum + Number(item.unreadCount || 0),
+    0,
+  );
   const navUnread = qs<HTMLElement>("#waNavUnread");
   if (navUnread) {
     navUnread.hidden = unread === 0;
@@ -89,7 +112,9 @@ export function renderWhatsAppThreads() {
   if (!list) return;
   const keyword = state.waThreadSearch.trim().toLowerCase();
   const threads = state.whatsappThreads.filter((item) => {
-    const haystack = [item.company, item.country, item.contact, item.phoneNumber, item.lastMessage].join(" ").toLowerCase();
+    const haystack = [item.company, item.country, item.contact, item.phoneNumber, item.lastMessage]
+      .join(" ")
+      .toLowerCase();
     return !keyword || haystack.includes(keyword);
   });
   if (!threads.length) {
@@ -97,7 +122,9 @@ export function renderWhatsAppThreads() {
     updateWhatsAppStatus();
     return;
   }
-  list.innerHTML = threads.map((item) => `
+  list.innerHTML = threads
+    .map(
+      (item) => `
     <button class="wa-thread ${item.customerId === state.selectedWaCustomerId ? "active" : ""}" data-wa-customer="${escapeHtml(item.customerId)}" type="button">
       <span class="wa-avatar">${escapeHtml(waInitials(item.company))}</span>
       <span class="wa-thread-main">
@@ -105,9 +132,14 @@ export function renderWhatsAppThreads() {
         <span>${escapeHtml(item.lastMessage || item.phoneNumber || item.contact || "暂无消息")}</span>
       </span>
       ${item.unreadCount ? `<span class="wa-unread">${Math.min(item.unreadCount, 99)}</span>` : ""}
-    </button>`).join("");
+    </button>`,
+    )
+    .join("");
   qsa<HTMLButtonElement>("[data-wa-customer]", list).forEach((button) => {
-    button.addEventListener("click", () => void openWhatsAppThread(button.dataset.waCustomer || ""));
+    button.addEventListener(
+      "click",
+      () => void openWhatsAppThread(button.dataset.waCustomer || ""),
+    );
   });
   updateWhatsAppStatus();
 }
@@ -117,14 +149,25 @@ export function openWhatsAppCustomerPicker() {
     const list = qs<HTMLElement>("#waCustomerPickerList");
     if (!list) return;
     const query = keyword.trim().toLowerCase();
-    const customers = state.customers.filter((customer) =>
-      !query || [customer.company, customer.contact, customer.country].join(" ").toLowerCase().includes(query)
+    const customers = state.customers.filter(
+      (customer) =>
+        !query ||
+        [customer.company, customer.contact, customer.country]
+          .join(" ")
+          .toLowerCase()
+          .includes(query),
     );
-    list.innerHTML = customers.length ? customers.map((customer) => `
+    list.innerHTML = customers.length
+      ? customers
+          .map(
+            (customer) => `
       <button class="customer-picker-row" type="button" data-wa-pick-customer="${escapeHtml(customer.id)}">
         <span class="wa-avatar">${escapeHtml(waInitials(customer.company))}</span>
         <span><b>${escapeHtml(customer.company)}</b><small>${escapeHtml([customer.contact, customer.country].filter(Boolean).join(" · ") || "客户资料")}</small></span>
-      </button>`).join("") : `<div class="empty-cell">没有匹配客户</div>`;
+      </button>`,
+          )
+          .join("")
+      : `<div class="empty-cell">没有匹配客户</div>`;
     qsa<HTMLButtonElement>("[data-wa-pick-customer]", list).forEach((button) => {
       button.addEventListener("click", () => {
         const customerId = button.dataset.waPickCustomer || "";
@@ -133,12 +176,18 @@ export function openWhatsAppCustomerPicker() {
       });
     });
   };
-  openModal("新建 WhatsApp 会话", `
+  openModal(
+    "新建 WhatsApp 会话",
+    `
     <div class="form-field"><label>客户</label><input id="waCustomerPickerSearch" placeholder="搜索客户或联系人"></div>
     <div class="customer-picker-list" id="waCustomerPickerList"></div>
-  `, `<button class="btn" data-modal-close>关闭</button>`);
+  `,
+    `<button class="btn" data-modal-close>关闭</button>`,
+  );
   renderList();
-  qs<HTMLInputElement>("#waCustomerPickerSearch")?.addEventListener("input", (event) => renderList((event.currentTarget as HTMLInputElement).value));
+  qs<HTMLInputElement>("#waCustomerPickerSearch")?.addEventListener("input", (event) =>
+    renderList((event.currentTarget as HTMLInputElement).value),
+  );
 }
 
 async function openWhatsAppThread(customerId: string, quiet = false) {
@@ -151,7 +200,12 @@ async function openWhatsAppThread(customerId: string, quiet = false) {
   const chat = qs<HTMLElement>("#waChatCol");
   if (chat && !quiet) chat.innerHTML = `<div class="wa-empty"><b>正在读取会话</b></div>`;
   try {
-    const data = await api<{ binding: WhatsAppBinding | null; messages: WhatsAppMessage[]; canManage: boolean; customer: WhatsAppCustomerSummary }>(`/api/whatsapp/customers/${encodeURIComponent(customerId)}/messages`);
+    const data = await api<{
+      binding: WhatsAppBinding | null;
+      messages: WhatsAppMessage[];
+      canManage: boolean;
+      customer: WhatsAppCustomerSummary;
+    }>(`/api/whatsapp/customers/${encodeURIComponent(customerId)}/messages`);
     state.whatsappMessages = data.messages;
     state.whatsappBinding = data.binding;
     renderWhatsAppChat(data.customer, data.binding, data.messages, data.canManage);
@@ -160,29 +214,42 @@ async function openWhatsAppThread(customerId: string, quiet = false) {
     if (thread?.unreadCount) {
       thread.unreadCount = 0;
       renderWhatsAppThreads();
-      void api(`/api/whatsapp/customers/${encodeURIComponent(customerId)}/read`, { method: "POST" }).catch(() => null);
+      void api(`/api/whatsapp/customers/${encodeURIComponent(customerId)}/read`, {
+        method: "POST",
+      }).catch(() => null);
     }
   } catch (error) {
-    if (chat) chat.innerHTML = `<div class="wa-empty"><b>会话读取失败</b><span>${escapeHtml(error instanceof Error ? error.message : "请稍后重试")}</span></div>`;
+    if (chat)
+      chat.innerHTML = `<div class="wa-empty"><b>会话读取失败</b><span>${escapeHtml(error instanceof Error ? error.message : "请稍后重试")}</span></div>`;
   }
 }
 
-function renderWhatsAppChat(customer: WhatsAppCustomerSummary, binding: WhatsAppBinding | null, messages: WhatsAppMessage[], canManage: boolean) {
+function renderWhatsAppChat(
+  customer: WhatsAppCustomerSummary,
+  binding: WhatsAppBinding | null,
+  messages: WhatsAppMessage[],
+  canManage: boolean,
+) {
   const chat = qs<HTMLElement>("#waChatCol");
   if (!chat) return;
-  const bubbles = messages.map((message) => {
-    const isChinese = /[一-鿿]/.test(message.content);
-    const translated = message.contentTranslated
-      ? `<span class="wa-translated">${escapeHtml(message.contentTranslated)}</span>`
-      : (!isChinese && message.direction === "inbound" ? `<button class="wa-translate-btn" data-wa-translate="${escapeHtml(message.id)}" type="button">翻译</button>` : "");
-    return `<div class="wa-msg ${message.direction === "inbound" ? "in" : "out"} ${message.status === "failed" ? "is-failed" : ""}" data-wa-msg="${escapeHtml(message.id)}">
+  const bubbles = messages
+    .map((message) => {
+      const isChinese = /[一-鿿]/.test(message.content);
+      const translated = message.contentTranslated
+        ? `<span class="wa-translated">${escapeHtml(message.contentTranslated)}</span>`
+        : !isChinese && message.direction === "inbound"
+          ? `<button class="wa-translate-btn" data-wa-translate="${escapeHtml(message.id)}" type="button">翻译</button>`
+          : "";
+      return `<div class="wa-msg ${message.direction === "inbound" ? "in" : "out"} ${message.status === "failed" ? "is-failed" : ""}" data-wa-msg="${escapeHtml(message.id)}">
       ${escapeHtml(message.content)}${translated}
       <span class="wa-time">${escapeHtml(waFormatTime(message.createdAt))}${message.direction === "outbound" ? ` · ${escapeHtml(waStatusLabel(message.status))}` : ""}</span>
     </div>`;
-  }).join("");
+    })
+    .join("");
   const mode = binding?.bindingMode || "manual";
   const integrated = mode !== "manual";
-  const connected = mode === "twilio-api" || (mode === "web-scan" && binding?.connectionStatus === "connected");
+  const connected =
+    mode === "twilio-api" || (mode === "web-scan" && binding?.connectionStatus === "connected");
   const canCompose = canManage && Boolean(binding) && (!integrated || connected);
   const customerRecord = state.customers.find((item) => item.id === customer.id);
   const masterWhatsapp = customerRecord ? customerContactDetails(customerRecord).whatsapp : "";
@@ -206,34 +273,58 @@ function renderWhatsAppChat(customer: WhatsAppCustomerSummary, binding: WhatsApp
   const messageBox = qs<HTMLElement>("#waMessages", chat);
   if (messageBox) messageBox.scrollTop = messageBox.scrollHeight;
   qsa<HTMLButtonElement>("[data-wa-translate]", chat).forEach((button) => {
-    button.addEventListener("click", () => void translateWhatsAppMessage(button.dataset.waTranslate || "", customer.id));
+    button.addEventListener(
+      "click",
+      () => void translateWhatsAppMessage(button.dataset.waTranslate || "", customer.id),
+    );
   });
-  qs<HTMLButtonElement>("#waSendButton", chat)?.addEventListener("click", () => void addWhatsAppMessage(customer.id));
+  qs<HTMLButtonElement>("#waSendButton", chat)?.addEventListener(
+    "click",
+    () => void addWhatsAppMessage(customer.id),
+  );
   qs<HTMLTextAreaElement>("#waContentInput", chat)?.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       void addWhatsAppMessage(customer.id);
     }
   });
-  qs<HTMLButtonElement>("#waMobileBackButton", chat)?.addEventListener("click", () => layoutForWhatsApp()?.classList.remove("wa-mobile-chat-open"));
-  qs<HTMLButtonElement>("#waMobileInfoButton", chat)?.addEventListener("click", () => qs<HTMLElement>("#waInfoCol")?.classList.add("is-open"));
+  qs<HTMLButtonElement>("#waMobileBackButton", chat)?.addEventListener("click", () =>
+    layoutForWhatsApp()?.classList.remove("wa-mobile-chat-open"),
+  );
+  qs<HTMLButtonElement>("#waMobileInfoButton", chat)?.addEventListener("click", () =>
+    qs<HTMLElement>("#waInfoCol")?.classList.add("is-open"),
+  );
 }
 
 function layoutForWhatsApp() {
   return qs<HTMLElement>("#whatsapp .wa-layout");
 }
 
-function renderWhatsAppInfo(customer: WhatsAppCustomerSummary, binding: WhatsAppBinding | null, canManage: boolean) {
+function renderWhatsAppInfo(
+  customer: WhatsAppCustomerSummary,
+  binding: WhatsAppBinding | null,
+  canManage: boolean,
+) {
   const info = qs<HTMLElement>("#waInfoCol");
   if (!info) return;
   const mode = binding?.bindingMode || "manual";
   const contact = state.customers.find((item) => item.id === customer.id);
-  const details = contact ? customerContactDetails(contact) : { email: "", phone: "", whatsapp: "", wechat: "" };
+  const details = contact
+    ? customerContactDetails(contact)
+    : { email: "", phone: "", whatsapp: "", wechat: "" };
   const modes = state.whatsappModes;
   const modeOptions: Array<{ id: WhatsAppBindingMode; label: string; available: boolean }> = [
     { id: "manual", label: "人工", available: true },
-    { id: "twilio-api", label: "官方 API", available: Boolean(modes?.twilioApi.available) || mode === "twilio-api" },
-    { id: "web-scan", label: "测试扫码", available: Boolean(modes?.webScan.available) || mode === "web-scan" }
+    {
+      id: "twilio-api",
+      label: "官方 API",
+      available: Boolean(modes?.twilioApi.available) || mode === "twilio-api",
+    },
+    {
+      id: "web-scan",
+      label: "测试扫码",
+      available: Boolean(modes?.webScan.available) || mode === "web-scan",
+    },
   ];
   const link = whatsAppWebLink(binding?.phoneNumber || details.whatsapp || "");
   info.innerHTML = `
@@ -255,7 +346,9 @@ function renderWhatsAppInfo(customer: WhatsAppCustomerSummary, binding: WhatsApp
       <button class="btn" id="waOpenCustomerButton" type="button">客户全景</button>
     </div>`;
   setupBindingModeListeners(customer.id, binding, details.whatsapp, canManage);
-  qs<HTMLButtonElement>("#waInfoCloseButton", info)?.addEventListener("click", () => info.classList.remove("is-open"));
+  qs<HTMLButtonElement>("#waInfoCloseButton", info)?.addEventListener("click", () =>
+    info.classList.remove("is-open"),
+  );
   qs<HTMLButtonElement>("#waOpenCustomerButton", info)?.addEventListener("click", () => {
     if (!contact) return;
     state.selectedCustomerId = contact.id;
@@ -264,7 +357,12 @@ function renderWhatsAppInfo(customer: WhatsAppCustomerSummary, binding: WhatsApp
   });
 }
 
-function renderBindingModeContent(mode: WhatsAppBindingMode, binding: WhatsAppBinding | null, fallbackPhone = "", canManage = true) {
+function renderBindingModeContent(
+  mode: WhatsAppBindingMode,
+  binding: WhatsAppBinding | null,
+  fallbackPhone = "",
+  canManage = true,
+) {
   const disabled = canManage ? "" : "disabled";
   if (mode === "manual") {
     return `
@@ -278,7 +376,7 @@ function renderBindingModeContent(mode: WhatsAppBindingMode, binding: WhatsAppBi
   if (mode === "twilio-api") {
     const available = Boolean(state.whatsappModes?.twilioApi.available);
     return `
-      <div class="wa-binding-state ${binding?.connectionStatus === "connected" ? "is-connected" : ""}"><i></i><span>${binding?.connectionStatus === "connected" ? "官方通道已连接" : (available ? "官方通道可配置" : "管理员未配置官方通道")}</span></div>
+      <div class="wa-binding-state ${binding?.connectionStatus === "connected" ? "is-connected" : ""}"><i></i><span>${binding?.connectionStatus === "connected" ? "官方通道已连接" : available ? "官方通道可配置" : "管理员未配置官方通道"}</span></div>
       <div class="wa-bind-box">
         <input id="waOfficialCustomerPhone" placeholder="客户 WhatsApp 号码" value="${escapeHtml(binding?.phoneNumber || fallbackPhone)}" ${disabled}>
         <input id="waTwilioPhone" placeholder="企业 WhatsApp 发信号码" value="${escapeHtml(binding?.twilioPhoneNumber || "")}" ${disabled}>
@@ -290,45 +388,75 @@ function renderBindingModeContent(mode: WhatsAppBindingMode, binding: WhatsAppBi
   const pending = binding?.connectionStatus === "qr-pending";
   return `
     <div class="wa-binding-state ${connected ? "is-connected" : ""}"><i></i><span>${connected ? "测试设备已连接" : pending ? "等待扫码" : "测试通道未连接"}</span></div>
-    ${connected
-      ? `<div class="wa-bind-box"><input id="waWebCustomerPhone" placeholder="客户 WhatsApp 号码" value="${escapeHtml(binding?.phoneNumber || fallbackPhone)}" ${disabled}><button class="btn" id="waDisconnectButton" type="button" ${disabled}>断开测试设备</button></div>`
-      : pending
-        ? `<div class="wa-qr" id="waQrCodeContainer"><span>正在生成二维码</span></div>`
-        : `<div class="wa-bind-box"><input id="waWebCustomerPhone" placeholder="客户 WhatsApp 号码" value="${escapeHtml(binding?.phoneNumber || fallbackPhone)}" ${disabled}><button class="btn" id="waStartScanButton" type="button" ${disabled}>启动测试扫码</button></div>`}
+    ${
+      connected
+        ? `<div class="wa-bind-box"><input id="waWebCustomerPhone" placeholder="客户 WhatsApp 号码" value="${escapeHtml(binding?.phoneNumber || fallbackPhone)}" ${disabled}><button class="btn" id="waDisconnectButton" type="button" ${disabled}>断开测试设备</button></div>`
+        : pending
+          ? `<div class="wa-qr" id="waQrCodeContainer"><span>正在生成二维码</span></div>`
+          : `<div class="wa-bind-box"><input id="waWebCustomerPhone" placeholder="客户 WhatsApp 号码" value="${escapeHtml(binding?.phoneNumber || fallbackPhone)}" ${disabled}><button class="btn" id="waStartScanButton" type="button" ${disabled}>启动测试扫码</button></div>`
+    }
     <div class="wa-safety">非官方协议仅限隔离测试账号，生产环境不可启用。</div>`;
 }
 
-function setupBindingModeListeners(customerId: string, binding: WhatsAppBinding | null, fallbackPhone = "", canManage = true) {
+function setupBindingModeListeners(
+  customerId: string,
+  binding: WhatsAppBinding | null,
+  fallbackPhone = "",
+  canManage = true,
+) {
   const content = qs<HTMLElement>("#waBindingModeContent");
-  qsa<HTMLButtonElement>("[data-wa-mode]", qs<HTMLElement>("#waInfoCol") || document).forEach((button) => {
-    button.addEventListener("click", () => {
-      const mode = button.dataset.waMode as WhatsAppBindingMode;
-      qsa<HTMLButtonElement>("[data-wa-mode]").forEach((item) => item.classList.toggle("active", item === button));
-      if (content) content.innerHTML = renderBindingModeContent(mode, binding, fallbackPhone, canManage);
-      setupBindingActions(customerId, mode);
-    });
-  });
+  qsa<HTMLButtonElement>("[data-wa-mode]", qs<HTMLElement>("#waInfoCol") || document).forEach(
+    (button) => {
+      button.addEventListener("click", () => {
+        const mode = button.dataset.waMode as WhatsAppBindingMode;
+        qsa<HTMLButtonElement>("[data-wa-mode]").forEach((item) =>
+          item.classList.toggle("active", item === button),
+        );
+        if (content)
+          content.innerHTML = renderBindingModeContent(mode, binding, fallbackPhone, canManage);
+        setupBindingActions(customerId, mode);
+      });
+    },
+  );
   if (!canManage) return;
   setupBindingActions(customerId, binding?.bindingMode || "manual");
 }
 
 function setupBindingActions(customerId: string, mode: WhatsAppBindingMode) {
   if (mode === "manual") {
-    qs<HTMLButtonElement>("#waBindButton")?.addEventListener("click", () => void bindWhatsAppManual(customerId));
+    qs<HTMLButtonElement>("#waBindButton")?.addEventListener(
+      "click",
+      () => void bindWhatsAppManual(customerId),
+    );
   } else if (mode === "twilio-api") {
-    qs<HTMLButtonElement>("#waTwilioBindButton")?.addEventListener("click", () => void bindWhatsAppTwilio(customerId));
+    qs<HTMLButtonElement>("#waTwilioBindButton")?.addEventListener(
+      "click",
+      () => void bindWhatsAppTwilio(customerId),
+    );
   } else {
-    qs<HTMLButtonElement>("#waStartScanButton")?.addEventListener("click", () => void startWebScanBinding(customerId));
-    qs<HTMLButtonElement>("#waDisconnectButton")?.addEventListener("click", () => void disconnectWebScan(customerId));
+    qs<HTMLButtonElement>("#waStartScanButton")?.addEventListener(
+      "click",
+      () => void startWebScanBinding(customerId),
+    );
+    qs<HTMLButtonElement>("#waDisconnectButton")?.addEventListener(
+      "click",
+      () => void disconnectWebScan(customerId),
+    );
   }
 }
 
 async function bindWhatsAppManual(customerId: string) {
   const phoneNumber = qs<HTMLInputElement>("#waBindPhone")?.value.trim() || "";
   const waProfileName = qs<HTMLInputElement>("#waBindName")?.value.trim() || "";
-  if (phoneNumber.length < 5) { toast("请输入有效的客户号码", "error"); return; }
+  if (phoneNumber.length < 5) {
+    toast("请输入有效的客户号码", "error");
+    return;
+  }
   try {
-    await api(`/api/whatsapp/customers/${encodeURIComponent(customerId)}/binding`, { method: "POST", body: JSON.stringify({ phoneNumber, waProfileName }) });
+    await api(`/api/whatsapp/customers/${encodeURIComponent(customerId)}/binding`, {
+      method: "POST",
+      body: JSON.stringify({ phoneNumber, waProfileName }),
+    });
     await reloadWhatsAppThreads(true);
     await openWhatsAppThread(customerId);
     toast("WhatsApp 号码已绑定");
@@ -340,9 +468,15 @@ async function bindWhatsAppManual(customerId: string) {
 async function bindWhatsAppTwilio(customerId: string) {
   const phoneNumber = qs<HTMLInputElement>("#waOfficialCustomerPhone")?.value.trim() || "";
   const twilioPhoneNumber = qs<HTMLInputElement>("#waTwilioPhone")?.value.trim() || "";
-  if (phoneNumber.length < 5 || twilioPhoneNumber.length < 5) { toast("请填写客户号码和企业发信号码", "error"); return; }
+  if (phoneNumber.length < 5 || twilioPhoneNumber.length < 5) {
+    toast("请填写客户号码和企业发信号码", "error");
+    return;
+  }
   try {
-    await api("/api/whatsapp/binding/twilio/start", { method: "POST", body: JSON.stringify({ customerId, phoneNumber, twilioPhoneNumber }) });
+    await api("/api/whatsapp/binding/twilio/start", {
+      method: "POST",
+      body: JSON.stringify({ customerId, phoneNumber, twilioPhoneNumber }),
+    });
     await reloadWhatsAppThreads(true);
     await openWhatsAppThread(customerId);
     toast("官方通道已连接");
@@ -353,10 +487,19 @@ async function bindWhatsAppTwilio(customerId: string) {
 
 async function startWebScanBinding(customerId: string) {
   const phoneNumber = qs<HTMLInputElement>("#waWebCustomerPhone")?.value.trim() || "";
-  if (phoneNumber.length < 5) { toast("请输入客户 WhatsApp 号码", "error"); return; }
+  if (phoneNumber.length < 5) {
+    toast("请输入客户 WhatsApp 号码", "error");
+    return;
+  }
   try {
-    await api(`/api/whatsapp/customers/${encodeURIComponent(customerId)}/binding`, { method: "POST", body: JSON.stringify({ phoneNumber, waProfileName: "" }) });
-    const result = await api<{ clientId: string }>("/api/whatsapp/binding/web-scan/start", { method: "POST", body: JSON.stringify({ customerId }) });
+    await api(`/api/whatsapp/customers/${encodeURIComponent(customerId)}/binding`, {
+      method: "POST",
+      body: JSON.stringify({ phoneNumber, waProfileName: "" }),
+    });
+    const result = await api<{ clientId: string }>("/api/whatsapp/binding/web-scan/start", {
+      method: "POST",
+      body: JSON.stringify({ customerId }),
+    });
     await openWhatsAppThread(customerId);
     void pollQrCode(result.clientId, customerId);
   } catch (error) {
@@ -367,10 +510,13 @@ async function startWebScanBinding(customerId: string) {
 async function pollQrCode(clientId: string, customerId: string) {
   const container = qs<HTMLElement>("#waQrCodeContainer");
   if (!container) return;
-  const eventSource = new EventSource(`/api/whatsapp/binding/web-scan/qr/${encodeURIComponent(clientId)}`);
+  const eventSource = new EventSource(
+    `/api/whatsapp/binding/web-scan/qr/${encodeURIComponent(clientId)}`,
+  );
   eventSource.onmessage = (event) => {
     const data = JSON.parse(event.data) as { qrDataUrl?: string; timeout?: boolean };
-    if (data.qrDataUrl) container.innerHTML = `<img src="${escapeHtml(data.qrDataUrl)}" width="220" height="220" alt="WhatsApp 扫码二维码">`;
+    if (data.qrDataUrl)
+      container.innerHTML = `<img src="${escapeHtml(data.qrDataUrl)}" width="220" height="220" alt="WhatsApp 扫码二维码">`;
     if (data.timeout) {
       eventSource.close();
       container.innerHTML = `<span>二维码已过期</span>`;
@@ -384,7 +530,9 @@ async function pollQrCode(clientId: string, customerId: string) {
   const timer = window.setInterval(async () => {
     checks += 1;
     try {
-      const result = await api<{ status: string }>(`/api/whatsapp/binding/web-scan/status/${encodeURIComponent(clientId)}`);
+      const result = await api<{ status: string }>(
+        `/api/whatsapp/binding/web-scan/status/${encodeURIComponent(clientId)}`,
+      );
       if (result.status === "connected") {
         window.clearInterval(timer);
         eventSource.close();
@@ -402,7 +550,10 @@ async function pollQrCode(clientId: string, customerId: string) {
 
 async function disconnectWebScan(customerId: string) {
   try {
-    await api("/api/whatsapp/binding/web-scan/disconnect", { method: "POST", body: JSON.stringify({ customerId }) });
+    await api("/api/whatsapp/binding/web-scan/disconnect", {
+      method: "POST",
+      body: JSON.stringify({ customerId }),
+    });
     await reloadWhatsAppThreads(true);
     await openWhatsAppThread(customerId);
     toast("测试设备已断开");
@@ -451,19 +602,29 @@ export function syncWhatsAppRefresh(active: boolean) {
 }
 
 async function addWhatsAppMessage(customerId: string) {
-  const direction = (qs<HTMLSelectElement>("#waDirection")?.value || "outbound") as "inbound" | "outbound";
+  const direction = (qs<HTMLSelectElement>("#waDirection")?.value || "outbound") as
+    "inbound" | "outbound";
   const input = qs<HTMLTextAreaElement>("#waContentInput");
   const content = input?.value.trim() || "";
-  if (!content) { toast("请输入消息内容", "error"); return; }
+  if (!content) {
+    toast("请输入消息内容", "error");
+    return;
+  }
   const button = qs<HTMLButtonElement>("#waSendButton");
   if (button) button.disabled = true;
   try {
-    const result = await api<{ delivery: { mode: WhatsAppBindingMode; delivered: boolean } }>(`/api/whatsapp/customers/${encodeURIComponent(customerId)}/messages`, { method: "POST", body: JSON.stringify({ direction, content }) });
+    const result = await api<{ delivery: { mode: WhatsAppBindingMode; delivered: boolean } }>(
+      `/api/whatsapp/customers/${encodeURIComponent(customerId)}/messages`,
+      { method: "POST", body: JSON.stringify({ direction, content }) },
+    );
     if (input) input.value = "";
     await reloadWhatsAppThreads(true);
     await openWhatsAppThread(customerId, true);
     if (direction === "outbound" && result.delivery.mode !== "manual") {
-      toast(result.delivery.delivered ? "消息已发送" : "消息发送失败，已保留失败记录", result.delivery.delivered ? "ok" : "error");
+      toast(
+        result.delivery.delivered ? "消息已发送" : "消息发送失败，已保留失败记录",
+        result.delivery.delivered ? "ok" : "error",
+      );
     } else {
       toast("消息已记录");
     }
@@ -477,8 +638,14 @@ async function addWhatsAppMessage(customerId: string) {
 async function translateWhatsAppMessage(messageId: string, customerId: string) {
   if (!messageId) return;
   try {
-    const result = await api<{ skipped?: boolean }>(`/api/whatsapp/messages/${encodeURIComponent(messageId)}/translate`, { method: "POST" });
-    if (result.skipped) { toast("中文消息无需翻译"); return; }
+    const result = await api<{ skipped?: boolean }>(
+      `/api/whatsapp/messages/${encodeURIComponent(messageId)}/translate`,
+      { method: "POST" },
+    );
+    if (result.skipped) {
+      toast("中文消息无需翻译");
+      return;
+    }
     await openWhatsAppThread(customerId, true);
     toast("翻译完成");
   } catch (error) {

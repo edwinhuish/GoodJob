@@ -5,21 +5,73 @@
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
 import isoCountries from "i18n-iso-countries";
-import { activateNavView, closeModal, countryFlagAssets, openBackgroundResearch, openModal, state } from "../prototype-api";
-import { type Customer, type CustomerIntelligenceFieldKey, type Deal, type DealItem, type Lead, type Todo } from "./models";
+import {
+  activateNavView,
+  closeModal,
+  countryFlagAssets,
+  openBackgroundResearch,
+  openModal,
+  state,
+} from "../prototype-api";
+import {
+  type Customer,
+  type CustomerIntelligenceFieldKey,
+  type Deal,
+  type DealItem,
+  type Lead,
+  type Todo,
+} from "./models";
 import { updateTodoChips } from "./dashboard";
 import {
-  type WhatsAppConversationInsight, type WhatsAppPluginConversation, customerContactDetails, customerRelatedDeals,
-  customerReminderText, customerWonLabel, dealTone, loadCustomerOrders, normalizeWhatsAppPhone, openCustomerReleaseModal,
-  renderCustomerDealProgress, renderCustomerOrders, renderCustomers, whatsappPluginRequest
+  type WhatsAppConversationInsight,
+  type WhatsAppPluginConversation,
+  customerContactDetails,
+  customerRelatedDeals,
+  customerReminderText,
+  customerWonLabel,
+  dealTone,
+  loadCustomerOrders,
+  normalizeWhatsAppPhone,
+  openCustomerReleaseModal,
+  renderCustomerDealProgress,
+  renderCustomerOrders,
+  renderCustomers,
+  whatsappPluginRequest,
 } from "./customers";
-import { badge, currentDateTimeText, escapeHtml, money, qs, qsa, renderOtherContactsSection } from "./shared";
-import { customerContactIcon, openDevelopmentEmail, openWhatsAppForContact, researchButtonIcon } from "./development-email";
+import {
+  badge,
+  currentDateTimeText,
+  escapeHtml,
+  money,
+  qs,
+  qsa,
+  renderOtherContactsSection,
+} from "./shared";
+import {
+  customerContactIcon,
+  openDevelopmentEmail,
+  openWhatsAppForContact,
+  researchButtonIcon,
+} from "./development-email";
 import { launchCustomerContact } from "./ai-engine-settings";
-import { whatsAppEntryAttrs, whatsAppEntryClass, whatsAppEntryHref, whatsAppWebLink } from "./whatsapp";
-import { type OutreachJourneyView, openOutreachCustomerJourney, outreachBadgeTone } from "./outreach";
+import {
+  whatsAppEntryAttrs,
+  whatsAppEntryClass,
+  whatsAppEntryHref,
+  whatsAppWebLink,
+} from "./whatsapp";
+import {
+  type OutreachJourneyView,
+  openOutreachCustomerJourney,
+  outreachBadgeTone,
+} from "./outreach";
 import { api, setButtonPending, toast } from "./ui";
-import { customerDocumentName, customerGradeHtml, customerGradeLabel, customerGradeValue } from "./leads";
+import {
+  customerDocumentName,
+  customerGradeHtml,
+  customerGradeLabel,
+  customerGradeValue,
+} from "./leads";
 import { dealEventLabel, dealMoney, formatDateTime } from "./deals";
 import { addFollowRecord, openCustomerModal } from "./customer-intake";
 import { renderTopbarStats } from "./navigation";
@@ -50,14 +102,14 @@ const CONTACT_DOCK_LABEL: Record<ContactDockChannel, string> = {
   email: "邮箱",
   phone: "电话",
   whatsapp: "WhatsApp",
-  wechat: "微信"
+  wechat: "微信",
 };
 
 /* 联系条挂到该页「筛选 / 批量操作条」的右端（批量导出右侧那片空位），而不是表格上方另起一块横幅 */
 const CONTACT_DOCK_HOSTS: Record<string, { view: string; container: string }> = {
   customers: { view: "#customers", container: "#customerBulkToolbar" },
   leads: { view: "#leads", container: ".lead-filter-row" },
-  "customer-pool": { view: "#customer-pool", container: ".customer-pool-toolbar" }
+  "customer-pool": { view: "#customer-pool", container: ".customer-pool-toolbar" },
 };
 
 /** 当前选中的行。存模块级而不是只存在 DOM 上 —— 客户页批量工具条会整块重写 innerHTML，
@@ -68,7 +120,9 @@ function contactDockValue(subject: ContactDockSubject, channel: ContactDockChann
   if (channel === "email") return String(subject.email || "").trim();
   if (channel === "phone") return String(subject.phone || "").trim();
   if (channel === "whatsapp") {
-    return whatsAppEntryHref(subject.whatsapp || "") ? normalizeWhatsAppPhone(subject.whatsapp || "") : "";
+    return whatsAppEntryHref(subject.whatsapp || "")
+      ? normalizeWhatsAppPhone(subject.whatsapp || "")
+      : "";
   }
   return String(subject.wechat || "").trim();
 }
@@ -92,7 +146,8 @@ function launchContactDockChannel(subject: ContactDockSubject, channel: ContactD
     void openWhatsAppForContact({ phone: value, displayName: subject.name });
     return;
   }
-  void navigator.clipboard?.writeText(value)
+  void navigator.clipboard
+    ?.writeText(value)
     .then(() => toast(`微信号 ${value} 已复制，去微信添加或搜索即可`))
     .catch(() => toast(`微信号：${value}（复制失败，请手动记录）`));
 }
@@ -115,9 +170,12 @@ export function contactDockElement(hostKey: string) {
  * 而且会让人以为这条联系方式属于眼下看到的列表（用户口径 2026-10-14：不点客户就不显示）。
  */
 const CONTACT_DOCK_ROW_SELECTOR: Record<string, (subjectId: string) => string> = {
-  customers: (id) => `#customers tbody tr[data-customer-id="${CSS.escape(id)}"], #customerMobileList [data-customer-mobile-id="${CSS.escape(id)}"]`,
-  leads: (id) => `#leadsTableBody tr[data-lead-id="${CSS.escape(id)}"], #leadMobileList [data-lead-id="${CSS.escape(id)}"]`,
-  "customer-pool": (id) => `#customerPoolTableBody tr[data-pool-customer-id="${CSS.escape(id)}"], #customerPoolMobileList [data-pool-customer-id="${CSS.escape(id)}"]`
+  customers: (id) =>
+    `#customers tbody tr[data-customer-id="${CSS.escape(id)}"], #customerMobileList [data-customer-mobile-id="${CSS.escape(id)}"]`,
+  leads: (id) =>
+    `#leadsTableBody tr[data-lead-id="${CSS.escape(id)}"], #leadMobileList [data-lead-id="${CSS.escape(id)}"]`,
+  "customer-pool": (id) =>
+    `#customerPoolTableBody tr[data-pool-customer-id="${CSS.escape(id)}"], #customerPoolMobileList [data-pool-customer-id="${CSS.escape(id)}"]`,
 };
 
 function contactDockRowRendered(hostKey: string, subjectId: string) {
@@ -163,7 +221,10 @@ function renderContactDockContent(hostKey: string, subject: ContactDockSubject, 
   qsa<HTMLButtonElement>("[data-contact-dock-channel]", dock).forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      launchContactDockChannel(subject, (button.dataset.contactDockChannel || "email") as ContactDockChannel);
+      launchContactDockChannel(
+        subject,
+        (button.dataset.contactDockChannel || "email") as ContactDockChannel,
+      );
     });
   });
 }
@@ -173,7 +234,10 @@ function showContactDock(hostKey: string, subjectId: string, subject: ContactDoc
 }
 
 /** 列表重渲染后按 id 重新取数，让已展开的联系条跟着最新资料走（对象已不存在、或那一行已不在当前列表里，则收起） */
-export function refreshContactDock(hostKey: string, resolve: (id: string) => ContactDockSubject | null) {
+export function refreshContactDock(
+  hostKey: string,
+  resolve: (id: string) => ContactDockSubject | null,
+) {
   const selection = contactDockSelection[hostKey];
   if (!selection) return;
   const subject = resolve(selection.id);
@@ -197,7 +261,9 @@ export function customerContactDockSubject(customer: Customer): ContactDockSubje
   const contacts = customerContactDetails(customer);
   return {
     name: customer.company,
-    meta: [customer.country, customer.contact, customer.ownerName || "未分配"].filter(Boolean).join(" · "),
+    meta: [customer.country, customer.contact, customer.ownerName || "未分配"]
+      .filter(Boolean)
+      .join(" · "),
     email: contacts.email,
     phone: contacts.phone,
     whatsapp: contacts.whatsapp,
@@ -205,13 +271,15 @@ export function customerContactDockSubject(customer: Customer): ContactDockSubje
     onMissing: (channel) => {
       toast(`请先补充客户${CONTACT_DOCK_LABEL[channel]}，再发起联系`);
       openCustomerModal(customer);
-    }
+    },
   };
 }
 
 export function selectCustomerForContact(customer: Customer) {
   state.selectedCustomerId = customer.id;
-  qsa<HTMLElement>("#customers tbody tr").forEach((row) => row.classList.toggle("selected", row.dataset.customerId === customer.id));
+  qsa<HTMLElement>("#customers tbody tr").forEach((row) =>
+    row.classList.toggle("selected", row.dataset.customerId === customer.id),
+  );
   showContactDock("customers", customer.id, customerContactDockSubject(customer));
 }
 
@@ -219,18 +287,22 @@ export function selectCustomerForContact(customer: Customer) {
 export function leadContactDockSubject(lead: Lead): ContactDockSubject {
   return {
     name: lead.company,
-    meta: [lead.contact || "联系人待补充", lead.country || "国家待补充", lead.stage].filter(Boolean).join(" · "),
+    meta: [lead.contact || "联系人待补充", lead.country || "国家待补充", lead.stage]
+      .filter(Boolean)
+      .join(" · "),
     email: lead.email || "",
     phone: lead.phone || "",
     whatsapp: lead.phone || "",
     wechat: lead.wechat || "",
-    onMissing: (channel) => toast(`该线索还没有${CONTACT_DOCK_LABEL[channel]}，可在线索详情里补充`)
+    onMissing: (channel) => toast(`该线索还没有${CONTACT_DOCK_LABEL[channel]}，可在线索详情里补充`),
   };
 }
 
 export function selectLeadForContact(lead: Lead) {
   state.selectedLeadId = lead.id;
-  qsa<HTMLElement>("#leadsTableBody tr[data-lead-id]").forEach((row) => row.classList.toggle("selected", row.dataset.leadId === lead.id));
+  qsa<HTMLElement>("#leadsTableBody tr[data-lead-id]").forEach((row) =>
+    row.classList.toggle("selected", row.dataset.leadId === lead.id),
+  );
   showContactDock("leads", lead.id, leadContactDockSubject(lead));
 }
 
@@ -239,18 +311,28 @@ export function poolCustomerContactDockSubject(customer: Customer): ContactDockS
   const contacts = customerContactDetails(customer);
   return {
     name: customer.company,
-    meta: [customer.country, customer.contact || "联系人待维护", customer.previousOwnerName || "原负责人未记录"].filter(Boolean).join(" · "),
+    meta: [
+      customer.country,
+      customer.contact || "联系人待维护",
+      customer.previousOwnerName || "原负责人未记录",
+    ]
+      .filter(Boolean)
+      .join(" · "),
     email: contacts.email,
     phone: contacts.phone,
     whatsapp: contacts.whatsapp,
     wechat: contacts.wechat,
-    onMissing: (channel) => toast(`该公池客户还没有${CONTACT_DOCK_LABEL[channel]}，领取后可在客户资料里补充`)
+    onMissing: (channel) =>
+      toast(`该公池客户还没有${CONTACT_DOCK_LABEL[channel]}，领取后可在客户资料里补充`),
   };
 }
 
 export function selectPoolCustomerForContact(customer: Customer) {
   const view = qs<HTMLElement>("#customer-pool");
-  if (view) qsa<HTMLElement>("[data-pool-customer-id]", view).forEach((row) => row.classList.toggle("selected", row.dataset.poolCustomerId === customer.id));
+  if (view)
+    qsa<HTMLElement>("[data-pool-customer-id]", view).forEach((row) =>
+      row.classList.toggle("selected", row.dataset.poolCustomerId === customer.id),
+    );
   showContactDock("customer-pool", customer.id, poolCustomerContactDockSubject(customer));
 }
 
@@ -277,7 +359,9 @@ export function renderCustomerDetailPage(customer?: Customer) {
   const contacts = customerContactDetails(current);
   // 号码能拼出网页版直链才算「可联系」；只填了位数不够的号码同样按未维护处理。
   const whatsappHref = whatsAppEntryHref(contacts.whatsapp);
-  const activeDeals = deals.filter((deal) => !deal.archivedAt && !["成交", "丢单"].includes(deal.stage));
+  const activeDeals = deals.filter(
+    (deal) => !deal.archivedAt && !["成交", "丢单"].includes(deal.stage),
+  );
   box.innerHTML = `
     <header class="customer-page-header">
       <div class="customer-page-identity">
@@ -338,13 +422,21 @@ export function renderCustomerDetailPage(customer?: Customer) {
 
       <section class="customer-page-section full">
         <div class="customer-page-section-head"><div><h2>相关商机</h2><p>成交、推进中和历史关闭商机统一展示</p></div><button class="btn" type="button" data-customer-page-pipeline>打开商机管道</button></div>
-        <div class="customer-page-deals">${deals.length ? deals.map((deal) => `
+        <div class="customer-page-deals">${
+          deals.length
+            ? deals
+                .map(
+                  (deal) => `
           <article class="customer-page-deal">
             <div><b>${escapeHtml(deal.title)}</b><span>${escapeHtml(dealProductsText(deal))} · ${escapeHtml(deal.nextAction || "下一动作待维护")}</span></div>
             <div><b>${escapeHtml(deal.nextActionAt || "时间待定")}</b><span>下一动作时间</span></div>
             ${badge(deal.stage, dealTone(deal))}
             <strong>${escapeHtml(dealMoney(deal.amount, deal.currency))}</strong>
-          </article>`).join("") : `<div class="customer-page-empty">暂无关联商机</div>`}</div>
+          </article>`,
+                )
+                .join("")
+            : `<div class="customer-page-empty">暂无关联商机</div>`
+        }</div>
       </section>
 
       <section class="customer-page-section full customer-communication-section" id="customerCommunicationInsights">
@@ -364,34 +456,91 @@ export function renderCustomerDetailPage(customer?: Customer) {
 
       <section class="customer-page-section full">
         <div class="customer-page-section-head"><div><h2>跟进记录</h2><p>电话、邮件、会议与社媒沟通的连续时间线</p></div><button class="btn primary" type="button" data-customer-page-follow>新增跟进</button></div>
-        <div class="customer-page-followups">${activities.length ? activities.map((activity) => `
+        <div class="customer-page-followups">${
+          activities.length
+            ? activities
+                .map(
+                  (activity) => `
           <article class="customer-page-followup">
             <time>${escapeHtml(formatDateTime(activity.createdAt))}</time>
             <div><b>${escapeHtml(customerActivityLabel(activity.type))} · ${escapeHtml(activity.operatorName || "未知操作人")}</b><span>${escapeHtml(activity.content)}</span></div>
             <small>${activity.nextReminder ? `下次：${escapeHtml(activity.nextReminder)}` : "未设置下次提醒"}</small>
             ${activityHasTranscript(activity) && activity.id ? `<button class="btn" type="button" data-activity-transcript="${escapeHtml(activity.id)}" data-activity-name="${escapeHtml(current.contact || current.company)}" title="查看当天对话记录">${customerContactIcon("whatsapp")} 对话</button>` : ""}
-          </article>`).join("") : `<div class="customer-page-empty">暂无跟进记录。新增首条联系记录后会在这里形成时间线。</div>`}</div>
+          </article>`,
+                )
+                .join("")
+            : `<div class="customer-page-empty">暂无跟进记录。新增首条联系记录后会在这里形成时间线。</div>`
+        }</div>
       </section>
     </div>
   `;
-  qs<HTMLButtonElement>("[data-customer-page-back]", box)?.addEventListener("click", () => activateNavView("customers"));
-  qsa<HTMLButtonElement>("[data-customer-page-edit]", box).forEach((button) => button.addEventListener("click", () => openCustomerModal(current)));
+  qs<HTMLButtonElement>("[data-customer-page-back]", box)?.addEventListener("click", () =>
+    activateNavView("customers"),
+  );
+  qsa<HTMLButtonElement>("[data-customer-page-edit]", box).forEach((button) =>
+    button.addEventListener("click", () => openCustomerModal(current)),
+  );
   qs<HTMLButtonElement>("[data-customer-page-whatsapp]", box)?.addEventListener("click", () => {
-    void openWhatsAppForContact({ phone: contacts.whatsapp, displayName: current.contact || current.company });
+    void openWhatsAppForContact({
+      phone: contacts.whatsapp,
+      displayName: current.contact || current.company,
+    });
   });
-  qs<HTMLButtonElement>("[data-customer-page-release]", box)?.addEventListener("click", () => openCustomerReleaseModal(current));
-  qs<HTMLButtonElement>("[data-customer-page-research]", box)?.addEventListener("click", () => openBackgroundResearch("customer", current.id, current.company, "customer-detail"));
-  qs<HTMLButtonElement>("[data-customer-page-email]", box)?.addEventListener("click", () => openDevelopmentEmail("customer", current.id, current.company, "customer-detail", customerContactDetails(current).whatsapp));
-  qs<HTMLButtonElement>("[data-customer-page-journey]", box)?.addEventListener("click", () =>
-    void openOutreachCustomerJourney("customer", current.id, current.company, "customer-detail"));
-  qsa<HTMLButtonElement>("[data-customer-page-follow]", box).forEach((button) => button.addEventListener("click", () => addFollowRecord(current)));
-  qsa<HTMLButtonElement>("[data-activity-transcript]", box).forEach((button) => button.addEventListener("click", () =>
-    void openWhatsappTranscriptModal(button.dataset.activityTranscript || "", button.dataset.activityName || "客户")));
-  qs<HTMLButtonElement>("[data-customer-page-pipeline]", box)?.addEventListener("click", () => activateNavView("pipeline"));
-  qsa<HTMLButtonElement>("[data-cust-email-journey]", box).forEach((button) => button.addEventListener("click", () =>
-    void openOutreachCustomerJourney("customer", current.id, current.company, "customer-detail")));
+  qs<HTMLButtonElement>("[data-customer-page-release]", box)?.addEventListener("click", () =>
+    openCustomerReleaseModal(current),
+  );
+  qs<HTMLButtonElement>("[data-customer-page-research]", box)?.addEventListener("click", () =>
+    openBackgroundResearch("customer", current.id, current.company, "customer-detail"),
+  );
+  qs<HTMLButtonElement>("[data-customer-page-email]", box)?.addEventListener("click", () =>
+    openDevelopmentEmail(
+      "customer",
+      current.id,
+      current.company,
+      "customer-detail",
+      customerContactDetails(current).whatsapp,
+    ),
+  );
+  qs<HTMLButtonElement>("[data-customer-page-journey]", box)?.addEventListener(
+    "click",
+    () =>
+      void openOutreachCustomerJourney("customer", current.id, current.company, "customer-detail"),
+  );
+  qsa<HTMLButtonElement>("[data-customer-page-follow]", box).forEach((button) =>
+    button.addEventListener("click", () => addFollowRecord(current)),
+  );
+  qsa<HTMLButtonElement>("[data-activity-transcript]", box).forEach((button) =>
+    button.addEventListener(
+      "click",
+      () =>
+        void openWhatsappTranscriptModal(
+          button.dataset.activityTranscript || "",
+          button.dataset.activityName || "客户",
+        ),
+    ),
+  );
+  qs<HTMLButtonElement>("[data-customer-page-pipeline]", box)?.addEventListener("click", () =>
+    activateNavView("pipeline"),
+  );
+  qsa<HTMLButtonElement>("[data-cust-email-journey]", box).forEach((button) =>
+    button.addEventListener(
+      "click",
+      () =>
+        void openOutreachCustomerJourney(
+          "customer",
+          current.id,
+          current.company,
+          "customer-detail",
+        ),
+    ),
+  );
   qsa<HTMLButtonElement>("[data-customer-contact]", box).forEach((button) => {
-    button.addEventListener("click", () => launchCustomerContact(current, button.dataset.customerContact as "email" | "phone" | "whatsapp" | "wechat"));
+    button.addEventListener("click", () =>
+      launchCustomerContact(
+        current,
+        button.dataset.customerContact as "email" | "phone" | "whatsapp" | "wechat",
+      ),
+    );
   });
   void loadCustomerCommunicationInsights(current);
   void loadCustomerDevEmailHistory(current);
@@ -404,7 +553,7 @@ async function loadCustomerDevEmailHistory(customer: Customer) {
   if (!box || state.selectedCustomerId !== customer.id) return;
   try {
     const view = await api<OutreachJourneyView>(
-      `/api/outreach-journey?entityType=customer&entityId=${encodeURIComponent(customer.id)}`
+      `/api/outreach-journey?entityType=customer&entityId=${encodeURIComponent(customer.id)}`,
     );
     if (state.selectedCustomerId !== customer.id || !box.isConnected) return;
     renderCustomerDevEmailHistory(box, customer, view);
@@ -414,25 +563,44 @@ async function loadCustomerDevEmailHistory(customer: Customer) {
     box.innerHTML = `
       <div class="customer-page-section-head"><div><h2>开发信历史</h2><p>发出去的每一封开发信与客户的反馈记录</p></div><button class="btn" type="button" data-cust-email-journey>查看完整过程</button></div>
       <div class="communication-insight-empty compact"><b>暂无法读取开发信历史</b><span>${escapeHtml(message)}</span></div>`;
-    qs<HTMLButtonElement>("[data-cust-email-journey]", box)?.addEventListener("click", () =>
-      void openOutreachCustomerJourney("customer", customer.id, customer.company, "customer-detail"));
+    qs<HTMLButtonElement>("[data-cust-email-journey]", box)?.addEventListener(
+      "click",
+      () =>
+        void openOutreachCustomerJourney(
+          "customer",
+          customer.id,
+          customer.company,
+          "customer-detail",
+        ),
+    );
   }
 }
 
-function renderCustomerDevEmailHistory(box: HTMLElement, customer: Customer, view: OutreachJourneyView) {
+function renderCustomerDevEmailHistory(
+  box: HTMLElement,
+  customer: Customer,
+  view: OutreachJourneyView,
+) {
   const stats = view.stats;
   const stage = view.stage;
   const tone = outreachBadgeTone(stage.tone);
   const emails = view.emails.slice().reverse();
-  const emailsHtml = emails.map((email) => {
-    const flags = [
-      email.dispatchStatus === "sent" ? badge("已投递", "green") : email.dispatchStatus === "pending" ? badge("投递中", "amber") : badge("结果待确认", "red"),
-      email.openCount ? badge(`打开 ${email.openCount}`, "blue") : "",
-      email.clickCount ? badge(`点击 ${email.clickCount}`, "blue") : "",
-      email.repliedAt ? badge("已回复", "green") : "",
-      email.bouncedAt ? badge("已退信", "red") : ""
-    ].filter(Boolean).join("");
-    return `<article class="cust-email-row">
+  const emailsHtml = emails
+    .map((email) => {
+      const flags = [
+        email.dispatchStatus === "sent"
+          ? badge("已投递", "green")
+          : email.dispatchStatus === "pending"
+            ? badge("投递中", "amber")
+            : badge("结果待确认", "red"),
+        email.openCount ? badge(`打开 ${email.openCount}`, "blue") : "",
+        email.clickCount ? badge(`点击 ${email.clickCount}`, "blue") : "",
+        email.repliedAt ? badge("已回复", "green") : "",
+        email.bouncedAt ? badge("已退信", "red") : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      return `<article class="cust-email-row">
       <time>${escapeHtml(formatDateTime(email.sentAt))}</time>
       <div class="cust-email-main">
         <b>第 ${email.index} 封 · ${escapeHtml(email.subject || "（无主题）")}</b>
@@ -442,16 +610,22 @@ function renderCustomerDevEmailHistory(box: HTMLElement, customer: Customer, vie
       </div>
       <div class="cust-email-flags">${flags}</div>
     </article>`;
-  }).join("");
+    })
+    .join("");
   const replies = view.replies.slice().reverse();
-  const repliesHtml = replies.length ? `<div class="cust-email-replies">${replies.map((reply) => {
-    const isBounce = reply.eventType === "bounce" || reply.classification === "bounced";
-    const isNegative = reply.classification === "rejected" || reply.classification === "unsubscribed";
-    return `<div class="cust-email-reply${isBounce || isNegative ? " is-bad" : ""}">
+  const repliesHtml = replies.length
+    ? `<div class="cust-email-replies">${replies
+        .map((reply) => {
+          const isBounce = reply.eventType === "bounce" || reply.classification === "bounced";
+          const isNegative =
+            reply.classification === "rejected" || reply.classification === "unsubscribed";
+          return `<div class="cust-email-reply${isBounce || isNegative ? " is-bad" : ""}">
       <b>${escapeHtml(isBounce ? "退信" : reply.classificationLabel || "客户回复")} · ${escapeHtml(formatDateTime(reply.occurredAt))}</b>
       <p>${escapeHtml(reply.content || reply.subject || "（无正文）")}</p>
     </div>`;
-  }).join("")}</div>` : "";
+        })
+        .join("")}</div>`
+    : "";
   const bodyHtml = emails.length
     ? emailsHtml + repliesHtml
     : `<div class="communication-insight-empty compact"><b>还没有给这家客户发过开发信</b><span>发出第一封后，发送、打开、回复与退信记录都会自动归档在这里。</span><button class="btn primary" type="button" data-cust-email-write>写开发信</button></div>`;
@@ -466,10 +640,19 @@ function renderCustomerDevEmailHistory(box: HTMLElement, customer: Customer, vie
       <span class="cust-email-stage">${badge(stage.label, tone)}<small>${escapeHtml(stage.nextStepLabel || stage.description || "")}</small></span>
     </div>
     ${bodyHtml}`;
-  qs<HTMLButtonElement>("[data-cust-email-journey]", box)?.addEventListener("click", () =>
-    void openOutreachCustomerJourney("customer", customer.id, customer.company, "customer-detail"));
+  qs<HTMLButtonElement>("[data-cust-email-journey]", box)?.addEventListener(
+    "click",
+    () =>
+      void openOutreachCustomerJourney(
+        "customer",
+        customer.id,
+        customer.company,
+        "customer-detail",
+      ),
+  );
   qs<HTMLButtonElement>("[data-cust-email-write]", box)?.addEventListener("click", () =>
-    openDevelopmentEmail("customer", customer.id, customer.company, "customer-detail"));
+    openDevelopmentEmail("customer", customer.id, customer.company, "customer-detail"),
+  );
 }
 
 function communicationLevelLabel(value: "high" | "medium" | "low") {
@@ -482,7 +665,12 @@ function communicationDueLabel(value: string) {
   if (Number.isNaN(due.getTime())) return value;
   const delta = due.getTime() - Date.now();
   const hours = Math.ceil(Math.abs(delta) / 3_600_000);
-  const relative = delta < 0 ? `已逾期 ${hours} 小时` : hours < 24 ? `${hours} 小时内` : `${Math.ceil(hours / 24)} 天内`;
+  const relative =
+    delta < 0
+      ? `已逾期 ${hours} 小时`
+      : hours < 24
+        ? `${hours} 小时内`
+        : `${Math.ceil(hours / 24)} 天内`;
   return `${relative} · ${formatDateTime(value)}`;
 }
 
@@ -490,14 +678,28 @@ function communicationTodoTriggerKey(customerId: string, followupId: string) {
   return `whatsapp-insight:${customerId}:${followupId}`;
 }
 
-function todoMatchesCommunicationFollowup(todo: Todo, customer: Customer, followup: WhatsAppConversationInsight["followups"][number]) {
+function todoMatchesCommunicationFollowup(
+  todo: Todo,
+  customer: Customer,
+  followup: WhatsAppConversationInsight["followups"][number],
+) {
   const triggerKey = communicationTodoTriggerKey(customer.id, followup.id);
   if (todo.triggerKey === triggerKey) return true;
-  const belongsToCustomer = todo.customerId === customer.id || (!todo.customerId && (todo.related || "").includes(customer.company));
-  return belongsToCustomer && todo.title.trim() === followup.title.trim() && (todo.related || "").includes("WhatsApp");
+  const belongsToCustomer =
+    todo.customerId === customer.id ||
+    (!todo.customerId && (todo.related || "").includes(customer.company));
+  return (
+    belongsToCustomer &&
+    todo.title.trim() === followup.title.trim() &&
+    (todo.related || "").includes("WhatsApp")
+  );
 }
 
-async function createCustomerCommunicationTodo(customer: Customer, followup: WhatsAppConversationInsight["followups"][number], button: HTMLButtonElement) {
+async function createCustomerCommunicationTodo(
+  customer: Customer,
+  followup: WhatsAppConversationInsight["followups"][number],
+  button: HTMLButtonElement,
+) {
   try {
     button.disabled = true;
     button.textContent = "创建中";
@@ -510,8 +712,8 @@ async function createCustomerCommunicationTodo(customer: Customer, followup: Wha
         dueAt: followup.dueAt,
         related: `WhatsApp · ${customer.company} · ${followup.reason}`,
         customerId: customer.id,
-        triggerKey: communicationTodoTriggerKey(customer.id, followup.id)
-      })
+        triggerKey: communicationTodoTriggerKey(customer.id, followup.id),
+      }),
     });
     if (!state.todos.some((todo) => todo.id === result.todo.id)) state.todos.unshift(result.todo);
     button.textContent = "已加入待办";
@@ -529,49 +731,90 @@ async function loadCustomerCommunicationInsights(customer: Customer) {
   const phone = normalizeWhatsAppPhone(customerContactDetails(customer).whatsapp);
   if (!phone) {
     box.innerHTML = `<div class="customer-page-section-head"><div><h2>WhatsApp 客户洞察</h2><p>实时会话、客户特点、风险与下一动作</p></div>${badge("待绑定号码", "gray")}</div><div class="communication-insight-empty"><b>尚未维护 WhatsApp 号码</b><span>补充号码后，客户会话分析将自动汇总到这里。</span><button class="btn" type="button" data-communication-edit>维护客户资料</button></div>`;
-    qs<HTMLButtonElement>("[data-communication-edit]", box)?.addEventListener("click", () => openCustomerModal(customer));
+    qs<HTMLButtonElement>("[data-communication-edit]", box)?.addEventListener("click", () =>
+      openCustomerModal(customer),
+    );
     return;
   }
   try {
-    const conversations = await whatsappPluginRequest<WhatsAppPluginConversation[]>("/v1/conversations");
-    const conversation = conversations.find((item) => normalizeWhatsAppPhone(item.contactPhone) === phone);
+    const conversations =
+      await whatsappPluginRequest<WhatsAppPluginConversation[]>("/v1/conversations");
+    const conversation = conversations.find(
+      (item) => normalizeWhatsAppPhone(item.contactPhone) === phone,
+    );
     if (!conversation) {
       box.innerHTML = `<div class="customer-page-section-head"><div><h2>WhatsApp 客户洞察</h2><p>实时会话、客户特点、风险与下一动作</p></div>${badge("等待首条消息", "gray")}</div><div class="communication-insight-empty"><b>尚未收到该客户的 Meta 会话</b><span>客户通过 WhatsApp 发来首条消息后，系统会自动建档、分析并在此展示；无需从 CRM 主动发送。</span></div>`;
       return;
     }
-    const insight = await whatsappPluginRequest<WhatsAppConversationInsight>(`/v1/conversations/${encodeURIComponent(conversation.id)}/intelligence`);
+    const insight = await whatsappPluginRequest<WhatsAppConversationInsight>(
+      `/v1/conversations/${encodeURIComponent(conversation.id)}/intelligence`,
+    );
     if (state.selectedCustomerId !== customer.id) return;
     const analysis = insight.analysis;
     const pending = insight.followups.filter((item) => item.status === "pending");
-    const relatedTodos = state.todos.filter((todo) => todo.customerId === customer.id || (!todo.customerId && (todo.related || "").includes(customer.company)));
-    const unmatchedLinkedTodos = relatedTodos.filter((todo) => !todo.done && (todo.related || "").includes("WhatsApp") && !pending.some((item) => todoMatchesCommunicationFollowup(todo, customer, item)));
+    const relatedTodos = state.todos.filter(
+      (todo) =>
+        todo.customerId === customer.id ||
+        (!todo.customerId && (todo.related || "").includes(customer.company)),
+    );
+    const unmatchedLinkedTodos = relatedTodos.filter(
+      (todo) =>
+        !todo.done &&
+        (todo.related || "").includes("WhatsApp") &&
+        !pending.some((item) => todoMatchesCommunicationFollowup(todo, customer, item)),
+    );
     box.innerHTML = `
       <div class="customer-page-section-head"><div><h2>WhatsApp 客户洞察</h2><p>${escapeHtml(conversation.contactName || customer.contact)} · ${escapeHtml(conversation.contactPhone)} · ${conversation.lastMessageAt ? `最近消息 ${escapeHtml(formatDateTime(conversation.lastMessageAt))}` : "等待新消息"}</p></div><span class="communication-sync-status is-ready"><i></i>实时同步</span></div>
-      ${analysis ? `<div class="communication-command-center">
+      ${
+        analysis
+          ? `<div class="communication-command-center">
         <div><span>现在最重要</span><h3>${escapeHtml(analysis.nextAction)}</h3><p>${escapeHtml(analysis.summary)}</p></div>
         <div class="communication-score-grid"><span class="intent-${analysis.buyingIntent}"><small>购买意向</small><b>${communicationLevelLabel(analysis.buyingIntent)}</b></span><span class="risk-${analysis.riskLevel}"><small>风险等级</small><b>${communicationLevelLabel(analysis.riskLevel)}</b></span><span><small>分析证据</small><b>${analysis.sourceMessageCount} 条</b></span></div>
       </div>
       <div class="communication-insight-grid">
         <div><h3>客户特点</h3><div class="communication-traits">${analysis.traits.length ? analysis.traits.map((trait) => `<span><b>${escapeHtml(trait.label)}</b><small>${escapeHtml(trait.value || "已识别")} · ${Math.round(trait.confidence * 100)}% 可信 · ${trait.evidenceMessageIds.length} 条证据</small></span>`).join("") : `<span class="is-empty">当前会话证据不足</span>`}</div></div>
         <div><h3>关键决策信号</h3><div class="communication-points">${analysis.keyPoints.length ? analysis.keyPoints.map((point) => `<span><i>✓</i>${escapeHtml(point)}</span>`).join("") : `<span>尚未提取到明确采购信号</span>`}</div></div>
-      </div>` : `<div class="communication-insight-empty"><b>客户画像正在等待首次分析</b><span>周期分析任务会自动生成客户特点、风险和跟进建议。</span></div>`}
+      </div>`
+          : `<div class="communication-insight-empty"><b>客户画像正在等待首次分析</b><span>周期分析任务会自动生成客户特点、风险和跟进建议。</span></div>`
+      }
       <div class="communication-followup-block"><div class="communication-block-head"><div><h3>最近要跟进的事项</h3><p>即刻沟通建议与 GoodJob 待办统一呈现</p></div><b>${pending.length + unmatchedLinkedTodos.length}</b></div><div class="communication-followups">
-        ${pending.map((item) => {
-          const linkedTodo = relatedTodos.find((todo) => todoMatchesCommunicationFollowup(todo, customer, item));
-          const buttonLabel = linkedTodo ? (linkedTodo.done ? "待办已完成" : "已加入待办") : "转为待办";
-          return `<article class="priority-${item.priority}${linkedTodo ? " is-crm-todo" : ""}"><i></i><div><b>${escapeHtml(item.title)}</b><span>${escapeHtml(communicationDueLabel(item.dueAt))}</span><p>${escapeHtml(linkedTodo ? (linkedTodo.done ? "关联待办已完成" : "已进入 GoodJob 待办") : item.reason)}</p></div><button class="btn" type="button" data-communication-todo="${escapeHtml(item.id)}"${linkedTodo ? " disabled" : ""}>${buttonLabel}</button></article>`;
-        }).join("")}
-        ${unmatchedLinkedTodos.slice(0, 4).map((todo) => `<article class="is-crm-todo"><i></i><div><b>${escapeHtml(todo.title)}</b><span>${escapeHtml(communicationDueLabel(todo.dueAt))}</span><p>已进入 GoodJob 待办</p></div><em>CRM</em></article>`).join("")}
+        ${pending
+          .map((item) => {
+            const linkedTodo = relatedTodos.find((todo) =>
+              todoMatchesCommunicationFollowup(todo, customer, item),
+            );
+            const buttonLabel = linkedTodo
+              ? linkedTodo.done
+                ? "待办已完成"
+                : "已加入待办"
+              : "转为待办";
+            return `<article class="priority-${item.priority}${linkedTodo ? " is-crm-todo" : ""}"><i></i><div><b>${escapeHtml(item.title)}</b><span>${escapeHtml(communicationDueLabel(item.dueAt))}</span><p>${escapeHtml(linkedTodo ? (linkedTodo.done ? "关联待办已完成" : "已进入 GoodJob 待办") : item.reason)}</p></div><button class="btn" type="button" data-communication-todo="${escapeHtml(item.id)}"${linkedTodo ? " disabled" : ""}>${buttonLabel}</button></article>`;
+          })
+          .join("")}
+        ${unmatchedLinkedTodos
+          .slice(0, 4)
+          .map(
+            (todo) =>
+              `<article class="is-crm-todo"><i></i><div><b>${escapeHtml(todo.title)}</b><span>${escapeHtml(communicationDueLabel(todo.dueAt))}</span><p>已进入 GoodJob 待办</p></div><em>CRM</em></article>`,
+          )
+          .join("")}
         ${pending.length + unmatchedLinkedTodos.length === 0 ? `<div class="communication-insight-empty compact"><b>暂无未完成事项</b><span>新消息完成分析后，行动建议会自动出现。</span></div>` : ""}
       </div></div>`;
     qsa<HTMLButtonElement>("[data-communication-todo]", box).forEach((button) => {
       const followup = pending.find((item) => item.id === button.dataset.communicationTodo);
-      if (followup) button.addEventListener("click", () => void createCustomerCommunicationTodo(customer, followup, button));
+      if (followup)
+        button.addEventListener(
+          "click",
+          () => void createCustomerCommunicationTodo(customer, followup, button),
+        );
     });
   } catch (error) {
     if (state.selectedCustomerId !== customer.id) return;
     box.innerHTML = `<div class="customer-page-section-head"><div><h2>WhatsApp 客户洞察</h2><p>实时会话、客户特点、风险与下一动作</p></div>${badge("暂不可用", "red")}</div><div class="communication-insight-empty"><b>即刻沟通数据读取失败</b><span>${escapeHtml(error instanceof Error ? error.message : "请稍后重试")}</span><button class="btn" type="button" data-communication-retry>重新读取</button></div>`;
-    qs<HTMLButtonElement>("[data-communication-retry]", box)?.addEventListener("click", () => void loadCustomerCommunicationInsights(customer));
+    qs<HTMLButtonElement>("[data-communication-retry]", box)?.addEventListener(
+      "click",
+      () => void loadCustomerCommunicationInsights(customer),
+    );
   }
 }
 
@@ -750,7 +993,7 @@ function customerTimeZone(country = "") {
     macau: "Asia/Shanghai",
     macao: "Asia/Shanghai",
     中国台湾: "Asia/Shanghai",
-    taiwan: "Asia/Shanghai"
+    taiwan: "Asia/Shanghai",
   };
   return zones[normalized] || zones[country.trim()] || null;
 }
@@ -758,7 +1001,13 @@ function customerTimeZone(country = "") {
 function customerWorldTimeParts(country: string) {
   const timeZone = customerTimeZone(country);
   if (!timeZone) {
-    return { time: "--:--", date: "时区未维护", timeZone: "未配置", dayPart: "未知", contactHint: "未维护该国家时区" };
+    return {
+      time: "--:--",
+      date: "时区未维护",
+      timeZone: "未配置",
+      dayPart: "未知",
+      contactHint: "未维护该国家时区",
+    };
   }
   const now = new Date();
   try {
@@ -767,21 +1016,39 @@ function customerWorldTimeParts(country: string) {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
-      hour12: false
+      hour12: false,
     }).format(now);
     const date = new Intl.DateTimeFormat("zh-CN", {
       timeZone,
       weekday: "short",
       month: "2-digit",
-      day: "2-digit"
+      day: "2-digit",
     }).format(now);
-    const hourText = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hour12: false }).format(now);
+    const hourText = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hour: "numeric",
+      hour12: false,
+    }).format(now);
     const hour = Number(hourText);
-    const dayPart = hour >= 6 && hour < 12 ? "上午" : hour >= 12 && hour < 18 ? "下午" : hour >= 18 && hour < 22 ? "晚上" : "深夜";
-    const contactHint = hour >= 8 && hour < 18 ? "适合联系" : hour >= 18 && hour < 22 ? "谨慎联系" : "建议预约";
+    const dayPart =
+      hour >= 6 && hour < 12
+        ? "上午"
+        : hour >= 12 && hour < 18
+          ? "下午"
+          : hour >= 18 && hour < 22
+            ? "晚上"
+            : "深夜";
+    const contactHint =
+      hour >= 8 && hour < 18 ? "适合联系" : hour >= 18 && hour < 22 ? "谨慎联系" : "建议预约";
     return { time, date, timeZone, dayPart, contactHint };
   } catch {
-    return { time: now.toLocaleTimeString("zh-CN"), date: now.toLocaleDateString("zh-CN"), timeZone: "UTC", dayPart: "未知", contactHint: "待确认" };
+    return {
+      time: now.toLocaleTimeString("zh-CN"),
+      date: now.toLocaleDateString("zh-CN"),
+      timeZone: "UTC",
+      dayPart: "未知",
+      contactHint: "待确认",
+    };
   }
 }
 
@@ -804,26 +1071,47 @@ function customerMeetingTriggerKey(customerId: string, activityId: string) {
 
 function customerUpcomingMeeting(customer: Customer) {
   const activity = [...(customer.activities || [])]
-    .filter((item) => item.type === "meeting"
-      && !item.content.startsWith("【会议纪要】")
-      && Boolean(item.nextReminder || /(约定|预约|安排|schedule|meeting on|周[一二三四五六日天]|星期[一二三四五六日天])/iu.test(item.content)))
+    .filter(
+      (item) =>
+        item.type === "meeting" &&
+        !item.content.startsWith("【会议纪要】") &&
+        Boolean(
+          item.nextReminder ||
+          /(约定|预约|安排|schedule|meeting on|周[一二三四五六日天]|星期[一二三四五六日天])/iu.test(
+            item.content,
+          ),
+        ),
+    )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   if (!activity) return null;
-  const sections = activity.content.split(/[；;]/u).map((item) => item.trim()).filter(Boolean);
-  const timeMatch = activity.content.match(/(?:周[一二三四五六日天]|星期[一二三四五六日天]|今天|明天|后天)(?:上午|下午|晚上)?\s*\d{1,2}(?::|：)\d{2}/u)
-    || activity.content.match(/\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b(?:\s+at)?\s+\d{1,2}:\d{2}/iu);
+  const sections = activity.content
+    .split(/[；;]/u)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const timeMatch =
+    activity.content.match(
+      /(?:周[一二三四五六日天]|星期[一二三四五六日天]|今天|明天|后天)(?:上午|下午|晚上)?\s*\d{1,2}(?::|：)\d{2}/u,
+    ) ||
+    activity.content.match(
+      /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b(?:\s+at)?\s+\d{1,2}:\d{2}/iu,
+    );
   const preparationSection = sections.find((item) => /(会前准备|提前准备|需提前)/u.test(item));
   const preparation = preparationSection
     ? preparationSection.replace(/^(?:会前准备|提前准备|需提前准备)[:：]?/u, "").trim()
     : "待补充会前准备清单";
   const reminderDate = activity.nextReminder ? new Date(activity.nextReminder) : null;
-  const reminderText = reminderDate && !Number.isNaN(reminderDate.getTime()) ? formatDateTime(activity.nextReminder) : activity.nextReminder;
+  const reminderText =
+    reminderDate && !Number.isNaN(reminderDate.getTime())
+      ? formatDateTime(activity.nextReminder)
+      : activity.nextReminder;
   return {
     activity,
     time: timeMatch?.[0] || reminderText || "时间待确认",
     subject: sections[0] || activity.content,
     preparation,
-    linkedTodo: state.todos.find((todo) => todo.triggerKey === customerMeetingTriggerKey(customer.id, activity.id))
+    linkedTodo: state.todos.find(
+      (todo) => todo.triggerKey === customerMeetingTriggerKey(customer.id, activity.id),
+    ),
   };
 }
 
@@ -840,7 +1128,11 @@ function renderCustomerMeetingBrief(customer: Customer) {
   </section>`;
 }
 
-async function createCustomerMeetingTodo(customer: Customer, activityId: string, button: HTMLButtonElement) {
+async function createCustomerMeetingTodo(
+  customer: Customer,
+  activityId: string,
+  button: HTMLButtonElement,
+) {
   const meeting = customerUpcomingMeeting(customer);
   if (!meeting || meeting.activity.id !== activityId) {
     toast("会议安排已更新，请重新打开客户详情", "error");
@@ -857,13 +1149,15 @@ async function createCustomerMeetingTodo(customer: Customer, activityId: string,
         dueAt: meeting.activity.nextReminder || customer.nextReminder || currentDateTimeText(),
         related: `会议准备：${customer.company}；${meeting.preparation}`,
         customerId: customer.id,
-        triggerKey: customerMeetingTriggerKey(customer.id, meeting.activity.id)
-      })
+        triggerKey: customerMeetingTriggerKey(customer.id, meeting.activity.id),
+      }),
     });
     if (!state.todos.some((todo) => todo.id === result.todo.id)) state.todos.unshift(result.todo);
     button.textContent = "已加入待办";
     button.disabled = true;
-    const status = button.closest<HTMLElement>(".customer-meeting-brief")?.querySelector<HTMLElement>(".badge");
+    const status = button
+      .closest<HTMLElement>(".customer-meeting-brief")
+      ?.querySelector<HTMLElement>(".badge");
     if (status) {
       status.className = "badge green";
       status.textContent = "待办已创建";
@@ -971,21 +1265,56 @@ export function renderCustomerDrawer(customer?: Customer) {
   void loadCustomerOrders(customer);
   void loadCustomerCommunicationDrawerInsights(customer);
   qs("#customerDrawerClose", drawer)?.addEventListener("click", closeCustomerDrawer);
-  qs<HTMLButtonElement>("[data-open-customer-page]", drawer)?.addEventListener("click", () => openCustomerDetailPage(customer));
-  qs<HTMLButtonElement>("[data-customer-whatsapp-drawer]", drawer)?.addEventListener("click", () => {
-    void openWhatsAppForContact({ phone: customerContactDetails(customer).whatsapp, displayName: customer.contact || customer.company });
-  });
-  qs<HTMLButtonElement>("[data-customer-release-drawer]", drawer)?.addEventListener("click", () => openCustomerReleaseModal(customer));
-  qs<HTMLButtonElement>("[data-customer-research]", drawer)?.addEventListener("click", () => openBackgroundResearch("customer", customer.id, customer.company, "customers"));
-  qs<HTMLButtonElement>("[data-customer-email]", drawer)?.addEventListener("click", () => openDevelopmentEmail("customer", customer.id, customer.company, "customers", customerContactDetails(customer).whatsapp));
-  qs<HTMLButtonElement>("[data-customer-meeting]", drawer)?.addEventListener("click", () => openMeetingRecorder(customer));
-  qs<HTMLButtonElement>("[data-customer-meeting-todo]", drawer)?.addEventListener("click", (event) => {
-    const button = event.currentTarget as HTMLButtonElement;
-    void createCustomerMeetingTodo(customer, button.dataset.customerMeetingTodo || "", button);
-  });
-  qs<HTMLButtonElement>("[data-add-follow]", drawer)?.addEventListener("click", () => addFollowRecord(customer));
-  qs<HTMLButtonElement>("[data-customer-journey-drawer]", drawer)?.addEventListener("click", () =>
-    void openOutreachCustomerJourney("customer", customer.id, customer.company, "customer-drawer"));
+  qs<HTMLButtonElement>("[data-open-customer-page]", drawer)?.addEventListener("click", () =>
+    openCustomerDetailPage(customer),
+  );
+  qs<HTMLButtonElement>("[data-customer-whatsapp-drawer]", drawer)?.addEventListener(
+    "click",
+    () => {
+      void openWhatsAppForContact({
+        phone: customerContactDetails(customer).whatsapp,
+        displayName: customer.contact || customer.company,
+      });
+    },
+  );
+  qs<HTMLButtonElement>("[data-customer-release-drawer]", drawer)?.addEventListener("click", () =>
+    openCustomerReleaseModal(customer),
+  );
+  qs<HTMLButtonElement>("[data-customer-research]", drawer)?.addEventListener("click", () =>
+    openBackgroundResearch("customer", customer.id, customer.company, "customers"),
+  );
+  qs<HTMLButtonElement>("[data-customer-email]", drawer)?.addEventListener("click", () =>
+    openDevelopmentEmail(
+      "customer",
+      customer.id,
+      customer.company,
+      "customers",
+      customerContactDetails(customer).whatsapp,
+    ),
+  );
+  qs<HTMLButtonElement>("[data-customer-meeting]", drawer)?.addEventListener("click", () =>
+    openMeetingRecorder(customer),
+  );
+  qs<HTMLButtonElement>("[data-customer-meeting-todo]", drawer)?.addEventListener(
+    "click",
+    (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      void createCustomerMeetingTodo(customer, button.dataset.customerMeetingTodo || "", button);
+    },
+  );
+  qs<HTMLButtonElement>("[data-add-follow]", drawer)?.addEventListener("click", () =>
+    addFollowRecord(customer),
+  );
+  qs<HTMLButtonElement>("[data-customer-journey-drawer]", drawer)?.addEventListener(
+    "click",
+    () =>
+      void openOutreachCustomerJourney(
+        "customer",
+        customer.id,
+        customer.company,
+        "customer-drawer",
+      ),
+  );
   qsa<HTMLButtonElement>("[data-edit-customer-drawer]", drawer).forEach((button) => {
     button.addEventListener("click", () => openCustomerModal(customer));
   });
@@ -993,20 +1322,28 @@ export function renderCustomerDrawer(customer?: Customer) {
     button.addEventListener("click", () => openCustomerModal(customer));
   });
   qsa<HTMLButtonElement>("[data-accept-customer-intelligence]", drawer).forEach((button) => {
-    button.addEventListener("click", () => void acceptCustomerIntelligenceSuggestion(
-      customer,
-      button.dataset.acceptCustomerIntelligence || "",
-      button
-    ));
+    button.addEventListener(
+      "click",
+      () =>
+        void acceptCustomerIntelligenceSuggestion(
+          customer,
+          button.dataset.acceptCustomerIntelligence || "",
+          button,
+        ),
+    );
   });
   qsa<HTMLButtonElement>("[data-reject-customer-intelligence]", drawer).forEach((button) => {
-    button.addEventListener("click", () => openCustomerIntelligenceRejectModal(
-      customer,
-      button.dataset.rejectCustomerIntelligence || "",
-      button
-    ));
+    button.addEventListener("click", () =>
+      openCustomerIntelligenceRejectModal(
+        customer,
+        button.dataset.rejectCustomerIntelligence || "",
+        button,
+      ),
+    );
   });
-  qs<HTMLButtonElement>("[data-view-related-deals]", drawer)?.addEventListener("click", () => activateNavView("pipeline"));
+  qs<HTMLButtonElement>("[data-view-related-deals]", drawer)?.addEventListener("click", () =>
+    activateNavView("pipeline"),
+  );
   qs<HTMLButtonElement>("[data-customer-orders-all]", drawer)?.addEventListener("click", () => {
     closeCustomerDrawer();
     activateNavView("orders");
@@ -1023,31 +1360,41 @@ function renderCustomerIntelligence(customer: Customer) {
       <small>${canReview ? "人工核对后更新客户资料" : "由归属业务员处理"}</small>
     </div>
     <div class="customer-intelligence-list">
-      ${suggestions.map((suggestion) => {
-        const facts = [
-          suggestion.website ? `官网：${suggestion.website}` : "",
-          suggestion.business ? `业务：${suggestion.business}` : "",
-          suggestion.contactInfo ? `联系：${suggestion.contactInfo}` : ""
-        ].filter(Boolean);
-        return `<article class="customer-intelligence-item" data-customer-intelligence-id="${escapeHtml(suggestion.id)}">
+      ${suggestions
+        .map((suggestion) => {
+          const facts = [
+            suggestion.website ? `官网：${suggestion.website}` : "",
+            suggestion.business ? `业务：${suggestion.business}` : "",
+            suggestion.contactInfo ? `联系：${suggestion.contactInfo}` : "",
+          ].filter(Boolean);
+          return `<article class="customer-intelligence-item" data-customer-intelligence-id="${escapeHtml(suggestion.id)}">
           <div class="customer-intelligence-source">
             <b>${escapeHtml(suggestion.sourceLabel || "智能获客")}</b>
             <time>${escapeHtml(formatDateTime(suggestion.createdAt))}</time>
           </div>
           <p>${escapeHtml(suggestion.evidenceSummary || "发现新的客户资料")}</p>
           ${facts.length ? `<div class="customer-intelligence-facts">${facts.map((fact) => `<span>${escapeHtml(fact)}</span>`).join("")}</div>` : ""}
-          ${suggestion.suggestedFields.length ? `<div class="customer-intelligence-fields">${suggestion.suggestedFields.map((field) => `
+          ${
+            suggestion.suggestedFields.length
+              ? `<div class="customer-intelligence-fields">${suggestion.suggestedFields
+                  .map(
+                    (field) => `
             <label>
               <input type="checkbox" data-intelligence-field="${escapeHtml(field.key)}" checked ${canReview ? "" : "disabled"}>
               <span><b>${escapeHtml(field.label)}</b><small>${escapeHtml(field.currentValue || "空")} → ${escapeHtml(field.suggestedValue)}</small></span>
             </label>
-          `).join("")}</div>` : `<div class="customer-intelligence-evidence">本条仅补充来源证据，不改客户主档。</div>`}
+          `,
+                  )
+                  .join("")}</div>`
+              : `<div class="customer-intelligence-evidence">本条仅补充来源证据，不改客户主档。</div>`
+          }
           <div class="customer-intelligence-actions">
             <button class="btn" data-reject-customer-intelligence="${escapeHtml(suggestion.id)}" ${canReview ? "" : "disabled"}>忽略</button>
             <button class="btn primary" data-accept-customer-intelligence="${escapeHtml(suggestion.id)}" ${canReview ? "" : "disabled"}>采纳所选</button>
           </div>
         </article>`;
-      }).join("")}
+        })
+        .join("")}
     </div>
   </section>`;
 }
@@ -1061,16 +1408,31 @@ async function loadCustomerCommunicationDrawerInsights(customer: Customer) {
     return;
   }
   try {
-    const conversations = await whatsappPluginRequest<WhatsAppPluginConversation[]>("/v1/conversations");
-    const conversation = conversations.find((item) => normalizeWhatsAppPhone(item.contactPhone) === phone);
+    const conversations =
+      await whatsappPluginRequest<WhatsAppPluginConversation[]>("/v1/conversations");
+    const conversation = conversations.find(
+      (item) => normalizeWhatsAppPhone(item.contactPhone) === phone,
+    );
     if (!conversation) {
       box.innerHTML = `<div class="customer-deals-head"><h3>WhatsApp 行动摘要</h3>${badge("等待首条消息", "gray")}</div><div class="communication-drawer-empty">尚未收到该客户的 WhatsApp 消息。Meta 入站后会自动更新这里。</div>`;
       return;
     }
-    const insight = await whatsappPluginRequest<WhatsAppConversationInsight>(`/v1/conversations/${encodeURIComponent(conversation.id)}/intelligence`);
+    const insight = await whatsappPluginRequest<WhatsAppConversationInsight>(
+      `/v1/conversations/${encodeURIComponent(conversation.id)}/intelligence`,
+    );
     const analysis = insight.analysis;
     const pending = insight.followups.filter((item) => item.status === "pending");
-    box.innerHTML = `<div class="customer-deals-head"><h3>WhatsApp 行动摘要</h3><span class="communication-drawer-live"><i></i>已同步</span></div>${analysis ? `<div class="communication-drawer-command"><span>下一动作</span><b>${escapeHtml(analysis.nextAction)}</b><p>${escapeHtml(analysis.summary)}</p></div><div class="communication-drawer-metrics"><span>意向 <b>${communicationLevelLabel(analysis.buyingIntent)}</b></span><span>风险 <b>${communicationLevelLabel(analysis.riskLevel)}</b></span><span>待跟进 <b>${pending.length}</b></span></div>${pending.slice(0, 3).map((item) => `<div class="communication-drawer-followup"><i class="priority-${item.priority}"></i><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(communicationDueLabel(item.dueAt))}</small></span></div>`).join("")}` : `<div class="communication-drawer-empty">会话已同步，周期分析尚未生成。分析完成后会显示客户特点和下一动作。</div>`}`;
+    box.innerHTML = `<div class="customer-deals-head"><h3>WhatsApp 行动摘要</h3><span class="communication-drawer-live"><i></i>已同步</span></div>${
+      analysis
+        ? `<div class="communication-drawer-command"><span>下一动作</span><b>${escapeHtml(analysis.nextAction)}</b><p>${escapeHtml(analysis.summary)}</p></div><div class="communication-drawer-metrics"><span>意向 <b>${communicationLevelLabel(analysis.buyingIntent)}</b></span><span>风险 <b>${communicationLevelLabel(analysis.riskLevel)}</b></span><span>待跟进 <b>${pending.length}</b></span></div>${pending
+            .slice(0, 3)
+            .map(
+              (item) =>
+                `<div class="communication-drawer-followup"><i class="priority-${item.priority}"></i><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(communicationDueLabel(item.dueAt))}</small></span></div>`,
+            )
+            .join("")}`
+        : `<div class="communication-drawer-empty">会话已同步，周期分析尚未生成。分析完成后会显示客户特点和下一动作。</div>`
+    }`;
   } catch (error) {
     box.innerHTML = `<div class="customer-deals-head"><h3>WhatsApp 行动摘要</h3>${badge("暂不可用", "red")}</div><div class="communication-drawer-empty">${escapeHtml(error instanceof Error ? error.message : "暂时无法读取即刻沟通")}</div>`;
   }
@@ -1079,14 +1441,13 @@ async function loadCustomerCommunicationDrawerInsights(customer: Customer) {
 async function acceptCustomerIntelligenceSuggestion(
   customer: Customer,
   suggestionId: string,
-  button: HTMLButtonElement
+  button: HTMLButtonElement,
 ) {
   const card = button.closest<HTMLElement>("[data-customer-intelligence-id]");
   if (!card || !suggestionId) return;
-  const selectedFields = qsa<HTMLInputElement>(
-    "[data-intelligence-field]:checked",
-    card
-  ).map((input) => input.dataset.intelligenceField as CustomerIntelligenceFieldKey);
+  const selectedFields = qsa<HTMLInputElement>("[data-intelligence-field]:checked", card).map(
+    (input) => input.dataset.intelligenceField as CustomerIntelligenceFieldKey,
+  );
   try {
     button.disabled = true;
     button.textContent = "采纳中";
@@ -1094,11 +1455,11 @@ async function acceptCustomerIntelligenceSuggestion(
       `/api/customer-intelligence/${encodeURIComponent(suggestionId)}/accept`,
       {
         method: "POST",
-        body: JSON.stringify({ selectedFields })
-      }
+        body: JSON.stringify({ selectedFields }),
+      },
     );
     state.customers = state.customers.map((item) =>
-      item.id === customer.id ? result.customer : item
+      item.id === customer.id ? result.customer : item,
     );
     renderCustomers(state.customers);
     renderCustomerDrawer(result.customer);
@@ -1113,21 +1474,29 @@ async function acceptCustomerIntelligenceSuggestion(
 function openCustomerIntelligenceRejectModal(
   customer: Customer,
   suggestionId: string,
-  sourceButton: HTMLButtonElement
+  sourceButton: HTMLButtonElement,
 ) {
   if (!suggestionId) return;
   const suggestion = customer.pendingIntelligence?.find((item) => item.id === suggestionId);
-  openModal("忽略客户情报", `
+  openModal(
+    "忽略客户情报",
+    `
     <div class="form-field full"><label>情报来源</label><input value="${escapeHtml(suggestion?.sourceLabel || "智能获客")}" disabled></div>
     <div class="form-field full"><label>忽略原因</label><textarea id="customerIntelligenceRejectReason" rows="4" placeholder="可选，例如：来源过旧、主体不匹配或已有更可靠资料"></textarea><small>原因会保留在情报审核记录中，便于后续复盘。</small></div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn warning" id="confirmCustomerIntelligenceRejectButton">确认忽略</button>`);
-  qs<HTMLButtonElement>("#confirmCustomerIntelligenceRejectButton")?.addEventListener("click", (event) => void rejectCustomerIntelligenceSuggestion(
-    customer,
-    suggestionId,
-    qs<HTMLTextAreaElement>("#customerIntelligenceRejectReason")?.value.trim() || "",
-    event.currentTarget as HTMLButtonElement,
-    sourceButton
-  ));
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn warning" id="confirmCustomerIntelligenceRejectButton">确认忽略</button>`,
+  );
+  qs<HTMLButtonElement>("#confirmCustomerIntelligenceRejectButton")?.addEventListener(
+    "click",
+    (event) =>
+      void rejectCustomerIntelligenceSuggestion(
+        customer,
+        suggestionId,
+        qs<HTMLTextAreaElement>("#customerIntelligenceRejectReason")?.value.trim() || "",
+        event.currentTarget as HTMLButtonElement,
+        sourceButton,
+      ),
+  );
 }
 
 async function rejectCustomerIntelligenceSuggestion(
@@ -1135,7 +1504,7 @@ async function rejectCustomerIntelligenceSuggestion(
   suggestionId: string,
   reason: string,
   button: HTMLButtonElement,
-  sourceButton: HTMLButtonElement
+  sourceButton: HTMLButtonElement,
 ) {
   setButtonPending(button, true, "确认忽略", "处理中");
   try {
@@ -1143,12 +1512,12 @@ async function rejectCustomerIntelligenceSuggestion(
       `/api/customer-intelligence/${encodeURIComponent(suggestionId)}/reject`,
       {
         method: "POST",
-        body: JSON.stringify({ reason })
-      }
+        body: JSON.stringify({ reason }),
+      },
     );
     closeModal();
     state.customers = state.customers.map((item) =>
-      item.id === customer.id ? result.customer : item
+      item.id === customer.id ? result.customer : item,
     );
     renderCustomers(state.customers);
     renderCustomerDrawer(result.customer);
@@ -1161,7 +1530,14 @@ async function rejectCustomerIntelligenceSuggestion(
 }
 
 function customerActivityLabel(type: string) {
-  const labels: Record<string, string> = { call: "电话", email: "邮件", whatsapp: "WhatsApp", wechat: "微信", meeting: "会议", note: "备注" };
+  const labels: Record<string, string> = {
+    call: "电话",
+    email: "邮件",
+    whatsapp: "WhatsApp",
+    wechat: "微信",
+    meeting: "会议",
+    note: "备注",
+  };
   return labels[type] || "跟进";
 }
 
@@ -1232,20 +1608,26 @@ function bindJourneyTooltipGlobals() {
  * 商机时间轴上一眼全是「备注」图标。
  */
 const JOURNEY_GLYPHS: Record<string, string> = {
-  users: '<path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M21 20v-1.5a4 4 0 0 0-3-3.87"/><path d="M15.5 4.1a3.5 3.5 0 0 1 0 7"/>',
+  users:
+    '<path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M21 20v-1.5a4 4 0 0 0-3-3.87"/><path d="M15.5 4.1a3.5 3.5 0 0 1 0 7"/>',
   pencil: '<path d="M4 20h4L19.5 8.5a2.12 2.12 0 0 0-3-3L5 17z"/><path d="m14.5 6.5 3 3"/>',
   plusCircle: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
   flag: '<path d="M5 3v18"/><path d="M5 4h13l-2.5 4L18 12H5"/>',
-  calendarCheck: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/><path d="m9.5 14.5 1.8 1.8 3.6-3.8"/>',
+  calendarCheck:
+    '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/><path d="m9.5 14.5 1.8 1.8 3.6-3.8"/>',
   tag: '<path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
-  package: '<path d="M20.5 7.8v8.4a2 2 0 0 1-1 1.74l-6.5 3.7a2 2 0 0 1-2 0l-6.5-3.7a2 2 0 0 1-1-1.74V7.8a2 2 0 0 1 1-1.74l6.5-3.7a2 2 0 0 1 2 0l6.5 3.7a2 2 0 0 1 1 1.74Z"/><path d="m3.6 6.9 8.4 4.8 8.4-4.8"/><path d="M12 21.5v-9.8"/>',
+  package:
+    '<path d="M20.5 7.8v8.4a2 2 0 0 1-1 1.74l-6.5 3.7a2 2 0 0 1-2 0l-6.5-3.7a2 2 0 0 1-1-1.74V7.8a2 2 0 0 1 1-1.74l6.5-3.7a2 2 0 0 1 2 0l6.5 3.7a2 2 0 0 1 1 1.74Z"/><path d="m3.6 6.9 8.4 4.8 8.4-4.8"/><path d="M12 21.5v-9.8"/>',
   exchange: '<path d="M4 8h13l-3.5-3.5"/><path d="M20 16H7l3.5 3.5"/>',
-  banknote: '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>',
+  banknote:
+    '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>',
   file: '<path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/><path d="M14 3v5h5"/><path d="M9 13.5h6M9 17h4"/>',
-  trophy: '<path d="M6 3h12v6a6 6 0 0 1-12 0z"/><path d="M6 5H4.2a1.8 1.8 0 0 0 0 3.6H6"/><path d="M18 5h1.8a1.8 1.8 0 0 1 0 3.6H18"/><path d="M12 15v4"/><path d="M8 21h8"/>',
+  trophy:
+    '<path d="M6 3h12v6a6 6 0 0 1-12 0z"/><path d="M6 5H4.2a1.8 1.8 0 0 0 0 3.6H6"/><path d="M18 5h1.8a1.8 1.8 0 0 1 0 3.6H18"/><path d="M12 15v4"/><path d="M8 21h8"/>',
   xCircle: '<circle cx="12" cy="12" r="8.5"/><path d="m14.8 9.2-5.6 5.6M9.2 9.2l5.6 5.6"/>',
-  archive: '<rect x="3" y="4" width="18" height="4.5" rx="1.2"/><path d="M5 8.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V8.5"/><path d="M10 12.5h4"/>'
+  archive:
+    '<rect x="3" y="4" width="18" height="4.5" rx="1.2"/><path d="M5 8.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V8.5"/><path d="M10 12.5h4"/>',
 };
 
 function journeyGlyph(name: string) {
@@ -1257,24 +1639,56 @@ function journeyGlyph(name: string) {
  * 原文不落 CRM 库，所以这里是**按需拉取**——图标点了才请求，拉不到就如实说原因。
  */
 async function openWhatsappTranscriptModal(activityId: string, contactName: string) {
-  openModal(`对话记录 · ${contactName}`, `<div style="padding:24px;text-align:center;color:var(--muted);font-size:13px;">正在读取对话文字版…</div>`, `<button class="btn" type="button" data-modal-close>关闭</button>`);
+  openModal(
+    `对话记录 · ${contactName}`,
+    `<div style="padding:24px;text-align:center;color:var(--muted);font-size:13px;">正在读取对话文字版…</div>`,
+    `<button class="btn" type="button" data-modal-close>关闭</button>`,
+  );
   try {
-    const transcript = await api<{ runDate: string; timezone: string; contactName: string; contactPhone: string; messages: Array<{ direction: "inbound" | "outbound"; occurredAt: string; body: string; kind: string }> }>(`/api/whatsapp/followup-transcript/${encodeURIComponent(activityId)}`);
-    const bubbles = transcript.messages.map((message) => {
-      const outbound = message.direction === "outbound";
-      const time = Number.isFinite(Date.parse(message.occurredAt)) ? new Date(message.occurredAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-      return `<div style="display:flex;justify-content:${outbound ? "flex-end" : "flex-start"};">
+    const transcript = await api<{
+      runDate: string;
+      timezone: string;
+      contactName: string;
+      contactPhone: string;
+      messages: Array<{
+        direction: "inbound" | "outbound";
+        occurredAt: string;
+        body: string;
+        kind: string;
+      }>;
+    }>(`/api/whatsapp/followup-transcript/${encodeURIComponent(activityId)}`);
+    const bubbles = transcript.messages
+      .map((message) => {
+        const outbound = message.direction === "outbound";
+        const time = Number.isFinite(Date.parse(message.occurredAt))
+          ? new Date(message.occurredAt).toLocaleString("zh-CN", {
+              month: "2-digit",
+              day: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "";
+        return `<div style="display:flex;justify-content:${outbound ? "flex-end" : "flex-start"};">
         <div style="max-width:78%;padding:8px 12px;border-radius:12px;${outbound ? "background:var(--brand);color:#fff;border-bottom-right-radius:4px;" : "background:var(--surface);border:1px solid var(--border);border-bottom-left-radius:4px;"} font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word;">${escapeHtml(message.body)}</div>
       </div>
       <div style="font-size:11px;color:var(--muted);text-align:${outbound ? "right" : "left"};margin-top:-6px;">${time}${outbound ? " · 我方" : ""}</div>`;
-    }).join("");
+      })
+      .join("");
     const body = `
       <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">同步日期 ${escapeHtml(transcript.runDate)}（${escapeHtml(transcript.timezone)}） · ${transcript.messages.length} 条消息 · 附件以 [文件] 占位，媒体内容不在文字版里</div>
       <div style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;padding:4px 6px;">${bubbles || `<div style="text-align:center;color:var(--muted);padding:24px;">这一天没有可显示的消息</div>`}</div>`;
-    openModal(`对话记录 · ${contactName}`, body, `<button class="btn" type="button" data-modal-close>关闭</button>`);
+    openModal(
+      `对话记录 · ${contactName}`,
+      body,
+      `<button class="btn" type="button" data-modal-close>关闭</button>`,
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : "读取失败";
-    openModal(`对话记录 · ${contactName}`, `<div style="padding:24px;text-align:center;color:var(--danger);font-size:13px;">${escapeHtml(message)}</div>`, `<button class="btn" type="button" data-modal-close>关闭</button>`);
+    openModal(
+      `对话记录 · ${contactName}`,
+      `<div style="padding:24px;text-align:center;color:var(--danger);font-size:13px;">${escapeHtml(message)}</div>`,
+      `<button class="btn" type="button" data-modal-close>关闭</button>`,
+    );
   }
 }
 
@@ -1291,9 +1705,20 @@ function renderCustomerJourney(customer: Customer, host?: HTMLElement | null) {
   bindJourneyTooltipGlobals();
   const activities = customer.activities || [];
   const deals = customerRelatedDeals(customer);
-  const dealEvents = state.dealEvents.filter((e) => deals.some((d) => d.id === e.dealId)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const dealEvents = state.dealEvents
+    .filter((e) => deals.some((d) => d.id === e.dealId))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
-  type JourneyNode = { type: string; icon: string; label: string; date: string; detail: string; color: string; activityId: string; hasTranscript: boolean };
+  type JourneyNode = {
+    type: string;
+    icon: string;
+    label: string;
+    date: string;
+    detail: string;
+    color: string;
+    activityId: string;
+    hasTranscript: boolean;
+  };
   const nodes: JourneyNode[] = [];
 
   // 联系类四个渠道直接复用全站唯一的 customerContactIcon()，保证同一个 WhatsApp
@@ -1316,17 +1741,35 @@ function renderCustomerJourney(customer: Customer, host?: HTMLElement | null) {
     document: { icon: journeyGlyph("file"), color: "var(--amber)" },
     won: { icon: journeyGlyph("trophy"), color: "var(--green)" },
     lost: { icon: journeyGlyph("xCircle"), color: "var(--rose)" },
-    archived: { icon: journeyGlyph("archive"), color: "var(--muted)" }
+    archived: { icon: journeyGlyph("archive"), color: "var(--muted)" },
   };
 
   for (const activity of activities) {
     const config = journeyIcons[activity.type] || journeyIcons.note;
-    nodes.push({ type: activity.type, icon: config.icon, label: customerActivityLabel(activity.type), date: activity.createdAt, detail: activity.content, color: config.color, activityId: activity.id || "", hasTranscript: activityHasTranscript(activity) });
+    nodes.push({
+      type: activity.type,
+      icon: config.icon,
+      label: customerActivityLabel(activity.type),
+      date: activity.createdAt,
+      detail: activity.content,
+      color: config.color,
+      activityId: activity.id || "",
+      hasTranscript: activityHasTranscript(activity),
+    });
   }
   for (const event of dealEvents) {
     const config = journeyIcons[event.type] || journeyIcons.note;
     const deal = deals.find((d) => d.id === event.dealId);
-    nodes.push({ type: event.type, icon: config.icon, label: dealEventLabel(event.type), date: event.createdAt, detail: `${deal?.title || ""}: ${event.content}`, color: config.color, activityId: "", hasTranscript: false });
+    nodes.push({
+      type: event.type,
+      icon: config.icon,
+      label: dealEventLabel(event.type),
+      date: event.createdAt,
+      detail: `${deal?.title || ""}: ${event.content}`,
+      color: config.color,
+      activityId: "",
+      hasTranscript: false,
+    });
   }
   nodes.sort((a, b) => a.date.localeCompare(b.date));
 
@@ -1341,13 +1784,17 @@ function renderCustomerJourney(customer: Customer, host?: HTMLElement | null) {
   container.innerHTML = `
     <div class="journey-track">
       <div class="journey-line"></div>
-      ${displayNodes.map((node, index) => `
+      ${displayNodes
+        .map(
+          (node, index) => `
         <div class="journey-node${index === displayNodes.length - 1 ? " is-latest" : ""}" style="--delay:${index * 0.12}s" data-label="${escapeHtml(node.label)}" data-detail="${escapeHtml(node.detail)}" data-date="${escapeHtml(formatDateTime(node.date))}"${node.hasTranscript && node.activityId ? ` data-transcript-activity="${escapeHtml(node.activityId)}" data-transcript-name="${escapeHtml(customer.contact || customer.company)}" title="点击查看当天对话记录"` : ""}>
           <div class="journey-dot" style="--node-color:${node.color}">${node.icon}</div>
           <span class="journey-label">${escapeHtml(node.label)}</span>
           <span class="journey-date">${escapeHtml(node.date.slice(5, 10))}</span>
         </div>
-      `).join("")}
+      `,
+        )
+        .join("")}
     </div>`;
   qsa<HTMLElement>(".journey-node", container).forEach((node) => {
     node.addEventListener("mouseenter", () => showJourneyTooltip(node));
@@ -1355,7 +1802,10 @@ function renderCustomerJourney(customer: Customer, host?: HTMLElement | null) {
     const transcriptId = node.dataset.transcriptActivity;
     if (transcriptId) {
       node.style.cursor = "pointer";
-      node.addEventListener("click", () => void openWhatsappTranscriptModal(transcriptId, node.dataset.transcriptName || "客户"));
+      node.addEventListener(
+        "click",
+        () => void openWhatsappTranscriptModal(transcriptId, node.dataset.transcriptName || "客户"),
+      );
     }
   });
   requestAnimationFrame(() => {
@@ -1373,7 +1823,9 @@ function openMeetingRecorder(customer: Customer) {
     toast("当前浏览器不支持语音识别，请使用 Chrome/Edge 浏览器");
     return;
   }
-  openModal("录制会议纪要", `
+  openModal(
+    "录制会议纪要",
+    `
     <div class="meeting-recorder">
       <div class="meeting-info">
         <span>客户：${escapeHtml(customer.company)}</span>
@@ -1396,7 +1848,9 @@ function openMeetingRecorder(customer: Customer) {
       </div>
       <div class="meeting-result" id="meetingResult"></div>
     </div>
-  `, `<button class="btn" data-modal-close>关闭</button>`);
+  `,
+    `<button class="btn" data-modal-close>关闭</button>`,
+  );
 
   const micBtn = qs<HTMLButtonElement>("#meetingMicBtn");
   const status = qs<HTMLElement>("#meetingStatus");
@@ -1421,7 +1875,8 @@ function openMeetingRecorder(customer: Customer) {
           interim += transcript;
         }
       }
-      if (transcriptDiv) transcriptDiv.innerHTML = `${escapeHtml(meetingTranscript)} <span style="color:var(--muted)">${escapeHtml(interim)}</span>`;
+      if (transcriptDiv)
+        transcriptDiv.innerHTML = `${escapeHtml(meetingTranscript)} <span style="color:var(--muted)">${escapeHtml(interim)}</span>`;
     };
     meetingRecognition.onerror = (event: any) => {
       if (status) status.textContent = `录音错误: ${event.error}`;
@@ -1448,12 +1903,20 @@ async function summarizeMeeting(customer: Customer) {
   const resultDiv = qs<HTMLElement>("#meetingResult");
   const summarizeBtn = qs<HTMLButtonElement>("#meetingSummarizeBtn");
   if (!resultDiv || !meetingTranscript.trim()) return;
-  if (summarizeBtn) { summarizeBtn.disabled = true; summarizeBtn.textContent = "AI 分析中..."; }
+  if (summarizeBtn) {
+    summarizeBtn.disabled = true;
+    summarizeBtn.textContent = "AI 分析中...";
+  }
   resultDiv.innerHTML = `<div style="padding:16px;text-align:center;color:var(--muted);font-size:12px;">AI 正在分析会议内容...</div>`;
   try {
-    const result = await api<{ summary: string; actionItems: string[]; keyPoints: string[]; activityId: string }>("/api/customers/" + encodeURIComponent(customer.id) + "/meeting-notes", {
+    const result = await api<{
+      summary: string;
+      actionItems: string[];
+      keyPoints: string[];
+      activityId: string;
+    }>("/api/customers/" + encodeURIComponent(customer.id) + "/meeting-notes", {
       method: "POST",
-      body: JSON.stringify({ transcript: meetingTranscript })
+      body: JSON.stringify({ transcript: meetingTranscript }),
     });
     resultDiv.innerHTML = `
       <div class="meeting-note-card">
@@ -1471,14 +1934,32 @@ async function summarizeMeeting(customer: Customer) {
     if (summarizeBtn) summarizeBtn.style.display = "none";
     state.customers = state.customers.map((c) => {
       if (c.id !== customer.id) return c;
-      const updated = { ...c, activities: [{ id: result.activityId, customerId: c.id, type: "meeting", content: `【会议纪要】${result.summary}`, operatorId: state.user?.id || "", operatorName: state.user?.name || "我", nextReminder: "", createdAt: new Date().toISOString() }, ...(c.activities || [])] };
+      const updated = {
+        ...c,
+        activities: [
+          {
+            id: result.activityId,
+            customerId: c.id,
+            type: "meeting",
+            content: `【会议纪要】${result.summary}`,
+            operatorId: state.user?.id || "",
+            operatorName: state.user?.name || "我",
+            nextReminder: "",
+            createdAt: new Date().toISOString(),
+          },
+          ...(c.activities || []),
+        ],
+      };
       return updated;
     });
     const updatedCustomer = state.customers.find((c) => c.id === customer.id);
     if (updatedCustomer) renderCustomerDrawer(updatedCustomer);
   } catch (err) {
     resultDiv.innerHTML = `<div style="padding:12px;color:var(--rose);font-size:12px;">AI 分析失败，请稍后重试。${escapeHtml(String(err))}</div>`;
-    if (summarizeBtn) { summarizeBtn.disabled = false; summarizeBtn.textContent = "重新生成纪要"; }
+    if (summarizeBtn) {
+      summarizeBtn.disabled = false;
+      summarizeBtn.textContent = "重新生成纪要";
+    }
   }
 }
 
@@ -1499,19 +1980,60 @@ export function closeCustomerDrawer() {
 export function countryFlag(country: string) {
   const normalized = country.trim();
   const aliases: Record<string, string> = {
-    中国大陆: "CN", 中国: "CN", 中国香港: "HK", 香港: "HK", 中国澳门: "MO", 澳门: "MO", 中国台湾: "CN", 台湾: "CN",
-    美国: "US", 英国: "GB", 德国: "DE", 法国: "FR", 瑞典: "SE", 日本: "JP", 韩国: "KR", 新加坡: "SG", 阿联酋: "AE",
-    越南: "VN", 泰国: "TH", 马来西亚: "MY", 印度尼西亚: "ID", 俄罗斯: "RU", 捷克: "CZ", 荷兰: "NL", 西班牙: "ES",
-    意大利: "IT", 加拿大: "CA", 墨西哥: "MX", 巴西: "BR", 澳大利亚: "AU", 新西兰: "NZ", 南非: "ZA", 沙特: "SA",
-    沙特阿拉伯: "SA", 土耳其: "TR", 印度: "IN", 菲律宾: "PH", 波兰: "PL", 比利时: "BE", 瑞士: "CH", 奥地利: "AT",
-    "UNITED STATES OF AMERICA": "US", USA: "US", UK: "GB", UAE: "AE", TW: "CN"
+    中国大陆: "CN",
+    中国: "CN",
+    中国香港: "HK",
+    香港: "HK",
+    中国澳门: "MO",
+    澳门: "MO",
+    中国台湾: "CN",
+    台湾: "CN",
+    美国: "US",
+    英国: "GB",
+    德国: "DE",
+    法国: "FR",
+    瑞典: "SE",
+    日本: "JP",
+    韩国: "KR",
+    新加坡: "SG",
+    阿联酋: "AE",
+    越南: "VN",
+    泰国: "TH",
+    马来西亚: "MY",
+    印度尼西亚: "ID",
+    俄罗斯: "RU",
+    捷克: "CZ",
+    荷兰: "NL",
+    西班牙: "ES",
+    意大利: "IT",
+    加拿大: "CA",
+    墨西哥: "MX",
+    巴西: "BR",
+    澳大利亚: "AU",
+    新西兰: "NZ",
+    南非: "ZA",
+    沙特: "SA",
+    沙特阿拉伯: "SA",
+    土耳其: "TR",
+    印度: "IN",
+    菲律宾: "PH",
+    波兰: "PL",
+    比利时: "BE",
+    瑞士: "CH",
+    奥地利: "AT",
+    "UNITED STATES OF AMERICA": "US",
+    USA: "US",
+    UK: "GB",
+    UAE: "AE",
+    TW: "CN",
   };
   const alias = aliases[normalized] || aliases[normalized.toUpperCase()];
-  const alpha2 = alias
-    || (/^[a-z]{2}$/i.test(normalized) ? normalized.toUpperCase() : "")
-    || isoCountries.getAlpha2Code(normalized, "zh")
-    || isoCountries.getAlpha2Code(normalized, "en")
-    || (/^[a-z]{3}$/i.test(normalized) ? isoCountries.alpha3ToAlpha2(normalized.toUpperCase()) : "");
+  const alpha2 =
+    alias ||
+    (/^[a-z]{2}$/i.test(normalized) ? normalized.toUpperCase() : "") ||
+    isoCountries.getAlpha2Code(normalized, "zh") ||
+    isoCountries.getAlpha2Code(normalized, "en") ||
+    (/^[a-z]{3}$/i.test(normalized) ? isoCountries.alpha3ToAlpha2(normalized.toUpperCase()) : "");
   const label = normalized ? `${normalized}国旗` : "国家待补充";
   const assetUrl = alpha2 ? countryFlagAssets[alpha2.toLowerCase()] : "";
   return assetUrl
@@ -1519,20 +2041,19 @@ export function countryFlag(country: string) {
     : `<span class="flag customer-country-flag is-unknown" role="img" aria-label="${escapeHtml(label)}" title="${escapeHtml(normalized || "国家待补充")}"><span aria-hidden="true">?</span></span>`;
 }
 
-function health(value: number) {
-  const active = Math.max(1, Math.round(value / 20));
-  return `<span class="health ${value < 60 ? "bad" : value < 75 ? "warn" : ""}">${[1, 2, 3, 4, 5].map((item) => `<i class="${item <= active ? "on" : ""}"></i>`).join("")}</span>`;
-}
-
 export function dealItemsOf(deal: Deal): DealItem[] {
   if (deal.items?.length) return deal.items;
-  return [{
-    id: `legacy_${deal.id || "new"}`,
-    product: deal.product?.trim() || "",
-    model: "",
-    quantity: Number(deal.quantity || 0) || 1,
-    unitPrice: Number(deal.unitPrice || 0) || (Number(deal.amount || 0) / Math.max(1, Number(deal.quantity || 1)))
-  }];
+  return [
+    {
+      id: `legacy_${deal.id || "new"}`,
+      product: deal.product?.trim() || "",
+      model: "",
+      quantity: Number(deal.quantity || 0) || 1,
+      unitPrice:
+        Number(deal.unitPrice || 0) ||
+        Number(deal.amount || 0) / Math.max(1, Number(deal.quantity || 1)),
+    },
+  ];
 }
 
 export function dealProductsText(deal: Deal) {
@@ -1544,6 +2065,7 @@ export function dealProductsText(deal: Deal) {
 
 export function dealItemsSummary(deal: Deal) {
   const items = dealItemsOf(deal).filter((item) => item.product);
-  if (items.length === 1) return `${items[0].product} · ${items[0].quantity || "-"} × ${dealMoney(items[0].unitPrice, deal.currency)}`;
+  if (items.length === 1)
+    return `${items[0].product} · ${items[0].quantity || "-"} × ${dealMoney(items[0].unitPrice, deal.currency)}`;
   return `${dealProductsText(deal)} · ${items.length} 项产品`;
 }

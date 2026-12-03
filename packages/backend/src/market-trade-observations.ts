@@ -24,19 +24,21 @@ function normalizedObservationKeyPart(value: string) {
   return value.trim().normalize("NFKC").toLowerCase();
 }
 
-export function marketTradeObservationIdentity(item: Pick<
-  MarketTradeObservation,
-  | "teamId"
-  | "ownerId"
-  | "campaignId"
-  | "providerId"
-  | "reporterCountry"
-  | "partnerCountry"
-  | "tradeFlow"
-  | "classification"
-  | "commodityCode"
-  | "period"
->) {
+export function marketTradeObservationIdentity(
+  item: Pick<
+    MarketTradeObservation,
+    | "teamId"
+    | "ownerId"
+    | "campaignId"
+    | "providerId"
+    | "reporterCountry"
+    | "partnerCountry"
+    | "tradeFlow"
+    | "classification"
+    | "commodityCode"
+    | "period"
+  >,
+) {
   return [
     item.teamId,
     item.ownerId,
@@ -47,14 +49,16 @@ export function marketTradeObservationIdentity(item: Pick<
     item.tradeFlow,
     item.classification,
     item.commodityCode,
-    item.period
-  ].map(normalizedObservationKeyPart).join("\u001f");
+    item.period,
+  ]
+    .map(normalizedObservationKeyPart)
+    .join("\u001f");
 }
 
 function privateObservation(
   context: Omit<UpsertMarketTradeObservationsInput, "observations">,
   observation: TradeObservation,
-  existing?: MarketTradeObservation
+  existing?: MarketTradeObservation,
 ): MarketTradeObservation {
   return {
     id: existing?.id || `mto_${randomUUID()}`,
@@ -83,19 +87,19 @@ function privateObservation(
     adapterVersion: observation.adapterVersion,
     sourceRevision: observation.sourceRevision?.trim() || "",
     observedAt: observation.fetchedAt,
-    createdAt: existing?.createdAt || new Date().toISOString()
+    createdAt: existing?.createdAt || new Date().toISOString(),
   };
 }
 
 export function applyMarketTradeObservations(
   store: CrmStore,
-  input: UpsertMarketTradeObservationsInput
+  input: UpsertMarketTradeObservationsInput,
 ) {
   const context = {
     teamId: requiredIdentifier(input.teamId, "团队 ID"),
     ownerId: requiredIdentifier(input.ownerId, "负责人 ID"),
     campaignId: requiredIdentifier(input.campaignId, "项目 ID"),
-    providerId: requiredIdentifier(input.providerId, "Provider ID")
+    providerId: requiredIdentifier(input.providerId, "Provider ID"),
   };
   const owner = store.users.find((item) => item.id === context.ownerId && item.status === "active");
   if (!owner || owner.teamId !== context.teamId) {
@@ -103,7 +107,7 @@ export function applyMarketTradeObservations(
   }
 
   const existingByKey = new Map(
-    store.marketTradeObservations.map((item) => [marketTradeObservationIdentity(item), item])
+    store.marketTradeObservations.map((item) => [marketTradeObservationIdentity(item), item]),
   );
   const affectedByKey = new Map<string, { item: MarketTradeObservation; created: boolean }>();
 
@@ -116,7 +120,7 @@ export function applyMarketTradeObservations(
       Object.assign(existing, next);
       affectedByKey.set(key, {
         item: existing,
-        created: affectedByKey.get(key)?.created || false
+        created: affectedByKey.get(key)?.created || false,
       });
     } else {
       store.marketTradeObservations.unshift(next);
@@ -129,13 +133,13 @@ export function applyMarketTradeObservations(
   return {
     observations: affected.map(({ item }) => item),
     createdCount: affected.filter(({ created }) => created).length,
-    updatedCount: affected.filter(({ created }) => !created).length
+    updatedCount: affected.filter(({ created }) => !created).length,
   };
 }
 
 export async function upsertMarketTradeObservations(
   store: CrmStore,
-  input: UpsertMarketTradeObservationsInput
+  input: UpsertMarketTradeObservationsInput,
 ) {
   const result = applyMarketTradeObservations(store, input);
   if (result.observations.length && input.persist !== false) await store.persist();
@@ -145,10 +149,9 @@ export async function upsertMarketTradeObservations(
 export function visibleMarketTradeObservations(
   store: CrmStore,
   user: SessionUser,
-  campaignId: string
+  campaignId: string,
 ) {
-  return store.marketTradeObservations.filter((item) =>
-    item.campaignId === campaignId
-    && canSeeOwner(user, item.ownerId, item.teamId)
+  return store.marketTradeObservations.filter(
+    (item) => item.campaignId === campaignId && canSeeOwner(user, item.ownerId, item.teamId),
   );
 }

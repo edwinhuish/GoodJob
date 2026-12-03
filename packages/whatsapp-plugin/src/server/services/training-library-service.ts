@@ -7,11 +7,18 @@ import type {
   TrainingLibraryKind,
   TrainingLibraryMatch,
   TrainingLibraryMatchResult,
-  TrainingLibraryStatus
+  TrainingLibraryStatus,
 } from "../../shared/types.js";
 import { Repository } from "../db/repository.js";
 import { DomainError } from "../errors.js";
-import { containsPhrase, coverage, expandTokens, isDomainTerm, isStopTerm, tokenize } from "./text-match.js";
+import {
+  containsPhrase,
+  coverage,
+  expandTokens,
+  isDomainTerm,
+  isStopTerm,
+  tokenize,
+} from "./text-match.js";
 
 /** 进提示词的问答参考样本上限：够模型学会口径，又不会把提示词撑爆。 */
 const MAX_PROMPT_QA = 5;
@@ -54,11 +61,15 @@ export const trainingLibraryInputSchema = z
      */
     sourceTitle: z.string().trim().max(255).optional(),
     sourceAnchor: z.string().trim().max(64).optional(),
-    sourceNote: z.string().trim().max(512).optional()
+    sourceNote: z.string().trim().max(512).optional(),
   })
   .superRefine((value, context) => {
     if (value.kind === "qa" && !value.question?.trim()) {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: ["question"], message: "问答对必须填写客户问法" });
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["question"],
+        message: "问答对必须填写客户问法",
+      });
     }
   });
 
@@ -80,7 +91,9 @@ const CITATION_TITLE_LIMIT = 80;
 
 /** 按字（而不是字节）截断，超出补省略号。码点安全：不会把一个 emoji / 汉字劈成两半。 */
 function clipText(value: string, limit: number): string {
-  const text = String(value ?? "").replace(/\s+/gu, " ").trim();
+  const text = String(value ?? "")
+    .replace(/\s+/gu, " ")
+    .trim();
   if (text.length <= limit) return text;
   return `${[...text].slice(0, limit).join("")}…`;
 }
@@ -98,7 +111,8 @@ function citationTitle(entry: TrainingLibraryEntry): string {
 function chunkIds(ids: string[], size: number): string[][] {
   const unique = [...new Set(ids.filter(Boolean))];
   const chunks: string[][] = [];
-  for (let index = 0; index < unique.length; index += size) chunks.push(unique.slice(index, index + size));
+  for (let index = 0; index < unique.length; index += size)
+    chunks.push(unique.slice(index, index + size));
   return chunks;
 }
 
@@ -106,7 +120,7 @@ function fingerprintOf(kind: TrainingLibraryKind, question: string, answer: stri
   const normalized = [
     kind,
     question.replace(/\s+/gu, " ").trim().toLowerCase(),
-    answer.replace(/\s+/gu, " ").trim().toLowerCase()
+    answer.replace(/\s+/gu, " ").trim().toLowerCase(),
   ].join("\u0000");
   return createHash("sha256").update(normalized).digest("hex").slice(0, 32);
 }
@@ -123,9 +137,11 @@ function fingerprintOf(kind: TrainingLibraryKind, question: string, answer: stri
 // ---------------------------------------------------------------------------
 
 /** 行首时间戳 / 日期分隔（聊天导出最常见的噪声）。 */
-const LEADING_TIMESTAMP = /^\s*(?:\[\d{4}[-/]\d{1,2}[-/]\d{1,2}[^\]]*\]|\d{4}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–]?)\s*/u;
+const LEADING_TIMESTAMP =
+  /^\s*(?:\[\d{4}[-/]\d{1,2}[-/]\d{1,2}[^\]]*\]|\d{4}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?\s*[-–]?)\s*/u;
 /** 附件名 + 体积：`报价单.pdf (2.3MB)` / `IMG_2031.jpg 1.2 MB`。 */
-const ATTACHMENT_WITH_SIZE = /^[^\n]{0,80}?\.(?:pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|webp|zip|rar|mp4|mov|heic)\s*\(\s*\d+(?:\.\d+)?\s*(?:kb|mb|gb)\s*\)\s*$/iu;
+const ATTACHMENT_WITH_SIZE =
+  /^[^\n]{0,80}?\.(?:pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|webp|zip|rar|mp4|mov|heic)\s*\(\s*\d+(?:\.\d+)?\s*(?:kb|mb|gb)\s*\)\s*$/iu;
 /** 站内系统短语：不是客户或业务员说的话。 */
 const SYSTEM_PHRASES = [
   "对方撤回了一条消息",
@@ -137,10 +153,11 @@ const SYSTEM_PHRASES = [
   "加入了群聊",
   "移出了群聊",
   "撤回了一条消息",
-  "此消息已过期"
+  "此消息已过期",
 ];
 /** 纯占位（图片/视频/语音/位置/名片 + 纯 emoji）。 */
-const PLACEHOLDER_ONLY = /^(?:\[(?:图片|视频|语音|文件|位置|名片|链接|表情|动画表情|贴纸|GIF|视频通话|语音通话)\]|[\p{Extended_Pictographic}\p{Emoji_Component}\s]+)$/u;
+const PLACEHOLDER_ONLY =
+  /^(?:\[(?:图片|视频|语音|文件|位置|名片|链接|表情|动画表情|贴纸|GIF|视频通话|语音通话)\]|[\p{Extended_Pictographic}\p{Emoji_Component}\s]+)$/u;
 /** 结尾像被截断：省略号 / 悬空的连接词 / 未闭合的引号或括号。 */
 const TRUNCATED_TAIL = /(?:\.{3,}|…+|因为|所以|但是|如果|以及|而且)$/u;
 /**
@@ -173,7 +190,7 @@ const TAG_KEYWORDS: Array<{ tag: string; pattern: RegExp }> = [
   { tag: "规格", pattern: /规格|参数|型号|spec|datasheet|dimension/iu },
   { tag: "付款", pattern: /付款|定金|尾款|账期|payment|\bt\/t\b|\bl\/c\b/iu },
   { tag: "物流", pattern: /运费|物流|海运|空运|fob|\bcif\b|shipping/iu },
-  { tag: "售后", pattern: /售后|质保|保修|退换|warrant/iu }
+  { tag: "售后", pattern: /售后|质保|保修|退换|warrant/iu },
 ];
 
 function normalizeSampleText(value: string): string {
@@ -181,7 +198,10 @@ function normalizeSampleText(value: string): string {
     .replace(/\r\n?/gu, "\n")
     .split("\n")
     .map((line) => {
-      let next = line.replace(LEADING_TIMESTAMP, "").replace(/[ \t]+/gu, " ").trim();
+      let next = line
+        .replace(LEADING_TIMESTAMP, "")
+        .replace(/[ \t]+/gu, " ")
+        .trim();
       // 附件占位行直接丢（保留空行由后面的 filter(Boolean) 处理）
       if (ATTACHMENT_WITH_SIZE.test(next)) next = "";
       return next;
@@ -198,7 +218,7 @@ function normalizeSampleText(value: string): string {
 export function cleanProfileSample(
   kind: TrainingLibraryKind,
   rawQuestion: string,
-  rawAnswer: string
+  rawAnswer: string,
 ): { question: string; answer: string; tags: string[] } | null {
   const question = normalizeSampleText(rawQuestion).slice(0, 2_000);
   const answer = normalizeSampleText(rawAnswer).slice(0, 8_000);
@@ -215,7 +235,9 @@ export function cleanProfileSample(
   if (TRUNCATED_TAIL.test(answer)) return null;
   if (kind === "qa" && TRUNCATED_TAIL.test(question)) return null;
 
-  const tags = TAG_KEYWORDS.filter((item) => item.pattern.test(probe)).map((item) => item.tag).slice(0, 6);
+  const tags = TAG_KEYWORDS.filter((item) => item.pattern.test(probe))
+    .map((item) => item.tag)
+    .slice(0, 6);
   return { question, answer, tags };
 }
 
@@ -235,18 +257,26 @@ export function cleanProfileSample(
 export class TrainingLibraryService {
   constructor(private readonly repository: Repository) {}
 
-  async list(ownerUserId: string, filter: TrainingLibrarySearchInput & { kinds?: TrainingLibraryKind[] } = {}): Promise<TrainingLibraryEntry[]> {
+  async list(
+    ownerUserId: string,
+    filter: TrainingLibrarySearchInput & { kinds?: TrainingLibraryKind[] } = {},
+  ): Promise<TrainingLibraryEntry[]> {
     return this.repository.listTrainingLibraryEntries(ownerUserId, {
       kinds: filter.kinds,
       enabledOnly: filter.enabledOnly ?? false,
       accountId: filter.accountId ?? undefined,
-      status: filter.status
+      status: filter.status,
     });
   }
 
   async get(ownerUserId: string, id: string): Promise<TrainingLibraryEntry> {
     const entry = await this.repository.getTrainingLibraryEntry(id, ownerUserId);
-    if (!entry) throw new DomainError("TRAINING_LIBRARY_ENTRY_NOT_FOUND", 404, "Training library entry not found");
+    if (!entry)
+      throw new DomainError(
+        "TRAINING_LIBRARY_ENTRY_NOT_FOUND",
+        404,
+        "Training library entry not found",
+      );
     return entry;
   }
 
@@ -260,7 +290,7 @@ export class TrainingLibraryService {
   async save(
     ownerUserId: string,
     input: TrainingLibraryInput,
-    id?: string
+    id?: string,
   ): Promise<{ entry: TrainingLibraryEntry; created: boolean }> {
     const accountId = input.accountId?.trim() ? input.accountId.trim() : null;
     if (accountId) {
@@ -278,7 +308,11 @@ export class TrainingLibraryService {
       // 撞指纹 = 已经在了。但**归属要补**：见 assignTrainingLibraryEntryKb 的注释。
       const incomingKbId = input.kbId?.trim() ?? "";
       if (incomingKbId && !existing.kbId) {
-        const assigned = await this.repository.assignTrainingLibraryEntryKb(existing.id, ownerUserId, incomingKbId);
+        const assigned = await this.repository.assignTrainingLibraryEntryKb(
+          existing.id,
+          ownerUserId,
+          incomingKbId,
+        );
         if (assigned) {
           const fresh = await this.get(ownerUserId, existing.id);
           return { entry: fresh ?? existing, created: false };
@@ -325,7 +359,7 @@ export class TrainingLibraryService {
       lastAdoptedAt: existing?.lastAdoptedAt ?? null,
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
-      fingerprint
+      fingerprint,
     });
     return { entry: saved, created: !existing };
   }
@@ -343,16 +377,26 @@ export class TrainingLibraryService {
   async reviewCandidates(
     ownerUserId: string,
     ids: string[],
-    action: "confirm" | "drop"
+    action: "confirm" | "drop",
   ): Promise<{ changed: number; status: TrainingLibraryStatus }> {
     const status: TrainingLibraryStatus = action === "confirm" ? "active" : "archived";
-    const changed = await this.repository.setTrainingLibraryStatus(ownerUserId, ids, status, action === "confirm");
+    const changed = await this.repository.setTrainingLibraryStatus(
+      ownerUserId,
+      ids,
+      status,
+      action === "confirm",
+    );
     return { changed, status };
   }
 
   async remove(ownerUserId: string, id: string): Promise<void> {
     const removed = await this.repository.deleteTrainingLibraryEntry(id, ownerUserId);
-    if (!removed) throw new DomainError("TRAINING_LIBRARY_ENTRY_NOT_FOUND", 404, "Training library entry not found");
+    if (!removed)
+      throw new DomainError(
+        "TRAINING_LIBRARY_ENTRY_NOT_FOUND",
+        404,
+        "Training library entry not found",
+      );
   }
 
   /**
@@ -366,23 +410,27 @@ export class TrainingLibraryService {
    * 是污染最快的入口。现在机器只做「机械减法」（清洗 + 去重 + 抽标签），
    * **人做「责任加法」**：训练页一次确认 20 条约 2 分钟，确认后才 active。
    */
-  async importFromProfile(ownerUserId: string, profileId: string): Promise<TrainingLibraryImportResult> {
+  async importFromProfile(
+    ownerUserId: string,
+    profileId: string,
+  ): Promise<TrainingLibraryImportResult> {
     const profile = await this.repository.getTrainingProfile(profileId, ownerUserId);
-    if (!profile) throw new DomainError("TRAINING_PROFILE_NOT_FOUND", 404, "Training profile not found");
+    if (!profile)
+      throw new DomainError("TRAINING_PROFILE_NOT_FOUND", 404, "Training profile not found");
     const inputs = [
       ...profile.examples.map((example) => ({
         kind: "qa" as const,
         question: example.inbound,
         answer: example.reply,
-        languages: profile.languages
+        languages: profile.languages,
       })),
       // 档案识别出来的护栏本身就是「必须遵守的政策」，一并入库才不用手工重录一遍。
       ...profile.guardrails.map((guardrail) => ({
         kind: "policy" as const,
         question: "",
         answer: guardrail,
-        languages: profile.languages
-      }))
+        languages: profile.languages,
+      })),
     ];
     let created = 0;
     let skipped = 0;
@@ -433,7 +481,7 @@ export class TrainingLibraryService {
         sourceNote: "",
         createdAt: timestamp,
         updatedAt: timestamp,
-        fingerprint
+        fingerprint,
       });
       candidateIds.push(id);
       created += 1;
@@ -450,7 +498,11 @@ export class TrainingLibraryService {
    * - `policy`：全部带上，并入护栏；
    * - `forbidden`：`answer` 是禁用短语，既用来拦生成的回复，也用来判断「客户这么问就该转人工」。
    */
-  async resolve(ownerUserId: string, inboundBody: string, accountId?: string | null): Promise<TrainingLibraryMatchResult> {
+  async resolve(
+    ownerUserId: string,
+    inboundBody: string,
+    accountId?: string | null,
+  ): Promise<TrainingLibraryMatchResult> {
     // 只取 active：候选池（candidate）与已丢弃（archived）一律不进提示词。
     // 这一步是「人工确认」这道闸门真正生效的地方 —— 不给它把关，前面的清洗都是白做。
     //
@@ -459,29 +511,45 @@ export class TrainingLibraryService {
     const subscriptionRows = await this.repository.listTrainingKbSubscriptionRows(ownerUserId);
     const configured = subscriptionRows.length > 0;
     const enabledKbIds = subscriptionRows.filter((id) => id !== "");
-    const { entries, skippedByScope } = await this.repository.listResolvableTrainingLibraryEntries(ownerUserId, {
-      enabledKbIds,
-      configured,
-      accountId
-    });
-    const hits = this.rankQa(inboundBody, entries.filter((entry) => entry.kind === "qa"));
+    const { entries, skippedByScope } = await this.repository.listResolvableTrainingLibraryEntries(
+      ownerUserId,
+      {
+        enabledKbIds,
+        configured,
+        accountId,
+      },
+    );
+    const hits = this.rankQa(
+      inboundBody,
+      entries.filter((entry) => entry.kind === "qa"),
+    );
     // snippet 按**与这句客户消息的相关度**排序后取 Top N。
     // 旧版是无脑取前 6 条（按 priority/updated_at），等于把库里最早改的几句口径
     // 无条件塞进每一次回复 —— 那是最快污染入口（G13②）。
-    const snippets = this.selectSnippets(inboundBody, entries.filter((entry) => entry.kind === "snippet"));
+    const snippets = this.selectSnippets(
+      inboundBody,
+      entries.filter((entry) => entry.kind === "snippet"),
+    );
     // policy 是硬约束，保持全量注入；超上限只提示不截断（截断政策比多占 token 危险得多）。
     const allPolicies = entries.filter((entry) => entry.kind === "policy");
     const policies = allPolicies.slice(0, MAX_PROMPT_POLICIES);
     const warnings: string[] = [];
     if (allPolicies.length > MAX_PROMPT_POLICIES) {
-      warnings.push(`政策条目 ${allPolicies.length} 条，已超过单次注入上限 ${MAX_PROMPT_POLICIES}，建议合并同义政策`);
+      warnings.push(
+        `政策条目 ${allPolicies.length} 条，已超过单次注入上限 ${MAX_PROMPT_POLICIES}，建议合并同义政策`,
+      );
     }
     const allSnippets = entries.filter((entry) => entry.kind === "snippet");
     if (allSnippets.length > MAX_PROMPT_SNIPPETS) {
       warnings.push(`口径片段共 ${allSnippets.length} 条，本次按相关度取 ${snippets.length} 条`);
     }
     const forbidden = entries
-      .filter((entry) => entry.kind === "forbidden" && entry.question && containsPhrase(inboundBody, entry.question))
+      .filter(
+        (entry) =>
+          entry.kind === "forbidden" &&
+          entry.question &&
+          containsPhrase(inboundBody, entry.question),
+      )
       .map((entry) => {
         const matchedTerms = tokenize(entry.question);
         return { entry, similarity: 1, matched: matchedTerms.length, matchedTerms };
@@ -514,7 +582,7 @@ export class TrainingLibraryService {
       `命中 ${hits.length} 条问答${hits.length ? `（最高相似度 ${hits[0].similarity.toFixed(2)}${expandedHitsTotal > 0 ? "，含词典等价命中" : ""}）` : ""}`,
       `引用 ${snippets.length} 条口径`,
       `${policies.length} 条政策`,
-      forbidden.length ? `${forbidden.length} 条禁用场景命中` : ""
+      forbidden.length ? `${forbidden.length} 条禁用场景命中` : "",
     ]
       .filter(Boolean)
       .join("；");
@@ -536,8 +604,8 @@ export class TrainingLibraryService {
         configured,
         enabledKbIds,
         considered: entries.length,
-        skippedByScope
-      }
+        skippedByScope,
+      },
     };
   }
 
@@ -563,7 +631,7 @@ export class TrainingLibraryService {
       snippets: TrainingLibraryEntry[];
       policies: TrainingLibraryEntry[];
       forbidden: TrainingLibraryMatch[];
-    }
+    },
   ): TrainingCitation[] {
     const queryTokens = tokenize(inboundBody);
     const { expanded } = expandTokens(queryTokens, inboundBody);
@@ -574,14 +642,17 @@ export class TrainingLibraryService {
       if (!querySet.size) return { score: 0, hitTerms: [] };
       const tokens = new Set(tokenize(`${entry.question} ${entry.answer}`));
       const terms = [...querySet].filter((token) => tokens.has(token));
-      return { score: Math.round((terms.length / querySet.size) * 1000) / 1000, hitTerms: terms.slice(0, 12) };
+      return {
+        score: Math.round((terms.length / querySet.size) * 1000) / 1000,
+        hitTerms: terms.slice(0, 12),
+      };
     };
 
     const citations: TrainingCitation[] = [];
     const seen = new Set<string>();
     const push = (
       entry: TrainingLibraryEntry,
-      extra: { score: number; hitTerms: string[] }
+      extra: { score: number; hitTerms: string[] },
     ): void => {
       if (seen.has(entry.id)) return;
       seen.add(entry.id);
@@ -600,11 +671,12 @@ export class TrainingLibraryService {
         // 出处三件套：有就带出去，引用卡片显示「《文件》§段落 · 描述」；空串按没有处理。
         sourceTitle: entry.sourceTitle || undefined,
         sourceAnchor: entry.sourceAnchor || undefined,
-        sourceNote: entry.sourceNote || undefined
+        sourceNote: entry.sourceNote || undefined,
       });
     };
 
-    for (const hit of parts.hits) push(hit.entry, { score: hit.similarity, hitTerms: hit.matchedTerms });
+    for (const hit of parts.hits)
+      push(hit.entry, { score: hit.similarity, hitTerms: hit.matchedTerms });
     for (const entry of parts.snippets) push(entry, snippetOverlap(entry));
     // 政策与禁用短语是硬约束：全量注入、没有「命中词」这回事，分数恒为 1（不代表相关度）。
     for (const entry of parts.policies) push(entry, { score: 1, hitTerms: [] });
@@ -632,9 +704,12 @@ export class TrainingLibraryService {
     });
     if (!scored.some((item) => item.overlap > 0)) return entries.slice(0, MAX_PROMPT_SNIPPETS);
     return scored
-      .sort((left, right) => right.overlap - left.overlap
-        || right.entry.priority - left.entry.priority
-        || right.entry.updatedAt.localeCompare(left.entry.updatedAt))
+      .sort(
+        (left, right) =>
+          right.overlap - left.overlap ||
+          right.entry.priority - left.entry.priority ||
+          right.entry.updatedAt.localeCompare(left.entry.updatedAt),
+      )
       .slice(0, MAX_PROMPT_SNIPPETS)
       .map((item) => item.entry);
   }
@@ -666,7 +741,8 @@ export class TrainingLibraryService {
     // 按 token 总数算会让这类最典型的问价说法永远走不到短查询通道（实测 0 命中）。
     const meaningfulQueryCount = queryTokens.filter((token) => !isStopTerm(token)).length;
     const shortQuery = queryTokens.length <= 2 || meaningfulQueryCount <= 1;
-    const looksLikeQuestion = (entry: TrainingLibraryEntry): boolean => entry.question.trim().length <= 80;
+    const looksLikeQuestion = (entry: TrainingLibraryEntry): boolean =>
+      entry.question.trim().length <= 80;
     // 客户用什么语言问，就先用同语言的条目回：规则通道是**原样复用 answer**，
     // 不会翻译。中英两条相似度打平时若取了英文条目，中文客户会收到英文报价（实测踩到）。
     const queryIsZh = /[\u4e00-\u9fff]/u.test(inboundBody);
@@ -696,7 +772,8 @@ export class TrainingLibraryService {
         // 实测 "What is the warranty period?" 只命中「质保」一个词，库里有答案却返回空。
         const crossLanguage = entryIsZh !== queryIsZh;
         // 1 = 客户没提型号、这条却绑死了型号：可以留在候选里，但必须排在不绑型号的条目后面。
-        const modelMismatch = !queryHasModel && entryTokens.some((token) => MODEL_TOKEN.test(token)) ? 1 : 0;
+        const modelMismatch =
+          !queryHasModel && entryTokens.some((token) => MODEL_TOKEN.test(token)) ? 1 : 0;
         // 计入门槛的只算实义词：`how much` 两个词都是虚词，旧口径下它们能凑够"2 个共同特征"，
         // 于是任何含 how/much 的句子都能过关 —— 门槛被虚词架空。
         const meaningfulMatched = matchedTerms.filter((token) => !isStopTerm(token)).length;
@@ -711,7 +788,7 @@ export class TrainingLibraryService {
           languageMatch,
           crossLanguage,
           modelMismatch,
-          ...(expandedMatched > 0 ? { expandedHits: expandedMatched } : {})
+          ...(expandedMatched > 0 ? { expandedHits: expandedMatched } : {}),
         };
       })
       .filter((item) => {
@@ -767,7 +844,7 @@ export class TrainingLibraryService {
           left.modelMismatch - right.modelMismatch ||
           right.similarity - left.similarity ||
           right.strongMatched - left.strongMatched ||
-          right.entry.priority - left.entry.priority
+          right.entry.priority - left.entry.priority,
       )
       .slice(0, MAX_PROMPT_QA);
   }
@@ -801,7 +878,7 @@ export class TrainingLibraryService {
       { kind: "policy", title: "政策（必须遵守）" },
       { kind: "forbidden", title: "禁用语 / 红线" },
       { kind: "qa", title: "标准问答对" },
-      { kind: "snippet", title: "口径片段" }
+      { kind: "snippet", title: "口径片段" },
     ];
     const lines = [
       "# 自动回复训练库",
@@ -812,7 +889,7 @@ export class TrainingLibraryService {
       "本文件由「每刻沟通」插件导出，是该团队自动回复的语料。",
       "问答对用于匹配客户问法（“客户这么问 → 我们这么答”），口径片段用于改写，",
       "政策与禁用语是硬约束：命中禁用词的回复一律不自动发送。",
-      ""
+      "",
     ];
     for (const section of sections) {
       const items = entries.filter((entry) => entry.kind === section.kind);
@@ -822,7 +899,9 @@ export class TrainingLibraryService {
         if (entry.kind === "qa") {
           lines.push(`### 客户问：${entry.question}`, "", entry.answer, "");
         } else if (entry.kind === "forbidden") {
-          lines.push(`- 禁用：\`${entry.answer}\`${entry.question ? `（客户说到「${entry.question}」即转人工）` : ""}`);
+          lines.push(
+            `- 禁用：\`${entry.answer}\`${entry.question ? `（客户说到「${entry.question}」即转人工）` : ""}`,
+          );
         } else {
           lines.push(`- ${entry.question ? `**${entry.question}**：` : ""}${entry.answer}`);
         }

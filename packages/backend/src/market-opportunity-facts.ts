@@ -6,7 +6,7 @@ import type {
   MarketOpportunityEvidence,
   MarketOpportunityMetrics,
   MarketOpportunitySnapshot,
-  MarketTradeObservation
+  MarketTradeObservation,
 } from "./types.js";
 
 export const MARKET_OPPORTUNITY_POLICY_VERSION = "market_opportunity_facts_v1";
@@ -46,31 +46,30 @@ function reporterKey(item: MarketTradeObservation) {
 
 function sourceObservations(
   store: CrmStore,
-  scope: Pick<OpportunityScope, "teamId" | "ownerId" | "campaignId">
+  scope: Pick<OpportunityScope, "teamId" | "ownerId" | "campaignId">,
 ) {
-  return store.marketTradeObservations.filter((item) =>
-    item.teamId === scope.teamId
-    && item.ownerId === scope.ownerId
-    && item.campaignId === scope.campaignId
-    && item.providerId === PROVIDER_ID
-    && item.tradeFlow === "IMPORT"
-    && /^\d{4}$/.test(item.period)
-    && Boolean(item.reporterCode.trim())
-    && Boolean(item.classification.trim())
-    && Boolean(item.commodityCode.trim())
+  return store.marketTradeObservations.filter(
+    (item) =>
+      item.teamId === scope.teamId &&
+      item.ownerId === scope.ownerId &&
+      item.campaignId === scope.campaignId &&
+      item.providerId === PROVIDER_ID &&
+      item.tradeFlow === "IMPORT" &&
+      /^\d{4}$/.test(item.period) &&
+      Boolean(item.reporterCode.trim()) &&
+      Boolean(item.classification.trim()) &&
+      Boolean(item.commodityCode.trim()),
   );
 }
 
 export function currentMarketOpportunityDatasetFingerprint(
   store: CrmStore,
-  scope: Pick<OpportunityScope, "teamId" | "ownerId" | "campaignId">
+  scope: Pick<OpportunityScope, "teamId" | "ownerId" | "campaignId">,
 ) {
   return marketOpportunityDatasetFingerprint(sourceObservations(store, scope));
 }
 
-export function marketOpportunityDatasetFingerprint(
-  observations: MarketTradeObservation[]
-) {
+export function marketOpportunityDatasetFingerprint(observations: MarketTradeObservation[]) {
   return stableFingerprint(
     observations
       .map((item) => ({
@@ -91,9 +90,9 @@ export function marketOpportunityDatasetFingerprint(
         payloadHash: item.payloadHash,
         adapterVersion: item.adapterVersion,
         sourceRevision: item.sourceRevision,
-        observedAt: item.observedAt
+        observedAt: item.observedAt,
       }))
-      .sort((left, right) => left.id.localeCompare(right.id))
+      .sort((left, right) => left.id.localeCompare(right.id)),
   );
 }
 
@@ -114,29 +113,32 @@ function evidence(item: MarketTradeObservation): MarketOpportunityEvidence {
     commodityCode: item.commodityCode,
     tradeValueUsd: item.tradeValueUsd,
     suppressed: item.suppressed,
-    statusFlags: [...item.statusFlags]
+    statusFlags: [...item.statusFlags],
   };
 }
 
 function isUsableValue(item: MarketTradeObservation) {
-  return !item.suppressed
-    && !item.statusFlags.includes("CLASSIFICATION_CONVERTED")
-    && typeof item.tradeValueUsd === "number"
-    && Number.isFinite(item.tradeValueUsd)
-    && item.tradeValueUsd >= 0;
+  return (
+    !item.suppressed &&
+    !item.statusFlags.includes("CLASSIFICATION_CONVERTED") &&
+    typeof item.tradeValueUsd === "number" &&
+    Number.isFinite(item.tradeValueUsd) &&
+    item.tradeValueUsd >= 0
+  );
 }
 
 function matchingPartner(
   observations: MarketTradeObservation[],
   reporter: MarketTradeObservation,
   period: string,
-  partnerCode: string
+  partnerCode: string,
 ) {
   return observations
-    .filter((item) =>
-      reporterKey(item) === reporterKey(reporter)
-      && item.period === period
-      && item.partnerCode === partnerCode
+    .filter(
+      (item) =>
+        reporterKey(item) === reporterKey(reporter) &&
+        item.period === period &&
+        item.partnerCode === partnerCode,
     )
     .sort((left, right) => {
       const observedOrder = right.observedAt.localeCompare(left.observedAt);
@@ -144,39 +146,37 @@ function matchingPartner(
     });
 }
 
-function selectEvidence(
-  candidates: MarketTradeObservation[],
-  kind: "world" | "china"
-) {
+function selectEvidence(candidates: MarketTradeObservation[], kind: "world" | "china") {
   if (!candidates.length) {
     return {
       item: null,
-      reason: kind === "world"
-        ? "missing_world_observation"
-        : "missing_china_mainland_observation"
+      reason: kind === "world" ? "missing_world_observation" : "missing_china_mainland_observation",
     } as const;
   }
-  const signatures = new Set(candidates.map((item) => JSON.stringify({
-    payloadHash: item.payloadHash,
-    tradeValueUsd: item.tradeValueUsd,
-    suppressed: item.suppressed,
-    statusFlags: [...item.statusFlags].sort()
-  })));
+  const signatures = new Set(
+    candidates.map((item) =>
+      JSON.stringify({
+        payloadHash: item.payloadHash,
+        tradeValueUsd: item.tradeValueUsd,
+        suppressed: item.suppressed,
+        statusFlags: [...item.statusFlags].sort(),
+      }),
+    ),
+  );
   if (signatures.size > 1) {
     return {
       item: null,
-      reason: kind === "world"
-        ? "conflicting_world_observations"
-        : "conflicting_china_mainland_observations"
+      reason:
+        kind === "world"
+          ? "conflicting_world_observations"
+          : "conflicting_china_mainland_observations",
     } as const;
   }
   const item = candidates[0]!;
   if (!isUsableValue(item)) {
     return {
       item: null,
-      reason: kind === "world"
-        ? "world_value_unavailable"
-        : "china_mainland_value_unavailable"
+      reason: kind === "world" ? "world_value_unavailable" : "china_mainland_value_unavailable",
     } as const;
   }
   return { item, reason: "" } as const;
@@ -191,7 +191,7 @@ function emptyMetrics(): MarketOpportunityMetrics {
     twoYearCagrReason: "insufficient_world_series",
     chinaMainlandSupplyShare: null,
     chinaMainlandSupplyShareReason: "insufficient_world_series",
-    chinaMainlandEvidence: null
+    chinaMainlandEvidence: null,
   };
 }
 
@@ -214,13 +214,8 @@ function calculateSnapshot(input: {
   } else {
     for (const period of periods) {
       const selected = selectEvidence(
-        matchingPartner(
-          input.group.observations,
-          input.reporter,
-          period,
-          WORLD_PARTNER_CODE
-        ),
-        "world"
+        matchingPartner(input.group.observations, input.reporter, period, WORLD_PARTNER_CODE),
+        "world",
       );
       if (!selected.item) {
         reasons.push(`${selected.reason}:${period}`);
@@ -229,7 +224,7 @@ function calculateSnapshot(input: {
       metrics.reportedImportValueSeries.push({
         period,
         tradeValueUsd: selected.item.tradeValueUsd!,
-        evidence: evidence(selected.item)
+        evidence: evidence(selected.item),
       });
     }
   }
@@ -241,10 +236,11 @@ function calculateSnapshot(input: {
       metrics.yoyChanges.push({
         fromPeriod: previous.period,
         toPeriod: current.period,
-        value: previous.tradeValueUsd === 0
-          ? null
-          : (current.tradeValueUsd - previous.tradeValueUsd) / previous.tradeValueUsd,
-        reason: previous.tradeValueUsd === 0 ? "base_period_zero" : ""
+        value:
+          previous.tradeValueUsd === 0
+            ? null
+            : (current.tradeValueUsd - previous.tradeValueUsd) / previous.tradeValueUsd,
+        reason: previous.tradeValueUsd === 0 ? "base_period_zero" : "",
       });
     }
     const first = metrics.reportedImportValueSeries[0]!;
@@ -261,9 +257,9 @@ function calculateSnapshot(input: {
         input.group.observations,
         input.reporter,
         input.comparisonPeriod,
-        CHINA_MAINLAND_PARTNER_CODE
+        CHINA_MAINLAND_PARTNER_CODE,
       ),
-      "china"
+      "china",
     );
     if (!china.item) {
       metrics.chinaMainlandSupplyShareReason = china.reason;
@@ -272,8 +268,7 @@ function calculateSnapshot(input: {
     } else if (china.item.tradeValueUsd! > latest.tradeValueUsd) {
       metrics.chinaMainlandSupplyShareReason = "china_mainland_value_exceeds_world";
     } else {
-      metrics.chinaMainlandSupplyShare =
-        china.item.tradeValueUsd! / latest.tradeValueUsd;
+      metrics.chinaMainlandSupplyShare = china.item.tradeValueUsd! / latest.tradeValueUsd;
       metrics.chinaMainlandSupplyShareReason = "";
       metrics.chinaMainlandEvidence = evidence(china.item);
     }
@@ -300,7 +295,7 @@ function calculateSnapshot(input: {
     marketScore: null,
     growthScore: null,
     chinaSupplyScore: null,
-    createdAt: input.createdAt
+    createdAt: input.createdAt,
   };
 }
 
@@ -315,47 +310,50 @@ function buildGroups(observations: MarketTradeObservation[]) {
       groups.set(key, {
         classification: item.classification,
         commodityCode: item.commodityCode,
-        observations: [item]
+        observations: [item],
       });
     }
   }
-  return [...groups.values()].sort((left, right) =>
-    left.classification.localeCompare(right.classification)
-    || left.commodityCode.localeCompare(right.commodityCode)
+  return [...groups.values()].sort(
+    (left, right) =>
+      left.classification.localeCompare(right.classification) ||
+      left.commodityCode.localeCompare(right.commodityCode),
   );
 }
 
 function comparisonPeriod(group: ProductGroup) {
   const currentYear = new Date().getUTCFullYear();
-  return group.observations
-    .filter((item) =>
-      item.partnerCode === WORLD_PARTNER_CODE
-      && isUsableValue(item)
-      && Number(item.period) < currentYear
-    )
-    .map((item) => item.period)
-    .sort((left, right) => right.localeCompare(left))[0] || "";
+  return (
+    group.observations
+      .filter(
+        (item) =>
+          item.partnerCode === WORLD_PARTNER_CODE &&
+          isUsableValue(item) &&
+          Number(item.period) < currentYear,
+      )
+      .map((item) => item.period)
+      .sort((left, right) => right.localeCompare(left))[0] || ""
+  );
 }
 
-export function materializeMarketOpportunityFacts(
-  store: CrmStore,
-  scope: OpportunityScope
-) {
+export function materializeMarketOpportunityFacts(store: CrmStore, scope: OpportunityScope) {
   const observations = sourceObservations(store, scope);
   const datasetFingerprint = marketOpportunityDatasetFingerprint(observations);
-  const existingBatch = store.marketOpportunityBatches.find((item) =>
-    item.teamId === scope.teamId
-    && item.ownerId === scope.ownerId
-    && item.campaignId === scope.campaignId
-    && item.providerId === PROVIDER_ID
-    && item.datasetFingerprint === datasetFingerprint
-    && item.policyVersion === MARKET_OPPORTUNITY_POLICY_VERSION
+  const existingBatch = store.marketOpportunityBatches.find(
+    (item) =>
+      item.teamId === scope.teamId &&
+      item.ownerId === scope.ownerId &&
+      item.campaignId === scope.campaignId &&
+      item.providerId === PROVIDER_ID &&
+      item.datasetFingerprint === datasetFingerprint &&
+      item.policyVersion === MARKET_OPPORTUNITY_POLICY_VERSION,
   );
   const calculatedAt = scope.calculatedAt || new Date().toISOString();
-  const observationCutoffAt = observations
-    .map((item) => item.observedAt)
-    .filter(Boolean)
-    .sort((left, right) => right.localeCompare(left))[0] || null;
+  const observationCutoffAt =
+    observations
+      .map((item) => item.observedAt)
+      .filter(Boolean)
+      .sort((left, right) => right.localeCompare(left))[0] || null;
   let batch = existingBatch;
   let snapshots: MarketOpportunitySnapshot[] = [];
 
@@ -368,9 +366,10 @@ export function materializeMarketOpportunityFacts(
       }
       const commonPeriod = comparisonPeriod(group);
       return [...reporters.values()]
-        .sort((left, right) =>
-          left.reporterCountry.localeCompare(right.reporterCountry)
-          || left.reporterCode.localeCompare(right.reporterCode)
+        .sort(
+          (left, right) =>
+            left.reporterCountry.localeCompare(right.reporterCountry) ||
+            left.reporterCode.localeCompare(right.reporterCode),
         )
         .map((reporter) => ({ group, reporter, commonPeriod }));
     });
@@ -386,32 +385,37 @@ export function materializeMarketOpportunityFacts(
       emptyReason: observations.length ? "" : "no_eligible_observations",
       candidateCount: candidates.length,
       readyCount: 0,
-      comparisonPeriods: [...new Set(candidates.map((item) => item.commonPeriod).filter(Boolean))].sort(),
+      comparisonPeriods: [
+        ...new Set(candidates.map((item) => item.commonPeriod).filter(Boolean)),
+      ].sort(),
       firstTriggerJobId: scope.triggerJobId,
       observationCutoffAt,
-      createdAt: calculatedAt
+      createdAt: calculatedAt,
     };
-    snapshots = candidates.map((candidate) => calculateSnapshot({
-      batch: batch!,
-      group: candidate.group,
-      reporter: candidate.reporter,
-      comparisonPeriod: candidate.commonPeriod,
-      createdAt: calculatedAt
-    }));
+    snapshots = candidates.map((candidate) =>
+      calculateSnapshot({
+        batch: batch!,
+        group: candidate.group,
+        reporter: candidate.reporter,
+        comparisonPeriod: candidate.commonPeriod,
+        createdAt: calculatedAt,
+      }),
+    );
     batch.readyCount = snapshots.filter((item) => item.snapshotStatus === "metrics_ready").length;
-    batch.status = batch.readyCount === snapshots.length && snapshots.length
-      ? "metrics_ready"
-      : batch.readyCount
-        ? "partial"
-        : "insufficient_data";
+    batch.status =
+      batch.readyCount === snapshots.length && snapshots.length
+        ? "metrics_ready"
+        : batch.readyCount
+          ? "partial"
+          : "insufficient_data";
     if (!batch.emptyReason && !batch.readyCount) {
       batch.emptyReason = snapshots.some((item) =>
-        item.insufficiencyReasons.includes("non_contiguous_three_year_series")
+        item.insufficiencyReasons.includes("non_contiguous_three_year_series"),
       )
         ? "non_contiguous_three_year_series"
         : batch.comparisonPeriods.length
           ? "all_candidates_insufficient"
-        : "missing_world_series";
+          : "missing_world_series";
     }
     store.marketOpportunityBatches.unshift(batch);
     store.marketOpportunitySnapshots.unshift(...snapshots);
@@ -428,17 +432,15 @@ export function materializeMarketOpportunityFacts(
     policyVersion: MARKET_OPPORTUNITY_POLICY_VERSION,
     outcome: batch.status,
     reusedBatch: Boolean(existingBatch),
-    sequence: Math.max(
-      0,
-      ...store.marketOpportunityCalculationEvents.map((item) => item.sequence)
-    ) + 1,
-    calculatedAt
+    sequence:
+      Math.max(0, ...store.marketOpportunityCalculationEvents.map((item) => item.sequence)) + 1,
+    calculatedAt,
   };
   store.marketOpportunityCalculationEvents.unshift(event);
   return {
     batch,
     snapshots,
     event,
-    reusedBatch: event.reusedBatch
+    reusedBatch: event.reusedBatch,
   };
 }

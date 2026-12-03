@@ -7,7 +7,7 @@ import {
   isOutreachStageKey,
   OUTREACH_SEQUENCE_DEFAULT_STEPS,
   type OutreachWritingResearch,
-  type OutreachWritingSender
+  type OutreachWritingSender,
 } from "./outreach-email-sequencer.js";
 import type { CrmStore } from "./store.js";
 import type {
@@ -17,7 +17,7 @@ import type {
   ProspectOutreachBatchItem,
   ProspectOutreachBatchPolicy,
   ProspectOutreachBatchStep,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 
 export type ProspectOutreachBatchActor = { id: string; teamId: string };
@@ -65,7 +65,10 @@ export interface OutreachWritingRuntime {
   /** 我方写信身份（公司资料 + 发件人签名） */
   sender(actor: ProspectOutreachBatchActor): OutreachWritingSender;
   /** 取当前阶段 + 最近背调；只读，不做任何外部调用，保证创建请求不被拖慢 */
-  resolve(actor: ProspectOutreachBatchActor, target: OutreachWritingTarget): Promise<OutreachWritingResolution>;
+  resolve(
+    actor: ProspectOutreachBatchActor,
+    target: OutreachWritingTarget,
+  ): Promise<OutreachWritingResolution>;
 }
 
 /** 一次成稿的结果：可排的步骤 + 要落到 item 上的阶段/依据元数据 */
@@ -80,8 +83,17 @@ export interface ComposedItem {
   }>;
   meta: Pick<
     ProspectOutreachBatchItem,
-    | "stageKey" | "stageLabel" | "stageSource" | "researchId" | "researchScore"
-    | "letterStatus" | "letterPendingAt" | "letterAttempts" | "letterEngine" | "letterBasis" | "letterNote"
+    | "stageKey"
+    | "stageLabel"
+    | "stageSource"
+    | "researchId"
+    | "researchScore"
+    | "letterStatus"
+    | "letterPendingAt"
+    | "letterAttempts"
+    | "letterEngine"
+    | "letterBasis"
+    | "letterNote"
   >;
   /** 非空 = 这条目标不该进批次（会落 skipped 占位并写明原因） */
   blockedReason: string;
@@ -99,7 +111,7 @@ async function composeStageAwareItem(
   actor: ProspectOutreachBatchActor,
   policy: ProspectOutreachBatchPolicy,
   target: OutreachWritingTarget,
-  stageOverride?: OutreachStageKey
+  stageOverride?: OutreachStageKey,
 ): Promise<ComposedItem> {
   const resolution = await runtime.resolve(actor, target);
   const sequence = buildStageAwareSequence({
@@ -112,15 +124,16 @@ async function composeStageAwareItem(
       contactName: target.contactName,
       email: target.email,
       country: target.country,
-      context: target.context
+      context: target.context,
     },
     research: resolution.research,
-    coldOnly: true
+    coldOnly: true,
   });
 
   // 还要后台补写的两种情况：① 正文要交给引擎写；② 缺背调且这批允许自动补背调
-  const needsEnrichment = resolution.enrichmentEnabled
-    && (resolution.engineWrites || (resolution.needsResearch && policy.autoResearch !== false));
+  const needsEnrichment =
+    resolution.enrichmentEnabled &&
+    (resolution.engineWrites || (resolution.needsResearch && policy.autoResearch !== false));
   const meta: ComposedItem["meta"] = {
     stageKey: stageOverride || resolution.stageKey,
     stageLabel: sequence.stageLabel,
@@ -133,11 +146,15 @@ async function composeStageAwareItem(
     letterAttempts: 0,
     letterEngine: "固定模板（阶段蓝图）",
     letterBasis: sequence.steps[0]?.basis || "",
-    letterNote: resolution.research ? "" : "本条暂未引用背调，后台会按设置补跑后再重写。"
+    letterNote: resolution.research ? "" : "本条暂未引用背调，后台会按设置补跑后再重写。",
   };
 
   if (sequence.blockedReason) {
-    return { steps: [], meta: { ...meta, letterBasis: "", letterNote: sequence.blockedReason }, blockedReason: sequence.blockedReason };
+    return {
+      steps: [],
+      meta: { ...meta, letterBasis: "", letterNote: sequence.blockedReason },
+      blockedReason: sequence.blockedReason,
+    };
   }
   return { steps: sequence.steps, meta, blockedReason: "" };
 }
@@ -148,12 +165,18 @@ export async function composeItem(
   actor: ProspectOutreachBatchActor,
   policy: ProspectOutreachBatchPolicy,
   target: OutreachWritingTarget,
-  stageOverride?: OutreachStageKey
+  stageOverride?: OutreachStageKey,
 ): Promise<ComposedItem> {
   if (runtime) return composeStageAwareItem(runtime, actor, policy, target, stageOverride);
   const templates = prospectBatchStepTemplates(
-    { company: target.company, business: target.context, country: target.country, contact: target.contactName, contactInfo: target.email },
-    policy
+    {
+      company: target.company,
+      business: target.context,
+      country: target.country,
+      contact: target.contactName,
+      contactInfo: target.email,
+    },
+    policy,
   );
   return { steps: templates, meta: {}, blockedReason: "" };
 }
@@ -164,7 +187,7 @@ export async function composeItem(
  */
 export function writingTargetForItem(
   store: CrmStore,
-  item: ProspectOutreachBatchItem
+  item: ProspectOutreachBatchItem,
 ): OutreachWritingTarget | null {
   if (item.entityType === "customer") {
     const customer = store.customers.find((row) => row.id === item.candidateId);
@@ -176,7 +199,7 @@ export function writingTargetForItem(
       contactName: customer.contact || "",
       email: (customer.email || "").trim() || item.recipient,
       country: customer.country || "",
-      context: customer.otherNotes || ""
+      context: customer.otherNotes || "",
     };
   }
   if (item.leadId || item.entityType === "lead") {
@@ -189,7 +212,7 @@ export function writingTargetForItem(
       contactName: lead.contact || "",
       email: (lead.email || "").trim() || item.recipient,
       country: lead.country || "",
-      context: lead.inquiryContent ? lead.inquiryContent.slice(0, 200) : (lead.remark || "")
+      context: lead.inquiryContent ? lead.inquiryContent.slice(0, 200) : lead.remark || "",
     };
   }
   const candidate = store.websiteOpportunities.find((row) => row.id === item.candidateId);
@@ -201,7 +224,7 @@ export function writingTargetForItem(
     contactName: candidate.contact || "",
     email: item.recipient,
     country: candidate.country || "",
-    context: candidate.business || (candidate.description || "").slice(0, 200)
+    context: candidate.business || (candidate.description || "").slice(0, 200),
   };
 }
 
@@ -209,7 +232,7 @@ export function writingTargetForItem(
 export function toBatchSteps(
   composed: ComposedItem,
   now: number,
-  firstStepAtNow: boolean
+  firstStepAtNow: boolean,
 ): ProspectOutreachBatchStep[] {
   let cursor = now;
   return composed.steps.map((template, index): ProspectOutreachBatchStep => {
@@ -223,7 +246,9 @@ export function toBatchSteps(
       scheduledAt: new Date(index === 0 && firstStepAtNow ? now : cursor).toISOString(),
       sentAt: "",
       error: "",
-      ...(template.stageKey ? { stageKey: template.stageKey, stageLabel: template.stageLabel || "" } : {})
+      ...(template.stageKey
+        ? { stageKey: template.stageKey, stageLabel: template.stageLabel || "" }
+        : {}),
     };
   });
 }
@@ -239,7 +264,7 @@ export function letterProgressForItems(items: ProspectOutreachBatchItem[]) {
     pending: active.filter((item) => item.letterStatus === "pending").length,
     ready: active.filter((item) => !item.letterStatus || item.letterStatus === "ready").length,
     failed: active.filter((item) => item.letterStatus === "failed").length,
-    withResearch: active.filter((item) => Boolean(item.researchId)).length
+    withResearch: active.filter((item) => Boolean(item.researchId)).length,
   };
 }
 
@@ -255,7 +280,7 @@ const DEFAULT_POLICY: ProspectOutreachBatchPolicy = {
   sendWindowEndHour: 11,
   stopOnReply: true,
   // 默认让后台给缺背调的目标补跑一次背调再重写正文（用户 2026-10-06 的选择）
-  autoResearch: true
+  autoResearch: true,
 };
 
 /** 退信熔断阈值：本批次当日已发邮件中退信占比超过该值即自动暂停整批 */
@@ -278,38 +303,67 @@ export function itemLetterReadyToSend(item: ProspectOutreachBatchItem) {
 
 const policyShapeSchema = z.object({
   dailyLimit: z.coerce.number().int().min(1).max(200).default(DEFAULT_POLICY.dailyLimit),
-  stepIntervalHours: z.coerce.number().int().min(1).max(24 * 30).default(DEFAULT_POLICY.stepIntervalHours),
-  sendWindowStartHour: z.coerce.number().int().min(0).max(23).default(DEFAULT_POLICY.sendWindowStartHour),
-  sendWindowEndHour: z.coerce.number().int().min(1).max(24).default(DEFAULT_POLICY.sendWindowEndHour),
-  stopOnReply: z.coerce.boolean().default(DEFAULT_POLICY.stopOnReply)
+  stepIntervalHours: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 30)
+    .default(DEFAULT_POLICY.stepIntervalHours),
+  sendWindowStartHour: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(23)
+    .default(DEFAULT_POLICY.sendWindowStartHour),
+  sendWindowEndHour: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24)
+    .default(DEFAULT_POLICY.sendWindowEndHour),
+  stopOnReply: z.coerce.boolean().default(DEFAULT_POLICY.stopOnReply),
 });
 
-const policySchema = policyShapeSchema.refine((value) => value.sendWindowStartHour < value.sendWindowEndHour, {
-  message: "发送窗口起点必须早于终点"
-});
-
-const createInputSchema = z.object({
-  candidateIds: z.array(z.string().trim().min(1).max(120)).max(100).optional(),
-  /** 发送对象：candidate=搜客候选（默认）；lead=正式线索 */
-  targetType: z.enum(["candidate", "lead"]).default("candidate"),
-  leadIds: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
-  policy: policyShapeSchema.partial()
-    .refine((value) => (value.sendWindowStartHour ?? DEFAULT_POLICY.sendWindowStartHour) < (value.sendWindowEndHour ?? DEFAULT_POLICY.sendWindowEndHour), {
-      message: "发送窗口起点必须早于终点"
-    })
-    .optional()
-}).refine((value) => (value.targetType === "lead" ? (value.leadIds?.length ?? 0) > 0 : (value.candidateIds?.length ?? 0) > 0), {
-  message: "请提供要发信的对象列表"
-});
+const createInputSchema = z
+  .object({
+    candidateIds: z.array(z.string().trim().min(1).max(120)).max(100).optional(),
+    /** 发送对象：candidate=搜客候选（默认）；lead=正式线索 */
+    targetType: z.enum(["candidate", "lead"]).default("candidate"),
+    leadIds: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+    policy: policyShapeSchema
+      .partial()
+      .refine(
+        (value) =>
+          (value.sendWindowStartHour ?? DEFAULT_POLICY.sendWindowStartHour) <
+          (value.sendWindowEndHour ?? DEFAULT_POLICY.sendWindowEndHour),
+        {
+          message: "发送窗口起点必须早于终点",
+        },
+      )
+      .optional(),
+  })
+  .refine(
+    (value) =>
+      value.targetType === "lead"
+        ? (value.leadIds?.length ?? 0) > 0
+        : (value.candidateIds?.length ?? 0) > 0,
+    {
+      message: "请提供要发信的对象列表",
+    },
+  );
 
 function canAccess(batch: ProspectOutreachBatch, user: ProspectOutreachBatchActor) {
   return batch.ownerId === user.id && batch.teamId === user.teamId;
 }
 
 /** 线索批次资格：归属 + 未删除 + 未转客户 + 有邮箱；已回复由 stopOnReply 在发送前拦截 */
-function evaluateLeadBatchItemEligibility(store: CrmStore, lead: Lead): { ready: boolean; message: string; recipient: string } {
+function evaluateLeadBatchItemEligibility(
+  store: CrmStore,
+  lead: Lead,
+): { ready: boolean; message: string; recipient: string } {
   if (lead.deletedAt) return { ready: false, message: "线索已删除", recipient: "" };
-  if (lead.convertedCustomerId) return { ready: false, message: "线索已转客户，不再进入发信批次", recipient: "" };
+  if (lead.convertedCustomerId)
+    return { ready: false, message: "线索已转客户，不再进入发信批次", recipient: "" };
   const recipient = (lead.email || "").trim();
   if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
     return { ready: false, message: "该线索还没有可用邮箱，先补全联系方式", recipient: "" };
@@ -321,7 +375,8 @@ function recalcCounts(batch: ProspectOutreachBatch) {
   batch.counts = {
     total: batch.items.length,
     frozen: batch.items.filter((item) => item.status === "ready" || isItemFinal(item)).length,
-    skipped: batch.items.filter((item) => item.status === "skipped" || item.status === "removed").length
+    skipped: batch.items.filter((item) => item.status === "skipped" || item.status === "removed")
+      .length,
   };
 }
 
@@ -330,7 +385,12 @@ function isItemFinal(item: ProspectOutreachBatchItem) {
 }
 
 function isBatchClosed(batch: ProspectOutreachBatch) {
-  return batch.items.length > 0 && batch.items.every((item) => isItemFinal(item) || item.status === "skipped" || item.status === "removed");
+  return (
+    batch.items.length > 0 &&
+    batch.items.every(
+      (item) => isItemFinal(item) || item.status === "skipped" || item.status === "removed",
+    )
+  );
 }
 
 /**
@@ -342,16 +402,25 @@ function isBatchClosed(batch: ProspectOutreachBatch) {
  * 这里统一走 `englishOnly` 守卫；若中文被拦掉，则改为引用由关键词词典提取出的英文应用角度。
  */
 export function prospectBatchStepTemplates(
-  candidate: Pick<WebsiteOpportunity, "company" | "business" | "country" | "contact" | "contactInfo">,
-  policy: ProspectOutreachBatchPolicy
+  candidate: Pick<
+    WebsiteOpportunity,
+    "company" | "business" | "country" | "contact" | "contactInfo"
+  >,
+  policy: ProspectOutreachBatchPolicy,
 ): Array<{ delayHours: number; subject: string; body: string }> {
   // 含中文时 englishOnly 返回空串：宁可不提，也不把中文发给英文客户。
   const business = englishOnly(candidate.business || "", "");
   const market = englishOnly(candidate.country || "", "your market");
   const angles = developmentEmailAngles(candidate.business, candidate.company);
-  const greetingName = candidate.contact && !/待/i.test(candidate.contact) ? candidate.contact : `${candidate.company} team`;
+  const greetingName =
+    candidate.contact && !/待/i.test(candidate.contact)
+      ? candidate.contact
+      : `${candidate.company} team`;
   const anglePhrase = angles.length
-    ? angles.slice(0, 2).map((angle) => angle.angle).join(" and ")
+    ? angles
+        .slice(0, 2)
+        .map((angle) => angle.angle)
+        .join(" and ")
     : "";
   const angleKeyword = angles[0]?.keyword || "sourcing from a Chinese supplier";
 
@@ -371,8 +440,8 @@ export function prospectBatchStepTemplates(
         "",
         "Would it be useful if I sent the specifications most relevant to your line?",
         "",
-        "Best regards"
-      ].join("\n")
+        "Best regards",
+      ].join("\n"),
     },
     {
       delayHours: policy.stepIntervalHours,
@@ -388,8 +457,8 @@ export function prospectBatchStepTemplates(
         "",
         `If it is useful, I will send the two-page summary. If this is not relevant to your plans in ${market}, tell me and I will close the file.`,
         "",
-        "Best regards"
-      ].join("\n")
+        "Best regards",
+      ].join("\n"),
     },
     {
       delayHours: policy.stepIntervalHours * 2,
@@ -400,9 +469,9 @@ export function prospectBatchStepTemplates(
         "I have written a couple of times without a reply, so I will keep this one short.",
         `If ${angleKeyword} is on your roadmap, tell me and I will send a quotation. If not, one word back and I will close the file — no hard feelings.`,
         "",
-        "Best regards"
-      ].join("\n")
-    }
+        "Best regards",
+      ].join("\n"),
+    },
   ];
 }
 
@@ -424,11 +493,19 @@ export function nextWindowStart(now: Date, policy: ProspectOutreachBatchPolicy):
  * 于是"创建时被判无权"的目标点一下「恢复」就变成可发送并成功放行 —— 等于给别人的线索发信（越权发信）。
  */
 function findOwnedLead(store: CrmStore, user: ProspectOutreachBatchActor, leadId: string) {
-  return store.leads.find((row) => row.id === leadId && row.ownerId === user.id && row.teamId === user.teamId);
+  return store.leads.find(
+    (row) => row.id === leadId && row.ownerId === user.id && row.teamId === user.teamId,
+  );
 }
 
-function findOwnedCandidate(store: CrmStore, user: ProspectOutreachBatchActor, candidateId: string) {
-  return store.websiteOpportunities.find((row) => row.id === candidateId && row.ownerId === user.id && row.teamId === user.teamId);
+function findOwnedCandidate(
+  store: CrmStore,
+  user: ProspectOutreachBatchActor,
+  candidateId: string,
+) {
+  return store.websiteOpportunities.find(
+    (row) => row.id === candidateId && row.ownerId === user.id && row.teamId === user.teamId,
+  );
 }
 
 async function buildItems(
@@ -436,7 +513,7 @@ async function buildItems(
   user: ProspectOutreachBatchActor,
   candidateIds: string[],
   policy: ProspectOutreachBatchPolicy,
-  writing?: OutreachWritingRuntime
+  writing?: OutreachWritingRuntime,
 ): Promise<ProspectOutreachBatchItem[]> {
   const items: ProspectOutreachBatchItem[] = [];
   // 逐个 await：成稿要读阶段与背调，串行才能既可控又不打爆数据库
@@ -445,7 +522,9 @@ async function buildItems(
     if (!candidate) {
       // 找不到不等于"不存在"：同团队但归属别人时候选还在，只是当前账号无权用它发信。
       // 分开表述并回填真实公司名，否则界面只能拿内部 ID 当公司名，用户看不出这是谁。
-      const teammateCandidate = store.websiteOpportunities.find((item) => item.id === candidateId && item.teamId === user.teamId);
+      const teammateCandidate = store.websiteOpportunities.find(
+        (item) => item.id === candidateId && item.teamId === user.teamId,
+      );
       items.push({
         id: `pob_item_${randomUUID()}`,
         candidateId,
@@ -455,11 +534,15 @@ async function buildItems(
         skipReason: teammateCandidate ? "该候选属于其他业务员，你无权用它发信" : "候选已被删除",
         steps: [],
         sentAt: "",
-        convertedLeadId: ""
+        convertedLeadId: "",
       });
       continue;
     }
-    const eligibility = evaluateProspectEmailOutreachEligibility(store, candidate, new Date().toISOString());
+    const eligibility = evaluateProspectEmailOutreachEligibility(
+      store,
+      candidate,
+      new Date().toISOString(),
+    );
     if (!eligibility.ready || !eligibility.recipient) {
       items.push({
         id: `pob_item_${randomUUID()}`,
@@ -470,7 +553,7 @@ async function buildItems(
         skipReason: `${eligibility.label}：${eligibility.message}`,
         steps: [],
         sentAt: "",
-        convertedLeadId: ""
+        convertedLeadId: "",
       });
       continue;
     }
@@ -481,7 +564,7 @@ async function buildItems(
       contactName: candidate.contact || "",
       email: eligibility.recipient,
       country: candidate.country || "",
-      context: candidate.business || (candidate.description || "").slice(0, 200)
+      context: candidate.business || (candidate.description || "").slice(0, 200),
     });
     if (composed.blockedReason) {
       items.push({
@@ -494,7 +577,7 @@ async function buildItems(
         steps: [],
         sentAt: "",
         convertedLeadId: "",
-        ...composed.meta
+        ...composed.meta,
       });
       continue;
     }
@@ -508,7 +591,7 @@ async function buildItems(
       steps: toBatchSteps(composed, Date.now(), true),
       sentAt: "",
       convertedLeadId: "",
-      ...composed.meta
+      ...composed.meta,
     });
   }
   return items;
@@ -520,14 +603,16 @@ async function buildLeadItems(
   user: ProspectOutreachBatchActor,
   leadIds: string[],
   policy: ProspectOutreachBatchPolicy,
-  writing?: OutreachWritingRuntime
+  writing?: OutreachWritingRuntime,
 ): Promise<ProspectOutreachBatchItem[]> {
   const items: ProspectOutreachBatchItem[] = [];
   for (const leadId of leadIds) {
     const lead = findOwnedLead(store, user, leadId);
     if (!lead) {
       // 同上：同团队但归别人的线索仍然存在，回填公司名 + 明确说清"不是不存在，是没权限"。
-      const teammateLead = store.leads.find((item) => item.id === leadId && item.teamId === user.teamId);
+      const teammateLead = store.leads.find(
+        (item) => item.id === leadId && item.teamId === user.teamId,
+      );
       items.push({
         id: `pob_item_${randomUUID()}`,
         candidateId: leadId,
@@ -538,7 +623,7 @@ async function buildLeadItems(
         skipReason: teammateLead ? "该线索属于其他业务员，你无权用它发信" : "线索已被删除",
         steps: [],
         sentAt: "",
-        convertedLeadId: ""
+        convertedLeadId: "",
       });
       continue;
     }
@@ -554,7 +639,7 @@ async function buildLeadItems(
         skipReason: eligibility.message,
         steps: [],
         sentAt: "",
-        convertedLeadId: ""
+        convertedLeadId: "",
       });
       continue;
     }
@@ -565,7 +650,7 @@ async function buildLeadItems(
       contactName: lead.contact || "",
       email: eligibility.recipient,
       country: lead.country || "",
-      context: lead.inquiryContent ? lead.inquiryContent.slice(0, 200) : (lead.remark || "")
+      context: lead.inquiryContent ? lead.inquiryContent.slice(0, 200) : lead.remark || "",
     });
     if (composed.blockedReason) {
       items.push({
@@ -579,7 +664,7 @@ async function buildLeadItems(
         steps: [],
         sentAt: "",
         convertedLeadId: "",
-        ...composed.meta
+        ...composed.meta,
       });
       continue;
     }
@@ -594,7 +679,7 @@ async function buildLeadItems(
       steps: toBatchSteps(composed, Date.now(), true),
       sentAt: "",
       convertedLeadId: "",
-      ...composed.meta
+      ...composed.meta,
     });
   }
   return items;
@@ -604,15 +689,16 @@ export async function createProspectOutreachBatch(
   store: CrmStore,
   user: ProspectOutreachBatchActor,
   rawInput: Record<string, unknown>,
-  writing?: OutreachWritingRuntime
+  writing?: OutreachWritingRuntime,
 ) {
   const input = createInputSchema.parse(rawInput);
   const policy: ProspectOutreachBatchPolicy = { ...DEFAULT_POLICY, ...(input.policy || {}) };
   const targetType = input.targetType || "candidate";
   // 传了 writing 就按「每个目标自己的阶段 + 最近背调」成稿；不传则退回历史固定 3 步模板
-  const items = targetType === "lead"
-    ? await buildLeadItems(store, user, input.leadIds || [], policy, writing)
-    : await buildItems(store, user, input.candidateIds || [], policy, writing);
+  const items =
+    targetType === "lead"
+      ? await buildLeadItems(store, user, input.leadIds || [], policy, writing)
+      : await buildItems(store, user, input.candidateIds || [], policy, writing);
   const now = new Date().toISOString();
   const batch: ProspectOutreachBatch = {
     id: `pob_${randomUUID()}`,
@@ -630,7 +716,7 @@ export async function createProspectOutreachBatch(
     pauseReason: "",
     nextSendAt: "",
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
   recalcCounts(batch);
   store.prospectOutreachBatches.unshift(batch);
@@ -638,26 +724,42 @@ export async function createProspectOutreachBatch(
   return batch;
 }
 
-export function listProspectOutreachBatches(store: CrmStore, user: ProspectOutreachBatchActor, limit = 20) {
+export function listProspectOutreachBatches(
+  store: CrmStore,
+  user: ProspectOutreachBatchActor,
+  limit = 20,
+) {
   return store.prospectOutreachBatches
     .filter((item) => canAccess(item, user))
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
     .slice(0, Math.max(1, Math.min(100, limit)));
 }
 
-export function getProspectOutreachBatch(store: CrmStore, user: ProspectOutreachBatchActor, id: string) {
-  const batch = store.prospectOutreachBatches.find((item) => item.id === id && canAccess(item, user));
+export function getProspectOutreachBatch(
+  store: CrmStore,
+  user: ProspectOutreachBatchActor,
+  id: string,
+) {
+  const batch = store.prospectOutreachBatches.find(
+    (item) => item.id === id && canAccess(item, user),
+  );
   if (!batch) throw new Error("发信批次不存在或无权访问");
   return batch;
 }
 
 /** 删除批次：仅草稿或已取消批次可删，放行过/进行中的一律拒绝。 */
-export async function deleteProspectOutreachBatch(store: CrmStore, user: ProspectOutreachBatchActor, id: string) {
+export async function deleteProspectOutreachBatch(
+  store: CrmStore,
+  user: ProspectOutreachBatchActor,
+  id: string,
+) {
   const batch = getProspectOutreachBatch(store, user, id);
   if (batch.status !== "draft" && batch.status !== "cancelled") {
     throw Object.assign(new Error("仅草稿或已取消的批次可以删除"), { statusCode: 409 });
   }
-  store.prospectOutreachBatches = store.prospectOutreachBatches.filter((item) => item.id !== batch.id);
+  store.prospectOutreachBatches = store.prospectOutreachBatches.filter(
+    (item) => item.id !== batch.id,
+  );
   await store.persist();
   return batch;
 }
@@ -669,11 +771,13 @@ export async function deleteProspectOutreachBatch(store: CrmStore, user: Prospec
 export async function approveProspectOutreachBatch(
   store: CrmStore,
   user: ProspectOutreachBatchActor,
-  id: string
+  id: string,
 ) {
   const batch = getProspectOutreachBatch(store, user, id);
-  if (batch.status === "cancelled") throw Object.assign(new Error("已取消的批次不能放行，请重建批次"), { statusCode: 409 });
-  if (batch.status !== "draft") throw Object.assign(new Error("该批次已放行或已结束"), { statusCode: 409 });
+  if (batch.status === "cancelled")
+    throw Object.assign(new Error("已取消的批次不能放行，请重建批次"), { statusCode: 409 });
+  if (batch.status !== "draft")
+    throw Object.assign(new Error("该批次已放行或已结束"), { statusCode: 409 });
   // 重算：放行时再次评估资格，资格已失效的从冻结快照中剔除
   for (const item of batch.items) {
     if (item.status !== "ready") continue;
@@ -700,7 +804,8 @@ export async function approveProspectOutreachBatch(
     }
   }
   const frozenItems = batch.items.filter((item) => item.status === "ready");
-  if (!frozenItems.length) throw Object.assign(new Error("批次内没有可发送的候选，无法放行"), { statusCode: 409 });
+  if (!frozenItems.length)
+    throw Object.assign(new Error("批次内没有可发送的候选，无法放行"), { statusCode: 409 });
   const now = new Date();
   batch.frozenPayload = {
     approvedAt: now.toISOString(),
@@ -709,8 +814,12 @@ export async function approveProspectOutreachBatch(
       itemId: item.id,
       candidateId: item.candidateId,
       recipient: item.recipient,
-      steps: item.steps.map((step) => ({ index: step.index, subject: step.subject, body: step.body }))
-    }))
+      steps: item.steps.map((step) => ({
+        index: step.index,
+        subject: step.subject,
+        body: step.body,
+      })),
+    })),
   };
   batch.frozenHash = createHash("sha256")
     .update(JSON.stringify({ policy: batch.policy, payload: batch.frozenPayload }))
@@ -734,11 +843,11 @@ export async function approveProspectOutreachBatch(
       batchId: batch.id,
       frozenHash: batch.frozenHash,
       frozenCount: frozenItems.length,
-      skippedCount: batch.counts.skipped
+      skippedCount: batch.counts.skipped,
     },
     createdAt: now.toISOString(),
     ownerId: user.id,
-    teamId: user.teamId
+    teamId: user.teamId,
   });
   await store.persist();
   return batch;
@@ -752,11 +861,13 @@ export async function updateProspectOutreachBatchItem(
   itemId: string,
   action: "remove" | "restore" | "edit" | "stage",
   payload?: { stepIndex?: number; subject?: string; body?: string; stageKey?: string },
-  writing?: OutreachWritingRuntime
+  writing?: OutreachWritingRuntime,
 ) {
   const batch = getProspectOutreachBatch(store, user, id);
   if (batch.status !== "draft") {
-    throw Object.assign(new Error("批次已冻结，不可再改动；如需调整请取消后重建"), { statusCode: 409 });
+    throw Object.assign(new Error("批次已冻结，不可再改动；如需调整请取消后重建"), {
+      statusCode: 409,
+    });
   }
   const item = batch.items.find((row) => row.id === itemId);
   if (!item) throw new Error("批次项不存在");
@@ -766,21 +877,38 @@ export async function updateProspectOutreachBatchItem(
    * 改完必须**按新阶段重排这一条的信**——只改标签不改正文等于自欺。
    */
   if (action === "stage") {
-    if (!writing) throw Object.assign(new Error("当前环境没有接入写信链路，无法按阶段重写信件"), { statusCode: 409 });
+    if (!writing)
+      throw Object.assign(new Error("当前环境没有接入写信链路，无法按阶段重写信件"), {
+        statusCode: 409,
+      });
     // 空值 = 撤销人工覆盖，回到系统推导（界面上的「按系统推导」）
     const stageKey = (payload?.stageKey || "").trim();
-    if (stageKey && !isOutreachStageKey(stageKey)) throw Object.assign(new Error("开发阶段取值不合法"), { statusCode: 400 });
-    if (item.status !== "ready") throw Object.assign(new Error("只有待发送的目标可以改开发阶段"), { statusCode: 409 });
+    if (stageKey && !isOutreachStageKey(stageKey))
+      throw Object.assign(new Error("开发阶段取值不合法"), { statusCode: 400 });
+    if (item.status !== "ready")
+      throw Object.assign(new Error("只有待发送的目标可以改开发阶段"), { statusCode: 409 });
     if (item.steps.some((step) => step.status !== "pending")) {
-      throw Object.assign(new Error("这个目标已有信件投递，改阶段会与已发出的信矛盾；请取消后重建批次"), { statusCode: 409 });
+      throw Object.assign(
+        new Error("这个目标已有信件投递，改阶段会与已发出的信矛盾；请取消后重建批次"),
+        { statusCode: 409 },
+      );
     }
     const target = writingTargetForItem(store, item);
     if (!target) throw Object.assign(new Error("目标已不存在或已被删除"), { statusCode: 409 });
-    const composed = await composeItem(writing, user, batch.policy, target, stageKey ? (stageKey as OutreachStageKey) : undefined);
-    if (composed.blockedReason) throw Object.assign(new Error(composed.blockedReason), { statusCode: 409 });
+    const composed = await composeItem(
+      writing,
+      user,
+      batch.policy,
+      target,
+      stageKey ? (stageKey as OutreachStageKey) : undefined,
+    );
+    if (composed.blockedReason)
+      throw Object.assign(new Error(composed.blockedReason), { statusCode: 409 });
     item.steps = toBatchSteps(composed, Date.now(), true);
     // 撤销覆盖时把来源交还给推导结果，否则界面会一直显示「人工」而实际已回到系统口径
-    Object.assign(item, composed.meta, { stageSource: stageKey ? "manual" as const : composed.meta.stageSource });
+    Object.assign(item, composed.meta, {
+      stageSource: stageKey ? ("manual" as const) : composed.meta.stageSource,
+    });
     recalcCounts(batch);
     batch.updatedAt = new Date().toISOString();
     await store.persist();
@@ -790,11 +918,14 @@ export async function updateProspectOutreachBatchItem(
     if (item.status !== "ready") throw new Error("只有待发送项可以编辑内容");
     const step = item.steps.find((row) => row.index === payload?.stepIndex);
     if (!step) throw new Error("编辑的步骤不存在");
-    if (step.status !== "pending") throw Object.assign(new Error("该步骤已投递或已结束，不可编辑"), { statusCode: 409 });
+    if (step.status !== "pending")
+      throw Object.assign(new Error("该步骤已投递或已结束，不可编辑"), { statusCode: 409 });
     const subject = String(payload?.subject || "").trim();
     const body = String(payload?.body || "").trim();
-    if (!subject || subject.length > 160) throw Object.assign(new Error("主题需 1-160 字"), { statusCode: 400 });
-    if (!body || body.length < 10 || body.length > 6000) throw Object.assign(new Error("正文需 10-6000 字"), { statusCode: 400 });
+    if (!subject || subject.length > 160)
+      throw Object.assign(new Error("主题需 1-160 字"), { statusCode: 400 });
+    if (!body || body.length < 10 || body.length > 6000)
+      throw Object.assign(new Error("正文需 10-6000 字"), { statusCode: 400 });
     step.subject = subject;
     step.body = body;
     recalcCounts(batch);
@@ -804,25 +935,36 @@ export async function updateProspectOutreachBatchItem(
   if (action === "remove") {
     // 被跳过的项（不属于你 / 线索已删除 / 没邮箱）以前既发不出去、又清理不掉，只能整批取消。
     // 允许 remove 给一条出路；removed 仍可再 restore，不会丢数据。
-    if (item.status !== "ready" && item.status !== "skipped") throw new Error("只有待发送或被跳过的项可以移除");
+    if (item.status !== "ready" && item.status !== "skipped")
+      throw new Error("只有待发送或被跳过的项可以移除");
     item.status = "removed";
     item.skipReason = "用户勾选移除";
   } else {
-    if (item.status !== "removed" && item.status !== "skipped") throw new Error("只有被移除或被跳过的项可以恢复");
+    if (item.status !== "removed" && item.status !== "skipped")
+      throw new Error("只有被移除或被跳过的项可以恢复");
     // 恢复时重新复核资格：被跳过几天后线索可能已转客户、邮箱可能已失效
-    const check = batch.targetType === "lead"
-      ? (() => {
-          const lead = findOwnedLead(store, user, item.leadId || "");
-          const leadCheck = lead ? evaluateLeadBatchItemEligibility(store, lead) : null;
-          return { ready: Boolean(leadCheck?.ready && leadCheck.recipient), recipient: leadCheck?.recipient || "", message: leadCheck?.message || "线索不存在或不属于你" };
-        })()
-      : (() => {
-          const candidate = findOwnedCandidate(store, user, item.candidateId || "");
-          const eligibility = candidate
-            ? evaluateProspectEmailOutreachEligibility(store, candidate, new Date().toISOString())
-            : null;
-          return { ready: Boolean(eligibility?.ready && eligibility.recipient), recipient: eligibility?.recipient || "", message: eligibility?.message || "候选不存在或不属于你" };
-        })();
+    const check =
+      batch.targetType === "lead"
+        ? (() => {
+            const lead = findOwnedLead(store, user, item.leadId || "");
+            const leadCheck = lead ? evaluateLeadBatchItemEligibility(store, lead) : null;
+            return {
+              ready: Boolean(leadCheck?.ready && leadCheck.recipient),
+              recipient: leadCheck?.recipient || "",
+              message: leadCheck?.message || "线索不存在或不属于你",
+            };
+          })()
+        : (() => {
+            const candidate = findOwnedCandidate(store, user, item.candidateId || "");
+            const eligibility = candidate
+              ? evaluateProspectEmailOutreachEligibility(store, candidate, new Date().toISOString())
+              : null;
+            return {
+              ready: Boolean(eligibility?.ready && eligibility.recipient),
+              recipient: eligibility?.recipient || "",
+              message: eligibility?.message || "候选不存在或不属于你",
+            };
+          })();
     if (!check.ready) {
       item.status = "skipped";
       item.skipReason = `恢复复核未通过：${check.message}`;
@@ -831,15 +973,19 @@ export async function updateProspectOutreachBatchItem(
       let blocked = "";
       // 只在还没有信件时重建：已经存在的正文可能被人工编辑过，恢复动作不该覆盖它
       if (!item.steps.length) {
-        const composed = await composeItem(writing, user, batch.policy, { ...(target || {
-          entityType: item.entityType === "customer" ? "customer" : item.leadId ? "lead" : "candidate",
-          entityId: item.candidateId,
-          company: item.company,
-          contactName: "",
+        const composed = await composeItem(writing, user, batch.policy, {
+          ...(target || {
+            entityType:
+              item.entityType === "customer" ? "customer" : item.leadId ? "lead" : "candidate",
+            entityId: item.candidateId,
+            company: item.company,
+            contactName: "",
+            email: check.recipient,
+            country: "",
+            context: "",
+          }),
           email: check.recipient,
-          country: "",
-          context: ""
-        }), email: check.recipient });
+        });
         blocked = composed.blockedReason;
         if (!blocked) {
           item.steps = toBatchSteps(composed, Date.now(), true);
@@ -866,7 +1012,7 @@ export async function controlProspectOutreachBatch(
   store: CrmStore,
   user: ProspectOutreachBatchActor,
   id: string,
-  action: "pause" | "resume" | "cancel"
+  action: "pause" | "resume" | "cancel",
 ) {
   const batch = getProspectOutreachBatch(store, user, id);
   if (action === "pause") {
@@ -882,7 +1028,9 @@ export async function controlProspectOutreachBatch(
     batch.status = "cancelled";
     batch.pauseReason = "用户取消";
     batch.items.forEach((item) => {
-      item.steps.forEach((step) => { if (step.status === "pending") step.status = "skipped"; });
+      item.steps.forEach((step) => {
+        if (step.status === "pending") step.status = "skipped";
+      });
     });
   }
   batch.updatedAt = new Date().toISOString();
@@ -892,7 +1040,12 @@ export async function controlProspectOutreachBatch(
 
 export interface ProspectOutreachBatchRuntime {
   /** 真实发一封：资格复核 + 投递 + 触点登记。抛错视为本步失败。 */
-  send(batch: ProspectOutreachBatch, item: ProspectOutreachBatchItem, step: ProspectOutreachBatchStep, executionId: string): Promise<{ recipient: string; sentAt: string; messageId: string }>;
+  send(
+    batch: ProspectOutreachBatch,
+    item: ProspectOutreachBatchItem,
+    step: ProspectOutreachBatchStep,
+    executionId: string,
+  ): Promise<{ recipient: string; sentAt: string; messageId: string }>;
   /** 发送成功的候选自动转线索，返回 leadId（失败抛错，只影响该 item） */
   convertToLead(batch: ProspectOutreachBatch, item: ProspectOutreachBatchItem): Promise<string>;
   /** 该 owner 当日（自然日）已发信总数（含本批与其他通道），用于每日上限 */
@@ -908,7 +1061,7 @@ export class ProspectOutreachBatchRunner {
   constructor(
     private readonly store: CrmStore,
     private readonly runtime: ProspectOutreachBatchRuntime,
-    private readonly pollMs = 10_000
+    private readonly pollMs = 10_000,
   ) {}
 
   start() {
@@ -931,7 +1084,10 @@ export class ProspectOutreachBatchRunner {
       if (!batch) return;
       const now = new Date();
       // 发送窗口
-      if (now.getHours() < batch.policy.sendWindowStartHour || now.getHours() >= batch.policy.sendWindowEndHour) {
+      if (
+        now.getHours() < batch.policy.sendWindowStartHour ||
+        now.getHours() >= batch.policy.sendWindowEndHour
+      ) {
         batch.nextSendAt = nextWindowStart(now, batch.policy).toISOString();
         return;
       }
@@ -981,13 +1137,17 @@ export class ProspectOutreachBatchRunner {
       if (batch.targetType === "lead") {
         const lead = this.store.leads.find((row) => row.id === item.leadId);
         if (!lead || lead.deletedAt) {
-          item.steps.forEach((row) => { if (row.status === "pending") row.status = "skipped"; });
+          item.steps.forEach((row) => {
+            if (row.status === "pending") row.status = "skipped";
+          });
           item.status = "stopped";
           item.skipReason = "线索不存在或已删除";
           continue;
         }
         if (batch.policy.stopOnReply && lead.lastEmailReplyAt) {
-          item.steps.forEach((row) => { if (row.status === "pending") row.status = "skipped"; });
+          item.steps.forEach((row) => {
+            if (row.status === "pending") row.status = "skipped";
+          });
           item.status = "stopped";
           item.skipReason = "线索已回复，stopOnReply 策略停止剩余步骤";
           continue;
@@ -996,9 +1156,16 @@ export class ProspectOutreachBatchRunner {
       }
       // stopOnReply：候选已回复则停止该候选剩余步骤
       const candidate = this.store.websiteOpportunities.find((row) => row.id === item.candidateId);
-      const stopReason = shouldStopItemOnReply(this.store, item, candidate, batch.policy.stopOnReply);
+      const stopReason = shouldStopItemOnReply(
+        this.store,
+        item,
+        candidate,
+        batch.policy.stopOnReply,
+      );
       if (stopReason) {
-        item.steps.forEach((row) => { if (row.status === "pending") row.status = "skipped"; });
+        item.steps.forEach((row) => {
+          if (row.status === "pending") row.status = "skipped";
+        });
         item.status = "stopped";
         item.skipReason = stopReason;
         continue;
@@ -1009,13 +1176,22 @@ export class ProspectOutreachBatchRunner {
     return null;
   }
 
-  private async sendItemStep(batch: ProspectOutreachBatch, item: ProspectOutreachBatchItem, step: ProspectOutreachBatchStep) {
+  private async sendItemStep(
+    batch: ProspectOutreachBatch,
+    item: ProspectOutreachBatchItem,
+    step: ProspectOutreachBatchStep,
+  ) {
     const nowIso = new Date().toISOString();
     item.status = "sending";
     step.status = "sending";
     batch.updatedAt = nowIso;
     try {
-      const result = await this.runtime.send(batch, item, step, `batch:${batch.id}:${item.id}:${step.index}`);
+      const result = await this.runtime.send(
+        batch,
+        item,
+        step,
+        `batch:${batch.id}:${item.id}:${step.index}`,
+      );
       step.status = "sent";
       step.sentAt = result.sentAt;
       step.error = "";
@@ -1054,13 +1230,15 @@ export function shouldStopItemOnReply(
   store: CrmStore,
   item: ProspectOutreachBatchItem,
   candidate: WebsiteOpportunity | undefined,
-  stopOnReply: boolean
+  stopOnReply: boolean,
 ): string {
   if (!stopOnReply) return "";
-  const replied = candidate?.lastReplyClassification
-    || store.prospectTouchpoints.some((touchpoint) =>
-      touchpoint.prospectCandidateId === item.candidateId
-      && (touchpoint.direction === "inbound" || touchpoint.eventType === "reply")
+  const replied =
+    candidate?.lastReplyClassification ||
+    store.prospectTouchpoints.some(
+      (touchpoint) =>
+        touchpoint.prospectCandidateId === item.candidateId &&
+        (touchpoint.direction === "inbound" || touchpoint.eventType === "reply"),
     );
   return replied ? "候选已回复，stopOnReply 策略停止剩余步骤" : "";
 }

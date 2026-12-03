@@ -9,8 +9,8 @@ shamefullyHoist: true
 # - puppeteer / baileys：下载环节由 PUPPETEER_SKIP_DOWNLOAD 控制，保留脚本执行能力。
 # - core-js / @scarf/scarf：仅统计或提示用途。
 allowBuilds:
-  '@scarf/scarf': true
-  '@whiskeysockets/baileys': true
+  "@scarf/scarf": true
+  "@whiskeysockets/baileys": true
   core-js: true
   esbuild: true
   msgpackr-extract: true

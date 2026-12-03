@@ -21,6 +21,8 @@ export class ConnectorDriverRegistry {
   }
 
   async closeConnection(connectionId: string) {
-    await Promise.allSettled([...this.drivers.values()].map((driver) => driver.closeConnection(connectionId)));
+    await Promise.allSettled(
+      [...this.drivers.values()].map((driver) => driver.closeConnection(connectionId)),
+    );
   }
 }

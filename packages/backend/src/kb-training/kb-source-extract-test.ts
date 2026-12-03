@@ -5,7 +5,7 @@ import {
   extractKbSource,
   kbSourceKind,
   KbSourceExtractError,
-  planPdfOcr
+  planPdfOcr,
 } from "./kb-source-extract.js";
 import { KB_PDF_OCR_MAX_PAGES } from "./pdf-ocr.js";
 
@@ -21,20 +21,28 @@ import { KB_PDF_OCR_MAX_PAGES } from "./pdf-ocr.js";
 assert.equal(kbSourceKind("报价单.PDF"), "pdf");
 assert.equal(kbSourceKind("manual.docx"), "docx");
 assert.equal(kbSourceKind("notes.md"), "text");
-assert.equal(kbSourceKind("manual.doc"), "", "旧版 .doc 不支持（二进制格式），不能静默当 word 收下");
+assert.equal(
+  kbSourceKind("manual.doc"),
+  "",
+  "旧版 .doc 不支持（二进制格式），不能静默当 word 收下",
+);
 assert.equal(kbSourceKind("scan.jpg"), "");
 
 /* ---------- 没有文字层的页要挑出来送 OCR ---------- */
-assert.deepEqual(planPdfOcr(["", ""]), { targets: undefined, scanned: true }, "整份都是空白页 → 全量送 OCR");
+assert.deepEqual(
+  planPdfOcr(["", ""]),
+  { targets: undefined, scanned: true },
+  "整份都是空白页 → 全量送 OCR",
+);
 assert.deepEqual(
   planPdfOcr(["这是一页有文字的正常手册内容，用来模拟真实资料页", "   "]),
   { targets: [1], scanned: false },
-  "混合件只送空白页：文字页重复识别既慢又可能改字"
+  "混合件只送空白页：文字页重复识别既慢又可能改字",
 );
 assert.equal(
   planPdfOcr(["正常的产品手册正文，至少超过十二个字符", "另一页也是正常正文，同样超过十二个字符"]),
   null,
-  "全都有文字层就不该触发 OCR"
+  "全都有文字层就不该触发 OCR",
 );
 
 const manyBlank = Array.from({ length: KB_PDF_OCR_MAX_PAGES + 20 }, () => "");
@@ -43,13 +51,21 @@ assert.equal(manyPlan?.scanned, true);
 assert.equal(manyPlan?.targets, undefined, "全空时交给 OCR 端按上限截断，不在这里预切");
 
 /* ---------- OCR 结果只填空页，不覆盖已有文字 ---------- */
-const mergeTarget = ["原有文字甲，这一页有完整的文字层内容", "", "原有文字乙，同样有完整的文字层内容"];
-const filled = applyOcrPages(mergeTarget, ["OCR 即使给了结果也不该覆盖有文字层的页", "识别出来的扫描页正文", ""]);
+const mergeTarget = [
+  "原有文字甲，这一页有完整的文字层内容",
+  "",
+  "原有文字乙，同样有完整的文字层内容",
+];
+const filled = applyOcrPages(mergeTarget, [
+  "OCR 即使给了结果也不该覆盖有文字层的页",
+  "识别出来的扫描页正文",
+  "",
+]);
 assert.equal(filled, 1);
 assert.deepEqual(mergeTarget, [
   "原有文字甲，这一页有完整的文字层内容",
   "识别出来的扫描页正文",
-  "原有文字乙，同样有完整的文字层内容"
+  "原有文字乙，同样有完整的文字层内容",
 ]);
 
 // 只有一行标题的页也可能被判为"空页"：OCR 结果更短时不能拿它换掉原文
@@ -66,7 +82,7 @@ function buildTextPdf(line: string): Buffer {
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
     `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
   ];
   let pdf = "%PDF-1.4\n";
   const offsets: number[] = [];
@@ -98,17 +114,17 @@ async function main() {
       assert.equal(error.status, 422);
       assert.match(error.message, /OCR/u, "错误信息必须说明 OCR 也试过了，否则用户以为功能没做");
       return true;
-    }
+    },
   );
 
   /* ---------- 尺寸与类型闸门 ---------- */
   await assert.rejects(
     () => extractKbSource({ fileName: "fake.pdf", buffer: Buffer.from("not a pdf at all") }),
-    /内容不是 PDF/u
+    /内容不是 PDF/u,
   );
   await assert.rejects(
     () => extractKbSource({ fileName: "photo.jpg", buffer: Buffer.from([0xff, 0xd8]) }),
-    /只支持 PDF/u
+    /只支持 PDF/u,
   );
 
   console.log("kb-source-extract-test: 扫描件 OCR 接线与文字层回归全部通过");

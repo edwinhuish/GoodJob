@@ -1,5 +1,9 @@
 import type { PGlite as PGliteClient } from "@electric-sql/pglite";
-import mysql, { type Pool as MysqlPool, type PoolConnection, type ResultSetHeader } from "mysql2/promise";
+import mysql, {
+  type Pool as MysqlPool,
+  type PoolConnection,
+  type ResultSetHeader,
+} from "mysql2/promise";
 import type { Pool as PostgresPool } from "pg";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -26,12 +30,12 @@ function isDatabaseTimestamp(value: unknown): value is DatabaseTimestampParamete
     value &&
     typeof value === "object" &&
     (value as Partial<DatabaseTimestampParameter>).kind === "database-timestamp" &&
-    typeof (value as Partial<DatabaseTimestampParameter>).iso === "string"
+    typeof (value as Partial<DatabaseTimestampParameter>).iso === "string",
   );
 }
 
 function postgresParams(params: unknown[]): unknown[] {
-  return params.map((value) => isDatabaseTimestamp(value) ? value.iso : value);
+  return params.map((value) => (isDatabaseTimestamp(value) ? value.iso : value));
 }
 
 function mysqlParam(value: unknown): unknown {
@@ -45,7 +49,9 @@ export interface DatabaseTransaction {
 }
 
 export interface Database extends DatabaseTransaction {
-  transaction<Result>(callback: (transaction: DatabaseTransaction) => Promise<Result>): Promise<Result>;
+  transaction<Result>(
+    callback: (transaction: DatabaseTransaction) => Promise<Result>,
+  ): Promise<Result>;
   close(): Promise<void>;
 }
 
@@ -67,7 +73,9 @@ class PgliteDatabase implements Database {
     await this.client.exec(text);
   }
 
-  async transaction<Result>(callback: (transaction: DatabaseTransaction) => Promise<Result>): Promise<Result> {
+  async transaction<Result>(
+    callback: (transaction: DatabaseTransaction) => Promise<Result>,
+  ): Promise<Result> {
     return this.client.transaction(async (client) =>
       callback({
         kind: this.kind,
@@ -77,8 +85,8 @@ class PgliteDatabase implements Database {
         },
         exec: async (text: string): Promise<void> => {
           await client.exec(text);
-        }
-      })
+        },
+      }),
     );
   }
 
@@ -101,7 +109,9 @@ class PostgresDatabase implements Database {
     await this.pool.query(text);
   }
 
-  async transaction<Result>(callback: (transaction: DatabaseTransaction) => Promise<Result>): Promise<Result> {
+  async transaction<Result>(
+    callback: (transaction: DatabaseTransaction) => Promise<Result>,
+  ): Promise<Result> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
@@ -109,11 +119,14 @@ class PostgresDatabase implements Database {
         kind: this.kind,
         query: async <Row>(text: string, params: unknown[] = []): Promise<QueryResult<Row>> => {
           const queryResult = await client.query(text, postgresParams(params));
-          return { rows: queryResult.rows as Row[], affectedRows: queryResult.rowCount ?? undefined };
+          return {
+            rows: queryResult.rows as Row[],
+            affectedRows: queryResult.rowCount ?? undefined,
+          };
         },
         exec: async (text: string): Promise<void> => {
           await client.query(text);
-        }
+        },
       });
       await client.query("COMMIT");
       return result;
@@ -157,7 +170,11 @@ function mysqlRows<Row>(result: unknown): QueryResult<Row> {
   return { rows: [], affectedRows: header.affectedRows };
 }
 
-async function mysqlQuery<Row>(client: MysqlPool | PoolConnection, text: string, params: unknown[]): Promise<QueryResult<Row>> {
+async function mysqlQuery<Row>(
+  client: MysqlPool | PoolConnection,
+  text: string,
+  params: unknown[],
+): Promise<QueryResult<Row>> {
   const compiled = compileMysqlQuery(text, params);
   const [result] = await client.query(compiled.text, compiled.params);
   return mysqlRows<Row>(result);
@@ -176,16 +193,19 @@ class MysqlDatabase implements Database {
     await this.pool.query(text);
   }
 
-  async transaction<Result>(callback: (transaction: DatabaseTransaction) => Promise<Result>): Promise<Result> {
+  async transaction<Result>(
+    callback: (transaction: DatabaseTransaction) => Promise<Result>,
+  ): Promise<Result> {
     const connection = await this.pool.getConnection();
     try {
       await connection.beginTransaction();
       const result = await callback({
         kind: this.kind,
-        query: <Row>(text: string, params: unknown[] = []) => mysqlQuery<Row>(connection, text, params),
+        query: <Row>(text: string, params: unknown[] = []) =>
+          mysqlQuery<Row>(connection, text, params),
         exec: async (text: string): Promise<void> => {
           await connection.query(text);
-        }
+        },
       });
       await connection.commit();
       return result;
@@ -229,7 +249,7 @@ function createMysqlPool(databaseUrl: string): MysqlPool {
     },
     supportBigNumbers: true,
     bigNumberStrings: true,
-    ssl: sslMode && sslMode !== "DISABLED" ? {} : undefined
+    ssl: sslMode && sslMode !== "DISABLED" ? {} : undefined,
   });
 }
 

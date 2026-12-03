@@ -31,7 +31,11 @@ const FINGERPRINT_LENGTH = 32;
 
 /** 与插件侧同口径：sha256(kind + question + answer)[:32]，先折叠空白再转小写。 */
 export function candidateFingerprint(kind: string, question: string, answer: string): string {
-  const normalize = (value: string): string => String(value ?? "").replace(/\s+/gu, " ").trim().toLowerCase();
+  const normalize = (value: string): string =>
+    String(value ?? "")
+      .replace(/\s+/gu, " ")
+      .trim()
+      .toLowerCase();
   const normalized = [kind, normalize(question), normalize(answer)].join("\u0000");
   return createHash("sha256").update(normalized).digest("hex").slice(0, FINGERPRINT_LENGTH);
 }
@@ -76,7 +80,10 @@ export interface KbSegment {
  * 模型拿到半句话只能编（这正是"分块过碎"那个坑）。
  * 段落本身过大（超过预算）时才退化到按句号切。
  */
-export function segmentDocuments(items: KbSourceItem[]): { segments: KbSegment[]; truncated: boolean } {
+export function segmentDocuments(items: KbSourceItem[]): {
+  segments: KbSegment[];
+  truncated: boolean;
+} {
   const segments: KbSegment[] = [];
   let truncated = false;
 
@@ -105,7 +112,7 @@ export function segmentDocuments(items: KbSourceItem[]): { segments: KbSegment[]
         note: item.note || "",
         anchor: `§${index}`,
         text,
-        itemIndex
+        itemIndex,
       });
     };
 
@@ -164,13 +171,17 @@ const KB_SYSTEM_CONTRACT = [
   "2. `answer` 里出现的数字、型号、期限必须与资料原文一致，**不得推断**。",
   "3. `confidence` 是 0 到 1 的小数：资料里写得很明确给 0.9 以上；需要概括或多段拼出来给 0.5–0.8；拿不准给 0.5 以下。",
   "4. 语气与资料一致；资料是英文就用英文，是中文就用中文（languages 如实标注）。",
-  "5. 抽不出任何条目时输出 {\"candidates\":[]}，不要硬凑。"
+  '5. 抽不出任何条目时输出 {"candidates":[]}，不要硬凑。',
 ].join("\n");
 
 /** 组装一次批量提炼的提示词。段落以「[编号] 标题（锚点）」开头，方便模型回引。 */
-export function buildKbPrompt(segments: KbSegment[], options: { documentTitle?: string } = {}): string {
-  const blocks = segments.map((segment) =>
-    `[${segment.index}] 标题：${segment.title || "（未命名）"}（锚点 ${segment.anchor}）\n${segment.text}`
+export function buildKbPrompt(
+  segments: KbSegment[],
+  options: { documentTitle?: string } = {},
+): string {
+  const blocks = segments.map(
+    (segment) =>
+      `[${segment.index}] 标题：${segment.title || "（未命名）"}（锚点 ${segment.anchor}）\n${segment.text}`,
   );
   return [
     KB_SYSTEM_CONTRACT,
@@ -186,8 +197,10 @@ export function buildKbPrompt(segments: KbSegment[], options: { documentTitle?: 
     blocks.join("\n\n"),
     "---- 段落结束 ----",
     "",
-    "现在输出 JSON。"
-  ].filter((line) => line !== "").join("\n");
+    "现在输出 JSON。",
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -236,7 +249,9 @@ export function extractJsonObject(raw: string): unknown | null {
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function asStringArray(value: unknown): string[] {
@@ -267,7 +282,7 @@ function asStringArray(value: unknown): string[] {
 export function parseKbOutput(
   raw: string,
   segments: KbSegment[],
-  options: { segmentOffset?: number } = {}
+  options: { segmentOffset?: number } = {},
 ): KbParseResult {
   const result: KbParseResult = { items: [], discarded: 0, invented: 0, error: "" };
   const parsed = extractJsonObject(raw);
@@ -284,18 +299,35 @@ export function parseKbOutput(
 
   for (const entry of rawItems) {
     const candidate = asRecord(entry);
-    if (!Object.keys(candidate).length) { result.discarded += 1; continue; }
+    if (!Object.keys(candidate).length) {
+      result.discarded += 1;
+      continue;
+    }
     const kind = String(candidate.kind || "").trim() as KbKind;
-    if (!KB_KINDS.includes(kind)) { result.discarded += 1; continue; }
+    if (!KB_KINDS.includes(kind)) {
+      result.discarded += 1;
+      continue;
+    }
 
-    const question = String(candidate.question ?? "").trim().slice(0, 2_000);
-    const answer = String(candidate.answer ?? "").trim().slice(0, 4_000);
-    if (!answer) { result.discarded += 1; continue; }
+    const question = String(candidate.question ?? "")
+      .trim()
+      .slice(0, 2_000);
+    const answer = String(candidate.answer ?? "")
+      .trim()
+      .slice(0, 4_000);
+    if (!answer) {
+      result.discarded += 1;
+      continue;
+    }
     // qa 必须有问法；其余三类 question 是场景标签，允许为空但会退化成通用标签。
-    if (kind === "qa" && !question) { result.discarded += 1; continue; }
+    if (kind === "qa" && !question) {
+      result.discarded += 1;
+      continue;
+    }
 
     const rawSeg = candidate.source_seg;
-    const reported = typeof rawSeg === "number" ? rawSeg : Number.parseInt(String(rawSeg ?? ""), 10);
+    const reported =
+      typeof rawSeg === "number" ? rawSeg : Number.parseInt(String(rawSeg ?? ""), 10);
     if (!Number.isInteger(reported)) {
       result.discarded += 1;
       result.invented += 1;
@@ -318,10 +350,14 @@ export function parseKbOutput(
     }
 
     const rawConfidence = candidate.confidence;
-    const confidence = typeof rawConfidence === "number"
-      ? rawConfidence
-      : Number.parseFloat(String(rawConfidence ?? ""));
-    if (!Number.isFinite(confidence)) { result.discarded += 1; continue; }
+    const confidence =
+      typeof rawConfidence === "number"
+        ? rawConfidence
+        : Number.parseFloat(String(rawConfidence ?? ""));
+    if (!Number.isFinite(confidence)) {
+      result.discarded += 1;
+      continue;
+    }
 
     result.items.push({
       kind,
@@ -331,8 +367,10 @@ export function parseKbOutput(
       languages: asStringArray(candidate.languages),
       confidence: Math.min(Math.max(confidence, 0), 1),
       segmentOrdinal,
-      rationale: String(candidate.rationale ?? "").trim().slice(0, 1_000),
-      fingerprint: candidateFingerprint(kind, question, answer)
+      rationale: String(candidate.rationale ?? "")
+        .trim()
+        .slice(0, 1_000),
+      fingerprint: candidateFingerprint(kind, question, answer),
     });
   }
 
@@ -356,7 +394,7 @@ const COMMERCIAL_REDLINE_PATTERNS: RegExp[] = [
   /承诺|保证|包退|包换|赔付|赔偿|全额退款|承担全部/iu,
   /guarantee|warrant(?:y|ee)? compensation|full refund|we will pay/iu,
   /独家|总代理|独占|排他/iu,
-  /exclusive (?:agent|distributor|rights)/iu
+  /exclusive (?:agent|distributor|rights)/iu,
 ];
 
 /** 该条是否命中商务红线（用于预勾选与审核提示）。 */
@@ -371,7 +409,12 @@ export function hitsCommercialRedline(text: string): boolean {
  * ⚠️ 只决定"默认勾上"，不决定"直接发布"——发布永远要人点。
  * `confidence < KB_MIN_CONFIDENCE` 一律不预勾选（低置信不许搭便车）。
  */
-export function shouldPreselect(candidate: { confidence: number; sourceType: string; question: string; answer: string }): boolean {
+export function shouldPreselect(candidate: {
+  confidence: number;
+  sourceType: string;
+  question: string;
+  answer: string;
+}): boolean {
   if (candidate.confidence < KB_PRESELECT_CONFIDENCE) return false;
   if (candidate.sourceType !== "file") return false;
   return !hitsCommercialRedline(`${candidate.question}\n${candidate.answer}`);

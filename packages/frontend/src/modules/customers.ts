@@ -9,14 +9,29 @@ import { closeModal, openModal, state } from "../prototype-api";
 import { type Customer, type Deal } from "./models";
 import { badge, escapeHtml, money, qs, qsa } from "./shared";
 import {
-  closeCustomerDrawer, contactDockElement, countryFlag, customerContactDockSubject, hideContactDock,
-  isContactDockRowAction, openCustomerDetailPage, openCustomerDrawer, poolCustomerContactDockSubject,
-  refreshContactDock, renderCustomerDrawer, selectCustomerForContact, selectPoolCustomerForContact
+  closeCustomerDrawer,
+  contactDockElement,
+  countryFlag,
+  customerContactDockSubject,
+  hideContactDock,
+  isContactDockRowAction,
+  openCustomerDetailPage,
+  openCustomerDrawer,
+  poolCustomerContactDockSubject,
+  refreshContactDock,
+  renderCustomerDrawer,
+  selectCustomerForContact,
+  selectPoolCustomerForContact,
 } from "./customer-detail";
 import { openWhatsAppForContact } from "./development-email";
 import { whatsAppEntryAttrs, whatsAppEntryClass } from "./whatsapp";
 import { api, toast } from "./ui";
-import { customerGradeHtml, customerGradeLabel, customerGradeValue, filteredCustomers } from "./leads";
+import {
+  customerGradeHtml,
+  customerGradeLabel,
+  customerGradeValue,
+  filteredCustomers,
+} from "./leads";
 import { formatDateTime } from "./deals";
 import { formatReminderDisplay } from "./date-time-picker";
 import { bulkDeleteCustomers, openCustomerModal } from "./customer-intake";
@@ -42,7 +57,7 @@ function customerPageRows(customers: Customer[]) {
   return {
     pageCount,
     start,
-    rows: customers.slice(start, start + state.customerPageSize)
+    rows: customers.slice(start, start + state.customerPageSize),
   };
 }
 
@@ -52,9 +67,10 @@ function renderCustomerPagination(total: number, pageCount: number, start: numbe
   const prev = qs<HTMLButtonElement>("#customerPrevPage");
   const next = qs<HTMLButtonElement>("#customerNextPage");
   const size = qs<HTMLSelectElement>("#customerPageSize");
-  if (summary) summary.textContent = total
-    ? `共 ${total} 条，当前 ${start + 1}-${Math.min(start + state.customerPageSize, total)} 条`
-    : "共 0 条";
+  if (summary)
+    summary.textContent = total
+      ? `共 ${total} 条，当前 ${start + 1}-${Math.min(start + state.customerPageSize, total)} 条`
+      : "共 0 条";
   if (number) number.textContent = `${state.customerPage} / ${pageCount}`;
   if (prev) prev.disabled = state.customerPage <= 1;
   if (next) next.disabled = state.customerPage >= pageCount;
@@ -64,8 +80,13 @@ function renderCustomerPagination(total: number, pageCount: number, start: numbe
 function boardSearchMatch(customer: Customer) {
   const query = state.customerSearch.trim().toLowerCase();
   if (!query) return true;
-  return [customer.company, customer.contact, customer.country, customer.ownerName, customer.whatsapp]
-    .some((value) => (value || "").toLowerCase().includes(query));
+  return [
+    customer.company,
+    customer.contact,
+    customer.country,
+    customer.ownerName,
+    customer.whatsapp,
+  ].some((value) => (value || "").toLowerCase().includes(query));
 }
 
 /**
@@ -79,7 +100,8 @@ export function customerReminderText(customer: Customer) {
 }
 
 function customerReminderHtml(customer: Customer) {
-  if (customer.nextReminder && customer.nextReminder.includes("逾期")) return badge(customer.nextReminder, "red");
+  if (customer.nextReminder && customer.nextReminder.includes("逾期"))
+    return badge(customer.nextReminder, "red");
   return escapeHtml(customerReminderText(customer));
 }
 
@@ -88,9 +110,21 @@ function customerBoardCardHtml(customer: Customer, key: string) {
   const reminder = customerReminderHtml(customer);
   const wonBadge = badge(customerWonLabel(customer), customer.hasWonDeal ? "green" : "gray");
   const pipelineStage = customer.pipelineStage || "暂无活跃商机";
-  const pipelineBadge = badge(pipelineStage, pipelineStage === "成交" || pipelineStage === "谈判" ? "green" : pipelineStage === "已报价" ? "amber" : "");
+  const pipelineBadge = badge(
+    pipelineStage,
+    pipelineStage === "成交" || pipelineStage === "谈判"
+      ? "green"
+      : pipelineStage === "已报价"
+        ? "amber"
+        : "",
+  );
   const grade = customerGradeValue(customer);
-  const owner = key === "pool" ? (customer.previousOwnerName ? `原 ${customer.previousOwnerName}` : "公池") : (customer.ownerName || "未分配");
+  const owner =
+    key === "pool"
+      ? customer.previousOwnerName
+        ? `原 ${customer.previousOwnerName}`
+        : "公池"
+      : customer.ownerName || "未分配";
   return `<article class="customer-board-card" data-open-customer="${escapeHtml(customer.id)}">
     <div class="customer-board-card-top">
       <span class="company"><span class="flag">${flag}</span>${escapeHtml(customer.company)}</span>
@@ -114,9 +148,11 @@ function renderCustomerBoard() {
   const columns: Array<{ key: string; title: string; list: Customer[] }> = [
     { key: "won", title: "已成交客户", list: won },
     { key: "intent", title: "意向客户", list: intent },
-    { key: "pool", title: "公池客户", list: pool }
+    { key: "pool", title: "公池客户", list: pool },
   ];
-  board.innerHTML = columns.map((col) => `
+  board.innerHTML = columns
+    .map(
+      (col) => `
     <section class="customer-board-col customer-board-col--${col.key}">
       <div class="customer-board-col-head">
         <span class="col-title"><i class="col-dot"></i>${col.title}</span>
@@ -126,11 +162,15 @@ function renderCustomerBoard() {
         ${col.list.length ? col.list.map((customer) => customerBoardCardHtml(customer, col.key)).join("") : `<div class="customer-board-empty">暂无客户</div>`}
       </div>
     </section>
-  `).join("");
+  `,
+    )
+    .join("");
   qsa<HTMLElement>("[data-open-customer]", board).forEach((card) => {
     card.addEventListener("click", () => {
       const id = card.dataset.openCustomer || "";
-      const customer = state.customers.find((item) => item.id === id) || (state.publicCustomers || []).find((item) => item.id === id);
+      const customer =
+        state.customers.find((item) => item.id === id) ||
+        (state.publicCustomers || []).find((item) => item.id === id);
       if (!customer) return;
       state.selectedCustomerId = id;
       renderCustomerDrawer(customer);
@@ -155,19 +195,27 @@ export function renderCustomers(customers: Customer[]) {
   if (modeSelect) modeSelect.value = mode;
   customerMapController?.setActive(mapActive);
   // 看板视图里的卡片不参与「点行出联系条」，切过去就等于把这条状态收掉（切回来也要重新点）。
-  if (boardActive) { hideContactDock("customers"); renderCustomerBoard(); return; }
+  if (boardActive) {
+    hideContactDock("customers");
+    renderCustomerBoard();
+    return;
+  }
   const visibleCustomers = filteredCustomers(customers);
   const { pageCount, start, rows: pageCustomers } = customerPageRows(visibleCustomers);
   renderCustomerPagination(visibleCustomers.length, pageCount, start);
-  state.selectedCustomerIds = state.selectedCustomerIds.filter((id) => customers.some((customer) => customer.id === id));
+  state.selectedCustomerIds = state.selectedCustomerIds.filter((id) =>
+    customers.some((customer) => customer.id === id),
+  );
   renderCustomerBulkBar(pageCustomers);
-  tbody.innerHTML = pageCustomers.length ? pageCustomers.map((customer) => {
-    const checked = state.selectedCustomerIds.includes(customer.id);
-    const reminder = customerReminderHtml(customer);
-    const pipelineStage = customer.pipelineStage || "暂无活跃商机";
-    const activeDealCount = customer.activeDealCount || 0;
-    const customerWhatsapp = customerContactDetails(customer).whatsapp;
-    return `<tr class="${customer.id === state.selectedCustomerId ? "selected" : ""} ${checked ? "checked" : ""}">
+  tbody.innerHTML = pageCustomers.length
+    ? pageCustomers
+        .map((customer) => {
+          const checked = state.selectedCustomerIds.includes(customer.id);
+          const reminder = customerReminderHtml(customer);
+          const pipelineStage = customer.pipelineStage || "暂无活跃商机";
+          const activeDealCount = customer.activeDealCount || 0;
+          const customerWhatsapp = customerContactDetails(customer).whatsapp;
+          return `<tr class="${customer.id === state.selectedCustomerId ? "selected" : ""} ${checked ? "checked" : ""}">
     <td><input type="checkbox" data-select-customer ${checked ? "checked" : ""}></td>
     <td><div class="company">${countryFlag(customer.country)}<div><button type="button" class="customer-name ${activeDealCount > 0 ? "has-active-deal" : ""}" data-open-customer="${escapeHtml(customer.id)}">${escapeHtml(customer.company)}</button><span>${escapeHtml(customer.country)} · ${escapeHtml(customer.contact)} · ${escapeHtml(customer.ownerName || "未分配")}</span></div></div></td>
     <td><div class="customer-follow-cell">${badge(pipelineStage, pipelineStage === "成交" || pipelineStage === "谈判" ? "green" : pipelineStage === "已报价" ? "amber" : "")}<span>${activeDealCount} 个活跃商机</span></div></td>
@@ -177,20 +225,32 @@ export function renderCustomers(customers: Customer[]) {
     <td><button class="${whatsAppEntryClass(customerWhatsapp)}" type="button" data-customer-whatsapp ${whatsAppEntryAttrs(customerWhatsapp)}>WhatsApp</button></td>
     <td><div class="customer-row-actions"><button class="btn" data-open-customer-page>全景</button><button class="btn" data-edit-customer>编辑</button><button class="btn" data-release-customer>放入公池</button></div></td>
   </tr>`;
-  }).join("") : `<tr><td colspan="8" class="empty-cell">当前${customerOutcomeLabel()}筛选下暂无客户。</td></tr>`;
+        })
+        .join("")
+    : `<tr><td colspan="8" class="empty-cell">当前${customerOutcomeLabel()}筛选下暂无客户。</td></tr>`;
   const mobile = qs<HTMLElement>("#customerMobileList");
-  if (mobile) mobile.innerHTML = pageCustomers.length ? pageCustomers.map((customer) => `
+  if (mobile)
+    mobile.innerHTML = pageCustomers.length
+      ? pageCustomers
+          .map(
+            (customer) => `
     <article class="customer-mobile-card" data-customer-mobile-id="${escapeHtml(customer.id)}">
       <span class="customer-mobile-top"><span class="customer-mobile-company">${countryFlag(customer.country)}<button type="button" class="customer-name ${(customer.activeDealCount || 0) > 0 ? "has-active-deal" : ""}" data-open-customer="${escapeHtml(customer.id)}">${escapeHtml(customer.company)}</button></span>${badge(customer.pipelineStage || "暂无商机", customer.pipelineStage === "谈判" || customer.pipelineStage === "成交" ? "green" : customer.pipelineStage === "已报价" ? "amber" : "gray")}</span>
       <span>${escapeHtml(customer.country)} · ${escapeHtml(customer.contact)} · ${escapeHtml(customer.ownerName || "未分配")}</span>
       <span class="customer-mobile-meta"><i>来源 · ${escapeHtml(customer.source || "未登记")}</i><i>${customerGradeValue(customer)}级 · ${customerGradeLabel(customerGradeValue(customer))}</i><i>${customerWonLabel(customer)}</i><i>${customer.activeDealCount || 0} 个活跃商机</i><i>${escapeHtml(customerReminderText(customer))}</i><i>${customer.lastActivityAt ? `最近 ${escapeHtml(formatDateTime(customer.lastActivityAt))}` : "暂无跟进"}</i></span>
       <div class="customer-row-actions"><button class="${whatsAppEntryClass(customerContactDetails(customer).whatsapp)}" type="button" data-customer-mobile-whatsapp ${whatsAppEntryAttrs(customerContactDetails(customer).whatsapp)}>WhatsApp</button><button class="btn" type="button" data-customer-mobile-pool>放入公池</button></div>
-    </article>`).join("") : `<div class="empty-cell">当前${customerOutcomeLabel()}筛选下暂无客户。</div>`;
+    </article>`,
+          )
+          .join("")
+      : `<div class="empty-cell">当前${customerOutcomeLabel()}筛选下暂无客户。</div>`;
   qsa<HTMLElement>("tr", tbody).forEach((row, index) => {
     const customer = pageCustomers[index];
     if (!customer) return;
     row.dataset.customerId = customer.id;
-    row.classList.toggle("selected", customer.id === (state.selectedCustomerId || customers[0]?.id));
+    row.classList.toggle(
+      "selected",
+      customer.id === (state.selectedCustomerId || customers[0]?.id),
+    );
     row.addEventListener("click", (event) => {
       if (isContactDockRowAction(event.target)) return;
       selectCustomerForContact(customer);
@@ -200,14 +260,18 @@ export function renderCustomers(customers: Customer[]) {
     const customer = state.customers.find((item) => item.id === id);
     return customer ? customerContactDockSubject(customer) : null;
   });
-  qsa<HTMLButtonElement>("[data-open-customer]", qs("#customers")!).forEach((button) => button.addEventListener("click", () => {
-    const customer = customers.find((item) => item.id === button.dataset.openCustomer);
-    if (!customer) return;
-    state.selectedCustomerId = customer.id;
-    renderCustomerDrawer(customer);
-    openCustomerDrawer();
-    qsa<HTMLElement>("tr", tbody).forEach((item) => item.classList.toggle("selected", item.dataset.customerId === customer.id));
-  }));
+  qsa<HTMLButtonElement>("[data-open-customer]", qs("#customers")!).forEach((button) =>
+    button.addEventListener("click", () => {
+      const customer = customers.find((item) => item.id === button.dataset.openCustomer);
+      if (!customer) return;
+      state.selectedCustomerId = customer.id;
+      renderCustomerDrawer(customer);
+      openCustomerDrawer();
+      qsa<HTMLElement>("tr", tbody).forEach((item) =>
+        item.classList.toggle("selected", item.dataset.customerId === customer.id),
+      );
+    }),
+  );
   qsa<HTMLInputElement>("[data-select-customer]", tbody).forEach((checkbox) => {
     checkbox.addEventListener("change", (event) => {
       event.stopPropagation();
@@ -222,28 +286,40 @@ export function renderCustomers(customers: Customer[]) {
   qsa<HTMLButtonElement>("[data-edit-customer]", tbody).forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      const customer = state.customers.find((item) => item.id === button.closest<HTMLElement>("tr")?.dataset.customerId);
+      const customer = state.customers.find(
+        (item) => item.id === button.closest<HTMLElement>("tr")?.dataset.customerId,
+      );
       if (customer) openCustomerModal(customer);
     });
   });
   qsa<HTMLButtonElement>("[data-open-customer-page]", tbody).forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      const customer = state.customers.find((item) => item.id === button.closest<HTMLElement>("tr")?.dataset.customerId);
+      const customer = state.customers.find(
+        (item) => item.id === button.closest<HTMLElement>("tr")?.dataset.customerId,
+      );
       if (customer) openCustomerDetailPage(customer);
     });
   });
   qsa<HTMLButtonElement>("[data-customer-whatsapp]", tbody).forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      const customer = state.customers.find((item) => item.id === button.closest<HTMLElement>("tr")?.dataset.customerId);
-      if (customer) void openWhatsAppForContact({ phone: customerContactDetails(customer).whatsapp, displayName: customer.contact || customer.company });
+      const customer = state.customers.find(
+        (item) => item.id === button.closest<HTMLElement>("tr")?.dataset.customerId,
+      );
+      if (customer)
+        void openWhatsAppForContact({
+          phone: customerContactDetails(customer).whatsapp,
+          displayName: customer.contact || customer.company,
+        });
     });
   });
   qsa<HTMLButtonElement>("[data-release-customer]", tbody).forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      const customer = state.customers.find((item) => item.id === button.closest<HTMLElement>("tr")?.dataset.customerId);
+      const customer = state.customers.find(
+        (item) => item.id === button.closest<HTMLElement>("tr")?.dataset.customerId,
+      );
       if (customer) openCustomerReleaseModal(customer);
     });
   });
@@ -254,10 +330,18 @@ export function renderCustomers(customers: Customer[]) {
       if (isContactDockRowAction(event.target)) return;
       selectCustomerForContact(customer);
     });
-    qs<HTMLButtonElement>("[data-customer-mobile-whatsapp]", card)?.addEventListener("click", () => {
-      void openWhatsAppForContact({ phone: customerContactDetails(customer).whatsapp, displayName: customer.contact || customer.company });
-    });
-    qs<HTMLButtonElement>("[data-customer-mobile-pool]", card)?.addEventListener("click", () => openCustomerReleaseModal(customer));
+    qs<HTMLButtonElement>("[data-customer-mobile-whatsapp]", card)?.addEventListener(
+      "click",
+      () => {
+        void openWhatsAppForContact({
+          phone: customerContactDetails(customer).whatsapp,
+          displayName: customer.contact || customer.company,
+        });
+      },
+    );
+    qs<HTMLButtonElement>("[data-customer-mobile-pool]", card)?.addEventListener("click", () =>
+      openCustomerReleaseModal(customer),
+    );
   });
   const selected = customers.find((item) => item.id === state.selectedCustomerId);
   if (selected && qs("#customerDrawer")?.classList.contains("open")) renderCustomerDrawer(selected);
@@ -267,15 +351,18 @@ export function renderCustomers(customers: Customer[]) {
 function filteredPublicCustomers() {
   const query = state.customerPoolSearch.trim().toLowerCase();
   return state.publicCustomers.filter((customer) => {
-    const matchesQuery = !query || [
-      customer.company,
-      customer.contact,
-      customer.country,
-      customer.previousOwnerName || "",
-      customer.releaseReason || ""
-    ].some((value) => value.toLowerCase().includes(query));
-    const matchesGrade = state.customerPoolGradeFilter === "all"
-      || customerGradeValue(customer) === state.customerPoolGradeFilter;
+    const matchesQuery =
+      !query ||
+      [
+        customer.company,
+        customer.contact,
+        customer.country,
+        customer.previousOwnerName || "",
+        customer.releaseReason || "",
+      ].some((value) => value.toLowerCase().includes(query));
+    const matchesGrade =
+      state.customerPoolGradeFilter === "all" ||
+      customerGradeValue(customer) === state.customerPoolGradeFilter;
     return matchesQuery && matchesGrade;
   });
 }
@@ -294,22 +381,34 @@ export function renderCustomerPool() {
     <div><span>成交客户</span><b>${wonCount}</b><small>公池历史成交</small></div>`;
   if (navCount) navCount.textContent = String(state.customerPoolCounts.publicCount);
   const empty = `<tr><td colspan="5" class="empty-cell">当前筛选下暂无公池客户。</td></tr>`;
-  tbody.innerHTML = customers.length ? customers.map((customer) => `
+  tbody.innerHTML = customers.length
+    ? customers
+        .map(
+          (customer) => `
     <tr data-pool-customer-id="${escapeHtml(customer.id)}">
       <td><div class="customer-pool-company"><b>${escapeHtml(customer.company)}</b><span>${escapeHtml(customer.country)} · ${escapeHtml(customer.contact || "联系人待维护")}</span></div></td>
       <td>${customerGradeHtml(customer)}</td>
       <td><div class="customer-pool-company"><b>${escapeHtml(customer.previousOwnerName || "原负责人未记录")}</b><span>${escapeHtml(customer.releasedByName || "团队成员")} · ${escapeHtml(formatDateTime(customer.releasedAt || ""))}</span><span class="customer-pool-reason">${escapeHtml(customer.releaseReason || "未填写释放原因")}</span></div></td>
       <td>${badge(customerWonLabel(customer), customer.hasWonDeal ? "green" : "gray")}</td>
       <td><div class="customer-pool-actions"><button class="${whatsAppEntryClass(customerContactDetails(customer).whatsapp)}" type="button" data-pool-whatsapp ${whatsAppEntryAttrs(customerContactDetails(customer).whatsapp)}>WhatsApp</button><button class="btn customer-pool-claim" type="button" data-pool-claim>领取客户</button></div></td>
-    </tr>`).join("") : empty;
-  mobile.innerHTML = customers.length ? customers.map((customer) => `
+    </tr>`,
+        )
+        .join("")
+    : empty;
+  mobile.innerHTML = customers.length
+    ? customers
+        .map(
+          (customer) => `
     <article class="customer-pool-card" data-pool-customer-id="${escapeHtml(customer.id)}">
       <div class="customer-pool-company"><b>${escapeHtml(customer.company)}</b><span>${escapeHtml(customer.country)} · ${escapeHtml(customer.contact || "联系人待维护")}</span></div>
       <div>${customerGradeHtml(customer)} ${badge(customerWonLabel(customer), customer.hasWonDeal ? "green" : "gray")}</div>
       <span>${escapeHtml(customer.previousOwnerName || "原负责人未记录")} · ${escapeHtml(formatDateTime(customer.releasedAt || ""))}</span>
       <div class="customer-pool-reason">${escapeHtml(customer.releaseReason || "未填写释放原因")}</div>
       <div class="customer-pool-actions"><button class="${whatsAppEntryClass(customerContactDetails(customer).whatsapp)}" type="button" data-pool-whatsapp ${whatsAppEntryAttrs(customerContactDetails(customer).whatsapp)}>WhatsApp</button><button class="btn customer-pool-claim" type="button" data-pool-claim>领取客户</button></div>
-    </article>`).join("") : `<div class="empty-cell">当前筛选下暂无公池客户。</div>`;
+    </article>`,
+        )
+        .join("")
+    : `<div class="empty-cell">当前筛选下暂无公池客户。</div>`;
   qsa<HTMLElement>("[data-pool-customer-id]", qs("#customer-pool")!).forEach((row) => {
     const customer = state.publicCustomers.find((item) => item.id === row.dataset.poolCustomerId);
     if (!customer) return;
@@ -318,7 +417,10 @@ export function renderCustomerPool() {
       selectPoolCustomerForContact(customer);
     });
     qs<HTMLButtonElement>("[data-pool-whatsapp]", row)?.addEventListener("click", () => {
-      void openWhatsAppForContact({ phone: customerContactDetails(customer).whatsapp, displayName: customer.contact || customer.company });
+      void openWhatsAppForContact({
+        phone: customerContactDetails(customer).whatsapp,
+        displayName: customer.contact || customer.company,
+      });
     });
     qs<HTMLButtonElement>("[data-pool-claim]", row)?.addEventListener("click", (event) => {
       void claimCustomerFromPool(customer.id, event.currentTarget as HTMLButtonElement);
@@ -333,21 +435,29 @@ export function renderCustomerPool() {
 export async function reloadCustomerScopes() {
   const [owned, publicPool] = await Promise.all([
     api<{ customers: Customer[]; mineCount: number; publicCount: number }>("/api/customers"),
-    api<{ customers: Customer[]; mineCount: number; publicCount: number }>("/api/customers?scope=public")
+    api<{ customers: Customer[]; mineCount: number; publicCount: number }>(
+      "/api/customers?scope=public",
+    ),
   ]);
   state.customers = owned.customers;
   state.publicCustomers = publicPool.customers;
   state.customerPoolCounts = { mineCount: owned.mineCount, publicCount: publicPool.publicCount };
-  state.selectedCustomerIds = state.selectedCustomerIds.filter((id) => state.customers.some((customer) => customer.id === id));
+  state.selectedCustomerIds = state.selectedCustomerIds.filter((id) =>
+    state.customers.some((customer) => customer.id === id),
+  );
   renderCustomers(state.customers);
   renderCustomerPool();
 }
 
 export function openCustomerReleaseModal(customer: Customer) {
-  openModal("放入客户公池", `
+  openModal(
+    "放入客户公池",
+    `
     <div class="delete-warning"><b>${escapeHtml(customer.company)}</b><span>释放后同团队成员可立即领取，未完成的客户待办将停止。</span></div>
     <div class="form-field full"><label>释放原因</label><textarea id="customerReleaseReason" rows="4" maxlength="500" placeholder="例如：近期无精力持续跟进，希望由团队其他成员接手"></textarea></div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="confirmCustomerReleaseButton">确认放入公池</button>`);
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="confirmCustomerReleaseButton">确认放入公池</button>`,
+  );
   qs<HTMLButtonElement>("#confirmCustomerReleaseButton")?.addEventListener("click", (event) => {
     void releaseCustomerToPool(customer.id, event.currentTarget as HTMLButtonElement);
   });
@@ -361,11 +471,14 @@ async function releaseCustomerToPool(customerId: string, button?: HTMLButtonElem
     toast("请填写释放原因", "error");
     return;
   }
-  if (button) { button.disabled = true; button.textContent = "处理中"; }
+  if (button) {
+    button.disabled = true;
+    button.textContent = "处理中";
+  }
   try {
     await api(`/api/customers/${encodeURIComponent(customerId)}/release`, {
       method: "POST",
-      body: JSON.stringify({ reason, expectedVersion: customer.ownershipVersion || 0 })
+      body: JSON.stringify({ reason, expectedVersion: customer.ownershipVersion || 0 }),
     });
     closeModal();
     closeCustomerDrawer();
@@ -375,18 +488,24 @@ async function releaseCustomerToPool(customerId: string, button?: HTMLButtonElem
   } catch (error) {
     toast(error instanceof Error ? error.message : "放入公池失败", "error");
   } finally {
-    if (button) { button.disabled = false; button.textContent = "确认放入公池"; }
+    if (button) {
+      button.disabled = false;
+      button.textContent = "确认放入公池";
+    }
   }
 }
 
 async function claimCustomerFromPool(customerId: string, button?: HTMLButtonElement) {
   const customer = state.publicCustomers.find((item) => item.id === customerId);
   if (!customer) return;
-  if (button) { button.disabled = true; button.textContent = "领取中"; }
+  if (button) {
+    button.disabled = true;
+    button.textContent = "领取中";
+  }
   try {
     await api(`/api/customers/${encodeURIComponent(customerId)}/claim`, {
       method: "POST",
-      body: JSON.stringify({ expectedVersion: customer.ownershipVersion || 0 })
+      body: JSON.stringify({ expectedVersion: customer.ownershipVersion || 0 }),
     });
     await reloadCustomerScopes();
     toast("客户已领取到我的客户");
@@ -394,7 +513,10 @@ async function claimCustomerFromPool(customerId: string, button?: HTMLButtonElem
     toast(error instanceof Error ? error.message : "领取客户失败", "error");
     await reloadCustomerScopes().catch(() => undefined);
   } finally {
-    if (button) { button.disabled = false; button.textContent = "领取客户"; }
+    if (button) {
+      button.disabled = false;
+      button.textContent = "领取客户";
+    }
   }
 }
 
@@ -402,7 +524,9 @@ function renderCustomerBulkBar(customers: Customer[]) {
   const toolbar = qs<HTMLElement>("#customerBulkToolbar");
   if (!toolbar) return;
   const selectedCount = state.selectedCustomerIds.length;
-  const allSelected = customers.length > 0 && customers.every((customer) => state.selectedCustomerIds.includes(customer.id));
+  const allSelected =
+    customers.length > 0 &&
+    customers.every((customer) => state.selectedCustomerIds.includes(customer.id));
   // 联系条挂在这条工具条的右端，内容由 renderCustomers 末尾的 refreshContactDock 负责重绘。
   // 这里整块重写 innerHTML 会把它一起冲掉 —— 先摘下来、写完再放回去，避免每次列重渲染都重建节点（会闪）。
   const dock = contactDockElement("customers");
@@ -414,21 +538,32 @@ function renderCustomerBulkBar(customers: Customer[]) {
     <button class="btn">批量导出</button>
   `;
   if (dock) toolbar.appendChild(dock);
-  qs<HTMLInputElement>("[data-select-all-customers]", toolbar)?.addEventListener("change", (event) => {
-    const pageIds = new Set(customers.map((customer) => customer.id));
-    state.selectedCustomerIds = (event.currentTarget as HTMLInputElement).checked
-      ? Array.from(new Set([...state.selectedCustomerIds, ...pageIds]))
-      : state.selectedCustomerIds.filter((id) => !pageIds.has(id));
-    renderCustomers(state.customers);
-  });
-  qs<HTMLButtonElement>("[data-bulk-delete-customers]", toolbar)?.addEventListener("click", () => void bulkDeleteCustomers());
+  qs<HTMLInputElement>("[data-select-all-customers]", toolbar)?.addEventListener(
+    "change",
+    (event) => {
+      const pageIds = new Set(customers.map((customer) => customer.id));
+      state.selectedCustomerIds = (event.currentTarget as HTMLInputElement).checked
+        ? Array.from(new Set([...state.selectedCustomerIds, ...pageIds]))
+        : state.selectedCustomerIds.filter((id) => !pageIds.has(id));
+      renderCustomers(state.customers);
+    },
+  );
+  qs<HTMLButtonElement>("[data-bulk-delete-customers]", toolbar)?.addEventListener(
+    "click",
+    () => void bulkDeleteCustomers(),
+  );
 }
 
 function customerMapMetrics(customers: Customer[]) {
   return {
-    markets: new Set(customers.map((customer) => customerMapCountryLabel(customer.country)).filter(Boolean)).size,
+    markets: new Set(
+      customers.map((customer) => customerMapCountryLabel(customer.country)).filter(Boolean),
+    ).size,
     won: customers.filter((customer) => customer.hasWonDeal).length,
-    pipeline: customers.reduce((total, customer) => total + Number(customer.pipelineAmount || 0), 0)
+    pipeline: customers.reduce(
+      (total, customer) => total + Number(customer.pipelineAmount || 0),
+      0,
+    ),
   };
 }
 
@@ -457,11 +592,17 @@ function renderCustomerMapRegion(region: CustomerMapRegion | null, customers: Cu
   customerMapRegion = region;
   if (!region) {
     const metrics = customerMapMetrics(customers);
-    const markets = Array.from(customers.reduce((groups, customer) => {
-      const country = customerMapCountryLabel(customer.country) || "未知";
-      groups.set(country, (groups.get(country) || 0) + 1);
-      return groups;
-    }, new Map<string, number>()).entries()).sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], "zh-CN")).slice(0, 6);
+    const markets = Array.from(
+      customers
+        .reduce((groups, customer) => {
+          const country = customerMapCountryLabel(customer.country) || "未知";
+          groups.set(country, (groups.get(country) || 0) + 1);
+          return groups;
+        }, new Map<string, number>())
+        .entries(),
+    )
+      .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], "zh-CN"))
+      .slice(0, 6);
     panel.innerHTML = `
       <div class="customer-map-region-head">
         <div><span>GLOBAL PORTFOLIO</span><h2>全球客户</h2></div>
@@ -479,15 +620,23 @@ function renderCustomerMapRegion(region: CustomerMapRegion | null, customers: Cu
       </div>
     `;
     qsa<HTMLButtonElement>("[data-map-market-country]", panel).forEach((button) => {
-      button.addEventListener("click", () => customerMapController?.focusCountry(button.dataset.mapMarketCountry || ""));
+      button.addEventListener("click", () =>
+        customerMapController?.focusCountry(button.dataset.mapMarketCountry || ""),
+      );
     });
     return;
   }
   const regionCustomers = region.customers
     .map((item) => state.customers.find((customer) => customer.id === item.id))
     .filter((item): item is Customer => Boolean(item));
-  const displayName = region.id === "156" ? "中国" : customerMapCountryLabel(regionCustomers[0]?.country || region.name);
-  const total = regionCustomers.reduce((sum, customer) => sum + Number(customer.pipelineAmount || customer.amount || 0), 0);
+  const displayName =
+    region.id === "156"
+      ? "中国"
+      : customerMapCountryLabel(regionCustomers[0]?.country || region.name);
+  const total = regionCustomers.reduce(
+    (sum, customer) => sum + Number(customer.pipelineAmount || customer.amount || 0),
+    0,
+  );
   panel.innerHTML = `
     <div class="customer-map-region-head">
       <div><span>REGIONAL CUSTOMERS</span><h2>${escapeHtml(displayName)}</h2></div>
@@ -495,17 +644,25 @@ function renderCustomerMapRegion(region: CustomerMapRegion | null, customers: Cu
     </div>
     <div class="customer-map-region-summary"><b>${regionCustomers.length} 家客户</b><span>${money(total)}</span></div>
     <div class="customer-map-customer-list">
-      ${regionCustomers.length ? regionCustomers.map((customer) => {
-        const grade = customerGradeValue(customer);
-        return `<button type="button" data-map-customer-id="${escapeHtml(customer.id)}">
+      ${
+        regionCustomers.length
+          ? regionCustomers
+              .map((customer) => {
+                const grade = customerGradeValue(customer);
+                return `<button type="button" data-map-customer-id="${escapeHtml(customer.id)}">
           <i class="grade-${grade.toLowerCase()}">${grade}</i>
           <span><b>${escapeHtml(customer.company)}</b><small>${escapeHtml(customer.contact || "联系人待维护")} · ${escapeHtml(customer.ownerName || "未分配")}</small></span>
           <strong>${escapeHtml(customer.pipelineStage || customer.stage || "待跟进")}<small>${customer.hasWonDeal ? customerWonLabel(customer) : `${customer.activeDealCount || 0} 个商机`}</small></strong>
         </button>`;
-      }).join("") : `<div class="customer-map-region-empty"><b>暂无客户</b><span>${escapeHtml(displayName)}</span></div>`}
+              })
+              .join("")
+          : `<div class="customer-map-region-empty"><b>暂无客户</b><span>${escapeHtml(displayName)}</span></div>`
+      }
     </div>
   `;
-  qs<HTMLButtonElement>("[data-customer-map-reset]", panel)?.addEventListener("click", () => customerMapController?.reset());
+  qs<HTMLButtonElement>("[data-customer-map-reset]", panel)?.addEventListener("click", () =>
+    customerMapController?.reset(),
+  );
   qsa<HTMLButtonElement>("[data-map-customer-id]", panel).forEach((button) => {
     button.addEventListener("click", () => {
       const customer = state.customers.find((item) => item.id === button.dataset.mapCustomerId);
@@ -533,7 +690,8 @@ async function renderCustomerMap(customers: Customer[]) {
     customerMapController = createCustomerMap({
       host,
       customers,
-      onRegionSelect: (region) => renderCustomerMapRegion(region, filteredCustomers(state.customers))
+      onRegionSelect: (region) =>
+        renderCustomerMapRegion(region, filteredCustomers(state.customers)),
     });
     customerMapController.setActive(state.customerViewMode === "map");
     renderCustomerMapRegion(null, customers);
@@ -547,7 +705,11 @@ async function renderCustomerMap(customers: Customer[]) {
 export function customerRelatedDeals(customer: Customer) {
   return state.deals
     .filter((deal) => deal.customerId === customer.id)
-    .sort((left, right) => Number(Boolean(left.archivedAt)) - Number(Boolean(right.archivedAt)) || right.amount - left.amount);
+    .sort(
+      (left, right) =>
+        Number(Boolean(left.archivedAt)) - Number(Boolean(right.archivedAt)) ||
+        right.amount - left.amount,
+    );
 }
 
 export function dealTone(deal: Deal) {
@@ -562,7 +724,7 @@ export function dealTone(deal: Deal) {
  * 客户抽屉里的「订单履约」：订单是这个客户成交之后的执行面，
  * 只看商机进展看不到货有没有发、单证齐不齐。
  */
-export function renderCustomerOrders(customer: Customer) {
+export function renderCustomerOrders(_customer: Customer) {
   return `
     <section class="customer-deals customer-orders">
       <div class="customer-deals-head"><h3>订单履约</h3><button class="btn" data-customer-orders-all>全部订单</button></div>
@@ -576,7 +738,7 @@ export async function loadCustomerOrders(customer: Customer) {
   if (!box) return;
   try {
     const data = await api<OrdListResponse>(
-      `/api/orders?customerId=${encodeURIComponent(customer.id)}&status=all&pageSize=6`
+      `/api/orders?customerId=${encodeURIComponent(customer.id)}&status=all&pageSize=6`,
     );
     // 抽屉可能已经关了或换人了：容器没了就别再写。
     const live = qs<HTMLElement>("#customerOrderList");
@@ -585,14 +747,16 @@ export async function loadCustomerOrders(customer: Customer) {
       live.innerHTML = `<div class="customer-deal-empty">还没有订单。商机成交后会自动建单。</div>`;
       return;
     }
-    live.innerHTML = data.orders.map((order) => {
-      // 副标题不能和右边的状态徽章说同一句话（已取消 + 已取消）。
-      const subtitle = order.status === "cancelled"
-        ? escapeHtml(order.cancelReason || "订单已取消")
-        : order.status === "completed"
-          ? `签收 ${ordDay(order.deliveredAt)}`
-          : `${escapeHtml(order.derived.nextAction || "")}${order.derived.isOverdue ? ` · 逾期 ${order.derived.overdueDays} 天` : ""}`;
-      return `
+    live.innerHTML = data.orders
+      .map((order) => {
+        // 副标题不能和右边的状态徽章说同一句话（已取消 + 已取消）。
+        const subtitle =
+          order.status === "cancelled"
+            ? escapeHtml(order.cancelReason || "订单已取消")
+            : order.status === "completed"
+              ? `签收 ${ordDay(order.deliveredAt)}`
+              : `${escapeHtml(order.derived.nextAction || "")}${order.derived.isOverdue ? ` · 逾期 ${order.derived.overdueDays} 天` : ""}`;
+        return `
       <button type="button" class="customer-deal-row customer-order-row" data-customer-order="${escapeHtml(order.id)}">
         <div>
           <b>${escapeHtml(ordIdentity(order).primary)}</b>
@@ -603,13 +767,14 @@ export async function loadCustomerOrders(customer: Customer) {
           <strong>${Math.round(order.derived.shippingProgress * 100)}%</strong>
         </div>
       </button>`;
-    }).join("");
+      })
+      .join("");
     qsa<HTMLElement>("[data-customer-order]", live).forEach((node) =>
       node.addEventListener("click", () => {
         const orderId = node.dataset.customerOrder || "";
         closeCustomerDrawer();
         if (orderId) void openOrderDetail(orderId);
-      })
+      }),
     );
   } catch {
     const live = qs<HTMLElement>("#customerOrderList");
@@ -631,7 +796,9 @@ export function renderCustomerDealProgress(customer: Customer) {
     <section class="customer-deals">
       <div class="customer-deals-head"><h3>相关商机进展</h3><button class="btn" data-view-related-deals>查看商机管道</button></div>
       <div class="customer-deal-list">
-        ${deals.map((deal) => `
+        ${deals
+          .map(
+            (deal) => `
           <article class="customer-deal-row">
             <div>
               <b>${escapeHtml(deal.title)}</b>
@@ -642,14 +809,20 @@ export function renderCustomerDealProgress(customer: Customer) {
               <strong>${money(deal.amount)}</strong>
             </div>
           </article>
-        `).join("")}
+        `,
+          )
+          .join("")}
       </div>
     </section>
   `;
 }
 
 export function customerContactDetails(customer: Customer) {
-  const source = [customer.contact, customer.documentContact || "", customer.contactRemark || ""].join(" ");
+  const source = [
+    customer.contact,
+    customer.documentContact || "",
+    customer.contactRemark || "",
+  ].join(" ");
   const email = customer.email || source.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] || "";
   const phone = customer.phone || source.match(/(?:\+?\d[\d\s()\-]{6,}\d)/)?.[0]?.trim() || "";
   const whatsapp = normalizeWhatsAppPhone(customer.whatsapp || customer.whatsappPhone || "");
@@ -670,14 +843,27 @@ export interface WhatsAppConversationInsight {
   analysis: {
     summary: string;
     keyPoints: string[];
-    traits: Array<{ key: string; label: string; value: string; confidence: number; evidenceMessageIds: string[] }>;
+    traits: Array<{
+      key: string;
+      label: string;
+      value: string;
+      confidence: number;
+      evidenceMessageIds: string[];
+    }>;
     buyingIntent: "high" | "medium" | "low";
     riskLevel: "high" | "medium" | "low";
     nextAction: string;
     sourceMessageCount: number;
     generatedAt: string;
   } | null;
-  followups: Array<{ id: string; title: string; reason: string; priority: "high" | "medium" | "normal"; dueAt: string; status: "pending" | "completed" | "dismissed" }>;
+  followups: Array<{
+    id: string;
+    title: string;
+    reason: string;
+    priority: "high" | "medium" | "normal";
+    dueAt: string;
+    status: "pending" | "completed" | "dismissed";
+  }>;
 }
 
 export function normalizeWhatsAppPhone(value: string) {
@@ -690,10 +876,10 @@ export function normalizeWhatsAppPhone(value: string) {
 export async function whatsappPluginRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`/whatsapp-plugin/api${path}`, {
     ...init,
-    headers: { "content-type": "application/json", ...(init.headers || {}) }
+    headers: { "content-type": "application/json", ...(init.headers || {}) },
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => ({})) as { error?: string };
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || `WhatsApp 服务请求失败 (${response.status})`);
   }
   return response.json() as Promise<T>;
@@ -714,7 +900,7 @@ function readHostThemeTokens(): Record<string, string> {
     brand: pick("--brand"),
     brandStrong: pick("--brand-strong"),
     brandTint: pick("--brand-tint"),
-    brandRing: pick("--brand-ring")
+    brandRing: pick("--brand-ring"),
   };
 }
 
@@ -729,11 +915,16 @@ export function syncWhatsAppFrameTheme(): void {
   if (!frame?.contentWindow) return;
   frame.contentWindow.postMessage(
     { type: WHATSAPP_THEME_MESSAGE, tokens: readHostThemeTokens() },
-    window.location.origin
+    window.location.origin,
   );
 }
 
-export function setInstantCommunicationState(mode: "loading" | "error", title: string, message: string, retry: boolean) {
+export function setInstantCommunicationState(
+  mode: "loading" | "error",
+  title: string,
+  message: string,
+  retry: boolean,
+) {
   const stateNode = qs<HTMLElement>("#instantCommunicationState");
   const titleNode = qs<HTMLElement>("#instantCommunicationStateTitle");
   const messageNode = qs<HTMLElement>("#instantCommunicationStateMessage");

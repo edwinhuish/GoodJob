@@ -205,19 +205,19 @@ const initialStatements = [
     details_json LONGTEXT NOT NULL,
     created_at DATETIME(3) NOT NULL,
     KEY audit_logs_created_idx (created_at)
-  ) ${tableOptions}`
+  ) ${tableOptions}`,
 ];
 
 async function ensureColumn(
   transaction: DatabaseTransaction,
   table: string,
   column: string,
-  definition: string
+  definition: string,
 ): Promise<void> {
   const result = await transaction.query<{ count: number | string }>(
     `SELECT COUNT(*) AS count FROM information_schema.columns
      WHERE table_schema=DATABASE() AND table_name=$1 AND column_name=$2`,
-    [table, column]
+    [table, column],
   );
   if (Number(result.rows[0]?.count ?? 0) === 0) {
     await transaction.exec(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
@@ -228,12 +228,12 @@ async function ensureIndex(
   transaction: DatabaseTransaction,
   table: string,
   index: string,
-  columns: string
+  columns: string,
 ): Promise<void> {
   const result = await transaction.query<{ count: number | string }>(
     `SELECT COUNT(*) AS count FROM information_schema.statistics
      WHERE table_schema=DATABASE() AND table_name=$1 AND index_name=$2`,
-    [table, index]
+    [table, index],
   );
   if (Number(result.rows[0]?.count ?? 0) === 0) {
     await transaction.exec(`CREATE INDEX \`${index}\` ON \`${table}\` (${columns})`);
@@ -248,12 +248,12 @@ const migrations: MysqlMigration[] = [
       for (const statement of initialStatements) await transaction.exec(statement);
       await transaction.query(
         `INSERT IGNORE INTO integration_preferences(id,strategy,default_provider,updated_at)
-         VALUES('default','free_first','baileys',CURRENT_TIMESTAMP(3))`
+         VALUES('default','free_first','baileys',CURRENT_TIMESTAMP(3))`,
       );
       await transaction.query(
-        "DELETE FROM contacts WHERE provider_contact_id='0@s.whatsapp.net' AND phone='+0'"
+        "DELETE FROM contacts WHERE provider_contact_id='0@s.whatsapp.net' AND phone='+0'",
       );
-    }
+    },
   },
   {
     version: 2,
@@ -261,9 +261,9 @@ const migrations: MysqlMigration[] = [
     apply: async (transaction) => {
       await transaction.query(
         `INSERT IGNORE INTO translation_preferences(id,auto_translate,target_language,provider_id,crm_auto_create,updated_at)
-         VALUES('default',0,'zh-CN',NULL,0,CURRENT_TIMESTAMP(3))`
+         VALUES('default',0,'zh-CN',NULL,0,CURRENT_TIMESTAMP(3))`,
       );
-    }
+    },
   },
   {
     version: 3,
@@ -284,17 +284,22 @@ const migrations: MysqlMigration[] = [
       ) ${tableOptions}`);
       await transaction.query(
         `INSERT IGNORE INTO media_retention_settings(id,mode,retention_days,updated_at)
-         VALUES('default','immediate',0,CURRENT_TIMESTAMP(3))`
+         VALUES('default','immediate',0,CURRENT_TIMESTAMP(3))`,
       );
-    }
+    },
   },
   {
     version: 4,
     name: "personal_account_ownership",
     apply: async (transaction) => {
       await ensureColumn(transaction, "channel_accounts", "owner_user_id", "VARCHAR(191) NULL");
-      await ensureIndex(transaction, "channel_accounts", "channel_accounts_owner_idx", "owner_user_id");
-    }
+      await ensureIndex(
+        transaction,
+        "channel_accounts",
+        "channel_accounts_owner_idx",
+        "owner_user_id",
+      );
+    },
   },
   {
     version: 5,
@@ -303,10 +308,20 @@ const migrations: MysqlMigration[] = [
       await ensureColumn(transaction, "ai_provider_profiles", "owner_user_id", "VARCHAR(191) NULL");
       await ensureColumn(transaction, "meta_app_configs", "owner_user_id", "VARCHAR(191) NULL");
       await ensureColumn(transaction, "routing_rules", "owner_user_id", "VARCHAR(191) NULL");
-      await ensureIndex(transaction, "ai_provider_profiles", "ai_provider_profiles_owner_idx", "owner_user_id");
-      await ensureIndex(transaction, "meta_app_configs", "meta_app_configs_owner_idx", "owner_user_id");
+      await ensureIndex(
+        transaction,
+        "ai_provider_profiles",
+        "ai_provider_profiles_owner_idx",
+        "owner_user_id",
+      );
+      await ensureIndex(
+        transaction,
+        "meta_app_configs",
+        "meta_app_configs_owner_idx",
+        "owner_user_id",
+      );
       await ensureIndex(transaction, "routing_rules", "routing_rules_owner_idx", "owner_user_id");
-    }
+    },
   },
   {
     version: 6,
@@ -329,7 +344,7 @@ const migrations: MysqlMigration[] = [
         CONSTRAINT communication_fk_meta_webhook_app
           FOREIGN KEY (app_config_id) REFERENCES meta_app_configs(id) ON DELETE CASCADE
       ) ${tableOptions}`);
-    }
+    },
   },
   {
     version: 7,
@@ -373,7 +388,7 @@ const migrations: MysqlMigration[] = [
         CONSTRAINT communication_fk_followup_conversation FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
         CONSTRAINT communication_fk_followup_analysis FOREIGN KEY (analysis_id) REFERENCES conversation_analyses(id) ON DELETE CASCADE
       ) ${tableOptions}`);
-    }
+    },
   },
   {
     version: 8,
@@ -409,9 +424,9 @@ const migrations: MysqlMigration[] = [
       await transaction.query(
         `INSERT IGNORE INTO automation_settings(id,analysis_interval_hours,daily_todo_hour,daily_todo_minute,timezone,enabled,last_run_status,last_run_summary,updated_at,owner_user_id)
          VALUES($1,6,9,0,'Asia/Shanghai',1,'idle','尚未运行',CURRENT_TIMESTAMP(3),$2)`,
-        ["default", null]
+        ["default", null],
       );
-    }
+    },
   },
   {
     version: 9,
@@ -435,7 +450,7 @@ const migrations: MysqlMigration[] = [
         updated_at DATETIME(3) NOT NULL,
         KEY automation_runs_owner_started_idx (owner_user_id, started_at)
       ) ${tableOptions}`);
-    }
+    },
   },
   {
     version: 10,
@@ -455,31 +470,63 @@ const migrations: MysqlMigration[] = [
         KEY conversation_trait_feedback_conversation_idx (conversation_id, updated_at),
         CONSTRAINT communication_fk_trait_feedback_conversation FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
       ) ${tableOptions}`);
-    }
+    },
   },
   {
     version: 11,
     name: "commercial_intelligence",
     apply: async (transaction) => {
-      await ensureColumn(transaction, "automation_settings", "intelligence_mode", "VARCHAR(16) NOT NULL DEFAULT 'rules'");
-      await ensureColumn(transaction, "automation_settings", "intelligence_provider_id", "VARCHAR(191) NULL");
-      await ensureColumn(transaction, "conversation_analyses", "engine", "VARCHAR(16) NOT NULL DEFAULT 'rules'");
+      await ensureColumn(
+        transaction,
+        "automation_settings",
+        "intelligence_mode",
+        "VARCHAR(16) NOT NULL DEFAULT 'rules'",
+      );
+      await ensureColumn(
+        transaction,
+        "automation_settings",
+        "intelligence_provider_id",
+        "VARCHAR(191) NULL",
+      );
+      await ensureColumn(
+        transaction,
+        "conversation_analyses",
+        "engine",
+        "VARCHAR(16) NOT NULL DEFAULT 'rules'",
+      );
       await ensureColumn(transaction, "conversation_analyses", "model", "VARCHAR(191) NULL");
-      await ensureColumn(transaction, "conversation_analyses", "prompt_version", "VARCHAR(64) NOT NULL DEFAULT 'rules-v1'");
-    }
+      await ensureColumn(
+        transaction,
+        "conversation_analyses",
+        "prompt_version",
+        "VARCHAR(64) NOT NULL DEFAULT 'rules-v1'",
+      );
+    },
   },
   {
     version: 12,
     name: "automation_delivery_tracking",
     apply: async (transaction) => {
-      await ensureColumn(transaction, "automation_deliveries", "status", "VARCHAR(16) NOT NULL DEFAULT 'success'");
-      await ensureColumn(transaction, "automation_deliveries", "attempts", "INT NOT NULL DEFAULT 1");
+      await ensureColumn(
+        transaction,
+        "automation_deliveries",
+        "status",
+        "VARCHAR(16) NOT NULL DEFAULT 'success'",
+      );
+      await ensureColumn(
+        transaction,
+        "automation_deliveries",
+        "attempts",
+        "INT NOT NULL DEFAULT 1",
+      );
       await ensureColumn(transaction, "automation_deliveries", "external_id", "VARCHAR(191) NULL");
       await ensureColumn(transaction, "automation_deliveries", "last_error", "TEXT NULL");
       await ensureColumn(transaction, "automation_deliveries", "next_retry_at", "DATETIME(3) NULL");
       await ensureColumn(transaction, "automation_deliveries", "updated_at", "DATETIME(3) NULL");
-      await transaction.exec("UPDATE automation_deliveries SET updated_at=created_at WHERE updated_at IS NULL");
-    }
+      await transaction.exec(
+        "UPDATE automation_deliveries SET updated_at=created_at WHERE updated_at IS NULL",
+      );
+    },
   },
   {
     version: 13,
@@ -562,7 +609,7 @@ const migrations: MysqlMigration[] = [
         KEY auto_chat_drafts_daily_idx (owner_user_id, run_date, status),
         CONSTRAINT communication_fk_auto_chat_draft_conversation FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
       ) ${tableOptions}`);
-    }
+    },
   },
   {
     version: 14,
@@ -571,11 +618,26 @@ const migrations: MysqlMigration[] = [
       // 自动回复的生成引擎：auto（按可用性挑）/ rules / ai / cli。
       // 存量行默认 auto —— 语义是「配了 AI Provider 就用它，否则本机 CLI 可用就用 CLI，都不行退到话术库」，
       // 所以老配置升级后行为不会突然变差，也不会因为多了一个字段就停止回复。
-      await ensureColumn(transaction, "auto_chat_settings", "engine", "VARCHAR(16) NOT NULL DEFAULT 'auto'");
+      await ensureColumn(
+        transaction,
+        "auto_chat_settings",
+        "engine",
+        "VARCHAR(16) NOT NULL DEFAULT 'auto'",
+      );
       // CLI 模型 / 思考档位；空串 = 跟随 CLI 默认（由当前登录账号决定，跨账号不一致）。
-      await ensureColumn(transaction, "auto_chat_settings", "cli_model", "VARCHAR(64) NOT NULL DEFAULT ''");
-      await ensureColumn(transaction, "auto_chat_settings", "cli_effort", "VARCHAR(16) NOT NULL DEFAULT ''");
-    }
+      await ensureColumn(
+        transaction,
+        "auto_chat_settings",
+        "cli_model",
+        "VARCHAR(64) NOT NULL DEFAULT ''",
+      );
+      await ensureColumn(
+        transaction,
+        "auto_chat_settings",
+        "cli_effort",
+        "VARCHAR(16) NOT NULL DEFAULT ''",
+      );
+    },
   },
   {
     version: 15,
@@ -604,7 +666,7 @@ const migrations: MysqlMigration[] = [
         KEY training_library_fingerprint_idx (owner_user_id, fingerprint),
         CONSTRAINT communication_fk_training_library_account FOREIGN KEY (account_id) REFERENCES channel_accounts(id) ON DELETE CASCADE
       ) ${tableOptions}`);
-    }
+    },
   },
   {
     version: 16,
@@ -618,9 +680,19 @@ const migrations: MysqlMigration[] = [
        * 所以规则是**存量保持 active，只有新导入的进 candidate** ——
        * 闸门装在导入路径上（`importFromProfile`），不是装在这次迁移上。
        */
-      await ensureColumn(transaction, "training_library_entries", "status", "VARCHAR(16) NOT NULL DEFAULT 'active'");
-      await ensureIndex(transaction, "training_library_entries", "training_library_owner_status_idx", "owner_user_id, status");
-    }
+      await ensureColumn(
+        transaction,
+        "training_library_entries",
+        "status",
+        "VARCHAR(16) NOT NULL DEFAULT 'active'",
+      );
+      await ensureIndex(
+        transaction,
+        "training_library_entries",
+        "training_library_owner_status_idx",
+        "owner_user_id, status",
+      );
+    },
   },
   {
     version: 17,
@@ -683,12 +755,37 @@ const migrations: MysqlMigration[] = [
       ) ${tableOptions}`);
       // 默认 0 = 关闭。这条链会往 CRM 的 customerActivities 写数据，而那张表同时是
       // 业绩考核 followUpCount 的数据源，不能替用户默认打开。
-      await ensureColumn(transaction, "automation_settings", "followup_sync_enabled", "TINYINT NOT NULL DEFAULT 0");
-      await ensureColumn(transaction, "automation_settings", "followup_sync_hour", "INT NOT NULL DEFAULT 19");
-      await ensureColumn(transaction, "automation_settings", "followup_sync_minute", "INT NOT NULL DEFAULT 0");
-      await ensureColumn(transaction, "automation_settings", "last_followup_sync_at", "DATETIME(3) NULL");
-      await ensureColumn(transaction, "automation_settings", "next_followup_sync_at", "DATETIME(3) NULL");
-    }
+      await ensureColumn(
+        transaction,
+        "automation_settings",
+        "followup_sync_enabled",
+        "TINYINT NOT NULL DEFAULT 0",
+      );
+      await ensureColumn(
+        transaction,
+        "automation_settings",
+        "followup_sync_hour",
+        "INT NOT NULL DEFAULT 19",
+      );
+      await ensureColumn(
+        transaction,
+        "automation_settings",
+        "followup_sync_minute",
+        "INT NOT NULL DEFAULT 0",
+      );
+      await ensureColumn(
+        transaction,
+        "automation_settings",
+        "last_followup_sync_at",
+        "DATETIME(3) NULL",
+      );
+      await ensureColumn(
+        transaction,
+        "automation_settings",
+        "next_followup_sync_at",
+        "DATETIME(3) NULL",
+      );
+    },
   },
   {
     version: 18,
@@ -698,7 +795,7 @@ const migrations: MysqlMigration[] = [
       await ensureColumn(transaction, "training_profiles", "hit_count", "INT NOT NULL DEFAULT 0");
       await ensureColumn(transaction, "training_profiles", "last_hit_at", "DATETIME(3) NULL");
       await ensureColumn(transaction, "training_profiles", "input_fingerprint", "VARCHAR(64) NULL");
-    }
+    },
   },
   {
     version: 19,
@@ -707,14 +804,36 @@ const migrations: MysqlMigration[] = [
       // 与 PG 侧 v19 同构（详见 migrate.ts 同版本注释）：
       // verified = 人校订过（P3 分层加权要用）；adopted_count/last_adopted_at = 命中 ≠ 有用的「有用」；
       // 草稿行记下用到的条目 id，采纳信号才有着落。
-      await ensureColumn(transaction, "training_library_entries", "verified", "TINYINT NOT NULL DEFAULT 0");
-      await ensureColumn(transaction, "training_library_entries", "adopted_count", "INT NOT NULL DEFAULT 0");
-      await ensureColumn(transaction, "training_library_entries", "last_hit_at", "DATETIME(3) NULL");
-      await ensureColumn(transaction, "training_library_entries", "last_adopted_at", "DATETIME(3) NULL");
+      await ensureColumn(
+        transaction,
+        "training_library_entries",
+        "verified",
+        "TINYINT NOT NULL DEFAULT 0",
+      );
+      await ensureColumn(
+        transaction,
+        "training_library_entries",
+        "adopted_count",
+        "INT NOT NULL DEFAULT 0",
+      );
+      await ensureColumn(
+        transaction,
+        "training_library_entries",
+        "last_hit_at",
+        "DATETIME(3) NULL",
+      );
+      await ensureColumn(
+        transaction,
+        "training_library_entries",
+        "last_adopted_at",
+        "DATETIME(3) NULL",
+      );
       await ensureColumn(transaction, "auto_chat_drafts", "library_entry_ids_json", "TEXT NULL");
       // 存量回填：人工录入的条目本来就是人校订过的；导入来源的留 0，等人工确认再翻。
-      await transaction.exec("UPDATE training_library_entries SET verified=1 WHERE source='manual'");
-    }
+      await transaction.exec(
+        "UPDATE training_library_entries SET verified=1 WHERE source='manual'",
+      );
+    },
   },
   {
     version: 20,
@@ -733,15 +852,25 @@ const migrations: MysqlMigration[] = [
        * 所以**可见性由 CRM 判定，启用清单由 CRM 推送**（`PUT /api/v1/training/kb-subscriptions`），
        * 插件只执行清单 —— 一处判定，不会两边各有一套慢慢漂移的规则。
        */
-      await ensureColumn(transaction, "training_library_entries", "kb_id", "VARCHAR(191) NOT NULL DEFAULT ''");
-      await ensureIndex(transaction, "training_library_entries", "training_library_kb_idx", "kb_id, enabled, status");
+      await ensureColumn(
+        transaction,
+        "training_library_entries",
+        "kb_id",
+        "VARCHAR(191) NOT NULL DEFAULT ''",
+      );
+      await ensureIndex(
+        transaction,
+        "training_library_entries",
+        "training_library_kb_idx",
+        "kb_id, enabled, status",
+      );
       await transaction.exec(`CREATE TABLE IF NOT EXISTS training_kb_subscriptions (
         owner_user_id VARCHAR(191) NOT NULL,
         kb_id VARCHAR(191) NOT NULL,
         synced_at DATETIME(3) NOT NULL,
         PRIMARY KEY (owner_user_id, kb_id)
       ) ${tableOptions}`);
-    }
+    },
   },
   {
     version: 21,
@@ -751,23 +880,38 @@ const migrations: MysqlMigration[] = [
        * 出处随发布一起落到条目上（与 PG 侧 v21 同构）：推荐/引用时能注明「哪个文件、哪一段」。
        * 三列只服务**人看的出处展示**，不进提示词；默认空串 = 历史条目没有这个信息，行为不变。
        */
-      await ensureColumn(transaction, "training_library_entries", "source_title", "VARCHAR(255) NOT NULL DEFAULT ''");
-      await ensureColumn(transaction, "training_library_entries", "source_anchor", "VARCHAR(64) NOT NULL DEFAULT ''");
-      await ensureColumn(transaction, "training_library_entries", "source_note", "VARCHAR(512) NOT NULL DEFAULT ''");
-    }
-  }
+      await ensureColumn(
+        transaction,
+        "training_library_entries",
+        "source_title",
+        "VARCHAR(255) NOT NULL DEFAULT ''",
+      );
+      await ensureColumn(
+        transaction,
+        "training_library_entries",
+        "source_anchor",
+        "VARCHAR(64) NOT NULL DEFAULT ''",
+      );
+      await ensureColumn(
+        transaction,
+        "training_library_entries",
+        "source_note",
+        "VARCHAR(512) NOT NULL DEFAULT ''",
+      );
+    },
+  },
 ];
 
 export async function migrateMysql(database: Database): Promise<void> {
   const existing = await database.query<{ table_name: string }>(
-    "SELECT table_name AS table_name FROM information_schema.tables WHERE table_schema=DATABASE()"
+    "SELECT table_name AS table_name FROM information_schema.tables WHERE table_schema=DATABASE()",
   );
   const existingNames = new Set(existing.rows.map((row) => row.table_name));
   if (!existingNames.has("communication_schema_migrations")) {
     const collisions = communicationTableNames.filter((table) => existingNames.has(table));
     if (collisions.length > 0) {
       throw new Error(
-        `Refusing to adopt unowned tables in shared MySQL database: ${collisions.join(", ")}`
+        `Refusing to adopt unowned tables in shared MySQL database: ${collisions.join(", ")}`,
       );
     }
   }
@@ -777,7 +921,7 @@ export async function migrateMysql(database: Database): Promise<void> {
     applied_at DATETIME(3) NOT NULL
   ) ${tableOptions}`);
   const applied = await database.query<{ version: number | string }>(
-    "SELECT version FROM communication_schema_migrations ORDER BY version"
+    "SELECT version FROM communication_schema_migrations ORDER BY version",
   );
   const appliedVersions = new Set(applied.rows.map((row) => Number(row.version)));
 
@@ -787,7 +931,7 @@ export async function migrateMysql(database: Database): Promise<void> {
       await migration.apply(transaction);
       await transaction.query(
         "INSERT INTO communication_schema_migrations(version,name,applied_at) VALUES($1,$2,$3)",
-        [migration.version, migration.name, databaseTimestamp(new Date())]
+        [migration.version, migration.name, databaseTimestamp(new Date())],
       );
     });
   }

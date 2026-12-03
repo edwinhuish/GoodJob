@@ -26,33 +26,92 @@ export interface NormalizedLeadAdsLead {
 }
 
 const COMPANY_KEYS = [
-  "company", "companyname", "organization", "organisation", "businessname",
-  "employer", "brand", "公司", "公司名称", "企业名称", "单位", "单位名称", "厂名", "品牌"
+  "company",
+  "companyname",
+  "organization",
+  "organisation",
+  "businessname",
+  "employer",
+  "brand",
+  "公司",
+  "公司名称",
+  "企业名称",
+  "单位",
+  "单位名称",
+  "厂名",
+  "品牌",
 ];
 const CONTACT_KEYS = [
-  "fullname", "name", "contactname", "contactperson", "personname", "yourname",
-  "姓名", "联系人", "名字", "称呼"
+  "fullname",
+  "name",
+  "contactname",
+  "contactperson",
+  "personname",
+  "yourname",
+  "姓名",
+  "联系人",
+  "名字",
+  "称呼",
 ];
 const EMAIL_KEYS = [
-  "email", "emailaddress", "workemail", "businessemail", "mail",
-  "邮箱", "电子邮箱", "邮件", "邮件地址"
+  "email",
+  "emailaddress",
+  "workemail",
+  "businessemail",
+  "mail",
+  "邮箱",
+  "电子邮箱",
+  "邮件",
+  "邮件地址",
 ];
 const PHONE_KEYS = [
-  "phonenumber", "phone", "mobile", "mobilephone", "tel", "telephone", "whatsapp",
-  "whatsappnumber", "电话", "手机", "手机号", "联系电话", "电话号"
+  "phonenumber",
+  "phone",
+  "mobile",
+  "mobilephone",
+  "tel",
+  "telephone",
+  "whatsapp",
+  "whatsappnumber",
+  "电话",
+  "手机",
+  "手机号",
+  "联系电话",
+  "电话号",
 ];
-const COUNTRY_KEYS = [
-  "country", "countrycode", "countryname", "国家", "国家地区", "所在国家"
-];
+const COUNTRY_KEYS = ["country", "countrycode", "countryname", "国家", "国家地区", "所在国家"];
 const MESSAGE_KEYS = [
-  "message", "remarks", "remark", "comments", "comment", "inquiry", "requirement",
-  "requirements", "demand", "note", "notes",
-  "需求", "备注", "留言", "留言内容", "询盘内容", "采购需求", "产品需求", "想了解"
+  "message",
+  "remarks",
+  "remark",
+  "comments",
+  "comment",
+  "inquiry",
+  "requirement",
+  "requirements",
+  "demand",
+  "note",
+  "notes",
+  "需求",
+  "备注",
+  "留言",
+  "留言内容",
+  "询盘内容",
+  "采购需求",
+  "产品需求",
+  "想了解",
 ];
 const FORM_KEYS = ["formname", "formid", "form", "表单名称", "表单"];
 const CAMPAIGN_KEYS = [
-  "campaignname", "campaign", "campaignid", "adsetname", "adname", "adid",
-  "广告系列", "广告名称", "广告"
+  "campaignname",
+  "campaign",
+  "campaignid",
+  "adsetname",
+  "adname",
+  "adid",
+  "广告系列",
+  "广告名称",
+  "广告",
 ];
 const EXTERNAL_ID_KEYS = ["leadgenid", "leadid", "leadid", "id", "submissionid"];
 
@@ -100,8 +159,12 @@ export function collectLeadAdsFields(payload: unknown, depth = 0): FieldBucket {
     for (const item of payload.slice(0, 20)) {
       // Meta 的 field_data 项就是 { name, values }，必须按字段处理；
       // 直接递归会把 "name" / "values" 当成两个业务字段收进去。
-      if (item && typeof item === "object" && "name" in item
-        && ("values" in item || "value" in item)) {
+      if (
+        item &&
+        typeof item === "object" &&
+        "name" in item &&
+        ("values" in item || "value" in item)
+      ) {
         const entry = item as Record<string, unknown>;
         addField(bucket, entry.name, entry.values ?? entry.value);
         continue;
@@ -127,11 +190,13 @@ export function collectLeadAdsFields(payload: unknown, depth = 0): FieldBucket {
     const key = leadAdsFieldKey(rawKey);
     if (key === "fielddata") continue; // 上面已按 { name, values } 处理过
     if (["fields", "data", "entry", "changes", "value"].includes(key)) {
-      for (const [nestedKey, entry] of collectLeadAdsFields(rawValue, depth + 1)) bucket.set(nestedKey, entry);
+      for (const [nestedKey, entry] of collectLeadAdsFields(rawValue, depth + 1))
+        bucket.set(nestedKey, entry);
       continue;
     }
     if (rawValue && typeof rawValue === "object" && !Array.isArray(rawValue)) {
-      for (const [nestedKey, entry] of collectLeadAdsFields(rawValue, depth + 1)) bucket.set(nestedKey, entry);
+      for (const [nestedKey, entry] of collectLeadAdsFields(rawValue, depth + 1))
+        bucket.set(nestedKey, entry);
       continue;
     }
     addField(bucket, rawKey, rawValue);
@@ -159,18 +224,47 @@ function normalizedEmail(value: string) {
 }
 
 function normalizedPhone(value: string) {
-  const compact = value.replace(/[^\d+()\-\s]/gu, " ").replace(/\s+/gu, " ").trim();
+  const compact = value
+    .replace(/[^\d+()\-\s]/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
   const digits = compact.replace(/\D/gu, "");
   return digits.length >= 6 ? compact : "";
 }
 
-const KNOWN_KEYS = new Set([
-  ...COMPANY_KEYS, ...CONTACT_KEYS, ...EMAIL_KEYS, ...PHONE_KEYS, ...COUNTRY_KEYS,
-  ...MESSAGE_KEYS, ...FORM_KEYS, ...CAMPAIGN_KEYS, ...EXTERNAL_ID_KEYS,
-  "firstname", "lastname", "givenname", "surname", "familyname", "名", "姓",
-  "object", "pageid", "createdtime", "createdat", "submittedat", "submittime",
-  "platform", "isexport", "status", "formid", "adid", "adsetid", "campaignid"
-].map((item) => leadAdsFieldKey(item)));
+const KNOWN_KEYS = new Set(
+  [
+    ...COMPANY_KEYS,
+    ...CONTACT_KEYS,
+    ...EMAIL_KEYS,
+    ...PHONE_KEYS,
+    ...COUNTRY_KEYS,
+    ...MESSAGE_KEYS,
+    ...FORM_KEYS,
+    ...CAMPAIGN_KEYS,
+    ...EXTERNAL_ID_KEYS,
+    "firstname",
+    "lastname",
+    "givenname",
+    "surname",
+    "familyname",
+    "名",
+    "姓",
+    "object",
+    "pageid",
+    "createdtime",
+    "createdat",
+    "submittedat",
+    "submittime",
+    "platform",
+    "isexport",
+    "status",
+    "formid",
+    "adid",
+    "adsetid",
+    "campaignid",
+  ].map((item) => leadAdsFieldKey(item)),
+);
 
 /**
  * 确定性外部 ID：优先用平台给的真实 id；没有就按「邮箱 + 电话 + 表单」算哈希。
@@ -184,15 +278,21 @@ export function leadAdsExternalId(bucket: FieldBucket) {
   const seed = [
     normalizedEmail(pick(bucket, EMAIL_KEYS)),
     normalizedPhone(pick(bucket, PHONE_KEYS)).replace(/\D/gu, ""),
-    pick(bucket, FORM_KEYS)
-  ].join("|").toLocaleLowerCase("en-US");
+    pick(bucket, FORM_KEYS),
+  ]
+    .join("|")
+    .toLocaleLowerCase("en-US");
   return `fbhash:${createHash("sha256").update(seed).digest("hex").slice(0, 32)}`;
 }
 
 function compactRawPayload(payload: unknown): Record<string, unknown> {
   try {
     const text = JSON.stringify(payload ?? {});
-    if (text.length <= 32_000) return (payload && typeof payload === "object" ? payload : { value: payload }) as Record<string, unknown>;
+    if (text.length <= 32_000)
+      return (payload && typeof payload === "object" ? payload : { value: payload }) as Record<
+        string,
+        unknown
+      >;
     return { truncated: true, bytes: text.length, preview: text.slice(0, 4_000) };
   } catch {
     return { unserializable: true };
@@ -210,12 +310,12 @@ export function hasLeadAdsContent(payload: unknown): boolean {
   const bucket = collectLeadAdsFields(payload);
   if (bucket.size === 0) return false;
   return Boolean(
-    normalizedEmail(pick(bucket, EMAIL_KEYS))
-    || normalizedPhone(pick(bucket, PHONE_KEYS))
-    || pick(bucket, CONTACT_KEYS)
-    || joinedName(bucket)
-    || pick(bucket, COMPANY_KEYS)
-    || pick(bucket, MESSAGE_KEYS)
+    normalizedEmail(pick(bucket, EMAIL_KEYS)) ||
+    normalizedPhone(pick(bucket, PHONE_KEYS)) ||
+    pick(bucket, CONTACT_KEYS) ||
+    joinedName(bucket) ||
+    pick(bucket, COMPANY_KEYS) ||
+    pick(bucket, MESSAGE_KEYS),
   );
 }
 
@@ -236,17 +336,22 @@ export function normalizeLeadAdsPayload(payload: unknown): NormalizedLeadAdsLead
   }
 
   const message = pick(bucket, MESSAGE_KEYS);
-  const inquiryParts = [message, extras.length ? `其它答案：${extras.join("；")}` : ""].filter(Boolean);
+  const inquiryParts = [message, extras.length ? `其它答案：${extras.join("；")}` : ""].filter(
+    Boolean,
+  );
 
-  const company = pick(bucket, COMPANY_KEYS)
-    || formName
-    || (contact ? `${contact}（Facebook 表单）` : "Facebook 广告表单线索");
+  const company =
+    pick(bucket, COMPANY_KEYS) ||
+    formName ||
+    (contact ? `${contact}（Facebook 表单）` : "Facebook 广告表单线索");
 
   const remarkParts = [
     "来源：Facebook 广告表单",
     formName ? `表单：${formName}` : "",
     campaignName ? `广告：${campaignName}` : "",
-    !email && pick(bucket, EMAIL_KEYS) ? `邮箱原文（未通过校验）：${pick(bucket, EMAIL_KEYS).slice(0, 120)}` : ""
+    !email && pick(bucket, EMAIL_KEYS)
+      ? `邮箱原文（未通过校验）：${pick(bucket, EMAIL_KEYS).slice(0, 120)}`
+      : "",
   ].filter(Boolean);
 
   return {
@@ -260,6 +365,6 @@ export function normalizeLeadAdsPayload(payload: unknown): NormalizedLeadAdsLead
     externalId: leadAdsExternalId(bucket),
     inquiryContent: inquiryParts.join("\n").slice(0, 20_000),
     remark: remarkParts.join("｜").slice(0, 2_000),
-    rawPayload: compactRawPayload(payload)
+    rawPayload: compactRawPayload(payload),
   };
 }

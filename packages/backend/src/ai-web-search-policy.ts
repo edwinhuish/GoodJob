@@ -18,23 +18,32 @@ export interface AiLeadFinderReadiness {
   message: string;
 }
 
-const OPENAI_MODEL_PATTERN = /^(?:gpt(?:-[a-z0-9.]+)*|o[134](?:-[a-z0-9.]+)*|chatgpt(?:-[a-z0-9.]+)*)$/iu;
+const OPENAI_MODEL_PATTERN =
+  /^(?:gpt(?:-[a-z0-9.]+)*|o[134](?:-[a-z0-9.]+)*|chatgpt(?:-[a-z0-9.]+)*)$/iu;
 
-export function isOpenAiModelConfig(config: Pick<AiModelConfig, "provider" | "protocol" | "model">) {
+export function isOpenAiModelConfig(
+  config: Pick<AiModelConfig, "provider" | "protocol" | "model">,
+) {
   if (config.protocol !== "openai-compatible") return false;
-  const provider = String(config.provider || "").trim().toLocaleLowerCase("en-US");
-  const model = String(config.model || "").trim().toLocaleLowerCase("en-US");
+  const provider = String(config.provider || "")
+    .trim()
+    .toLocaleLowerCase("en-US");
+  const model = String(config.model || "")
+    .trim()
+    .toLocaleLowerCase("en-US");
   return provider === "openai" || OPENAI_MODEL_PATTERN.test(model);
 }
 
-export function aiWebSearchPolicy(config: Pick<AiModelConfig, "provider" | "protocol" | "model" | "apiKey" | "webSearchStatus">): AiWebSearchPolicy {
+export function aiWebSearchPolicy(
+  config: Pick<AiModelConfig, "provider" | "protocol" | "model" | "apiKey" | "webSearchStatus">,
+): AiWebSearchPolicy {
   if (!isOpenAiModelConfig(config)) {
     return {
       status: "unsupported",
       supported: false,
       ready: false,
       reasonCode: "AI_WEB_SEARCH_UNSUPPORTED_MODEL",
-      message: "当前模型只支持普通 AI 处理，不支持本系统的 OpenAI Web Search 官网核验。"
+      message: "当前模型只支持普通 AI 处理，不支持本系统的 OpenAI Web Search 官网核验。",
     };
   }
   if (!config.apiKey) {
@@ -43,7 +52,7 @@ export function aiWebSearchPolicy(config: Pick<AiModelConfig, "provider" | "prot
       supported: true,
       ready: false,
       reasonCode: "AI_WEB_SEARCH_API_KEY_MISSING",
-      message: "OpenAI Web Search 尚未测试：请先配置 API Key。"
+      message: "OpenAI Web Search 尚未测试：请先配置 API Key。",
     };
   }
   const status = config.webSearchStatus || "untested";
@@ -53,7 +62,7 @@ export function aiWebSearchPolicy(config: Pick<AiModelConfig, "provider" | "prot
       supported: true,
       ready: true,
       reasonCode: "AI_WEB_SEARCH_READY",
-      message: "OpenAI Web Search 已验证，可用于官网发现。"
+      message: "OpenAI Web Search 已验证，可用于官网发现。",
     };
   }
   if (status === "failed") {
@@ -62,7 +71,7 @@ export function aiWebSearchPolicy(config: Pick<AiModelConfig, "provider" | "prot
       supported: true,
       ready: false,
       reasonCode: "AI_WEB_SEARCH_TEST_FAILED",
-      message: "普通 AI 调用可用，但 Web Search 测试失败，系统不会采信模型猜测的官网。"
+      message: "普通 AI 调用可用，但 Web Search 测试失败，系统不会采信模型猜测的官网。",
     };
   }
   return {
@@ -70,7 +79,7 @@ export function aiWebSearchPolicy(config: Pick<AiModelConfig, "provider" | "prot
     supported: true,
     ready: false,
     reasonCode: "AI_WEB_SEARCH_NOT_TESTED",
-    message: "当前模型可能支持 Web Search，但尚未完成真实联网测试，不能用于确认官网。"
+    message: "当前模型可能支持 Web Search，但尚未完成真实联网测试，不能用于确认官网。",
   };
 }
 
@@ -88,17 +97,25 @@ export function webSearchFailureSuggestion(policy: AiWebSearchPolicy) {
 }
 
 export function aiLeadFinderReadiness(
-  config: Pick<AiModelConfig,
-    "provider" | "protocol" | "model" | "apiKey" | "enabled" | "useLeadFinder"
-    | "lastTestStatus" | "webSearchStatus">,
-  externalWebsiteSearchReady: boolean
+  config: Pick<
+    AiModelConfig,
+    | "provider"
+    | "protocol"
+    | "model"
+    | "apiKey"
+    | "enabled"
+    | "useLeadFinder"
+    | "lastTestStatus"
+    | "webSearchStatus"
+  >,
+  externalWebsiteSearchReady: boolean,
 ): AiLeadFinderReadiness {
   if (!config.enabled || !config.apiKey || !config.useLeadFinder) {
     return {
       ready: false,
       mode: "blocked",
       reasonCode: "PROVIDER_CONNECTION_INVALID",
-      message: "请先保存 API Key、启用模型并勾选自动获客。"
+      message: "请先保存 API Key、启用模型并勾选自动获客。",
     };
   }
   const policy = aiWebSearchPolicy(config);
@@ -107,7 +124,7 @@ export function aiLeadFinderReadiness(
       ready: true,
       mode: "native_web_search",
       reasonCode: "AI_WEB_SEARCH_READY",
-      message: "OpenAI Web Search 已验证，官网将从联网引用中确认。"
+      message: "OpenAI Web Search 已验证，官网将从联网引用中确认。",
     };
   }
   if (!policy.supported && config.lastTestStatus === "passed") {
@@ -116,20 +133,21 @@ export function aiLeadFinderReadiness(
         ready: true,
         mode: "external_website_api",
         reasonCode: "AI_WEB_SEARCH_UNSUPPORTED_MODEL",
-        message: "普通 AI 负责生成企业候选，官网由已配置的搜索 API 补查；模型猜测的网址不会保存。"
+        message: "普通 AI 负责生成企业候选，官网由已配置的搜索 API 补查；模型猜测的网址不会保存。",
       };
     }
     return {
       ready: false,
       mode: "blocked",
       reasonCode: "AI_WEB_SEARCH_UNSUPPORTED_MODEL",
-      message: "当前模型可以生成企业候选，但不能联网确认官网。请配置 Brave、Serper、SerpApi 或 Google Places。"
+      message:
+        "当前模型可以生成企业候选，但不能联网确认官网。请配置 Brave、Serper、SerpApi 或 Google Places。",
     };
   }
   return {
     ready: false,
     mode: "blocked",
     reasonCode: policy.reasonCode,
-    message: `${policy.message}${webSearchFailureSuggestion(policy)}`
+    message: `${policy.message}${webSearchFailureSuggestion(policy)}`,
   };
 }

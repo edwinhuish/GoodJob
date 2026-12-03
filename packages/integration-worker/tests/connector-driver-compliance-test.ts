@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { runConnectorDriverComplianceSuite, type ConnectorManifest } from "@goodjob/integration-connector-sdk";
+import {
+  runConnectorDriverComplianceSuite,
+  type ConnectorManifest,
+} from "@goodjob/integration-connector-sdk";
 import { NativeMcpConnectorDriver } from "../src/drivers/native-mcp-connector-driver.js";
 import { McpSessionManager } from "../src/mcp/mcp-session-manager.js";
 import type { DriverRuntimeContext } from "../src/drivers/connector-driver.js";
@@ -16,11 +19,11 @@ const validManifest: ConnectorManifest = {
   allowedPorts: [Number(endpoint.port)],
   allowInsecureLoopback: true,
   authentication: "none",
-  maxTools: 20
+  maxTools: 20,
 };
 const invalidManifest = {
   ...validManifest,
-  endpoint: "https://unapproved.example.test/mcp"
+  endpoint: "https://unapproved.example.test/mcp",
 };
 const sessions = new McpSessionManager();
 const driver = new NativeMcpConnectorDriver(sessions);
@@ -29,7 +32,7 @@ const context: DriverRuntimeContext = {
   manifest: validManifest as DriverRuntimeContext["manifest"],
   timeoutMs: 5_000,
   maxResponseBytes: 64 * 1024,
-  requestId: "compliance-request"
+  requestId: "compliance-request",
 };
 
 try {
@@ -44,9 +47,13 @@ try {
     getToolNames: (discovery) => discovery.tools.map((tool) => tool.remoteName),
     validateKnownResult(result) {
       assert.equal(result.isError, undefined);
-      assert.equal((result.structuredContent as Record<string, unknown>).company, "Example Lighting");
+      assert.equal(
+        (result.structuredContent as Record<string, unknown>).company,
+        "Example Lighting",
+      );
     },
-    isUnknownToolDenied: (error) => /INTEGRATION_TOOL_NOT_APPROVED/u.test(error instanceof Error ? error.message : String(error))
+    isUnknownToolDenied: (error) =>
+      /INTEGRATION_TOOL_NOT_APPROVED/u.test(error instanceof Error ? error.message : String(error)),
   });
   assert.equal(report.connectionClosed, true);
   console.log(JSON.stringify(report, null, 2));

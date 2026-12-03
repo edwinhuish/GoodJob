@@ -15,9 +15,9 @@ const page = await provider.search(
       industries: ["water treatment"],
       customerTypes: ["Distributor"],
       excludeKeywords: [],
-      limit: 20
+      limit: 20,
     },
-    cursor: ""
+    cursor: "",
   },
   { apiKey: "anysearch-test-key" },
   {
@@ -25,33 +25,36 @@ const page = await provider.search(
       async fetch(url, init) {
         requestedUrl = url;
         requestedInit = init;
-        return new Response(JSON.stringify({
-          code: 0,
-          message: "success",
-          request_id: "req_test_anysearch",
-          data: {
-            results: [
-              {
-                title: "Berlin Pump Technik GmbH - Industrial Pumps",
-                url: "https://berlin-pump.example/products",
-                snippet: "Industrial pump distributor for water treatment plants in Germany.",
-                score: 0.72
+        return new Response(
+          JSON.stringify({
+            code: 0,
+            message: "success",
+            request_id: "req_test_anysearch",
+            data: {
+              results: [
+                {
+                  title: "Berlin Pump Technik GmbH - Industrial Pumps",
+                  url: "https://berlin-pump.example/products",
+                  snippet: "Industrial pump distributor for water treatment plants in Germany.",
+                  score: 0.72,
+                },
+                {
+                  title: "LinkedIn directory result",
+                  url: "https://linkedin.com/company/not-a-direct-source",
+                  snippet: "Directory page should not become a company candidate.",
+                },
+              ],
+              metadata: {
+                total_results: 2,
+                search_time_ms: 42,
               },
-              {
-                title: "LinkedIn directory result",
-                url: "https://linkedin.com/company/not-a-direct-source",
-                snippet: "Directory page should not become a company candidate."
-              }
-            ],
-            metadata: {
-              total_results: 2,
-              search_time_ms: 42
-            }
-          }
-        }), { status: 200, headers: { "content-type": "application/json" } });
-      }
-    }
-  }
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    },
+  },
 );
 
 assert.equal(requestedUrl, "https://api.anysearch.com/v1/search");
@@ -80,20 +83,33 @@ await provider.health(
     http: {
       async fetch(_url, init) {
         anonymousHeader = new Headers(init?.headers).get("authorization") || "";
-        return new Response(JSON.stringify({
-          code: 0,
-          data: { results: [{ title: "Supplier", url: "https://supplier.example", snippet: "Supplier" }] }
-        }), { status: 200, headers: { "content-type": "application/json" } });
-      }
-    }
-  }
+        return new Response(
+          JSON.stringify({
+            code: 0,
+            data: {
+              results: [
+                { title: "Supplier", url: "https://supplier.example", snippet: "Supplier" },
+              ],
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    },
+  },
 );
 assert.equal(anonymousHeader, "");
 
-console.log(JSON.stringify({
-  ok: true,
-  provider: provider.id,
-  officialApi: requestedUrl,
-  normalizedRecords: page.records.length,
-  anonymousHealth: true
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      provider: provider.id,
+      officialApi: requestedUrl,
+      normalizedRecords: page.records.length,
+      anonymousHealth: true,
+    },
+    null,
+    2,
+  ),
+);

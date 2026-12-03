@@ -22,7 +22,7 @@ function makeUser(patch: Partial<SessionUser> & Pick<SessionUser, "id" | "role">
     teamId: "team-visibility",
     avatar: "",
     authVersion: 1,
-    ...patch
+    ...patch,
   } as SessionUser;
 }
 
@@ -36,7 +36,7 @@ function makeCustomer(ownerId: string): Customer {
     ownerId,
     teamId: "team-visibility",
     whatsapp: CUSTOMER_WHATSAPP,
-    whatsappPhone: ""
+    whatsappPhone: "",
   } as Customer;
 }
 
@@ -57,12 +57,12 @@ function main() {
   assert.equal(
     asAdmin.whatsapp,
     CUSTOMER_WHATSAPP,
-    "管理员必须能读到业务员登记的 WhatsApp 号码（3.5.7 回归点：以前这里被 delete 成 undefined）"
+    "管理员必须能读到业务员登记的 WhatsApp 号码（3.5.7 回归点：以前这里被 delete 成 undefined）",
   );
   assert.equal(
     asTeammate.whatsapp,
     CUSTOMER_WHATSAPP,
-    "同团队同事在有权查看该客户时也应看到同一个号码，不能再按 viewer 裁剪"
+    "同团队同事在有权查看该客户时也应看到同一个号码，不能再按 viewer 裁剪",
   );
   assert.equal(asAdmin.whatsappPhone, CUSTOMER_WHATSAPP, "whatsappPhone 兜底字段同样不能被裁掉");
   assert.equal(asTeammate.whatsappPhone, CUSTOMER_WHATSAPP, "whatsappPhone 兜底字段对同事同样可见");

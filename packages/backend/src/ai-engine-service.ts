@@ -1,6 +1,10 @@
 import { getLocalRunnerService } from "./integrations/integration-runtime.js";
 import type { AiEngineAdapter, TeamAiEngineSettings } from "./ai-engine-settings.js";
-import { aiEngineAdapterLabel, aiEngineFallbackAdapters, otherAiEngineAdapter } from "./ai-engine-settings.js";
+import {
+  aiEngineAdapterLabel,
+  aiEngineFallbackAdapters,
+  otherAiEngineAdapter,
+} from "./ai-engine-settings.js";
 import { adaptEngineCliPromptForAdapter } from "./ai-engine-prompts.js";
 import type { SessionUser } from "./types.js";
 
@@ -45,8 +49,15 @@ export class EngineUnavailableError extends Error {
   }
 }
 
-function cliVersionOf(runner: { workbuddyVersion: string; codexVersion: string; museVersion?: string }, adapter: AiEngineAdapter) {
-  return adapter === "workbuddy" ? runner.workbuddyVersion : adapter === "muse" ? runner.museVersion || "" : runner.codexVersion;
+function cliVersionOf(
+  runner: { workbuddyVersion: string; codexVersion: string; museVersion?: string },
+  adapter: AiEngineAdapter,
+) {
+  return adapter === "workbuddy"
+    ? runner.workbuddyVersion
+    : adapter === "muse"
+      ? runner.museVersion || ""
+      : runner.codexVersion;
 }
 
 /**
@@ -61,11 +72,15 @@ function cliVersionOf(runner: { workbuddyVersion: string; codexVersion: string; 
  */
 export async function pickEngineRunner(
   actor: SessionUser,
-  settings: TeamAiEngineSettings
+  settings: TeamAiEngineSettings,
 ): Promise<EngineRunnerChoice> {
   const service = getLocalRunnerService();
   if (!service) {
-    throw new EngineUnavailableError("AI_ENGINE_RUNNER_UNAVAILABLE", "本地 Runner 需要 MySQL 持久化后才能使用 CLI 执行", 503);
+    throw new EngineUnavailableError(
+      "AI_ENGINE_RUNNER_UNAVAILABLE",
+      "本地 Runner 需要 MySQL 持久化后才能使用 CLI 执行",
+      503,
+    );
   }
   const runners = await service.runners(actor);
   return chooseEngineRunner(runners, actor, settings);
@@ -80,15 +95,30 @@ export async function pickEngineRunner(
  * 指定了 runnerId 时仍然只在那台机器上找，不静默换机器。
  */
 export function chooseEngineRunner(
-  runners: Array<{ id: string; ownerId: string; displayName: string; online: boolean; capabilities: string[]; workspaces: string[]; workbuddyVersion: string; codexVersion: string; museVersion?: string; lastError: string }>,
+  runners: Array<{
+    id: string;
+    ownerId: string;
+    displayName: string;
+    online: boolean;
+    capabilities: string[];
+    workspaces: string[];
+    workbuddyVersion: string;
+    codexVersion: string;
+    museVersion?: string;
+    lastError: string;
+  }>,
   actor: SessionUser,
-  settings: TeamAiEngineSettings
+  settings: TeamAiEngineSettings,
 ): EngineRunnerChoice {
   const preferredAdapter = settings.cliAdapter;
-  const adapters: AiEngineAdapter[] = [preferredAdapter, ...aiEngineFallbackAdapters(preferredAdapter)];
+  const adapters: AiEngineAdapter[] = [
+    preferredAdapter,
+    ...aiEngineFallbackAdapters(preferredAdapter),
+  ];
   const label = aiEngineAdapterLabel(preferredAdapter);
   const online = runners.filter((runner) => runner.online);
-  const usableFor = (adapter: AiEngineAdapter) => online.filter((runner) => runner.capabilities.includes(adapter));
+  const usableFor = (adapter: AiEngineAdapter) =>
+    online.filter((runner) => runner.capabilities.includes(adapter));
   if (settings.runnerId) {
     const pinnedOnline = online.find((runner) => runner.id === settings.runnerId);
     if (pinnedOnline) {
@@ -101,9 +131,11 @@ export function chooseEngineRunner(
     const alternative = adapters.map(usableFor).find((list) => list.length)?.[0];
     throw new EngineUnavailableError(
       "AI_ENGINE_RUNNER_OFFLINE",
-      `设置里指定的 Runner 当前不可用，${alternative
-        ? `另有在线可用的 Runner：${alternative.displayName || alternative.id}（可在「AI 引擎设置」里改用它）`
-        : "且没有其它在线的 Runner 提供 WorkBuddy CLI 或 Codex CLI"}`
+      `设置里指定的 Runner 当前不可用，${
+        alternative
+          ? `另有在线可用的 Runner：${alternative.displayName || alternative.id}（可在「AI 引擎设置」里改用它）`
+          : "且没有其它在线的 Runner 提供 WorkBuddy CLI 或 Codex CLI"
+      }`,
     );
   }
   for (const adapter of adapters) {
@@ -115,7 +147,7 @@ export function chooseEngineRunner(
   if (broken) throw engineCliMissingError(broken, preferredAdapter);
   throw new EngineUnavailableError(
     "AI_ENGINE_RUNNER_MISSING",
-    `没有在线的本地 Runner 提供 ${label}（也没有可替代的 ${aiEngineAdapterLabel(otherAiEngineAdapter(preferredAdapter))}）；请先在「集成中心 · 本地 Runner」完成配对`
+    `没有在线的本地 Runner 提供 ${label}（也没有可替代的 ${aiEngineAdapterLabel(otherAiEngineAdapter(preferredAdapter))}）；请先在「集成中心 · 本地 Runner」完成配对`,
   );
 }
 
@@ -126,25 +158,38 @@ export function chooseEngineRunner(
  */
 function engineCliMissingError(
   runner: { id: string; displayName: string; lastError: string },
-  adapter: AiEngineAdapter
+  adapter: AiEngineAdapter,
 ) {
   const label = aiEngineAdapterLabel(adapter);
-  const reason = String(runner.lastError || "").trim().slice(0, 300);
+  const reason = String(runner.lastError || "")
+    .trim()
+    .slice(0, 300);
   return new EngineUnavailableError(
     "AI_ENGINE_CLI_MISSING",
-    `这台 Runner（${runner.displayName || runner.id}）暂时用不了 ${label}${reason ? `：${reason}` : "（CLI 探测失败）"}`
+    `这台 Runner（${runner.displayName || runner.id}）暂时用不了 ${label}${reason ? `：${reason}` : "（CLI 探测失败）"}`,
   );
 }
 
 function runnerChoice(
-  runner: { id: string; ownerId: string; displayName: string; workspaces: string[]; workbuddyVersion: string; codexVersion: string; lastError?: string },
+  runner: {
+    id: string;
+    ownerId: string;
+    displayName: string;
+    workspaces: string[];
+    workbuddyVersion: string;
+    codexVersion: string;
+    lastError?: string;
+  },
   actor: SessionUser,
   adapter: AiEngineAdapter,
-  settings: TeamAiEngineSettings
+  settings: TeamAiEngineSettings,
 ): EngineRunnerChoice {
   const workspaces = runner.workspaces.filter(Boolean);
   if (!workspaces.length) {
-    throw new EngineUnavailableError("AI_ENGINE_WORKSPACE_MISSING", "该 Runner 没有授权任何工作目录");
+    throw new EngineUnavailableError(
+      "AI_ENGINE_WORKSPACE_MISSING",
+      "该 Runner 没有授权任何工作目录",
+    );
   }
   const configured = settings.cliWorkspace.trim();
   const matched = configured ? workspaces.find((item) => item === configured) : "";
@@ -156,7 +201,9 @@ function runnerChoice(
     workspace,
     workspaceFallback: Boolean(configured) && !matched,
     cliVersion: cliVersionOf(runner, adapter),
-    cliIssue: String(runner.lastError || "").trim().slice(0, 300)
+    cliIssue: String(runner.lastError || "")
+      .trim()
+      .slice(0, 300),
   };
 }
 
@@ -186,7 +233,7 @@ export async function listEngineRunners(actor: SessionUser): Promise<EngineRunne
     workspaces: runner.workspaces,
     workbuddyVersion: runner.workbuddyVersion,
     codexVersion: runner.codexVersion,
-    museVersion: runner.museVersion
+    museVersion: runner.museVersion,
   }));
 }
 
@@ -213,11 +260,7 @@ export interface EngineCliTaskSnapshot {
 // 所有走 CLI 通道的模块（搜客、背调、写信、资料识别）都能复用同一套话术。
 // ---------------------------------------------------------------------------
 export type EngineCliIssueCode =
-  | "cli_auth_required"
-  | "cli_network"
-  | "cli_timeout"
-  | "cli_output_invalid"
-  | "cli_failed";
+  "cli_auth_required" | "cli_network" | "cli_timeout" | "cli_output_invalid" | "cli_failed";
 
 export interface EngineCliIssue {
   code: EngineCliIssueCode;
@@ -227,11 +270,16 @@ export interface EngineCliIssue {
   command: string;
 }
 
-const CLI_AUTH_SIGNATURE = /authentication required|unauthorized|\/login|not logged in|未登录|重新登录|凭据/iu;
-const CLI_NETWORK_SIGNATURE = /fetch failed|enotfound|econnrefused|econnreset|etimedout|socket hang up|network error|无法联网|网络|代理/iu;
+const CLI_AUTH_SIGNATURE =
+  /authentication required|unauthorized|\/login|not logged in|未登录|重新登录|凭据/iu;
+const CLI_NETWORK_SIGNATURE =
+  /fetch failed|enotfound|econnrefused|econnreset|etimedout|socket hang up|network error|无法联网|网络|代理/iu;
 const CLI_TIMEOUT_SIGNATURE = /执行超过|已停止|超时|timed out|timeout/iu;
 
-export function classifyEngineCliIssue(message: string, adapter: AiEngineAdapter = "workbuddy"): EngineCliIssue {
+export function classifyEngineCliIssue(
+  message: string,
+  adapter: AiEngineAdapter = "workbuddy",
+): EngineCliIssue {
   const text = String(message || "").trim();
   if (adapter === "codex") return classifyCodexCliIssue(text);
   if (adapter === "muse") return classifyMuseCliIssue(text);
@@ -240,7 +288,8 @@ export function classifyEngineCliIssue(message: string, adapter: AiEngineAdapter
       code: "cli_auth_required",
       title: "本机 CLI 当前登录态不可用",
       detail: `CLI 报「${text.slice(0, 160)}」。独立版 CLI 的凭据在 ~/.codebuddy；如果你刚用 workbuddy switch 之类的工具切过账号，注意它对已启动的进程不会立即生效。CRM 只要求这台机器的 CLI 能用，不绑定具体账号。`,
-      command: "① 终端执行 /opt/homebrew/bin/codebuddy --version 确认 CLI 本身可用　② 需要登录时运行 /opt/homebrew/bin/codebuddy 后输入 /login　③ 用 CLI 账号切换工具的话，切完稍等十几秒再重试（Runner 会自动重新探测）"
+      command:
+        "① 终端执行 /opt/homebrew/bin/codebuddy --version 确认 CLI 本身可用　② 需要登录时运行 /opt/homebrew/bin/codebuddy 后输入 /login　③ 用 CLI 账号切换工具的话，切完稍等十几秒再重试（Runner 会自动重新探测）",
     };
   }
   if (CLI_NETWORK_SIGNATURE.test(text)) {
@@ -248,7 +297,8 @@ export function classifyEngineCliIssue(message: string, adapter: AiEngineAdapter
       code: "cli_network",
       title: "本机 CLI 联网失败",
       detail: `CLI 连不上云端（${text.slice(0, 160)}）。最常见原因是 macOS 系统代理指向了已经退出的 VPN 端口。`,
-      command: "检查系统代理：scutil --proxy；确认 V2BOX / LetsVPN 等代理工具是否在运行，或直接在系统设置里关掉失效代理"
+      command:
+        "检查系统代理：scutil --proxy；确认 V2BOX / LetsVPN 等代理工具是否在运行，或直接在系统设置里关掉失效代理",
     };
   }
   if (CLI_TIMEOUT_SIGNATURE.test(text)) {
@@ -256,14 +306,14 @@ export function classifyEngineCliIssue(message: string, adapter: AiEngineAdapter
       code: "cli_timeout",
       title: "CLI 执行超时",
       detail: `${text.slice(0, 160)}。文件过大或模型排队时会出现。`,
-      command: "在「AI 引擎设置」里调大 CLI 超时秒数，或换更小的文件重试"
+      command: "在「AI 引擎设置」里调大 CLI 超时秒数，或换更小的文件重试",
     };
   }
   return {
     code: "cli_failed",
     title: "本机 CLI 执行失败",
     detail: text ? text.slice(0, 200) : "CLI 没有返回可用的错误信息。",
-    command: "可先在终端单独运行 /opt/homebrew/bin/codebuddy 确认 CLI 本身可用，再重试"
+    command: "可先在终端单独运行 /opt/homebrew/bin/codebuddy 确认 CLI 本身可用，再重试",
   };
 }
 
@@ -277,7 +327,8 @@ function classifyMuseCliIssue(text: string): EngineCliIssue {
       code: "cli_auth_required",
       title: "Muse Code 当前登录态不可用",
       detail: `Muse 报「${text.slice(0, 160)}」。Muse 的凭据在 ~/.config/muse，也可以用 META_API_KEY 环境变量；CRM 只要求这台机器的 muse 能用，不绑定具体账号。`,
-      command: "① 终端执行 muse --version 确认 CLI 可用　② 执行 muse auth set 粘贴 API Key，或在交互式 muse 里输入 /login 走浏览器登录　③ 登录后稍等十几秒再重试（Runner 会自动重新探测）"
+      command:
+        "① 终端执行 muse --version 确认 CLI 可用　② 执行 muse auth set 粘贴 API Key，或在交互式 muse 里输入 /login 走浏览器登录　③ 登录后稍等十几秒再重试（Runner 会自动重新探测）",
     };
   }
   if (CLI_NETWORK_SIGNATURE.test(text) || /meta\.ai|eai_again|getaddrinfo|dns/iu.test(text)) {
@@ -285,7 +336,8 @@ function classifyMuseCliIssue(text: string): EngineCliIssue {
       code: "cli_network",
       title: "Muse Code 联网失败",
       detail: `Muse 连不上 Meta（${text.slice(0, 160)}）。国内网络下 api.meta.ai / dev.meta.ai 常被 DNS 污染，必须先有可用代理。`,
-      command: "① 终端 curl -I https://api.meta.ai/v1/models 验证连通性　② 给 Runner 配置 GOODJOB_MUSE_PROXY=http://127.0.0.1:<端口>（或系统代理）后重启 Runner　③ 仍不通就换一条能访问 Meta 的网络"
+      command:
+        "① 终端 curl -I https://api.meta.ai/v1/models 验证连通性　② 给 Runner 配置 GOODJOB_MUSE_PROXY=http://127.0.0.1:<端口>（或系统代理）后重启 Runner　③ 仍不通就换一条能访问 Meta 的网络",
     };
   }
   if (CLI_TIMEOUT_SIGNATURE.test(text)) {
@@ -293,22 +345,26 @@ function classifyMuseCliIssue(text: string): EngineCliIssue {
       code: "cli_timeout",
       title: "Muse Code 执行超时",
       detail: `${text.slice(0, 160)}。长上下文任务或模型排队时会出现。`,
-      command: "在「AI 引擎设置」里调大 CLI 超时秒数，或把任务拆小重试"
+      command: "在「AI 引擎设置」里调大 CLI 超时秒数，或把任务拆小重试",
     };
   }
-  if (/model/iu.test(text) && /not (found|supported|available)|unknown|invalid|does not exist|不存在|不支持/iu.test(text)) {
+  if (
+    /model/iu.test(text) &&
+    /not (found|supported|available)|unknown|invalid|does not exist|不存在|不支持/iu.test(text)
+  ) {
     return {
       code: "cli_failed",
       title: "Muse 不认识所选模型",
       detail: `Muse 报「${text.slice(0, 160)}」。订阅套餐可用的模型与 API 计费可用的模型不完全一样（例如 Wonder Full 只在订阅里）。`,
-      command: "在 muse 交互会话里用 /models 看当前账号可用的模型，再把「AI 引擎设置」里的 Muse 模型改成其中之一，或清空以跟随账号默认"
+      command:
+        "在 muse 交互会话里用 /models 看当前账号可用的模型，再把「AI 引擎设置」里的 Muse 模型改成其中之一，或清空以跟随账号默认",
     };
   }
   return {
     code: "cli_failed",
     title: "Muse Code 执行失败",
     detail: text ? text.slice(0, 200) : "Muse 没有返回可用的错误信息。",
-    command: "先在终端执行 muse exec --json \"reply only {\\\"ok\\\":true}\" 确认 CLI 本身可用，再重试"
+    command: '先在终端执行 muse exec --json "reply only {\\"ok\\":true}" 确认 CLI 本身可用，再重试',
   };
 }
 
@@ -319,7 +375,8 @@ function classifyCodexCliIssue(text: string): EngineCliIssue {
       code: "cli_auth_required",
       title: "本机 Codex CLI 当前登录态不可用",
       detail: `Codex CLI 报「${text.slice(0, 160)}」。Codex 的凭据在 ~/.codex；CRM 只要求这台机器的 Codex CLI 能用，不绑定具体账号。`,
-      command: "① 终端执行 codex --version 确认 CLI 本身可用　② 需要登录时执行 codex login　③ 登录后稍等十几秒再重试（Runner 会自动重新探测）"
+      command:
+        "① 终端执行 codex --version 确认 CLI 本身可用　② 需要登录时执行 codex login　③ 登录后稍等十几秒再重试（Runner 会自动重新探测）",
     };
   }
   if (CLI_NETWORK_SIGNATURE.test(text)) {
@@ -327,7 +384,7 @@ function classifyCodexCliIssue(text: string): EngineCliIssue {
       code: "cli_network",
       title: "本机 Codex CLI 联网失败",
       detail: `Codex CLI 连不上云端（${text.slice(0, 160)}）。最常见原因是系统代理指向了已经退出的 VPN 端口。`,
-      command: "检查系统代理：scutil --proxy；确认代理工具是否在运行，或在系统设置里关掉失效代理"
+      command: "检查系统代理：scutil --proxy；确认代理工具是否在运行，或在系统设置里关掉失效代理",
     };
   }
   if (CLI_TIMEOUT_SIGNATURE.test(text)) {
@@ -335,22 +392,26 @@ function classifyCodexCliIssue(text: string): EngineCliIssue {
       code: "cli_timeout",
       title: "Codex CLI 执行超时",
       detail: `${text.slice(0, 160)}。文件过大或模型排队时会出现。`,
-      command: "在「AI 引擎设置」里调大 CLI 超时秒数，或换更小的文件重试"
+      command: "在「AI 引擎设置」里调大 CLI 超时秒数，或换更小的文件重试",
     };
   }
-  if (/model/iu.test(text) && /not (found|supported|available)|unknown|invalid|does not exist|不存在|不支持/iu.test(text)) {
+  if (
+    /model/iu.test(text) &&
+    /not (found|supported|available)|unknown|invalid|does not exist|不存在|不支持/iu.test(text)
+  ) {
     return {
       code: "cli_failed",
       title: "Codex CLI 不认识所选模型",
       detail: `Codex 报「${text.slice(0, 160)}」。当前账号可能没有这个模型的权限，或模型名写错了。`,
-      command: "在「AI 引擎设置」里把 Codex 模型改成账号可用的模型，或清空以跟随本机 ~/.codex/config.toml 的默认模型"
+      command:
+        "在「AI 引擎设置」里把 Codex 模型改成账号可用的模型，或清空以跟随本机 ~/.codex/config.toml 的默认模型",
     };
   }
   return {
     code: "cli_failed",
     title: "本机 Codex CLI 执行失败",
     detail: text ? text.slice(0, 200) : "Codex CLI 没有返回可用的错误信息。",
-    command: "可先在终端单独运行 codex --version 和 codex exec \"hello\" 确认 CLI 本身可用，再重试"
+    command: '可先在终端单独运行 codex --version 和 codex exec "hello" 确认 CLI 本身可用，再重试',
   };
 }
 
@@ -361,18 +422,24 @@ export function engineRunnerOfflineIssue(hint: string, code = ""): EngineCliIssu
       code: "cli_failed",
       title: "这台 Runner 上暂时用不了本机 CLI",
       detail: hint || "Runner 在线，但当前探测不到可用的本机 CLI。",
-      command: "① 终端执行 /opt/homebrew/bin/codebuddy --version（WorkBuddy CLI）或 codex --version（Codex CLI）确认 CLI 可用，用哪个账号都行　② 刚切换过 CLI 账号就等十几秒，Runner 会自动重新探测并恢复　③ 仍不行则重启 Runner：launchctl kickstart -k gui/$(id -u)/com.goodjob.local-runner"
+      command:
+        "① 终端执行 /opt/homebrew/bin/codebuddy --version（WorkBuddy CLI）或 codex --version（Codex CLI）确认 CLI 可用，用哪个账号都行　② 刚切换过 CLI 账号就等十几秒，Runner 会自动重新探测并恢复　③ 仍不行则重启 Runner：launchctl kickstart -k gui/$(id -u)/com.goodjob.local-runner",
     };
   }
-  const title = code === "AI_ENGINE_RUNNER_OFFLINE" ? "设置里指定的 Runner 当前不可用"
-    : code === "AI_ENGINE_WORKSPACE_MISSING" ? "本机 Runner 没有授权工作目录"
-      : code === "AI_ENGINE_RUNNER_UNAVAILABLE" ? "本地 Runner 暂时不可用（缺少 MySQL 持久化）"
-        : "本机 Runner 没有运行";
+  const title =
+    code === "AI_ENGINE_RUNNER_OFFLINE"
+      ? "设置里指定的 Runner 当前不可用"
+      : code === "AI_ENGINE_WORKSPACE_MISSING"
+        ? "本机 Runner 没有授权工作目录"
+        : code === "AI_ENGINE_RUNNER_UNAVAILABLE"
+          ? "本地 Runner 暂时不可用（缺少 MySQL 持久化）"
+          : "本机 Runner 没有运行";
   return {
     code: "cli_failed",
     title,
     detail: hint || "CRM 里没有在线的本地 Runner，任务无法派给本机 CLI。",
-    command: "cd ~/Desktop/GoodJob_private/goodjob-runner && node dist/cli.js start（或在系统里重新启动 com.goodjob.local-runner 服务）"
+    command:
+      "cd ~/Desktop/GoodJob_private/goodjob-runner && node dist/cli.js start（或在系统里重新启动 com.goodjob.local-runner 服务）",
   };
 }
 
@@ -398,7 +465,10 @@ export interface RunnableEngineCliTask {
  *
  * 两个值都为空时原样返回，不产生多余标记（Runner 侧也就不用解析）。
  */
-export function applyCliProfileToPrompt(prompt: string, patch: { model?: string; effort?: string }) {
+export function applyCliProfileToPrompt(
+  prompt: string,
+  patch: { model?: string; effort?: string },
+) {
   const model = String(patch.model || "").trim();
   const effort = String(patch.effort || "").trim();
   if (!model && !effort) return prompt;
@@ -418,7 +488,8 @@ export function applyCliProfileToPrompt(prompt: string, patch: { model?: string;
   if (start >= 0 && end > start) {
     try {
       const parsed = JSON.parse(header.slice(start, end + 1)) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) payload = parsed as Record<string, unknown>;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+        payload = parsed as Record<string, unknown>;
     } catch {
       // 标记本身坏了也不必救：重新序列化一份干净的即可
       payload = {};
@@ -441,19 +512,26 @@ export async function enqueueEngineCliTask(
    * 调用方用 engineCliProfile(settings, choice.adapter) 取：WorkBuddy 与 Codex 的模型命名不同，
    * 必须按实际派给的 CLI 取值（Runner 两个适配器都解析同一行标记）。
    */
-  profile: { model?: string; effort?: string } = {}
+  profile: { model?: string; effort?: string } = {},
 ): Promise<RunnableEngineCliTask> {
   const service = getLocalRunnerService();
   if (!service) {
-    throw new EngineUnavailableError("AI_ENGINE_RUNNER_UNAVAILABLE", "本地 Runner 需要 MySQL 持久化后才能使用 CLI 执行", 503);
+    throw new EngineUnavailableError(
+      "AI_ENGINE_RUNNER_UNAVAILABLE",
+      "本地 Runner 需要 MySQL 持久化后才能使用 CLI 执行",
+      503,
+    );
   }
   const task = await service.createTask(actor, {
     runnerId: choice.runnerId,
     adapter: choice.adapter,
-    prompt: applyCliProfileToPrompt(adaptEngineCliPromptForAdapter(prompt, choice.adapter), profile),
+    prompt: applyCliProfileToPrompt(
+      adaptEngineCliPromptForAdapter(prompt, choice.adapter),
+      profile,
+    ),
     workspace: choice.workspace,
     executionMode: "read_only",
-    timeoutSeconds
+    timeoutSeconds,
   });
   return {
     taskId: task.id,
@@ -461,7 +539,7 @@ export async function enqueueEngineCliTask(
     runnerName: choice.displayName,
     adapter: choice.adapter,
     workspace: choice.workspace,
-    engine: `${aiEngineAdapterLabel(choice.adapter)}${choice.cliVersion ? ` ${choice.cliVersion}` : ""}`
+    engine: `${aiEngineAdapterLabel(choice.adapter)}${choice.cliVersion ? ` ${choice.cliVersion}` : ""}`,
   };
 }
 
@@ -474,7 +552,7 @@ export function cliTaskDone(status: string) {
 /** 读一次 CLI 任务状态 */
 export async function readEngineCliTask(
   actor: SessionUser,
-  taskId: string
+  taskId: string,
 ): Promise<EngineCliTaskSnapshot | null> {
   const service = getLocalRunnerService();
   if (!service) return null;
@@ -487,10 +565,13 @@ export async function readEngineCliTask(
       errorMessage: detail.task.errorMessage || "",
       outputTruncated: Boolean(detail.task.outputTruncated),
       engine: "",
-      events: (detail.events || []).map((event) => ({ eventType: event.eventType, message: event.message || "" })),
+      events: (detail.events || []).map((event) => ({
+        eventType: event.eventType,
+        message: event.message || "",
+      })),
       runnerId: detail.task.runnerId,
       queuedAt: detail.task.queuedAt,
-      startedAt: detail.task.startedAt
+      startedAt: detail.task.startedAt,
     };
   } catch {
     return null;
@@ -526,13 +607,15 @@ export async function waitForEngineCliTask(
   taskId: string,
   waitMs: number,
   intervalMs = 2_000,
-  onTick?: (snapshot: EngineCliTaskSnapshot) => void
+  onTick?: (snapshot: EngineCliTaskSnapshot) => void,
 ): Promise<EngineCliTaskSnapshot | null> {
   const deadline = Date.now() + Math.max(0, waitMs);
   let snapshot = await readEngineCliTask(actor, taskId);
   onTick?.(snapshot!);
   while (snapshot && !cliTaskDone(snapshot.status) && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, Math.min(intervalMs, Math.max(250, deadline - Date.now()))));
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(intervalMs, Math.max(250, deadline - Date.now()))),
+    );
     snapshot = await readEngineCliTask(actor, taskId);
     onTick?.(snapshot!);
   }

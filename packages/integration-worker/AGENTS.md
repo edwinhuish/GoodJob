@@ -5,21 +5,21 @@
 
 ## 结构
 
-| 路径 | 内容 |
-| --- | --- |
-| `src/main.ts` | 进程入口 |
-| `src/runtime.ts` | 运行时装配：队列、仓储、驱动注册 |
-| `src/runtime-config.ts` / `runtime-config-test.ts` | 环境变量与运行配置解析（含自测） |
-| `src/queue.ts` | BullMQ 队列与任务调度 |
-| `src/integration-execution.ts` | 单次集成执行的编排 |
-| `src/repository.ts` | 数据访问（MySQL） |
-| `src/credential-vault.ts` | 凭据解密与生命周期 |
-| `src/network-policy.ts` | 出站网络策略（目标地址白名单/私网拦截） |
-| `src/oauth/` | OAuth 客户端与类型定义 |
-| `src/result-sanitizer.ts` | 结果脱敏，避免密钥与敏感字段外泄 |
-| `src/drivers/` | 连接器驱动：`connector-driver.ts`（接口）、`connector-driver-registry.ts`（注册表）与各厂商实现 |
-| `src/mcp/` | 原生 MCP 客户端、会话管理与工具 schema |
-| `tests/` | 集成与边界测试（`*.ts`，由 `package.json` 的 `test` 串行执行） |
+| 路径                                               | 内容                                                                                            |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src/main.ts`                                      | 进程入口                                                                                        |
+| `src/runtime.ts`                                   | 运行时装配：队列、仓储、驱动注册                                                                |
+| `src/runtime-config.ts` / `runtime-config-test.ts` | 环境变量与运行配置解析（含自测）                                                                |
+| `src/queue.ts`                                     | BullMQ 队列与任务调度                                                                           |
+| `src/integration-execution.ts`                     | 单次集成执行的编排                                                                              |
+| `src/repository.ts`                                | 数据访问（MySQL）                                                                               |
+| `src/credential-vault.ts`                          | 凭据解密与生命周期                                                                              |
+| `src/network-policy.ts`                            | 出站网络策略（目标地址白名单/私网拦截）                                                         |
+| `src/oauth/`                                       | OAuth 客户端与类型定义                                                                          |
+| `src/result-sanitizer.ts`                          | 结果脱敏，避免密钥与敏感字段外泄                                                                |
+| `src/drivers/`                                     | 连接器驱动：`connector-driver.ts`（接口）、`connector-driver-registry.ts`（注册表）与各厂商实现 |
+| `src/mcp/`                                         | 原生 MCP 客户端、会话管理与工具 schema                                                          |
+| `tests/`                                           | 集成与边界测试（`*.ts`，由 `package.json` 的 `test` 串行执行）                                  |
 
 ## 约束
 

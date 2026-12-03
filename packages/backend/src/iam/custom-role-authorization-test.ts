@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { canManageAccounts, canSeeOwner, hasIamPermission, hasIamScope, isPlatformIdentity } from "../auth.js";
+import {
+  canManageAccounts,
+  canSeeOwner,
+  hasIamPermission,
+  hasIamScope,
+  isPlatformIdentity,
+} from "../auth.js";
 import type { SessionUser } from "../types.js";
 import { scopeCovers } from "./iam-management-service.js";
 
@@ -18,9 +24,13 @@ const customRoleActor: SessionUser = {
     "commission.manage": ["org_subtree"],
     "training.manage": ["org_subtree"],
     "integration.manage": ["tenant"],
-    "document.manage": ["org_subtree"]
+    "document.manage": ["org_subtree"],
   },
-  iamDataScope: { permissionCode: "document.manage", tenantWide: false, ownerIds: ["custom_manager", "sales_child"] }
+  iamDataScope: {
+    permissionCode: "document.manage",
+    tenantWide: false,
+    ownerIds: ["custom_manager", "sales_child"],
+  },
 };
 
 assert.equal(canManageAccounts(customRoleActor), true);
@@ -44,4 +54,16 @@ const platform = { ...customRoleActor, iamSource: "platform" as const, iamDataSc
 assert.equal(isPlatformIdentity(platform), true);
 assert.equal(canSeeOwner(platform, "sales_child", "tenant_a"), false);
 
-console.log(JSON.stringify({ ok: true, customRoleEffective: true, defaultDeny: true, crossTenantBlocked: true, platformBusinessAccessBlocked: true }, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      customRoleEffective: true,
+      defaultDeny: true,
+      crossTenantBlocked: true,
+      platformBusinessAccessBlocked: true,
+    },
+    null,
+    2,
+  ),
+);

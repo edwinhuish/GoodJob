@@ -9,7 +9,7 @@ import { parseMysqlDump } from "../../frontend/src/mysql-dump-import.js";
 import {
   beginDatabaseBackup,
   deleteDatabaseBackup,
-  getDatabaseBackupJob
+  getDatabaseBackupJob,
 } from "./database-backup.js";
 import {
   beginMysqlDataImport,
@@ -17,7 +17,7 @@ import {
   failMysqlDataImport,
   getMysqlDataImport,
   importMysqlDataBatch,
-  MysqlDataImportError
+  MysqlDataImportError,
 } from "./mysql-data-import.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -44,15 +44,29 @@ try {
     company VARCHAR(255) NOT NULL,
     amount DECIMAL(18,2) NOT NULL
   ) ENGINE=InnoDB`);
-  await pool.query(
-    `INSERT INTO \`${table}\` (id,company,amount) VALUES (?,?,?),(?,?,?),(?,?,?)`,
-    ["m1", "Northwind Test", 12.5, "m2", "Atlas Test", 88, "m3", "Kanto Test", 305.75]
-  );
+  await pool.query(`INSERT INTO \`${table}\` (id,company,amount) VALUES (?,?,?),(?,?,?),(?,?,?)`, [
+    "m1",
+    "Northwind Test",
+    12.5,
+    "m2",
+    "Atlas Test",
+    88,
+    "m3",
+    "Kanto Test",
+    305.75,
+  ]);
 
-  const started = await beginDatabaseBackup({ actorId: "u_database_maintenance_test", allowedTables: [table] });
+  const started = await beginDatabaseBackup({
+    actorId: "u_database_maintenance_test",
+    allowedTables: [table],
+  });
   backupId = started.id;
   let backup = started;
-  for (let attempt = 0; attempt < 300 && ["queued", "running"].includes(backup.status); attempt += 1) {
+  for (
+    let attempt = 0;
+    attempt < 300 && ["queued", "running"].includes(backup.status);
+    attempt += 1
+  ) {
     await new Promise((resolveWait) => setTimeout(resolveWait, 100));
     backup = await getDatabaseBackupJob(backup.id);
   }
@@ -76,7 +90,7 @@ try {
     fileSha256: backup.fileSha256,
     conflictMode: "overwrite",
     tableRows: plan.tableRows,
-    ignoredStatements: plan.ignoredStatements
+    ignoredStatements: plan.ignoredStatements,
   });
   importId = importJob.id;
   const tableBatches = plan.batches.filter((batch) => batch.table === table);
@@ -88,7 +102,7 @@ try {
       table: batch.table,
       columns: batch.columns,
       rows: batch.rows,
-      tableComplete: index === tableBatches.length - 1
+      tableComplete: index === tableBatches.length - 1,
     });
   }
   const completed = await completeMysqlDataImport(importJob.id, "u_database_maintenance_test");
@@ -99,15 +113,18 @@ try {
   assert.ok(completed.events.some((event) => event.stage === "completed"));
 
   const [rows] = await pool.query(`SELECT id,company,amount FROM \`${table}\` ORDER BY id`);
-  assert.deepEqual((rows as Array<Record<string, unknown>>).map((row) => ({
-    id: String(row.id),
-    company: String(row.company),
-    amount: Number(row.amount)
-  })), [
-    { id: "m1", company: "Northwind Test", amount: 12.5 },
-    { id: "m2", company: "Atlas Test", amount: 88 },
-    { id: "m3", company: "Kanto Test", amount: 305.75 }
-  ]);
+  assert.deepEqual(
+    (rows as Array<Record<string, unknown>>).map((row) => ({
+      id: String(row.id),
+      company: String(row.company),
+      amount: Number(row.amount),
+    })),
+    [
+      { id: "m1", company: "Northwind Test", amount: 12.5 },
+      { id: "m2", company: "Atlas Test", amount: 88 },
+      { id: "m3", company: "Kanto Test", amount: 305.75 },
+    ],
+  );
 
   const failureJob = await beginMysqlDataImport({
     actorId: "u_database_maintenance_test",
@@ -115,17 +132,21 @@ try {
     fileSize: 128,
     fileSha256: "f".repeat(64),
     conflictMode: "skip",
-    tableRows: { [table]: 1 }
+    tableRows: { [table]: 1 },
   });
   failureImportId = failureJob.id;
-  await assert.rejects(() => importMysqlDataBatch({
-    jobId: failureJob.id,
-    actorId: "u_database_maintenance_test",
-    table,
-    columns: ["id", "missing_column"],
-    rows: [["invalid", "value"]],
-    tableComplete: true
-  }), /不存在的字段/u);
+  await assert.rejects(
+    () =>
+      importMysqlDataBatch({
+        jobId: failureJob.id,
+        actorId: "u_database_maintenance_test",
+        table,
+        columns: ["id", "missing_column"],
+        rows: [["invalid", "value"]],
+        tableComplete: true,
+      }),
+    /不存在的字段/u,
+  );
   await failMysqlDataImport(failureJob.id, "u_database_maintenance_test", "测试字段不兼容");
   const failedJob = await getMysqlDataImport(failureJob.id, "u_database_maintenance_test");
   assert.equal(failedJob.status, "failed");
@@ -136,25 +157,33 @@ try {
   process.env.MYSQL_LOCAL_BACKUP_ENABLED = "false";
   await assert.rejects(
     () => beginDatabaseBackup({ actorId: "u_database_maintenance_test", allowedTables: [table] }),
-    (error) => error instanceof MysqlDataImportError && error.status === 403
+    (error) => error instanceof MysqlDataImportError && error.status === 403,
   );
   process.env.MYSQL_LOCAL_BACKUP_ENABLED = "true";
   await deleteDatabaseBackup(backup.id);
   backupId = "";
 
-  console.log(JSON.stringify({
-    ok: true,
-    realMysql: true,
-    backedUpTables: 1,
-    migratedRows: completed.importedRows,
-    perTableEvents: completed.events.filter((event) => event.table === table).length,
-    failureReasonPersisted: true,
-    backupPolicyBlocked: true
-  }));
+  console.log(
+    JSON.stringify({
+      ok: true,
+      realMysql: true,
+      backedUpTables: 1,
+      migratedRows: completed.importedRows,
+      perTableEvents: completed.events.filter((event) => event.table === table).length,
+      failureReasonPersisted: true,
+      backupPolicyBlocked: true,
+    }),
+  );
 } finally {
   await pool.query(`DROP TABLE IF EXISTS \`${table}\``).catch(() => undefined);
-  if (importId) await pool.query("DELETE FROM goodjob_data_import_jobs WHERE id=?", [importId]).catch(() => undefined);
-  if (failureImportId) await pool.query("DELETE FROM goodjob_data_import_jobs WHERE id=?", [failureImportId]).catch(() => undefined);
+  if (importId)
+    await pool
+      .query("DELETE FROM goodjob_data_import_jobs WHERE id=?", [importId])
+      .catch(() => undefined);
+  if (failureImportId)
+    await pool
+      .query("DELETE FROM goodjob_data_import_jobs WHERE id=?", [failureImportId])
+      .catch(() => undefined);
   if (backupId) {
     process.env.MYSQL_LOCAL_BACKUP_ENABLED = "true";
     await deleteDatabaseBackup(backupId).catch(() => undefined);

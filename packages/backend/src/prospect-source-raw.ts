@@ -1,21 +1,14 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  createHmac,
-  randomBytes
-} from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { canonicalJsonStringify } from "./canonical-json.js";
 import type { CrmStore } from "./store.js";
 import type {
   ProspectSourceRawBatch,
   ProspectSourceRawHit,
-  ProspectSourceRawRecord
+  ProspectSourceRawRecord,
 } from "./types.js";
 
 export const PROSPECT_SOURCE_RAW_CONTRACT = "prospect_source_raw_v1";
-export const PROSPECT_SOURCE_RAW_SCHEMA_VERSION =
-  "fake-provider-source-records-v1";
+export const PROSPECT_SOURCE_RAW_SCHEMA_VERSION = "fake-provider-source-records-v1";
 export const PROSPECT_SOURCE_RAW_ENVELOPE_VERSION = "provider-raw-v1";
 
 const MAX_SOURCE_RECORDS = 10_000;
@@ -72,7 +65,7 @@ export class ProspectSourceRawError extends Error {
       | "PROSPECT_SOURCE_RAW_INVALID"
       | "PROSPECT_SOURCE_RAW_CONFLICT"
       | "PROSPECT_SOURCE_RAW_ENVELOPE_INVALID",
-    message: string
+    message: string,
   ) {
     super(message);
     this.name = "ProspectSourceRawError";
@@ -95,18 +88,12 @@ function canonical(value: unknown) {
   return result;
 }
 
-function assertJsonValue(
-  value: unknown,
-  depth = 0,
-  budget = { nodes: 0 }
-): void {
+function assertJsonValue(value: unknown, depth = 0, budget = { nodes: 0 }): void {
   budget.nodes += 1;
   if (depth > 30 || budget.nodes > 100_000) {
     invalid("Provider 原始记录层级或节点数量超限");
   }
-  if (value === null
-    || typeof value === "string"
-    || typeof value === "boolean") {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
     return;
   }
   if (typeof value === "number") {
@@ -151,16 +138,12 @@ function normalizedIso(value: string, fieldName: string) {
 }
 
 function normalizedSourceUrl(value: string) {
-  if (typeof value !== "string"
-    || !value.trim()
-    || value.length > 4_096) {
+  if (typeof value !== "string" || !value.trim() || value.length > 4_096) {
     invalid("Provider 原始记录 sourceUrl 无效");
   }
   try {
     const url = new URL(value.trim());
-    if (!["http:", "https:"].includes(url.protocol)
-      || url.username
-      || url.password) {
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
       invalid("Provider 原始记录 sourceUrl 只允许无凭据 HTTP(S) 地址");
     }
     return url.toString();
@@ -172,38 +155,36 @@ function normalizedSourceUrl(value: string) {
 
 export function normalizeProspectProviderSourceRecords(
   value: unknown,
-  expectedRawCount?: number
+  expectedRawCount?: number,
 ): ProspectProviderSourceRecordInput[] {
-  if (!Array.isArray(value)
-    || value.length > MAX_SOURCE_RECORDS
-    || (expectedRawCount !== undefined
-      && value.length !== expectedRawCount)) {
+  if (
+    !Array.isArray(value) ||
+    value.length > MAX_SOURCE_RECORDS ||
+    (expectedRawCount !== undefined && value.length !== expectedRawCount)
+  ) {
     invalid("Provider 原始记录数量与 rawCount 不一致或超过上限");
   }
   let batchBytes = 0;
   return value.map((candidate, index) => {
-    if (!candidate
-      || typeof candidate !== "object"
-      || Array.isArray(candidate)) {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
       invalid(`Provider 第 ${index + 1} 条原始记录结构无效`);
     }
     const record = candidate as Record<string, unknown>;
-    if (typeof record.providerRecordId !== "string"
-      || record.providerRecordId.length > 1_000
-      || typeof record.sourceUrl !== "string"
-      || typeof record.fetchedAt !== "string"
-      || !Object.prototype.hasOwnProperty.call(record, "payload")) {
+    if (
+      typeof record.providerRecordId !== "string" ||
+      record.providerRecordId.length > 1_000 ||
+      typeof record.sourceUrl !== "string" ||
+      typeof record.fetchedAt !== "string" ||
+      !Object.prototype.hasOwnProperty.call(record, "payload")
+    ) {
       invalid(`Provider 第 ${index + 1} 条原始记录字段无效`);
     }
     assertJsonValue(record.payload);
     const normalized: ProspectProviderSourceRecordInput = {
       providerRecordId: record.providerRecordId.trim(),
       sourceUrl: normalizedSourceUrl(record.sourceUrl),
-      fetchedAt: normalizedIso(
-        record.fetchedAt,
-        `Provider 第 ${index + 1} 条原始记录 fetchedAt`
-      ),
-      payload: structuredClone(record.payload)
+      fetchedAt: normalizedIso(record.fetchedAt, `Provider 第 ${index + 1} 条原始记录 fetchedAt`),
+      payload: structuredClone(record.payload),
     };
     const recordBytes = Buffer.byteLength(canonical(normalized), "utf8");
     batchBytes += recordBytes;
@@ -215,18 +196,21 @@ export function normalizeProspectProviderSourceRecords(
 }
 
 export function prospectProviderRawArtifactHash(
-  sourceRecords: readonly ProspectProviderSourceRecordInput[]
+  sourceRecords: readonly ProspectProviderSourceRecordInput[],
 ) {
-  return createHash("sha256").update(canonical({
-    contract: PROSPECT_SOURCE_RAW_CONTRACT,
-    responseSchemaVersion: PROSPECT_SOURCE_RAW_SCHEMA_VERSION,
-    sourceRecords
-  })).digest("hex");
+  return createHash("sha256")
+    .update(
+      canonical({
+        contract: PROSPECT_SOURCE_RAW_CONTRACT,
+        responseSchemaVersion: PROSPECT_SOURCE_RAW_SCHEMA_VERSION,
+        sourceRecords,
+      }),
+    )
+    .digest("hex");
 }
 
 function requireSecret(secret: string, label: string) {
-  if (typeof secret !== "string"
-    || Buffer.byteLength(secret, "utf8") < 32) {
+  if (typeof secret !== "string" || Buffer.byteLength(secret, "utf8") < 32) {
     invalid(`${label} 至少需要 32 字节`);
   }
 }
@@ -236,9 +220,7 @@ function sha256(value: unknown) {
 }
 
 function hmac(secret: string, value: unknown) {
-  return createHmac("sha256", secret)
-    .update(canonical(value))
-    .digest("hex");
+  return createHmac("sha256", secret).update(canonical(value)).digest("hex");
 }
 
 function rawEnvelopeKey(secret: string) {
@@ -269,67 +251,69 @@ export interface ReadProspectSourceRawRecordResult {
 function rawRecordAad(
   record: Pick<
     ProspectSourceRawRecord,
-    "id" | "teamId" | "ownerId" | "providerCode" | "connectionId"
-      | "endpointCode" | "sourceIdentityHash" | "artifactHash"
-      | "envelopeVersion" | "firstObservedAt" | "createdAt"
-  >
+    | "id"
+    | "teamId"
+    | "ownerId"
+    | "providerCode"
+    | "connectionId"
+    | "endpointCode"
+    | "sourceIdentityHash"
+    | "artifactHash"
+    | "envelopeVersion"
+    | "firstObservedAt"
+    | "createdAt"
+  >,
 ) {
-  return Buffer.from(canonical({
-    contract: PROSPECT_SOURCE_RAW_CONTRACT,
-    recordVersion: "prospect-source-raw-record-v1",
-    id: record.id,
-    teamId: record.teamId,
-    ownerId: record.ownerId,
-    providerCode: record.providerCode,
-    connectionId: record.connectionId,
-    endpointCode: record.endpointCode,
-    sourceIdentityHash: record.sourceIdentityHash,
-    artifactHash: record.artifactHash,
-    envelopeVersion: record.envelopeVersion,
-    firstObservedAt: record.firstObservedAt,
-    createdAt: record.createdAt
-  }), "utf8");
+  return Buffer.from(
+    canonical({
+      contract: PROSPECT_SOURCE_RAW_CONTRACT,
+      recordVersion: "prospect-source-raw-record-v1",
+      id: record.id,
+      teamId: record.teamId,
+      ownerId: record.ownerId,
+      providerCode: record.providerCode,
+      connectionId: record.connectionId,
+      endpointCode: record.endpointCode,
+      sourceIdentityHash: record.sourceIdentityHash,
+      artifactHash: record.artifactHash,
+      envelopeVersion: record.envelopeVersion,
+      firstObservedAt: record.firstObservedAt,
+      createdAt: record.createdAt,
+    }),
+    "utf8",
+  );
 }
 
 function encryptRawRecord(
   record: Parameters<typeof rawRecordAad>[0],
   value: RawRecordPlaintext,
-  secret: string
+  secret: string,
 ) {
   const iv = randomBytes(12);
-  const cipher = createCipheriv(
-    "aes-256-gcm",
-    rawEnvelopeKey(secret),
-    iv
-  );
+  const cipher = createCipheriv("aes-256-gcm", rawEnvelopeKey(secret), iv);
   cipher.setAAD(rawRecordAad(record));
-  const encrypted = Buffer.concat([
-    cipher.update(canonical(value), "utf8"),
-    cipher.final()
-  ]);
+  const encrypted = Buffer.concat([cipher.update(canonical(value), "utf8"), cipher.final()]);
   return [
     PROSPECT_SOURCE_RAW_ENVELOPE_VERSION,
     iv.toString("base64url"),
     cipher.getAuthTag().toString("base64url"),
-    encrypted.toString("base64url")
+    encrypted.toString("base64url"),
   ].join(".");
 }
 
-function decryptRawRecord(
-  record: ProspectSourceRawRecord,
-  secret: string
-): RawRecordPlaintext {
-  const [version, ivText, tagText, payloadText, ...rest] =
-    record.encryptedEnvelope.split(".");
-  if (rest.length
-    || version !== PROSPECT_SOURCE_RAW_ENVELOPE_VERSION
-    || record.envelopeVersion !== PROSPECT_SOURCE_RAW_ENVELOPE_VERSION
-    || !ivText
-    || !tagText
-    || !payloadText) {
+function decryptRawRecord(record: ProspectSourceRawRecord, secret: string): RawRecordPlaintext {
+  const [version, ivText, tagText, payloadText, ...rest] = record.encryptedEnvelope.split(".");
+  if (
+    rest.length ||
+    version !== PROSPECT_SOURCE_RAW_ENVELOPE_VERSION ||
+    record.envelopeVersion !== PROSPECT_SOURCE_RAW_ENVELOPE_VERSION ||
+    !ivText ||
+    !tagText ||
+    !payloadText
+  ) {
     throw new ProspectSourceRawError(
       "PROSPECT_SOURCE_RAW_ENVELOPE_INVALID",
-      "Provider 原始记录信封格式无效"
+      "Provider 原始记录信封格式无效",
     );
   }
   try {
@@ -349,18 +333,12 @@ function decryptRawRecord(
     if (iv.length !== 12 || tag.length !== 16 || !payload.length) {
       throw new Error("invalid envelope component length");
     }
-    const decipher = createDecipheriv(
-      "aes-256-gcm",
-      rawEnvelopeKey(secret),
-      iv,
-      { authTagLength: 16 }
-    );
+    const decipher = createDecipheriv("aes-256-gcm", rawEnvelopeKey(secret), iv, {
+      authTagLength: 16,
+    });
     decipher.setAAD(rawRecordAad(record));
     decipher.setAuthTag(tag);
-    const plaintext = Buffer.concat([
-      decipher.update(payload),
-      decipher.final()
-    ]).toString("utf8");
+    const plaintext = Buffer.concat([decipher.update(payload), decipher.final()]).toString("utf8");
     const parsed = JSON.parse(plaintext) as RawRecordPlaintext;
     if (canonical(parsed) !== plaintext) {
       throw new Error("non-canonical plaintext");
@@ -369,26 +347,26 @@ function decryptRawRecord(
   } catch {
     throw new ProspectSourceRawError(
       "PROSPECT_SOURCE_RAW_ENVELOPE_INVALID",
-      "Provider 原始记录信封完整性校验失败"
+      "Provider 原始记录信封完整性校验失败",
     );
   }
 }
 
 function sourceIdentityHash(
   input: AppendProspectSourceRawBatchInput,
-  source: ProspectProviderSourceRecordInput
+  source: ProspectProviderSourceRecordInput,
 ) {
   const identity = source.providerRecordId
     ? {
         kind: "provider_record_id",
-        value: source.providerRecordId
+        value: source.providerRecordId,
       }
     : {
         kind: "provider_payload",
         value: {
           sourceUrl: source.sourceUrl,
-          payload: source.payload
-        }
+          payload: source.payload,
+        },
       };
   return hmac(input.identitySecret, {
     contract: PROSPECT_SOURCE_RAW_CONTRACT,
@@ -398,7 +376,7 @@ function sourceIdentityHash(
     providerCode: input.providerCode,
     connectionId: input.connectionId,
     endpointCode: input.endpointCode,
-    identity
+    identity,
   });
 }
 
@@ -408,23 +386,26 @@ function artifactHash(source: ProspectProviderSourceRecordInput) {
     artifactVersion: "provider-source-artifact-v1",
     providerRecordId: source.providerRecordId,
     sourceUrl: source.sourceUrl,
-    payload: source.payload
+    payload: source.payload,
   });
 }
 
-function recordId(input: {
-  teamId: string;
-  ownerId: string;
-  providerCode: string;
-  connectionId: string;
-  endpointCode: string;
-  sourceIdentityHash: string;
-  artifactHash: string;
-}, identitySecret: string) {
+function recordId(
+  input: {
+    teamId: string;
+    ownerId: string;
+    providerCode: string;
+    connectionId: string;
+    endpointCode: string;
+    sourceIdentityHash: string;
+    artifactHash: string;
+  },
+  identitySecret: string,
+) {
   return `psrr_${hmac(identitySecret, {
     contract: PROSPECT_SOURCE_RAW_CONTRACT,
     idVersion: "prospect-source-raw-record-id-v1",
-    ...input
+    ...input,
   }).slice(0, 40)}`;
 }
 
@@ -437,7 +418,7 @@ function batchId(input: AppendProspectSourceRawBatchInput) {
     ledgerId: input.ledgerId,
     pageId: input.pageId,
     responseHash: input.responseHash,
-    settlementHash: input.settlementHash
+    settlementHash: input.settlementHash,
   }).slice(0, 40)}`;
 }
 
@@ -446,7 +427,7 @@ function hitId(batchIdValue: string, ordinal: number) {
     contract: PROSPECT_SOURCE_RAW_CONTRACT,
     idVersion: "prospect-source-raw-hit-id-v1",
     batchId: batchIdValue,
-    ordinal
+    ordinal,
   }).slice(0, 40)}`;
 }
 
@@ -454,7 +435,7 @@ function rawRecordHash(record: Omit<ProspectSourceRawRecord, "recordHash">) {
   return sha256({
     contract: PROSPECT_SOURCE_RAW_CONTRACT,
     recordVersion: "prospect-source-raw-record-v1",
-    ...record
+    ...record,
   });
 }
 
@@ -462,13 +443,13 @@ function rawHitHash(hit: Omit<ProspectSourceRawHit, "hitHash">) {
   return sha256({
     contract: PROSPECT_SOURCE_RAW_CONTRACT,
     hitVersion: "prospect-source-raw-hit-v1",
-    ...hit
+    ...hit,
   });
 }
 
 function rawBatchHash(
   batch: Omit<ProspectSourceRawBatch, "batchHash">,
-  hits: readonly ProspectSourceRawHit[]
+  hits: readonly ProspectSourceRawHit[],
 ) {
   return sha256({
     contract: PROSPECT_SOURCE_RAW_CONTRACT,
@@ -482,22 +463,24 @@ function rawBatchHash(
         recordId: hit.recordId,
         ordinal: hit.ordinal,
         fetchedAt: hit.fetchedAt,
-        hitHash: hit.hitHash
-      }))
+        hitHash: hit.hitHash,
+      })),
   });
 }
 
 function validatePolicy(policy: ProspectProviderRawPolicy) {
-  if (!policy
-    || typeof policy.licensePolicy !== "string"
-    || !policy.licensePolicy.trim()
-    || policy.licensePolicy.length > 200
-    || typeof policy.retentionPolicy !== "string"
-    || !policy.retentionPolicy.trim()
-    || policy.retentionPolicy.length > 200
-    || !Number.isInteger(policy.retentionDays)
-    || policy.retentionDays < 1
-    || policy.retentionDays > 3_650) {
+  if (
+    !policy ||
+    typeof policy.licensePolicy !== "string" ||
+    !policy.licensePolicy.trim() ||
+    policy.licensePolicy.length > 200 ||
+    typeof policy.retentionPolicy !== "string" ||
+    !policy.retentionPolicy.trim() ||
+    policy.retentionPolicy.length > 200 ||
+    !Number.isInteger(policy.retentionDays) ||
+    policy.retentionDays < 1 ||
+    policy.retentionDays > 3_650
+  ) {
     invalid("Provider 原始记录许可或保留策略无效");
   }
 }
@@ -511,38 +494,45 @@ function validateHash(value: string, label: string) {
 function verifyRecord(
   record: ProspectSourceRawRecord,
   expected: ProspectProviderSourceRecordInput,
-  input: AppendProspectSourceRawBatchInput
+  input: AppendProspectSourceRawBatchInput,
 ) {
   const expectedIdentityHash = sourceIdentityHash(input, expected);
   const expectedArtifactHash = artifactHash(expected);
-  if (record.teamId !== input.teamId
-    || record.ownerId !== input.ownerId
-    || record.providerCode !== input.providerCode
-    || record.connectionId !== input.connectionId
-    || record.endpointCode !== input.endpointCode
-    || record.sourceIdentityHash !== expectedIdentityHash
-    || record.artifactHash !== expectedArtifactHash
-    || record.id !== recordId({
-      teamId: input.teamId,
-      ownerId: input.ownerId,
-      providerCode: input.providerCode,
-      connectionId: input.connectionId,
-      endpointCode: input.endpointCode,
-      sourceIdentityHash: expectedIdentityHash,
-      artifactHash: expectedArtifactHash
-    }, input.identitySecret)
-    || record.envelopeHash !== createHash("sha256")
-      .update(record.encryptedEnvelope)
-      .digest("hex")
-    || record.recordHash !== rawRecordHash(recordWithoutHash(record))) {
+  if (
+    record.teamId !== input.teamId ||
+    record.ownerId !== input.ownerId ||
+    record.providerCode !== input.providerCode ||
+    record.connectionId !== input.connectionId ||
+    record.endpointCode !== input.endpointCode ||
+    record.sourceIdentityHash !== expectedIdentityHash ||
+    record.artifactHash !== expectedArtifactHash ||
+    record.id !==
+      recordId(
+        {
+          teamId: input.teamId,
+          ownerId: input.ownerId,
+          providerCode: input.providerCode,
+          connectionId: input.connectionId,
+          endpointCode: input.endpointCode,
+          sourceIdentityHash: expectedIdentityHash,
+          artifactHash: expectedArtifactHash,
+        },
+        input.identitySecret,
+      ) ||
+    record.envelopeHash !== createHash("sha256").update(record.encryptedEnvelope).digest("hex") ||
+    record.recordHash !== rawRecordHash(recordWithoutHash(record))
+  ) {
     conflict("Provider 原始记录已有事实与本次响应不一致");
   }
   const plaintext = decryptRawRecord(record, input.envelopeSecret);
-  if (canonical(plaintext) !== canonical({
-    providerRecordId: expected.providerRecordId,
-    sourceUrl: expected.sourceUrl,
-    payload: expected.payload
-  })) {
+  if (
+    canonical(plaintext) !==
+    canonical({
+      providerRecordId: expected.providerRecordId,
+      sourceUrl: expected.sourceUrl,
+      payload: expected.payload,
+    })
+  ) {
     conflict("Provider 原始记录解密内容与本次响应不一致");
   }
 }
@@ -564,30 +554,29 @@ function batchWithoutHash(batch: ProspectSourceRawBatch) {
 
 export function readProspectSourceRawRecord(
   store: CrmStore,
-  input: ReadProspectSourceRawRecordInput
+  input: ReadProspectSourceRawRecordInput,
 ): ReadProspectSourceRawRecordResult {
   requireSecret(input.envelopeSecret, "Provider 原始记录加密密钥");
-  const records = store.prospectSourceRawRecords.filter((item) =>
-    item.id === input.recordId
-    && item.teamId === input.teamId
-    && item.ownerId === input.ownerId
+  const records = store.prospectSourceRawRecords.filter(
+    (item) =>
+      item.id === input.recordId && item.teamId === input.teamId && item.ownerId === input.ownerId,
   );
   if (records.length !== 1) {
     conflict("Provider 原始记录不存在或不属于当前作用域");
   }
   const record = records[0]!;
-  if (record.envelopeHash !== createHash("sha256")
-      .update(record.encryptedEnvelope)
-      .digest("hex")
-    || record.recordHash !== rawRecordHash(recordWithoutHash(record))) {
+  if (
+    record.envelopeHash !== createHash("sha256").update(record.encryptedEnvelope).digest("hex") ||
+    record.recordHash !== rawRecordHash(recordWithoutHash(record))
+  ) {
     throw new ProspectSourceRawError(
       "PROSPECT_SOURCE_RAW_ENVELOPE_INVALID",
-      "Provider 原始记录完整性校验失败"
+      "Provider 原始记录完整性校验失败",
     );
   }
   return {
     record: structuredClone(record),
-    plaintext: structuredClone(decryptRawRecord(record, input.envelopeSecret))
+    plaintext: structuredClone(decryptRawRecord(record, input.envelopeSecret)),
   };
 }
 
@@ -595,33 +584,35 @@ function replayExistingBatch(
   store: CrmStore,
   batch: ProspectSourceRawBatch,
   normalizedRecords: readonly ProspectProviderSourceRecordInput[],
-  input: AppendProspectSourceRawBatchInput
+  input: AppendProspectSourceRawBatchInput,
 ): AppendProspectSourceRawBatchResult {
   const hits = store.prospectSourceRawHits
     .filter((item) => item.batchId === batch.id)
     .sort((left, right) => left.ordinal - right.ordinal);
-  if (batch.teamId !== input.teamId
-    || batch.ownerId !== input.ownerId
-    || batch.runId !== input.runId
-    || batch.shardId !== input.shardId
-    || batch.jobId !== input.jobId
-    || batch.attemptId !== input.attemptId
-    || batch.ledgerId !== input.ledgerId
-    || batch.pageId !== input.pageId
-    || batch.providerCode !== input.providerCode
-    || batch.connectionId !== input.connectionId
-    || batch.endpointCode !== input.endpointCode
-    || batch.adapterVersion !== input.adapterVersion
-    || batch.responseSchemaVersion !== input.responseSchemaVersion
-    || batch.responseHash !== input.responseHash
-    || batch.settlementHash !== input.settlementHash
-    || batch.rawArtifactHash !== input.rawArtifactHash
-    || batch.recordCount !== normalizedRecords.length
-    || batch.licensePolicy !== input.policy.licensePolicy.trim()
-    || batch.retentionPolicy !== input.policy.retentionPolicy.trim()
-    || batch.retentionDays !== input.policy.retentionDays
-    || hits.length !== batch.recordCount
-    || batch.batchHash !== rawBatchHash(batchWithoutHash(batch), hits)) {
+  if (
+    batch.teamId !== input.teamId ||
+    batch.ownerId !== input.ownerId ||
+    batch.runId !== input.runId ||
+    batch.shardId !== input.shardId ||
+    batch.jobId !== input.jobId ||
+    batch.attemptId !== input.attemptId ||
+    batch.ledgerId !== input.ledgerId ||
+    batch.pageId !== input.pageId ||
+    batch.providerCode !== input.providerCode ||
+    batch.connectionId !== input.connectionId ||
+    batch.endpointCode !== input.endpointCode ||
+    batch.adapterVersion !== input.adapterVersion ||
+    batch.responseSchemaVersion !== input.responseSchemaVersion ||
+    batch.responseHash !== input.responseHash ||
+    batch.settlementHash !== input.settlementHash ||
+    batch.rawArtifactHash !== input.rawArtifactHash ||
+    batch.recordCount !== normalizedRecords.length ||
+    batch.licensePolicy !== input.policy.licensePolicy.trim() ||
+    batch.retentionPolicy !== input.policy.retentionPolicy.trim() ||
+    batch.retentionDays !== input.policy.retentionDays ||
+    hits.length !== batch.recordCount ||
+    batch.batchHash !== rawBatchHash(batchWithoutHash(batch), hits)
+  ) {
     conflict("Provider 原始批次已有事实不完整或与本次响应冲突");
   }
   const resultRecords: ProspectSourceRawRecord[] = [];
@@ -629,24 +620,24 @@ function replayExistingBatch(
   for (let index = 0; index < normalizedRecords.length; index += 1) {
     const hit = hits[index];
     const expected = normalizedRecords[index]!;
-    if (!hit
-      || hit.id !== hitId(batch.id, index + 1)
-      || hit.teamId !== batch.teamId
-      || hit.ownerId !== batch.ownerId
-      || hit.runId !== batch.runId
-      || hit.shardId !== batch.shardId
-      || hit.jobId !== batch.jobId
-      || hit.attemptId !== batch.attemptId
-      || hit.ledgerId !== batch.ledgerId
-      || hit.pageId !== batch.pageId
-      || hit.ordinal !== index + 1
-      || hit.fetchedAt !== expected.fetchedAt
-      || hit.hitHash !== rawHitHash(hitWithoutHash(hit))) {
+    if (
+      !hit ||
+      hit.id !== hitId(batch.id, index + 1) ||
+      hit.teamId !== batch.teamId ||
+      hit.ownerId !== batch.ownerId ||
+      hit.runId !== batch.runId ||
+      hit.shardId !== batch.shardId ||
+      hit.jobId !== batch.jobId ||
+      hit.attemptId !== batch.attemptId ||
+      hit.ledgerId !== batch.ledgerId ||
+      hit.pageId !== batch.pageId ||
+      hit.ordinal !== index + 1 ||
+      hit.fetchedAt !== expected.fetchedAt ||
+      hit.hitHash !== rawHitHash(hitWithoutHash(hit))
+    ) {
       conflict("Provider 原始命中已有事实不完整或顺序冲突");
     }
-    const recordRows = store.prospectSourceRawRecords.filter((item) =>
-      item.id === hit.recordId
-    );
+    const recordRows = store.prospectSourceRawRecords.filter((item) => item.id === hit.recordId);
     if (recordRows.length !== 1) {
       conflict("Provider 原始命中引用的记录不存在或不唯一");
     }
@@ -661,13 +652,13 @@ function replayExistingBatch(
     idempotent: true,
     batch: structuredClone(batch),
     records: structuredClone(resultRecords),
-    hits: structuredClone(hits)
+    hits: structuredClone(hits),
   };
 }
 
 export function appendProspectSourceRawBatch(
   store: CrmStore,
-  rawInput: AppendProspectSourceRawBatchInput
+  rawInput: AppendProspectSourceRawBatchInput,
 ): AppendProspectSourceRawBatchResult {
   requireSecret(rawInput.envelopeSecret, "Provider 原始记录加密密钥");
   requireSecret(rawInput.identitySecret, "Provider 原始记录身份密钥");
@@ -684,20 +675,19 @@ export function appendProspectSourceRawBatch(
     rawInput.providerCode,
     rawInput.connectionId,
     rawInput.endpointCode,
-    rawInput.adapterVersion
+    rawInput.adapterVersion,
   ];
-  if (required.some((item) => typeof item !== "string" || !item.trim())
-    || rawInput.responseSchemaVersion
-      !== PROSPECT_SOURCE_RAW_SCHEMA_VERSION) {
+  if (
+    required.some((item) => typeof item !== "string" || !item.trim()) ||
+    rawInput.responseSchemaVersion !== PROSPECT_SOURCE_RAW_SCHEMA_VERSION
+  ) {
     invalid("Provider 原始批次作用域或响应版本无效");
   }
   validateHash(rawInput.responseHash, "Provider 响应摘要");
   validateHash(rawInput.settlementHash, "Provider 结算摘要");
   validateHash(rawInput.rawArtifactHash, "Provider 原始工件摘要");
   const createdAt = normalizedIso(rawInput.createdAt, "Provider 原始批次时间");
-  const sourceRecords = normalizeProspectProviderSourceRecords(
-    rawInput.sourceRecords
-  );
+  const sourceRecords = normalizeProspectProviderSourceRecords(rawInput.sourceRecords);
   const input: AppendProspectSourceRawBatchInput = {
     ...rawInput,
     teamId: rawInput.teamId.trim(),
@@ -716,38 +706,33 @@ export function appendProspectSourceRawBatch(
     policy: {
       licensePolicy: rawInput.policy.licensePolicy.trim(),
       retentionPolicy: rawInput.policy.retentionPolicy.trim(),
-      retentionDays: rawInput.policy.retentionDays
+      retentionDays: rawInput.policy.retentionDays,
     },
-    createdAt
+    createdAt,
   };
-  if (prospectProviderRawArtifactHash(sourceRecords)
-    !== input.rawArtifactHash) {
+  if (prospectProviderRawArtifactHash(sourceRecords) !== input.rawArtifactHash) {
     conflict("Provider 原始工件摘要与响应记录不一致");
   }
 
-  const batchesForLedger = store.prospectSourceRawBatches.filter((item) =>
-    item.ledgerId === input.ledgerId
+  const batchesForLedger = store.prospectSourceRawBatches.filter(
+    (item) => item.ledgerId === input.ledgerId,
   );
   if (batchesForLedger.length > 1) {
     conflict("同一 Provider 账本存在多个原始批次");
   }
   if (batchesForLedger.length === 1) {
-    return replayExistingBatch(
-      store,
-      batchesForLedger[0]!,
-      sourceRecords,
-      input
-    );
+    return replayExistingBatch(store, batchesForLedger[0]!, sourceRecords, input);
   }
 
   const id = batchId(input);
-  if (store.prospectSourceRawBatches.some((item) => item.id === id)
-    || store.prospectSourceRawHits.some((item) => item.batchId === id)) {
+  if (
+    store.prospectSourceRawBatches.some((item) => item.id === id) ||
+    store.prospectSourceRawHits.some((item) => item.batchId === id)
+  ) {
     conflict("Provider 原始批次标识已被其它事实占用");
   }
   const retentionUntil = new Date(
-    new Date(createdAt).getTime()
-      + input.policy.retentionDays * 86_400_000
+    new Date(createdAt).getTime() + input.policy.retentionDays * 86_400_000,
   ).toISOString();
   const records: ProspectSourceRawRecord[] = [];
   const hits: ProspectSourceRawHit[] = [];
@@ -755,25 +740,32 @@ export function appendProspectSourceRawBatch(
   const seenRecordIds = new Set<string>();
   const recordsById = new Map<string, ProspectSourceRawRecord>();
   const recordsByVersion = new Map<string, ProspectSourceRawRecord>();
-  const versionKey = (record: Pick<
-    ProspectSourceRawRecord,
-    "teamId" | "ownerId" | "providerCode" | "connectionId"
-      | "endpointCode" | "sourceIdentityHash" | "artifactHash"
-  >) => canonical({
-    teamId: record.teamId,
-    ownerId: record.ownerId,
-    providerCode: record.providerCode,
-    connectionId: record.connectionId,
-    endpointCode: record.endpointCode,
-    sourceIdentityHash: record.sourceIdentityHash,
-    artifactHash: record.artifactHash
-  });
+  const versionKey = (
+    record: Pick<
+      ProspectSourceRawRecord,
+      | "teamId"
+      | "ownerId"
+      | "providerCode"
+      | "connectionId"
+      | "endpointCode"
+      | "sourceIdentityHash"
+      | "artifactHash"
+    >,
+  ) =>
+    canonical({
+      teamId: record.teamId,
+      ownerId: record.ownerId,
+      providerCode: record.providerCode,
+      connectionId: record.connectionId,
+      endpointCode: record.endpointCode,
+      sourceIdentityHash: record.sourceIdentityHash,
+      artifactHash: record.artifactHash,
+    });
   const indexRecord = (record: ProspectSourceRawRecord) => {
     const byId = recordsById.get(record.id);
     const key = versionKey(record);
     const byVersion = recordsByVersion.get(key);
-    if ((byId && byId !== record)
-      || (byVersion && byVersion.id !== record.id)) {
+    if ((byId && byId !== record) || (byVersion && byVersion.id !== record.id)) {
       conflict("Provider 原始记录身份与版本事实不唯一");
     }
     recordsById.set(record.id, record);
@@ -787,15 +779,18 @@ export function appendProspectSourceRawBatch(
     const source = sourceRecords[index]!;
     const identityHash = sourceIdentityHash(input, source);
     const sourceArtifactHash = artifactHash(source);
-    const idValue = recordId({
-      teamId: input.teamId,
-      ownerId: input.ownerId,
-      providerCode: input.providerCode,
-      connectionId: input.connectionId,
-      endpointCode: input.endpointCode,
-      sourceIdentityHash: identityHash,
-      artifactHash: sourceArtifactHash
-    }, input.identitySecret);
+    const idValue = recordId(
+      {
+        teamId: input.teamId,
+        ownerId: input.ownerId,
+        providerCode: input.providerCode,
+        connectionId: input.connectionId,
+        endpointCode: input.endpointCode,
+        sourceIdentityHash: identityHash,
+        artifactHash: sourceArtifactHash,
+      },
+      input.identitySecret,
+    );
     const recordVersionKey = versionKey({
       teamId: input.teamId,
       ownerId: input.ownerId,
@@ -803,12 +798,11 @@ export function appendProspectSourceRawBatch(
       connectionId: input.connectionId,
       endpointCode: input.endpointCode,
       sourceIdentityHash: identityHash,
-      artifactHash: sourceArtifactHash
+      artifactHash: sourceArtifactHash,
     });
     const recordById = recordsById.get(idValue);
     const recordByVersion = recordsByVersion.get(recordVersionKey);
-    if (recordById && recordByVersion
-      && recordById.id !== recordByVersion.id) {
+    if (recordById && recordByVersion && recordById.id !== recordByVersion.id) {
       conflict("Provider 原始记录身份与版本事实不唯一");
     }
     let record = recordById || recordByVersion;
@@ -826,23 +820,25 @@ export function appendProspectSourceRawBatch(
         artifactHash: sourceArtifactHash,
         envelopeVersion: PROSPECT_SOURCE_RAW_ENVELOPE_VERSION,
         firstObservedAt: source.fetchedAt,
-        createdAt
+        createdAt,
       } as const;
-      const encryptedEnvelope = encryptRawRecord(recordBase, {
-        providerRecordId: source.providerRecordId,
-        sourceUrl: source.sourceUrl,
-        payload: source.payload
-      }, input.envelopeSecret);
+      const encryptedEnvelope = encryptRawRecord(
+        recordBase,
+        {
+          providerRecordId: source.providerRecordId,
+          sourceUrl: source.sourceUrl,
+          payload: source.payload,
+        },
+        input.envelopeSecret,
+      );
       const withoutHash: Omit<ProspectSourceRawRecord, "recordHash"> = {
         ...recordBase,
         encryptedEnvelope,
-        envelopeHash: createHash("sha256")
-          .update(encryptedEnvelope)
-          .digest("hex")
+        envelopeHash: createHash("sha256").update(encryptedEnvelope).digest("hex"),
       };
       record = {
         ...withoutHash,
-        recordHash: rawRecordHash(withoutHash)
+        recordHash: rawRecordHash(withoutHash),
       };
       newRecords.push(record);
       indexRecord(record);
@@ -865,11 +861,11 @@ export function appendProspectSourceRawBatch(
       pageId: input.pageId,
       ordinal: index + 1,
       fetchedAt: source.fetchedAt,
-      createdAt
+      createdAt,
     };
     hits.push({
       ...hitWithoutDigest,
-      hitHash: rawHitHash(hitWithoutDigest)
+      hitHash: rawHitHash(hitWithoutDigest),
     });
   }
 
@@ -896,11 +892,11 @@ export function appendProspectSourceRawBatch(
     retentionPolicy: input.policy.retentionPolicy,
     retentionDays: input.policy.retentionDays,
     retentionUntil,
-    createdAt
+    createdAt,
   };
   const batch: ProspectSourceRawBatch = {
     ...batchWithoutDigest,
-    batchHash: rawBatchHash(batchWithoutDigest, hits)
+    batchHash: rawBatchHash(batchWithoutDigest, hits),
   };
   store.prospectSourceRawRecords.push(...newRecords);
   store.prospectSourceRawBatches.push(batch);
@@ -909,6 +905,6 @@ export function appendProspectSourceRawBatch(
     idempotent: false,
     batch: structuredClone(batch),
     records: structuredClone(records),
-    hits: structuredClone(hits)
+    hits: structuredClone(hits),
   };
 }

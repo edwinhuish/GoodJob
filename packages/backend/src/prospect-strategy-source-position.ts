@@ -3,7 +3,7 @@ import { canonicalJsonStringify } from "./canonical-json.js";
 import type {
   ProspectRunShard,
   ProspectSearchRun,
-  ProspectStrategySourcePosition
+  ProspectStrategySourcePosition,
 } from "./types.js";
 
 export type ProspectStrategySourcePositionIdentity = Pick<
@@ -47,12 +47,12 @@ export function prospectStrategySourcePositionIdentity(input: {
     catalogVersion: input.shard.catalogVersion,
     timeWindowMode: timeWindow.mode,
     timeWindowFrom: timeWindow.from,
-    timeWindowTo: timeWindow.to
+    timeWindowTo: timeWindow.to,
   };
 }
 
 export function prospectStrategySourcePositionIdentityHash(
-  identity: ProspectStrategySourcePositionIdentity
+  identity: ProspectStrategySourcePositionIdentity,
 ) {
   const canonicalIdentity: ProspectStrategySourcePositionIdentity = {
     teamId: identity.teamId,
@@ -69,9 +69,7 @@ export function prospectStrategySourcePositionIdentityHash(
     catalogVersion: identity.catalogVersion,
     timeWindowMode: identity.timeWindowMode,
     timeWindowFrom: identity.timeWindowFrom,
-    timeWindowTo: identity.timeWindowTo
+    timeWindowTo: identity.timeWindowTo,
   };
-  return createHash("sha256")
-    .update(canonicalJsonStringify(canonicalIdentity))
-    .digest("hex");
+  return createHash("sha256").update(canonicalJsonStringify(canonicalIdentity)).digest("hex");
 }

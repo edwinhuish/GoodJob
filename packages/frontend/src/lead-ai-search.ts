@@ -25,8 +25,9 @@ export function resolveLeadAiSearchDraft(draft: LeadAiSearchDraft): ResolvedLead
   const products = normalizedValues(draft.products);
   if (!products.length) throw new Error("AI 解析结果中的产品关键词不能为空");
   const requestedMarkets = normalizedValues(draft.markets);
-  const marketOpen = requestedMarkets.length === 0
-    || requestedMarkets.some((market) => /^(global|全球|all|worldwide|不限)$/i.test(market));
+  const marketOpen =
+    requestedMarkets.length === 0 ||
+    requestedMarkets.some((market) => /^(global|全球|all|worldwide|不限)$/i.test(market));
   return {
     parsedName: draft.name.trim(),
     products,
@@ -34,6 +35,6 @@ export function resolveLeadAiSearchDraft(draft: LeadAiSearchDraft): ResolvedLead
     industries: normalizedValues(draft.industries),
     exclusions: normalizedValues(draft.exclusions),
     customerType: draft.customerType.trim() || "*",
-    marketOpen
+    marketOpen,
   };
 }

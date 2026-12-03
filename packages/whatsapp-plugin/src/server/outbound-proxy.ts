@@ -23,7 +23,7 @@ export function configureOutboundProxy(proxyUrl: string | undefined): void {
 
 export function isProxiedHost(
   rawUrl: string,
-  suffixes: readonly string[] = META_PROXIED_HOST_SUFFIXES
+  suffixes: readonly string[] = META_PROXIED_HOST_SUFFIXES,
 ): boolean {
   let hostname: string;
   try {

@@ -20,7 +20,7 @@ const user: User = {
   teamId,
   avatar: "EF",
   status: "active",
-  authVersion: 1
+  authVersion: 1,
 };
 
 const existingCustomer: Customer = {
@@ -42,7 +42,7 @@ const existingCustomer: Customer = {
   website: "https://existing-pump.example",
   defaultPortDischarge: "",
   defaultIncoterm: "",
-  defaultPaymentTerm: ""
+  defaultPaymentTerm: "",
 };
 
 const provider: LeadProvider = defineProvider({
@@ -59,32 +59,34 @@ const provider: LeadProvider = defineProvider({
   networkPolicy: {
     allowedHosts: ["fixture.example"],
     allowedPathPrefixes: ["/"],
-    allowedMethods: ["GET"]
+    allowedMethods: ["GET"],
   },
   async search() {
     return {
-      records: [{
-        company: "Existing Pump GmbH",
-        country: "Germany",
-        business: "Industrial pump distributor",
-        officialWebsite: "https://existing-pump.example/products",
-        sourceUrl: "https://fixture.example/existing-pump",
-        contact: "Anna",
-        contactInfo: "sales@existing-pump.example",
-        description: "Should be filtered because it is already a customer.",
-        confidence: 70,
-        providerRecordId: "fixture-existing-pump",
-        recordType: "discovery_page",
-        evidenceSummary: "Existing customer candidate",
-        matchedFields: ["company", "officialWebsite", "country"]
-      }],
+      records: [
+        {
+          company: "Existing Pump GmbH",
+          country: "Germany",
+          business: "Industrial pump distributor",
+          officialWebsite: "https://existing-pump.example/products",
+          sourceUrl: "https://fixture.example/existing-pump",
+          contact: "Anna",
+          contactInfo: "sales@existing-pump.example",
+          description: "Should be filtered because it is already a customer.",
+          confidence: 70,
+          providerRecordId: "fixture-existing-pump",
+          recordType: "discovery_page",
+          evidenceSummary: "Existing customer candidate",
+          matchedFields: ["company", "officialWebsite", "country"],
+        },
+      ],
       rawCount: 1,
-      exhausted: true
+      exhausted: true,
     };
   },
   async health() {
     return { ok: true, message: "ok" };
-  }
+  },
 });
 
 const catalog: ProviderCatalogItem = {
@@ -98,14 +100,23 @@ const catalog: ProviderCatalogItem = {
   officialDocsUrl: "",
   capabilities: ["web"],
   allowedFields: [
-    "company", "officialWebsite", "country", "business", "contact",
-    "contactInfo", "description", "providerRecordId", "sourceUrl",
-    "recordType", "evidenceSummary", "matchedFields"
+    "company",
+    "officialWebsite",
+    "country",
+    "business",
+    "contact",
+    "contactInfo",
+    "description",
+    "providerRecordId",
+    "sourceUrl",
+    "recordType",
+    "evidenceSummary",
+    "matchedFields",
   ],
   fieldAuthority: {
     company: "discovery",
     officialWebsite: "discovery",
-    country: "discovery"
+    country: "discovery",
   },
   licensePolicy: { tier: "free", requiresKey: false },
   defaultRatePolicy: {},
@@ -114,7 +125,7 @@ const catalog: ProviderCatalogItem = {
   version: "existing-filter-test-v1",
   reviewedAt: now,
   createdAt: now,
-  updatedAt: now
+  updatedAt: now,
 };
 
 const snapshots = {
@@ -122,7 +133,7 @@ const snapshots = {
   customers: structuredClone(store.customers),
   leads: structuredClone(store.leads),
   opportunities: structuredClone(store.websiteOpportunities),
-  catalog: structuredClone(store.providerCatalog)
+  catalog: structuredClone(store.providerCatalog),
 };
 const originalPersist = store.persist;
 const originalPersistProspectCandidates = store.persistProspectCandidates;
@@ -143,46 +154,51 @@ try {
     throw new Error("Cannot start existing CRM filter test server");
   }
   try {
-    const response = await fetch(
-      `http://127.0.0.1:${address.port}/api/lead-finder/search`,
-      {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${signToken(publicUser(user))}`,
-          "content-type": "application/json"
-        },
-        body: JSON.stringify({
-          goal: "Find German pump distributors",
-          productKeywords: "industrial pump",
-          countries: "Germany",
-          customerType: "Distributor",
-          sources: [providerId],
-          limit: 5
-        })
-      }
-    );
-    const json = await response.json() as Record<string, any>;
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/lead-finder/search`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${signToken(publicUser(user))}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        goal: "Find German pump distributors",
+        productKeywords: "industrial pump",
+        countries: "Germany",
+        customerType: "Distributor",
+        sources: [providerId],
+        limit: 5,
+      }),
+    });
+    const json = (await response.json()) as Record<string, any>;
     assert.equal(response.status, 200, JSON.stringify(json));
     assert.equal(json.opportunities.length, 0);
     assert.equal(json.incrementalStats.rawCount, 1);
     assert.equal(json.incrementalStats.existingFilteredCount, 1);
-    assert.equal(store.websiteOpportunities.some((item) =>
-      item.company === "Existing Pump GmbH"
-      && item.teamId === teamId
-    ), false);
+    assert.equal(
+      store.websiteOpportunities.some(
+        (item) => item.company === "Existing Pump GmbH" && item.teamId === teamId,
+      ),
+      false,
+    );
     assert.ok(
       (json.skipped || []).some((item: string) => item.includes("客户库")),
-      JSON.stringify(json.skipped)
+      JSON.stringify(json.skipped),
     );
   } finally {
     server.close();
   }
 
-  console.log(JSON.stringify({
-    ok: true,
-    existingFilteredCount: 1,
-    returned: 0
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        existingFilteredCount: 1,
+        returned: 0,
+      },
+      null,
+      2,
+    ),
+  );
 } finally {
   store.persist = originalPersist;
   store.persistProspectCandidates = originalPersistProspectCandidates;
@@ -192,12 +208,8 @@ try {
   store.websiteOpportunities.splice(
     0,
     store.websiteOpportunities.length,
-    ...snapshots.opportunities
+    ...snapshots.opportunities,
   );
-  store.providerCatalog.splice(
-    0,
-    store.providerCatalog.length,
-    ...snapshots.catalog
-  );
+  store.providerCatalog.splice(0, store.providerCatalog.length, ...snapshots.catalog);
   LEAD_PROVIDERS.splice(providerStartIndex);
 }

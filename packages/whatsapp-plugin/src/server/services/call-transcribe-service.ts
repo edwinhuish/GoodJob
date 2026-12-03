@@ -163,11 +163,14 @@ const NON_SPEECH_MARKER = /^(?:\[[^\]]{0,40}\]|\([^)]{0,40}\)|（[^）]{0,40}）
  * 复读要**不区分大小写**：whisper 的典型产物是「Wait wait wait wait」（首词大写、后面小写），
  * 区分大小写时一个都匹配不到 —— 这条已经踩过一次，别去掉 `i`。
  */
-const REPEATED_WORD = /^([\p{L}\p{N}'’-]{1,12})(?:[\s,，.。!！?？…、-]+\1){5,}[\s.。!！?？…、-]*$/iu;
+const REPEATED_WORD =
+  /^([\p{L}\p{N}'’-]{1,12})(?:[\s,，.。!！?？…、-]+\1){5,}[\s.。!！?？…、-]*$/iu;
 
 /** 清洗一段转写结果：只删掉"明确没有内容"的产物，正文一个字都不改。 */
 export function cleanTranscript(text: string): string {
-  const value = String(text ?? "").replace(/\s+/gu, " ").trim();
+  const value = String(text ?? "")
+    .replace(/\s+/gu, " ")
+    .trim();
   if (!value) return "";
   if (NON_SPEECH_MARKER.test(value)) return "";
   if (REPEATED_WORD.test(value)) return "";
@@ -193,7 +196,7 @@ function resolveBinary(): string {
   return firstExisting([
     path.join(os.homedir(), ".goodjob-whisper", "bin", "whisper-server"),
     "/opt/homebrew/bin/whisper-server",
-    "/usr/local/bin/whisper-server"
+    "/usr/local/bin/whisper-server",
   ]);
 }
 
@@ -204,13 +207,14 @@ function resolveBinary(): string {
  */
 function resolveModel(): { name: string; modelPath: string } {
   const explicit = String(process.env.WHISPER_MODEL_PATH ?? "").trim();
-  if (explicit) return { name: path.basename(explicit).replace(/^ggml-|\.bin$/g, ""), modelPath: explicit };
+  if (explicit)
+    return { name: path.basename(explicit).replace(/^ggml-|\.bin$/g, ""), modelPath: explicit };
   const home = os.homedir();
   const candidates = [
     path.join(home, ".goodjob-whisper", "models", "ggml-small.bin"),
     path.join(home, ".goodjob-whisper", "ggml-small.bin"),
     path.join(home, ".goodjob-whisper", "models", "ggml-base.bin"),
-    path.join(home, ".goodjob-whisper", "ggml-base.bin")
+    path.join(home, ".goodjob-whisper", "ggml-base.bin"),
   ];
   const modelPath = firstExisting(candidates);
   const name = modelPath ? path.basename(modelPath).replace(/^ggml-|\.bin$/g, "") : "small";
@@ -291,7 +295,7 @@ export class CallTranscribeService {
       running: Boolean(this.child && this.child.exitCode === null) || this.external,
       model: model.name,
       modelPath: model.modelPath,
-      reason
+      reason,
     };
   }
 
@@ -306,12 +310,17 @@ export class CallTranscribeService {
     }
 
     const args = [
-      "-m", this.modelInfo().modelPath,
-      "--host", "127.0.0.1",
-      "--port", String(this.port),
-      "-l", String(process.env.WHISPER_LANGUAGE ?? "auto"),
-      "-t", String(Math.max(2, Math.floor((os.cpus()?.length ?? 4) / 2))),
-      "-nt"
+      "-m",
+      this.modelInfo().modelPath,
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(this.port),
+      "-l",
+      String(process.env.WHISPER_LANGUAGE ?? "auto"),
+      "-t",
+      String(Math.max(2, Math.floor((os.cpus()?.length ?? 4) / 2))),
+      "-nt",
     ];
     const child = spawn(this.binaryPath(), args, { stdio: ["ignore", "pipe", "pipe"] });
     this.child = child;
@@ -364,7 +373,7 @@ export class CallTranscribeService {
   /** 打一次 `/inference`。`verbose` 时服务端会回 `language`，用于判断要不要补跑简体。 */
   private async request(
     wav: Buffer,
-    options: { language: string; prompt?: string; verbose?: boolean }
+    options: { language: string; prompt?: string; verbose?: boolean },
   ): Promise<{ text: string; language: string }> {
     const form = new FormData();
     form.append("file", new Blob([wav], { type: "audio/wav" }), "chunk.wav");
@@ -375,7 +384,7 @@ export class CallTranscribeService {
     const response = await fetch(`http://127.0.0.1:${this.port}/inference`, {
       method: "POST",
       body: form,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     const text = await response.text();
     if (!response.ok) throw new Error(`whisper-server ${response.status}：${text.slice(0, 200)}`);
@@ -399,7 +408,7 @@ export class CallTranscribeService {
    */
   async transcribe(
     pcm: Buffer,
-    options: { sampleRate?: number; language?: string; prompt?: string } = {}
+    options: { sampleRate?: number; language?: string; prompt?: string } = {},
   ): Promise<{ text: string; language: string }> {
     if (!pcm.length) return { text: "", language: "" };
     await this.ensure();
@@ -413,7 +422,8 @@ export class CallTranscribeService {
         const prompt = options.prompt ?? promptForLanguage(language);
         const first = await this.request(wav, { language, prompt, verbose: true });
         const used = first.language || language;
-        if (!needsSimplifiedZh(first.text, used)) return { text: cleanTranscript(first.text), language: used };
+        if (!needsSimplifiedZh(first.text, used))
+          return { text: cleanTranscript(first.text), language: used };
         // 仍出繁体：用更短的纯普通话 prompt 再压一次（长 prompt 里的英文缩写有时会把模型带回繁体）。
         const second = await this.request(wav, { language: "zh", prompt: SIMPLIFIED_ZH_PROMPT });
         return { text: cleanTranscript(second.text || first.text), language: "zh" };
@@ -429,14 +439,18 @@ export class CallTranscribeService {
       if (!retryPrompt) return { text: cleanTranscript(probe.text), language: detected };
       // 语种被复核改过时，第一遍的文本是按错语种解出来的，必须重跑；
       // 没改的话第一遍已经是对的（只是没带热词），照样重跑一遍换准确率。
-      const second = await this.request(wav, { language: detected, prompt: retryPrompt, verbose: true });
+      const second = await this.request(wav, {
+        language: detected,
+        prompt: retryPrompt,
+        verbose: true,
+      });
       // 第二遍如果因为 prompt 反而变空（极少见），退回第一遍的结果，别把句子吞掉。
       return { text: cleanTranscript(second.text || probe.text), language: detected };
     };
     const task = this.queue.then(run, run);
     this.queue = task.then(
       () => undefined,
-      () => undefined
+      () => undefined,
     );
     return task;
   }

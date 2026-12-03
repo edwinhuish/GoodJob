@@ -5,21 +5,50 @@ import type {
   TradeDocumentRecognitionFieldRule,
   TradeDocumentRecognitionSource,
   TradeDocumentRecognitionTemplate,
-  TradeDocumentRecognitionTemplateSnapshot
+  TradeDocumentRecognitionTemplateSnapshot,
 } from "./types.js";
 import type { ParsedTradeDocumentSource } from "./trade-document-import.js";
 
 const scalarFields: TradeDocumentRecognitionFieldRule["field"][] = [
-  "number", "issueDate", "buyer", "buyerAddress", "buyerContact", "seller", "sellerAddress", "currency",
-  "incoterm", "paymentTerm", "shippingMethod", "portLoading", "portDischarge", "validityDate", "bankInfo", "notes"
+  "number",
+  "issueDate",
+  "buyer",
+  "buyerAddress",
+  "buyerContact",
+  "seller",
+  "sellerAddress",
+  "currency",
+  "incoterm",
+  "paymentTerm",
+  "shippingMethod",
+  "portLoading",
+  "portDischarge",
+  "validityDate",
+  "bankInfo",
+  "notes",
 ];
 
 const itemFields = [
-  "product", "model", "material", "finish", "hsCode", "quantity", "unit", "unitPrice", "amount", "originCountry", "weightKg", "packageCount"
+  "product",
+  "model",
+  "material",
+  "finish",
+  "hsCode",
+  "quantity",
+  "unit",
+  "unitPrice",
+  "amount",
+  "originCountry",
+  "weightKg",
+  "packageCount",
 ] as const;
 
 function clean(value: unknown, max = 500) {
-  return String(value ?? "").replace(/\u0000/gu, "").replace(/[ \t\r\n]+/gu, " ").trim().slice(0, max);
+  return String(value ?? "")
+    .replace(/\u0000/gu, "")
+    .replace(/[ \t\r\n]+/gu, " ")
+    .trim()
+    .slice(0, max);
 }
 
 export function normalizeRecognitionToken(value: unknown) {
@@ -31,7 +60,14 @@ export function normalizeRecognitionToken(value: unknown) {
 }
 
 function previewRows(preview: string[]) {
-  return preview.map((line) => line.split(/\s+\|\s+|\t/gu).map((cell) => clean(cell)).filter(Boolean)).filter((row) => row.length);
+  return preview
+    .map((line) =>
+      line
+        .split(/\s+\|\s+|\t/gu)
+        .map((cell) => clean(cell))
+        .filter(Boolean),
+    )
+    .filter((row) => row.length);
 }
 
 function usableLabel(value: string) {
@@ -48,7 +84,10 @@ function labelForValue(rows: string[][], rawValue: unknown) {
   for (const row of rows) {
     const cellIndex = row.findIndex((cell) => {
       const normalized = normalizeRecognitionToken(cell);
-      return normalized === normalizedValue || (normalizedValue.length >= 5 && normalized.includes(normalizedValue));
+      return (
+        normalized === normalizedValue ||
+        (normalizedValue.length >= 5 && normalized.includes(normalizedValue))
+      );
     });
     if (cellIndex > 0) {
       const label = usableLabel(row[cellIndex - 1]!);
@@ -68,9 +107,15 @@ function headerForItemValue(rows: string[][], rawValue: unknown) {
   const normalizedValue = normalizeRecognitionToken(rawValue);
   if (!normalizedValue || normalizedValue.length < 2) return "";
   for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
-    const column = rows[rowIndex]!.findIndex((cell) => normalizeRecognitionToken(cell) === normalizedValue);
+    const column = rows[rowIndex]!.findIndex(
+      (cell) => normalizeRecognitionToken(cell) === normalizedValue,
+    );
     if (column < 0) continue;
-    for (let headerIndex = rowIndex - 1; headerIndex >= Math.max(0, rowIndex - 12); headerIndex -= 1) {
+    for (
+      let headerIndex = rowIndex - 1;
+      headerIndex >= Math.max(0, rowIndex - 12);
+      headerIndex -= 1
+    ) {
       const candidate = usableLabel(rows[headerIndex]?.[column] || "");
       if (candidate && normalizeRecognitionToken(candidate) !== normalizedValue) return candidate;
     }
@@ -102,12 +147,21 @@ export function buildTradeDocumentRecognitionTemplate(input: {
   const firstItems = input.corrected.items.slice(0, 3);
   const itemColumnRules: TradeDocumentRecognitionTemplate["itemColumnRules"] = {};
   itemFields.forEach((field) => {
-    const labels = unique(firstItems.map((item) => headerForItemValue(rows, field === "amount" ? item.quantity * item.unitPrice : item[field as keyof TradeDocumentItem])));
+    const labels = unique(
+      firstItems.map((item) =>
+        headerForItemValue(
+          rows,
+          field === "amount"
+            ? item.quantity * item.unitPrice
+            : item[field as keyof TradeDocumentItem],
+        ),
+      ),
+    );
     if (labels.length) itemColumnRules[field] = labels;
   });
   const anchors = unique([
     ...fieldRules.flatMap((rule) => rule.labels),
-    ...Object.values(itemColumnRules).flatMap((labels) => labels || [])
+    ...Object.values(itemColumnRules).flatMap((labels) => labels || []),
   ]).slice(0, 40);
   const now = input.now || new Date().toISOString();
   return {
@@ -124,7 +178,7 @@ export function buildTradeDocumentRecognitionTemplate(input: {
     sampleAnalysisId: input.analysis.id,
     createdBy: input.userId,
     teamId: input.teamId,
-    createdAt: now
+    createdAt: now,
   };
 }
 
@@ -140,20 +194,34 @@ export function matchTradeDocumentRecognitionTemplate(input: {
   sourceKind: TradeDocumentRecognitionSource;
   parsed: ParsedTradeDocumentSource;
 }) {
-  const candidates = input.templates.filter((template) => template.teamId === input.teamId
-    && template.status === "active"
-    && template.sourceKind === input.sourceKind
-    && template.documentType === input.parsed.draft.type);
+  const candidates = input.templates.filter(
+    (template) =>
+      template.teamId === input.teamId &&
+      template.status === "active" &&
+      template.sourceKind === input.sourceKind &&
+      template.documentType === input.parsed.draft.type,
+  );
   let best: { template: TradeDocumentRecognitionTemplate; score: number } | null = null;
   for (const template of candidates) {
     const anchors = template.fingerprint.anchors || [];
     if (anchors.length < 2) continue;
-    const matchedAnchors = anchors.filter((anchor) => sourceContains(input.parsed.preview, anchor)).length;
+    const matchedAnchors = anchors.filter((anchor) =>
+      sourceContains(input.parsed.preview, anchor),
+    ).length;
     const anchorScore = matchedAnchors / anchors.length;
-    const sellerScore = template.fingerprint.sellerHint && sourceContains(input.parsed.preview, template.fingerprint.sellerHint) ? 1 : 0;
+    const sellerScore =
+      template.fingerprint.sellerHint &&
+      sourceContains(input.parsed.preview, template.fingerprint.sellerHint)
+        ? 1
+        : 0;
     const score = Math.min(1, 0.3 + anchorScore * 0.6 + sellerScore * 0.1);
     if (matchedAnchors < 2 || score < 0.7) continue;
-    if (!best || score > best.score || (score === best.score && template.version > best.template.version)) best = { template, score };
+    if (
+      !best ||
+      score > best.score ||
+      (score === best.score && template.version > best.template.version)
+    )
+      best = { template, score };
   }
   return best;
 }
@@ -165,11 +233,16 @@ function valueAfterLabel(rows: string[][], labels: string[]) {
     for (let column = 0; column < row.length; column += 1) {
       const raw = row[column] || "";
       const normalized = normalizeRecognitionToken(raw);
-      const label = expected.find((candidate) => normalized === candidate || normalized.startsWith(`${candidate} `));
+      const label = expected.find(
+        (candidate) => normalized === candidate || normalized.startsWith(`${candidate} `),
+      );
       if (!label) continue;
-      const inline = clean(raw.slice(raw.toLowerCase().indexOf(label) + label.length).replace(/^[：:# -]+/u, ""));
+      const inline = clean(
+        raw.slice(raw.toLowerCase().indexOf(label) + label.length).replace(/^[：:# -]+/u, ""),
+      );
       if (inline) return inline;
-      for (let offset = 1; offset <= 3; offset += 1) if (clean(row[column + offset])) return clean(row[column + offset]);
+      for (let offset = 1; offset <= 3; offset += 1)
+        if (clean(row[column + offset])) return clean(row[column + offset]);
       if (clean(rows[rowIndex + 1]?.[column])) return clean(rows[rowIndex + 1]?.[column]);
     }
   }
@@ -177,30 +250,54 @@ function valueAfterLabel(rows: string[][], labels: string[]) {
 }
 
 function numberValue(value: unknown) {
-  const parsed = Number(String(value ?? "").replace(/[,\s]/gu, "").replace(/[^0-9.+-]/gu, ""));
+  const parsed = Number(
+    String(value ?? "")
+      .replace(/[,\s]/gu, "")
+      .replace(/[^0-9.+-]/gu, ""),
+  );
   return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
 }
 
-function mappedItems(rows: string[][], template: TradeDocumentRecognitionTemplate, fallback: TradeDocumentItem[]) {
-  const normalizedRules = Object.fromEntries(Object.entries(template.itemColumnRules).map(([field, labels]) => [field, (labels || []).map(normalizeRecognitionToken)]));
+function mappedItems(
+  rows: string[][],
+  template: TradeDocumentRecognitionTemplate,
+  fallback: TradeDocumentItem[],
+) {
+  const normalizedRules = Object.fromEntries(
+    Object.entries(template.itemColumnRules).map(([field, labels]) => [
+      field,
+      (labels || []).map(normalizeRecognitionToken),
+    ]),
+  );
   let header: { index: number; columns: Record<string, number> } | null = null;
   rows.forEach((row, index) => {
     const columns: Record<string, number> = {};
     row.forEach((cell, column) => {
       const normalized = normalizeRecognitionToken(cell);
-      const field = Object.entries(normalizedRules).find(([, labels]) => labels.includes(normalized))?.[0];
+      const field = Object.entries(normalizedRules).find(([, labels]) =>
+        labels.includes(normalized),
+      )?.[0];
       if (field && columns[field] === undefined) columns[field] = column;
     });
-    if (Object.keys(columns).length >= 2 && (!header || Object.keys(columns).length > Object.keys(header.columns).length)) header = { index, columns };
+    if (
+      Object.keys(columns).length >= 2 &&
+      (!header || Object.keys(columns).length > Object.keys(header.columns).length)
+    )
+      header = { index, columns };
   });
   if (!header) return fallback;
   const resolvedHeader = header as { index: number; columns: Record<string, number> };
   const items: TradeDocumentItem[] = [];
   let empty = 0;
-  for (let index = resolvedHeader.index + 1; index < rows.length && items.length < 500; index += 1) {
+  for (
+    let index = resolvedHeader.index + 1;
+    index < rows.length && items.length < 500;
+    index += 1
+  ) {
     const row = rows[index] || [];
     const rowText = normalizeRecognitionToken(row.join(" "));
-    if (/^(?:subtotal|grand total|total|合计|总计|notes|remarks|备注)(?:\b| )/iu.test(rowText)) break;
+    if (/^(?:subtotal|grand total|total|合计|总计|notes|remarks|备注)(?:\b| )/iu.test(rowText))
+      break;
     const read = (field: string) => clean(row[resolvedHeader.columns[field] ?? -1]);
     const product = read("product");
     const model = read("model");
@@ -229,13 +326,17 @@ function mappedItems(rows: string[][], template: TradeDocumentRecognitionTemplat
       unitPrice: finalPrice,
       originCountry: read("originCountry"),
       weightKg: numberValue(read("weightKg")),
-      packageCount: Math.round(numberValue(read("packageCount")))
+      packageCount: Math.round(numberValue(read("packageCount"))),
     });
   }
   return items.length ? items : fallback;
 }
 
-export function applyTradeDocumentRecognitionTemplate(parsed: ParsedTradeDocumentSource, template: TradeDocumentRecognitionTemplate, score: number) {
+export function applyTradeDocumentRecognitionTemplate(
+  parsed: ParsedTradeDocumentSource,
+  template: TradeDocumentRecognitionTemplate,
+  score: number,
+) {
   const rows = previewRows(parsed.preview);
   const draft = structuredClone(parsed.draft);
   const evidence = [...parsed.evidence];
@@ -243,17 +344,25 @@ export function applyTradeDocumentRecognitionTemplate(parsed: ParsedTradeDocumen
     const value = valueAfterLabel(rows, rule.labels);
     if (!value) continue;
     (draft as unknown as Record<string, unknown>)[rule.field] = value;
-    evidence.push({ field: rule.field, value, source: `${template.name} V${template.version}`, confidence: Math.max(0.7, score) });
+    evidence.push({
+      field: rule.field,
+      value,
+      source: `${template.name} V${template.version}`,
+      confidence: Math.max(0.7, score),
+    });
   }
   draft.items = mappedItems(rows, template, draft.items);
-  const calculatedTotal = draft.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+  const calculatedTotal = draft.items.reduce(
+    (sum, item) => sum + item.quantity * item.unitPrice,
+    0,
+  );
   const snapshot: TradeDocumentRecognitionTemplateSnapshot = {
     templateId: template.id,
     familyId: template.familyId,
     name: template.name,
     version: template.version,
     matchScore: score,
-    matchedAt: new Date().toISOString()
+    matchedAt: new Date().toISOString(),
   };
   return {
     parsed: {
@@ -262,8 +371,11 @@ export function applyTradeDocumentRecognitionTemplate(parsed: ParsedTradeDocumen
       evidence,
       calculatedTotal,
       confidence: Math.max(parsed.confidence, Math.min(0.99, score)),
-      warnings: [`已匹配识别模板“${template.name}”V${template.version}，请继续核对识别结果`, ...parsed.warnings]
+      warnings: [
+        `已匹配识别模板“${template.name}”V${template.version}，请继续核对识别结果`,
+        ...parsed.warnings,
+      ],
     },
-    snapshot
+    snapshot,
   };
 }

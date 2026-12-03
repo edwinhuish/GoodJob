@@ -8,19 +8,19 @@ import {
   activateProspectCampaign,
   createProspectCampaign,
   prospectCampaignEtag,
-  transitionProspectCampaign
+  transitionProspectCampaign,
 } from "./prospect-campaigns.js";
 import { encryptAgentJobPayload } from "./agent-job-security.js";
 import { createMysqlStore, migrateMysqlSchema } from "./mysql-store.js";
 import {
   createProspectRun,
   ProspectRunRequestError,
-  transitionProspectRun
+  transitionProspectRun,
 } from "./prospect-runs.js";
 import {
   approveProspectStrategy,
   prospectStrategyEtag,
-  updateProspectStrategy
+  updateProspectStrategy,
 } from "./prospect-strategies.js";
 
 function connectionOptions(databaseUrl: URL) {
@@ -28,7 +28,7 @@ function connectionOptions(databaseUrl: URL) {
     host: databaseUrl.hostname,
     port: Number(databaseUrl.port || 3306),
     user: decodeURIComponent(databaseUrl.username),
-    password: decodeURIComponent(databaseUrl.password)
+    password: decodeURIComponent(databaseUrl.password),
   };
 }
 
@@ -44,7 +44,7 @@ const fullSnapshot = {
   applicationScenarios: ["Warehouse project"],
   icpRules: ["Has a public industrial lighting catalog"],
   exclusionRules: ["Consumer-only retailer"],
-  sourceProviderIds: ["gleif"]
+  sourceProviderIds: ["gleif"],
 };
 
 function bridgeBindingHash(input: {
@@ -63,18 +63,14 @@ function bridgeBindingHash(input: {
 
 async function main() {
   const adminConnectionUrl = process.env.MYSQL_TEST_ADMIN_URL;
-  const applicationUrl = process.env.MYSQL_TEST_APP_URL
-    || adminConnectionUrl;
+  const applicationUrl = process.env.MYSQL_TEST_APP_URL || adminConnectionUrl;
   if (!applicationUrl || !adminConnectionUrl) {
-    throw new Error(
-      "Prospect Run MySQL test requires MYSQL_TEST_ADMIN_URL"
-    );
+    throw new Error("Prospect Run MySQL test requires MYSQL_TEST_ADMIN_URL");
   }
 
   const adminUrl = new URL(adminConnectionUrl);
   const appUrl = new URL(applicationUrl);
-  const databaseName =
-    `goodjob_run_test_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+  const databaseName = `goodjob_run_test_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
   const admin = await mysql.createConnection(connectionOptions(adminUrl));
   let databaseCreated = false;
   let grantedAccount = "";
@@ -84,12 +80,12 @@ async function main() {
   try {
     await admin.query(
       `CREATE DATABASE \`${databaseName}\`
-       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
     );
     databaseCreated = true;
     const appProbe = await mysql.createConnection(connectionOptions(appUrl));
     const [accountRows] = await appProbe.query<Array<RowDataPacket>>(
-      "SELECT CURRENT_USER() AS account"
+      "SELECT CURRENT_USER() AS account",
     );
     await appProbe.end();
     grantedAccount = String(accountRows[0]?.account || "");
@@ -100,9 +96,9 @@ async function main() {
     const accountUser = grantedAccount.slice(0, separator);
     const accountHost = grantedAccount.slice(separator + 1);
     await admin.query(
-      `GRANT ALL PRIVILEGES ON \`${databaseName}\`.* TO ${
-        sqlString(accountUser)
-      }@${sqlString(accountHost)}`
+      `GRANT ALL PRIVILEGES ON \`${databaseName}\`.* TO ${sqlString(
+        accountUser,
+      )}@${sqlString(accountHost)}`,
     );
     const testUrl = new URL(applicationUrl);
     testUrl.pathname = `/${databaseName}`;
@@ -113,13 +109,10 @@ async function main() {
     const schemaConnection = await mysql.createConnection({
       ...connectionOptions(testUrl),
       database: databaseName,
-      multipleStatements: true
+      multipleStatements: true,
     });
     try {
-      const schemaSql = await readFile(
-        new URL("../schema.mysql.sql", import.meta.url),
-        "utf8"
-      );
+      const schemaSql = await readFile(new URL("../schema.mysql.sql", import.meta.url), "utf8");
       await schemaConnection.query(schemaSql);
     } finally {
       await schemaConnection.end();
@@ -136,7 +129,7 @@ async function main() {
            'prospect_run_queue_child_bindings'
          )
        ORDER BY table_name`,
-      [databaseName]
+      [databaseName],
     );
     assert.deepEqual(
       baselineTables.map((row) => String(row.tableName)),
@@ -145,8 +138,8 @@ async function main() {
         "prospect_run_queue_child_bindings",
         "prospect_run_queue_parent_bindings",
         "prospect_run_shards",
-        "prospect_search_runs"
-      ]
+        "prospect_search_runs",
+      ],
     );
     const [strategyReferenceIndex] = await admin.query<Array<RowDataPacket>>(
       `SELECT GROUP_CONCAT(
@@ -157,32 +150,25 @@ async function main() {
          AND table_name = 'prospect_strategies'
          AND index_name = 'uk_prospect_strategy_run_ref'
          AND non_unique = 0`,
-      [databaseName]
+      [databaseName],
     );
-    assert.equal(
-      strategyReferenceIndex[0]?.columnsList,
-      "team_id,campaign_id,campaign_version,id"
-    );
+    assert.equal(strategyReferenceIndex[0]?.columnsList, "team_id,campaign_id,campaign_version,id");
 
     stage = "create ready campaign";
     const setupStore = await createMysqlStore();
-    const owner = setupStore.users.find(
-      (item) => item.id === "u_sales_shirley"
-    );
+    const owner = setupStore.users.find((item) => item.id === "u_sales_shirley");
     assert.ok(owner);
     const created = await createProspectCampaign({
       store: setupStore,
       user: publicUser(owner),
       body: {
         name: "MySQL 搜索运行控制面项目",
-        snapshot: fullSnapshot
+        snapshot: fullSnapshot,
       },
-      requestId: "run-mysql-campaign-create"
+      requestId: "run-mysql-campaign-create",
     });
     const campaign = created.campaign;
-    const strategy = setupStore.prospectStrategies.find(
-      (item) => item.campaignId === campaign.id
-    );
+    const strategy = setupStore.prospectStrategies.find((item) => item.campaignId === campaign.id);
     assert.ok(strategy);
     const updatedStrategy = await updateProspectStrategy({
       store: setupStore,
@@ -190,17 +176,19 @@ async function main() {
       strategyId: strategy.id,
       ifMatch: prospectStrategyEtag(strategy),
       body: {
-        providerPlan: [{
-          providerId: "gleif",
-          priority: 20,
-          pageLimit: 3,
-          resultLimit: 100,
-          budgetLimit: null,
-          currency: ""
-        }],
-        reason: "冻结搜索运行数据源计划"
+        providerPlan: [
+          {
+            providerId: "gleif",
+            priority: 20,
+            pageLimit: 3,
+            resultLimit: 100,
+            budgetLimit: null,
+            currency: "",
+          },
+        ],
+        reason: "冻结搜索运行数据源计划",
       },
-      requestId: "run-mysql-strategy-update"
+      requestId: "run-mysql-strategy-update",
     });
     await approveProspectStrategy({
       store: setupStore,
@@ -208,14 +196,14 @@ async function main() {
       strategyId: strategy.id,
       ifMatch: prospectStrategyEtag(updatedStrategy.strategy),
       reason: "MySQL 搜索运行测试审批",
-      requestId: "run-mysql-strategy-approve"
+      requestId: "run-mysql-strategy-approve",
     });
     await activateProspectCampaign({
       store: setupStore,
       user: publicUser(owner),
       campaignId: campaign.id,
       ifMatch: prospectCampaignEtag(campaign),
-      requestId: "run-mysql-campaign-activate"
+      requestId: "run-mysql-campaign-activate",
     });
 
     stage = "create pause race campaign";
@@ -224,13 +212,13 @@ async function main() {
       user: publicUser(owner),
       body: {
         name: "MySQL 暂停创建竞态项目",
-        snapshot: fullSnapshot
+        snapshot: fullSnapshot,
       },
-      requestId: "run-mysql-race-campaign-create"
+      requestId: "run-mysql-race-campaign-create",
     });
     const raceCampaign = raceCreated.campaign;
     const raceStrategy = setupStore.prospectStrategies.find(
-      (item) => item.campaignId === raceCampaign.id
+      (item) => item.campaignId === raceCampaign.id,
     );
     assert.ok(raceStrategy);
     const raceUpdatedStrategy = await updateProspectStrategy({
@@ -239,17 +227,19 @@ async function main() {
       strategyId: raceStrategy.id,
       ifMatch: prospectStrategyEtag(raceStrategy),
       body: {
-        providerPlan: [{
-          providerId: "gleif",
-          priority: 20,
-          pageLimit: 3,
-          resultLimit: 100,
-          budgetLimit: null,
-          currency: ""
-        }],
-        reason: "冻结竞态测试数据源计划"
+        providerPlan: [
+          {
+            providerId: "gleif",
+            priority: 20,
+            pageLimit: 3,
+            resultLimit: 100,
+            budgetLimit: null,
+            currency: "",
+          },
+        ],
+        reason: "冻结竞态测试数据源计划",
       },
-      requestId: "run-mysql-race-strategy-update"
+      requestId: "run-mysql-race-strategy-update",
     });
     await approveProspectStrategy({
       store: setupStore,
@@ -257,28 +247,26 @@ async function main() {
       strategyId: raceStrategy.id,
       ifMatch: prospectStrategyEtag(raceUpdatedStrategy.strategy),
       reason: "MySQL 竞态测试审批",
-      requestId: "run-mysql-race-strategy-approve"
+      requestId: "run-mysql-race-strategy-approve",
     });
     await activateProspectCampaign({
       store: setupStore,
       user: publicUser(owner),
       campaignId: raceCampaign.id,
       ifMatch: prospectCampaignEtag(raceCampaign),
-      requestId: "run-mysql-race-campaign-activate"
+      requestId: "run-mysql-race-campaign-activate",
     });
 
     stage = "load campaign race store";
     const raceStore = await createMysqlStore();
 
     stage = "campaign pause create race";
-    const raceStoreOwner = raceStore.users.find(
-      (item) => item.id === owner.id
-    )!;
+    const raceStoreOwner = raceStore.users.find((item) => item.id === owner.id)!;
     const raceStoreCampaign = raceStore.prospectCampaigns.find(
-      (item) => item.id === raceCampaign.id
+      (item) => item.id === raceCampaign.id,
     )!;
     const raceStoreStrategy = raceStore.prospectStrategies.find(
-      (item) => item.id === raceStrategy.id
+      (item) => item.id === raceStrategy.id,
     )!;
     const pauseCreateResults = await Promise.allSettled([
       transitionProspectCampaign({
@@ -288,7 +276,7 @@ async function main() {
         ifMatch: prospectCampaignEtag(raceStoreCampaign),
         targetStatus: "paused",
         reason: "MySQL 并发暂停项目",
-        requestId: "run-mysql-race-pause"
+        requestId: "run-mysql-race-pause",
       }),
       createProspectRun({
         store: raceStore,
@@ -297,39 +285,35 @@ async function main() {
         ifMatch: prospectStrategyEtag(raceStoreStrategy),
         idempotencyKey: `run-mysql-race-${randomUUID()}`,
         body: { reason: "与项目暂停交错创建" },
-        requestId: "run-mysql-race-create"
-      })
+        requestId: "run-mysql-race-create",
+      }),
     ]);
     assert.equal(pauseCreateResults[0]?.status, "fulfilled");
     assert.equal(pauseCreateResults[1]?.status, "rejected");
-    const pauseCreateError = (
-      pauseCreateResults[1] as PromiseRejectedResult
-    ).reason;
+    const pauseCreateError = (pauseCreateResults[1] as PromiseRejectedResult).reason;
     assert.equal(pauseCreateError instanceof ProspectRunRequestError, true);
     assert.equal(pauseCreateError.code, "RUN_NOT_READY");
     assert.equal(
       (pauseCreateError.details.issues as Array<{ code: string }>).some(
-        (item) => item.code === "CAMPAIGN_NOT_ACTIVE"
+        (item) => item.code === "CAMPAIGN_NOT_ACTIVE",
       ),
-      true
+      true,
     );
     assert.equal(
-      raceStore.prospectSearchRuns.some(
-        (item) => item.campaignId === raceStoreCampaign.id
-      ),
-      false
+      raceStore.prospectSearchRuns.some((item) => item.campaignId === raceStoreCampaign.id),
+      false,
     );
 
     stage = "same-store active uniqueness";
     const pausedRaceCampaign = raceStore.prospectCampaigns.find(
-      (item) => item.id === raceStoreCampaign.id
+      (item) => item.id === raceStoreCampaign.id,
     )!;
     await activateProspectCampaign({
       store: raceStore,
       user: publicUser(raceStoreOwner),
       campaignId: pausedRaceCampaign.id,
       ifMatch: prospectCampaignEtag(pausedRaceCampaign),
-      requestId: "run-mysql-race-reactivate"
+      requestId: "run-mysql-race-reactivate",
     });
     const activeRaceResults = await Promise.allSettled([
       createProspectRun({
@@ -339,7 +323,7 @@ async function main() {
         ifMatch: prospectStrategyEtag(raceStoreStrategy),
         idempotencyKey: `run-mysql-active-a-${randomUUID()}`,
         body: { reason: "同实例同指纹异键 A" },
-        requestId: "run-mysql-active-a"
+        requestId: "run-mysql-active-a",
       }),
       createProspectRun({
         store: raceStore,
@@ -348,34 +332,28 @@ async function main() {
         ifMatch: prospectStrategyEtag(raceStoreStrategy),
         idempotencyKey: `run-mysql-active-b-${randomUUID()}`,
         body: { reason: "同实例同指纹异键 B" },
-        requestId: "run-mysql-active-b"
-      })
+        requestId: "run-mysql-active-b",
+      }),
     ]);
     const activeRaceCreated = activeRaceResults.find(
-      (item): item is PromiseFulfilledResult<
-        Awaited<ReturnType<typeof createProspectRun>>
-      > => item.status === "fulfilled"
+      (item): item is PromiseFulfilledResult<Awaited<ReturnType<typeof createProspectRun>>> =>
+        item.status === "fulfilled",
     );
     const activeRaceRejected = activeRaceResults.find(
-      (item): item is PromiseRejectedResult => item.status === "rejected"
+      (item): item is PromiseRejectedResult => item.status === "rejected",
     );
     assert.ok(activeRaceCreated);
     assert.ok(activeRaceRejected);
-    assert.equal(
-      activeRaceRejected.reason instanceof ProspectRunRequestError,
-      true
-    );
+    assert.equal(activeRaceRejected.reason instanceof ProspectRunRequestError, true);
     assert.equal(activeRaceRejected.reason.code, "ACTIVE_RUN_EXISTS");
     await transitionProspectRun({
       store: raceStore,
       user: publicUser(raceStoreOwner),
       runId: activeRaceCreated.value.run.id,
-      ifMatch: `"${activeRaceCreated.value.run.id}:${
-        activeRaceCreated.value.run.revision
-      }"`,
+      ifMatch: `"${activeRaceCreated.value.run.id}:${activeRaceCreated.value.run.revision}"`,
       action: "cancel",
       body: { reason: "结束同实例活动唯一性测试" },
-      requestId: "run-mysql-active-cancel"
+      requestId: "run-mysql-active-cancel",
     });
 
     stage = "load concurrent stores";
@@ -383,11 +361,9 @@ async function main() {
     const replayStore = await createMysqlStore();
     const changedRequestStore = await createMysqlStore();
     const activeConflictStore = await createMysqlStore();
-    const creatorOwner = creatorStore.users.find(
-      (item) => item.id === owner.id
-    )!;
+    const creatorOwner = creatorStore.users.find((item) => item.id === owner.id)!;
     const creatorStrategy = creatorStore.prospectStrategies.find(
-      (item) => item.id === strategy.id
+      (item) => item.id === strategy.id,
     )!;
     const idempotencyKey = `run-mysql-${randomUUID()}`;
 
@@ -400,7 +376,7 @@ async function main() {
         ifMatch: prospectStrategyEtag(creatorStrategy),
         idempotencyKey,
         body: { reason: "首次创建搜索运行" },
-        requestId: "run-mysql-create-a"
+        requestId: "run-mysql-create-a",
       }),
       createProspectRun({
         store: creatorStore,
@@ -409,15 +385,11 @@ async function main() {
         ifMatch: prospectStrategyEtag(creatorStrategy),
         idempotencyKey,
         body: { reason: "首次创建搜索运行" },
-        requestId: "run-mysql-create-b"
-      })
+        requestId: "run-mysql-create-b",
+      }),
     ]);
-    const createdRun = sameStoreRequests.find(
-      (item) => !item.idempotencyReplayed
-    )!;
-    const sameStoreReplay = sameStoreRequests.find(
-      (item) => item.idempotencyReplayed
-    )!;
+    const createdRun = sameStoreRequests.find((item) => !item.idempotencyReplayed)!;
+    const sameStoreReplay = sameStoreRequests.find((item) => item.idempotencyReplayed)!;
     assert.ok(createdRun);
     assert.ok(sameStoreReplay);
     const runId = createdRun.run.id;
@@ -429,108 +401,78 @@ async function main() {
     assert.equal(createdRun.shards.length, 1);
     assert.equal(createdRun.events.length, 1);
     assert.equal(
-      creatorStore.prospectRunQueueParentBindings.filter(
-        (item) => item.runId === runId
-      ).length,
-      1
+      creatorStore.prospectRunQueueParentBindings.filter((item) => item.runId === runId).length,
+      1,
     );
     assert.equal(
-      creatorStore.prospectRunQueueChildBindings.filter(
-        (item) => item.runId === runId
-      ).length,
-      1
+      creatorStore.prospectRunQueueChildBindings.filter((item) => item.runId === runId).length,
+      1,
     );
-    assert.equal(
-      creatorStore.agentJobs.filter((item) => item.aggregateId === runId)
-        .length,
-      2
-    );
+    assert.equal(creatorStore.agentJobs.filter((item) => item.aggregateId === runId).length, 2);
 
     stage = "concurrent exact replay";
-    const replayStrategy = replayStore.prospectStrategies.find(
-      (item) => item.id === strategy.id
-    )!;
+    const replayStrategy = replayStore.prospectStrategies.find((item) => item.id === strategy.id)!;
     const replay = await createProspectRun({
       store: replayStore,
-      user: publicUser(
-        replayStore.users.find((item) => item.id === owner.id)!
-      ),
+      user: publicUser(replayStore.users.find((item) => item.id === owner.id)!),
       strategyId: replayStrategy.id,
       ifMatch: prospectStrategyEtag(replayStrategy),
       idempotencyKey,
       body: { reason: "首次创建搜索运行" },
-      requestId: "run-mysql-replay"
+      requestId: "run-mysql-replay",
     });
     assert.equal(replay.run.id, runId);
     assert.equal(replay.idempotencyReplayed, true);
+    assert.equal(replayStore.prospectRunShards.filter((item) => item.runId === runId).length, 1);
+    assert.equal(replayStore.prospectRunEvents.filter((item) => item.runId === runId).length, 1);
     assert.equal(
-      replayStore.prospectRunShards.filter((item) => item.runId === runId)
-        .length,
-      1
+      replayStore.prospectRunQueueParentBindings.filter((item) => item.runId === runId).length,
+      1,
     );
     assert.equal(
-      replayStore.prospectRunEvents.filter((item) => item.runId === runId)
-        .length,
-      1
+      replayStore.prospectRunQueueChildBindings.filter((item) => item.runId === runId).length,
+      1,
     );
-    assert.equal(
-      replayStore.prospectRunQueueParentBindings.filter(
-        (item) => item.runId === runId
-      ).length,
-      1
-    );
-    assert.equal(
-      replayStore.prospectRunQueueChildBindings.filter(
-        (item) => item.runId === runId
-      ).length,
-      1
-    );
-    assert.equal(
-      replayStore.agentJobs.filter((item) => item.aggregateId === runId)
-        .length,
-      2
-    );
+    assert.equal(replayStore.agentJobs.filter((item) => item.aggregateId === runId).length, 2);
 
     stage = "concurrent changed request conflict";
     const changedStrategy = changedRequestStore.prospectStrategies.find(
-      (item) => item.id === strategy.id
+      (item) => item.id === strategy.id,
     )!;
     await assert.rejects(
       createProspectRun({
         store: changedRequestStore,
-        user: publicUser(
-          changedRequestStore.users.find((item) => item.id === owner.id)!
-        ),
+        user: publicUser(changedRequestStore.users.find((item) => item.id === owner.id)!),
         strategyId: changedStrategy.id,
         ifMatch: prospectStrategyEtag(changedStrategy),
         idempotencyKey,
         body: { reason: "变更后的请求内容" },
-        requestId: "run-mysql-changed-request"
+        requestId: "run-mysql-changed-request",
       }),
-      (error: unknown) => error instanceof ProspectRunRequestError
-        && error.status === 409
-        && error.code === "IDEMPOTENCY_KEY_CONFLICT"
+      (error: unknown) =>
+        error instanceof ProspectRunRequestError &&
+        error.status === 409 &&
+        error.code === "IDEMPOTENCY_KEY_CONFLICT",
     );
 
     stage = "concurrent active duplicate conflict";
     const conflictStrategy = activeConflictStore.prospectStrategies.find(
-      (item) => item.id === strategy.id
+      (item) => item.id === strategy.id,
     )!;
     await assert.rejects(
       createProspectRun({
         store: activeConflictStore,
-        user: publicUser(
-          activeConflictStore.users.find((item) => item.id === owner.id)!
-        ),
+        user: publicUser(activeConflictStore.users.find((item) => item.id === owner.id)!),
         strategyId: conflictStrategy.id,
         ifMatch: prospectStrategyEtag(conflictStrategy),
         idempotencyKey: `run-mysql-active-${randomUUID()}`,
         body: { reason: "并发重复活动运行" },
-        requestId: "run-mysql-active-conflict"
+        requestId: "run-mysql-active-conflict",
       }),
-      (error: unknown) => error instanceof ProspectRunRequestError
-        && error.status === 409
-        && error.code === "ACTIVE_RUN_EXISTS"
+      (error: unknown) =>
+        error instanceof ProspectRunRequestError &&
+        error.status === 409 &&
+        error.code === "ACTIVE_RUN_EXISTS",
     );
 
     stage = "verify database constraints and secret hygiene";
@@ -538,7 +480,7 @@ async function main() {
       `SELECT idempotency_key_hash, status, revision_no, queue_bridge_version
        FROM \`${databaseName}\`.prospect_search_runs
        WHERE id = ?`,
-      [runId]
+      [runId],
     );
     assert.equal(runRows.length, 1);
     assert.equal(runRows[0]?.status, "queued");
@@ -555,18 +497,16 @@ async function main() {
          AND table_name = 'prospect_search_runs'
          AND non_unique = 0
        GROUP BY index_name`,
-      [databaseName]
+      [databaseName],
     );
-    const uniqueIndexes = new Map(
-      indexRows.map((row) => [row.indexName, row.columnsList])
-    );
+    const uniqueIndexes = new Map(indexRows.map((row) => [row.indexName, row.columnsList]));
     assert.equal(
       uniqueIndexes.get("uk_prospect_run_idempotency"),
-      "team_id,created_by,operation_code,idempotency_key_hash"
+      "team_id,created_by,operation_code,idempotency_key_hash",
     );
     assert.equal(
       uniqueIndexes.get("uk_prospect_run_active_fingerprint"),
-      "active_team_id,active_owner_id,active_query_fingerprint"
+      "active_team_id,active_owner_id,active_query_fingerprint",
     );
     const [bridgeIndexRows] = await admin.query<Array<RowDataPacket>>(
       `SELECT table_name AS tableName, index_name AS indexName,
@@ -584,35 +524,26 @@ async function main() {
            'uk_prospect_run_queue_child_job'
          )
        GROUP BY table_name, index_name`,
-      [databaseName]
+      [databaseName],
     );
     const bridgeIndexes = new Map(
-      bridgeIndexRows.map((row) => [
-        `${row.tableName}.${row.indexName}`,
-        row.columnsList
-      ])
+      bridgeIndexRows.map((row) => [`${row.tableName}.${row.indexName}`, row.columnsList]),
     );
     assert.equal(
       bridgeIndexes.get("agent_jobs.uk_agent_job_queue_bridge_ref"),
-      "team_id,owner_id,id,job_type,parent_job_id"
+      "team_id,owner_id,id,job_type,parent_job_id",
     );
     assert.equal(
-      bridgeIndexes.get(
-        "prospect_run_shards.uk_prospect_run_shard_team_run_id"
-      ),
-      "team_id,run_id,id"
+      bridgeIndexes.get("prospect_run_shards.uk_prospect_run_shard_team_run_id"),
+      "team_id,run_id,id",
     );
     assert.equal(
-      bridgeIndexes.get(
-        "prospect_run_queue_parent_bindings.uk_prospect_run_queue_parent_run"
-      ),
-      "team_id,run_id"
+      bridgeIndexes.get("prospect_run_queue_parent_bindings.uk_prospect_run_queue_parent_run"),
+      "team_id,run_id",
     );
     assert.equal(
-      bridgeIndexes.get(
-        "prospect_run_queue_child_bindings.uk_prospect_run_queue_child_shard"
-      ),
-      "team_id,run_id,shard_id"
+      bridgeIndexes.get("prospect_run_queue_child_bindings.uk_prospect_run_queue_child_shard"),
+      "team_id,run_id,shard_id",
     );
 
     const [bridgeForeignKeys] = await admin.query<Array<RowDataPacket>>(
@@ -620,12 +551,12 @@ async function main() {
        FROM information_schema.referential_constraints
        WHERE constraint_schema = ?
          AND constraint_name LIKE 'fk_prospect_run_queue_%'`,
-      [databaseName]
+      [databaseName],
     );
     assert.equal(bridgeForeignKeys.length, 6);
     assert.equal(
       bridgeForeignKeys.every((row) => row.deleteRule === "RESTRICT"),
-      true
+      true,
     );
 
     const [bridgeCounts] = await admin.query<Array<RowDataPacket>>(
@@ -636,7 +567,7 @@ async function main() {
            prospect_run_queue_child_bindings WHERE run_id = ?) AS children,
          (SELECT COUNT(*) FROM \`${databaseName}\`.
            agent_jobs WHERE aggregate_id = ?) AS jobs`,
-      [runId, runId, runId]
+      [runId, runId, runId],
     );
     assert.equal(Number(bridgeCounts[0]?.parents), 1);
     assert.equal(Number(bridgeCounts[0]?.children), 1);
@@ -646,10 +577,9 @@ async function main() {
       admin.query(
         `DELETE FROM \`${databaseName}\`.prospect_run_queue_parent_bindings
          WHERE run_id = ?`,
-        [runId]
+        [runId],
       ),
-      (error: unknown) =>
-        (error as { code?: string }).code === "ER_ROW_IS_REFERENCED_2"
+      (error: unknown) => (error as { code?: string }).code === "ER_ROW_IS_REFERENCED_2",
     );
 
     const [columnRows] = await admin.query<Array<RowDataPacket>>(
@@ -661,16 +591,10 @@ async function main() {
            'prospect_run_shards',
            'prospect_run_events'
          )`,
-      [databaseName]
+      [databaseName],
     );
     const columns = columnRows.map((row) => String(row.columnName));
-    for (const forbidden of [
-      "idempotency_key",
-      "credential",
-      "secret",
-      "cursor",
-      "checkpoint"
-    ]) {
+    for (const forbidden of ["idempotency_key", "credential", "secret", "cursor", "checkpoint"]) {
       assert.equal(columns.includes(forbidden), false);
     }
 
@@ -688,18 +612,17 @@ async function main() {
            updated_at
          FROM \`${databaseName}\`.prospect_run_shards
          WHERE run_id = ?`,
-        [`prsh_${randomUUID()}`, runId]
+        [`prsh_${randomUUID()}`, runId],
       ),
-      (error: unknown) => (error as { code?: string }).code === "ER_DUP_ENTRY"
+      (error: unknown) => (error as { code?: string }).code === "ER_DUP_ENTRY",
     );
     await assert.rejects(
       admin.query(
         `UPDATE \`${databaseName}\`.prospect_run_shards
          SET has_cursor = TRUE WHERE run_id = ?`,
-        [runId]
+        [runId],
       ),
-      (error: unknown) =>
-        (error as { code?: string }).code === "ER_CHECK_CONSTRAINT_VIOLATED"
+      (error: unknown) => (error as { code?: string }).code === "ER_CHECK_CONSTRAINT_VIOLATED",
     );
     await assert.rejects(
       admin.query(
@@ -715,10 +638,9 @@ async function main() {
            has_cursor,created_at,updated_at
          FROM \`${databaseName}\`.prospect_run_shards
          WHERE run_id = ?`,
-        [`prsh_${randomUUID()}`, runId]
+        [`prsh_${randomUUID()}`, runId],
       ),
-      (error: unknown) =>
-        (error as { code?: string }).code === "ER_NO_REFERENCED_ROW_2"
+      (error: unknown) => (error as { code?: string }).code === "ER_NO_REFERENCED_ROW_2",
     );
     await assert.rejects(
       admin.query(
@@ -731,169 +653,126 @@ async function main() {
            created_at
          FROM \`${databaseName}\`.prospect_run_events
          WHERE run_id = ? AND sequence_no = 1`,
-        [`pre_${randomUUID()}`, runId]
+        [`pre_${randomUUID()}`, runId],
       ),
-      (error: unknown) =>
-        (error as { code?: string }).code === "ER_NO_REFERENCED_ROW_2"
+      (error: unknown) => (error as { code?: string }).code === "ER_NO_REFERENCED_ROW_2",
     );
 
     stage = "campaign pause and stale CAS rollback";
     const pauseStore = await createMysqlStore();
     const staleStore = await createMysqlStore();
-    const pauseCampaign = pauseStore.prospectCampaigns.find(
-      (item) => item.id === campaign.id
-    )!;
+    const pauseCampaign = pauseStore.prospectCampaigns.find((item) => item.id === campaign.id)!;
     await transitionProspectCampaign({
       store: pauseStore,
-      user: publicUser(
-        pauseStore.users.find((item) => item.id === owner.id)!
-      ),
+      user: publicUser(pauseStore.users.find((item) => item.id === owner.id)!),
       campaignId: campaign.id,
       ifMatch: prospectCampaignEtag(pauseCampaign),
       targetStatus: "paused",
       reason: "MySQL 原子暂停项目和运行",
-      requestId: "run-mysql-campaign-pause"
+      requestId: "run-mysql-campaign-pause",
     });
-    const staleRun = staleStore.prospectSearchRuns.find(
-      (item) => item.id === runId
-    )!;
+    const staleRun = staleStore.prospectSearchRuns.find((item) => item.id === runId)!;
     await assert.rejects(
       transitionProspectRun({
         store: staleStore,
-        user: publicUser(
-          staleStore.users.find((item) => item.id === owner.id)!
-        ),
+        user: publicUser(staleStore.users.find((item) => item.id === owner.id)!),
         runId,
         ifMatch: `"${runId}:${staleRun.revision}"`,
         action: "pause",
         body: { reason: "过期实例重复暂停" },
-        requestId: "run-mysql-stale-pause"
+        requestId: "run-mysql-stale-pause",
       }),
       (error: unknown) =>
-        error instanceof ProspectRunRequestError
-        && error.code === "RUN_REVISION_CONFLICT"
+        error instanceof ProspectRunRequestError && error.code === "RUN_REVISION_CONFLICT",
     );
-    const rolledBackRun = staleStore.prospectSearchRuns.find(
-      (item) => item.id === runId
-    )!;
+    const rolledBackRun = staleStore.prospectSearchRuns.find((item) => item.id === runId)!;
     assert.equal(rolledBackRun.status, "paused");
     assert.equal(rolledBackRun.revision, 2);
-    assert.equal(
-      staleStore.prospectRunEvents.filter((item) => item.runId === runId)
-        .length,
-        2
-    );
+    assert.equal(staleStore.prospectRunEvents.filter((item) => item.runId === runId).length, 2);
 
     stage = "cold restart paused state";
     const pausedStore = await createMysqlStore();
-    const pausedCampaign = pausedStore.prospectCampaigns.find(
-      (item) => item.id === campaign.id
-    )!;
-    const pausedRun = pausedStore.prospectSearchRuns.find(
-      (item) => item.id === runId
-    )!;
+    const pausedCampaign = pausedStore.prospectCampaigns.find((item) => item.id === campaign.id)!;
+    const pausedRun = pausedStore.prospectSearchRuns.find((item) => item.id === runId)!;
     assert.equal(pausedCampaign.status, "paused");
     assert.equal(pausedRun.status, "paused");
     assert.equal(pausedRun.revision, 2);
     assert.equal(
-      pausedStore.prospectRunShards.find((item) => item.runId === runId)
-        ?.status,
-      "paused"
+      pausedStore.prospectRunShards.find((item) => item.runId === runId)?.status,
+      "paused",
     );
-    assert.equal(
-      pausedStore.prospectRunEvents.filter((item) => item.runId === runId)
-        .length,
-      2
-    );
+    assert.equal(pausedStore.prospectRunEvents.filter((item) => item.runId === runId).length, 2);
     assert.deepEqual(
-      pausedStore.agentJobs
-        .filter((item) => item.aggregateId === runId)
-        .map((item) => item.status),
-      ["queued", "queued"]
+      pausedStore.agentJobs.filter((item) => item.aggregateId === runId).map((item) => item.status),
+      ["queued", "queued"],
     );
 
     stage = "reactivate without auto resume";
     await activateProspectCampaign({
       store: pausedStore,
-      user: publicUser(
-        pausedStore.users.find((item) => item.id === owner.id)!
-      ),
+      user: publicUser(pausedStore.users.find((item) => item.id === owner.id)!),
       campaignId: campaign.id,
       ifMatch: prospectCampaignEtag(pausedCampaign),
-      requestId: "run-mysql-reactivate"
+      requestId: "run-mysql-reactivate",
     });
     assert.equal(pausedRun.status, "paused");
     await transitionProspectRun({
       store: pausedStore,
-      user: publicUser(
-        pausedStore.users.find((item) => item.id === owner.id)!
-      ),
+      user: publicUser(pausedStore.users.find((item) => item.id === owner.id)!),
       runId,
       ifMatch: `"${runId}:${pausedRun.revision}"`,
       action: "resume",
       body: { reason: "人工恢复运行" },
-      requestId: "run-mysql-resume"
+      requestId: "run-mysql-resume",
     });
-    const resumedRun = pausedStore.prospectSearchRuns.find(
-      (item) => item.id === runId
-    )!;
+    const resumedRun = pausedStore.prospectSearchRuns.find((item) => item.id === runId)!;
     await transitionProspectRun({
       store: pausedStore,
-      user: publicUser(
-        pausedStore.users.find((item) => item.id === owner.id)!
-      ),
+      user: publicUser(pausedStore.users.find((item) => item.id === owner.id)!),
       runId,
       ifMatch: `"${runId}:${resumedRun.revision}"`,
       action: "cancel",
       body: { reason: "结束控制面测试" },
-      requestId: "run-mysql-cancel"
+      requestId: "run-mysql-cancel",
     });
 
     stage = "cold restart cancelled history";
     const finalStore = await createMysqlStore();
-    const finalRun = finalStore.prospectSearchRuns.find(
-      (item) => item.id === runId
-    )!;
+    const finalRun = finalStore.prospectSearchRuns.find((item) => item.id === runId)!;
     assert.equal(finalRun.status, "cancelled");
     assert.equal(finalRun.revision, 4);
     assert.equal(
-      finalStore.prospectRunShards.find((item) => item.runId === runId)
-        ?.status,
-      "cancelled"
+      finalStore.prospectRunShards.find((item) => item.runId === runId)?.status,
+      "cancelled",
     );
     assert.deepEqual(
       finalStore.prospectRunEvents
         .filter((item) => item.runId === runId)
         .sort((left, right) => left.sequence - right.sequence)
         .map((item) => item.eventType),
-      ["created", "paused", "resumed", "cancelled"]
+      ["created", "paused", "resumed", "cancelled"],
     );
     assert.deepEqual(
-      finalStore.agentJobs
-        .filter((item) => item.aggregateId === runId)
-        .map((item) => item.status),
-      ["cancelled", "cancelled"]
+      finalStore.agentJobs.filter((item) => item.aggregateId === runId).map((item) => item.status),
+      ["cancelled", "cancelled"],
     );
 
     stage = "append-only persistence guard";
-    const persistExecutionMutation =
-      finalStore.persistProspectExecutionMutation;
+    const persistExecutionMutation = finalStore.persistProspectExecutionMutation;
     assert.ok(persistExecutionMutation);
     await assert.rejects(
       persistExecutionMutation(() => {
-        const immutableEvent = finalStore.prospectRunEvents.find(
-          (item) => item.runId === runId
-        )!;
+        const immutableEvent = finalStore.prospectRunEvents.find((item) => item.runId === runId)!;
         const originalReason = immutableEvent.reason;
         immutableEvent.reason = "试图改写运行审计历史";
         return {
           value: undefined,
           rollback: () => {
             immutableEvent.reason = originalReason;
-          }
+          },
         };
       }),
-      /获客搜索运行审计事件不可变历史被修改/
+      /获客搜索运行审计事件不可变历史被修改/,
     );
 
     stage = "snapshot tamper cold-start guard";
@@ -905,16 +784,13 @@ async function main() {
          'tampered'
        )
        WHERE id = ?`,
-      [runId]
+      [runId],
     );
-    await assert.rejects(
-      createMysqlStore(),
-      /获客搜索运行执行快照哈希不一致/
-    );
+    await assert.rejects(createMysqlStore(), /获客搜索运行执行快照哈希不一致/);
     await admin.query(
       `UPDATE \`${databaseName}\`.prospect_search_runs
        SET execution_snapshot_json = ? WHERE id = ?`,
-      [JSON.stringify(finalRun.executionSnapshot), runId]
+      [JSON.stringify(finalRun.executionSnapshot), runId],
     );
 
     stage = "event-chain tamper cold-start guard";
@@ -924,61 +800,48 @@ async function main() {
     await admin.query(
       `UPDATE \`${databaseName}\`.prospect_run_events
        SET event_type = 'paused' WHERE id = ?`,
-      [createdEvent.id]
+      [createdEvent.id],
     );
-    await assert.rejects(
-      createMysqlStore(),
-      /revision 与首个审计事件不一致/
-    );
+    await assert.rejects(createMysqlStore(), /revision 与首个审计事件不一致/);
     await admin.query(
       `UPDATE \`${databaseName}\`.prospect_run_events
        SET event_type = 'created' WHERE id = ?`,
-      [createdEvent.id]
+      [createdEvent.id],
     );
 
     stage = "queue bridge binding tamper cold-start guard";
     const parentBinding = finalStore.prospectRunQueueParentBindings.find(
-      (item) => item.runId === runId
+      (item) => item.runId === runId,
     )!;
     await admin.query(
       `UPDATE \`${databaseName}\`.prospect_run_queue_parent_bindings
        SET binding_hash = ? WHERE id = ?`,
-      ["0".repeat(64), parentBinding.id]
+      ["0".repeat(64), parentBinding.id],
     );
-    await assert.rejects(
-      createMysqlStore(),
-      /父桥接绑定完整性校验失败/
-    );
+    await assert.rejects(createMysqlStore(), /父桥接绑定完整性校验失败/);
     await admin.query(
       `UPDATE \`${databaseName}\`.prospect_run_queue_parent_bindings
        SET binding_hash = ? WHERE id = ?`,
-      [parentBinding.bindingHash, parentBinding.id]
+      [parentBinding.bindingHash, parentBinding.id],
     );
 
     stage = "queue bridge job digest tamper cold-start guard";
-    const parentJob = finalStore.agentJobs.find(
-      (item) => item.id === parentBinding.jobId
-    )!;
+    const parentJob = finalStore.agentJobs.find((item) => item.id === parentBinding.jobId)!;
     await admin.query(
       `UPDATE \`${databaseName}\`.agent_jobs
        SET idempotency_key = ? WHERE id = ?`,
-      ["0".repeat(64), parentJob.id]
+      ["0".repeat(64), parentJob.id],
     );
-    await assert.rejects(
-      createMysqlStore(),
-      /任务字段完整性校验失败/
-    );
+    await assert.rejects(createMysqlStore(), /任务字段完整性校验失败/);
     await admin.query(
       `UPDATE \`${databaseName}\`.agent_jobs
        SET idempotency_key = ? WHERE id = ?`,
-      [parentJob.idempotencyKey, parentJob.id]
+      [parentJob.idempotencyKey, parentJob.id],
     );
 
     stage = "orphan reserved job cold-start guard";
     const orphanJobId = `aj_${randomUUID()}`;
-    const orphanIdempotencyKey = randomUUID()
-      .replaceAll("-", "")
-      .repeat(2);
+    const orphanIdempotencyKey = randomUUID().replaceAll("-", "").repeat(2);
     await admin.query(
       `INSERT INTO \`${databaseName}\`.agent_jobs (
          id,team_id,owner_id,job_type,aggregate_type,aggregate_id,
@@ -994,32 +857,26 @@ async function main() {
          created_at
        FROM \`${databaseName}\`.agent_jobs
        WHERE aggregate_id = ? AND job_type = 'prospect.orchestrate'`,
-      [orphanJobId, orphanIdempotencyKey, randomUUID(), runId]
+      [orphanJobId, orphanIdempotencyKey, randomUUID(), runId],
     );
-    await assert.rejects(
-      createMysqlStore(),
-      /未绑定搜索运行的桥接任务/
-    );
-    await admin.query(
-      `DELETE FROM \`${databaseName}\`.agent_jobs WHERE id = ?`,
-      [orphanJobId]
-    );
+    await assert.rejects(createMysqlStore(), /未绑定搜索运行的桥接任务/);
+    await admin.query(`DELETE FROM \`${databaseName}\`.agent_jobs WHERE id = ?`, [orphanJobId]);
 
     stage = "legacy snapshot dependency migration";
     const legacySnapshotHash = "1".repeat(64);
     await admin.query(
       `UPDATE \`${databaseName}\`.prospect_search_runs
        SET execution_snapshot_hash = ? WHERE id = ?`,
-      [legacySnapshotHash, runId]
+      [legacySnapshotHash, runId],
     );
     for (const binding of finalStore.prospectRunQueueParentBindings.filter(
-      (item) => item.runId === runId
+      (item) => item.runId === runId,
     )) {
       const context = {
         id: binding.jobId,
         teamId: binding.teamId,
         ownerId: binding.ownerId,
-        jobType: binding.jobType
+        jobType: binding.jobType,
       };
       await admin.query(
         `UPDATE \`${databaseName}\`.agent_jobs
@@ -1028,10 +885,10 @@ async function main() {
           encryptAgentJobPayload(context, "input", {
             runId,
             executionSnapshotHash: legacySnapshotHash,
-            bridgeVersion: "v1"
+            bridgeVersion: "v1",
           }),
-          binding.jobId
-        ]
+          binding.jobId,
+        ],
       );
       await admin.query(
         `UPDATE \`${databaseName}\`.prospect_run_queue_parent_bindings
@@ -1047,23 +904,21 @@ async function main() {
             jobType: binding.jobType,
             parentJobId: "",
             bridgeVersion: "v1",
-            executionSnapshotHash: legacySnapshotHash
+            executionSnapshotHash: legacySnapshotHash,
           }),
-          binding.id
-        ]
+          binding.id,
+        ],
       );
     }
     for (const binding of finalStore.prospectRunQueueChildBindings.filter(
-      (item) => item.runId === runId
+      (item) => item.runId === runId,
     )) {
-      const shard = finalStore.prospectRunShards.find(
-        (item) => item.id === binding.shardId
-      )!;
+      const shard = finalStore.prospectRunShards.find((item) => item.id === binding.shardId)!;
       const context = {
         id: binding.jobId,
         teamId: binding.teamId,
         ownerId: binding.ownerId,
-        jobType: binding.jobType
+        jobType: binding.jobType,
       };
       await admin.query(
         `UPDATE \`${databaseName}\`.agent_jobs
@@ -1074,10 +929,10 @@ async function main() {
             shardId: binding.shardId,
             providerCode: shard.providerCode,
             executionSnapshotHash: legacySnapshotHash,
-            bridgeVersion: "v1"
+            bridgeVersion: "v1",
           }),
-          binding.jobId
-        ]
+          binding.jobId,
+        ],
       );
       await admin.query(
         `UPDATE \`${databaseName}\`.prospect_run_queue_child_bindings
@@ -1093,15 +948,15 @@ async function main() {
             jobType: binding.jobType,
             parentJobId: binding.parentJobId,
             bridgeVersion: "v1",
-            executionSnapshotHash: legacySnapshotHash
+            executionSnapshotHash: legacySnapshotHash,
           }),
-          binding.id
-        ]
+          binding.id,
+        ],
       );
     }
     const migration = await migrateMysqlSchema({
       databaseUrl: testUrl.toString(),
-      releaseId: "prospect-run-snapshot-integrity-test"
+      releaseId: "prospect-run-snapshot-integrity-test",
     });
     assert.equal(migration.repairedProspectRunSnapshotHashes, 1);
     assert.equal(migration.repairedProspectRunQueueBindings, 2);
@@ -1110,12 +965,11 @@ async function main() {
     stage = "final valid cold restart";
     const verifiedStore = await createMysqlStore();
     assert.equal(
-      verifiedStore.prospectSearchRuns.find((item) => item.id === runId)
-        ?.status,
-      "cancelled"
+      verifiedStore.prospectSearchRuns.find((item) => item.id === runId)?.status,
+      "cancelled",
     );
     console.log(
-      "Prospect Run MySQL schema, cold restart, conflict recovery, CAS, isolation and tamper tests passed"
+      "Prospect Run MySQL schema, cold restart, conflict recovery, CAS, isolation and tamper tests passed",
     );
     exitCode = 0;
   } catch (error) {
@@ -1127,11 +981,13 @@ async function main() {
         const separator = grantedAccount.lastIndexOf("@");
         const accountUser = grantedAccount.slice(0, separator);
         const accountHost = grantedAccount.slice(separator + 1);
-        await admin.query(
-          `REVOKE ALL PRIVILEGES ON \`${databaseName}\`.* FROM ${
-            sqlString(accountUser)
-          }@${sqlString(accountHost)}`
-        ).catch(() => undefined);
+        await admin
+          .query(
+            `REVOKE ALL PRIVILEGES ON \`${databaseName}\`.* FROM ${sqlString(
+              accountUser,
+            )}@${sqlString(accountHost)}`,
+          )
+          .catch(() => undefined);
       }
       await admin.query(`DROP DATABASE IF EXISTS \`${databaseName}\``);
     }

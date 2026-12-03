@@ -9,7 +9,7 @@ import {
   type AnyMessageContent,
   type Contact as BaileysContact,
   type WAMessage,
-  type WASocket
+  type WASocket,
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import QRCode from "qrcode";
@@ -41,23 +41,37 @@ function phoneJidFromCandidates(...candidates: Array<string | null | undefined>)
 }
 
 function shouldIgnoreJid(jid: string): boolean {
-  return jid.endsWith("@g.us") || jid === "status@broadcast" || jid.endsWith("@broadcast") || jid.endsWith("@newsletter");
+  return (
+    jid.endsWith("@g.us") ||
+    jid === "status@broadcast" ||
+    jid.endsWith("@broadcast") ||
+    jid.endsWith("@newsletter")
+  );
 }
 
-function textFromMessage(message: WAMessage): { body: string; type: ChatMessage["messageType"] } | null {
+function textFromMessage(
+  message: WAMessage,
+): { body: string; type: ChatMessage["messageType"] } | null {
   const content = normalizeMessageContent(message.message);
   const contentType = getContentType(content);
   if (!content || !contentType) return null;
   if (content.conversation) return { body: content.conversation, type: "text" };
-  if (content.extendedTextMessage?.text) return { body: content.extendedTextMessage.text, type: "text" };
-  if (content.imageMessage) return { body: content.imageMessage.caption ?? "[图片]", type: "image" };
+  if (content.extendedTextMessage?.text)
+    return { body: content.extendedTextMessage.text, type: "text" };
+  if (content.imageMessage)
+    return { body: content.imageMessage.caption ?? "[图片]", type: "image" };
   if (content.videoMessage) return { body: content.videoMessage.caption ?? "[视频]", type: "file" };
-  if (content.documentMessage) return { body: content.documentMessage.fileName ?? content.documentMessage.caption ?? "[文件]", type: "file" };
+  if (content.documentMessage)
+    return {
+      body: content.documentMessage.fileName ?? content.documentMessage.caption ?? "[文件]",
+      type: "file",
+    };
   if (content.audioMessage) return { body: "[语音消息]", type: "audio" };
   if (content.buttonsResponseMessage?.selectedDisplayText) {
     return { body: content.buttonsResponseMessage.selectedDisplayText, type: "text" };
   }
-  if (content.listResponseMessage?.title) return { body: content.listResponseMessage.title, type: "text" };
+  if (content.listResponseMessage?.title)
+    return { body: content.listResponseMessage.title, type: "text" };
   return null;
 }
 
@@ -97,7 +111,7 @@ export class BaileysProvider implements ChannelProvider {
     private readonly encryption: EncryptionService,
     private readonly realtime: RealtimeHub,
     private readonly translation: TranslationService,
-    config: AppConfig
+    config: AppConfig,
   ) {
     if (config.baileysProxyUrl) {
       this.proxyAgent = new HttpsProxyAgent(config.baileysProxyUrl);
@@ -115,8 +129,7 @@ export class BaileysProvider implements ChannelProvider {
 
     this.cancelledConnections.delete(accountId);
     this.connecting.add(accountId);
-    let tracked: Promise<void>;
-    tracked = this.connectOnce(accountId).finally(() => {
+    const tracked: Promise<void> = this.connectOnce(accountId).finally(() => {
       this.connecting.delete(accountId);
       if (this.inFlightConnections.get(accountId) === tracked) {
         this.inFlightConnections.delete(accountId);
@@ -130,14 +143,19 @@ export class BaileysProvider implements ChannelProvider {
     const account = await this.repository.getAccount(accountId);
     this.throwIfConnectionCancelled(accountId);
     if (!account || account.provider !== "baileys") throw new Error("Baileys account not found");
-    if (!account.riskAccepted) throw new Error("Non-official channel risk must be accepted before connecting");
+    if (!account.riskAccepted)
+      throw new Error("Non-official channel risk must be accepted before connecting");
 
     const connecting = await this.repository.updateAccountStatus(accountId, "connecting");
     this.throwIfConnectionCancelled(accountId);
     this.realtime.publish("account.connection.changed", accountId, connecting);
     let socket: WASocket | undefined;
     try {
-      const { state, saveCreds } = await createEncryptedAuthState(accountId, this.repository, this.encryption);
+      const { state, saveCreds } = await createEncryptedAuthState(
+        accountId,
+        this.repository,
+        this.encryption,
+      );
       this.throwIfConnectionCancelled(accountId);
       const requestOptions = this.fetchDispatcher
         ? ({ dispatcher: this.fetchDispatcher } as RequestInit)
@@ -146,7 +164,8 @@ export class BaileysProvider implements ChannelProvider {
       this.throwIfConnectionCancelled(accountId);
       const currentAccount = await this.repository.getAccount(accountId);
       this.throwIfConnectionCancelled(accountId);
-      if (!currentAccount) throw new ConnectionCancelledError("Baileys account was removed while connecting");
+      if (!currentAccount)
+        throw new ConnectionCancelledError("Baileys account was removed while connecting");
 
       socket = makeWASocket({
         auth: state,
@@ -157,40 +176,69 @@ export class BaileysProvider implements ChannelProvider {
         markOnlineOnConnect: false,
         generateHighQualityLinkPreview: false,
         ...(this.proxyAgent ? { agent: this.proxyAgent, fetchAgent: this.proxyAgent } : {}),
-        ...(requestOptions ? { options: requestOptions } : {})
+        ...(requestOptions ? { options: requestOptions } : {}),
       });
       this.throwIfConnectionCancelled(accountId);
       const activeSocket = socket;
       this.sockets.set(accountId, activeSocket);
       activeSocket.ev.on("creds.update", saveCreds);
-      activeSocket.ev.on("connection.update", (update) => this.enqueueConnectionUpdate(accountId, activeSocket, update));
-      activeSocket.ev.on("contacts.upsert", (contacts) => this.runProviderEvent(accountId, "contacts.upsert", () => this.handleContacts(accountId, contacts)));
-      activeSocket.ev.on("contacts.update", (contacts) => this.runProviderEvent(accountId, "contacts.update", () => this.handleContacts(accountId, contacts)));
+      activeSocket.ev.on("connection.update", (update) =>
+        this.enqueueConnectionUpdate(accountId, activeSocket, update),
+      );
+      activeSocket.ev.on("contacts.upsert", (contacts) =>
+        this.runProviderEvent(accountId, "contacts.upsert", () =>
+          this.handleContacts(accountId, contacts),
+        ),
+      );
+      activeSocket.ev.on("contacts.update", (contacts) =>
+        this.runProviderEvent(accountId, "contacts.update", () =>
+          this.handleContacts(accountId, contacts),
+        ),
+      );
       activeSocket.ev.on("messaging-history.set", (history) => {
-        this.runProviderEvent(accountId, "messaging-history.contacts", () => this.handleContacts(accountId, history.contacts));
-        this.runProviderEvent(accountId, "messaging-history.messages", () => this.handleMessages(accountId, history.messages));
+        this.runProviderEvent(accountId, "messaging-history.contacts", () =>
+          this.handleContacts(accountId, history.contacts),
+        );
+        this.runProviderEvent(accountId, "messaging-history.messages", () =>
+          this.handleMessages(accountId, history.messages),
+        );
       });
-      activeSocket.ev.on("messages.upsert", ({ messages }) => this.runProviderEvent(accountId, "messages.upsert", () => this.handleMessages(accountId, messages)));
+      activeSocket.ev.on("messages.upsert", ({ messages }) =>
+        this.runProviderEvent(accountId, "messages.upsert", () =>
+          this.handleMessages(accountId, messages),
+        ),
+      );
       activeSocket.ev.on("messages.update", (updates) => {
-        this.runProviderEvent(accountId, "messages.update", () => Promise.all(
-          updates.map(async (update) => {
-            if (!update.key.id || update.update.status === undefined) return;
-            const existing = await this.repository.findMessageByIdempotency(accountId, update.key.id);
-            if (!existing) return;
-            const message = await this.repository.updateMessageStatusMonotonic(existing.id, statusFromBaileys(update.update.status));
-            this.realtime.publish("message.status.changed", accountId, message);
-          })
-        ).then(() => undefined));
+        this.runProviderEvent(accountId, "messages.update", () =>
+          Promise.all(
+            updates.map(async (update) => {
+              if (!update.key.id || update.update.status === undefined) return;
+              const existing = await this.repository.findMessageByIdempotency(
+                accountId,
+                update.key.id,
+              );
+              if (!existing) return;
+              const message = await this.repository.updateMessageStatusMonotonic(
+                existing.id,
+                statusFromBaileys(update.update.status),
+              );
+              this.realtime.publish("message.status.changed", accountId, message);
+            }),
+          ).then(() => undefined),
+        );
       });
     } catch (error) {
       if (socket) {
         if (this.sockets.get(accountId) === socket) this.sockets.delete(accountId);
         socket.end(new Error("Connection cancelled before initialization completed"));
       }
-      if (error instanceof ConnectionCancelledError || this.isConnectionCancelled(accountId)) throw error;
+      if (error instanceof ConnectionCancelledError || this.isConnectionCancelled(accountId))
+        throw error;
 
       const reason = error instanceof Error ? error.message : "Unable to connect";
-      const failed = await this.repository.updateAccountStatus(accountId, "degraded", { error: reason });
+      const failed = await this.repository.updateAccountStatus(accountId, "degraded", {
+        error: reason,
+      });
       this.throwIfConnectionCancelled(accountId);
       this.realtime.publish("account.connection.changed", accountId, failed);
       this.sockets.delete(accountId);
@@ -219,7 +267,9 @@ export class BaileysProvider implements ChannelProvider {
       }
     }
     if (logout) await this.repository.deleteSessionValue(accountId);
-    const updated = await this.repository.updateAccountStatus(accountId, "logged_out", { error: logoutError });
+    const updated = await this.repository.updateAccountStatus(accountId, "logged_out", {
+      error: logoutError,
+    });
     this.realtime.publish("account.connection.changed", accountId, updated);
   }
 
@@ -253,9 +303,15 @@ export class BaileysProvider implements ChannelProvider {
     const account = await this.repository.getAccount(command.accountId);
     const conversation = await this.repository.getConversation(command.conversationId);
     const socket = this.sockets.get(command.accountId);
-    if (!account || account.status !== "connected" || !socket) throw new Error("Selected account is not connected");
-    if (!conversation || conversation.accountId !== command.accountId) throw new Error("Account and conversation do not match");
-    const existing = await this.repository.findMessageByIdempotency(command.accountId, undefined, command.clientMessageId);
+    if (!account || account.status !== "connected" || !socket)
+      throw new Error("Selected account is not connected");
+    if (!conversation || conversation.accountId !== command.accountId)
+      throw new Error("Account and conversation do not match");
+    const existing = await this.repository.findMessageByIdempotency(
+      command.accountId,
+      undefined,
+      command.clientMessageId,
+    );
     if (existing) return existing;
 
     const body = command.caption || command.fileName;
@@ -268,17 +324,40 @@ export class BaileysProvider implements ChannelProvider {
       body,
       status: "sending",
       sourceLanguage: command.caption ? detectLanguage(command.caption) : null,
-      media: { fileName: command.fileName, mimeType: command.mimeType, sizeBytes: command.buffer.byteLength }
+      media: {
+        fileName: command.fileName,
+        mimeType: command.mimeType,
+        sizeBytes: command.buffer.byteLength,
+      },
     });
     this.realtime.publish("message.accepted", command.accountId, message);
-    const content: AnyMessageContent = command.kind === "image"
-      ? { image: command.buffer, caption: command.caption || undefined, mimetype: command.mimeType }
-      : command.kind === "video"
-        ? { video: command.buffer, caption: command.caption || undefined, mimetype: command.mimeType, fileName: command.fileName }
-        : { document: command.buffer, caption: command.caption || undefined, mimetype: command.mimeType, fileName: command.fileName };
+    const content: AnyMessageContent =
+      command.kind === "image"
+        ? {
+            image: command.buffer,
+            caption: command.caption || undefined,
+            mimetype: command.mimeType,
+          }
+        : command.kind === "video"
+          ? {
+              video: command.buffer,
+              caption: command.caption || undefined,
+              mimetype: command.mimeType,
+              fileName: command.fileName,
+            }
+          : {
+              document: command.buffer,
+              caption: command.caption || undefined,
+              mimetype: command.mimeType,
+              fileName: command.fileName,
+            };
     try {
       const result = await socket.sendMessage(conversation.providerConversationId, content);
-      const accepted = await this.repository.updateMessageStatus(message.id, "accepted", result?.key.id ?? undefined);
+      const accepted = await this.repository.updateMessageStatus(
+        message.id,
+        "accepted",
+        result?.key.id ?? undefined,
+      );
       this.realtime.publish("message.status.changed", command.accountId, accepted);
       return accepted;
     } catch (error) {
@@ -291,18 +370,28 @@ export class BaileysProvider implements ChannelProvider {
   async revokeMessage(accountId: string, messageId: string): Promise<ChatMessage> {
     const account = await this.repository.getAccount(accountId);
     const message = await this.repository.getMessage(messageId);
-    const conversation = message ? await this.repository.getConversation(message.conversationId) : null;
+    const conversation = message
+      ? await this.repository.getConversation(message.conversationId)
+      : null;
     const socket = this.sockets.get(accountId);
-    if (!account || account.status !== "connected" || !socket) throw new Error("Selected account is not connected");
-    if (!message || !conversation || message.accountId !== accountId || conversation.accountId !== accountId) throw new Error("Message not found");
-    if (message.direction !== "outbound" || !message.providerMessageId) throw new Error("Only sent messages can be revoked");
+    if (!account || account.status !== "connected" || !socket)
+      throw new Error("Selected account is not connected");
+    if (
+      !message ||
+      !conversation ||
+      message.accountId !== accountId ||
+      conversation.accountId !== accountId
+    )
+      throw new Error("Message not found");
+    if (message.direction !== "outbound" || !message.providerMessageId)
+      throw new Error("Only sent messages can be revoked");
     if (message.revokedAt) return message;
     await socket.sendMessage(conversation.providerConversationId, {
       delete: {
         remoteJid: conversation.providerConversationId,
         fromMe: true,
-        id: message.providerMessageId
-      }
+        id: message.providerMessageId,
+      },
     });
     const revoked = await this.repository.markMessageRevoked(message.id);
     this.realtime.publish("message.revoked", accountId, revoked);
@@ -313,9 +402,15 @@ export class BaileysProvider implements ChannelProvider {
     const account = await this.repository.getAccount(command.accountId);
     const conversation = await this.repository.getConversation(command.conversationId);
     const socket = this.sockets.get(command.accountId);
-    if (!account || account.status !== "connected" || !socket) throw new Error("Selected account is not connected");
-    if (!conversation || conversation.accountId !== command.accountId) throw new Error("Account and conversation do not match");
-    const existing = await this.repository.findMessageByIdempotency(command.accountId, undefined, command.clientMessageId);
+    if (!account || account.status !== "connected" || !socket)
+      throw new Error("Selected account is not connected");
+    if (!conversation || conversation.accountId !== command.accountId)
+      throw new Error("Account and conversation do not match");
+    const existing = await this.repository.findMessageByIdempotency(
+      command.accountId,
+      undefined,
+      command.clientMessageId,
+    );
     if (existing) return existing;
 
     const message = await this.repository.createMessage({
@@ -325,12 +420,18 @@ export class BaileysProvider implements ChannelProvider {
       direction: "outbound",
       body: command.body,
       status: "sending",
-      sourceLanguage: detectLanguage(command.body)
+      sourceLanguage: detectLanguage(command.body),
     });
     this.realtime.publish("message.accepted", command.accountId, message);
     try {
-      const result = await socket.sendMessage(conversation.providerConversationId, { text: command.body });
-      const accepted = await this.repository.updateMessageStatus(message.id, "accepted", result?.key.id ?? undefined);
+      const result = await socket.sendMessage(conversation.providerConversationId, {
+        text: command.body,
+      });
+      const accepted = await this.repository.updateMessageStatus(
+        message.id,
+        "accepted",
+        result?.key.id ?? undefined,
+      );
       this.realtime.publish("message.status.changed", command.accountId, accepted);
       this.processTranslation(command.accountId, accepted);
       return accepted;
@@ -347,7 +448,7 @@ export class BaileysProvider implements ChannelProvider {
     this.realtime.publish("contact.sync.progress", accountId, {
       status: "completed",
       count: contacts.length,
-      note: "Baileys contacts are synchronized from WhatsApp history and contact events"
+      note: "Baileys contacts are synchronized from WhatsApp history and contact events",
     });
     return { count: contacts.length };
   }
@@ -356,7 +457,8 @@ export class BaileysProvider implements ChannelProvider {
     const account = await this.repository.getAccount(accountId);
     const socket = this.sockets.get(accountId);
     if (!account || account.provider !== "baileys") throw new Error("Baileys account not found");
-    if (account.status !== "connected" || !socket) throw new Error("Selected account is not connected");
+    if (account.status !== "connected" || !socket)
+      throw new Error("Selected account is not connected");
     if (!isE164PhoneNumber(phone)) return null;
     const matches = await socket.onWhatsApp(phone);
     const match = matches?.find((item) => item.exists);
@@ -396,7 +498,7 @@ export class BaileysProvider implements ChannelProvider {
   private enqueueConnectionUpdate(
     accountId: string,
     socket: WASocket,
-    update: { connection?: string; qr?: string; lastDisconnect?: { error?: unknown } }
+    update: { connection?: string; qr?: string; lastDisconnect?: { error?: unknown } },
   ): void {
     const previous = this.connectionUpdateQueues.get(accountId) ?? Promise.resolve();
     const next = previous
@@ -405,7 +507,8 @@ export class BaileysProvider implements ChannelProvider {
       .catch((error) => this.publishProviderError(accountId, "connection.update", error));
     this.connectionUpdateQueues.set(accountId, next);
     void next.finally(() => {
-      if (this.connectionUpdateQueues.get(accountId) === next) this.connectionUpdateQueues.delete(accountId);
+      if (this.connectionUpdateQueues.get(accountId) === next)
+        this.connectionUpdateQueues.delete(accountId);
     });
   }
 
@@ -415,7 +518,11 @@ export class BaileysProvider implements ChannelProvider {
 
   private publishProviderError(accountId: string, event: string, error: unknown): void {
     const message = error instanceof Error ? error.message : "Unknown provider event error";
-    this.realtime.publish("provider.event.failed", accountId, { provider: "baileys", event, error: message });
+    this.realtime.publish("provider.event.failed", accountId, {
+      provider: "baileys",
+      event,
+      error: message,
+    });
   }
 
   private isConnectionCancelled(accountId: string): boolean {
@@ -427,25 +534,32 @@ export class BaileysProvider implements ChannelProvider {
   }
 
   private processTranslation(accountId: string, message: ChatMessage): void {
-    void this.translation
-      .processIncoming(message)
-      .catch(() => this.realtime.publish("provider.event.failed", accountId, {
+    void this.translation.processIncoming(message).catch(() =>
+      this.realtime.publish("provider.event.failed", accountId, {
         provider: "baileys",
         event: "translation.processIncoming",
-        error: "Automatic translation failed"
-      }));
+        error: "Automatic translation failed",
+      }),
+    );
   }
 
   private async handleConnectionUpdate(
     accountId: string,
     socket: WASocket,
-    update: { connection?: string; qr?: string; lastDisconnect?: { error?: unknown } }
+    update: { connection?: string; qr?: string; lastDisconnect?: { error?: unknown } },
   ): Promise<void> {
-    if (this.shuttingDown || this.cancelledConnections.has(accountId) || this.sockets.get(accountId) !== socket) return;
+    if (
+      this.shuttingDown ||
+      this.cancelledConnections.has(accountId) ||
+      this.sockets.get(accountId) !== socket
+    )
+      return;
     if (update.qr) {
       const qrDataUrl = await QRCode.toDataURL(update.qr, { width: 320, margin: 1 });
       if (this.isConnectionCancelled(accountId) || this.sockets.get(accountId) !== socket) return;
-      const waiting = await this.repository.updateAccountStatus(accountId, "waiting_qr", { qrDataUrl });
+      const waiting = await this.repository.updateAccountStatus(accountId, "waiting_qr", {
+        qrDataUrl,
+      });
       if (this.isConnectionCancelled(accountId) || this.sockets.get(accountId) !== socket) return;
       this.realtime.publish("account.qr.updated", accountId, waiting);
     }
@@ -461,7 +575,7 @@ export class BaileysProvider implements ChannelProvider {
           socket.end(new Error("WhatsApp number is active on another channel account"));
           const blocked = await this.repository.updateAccountStatus(accountId, "degraded", {
             phone,
-            error: `This WhatsApp number is already active on account “${activeConflict.name}”; pause that account before switching channels`
+            error: `This WhatsApp number is already active on account “${activeConflict.name}”; pause that account before switching channels`,
           });
           if (this.isConnectionCancelled(accountId)) return;
           this.realtime.publish("account.connection.changed", accountId, blocked);
@@ -469,7 +583,10 @@ export class BaileysProvider implements ChannelProvider {
         }
       }
       this.connected.add(accountId);
-      const connected = await this.repository.updateAccountStatus(accountId, "connected", { phone, qrDataUrl: null });
+      const connected = await this.repository.updateAccountStatus(accountId, "connected", {
+        phone,
+        qrDataUrl: null,
+      });
       if (this.isConnectionCancelled(accountId) || this.sockets.get(accountId) !== socket) return;
       this.realtime.publish("account.connection.changed", accountId, connected);
       return;
@@ -479,23 +596,32 @@ export class BaileysProvider implements ChannelProvider {
     this.sockets.delete(accountId);
     this.connected.delete(accountId);
     if (this.shuttingDown) return;
-    const statusCode = (update.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
+    const statusCode = (
+      update.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined
+    )?.output?.statusCode;
     if (statusCode === DisconnectReason.loggedOut) {
       await this.repository.deleteSessionValue(accountId);
-      const loggedOut = await this.repository.updateAccountStatus(accountId, "logged_out", { error: "WhatsApp logged out this linked device" });
+      const loggedOut = await this.repository.updateAccountStatus(accountId, "logged_out", {
+        error: "WhatsApp logged out this linked device",
+      });
       this.realtime.publish("account.connection.changed", accountId, loggedOut);
       return;
     }
 
     const reconnecting = await this.repository.updateAccountStatus(accountId, "reconnecting", {
-      error: `Connection closed${statusCode ? ` (${statusCode})` : ""}`
+      error: `Connection closed${statusCode ? ` (${statusCode})` : ""}`,
     });
     this.realtime.publish("account.connection.changed", accountId, reconnecting);
     this.scheduleReconnect(accountId);
   }
 
   private scheduleReconnect(accountId: string): void {
-    if (this.shuttingDown || this.cancelledConnections.has(accountId) || this.retryTimers.has(accountId)) return;
+    if (
+      this.shuttingDown ||
+      this.cancelledConnections.has(accountId) ||
+      this.retryTimers.has(accountId)
+    )
+      return;
     const attempt = (this.retryAttempts.get(accountId) ?? 0) + 1;
     this.retryAttempts.set(accountId, attempt);
     const delay = Math.min(30_000, 1_000 * 2 ** Math.min(attempt, 5));
@@ -507,7 +633,10 @@ export class BaileysProvider implements ChannelProvider {
     this.retryTimers.set(accountId, timer);
   }
 
-  private async handleContacts(accountId: string, contacts: Array<Partial<BaileysContact>>): Promise<void> {
+  private async handleContacts(
+    accountId: string,
+    contacts: Array<Partial<BaileysContact>>,
+  ): Promise<void> {
     for (const item of contacts) {
       const jid = phoneJidFromCandidates(item.phoneNumber, item.id);
       if (!jid || shouldIgnoreJid(jid)) continue;
@@ -520,7 +649,7 @@ export class BaileysProvider implements ChannelProvider {
         phone,
         avatarUrl: item.imgUrl === "changed" ? undefined : item.imgUrl,
         source: "baileys",
-        origin: "whatsapp_sync"
+        origin: "whatsapp_sync",
       });
       this.realtime.publish("contact.upserted", accountId, contact);
     }
@@ -540,14 +669,16 @@ export class BaileysProvider implements ChannelProvider {
         displayName: item.pushName,
         phone,
         source: "baileys",
-        origin: item.key.fromMe ? "whatsapp_sync" : "inbound_message"
+        origin: item.key.fromMe ? "whatsapp_sync" : "inbound_message",
       });
       const conversation = await this.repository.upsertConversation({
         accountId,
         contactId: contact.id,
-        providerConversationId: remoteJid
+        providerConversationId: remoteJid,
       });
-      const timestamp = item.messageTimestamp ? new Date(Number(item.messageTimestamp) * 1000).toISOString() : undefined;
+      const timestamp = item.messageTimestamp
+        ? new Date(Number(item.messageTimestamp) * 1000).toISOString()
+        : undefined;
       const message = await this.repository.createMessage({
         accountId,
         conversationId: conversation.id,
@@ -557,13 +688,19 @@ export class BaileysProvider implements ChannelProvider {
         body: content.body,
         status: item.key.fromMe ? statusFromBaileys(item.status) : "delivered",
         sourceLanguage: detectLanguage(content.body),
-        occurredAt: timestamp
+        occurredAt: timestamp,
       });
-      this.realtime.publish(item.key.fromMe ? "message.accepted" : "message.received", accountId, message);
+      this.realtime.publish(
+        item.key.fromMe ? "message.accepted" : "message.received",
+        accountId,
+        message,
+      );
 
       if (!item.key.fromMe) {
         const accountOwner = await this.repository.getAccount(accountId);
-        const preference = await this.repository.getTranslationPreference(accountOwner?.ownerUserId ?? undefined);
+        const preference = await this.repository.getTranslationPreference(
+          accountOwner?.ownerUserId ?? undefined,
+        );
         if (preference.crmAutoCreate && !contact.crmContactId) {
           const crmContact = await this.repository.createCrmContact(contact.id);
           this.realtime.publish("crm.contact.created", accountId, crmContact);

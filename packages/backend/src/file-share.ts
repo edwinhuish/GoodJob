@@ -48,7 +48,10 @@ export function shareCookieName(token: string) {
 }
 
 export function shareCookieValue(share: ShareLinkRecord) {
-  return createHash("sha256").update(`${share.passwordHash}|${share.token}`).digest("hex").slice(0, 32);
+  return createHash("sha256")
+    .update(`${share.passwordHash}|${share.token}`)
+    .digest("hex")
+    .slice(0, 32);
 }
 
 export function shareCookieMatches(share: ShareLinkRecord, value: string) {
@@ -74,14 +77,19 @@ export function shareBlockReason(share: ShareLinkRecord, now = new Date()): Shar
 export const SHARE_BLOCK_TEXT: Record<Exclude<ShareBlockReason, "">, string> = {
   revoked: "该分享链接已被撤销",
   expired: "该分享链接已过期",
-  exhausted: "该分享链接的查看次数已用完"
+  exhausted: "该分享链接的查看次数已用完",
 };
 
 /**
  * 水印文字：客户名 + 日期 + 分享编号。
  * 编号是给「截图外流后倒查是谁」用的 —— 没有它，水印只是一层灰字。
  */
-export function buildWatermarkText(input: { customerName?: string; sharerName?: string; token?: string; now?: Date }) {
+export function buildWatermarkText(input: {
+  customerName?: string;
+  sharerName?: string;
+  token?: string;
+  now?: Date;
+}) {
   const date = (input.now || new Date()).toISOString().slice(0, 10);
   const who = String(input.customerName || input.sharerName || "GoodJob").slice(0, 20);
   const mark = String(input.token || "").slice(0, 6);
@@ -101,7 +109,13 @@ export function cjkFontCandidates(): string[] {
   if (process.platform === "win32") {
     const windir = String(process.env.WINDIR || "C:\\Windows");
     const fonts = `${windir}\\Fonts`;
-    list.push(`${fonts}\\simhei.ttf`, `${fonts}\\Deng.ttf`, `${fonts}\\msyh.ttc`, `${fonts}\\simsun.ttc`, `${fonts}\\simkai.ttf`);
+    list.push(
+      `${fonts}\\simhei.ttf`,
+      `${fonts}\\Deng.ttf`,
+      `${fonts}\\msyh.ttc`,
+      `${fonts}\\simsun.ttc`,
+      `${fonts}\\simkai.ttf`,
+    );
     return list;
   }
   if (process.platform === "darwin") {
@@ -110,7 +124,7 @@ export function cjkFontCandidates(): string[] {
       "/Library/Fonts/Arial Unicode.ttf",
       "/System/Library/Fonts/Hiragino Sans GB.ttc",
       "/System/Library/Fonts/STHeiti Light.ttc",
-      "/System/Library/Fonts/Supplemental/Songti.ttc"
+      "/System/Library/Fonts/Supplemental/Songti.ttc",
     );
     return list;
   }
@@ -121,7 +135,7 @@ export function cjkFontCandidates(): string[] {
     "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/arphic/uming.ttc"
+    "/usr/share/fonts/truetype/arphic/uming.ttc",
   );
   return list;
 }
@@ -149,7 +163,7 @@ export function extractSfntFromCollection(buffer: Buffer, index = 0): Buffer | n
       tag: buffer.toString("latin1", at, at + 4),
       checksum: buffer.readUInt32BE(at + 4),
       offset: buffer.readUInt32BE(at + 8),
-      length: buffer.readUInt32BE(at + 12)
+      length: buffer.readUInt32BE(at + 12),
     });
   }
   // 表数据一律 4 字节对齐，否则有些解析器（含 macOS CoreText）会拒绝
@@ -176,7 +190,6 @@ export function extractSfntFromCollection(buffer: Buffer, index = 0): Buffer | n
 }
 
 let cjkFontCache: Buffer | null | undefined;
-let cjkFontSource = "";
 
 /** 中文字体只读一次；找不到就退回内置 Helvetica（只能画 ASCII） */
 async function loadCjkFont(): Promise<Buffer | null> {
@@ -189,25 +202,21 @@ async function loadCjkFont(): Promise<Buffer | null> {
       const font = raw.toString("latin1", 0, 4) === "ttcf" ? extractSfntFromCollection(raw) : raw;
       if (!font) continue;
       cjkFontCache = font;
-      cjkFontSource = candidate;
       return cjkFontCache;
     } catch {
       continue;
     }
   }
   cjkFontCache = null;
-  cjkFontSource = "";
   return null;
 }
 
-/** 当前水印字体来源（设置页/诊断用）；空串 = 只能画 ASCII */
 /**
  * 丢掉字体缓存，下次打水印重新挑字体。
  * 运维换字体后不必重启进程；测试也靠它验证「字体不可用时的降级路径」。
  */
 export function resetWatermarkFontCache() {
   cjkFontCache = undefined;
-  cjkFontSource = "";
 }
 
 function hasCjk(text: string) {
@@ -246,7 +255,9 @@ export async function watermarkPdf(buffer: Buffer, text: string): Promise<Buffer
       font = await doc.embedFont(cjkFont, { subset: true });
     } catch (error) {
       // 字体文件损坏 / 子集化不支持（历史上 ttc 就栽在这里）——降级继续
-      console.error(`[file-share] 水印字体嵌入失败，改用 ASCII：${error instanceof Error ? error.message : error}`);
+      console.error(
+        `[file-share] 水印字体嵌入失败，改用 ASCII：${error instanceof Error ? error.message : error}`,
+      );
       font = undefined;
     }
   }
@@ -268,7 +279,7 @@ export async function watermarkPdf(buffer: Buffer, text: string): Promise<Buffer
           font,
           color,
           opacity: 0.18,
-          rotate: degrees(28)
+          rotate: degrees(28),
         });
       }
     }
@@ -279,7 +290,7 @@ export async function watermarkPdf(buffer: Buffer, text: string): Promise<Buffer
       font,
       color,
       opacity: 0.12,
-      rotate: degrees(28)
+      rotate: degrees(28),
     });
   }
   const out = await doc.save();
@@ -301,10 +312,14 @@ export function sharePageHtml(input: {
   remainingViews?: number;
 }) {
   const esc = (value: string) =>
-    String(value).replace(/[&<>"']/gu, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch] || ch));
-  const watermarkLayer = input.mode === "preview" && !input.behind
-    ? `<div class="wm">${Array.from({ length: 18 }, () => `<span>${esc(input.watermark)}</span>`).join("")}</div>`
-    : "";
+    String(value).replace(
+      /[&<>"']/gu,
+      (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] || ch,
+    );
+  const watermarkLayer =
+    input.mode === "preview" && !input.behind
+      ? `<div class="wm">${Array.from({ length: 18 }, () => `<span>${esc(input.watermark)}</span>`).join("")}</div>`
+      : "";
   const body = input.blockText
     ? `<div class="card"><div class="ico">!</div><h1>${esc(input.blockText)}</h1><p>请联系发送方重新获取链接。</p></div>`
     : input.needsPassword

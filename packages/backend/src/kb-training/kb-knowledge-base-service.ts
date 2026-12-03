@@ -3,7 +3,7 @@ import {
   normalizeKbVisibility,
   type KbKnowledgeBase,
   type KbKnowledgeBaseVisibility,
-  type KbKnowledgeBaseView
+  type KbKnowledgeBaseView,
 } from "./kb-training-repository.js";
 import type { KbTrainingSourceSpec } from "./kb-training-service.js";
 
@@ -29,7 +29,10 @@ export interface KbKnowledgeBaseActor {
  * 不带状态码的错误会变成 500「服务器处理请求失败」—— 用户根本不知道是权限问题。
  */
 export class KbKnowledgeBaseError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
     super(message);
     this.name = "KbKnowledgeBaseError";
   }
@@ -89,14 +92,22 @@ export async function resolveKnowledgeBaseForRun(options: {
   return repository.createKnowledgeBase({
     teamId: options.actor.teamId,
     ownerId: options.actor.id,
-    name: String(options.name ?? "").trim().slice(0, 200) || defaultKnowledgeBaseName(options.spec),
+    name:
+      String(options.name ?? "")
+        .trim()
+        .slice(0, 200) || defaultKnowledgeBaseName(options.spec),
     visibility: "owner",
-    runId: ""
+    runId: "",
   });
 }
 
 /** 批次建好后把 run_id 回填到库上：这样"这个库是哪批训出来的"在库里也查得到。 */
-export async function linkKnowledgeBaseToRun(kbId: string, runId: string, teamId: string, ownerId: string): Promise<void> {
+export async function linkKnowledgeBaseToRun(
+  kbId: string,
+  runId: string,
+  teamId: string,
+  ownerId: string,
+): Promise<void> {
   const repository = getKbTrainingRepository();
   if (!repository || !kbId) return;
   await repository.attachKnowledgeBaseRun(kbId, runId, teamId, ownerId);
@@ -116,7 +127,7 @@ export async function listKnowledgeBases(actor: KbKnowledgeBaseActor): Promise<{
   if (!repository) throw new Error("知识库训练模块未初始化（数据库未挂载）");
   const [items, enabledIds] = await Promise.all([
     repository.listKnowledgeBases(actor.teamId, actor.id),
-    repository.listEnabledKnowledgeBaseIds(actor.id)
+    repository.listEnabledKnowledgeBaseIds(actor.id),
   ]);
   return { items, enabledIds };
 }
@@ -124,7 +135,7 @@ export async function listKnowledgeBases(actor: KbKnowledgeBaseActor): Promise<{
 export async function renameOrShareKnowledgeBase(
   actor: KbKnowledgeBaseActor,
   id: string,
-  patch: { name?: string; visibility?: KbKnowledgeBaseVisibility }
+  patch: { name?: string; visibility?: KbKnowledgeBaseVisibility },
 ): Promise<KbKnowledgeBase> {
   const repository = getKbTrainingRepository();
   if (!repository) throw new Error("知识库训练模块未初始化（数据库未挂载）");
@@ -174,25 +185,37 @@ export async function deleteKnowledgeBase(options: {
   if (existing.ownerId !== options.actor.id) {
     throw new KbKnowledgeBaseError("只有创建者可以删除知识库", 403);
   }
-  const entryIds = await repository.listPublishedEntryIdsByKnowledgeBase(options.actor.teamId, existing.id);
+  const entryIds = await repository.listPublishedEntryIdsByKnowledgeBase(
+    options.actor.teamId,
+    existing.id,
+  );
   if (entryIds.length) {
     try {
       await options.archiveEntries(entryIds);
     } catch (error) {
       throw new KbKnowledgeBaseError(
         `插件里的 ${entryIds.length} 条语料没能下线，已中止删除：${error instanceof Error ? error.message : "插件不可达"}。可以直接重试（下线操作可重复执行）。`,
-        502
+        502,
       );
     }
   }
-  await repository.markCandidatesRevokedByKnowledgeBase(options.actor.teamId, existing.id, options.actor.id);
-  const result = await repository.deleteKnowledgeBase(existing.id, options.actor.teamId, options.actor.id);
-  if (!result.deleted) throw new KbKnowledgeBaseError("知识库删除失败：它已不存在，或你不是创建者", 409);
+  await repository.markCandidatesRevokedByKnowledgeBase(
+    options.actor.teamId,
+    existing.id,
+    options.actor.id,
+  );
+  const result = await repository.deleteKnowledgeBase(
+    existing.id,
+    options.actor.teamId,
+    options.actor.id,
+  );
+  if (!result.deleted)
+    throw new KbKnowledgeBaseError("知识库删除失败：它已不存在，或你不是创建者", 409);
   return {
     id: existing.id,
     name: existing.name,
     archivedEntries: entryIds.length,
-    detachedRuns: result.runsDetached
+    detachedRuns: result.runsDetached,
   };
 }
 
@@ -214,7 +237,9 @@ export async function saveEnabledKnowledgeBases(options: {
   const visibleById = new Map(visible.map((item) => [item.id, item]));
   const rejected: Array<{ id: string; reason: string }> = [];
   const accepted: string[] = [];
-  for (const raw of [...new Set(options.kbIds.map((id) => String(id ?? "").trim()).filter(Boolean))]) {
+  for (const raw of [
+    ...new Set(options.kbIds.map((id) => String(id ?? "").trim()).filter(Boolean)),
+  ]) {
     const kb = visibleById.get(raw);
     if (!kb) {
       rejected.push({ id: raw, reason: "知识库不存在、不在当前团队，或没有公开给你" });
@@ -222,10 +247,19 @@ export async function saveEnabledKnowledgeBases(options: {
     }
     accepted.push(raw);
   }
-  const enabled = await repository.setEnabledKnowledgeBases(options.actor.id, options.actor.teamId, accepted);
+  const enabled = await repository.setEnabledKnowledgeBases(
+    options.actor.id,
+    options.actor.teamId,
+    accepted,
+  );
   // 只要有被拒的就**不推插件**：半套清单推过去比不推更危险（用户看到"已保存"、实际清单是错的）。
   if (rejected.length) {
-    return { enabled, rejected, pluginPushed: false, pluginError: "有知识库被拒绝，未同步到 WhatsApp 插件" };
+    return {
+      enabled,
+      rejected,
+      pluginPushed: false,
+      pluginError: "有知识库被拒绝，未同步到 WhatsApp 插件",
+    };
   }
   let pluginPushed = false;
   let pluginError = "";

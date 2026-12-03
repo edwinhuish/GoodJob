@@ -4,7 +4,12 @@ import { DomainError } from "../errors.js";
 import { BaileysProvider } from "./baileys-provider.js";
 import { DemoProvider } from "./demo-provider.js";
 import { MetaProvider } from "./meta-provider.js";
-import type { ChannelProvider, SendMediaCommand, SendMessageCommand, SendTemplateMessageCommand } from "./types.js";
+import type {
+  ChannelProvider,
+  SendMediaCommand,
+  SendMessageCommand,
+  SendTemplateMessageCommand,
+} from "./types.js";
 
 export class ProviderManager {
   constructor(
@@ -13,7 +18,7 @@ export class ProviderManager {
     readonly baileys: BaileysProvider,
     readonly meta: MetaProvider,
     private readonly demoProviderEnabled = true,
-    private readonly officialOnly = false
+    private readonly officialOnly = false,
   ) {}
 
   async connect(accountId: string): Promise<void> {
@@ -56,10 +61,18 @@ export class ProviderManager {
     const account = await this.repository.getAccount(accountId);
     if (!account) throw new DomainError("ACCOUNT_NOT_FOUND", 404, "Account not found");
     if (account.provider !== "baileys") {
-      throw new DomainError("REVOKE_PROVIDER_UNSUPPORTED", 409, "消息撤回当前仅支持 Baileys 免费通道");
+      throw new DomainError(
+        "REVOKE_PROVIDER_UNSUPPORTED",
+        409,
+        "消息撤回当前仅支持 Baileys 免费通道",
+      );
     }
     if (this.officialOnly) {
-      throw new DomainError("UNOFFICIAL_PROVIDER_DISABLED", 403, "Baileys is disabled in this runtime");
+      throw new DomainError(
+        "UNOFFICIAL_PROVIDER_DISABLED",
+        403,
+        "Baileys is disabled in this runtime",
+      );
     }
     return this.baileys.revokeMessage(accountId, messageId);
   }
@@ -68,7 +81,11 @@ export class ProviderManager {
     const account = await this.repository.getAccount(command.accountId);
     if (!account) throw new DomainError("ACCOUNT_NOT_FOUND", 404, "Account not found");
     if (account.provider !== "meta") {
-      throw new DomainError("TEMPLATE_PROVIDER_UNSUPPORTED", 409, "Approved template messages are only available for Meta accounts");
+      throw new DomainError(
+        "TEMPLATE_PROVIDER_UNSUPPORTED",
+        409,
+        "Approved template messages are only available for Meta accounts",
+      );
     }
     return this.meta.sendTemplateMessage(command);
   }
@@ -84,7 +101,11 @@ export class ProviderManager {
   }
 
   activeConnectionCount(): number {
-    return this.demo.activeConnectionCount() + this.baileys.activeConnectionCount() + this.meta.activeConnectionCount();
+    return (
+      this.demo.activeConnectionCount() +
+      this.baileys.activeConnectionCount() +
+      this.meta.activeConnectionCount()
+    );
   }
 
   async shutdown(): Promise<void> {
@@ -104,13 +125,17 @@ export class ProviderManager {
     // 而账号不存在是调用方可理解的 404。
     if (!account) throw new DomainError("ACCOUNT_NOT_FOUND", 404, "Account not found");
     if (account.provider === "demo" && !this.demoProviderEnabled) {
-      throw new DomainError("DEMO_PROVIDER_DISABLED", 403, "Demo Provider is disabled in this environment");
+      throw new DomainError(
+        "DEMO_PROVIDER_DISABLED",
+        403,
+        "Demo Provider is disabled in this environment",
+      );
     }
     if (account.provider === "baileys" && this.officialOnly) {
       throw new DomainError(
         "UNOFFICIAL_PROVIDER_DISABLED",
         403,
-        "Baileys is disabled because this runtime accepts official WhatsApp channels only"
+        "Baileys is disabled because this runtime accepts official WhatsApp channels only",
       );
     }
     return this.forProvider(account.provider);

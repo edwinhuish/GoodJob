@@ -41,7 +41,8 @@ export interface ContactSyncResult {
   note?: string;
 }
 
-export type ContactOrigin = "whatsapp_sync" | "inbound_message" | "manual" | "crm_import" | "history_import";
+export type ContactOrigin =
+  "whatsapp_sync" | "inbound_message" | "manual" | "crm_import" | "history_import";
 
 export const E164_PHONE_PATTERN = /^\+[1-9]\d{7,14}$/u;
 
@@ -338,13 +339,7 @@ export interface FollowupSyncRunResult {
 }
 
 export type MessageStatus =
-  | "queued"
-  | "sending"
-  | "accepted"
-  | "delivered"
-  | "read"
-  | "failed"
-  | "unknown";
+  "queued" | "sending" | "accepted" | "delivered" | "read" | "failed" | "unknown";
 
 export interface Translation {
   id: string;
@@ -787,7 +782,8 @@ export interface AutoChatSettings {
   updatedAt: string;
 }
 
-export type AutoChatDraftStatus = "pending" | "sending" | "sent" | "dismissed" | "failed" | "skipped";
+export type AutoChatDraftStatus =
+  "pending" | "sending" | "sent" | "dismissed" | "failed" | "skipped";
 
 export interface AutoChatDraft {
   id: string;

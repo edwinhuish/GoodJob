@@ -9,7 +9,8 @@ import type { GeometryCollection, Topology } from "topojson-specification";
 import type { MeshPhongMaterial } from "three";
 import countriesTopology from "world-atlas/countries-110m.json";
 
-export type ProspectRadarFrameKind = "source" | "candidate" | "evidence" | "relation" | "verification" | "complete";
+export type ProspectRadarFrameKind =
+  "source" | "candidate" | "evidence" | "relation" | "verification" | "complete";
 export type ProspectRadarFrameTone = "live" | "gain" | "review" | "failed" | "complete";
 
 export interface ProspectRadarCandidate {
@@ -124,43 +125,43 @@ isoCountries.registerLocale(zhLocale);
 isoCountries.registerLocale(enLocale);
 
 const countryAliases: Record<string, string> = {
-  "中国大陆": "CN",
-  "中国香港": "HK",
-  "中国澳门": "MO",
-  "中国台湾": "CN",
-  "香港": "HK",
-  "澳门": "MO",
-  "台湾": "CN",
-  "美国": "US",
-  "英国": "GB",
-  "德国": "DE",
-  "法国": "FR",
-  "瑞典": "SE",
-  "日本": "JP",
-  "韩国": "KR",
-  "新加坡": "SG",
-  "阿联酋": "AE",
-  "越南": "VN",
-  "泰国": "TH",
-  "马来西亚": "MY",
-  "印度尼西亚": "ID",
-  "俄罗斯": "RU",
-  "捷克": "CZ",
-  "荷兰": "NL",
-  "西班牙": "ES",
-  "意大利": "IT",
-  "加拿大": "CA",
-  "墨西哥": "MX",
-  "巴西": "BR",
-  "澳大利亚": "AU",
-  "新西兰": "NZ",
-  "南非": "ZA",
-  "沙特": "SA",
-  "沙特阿拉伯": "SA",
-  "土耳其": "TR",
-  "TW": "CN",
-  "UK": "GB",
-  "UAE": "AE"
+  中国大陆: "CN",
+  中国香港: "HK",
+  中国澳门: "MO",
+  中国台湾: "CN",
+  香港: "HK",
+  澳门: "MO",
+  台湾: "CN",
+  美国: "US",
+  英国: "GB",
+  德国: "DE",
+  法国: "FR",
+  瑞典: "SE",
+  日本: "JP",
+  韩国: "KR",
+  新加坡: "SG",
+  阿联酋: "AE",
+  越南: "VN",
+  泰国: "TH",
+  马来西亚: "MY",
+  印度尼西亚: "ID",
+  俄罗斯: "RU",
+  捷克: "CZ",
+  荷兰: "NL",
+  西班牙: "ES",
+  意大利: "IT",
+  加拿大: "CA",
+  墨西哥: "MX",
+  巴西: "BR",
+  澳大利亚: "AU",
+  新西兰: "NZ",
+  南非: "ZA",
+  沙特: "SA",
+  沙特阿拉伯: "SA",
+  土耳其: "TR",
+  TW: "CN",
+  UK: "GB",
+  UAE: "AE",
 };
 
 const CHINA_NUMERIC_ID = "156";
@@ -171,11 +172,12 @@ function numericCountryCode(rawCountry: string) {
   const country = rawCountry.trim();
   if (!country) return "";
   const alias = countryAliases[country] || countryAliases[country.toUpperCase()];
-  const alpha2 = alias
-    || (/^[a-z]{2}$/i.test(country) ? country.toUpperCase() : "")
-    || isoCountries.getAlpha2Code(country, "zh")
-    || isoCountries.getAlpha2Code(country, "en")
-    || (/^[a-z]{3}$/i.test(country) ? isoCountries.alpha3ToAlpha2(country.toUpperCase()) : "");
+  const alpha2 =
+    alias ||
+    (/^[a-z]{2}$/i.test(country) ? country.toUpperCase() : "") ||
+    isoCountries.getAlpha2Code(country, "zh") ||
+    isoCountries.getAlpha2Code(country, "en") ||
+    (/^[a-z]{3}$/i.test(country) ? isoCountries.alpha3ToAlpha2(country.toUpperCase()) : "");
   const numeric = alpha2 ? isoCountries.alpha2ToNumeric(alpha2) : undefined;
   const normalized = numeric ? String(numeric).padStart(3, "0") : "";
   return normalized === TAIWAN_SOURCE_NUMERIC_ID ? CHINA_NUMERIC_ID : normalized;
@@ -207,8 +209,8 @@ function stableJitter(value: string) {
     hash = Math.imul(hash, 16777619);
   }
   return {
-    lat: ((hash >>> 3) % 11 - 5) * 0.42,
-    lng: ((hash >>> 9) % 13 - 6) * 0.48
+    lat: (((hash >>> 3) % 11) - 5) * 0.42,
+    lng: (((hash >>> 9) % 13) - 6) * 0.48,
   };
 }
 
@@ -218,7 +220,13 @@ function pointLabel(item: RadarPoint) {
   const company = document.createElement("strong");
   const detail = document.createElement("span");
   company.textContent = item.company;
-  detail.textContent = [item.country, item.kind === "related" ? "关系企业" : "候选企业", item.score ? `验证 ${item.score} 分` : ""].filter(Boolean).join(" / ");
+  detail.textContent = [
+    item.country,
+    item.kind === "related" ? "关系企业" : "候选企业",
+    item.score ? `验证 ${item.score} 分` : "",
+  ]
+    .filter(Boolean)
+    .join(" / ");
   node.append(company, detail);
   return node;
 }
@@ -229,7 +237,9 @@ function companyMarker(item: RadarPoint) {
   const company = document.createElement("strong");
   const detail = document.createElement("span");
   company.textContent = item.company;
-  detail.textContent = [item.country, item.score ? `验证 ${item.score} 分` : "待验证"].filter(Boolean).join(" / ");
+  detail.textContent = [item.country, item.score ? `验证 ${item.score} 分` : "待验证"]
+    .filter(Boolean)
+    .join(" / ");
   node.append(company, detail);
   return node;
 }
@@ -331,7 +341,7 @@ function createCaptureFeed(host: HTMLElement): CaptureFeedController {
         id: `candidate:${key}`,
         tone: point.kind === "related" ? "related" : "candidate",
         title: point.company,
-        detail: [point.country, point.score ? `验证 ${point.score} 分` : "候选已记录"].join(" / ")
+        detail: [point.country, point.score ? `验证 ${point.score} 分` : "候选已记录"].join(" / "),
       });
       const milestone = captureMilestone(seenCandidates.size);
       if (milestone) {
@@ -339,7 +349,7 @@ function createCaptureFeed(host: HTMLElement): CaptureFeedController {
           id: `milestone:${seenCandidates.size}`,
           tone: "milestone",
           title: milestone,
-          detail: "搜索继续推进，结果会按真实事件逐条进入"
+          detail: "搜索继续推进，结果会按真实事件逐条进入",
         });
       }
     },
@@ -355,13 +365,16 @@ function createCaptureFeed(host: HTMLElement): CaptureFeedController {
       entries.length = 0;
       seenCandidates.clear();
       nodes.clear();
-    }
+    },
   };
 }
 
 export function createProspectRadar(options: ProspectRadarOptions): ProspectRadarController {
   const topology = countriesTopology as unknown as CountryTopology;
-  const collection = feature(topology, topology.objects.countries) as unknown as FeatureCollection<Polygon | MultiPolygon, CountryProperties>;
+  const collection = feature(topology, topology.objects.countries) as unknown as FeatureCollection<
+    Polygon | MultiPolygon,
+    CountryProperties
+  >;
   const countries = collection.features as CountryFeature[];
   const countryById = new Map<string, CountryFeature>();
   countries.forEach((country) => {
@@ -378,7 +391,10 @@ export function createProspectRadar(options: ProspectRadarOptions): ProspectRada
   let visibleMarketIds = new Set<string>();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const globe: GlobeInstance = new Globe(options.host, { animateIn: false, waitForGlobeReady: true })
+  const globe: GlobeInstance = new Globe(options.host, {
+    animateIn: false,
+    waitForGlobeReady: true,
+  })
     .backgroundColor("#07100f")
     .showAtmosphere(true)
     .atmosphereColor("#6bc69b")
@@ -387,7 +403,9 @@ export function createProspectRadar(options: ProspectRadarOptions): ProspectRada
     .polygonsData(countries)
     .polygonStrokeColor(() => "rgba(161, 190, 176, .18)")
     .polygonSideColor(() => "rgba(14, 32, 27, .7)")
-    .polygonAltitude((item) => countryId(item as CountryFeature) === focusedCountryId ? 0.018 : 0.003)
+    .polygonAltitude((item) =>
+      countryId(item as CountryFeature) === focusedCountryId ? 0.018 : 0.003,
+    )
     .polygonCapColor((item) => {
       const id = countryId(item as CountryFeature);
       if (id === focusedCountryId) return "rgba(114, 211, 164, .82)";
@@ -397,18 +415,22 @@ export function createProspectRadar(options: ProspectRadarOptions): ProspectRada
     .polygonsTransitionDuration(420)
     .pointLat((item) => (item as RadarPoint).lat)
     .pointLng((item) => (item as RadarPoint).lng)
-    .pointAltitude((item) => (item as RadarPoint).kind === "related" ? 0.035 : 0.055)
+    .pointAltitude((item) => ((item as RadarPoint).kind === "related" ? 0.035 : 0.055))
     .pointRadius((item) => 0.18 + Math.min(0.18, (item as RadarPoint).score / 500))
     .pointResolution(20)
-    .pointColor((item) => (item as RadarPoint).kind === "related" ? "rgba(218, 232, 225, .9)" : "#72d3a4")
+    .pointColor((item) =>
+      (item as RadarPoint).kind === "related" ? "rgba(218, 232, 225, .9)" : "#72d3a4",
+    )
     .pointLabel((item) => pointLabel(item as RadarPoint))
     .arcStartLat((item) => (item as RadarArc).startLat)
     .arcStartLng((item) => (item as RadarArc).startLng)
     .arcEndLat((item) => (item as RadarArc).endLat)
     .arcEndLng((item) => (item as RadarArc).endLng)
     .arcAltitude((item) => 0.12 + Math.min(0.18, (item as RadarArc).confidence / 500))
-    .arcStroke((item) => (item as RadarArc).verified ? 0.5 : 0.28)
-    .arcColor((item: object) => (item as RadarArc).verified ? "rgba(114, 211, 164, .9)" : "rgba(213, 229, 221, .5)")
+    .arcStroke((item) => ((item as RadarArc).verified ? 0.5 : 0.28))
+    .arcColor((item: object) =>
+      (item as RadarArc).verified ? "rgba(114, 211, 164, .9)" : "rgba(213, 229, 221, .5)",
+    )
     .arcDashLength(0.34)
     .arcDashGap(0.18)
     .arcDashAnimateTime(reducedMotion ? 0 : 1700)
@@ -416,7 +438,9 @@ export function createProspectRadar(options: ProspectRadarOptions): ProspectRada
     .ringLat((item) => (item as RadarRing).lat)
     .ringLng((item) => (item as RadarRing).lng)
     .ringAltitude(0.018)
-    .ringColor(() => (progress: number) => `rgba(114, 211, 164, ${Math.max(0, 0.72 - progress * 0.68)})`)
+    .ringColor(
+      () => (progress: number) => `rgba(114, 211, 164, ${Math.max(0, 0.72 - progress * 0.68)})`,
+    )
     .ringMaxRadius(4.4)
     .ringPropagationSpeed(reducedMotion ? 0 : 2.2)
     .ringRepeatPeriod(reducedMotion ? 0 : 720)
@@ -454,7 +478,7 @@ export function createProspectRadar(options: ProspectRadarOptions): ProspectRada
       kind: candidate.kind,
       score: candidate.verificationScore,
       lat: Math.max(-78, Math.min(78, center.lat + jitter.lat)),
-      lng: center.lng + jitter.lng
+      lng: center.lng + jitter.lng,
     };
   }
 
@@ -467,11 +491,19 @@ export function createProspectRadar(options: ProspectRadarOptions): ProspectRada
   function drawFrame(frame: ProspectRadarFrame, index: number) {
     currentIndex = Math.max(0, Math.min(index, model.frames.length - 1));
     const isFinal = frame.kind === "complete" || currentIndex === model.frames.length - 1;
-    const candidateRows = (isFinal ? model.candidates : model.candidates.filter((item) => visibleAt(item.createdAt, frame.at)))
+    const candidateRows = (
+      isFinal
+        ? model.candidates
+        : model.candidates.filter((item) => visibleAt(item.createdAt, frame.at))
+    )
       .map(pointForCandidate)
       .filter((item): item is RadarPoint => Boolean(item));
     const pointById = new Map(candidateRows.map((item) => [item.id, item]));
-    const relationRows = (isFinal ? model.relations : model.relations.filter((item) => visibleAt(item.createdAt, frame.at)))
+    const relationRows = (
+      isFinal
+        ? model.relations
+        : model.relations.filter((item) => visibleAt(item.createdAt, frame.at))
+    )
       .map((relation): RadarArc | null => {
         const from = pointById.get(relation.fromId);
         const to = pointById.get(relation.toId);
@@ -481,23 +513,32 @@ export function createProspectRadar(options: ProspectRadarOptions): ProspectRada
           startLat: from.lat,
           startLng: from.lng,
           endLat: to.lat,
-          endLng: to.lng
+          endLng: to.lng,
         };
       })
       .filter((item): item is RadarArc => Boolean(item));
     const focusedPoint = frame.candidateId ? pointById.get(frame.candidateId) : null;
-    const focusedArc = frame.relationId ? relationRows.find((item) => item.id === frame.relationId) : null;
-    const fallbackCountry = frame.country ? countryById.get(numericCountryCode(frame.country)) : null;
+    const focusedArc = frame.relationId
+      ? relationRows.find((item) => item.id === frame.relationId)
+      : null;
+    const fallbackCountry = frame.country
+      ? countryById.get(numericCountryCode(frame.country))
+      : null;
     const fallbackCenter = fallbackCountry ? countryCenter(fallbackCountry) : null;
-    const focus = focusedPoint
-      || (focusedArc ? { lat: focusedArc.endLat, lng: focusedArc.endLng } : null)
-      || fallbackCenter;
+    const focus =
+      focusedPoint ||
+      (focusedArc ? { lat: focusedArc.endLat, lng: focusedArc.endLng } : null) ||
+      fallbackCenter;
     focusedCountryId = numericCountryCode(frame.country || focusedPoint?.country || "");
-    visibleMarketIds = new Set(candidateRows.map((item) => numericCountryCode(item.country)).filter(Boolean));
+    visibleMarketIds = new Set(
+      candidateRows.map((item) => numericCountryCode(item.country)).filter(Boolean),
+    );
     globe
       .pointsData(candidateRows)
       .arcsData(relationRows)
-      .ringsData(focus ? [{ lat: focus.lat, lng: focus.lng, tone: frame.tone } satisfies RadarRing] : [])
+      .ringsData(
+        focus ? [{ lat: focus.lat, lng: focus.lng, tone: frame.tone } satisfies RadarRing] : [],
+      )
       .htmlElementsData(focusedPoint ? [focusedPoint] : []);
     if (frame.kind === "candidate" && focusedPoint) captureFeed.addCandidate(focusedPoint);
     globe.polygonCapColor(globe.polygonCapColor()).polygonAltitude(globe.polygonAltitude());
@@ -588,7 +629,7 @@ export function createProspectRadar(options: ProspectRadarOptions): ProspectRada
       controls.autoRotate = false;
       captureFeed.destroy();
       globe._destructor();
-    }
+    },
   };
 
   if (reducedMotion) {

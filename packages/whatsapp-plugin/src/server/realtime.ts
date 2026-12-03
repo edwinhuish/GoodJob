@@ -13,13 +13,23 @@ export class RealtimeHub {
 
   constructor(server: HttpServer, config: AppConfig) {
     this.socket = new SocketServer(server, {
-      cors: { origin: config.webOrigin, credentials: true }
+      cors: { origin: config.webOrigin, credentials: true },
     });
     this.socket.use((socket, next) => {
       const header = socket.handshake.headers.authorization;
-      const cookie = String(socket.handshake.headers.cookie || "").split(";").find((item) => item.trim().startsWith("gj_session="))?.split("=").slice(1).join("=") || "";
+      const cookie =
+        String(socket.handshake.headers.cookie || "")
+          .split(";")
+          .find((item) => item.trim().startsWith("gj_session="))
+          ?.split("=")
+          .slice(1)
+          .join("=") || "";
       let token = header?.startsWith("Bearer ") ? header.slice(7) : cookie;
-      try { token = decodeURIComponent(token); } catch { token = ""; }
+      try {
+        token = decodeURIComponent(token);
+      } catch {
+        token = "";
+      }
       const identity = verifyCrmToken(config.crmJwtSecret, token);
       if (!identity) {
         next(new Error("CRM login required"));
@@ -41,7 +51,7 @@ export class RealtimeHub {
       eventType,
       accountId,
       occurredAt: new Date().toISOString(),
-      data
+      data,
     };
     const owner = accountId ? this.accountOwners.get(accountId) : null;
     if (owner) this.socket.to(`crm-owner:${owner}`).emit("plugin:event", event);

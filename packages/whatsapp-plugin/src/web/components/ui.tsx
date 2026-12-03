@@ -11,7 +11,7 @@ export function StatusBadge({ status }: { status: AccountStatus }) {
     reconnecting: "重连中",
     logged_out: "已退出",
     credential_invalid: "凭据失效",
-    degraded: "异常"
+    degraded: "异常",
   };
   return <span className={`status-badge status-${status}`}>{labels[status]}</span>;
 }
@@ -20,7 +20,7 @@ export function Modal({
   title,
   children,
   onClose,
-  width = "520px"
+  width = "520px",
 }: PropsWithChildren<{ title: string; onClose(): void; width?: string }>) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -38,11 +38,31 @@ export function Modal({
   }, [onClose]);
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="modal" role="dialog" aria-modal="true" aria-label={title} style={{ maxWidth: width }}>
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+    >
+      <section
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        style={{ maxWidth: width }}
+      >
         <header className="modal-header">
-          <div className="modal-title-group"><span className="modal-title-mark" aria-hidden="true" /><h2>{title}</h2></div>
-          <button ref={closeRef} className="icon-button" type="button" onClick={onClose} title="关闭" aria-label="关闭弹窗">
+          <div className="modal-title-group">
+            <span className="modal-title-mark" aria-hidden="true" />
+            <h2>{title}</h2>
+          </div>
+          <button
+            ref={closeRef}
+            className="icon-button"
+            type="button"
+            onClick={onClose}
+            title="关闭"
+            aria-label="关闭弹窗"
+          >
             <X size={18} />
           </button>
         </header>
@@ -52,7 +72,17 @@ export function Modal({
   );
 }
 
-export function EmptyState({ icon, title, description, action }: { icon: ReactNode; title: string; description: string; action?: ReactNode }) {
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="empty-state">
       <div className="empty-icon">{icon}</div>
@@ -70,7 +100,7 @@ export function ConfirmModal({
   confirmLabel = "确认删除",
   pending = false,
   onClose,
-  onConfirm
+  onConfirm,
 }: {
   title: string;
   message: string;
@@ -83,18 +113,32 @@ export function ConfirmModal({
   return (
     <Modal title={title} width="440px" onClose={() => !pending && onClose()}>
       <div className="confirm-content">
-        <div className="confirm-alert-icon" aria-hidden="true"><AlertTriangle size={20} /></div>
+        <div className="confirm-alert-icon" aria-hidden="true">
+          <AlertTriangle size={20} />
+        </div>
         <div className="confirm-content-copy">
           <p>{message}</p>
           <div className="confirm-impact">
             <strong>确认后将发生</strong>
-            <ul>{consequences.map((item) => <li key={item}>{item}</li>)}</ul>
+            <ul>
+              {consequences.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>
       <div className="modal-actions confirm-actions">
-        <button type="button" className="button secondary" disabled={pending} onClick={onClose}>取消</button>
-        <button type="button" className="button danger" disabled={pending} aria-busy={pending} onClick={onConfirm}>
+        <button type="button" className="button secondary" disabled={pending} onClick={onClose}>
+          取消
+        </button>
+        <button
+          type="button"
+          className="button danger"
+          disabled={pending}
+          aria-busy={pending}
+          onClick={onConfirm}
+        >
           {pending ? <Spinner /> : <Trash2 size={16} />} {pending ? "正在删除" : confirmLabel}
         </button>
       </div>
@@ -112,7 +156,10 @@ export function SkeletonRows({ rows = 4 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, index) => (
         <div className="skeleton-row" key={index}>
           <span className="skeleton-avatar" />
-          <span className="skeleton-copy"><i /><i /></span>
+          <span className="skeleton-copy">
+            <i />
+            <i />
+          </span>
           <span className="skeleton-action" />
         </div>
       ))}
@@ -120,7 +167,15 @@ export function SkeletonRows({ rows = 4 }: { rows?: number }) {
   );
 }
 
-export function Toggle({ checked, onChange, label }: { checked: boolean; onChange(checked: boolean): void; label: string }) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange(checked: boolean): void;
+  label: string;
+}) {
   const labelId = useId();
 
   return (

@@ -21,7 +21,7 @@ export const INTEGRATION_TABLES = [
   "integration_local_runner_pairings",
   "integration_local_runners",
   "integration_local_runner_tasks",
-  "integration_local_runner_task_events"
+  "integration_local_runner_task_events",
 ] as const;
 
 type SchemaExecutor = Pick<Pool, "query">;
@@ -459,42 +459,139 @@ const schemaStatements = [
     created_at DATETIME(3) NOT NULL,
     KEY idx_local_runner_event_task (task_id, id),
     KEY idx_local_runner_event_team (team_id, created_at)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ] as const;
 
 export async function ensureIntegrationSchema(pool: SchemaExecutor): Promise<void> {
   for (const statement of schemaStatements) await pool.query(statement);
   await ensureColumn(pool, "integration_connections", "server_info_json", "JSON NULL");
-  await ensureColumn(pool, "integration_connections", "warning_message", "VARCHAR(500) NOT NULL DEFAULT ''");
-  await ensureColumn(pool, "integration_connections", "last_health_latency_ms", "INT UNSIGNED NOT NULL DEFAULT 0");
-  await ensureColumn(pool, "integration_connections", "webhook_public_id", "VARCHAR(80) NOT NULL DEFAULT ''");
-  await pool.query("UPDATE integration_connections SET webhook_public_id=CONCAT('iwp_',REPLACE(UUID(),'-','')) WHERE webhook_public_id=''");
-  await ensureIndex(pool, "integration_connections", "uk_integration_connection_webhook_public", "UNIQUE KEY `uk_integration_connection_webhook_public` (`webhook_public_id`)");
-  await ensureColumn(pool, "integration_tool_snapshots", "stable_alias", "VARCHAR(200) NOT NULL DEFAULT ''");
-  await ensureColumn(pool, "integration_tool_snapshots", "permission_code", "VARCHAR(80) NOT NULL DEFAULT ''");
+  await ensureColumn(
+    pool,
+    "integration_connections",
+    "warning_message",
+    "VARCHAR(500) NOT NULL DEFAULT ''",
+  );
+  await ensureColumn(
+    pool,
+    "integration_connections",
+    "last_health_latency_ms",
+    "INT UNSIGNED NOT NULL DEFAULT 0",
+  );
+  await ensureColumn(
+    pool,
+    "integration_connections",
+    "webhook_public_id",
+    "VARCHAR(80) NOT NULL DEFAULT ''",
+  );
+  await pool.query(
+    "UPDATE integration_connections SET webhook_public_id=CONCAT('iwp_',REPLACE(UUID(),'-','')) WHERE webhook_public_id=''",
+  );
+  await ensureIndex(
+    pool,
+    "integration_connections",
+    "uk_integration_connection_webhook_public",
+    "UNIQUE KEY `uk_integration_connection_webhook_public` (`webhook_public_id`)",
+  );
+  await ensureColumn(
+    pool,
+    "integration_tool_snapshots",
+    "stable_alias",
+    "VARCHAR(200) NOT NULL DEFAULT ''",
+  );
+  await ensureColumn(
+    pool,
+    "integration_tool_snapshots",
+    "permission_code",
+    "VARCHAR(80) NOT NULL DEFAULT ''",
+  );
   await ensureColumn(pool, "integration_tool_snapshots", "review_json", "JSON NULL");
-  await ensureColumn(pool, "integration_tool_calls", "input_artifact_id", "VARCHAR(64) NOT NULL DEFAULT ''");
-  await ensureColumn(pool, "integration_tool_calls", "result_artifact_id", "VARCHAR(64) NOT NULL DEFAULT ''");
-  await ensureColumn(pool, "integration_tool_calls", "actor_auth_version", "INT UNSIGNED NOT NULL DEFAULT 1");
+  await ensureColumn(
+    pool,
+    "integration_tool_calls",
+    "input_artifact_id",
+    "VARCHAR(64) NOT NULL DEFAULT ''",
+  );
+  await ensureColumn(
+    pool,
+    "integration_tool_calls",
+    "result_artifact_id",
+    "VARCHAR(64) NOT NULL DEFAULT ''",
+  );
+  await ensureColumn(
+    pool,
+    "integration_tool_calls",
+    "actor_auth_version",
+    "INT UNSIGNED NOT NULL DEFAULT 1",
+  );
   await ensureColumn(pool, "integration_events", "result_json", "JSON NULL");
-  await ensureColumn(pool, "integration_events", "result_artifact_id", "VARCHAR(64) NOT NULL DEFAULT ''");
-  await ensureColumn(pool, "integration_events", "writeback_status", "VARCHAR(24) NOT NULL DEFAULT 'not_applicable'");
-  await ensureColumn(pool, "integration_events", "linked_object_id", "VARCHAR(64) NOT NULL DEFAULT ''");
+  await ensureColumn(
+    pool,
+    "integration_events",
+    "result_artifact_id",
+    "VARCHAR(64) NOT NULL DEFAULT ''",
+  );
+  await ensureColumn(
+    pool,
+    "integration_events",
+    "writeback_status",
+    "VARCHAR(24) NOT NULL DEFAULT 'not_applicable'",
+  );
+  await ensureColumn(
+    pool,
+    "integration_events",
+    "linked_object_id",
+    "VARCHAR(64) NOT NULL DEFAULT ''",
+  );
   await ensureColumn(pool, "integration_events", "business_written_at", "DATETIME(3) NULL");
-  await ensureColumn(pool, "integration_events", "last_error_code", "VARCHAR(100) NOT NULL DEFAULT ''");
-  await ensureColumn(pool, "integration_events", "last_error_message", "VARCHAR(1000) NOT NULL DEFAULT ''");
-  await ensureColumn(pool, "integration_events", "processing_lease_id", "VARCHAR(64) NOT NULL DEFAULT ''");
+  await ensureColumn(
+    pool,
+    "integration_events",
+    "last_error_code",
+    "VARCHAR(100) NOT NULL DEFAULT ''",
+  );
+  await ensureColumn(
+    pool,
+    "integration_events",
+    "last_error_message",
+    "VARCHAR(1000) NOT NULL DEFAULT ''",
+  );
+  await ensureColumn(
+    pool,
+    "integration_events",
+    "processing_lease_id",
+    "VARCHAR(64) NOT NULL DEFAULT ''",
+  );
   await ensureColumn(pool, "integration_events", "processing_lease_expires_at", "DATETIME(3) NULL");
-  await ensureIndex(pool, "integration_events", "idx_integration_event_lease", "KEY `idx_integration_event_lease` (`event_status`, `processing_lease_expires_at`)");
-  await ensureColumn(pool, "integration_local_runners", "workbuddy_version", "VARCHAR(80) NOT NULL DEFAULT ''");
+  await ensureIndex(
+    pool,
+    "integration_events",
+    "idx_integration_event_lease",
+    "KEY `idx_integration_event_lease` (`event_status`, `processing_lease_expires_at`)",
+  );
+  await ensureColumn(
+    pool,
+    "integration_local_runners",
+    "workbuddy_version",
+    "VARCHAR(80) NOT NULL DEFAULT ''",
+  );
   // Muse Code（Meta 的 `muse` CLI）：与 WorkBuddy / Codex 并列的第三个执行引擎
-  await ensureColumn(pool, "integration_local_runners", "muse_version", "VARCHAR(80) NOT NULL DEFAULT ''");
+  await ensureColumn(
+    pool,
+    "integration_local_runners",
+    "muse_version",
+    "VARCHAR(80) NOT NULL DEFAULT ''",
+  );
 }
 
-async function ensureColumn(pool: SchemaExecutor, table: string, column: string, definition: string) {
+async function ensureColumn(
+  pool: SchemaExecutor,
+  table: string,
+  column: string,
+  definition: string,
+) {
   const [rows] = await pool.query(
     "SELECT COUNT(*) AS count FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?",
-    [table, column]
+    [table, column],
   );
   const count = Number((rows as Array<{ count: number }>)[0]?.count || 0);
   if (!count) await pool.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
@@ -503,7 +600,7 @@ async function ensureColumn(pool: SchemaExecutor, table: string, column: string,
 async function ensureIndex(pool: SchemaExecutor, table: string, index: string, definition: string) {
   const [rows] = await pool.query(
     "SELECT COUNT(*) AS count FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?",
-    [table, index]
+    [table, index],
   );
   const count = Number((rows as Array<{ count: number }>)[0]?.count || 0);
   if (!count) await pool.query(`ALTER TABLE \`${table}\` ADD ${definition}`);

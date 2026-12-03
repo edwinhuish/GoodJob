@@ -6,7 +6,7 @@ import {
   RESOURCE_SCOUT_SKILL,
   cliSkillDirective,
   sanitizeCliEffort,
-  sanitizeCliModel
+  sanitizeCliModel,
 } from "./cli-engine.js";
 import {
   CrmUnavailableError,
@@ -20,7 +20,7 @@ import {
   type CrmResourceStatsResponse,
   type CrmRevealResponse,
   type ResourceFeedbackItem,
-  type ResourceSourceType
+  type ResourceSourceType,
 } from "./crm-resources.js";
 import { extractJsonObject } from "./json-extract.js";
 
@@ -65,12 +65,12 @@ const curateSchema = z.object({
       z.object({
         id: z.string().trim().min(1).max(200),
         why: z.string().trim().max(400).default(""),
-        suggestedLine: z.string().trim().max(800).default("")
-      })
+        suggestedLine: z.string().trim().max(800).default(""),
+      }),
     )
     .max(20)
     .default([]),
-  reply: z.string().trim().max(1_200).default("")
+  reply: z.string().trim().max(1_200).default(""),
 });
 
 /**
@@ -216,7 +216,7 @@ export function toSuggested(candidate: CrmResourceCandidate): SuggestedResource 
     // 错的徽章 —— 非 file 源在 CRM 侧恒为核心池，而 recommend 只给 file 源打 longtail。
     pool: candidate.pool ?? (candidate.verified === true ? "core" : "longtail"),
     why: "",
-    suggestedLine: ""
+    suggestedLine: "",
   };
 }
 
@@ -230,7 +230,7 @@ export function toSuggested(candidate: CrmResourceCandidate): SuggestedResource 
 export function buildResourceCuratePrompt(
   messages: ComposeMessage[],
   candidates: CrmResourceCandidate[],
-  limit: number
+  limit: number,
 ): string {
   // 上限收在这里，而不是只由调用方负责：这个函数是「提示词大小」的唯一知情人，
   // 把裁剪留在外面，早晚会有另一条调用路径忘了裁，然后一次请求撑爆上下文。
@@ -248,10 +248,10 @@ export function buildResourceCuratePrompt(
       fileType: candidate.fileType,
       version: candidate.version,
       relevance: Number(candidate.score.toFixed(3)),
-      whyRetrieved: candidate.reasons.map((reason) => reason.text).slice(0, 3)
+      whyRetrieved: candidate.reasons.map((reason) => reason.text).slice(0, 3),
     })),
     recentConversation: conversation,
-    customerLatestMessage: latestCustomer?.text ?? ""
+    customerLatestMessage: latestCustomer?.text ?? "",
   };
   return [
     cliSkillDirective(RESOURCE_SCOUT_SKILL),
@@ -266,7 +266,7 @@ export function buildResourceCuratePrompt(
     "- `reply`: an optional one-sentence Chinese note for the salesperson summarising your choice. Empty string when there is nothing worth saying.",
     "- Do not call any tool other than loading your skill. Do not search the workspace, do not read files, do not explain.",
     "",
-    JSON.stringify(payload)
+    JSON.stringify(payload),
   ].join("\n");
 }
 
@@ -275,7 +275,7 @@ export class ResourceRecommendService {
     /** CRM 资源中心通道。缺省 = 没有资料推荐，但整条回复链照常。 */
     private readonly hub?: ResourceHubClient,
     /** 本机 CLI。缺省时只做算法排序（快的那一半），不报错。 */
-    private readonly cli?: CliEngine
+    private readonly cli?: CliEngine,
   ) {}
 
   get configured(): boolean {
@@ -305,7 +305,10 @@ export class ResourceRecommendService {
    * 与 `stats` 同一档：**允许抛错**。它是独立的治理面板数据，不挂在回复链上 ——
    * 失败时把上游原因如实抛给路由（502），比在插件侧伪造一份「空目录」诚实得多。
    */
-  async catalog(ownerUserId: string, options: { since?: string; limit?: number } = {}): Promise<CrmResourceCatalog> {
+  async catalog(
+    ownerUserId: string,
+    options: { since?: string; limit?: number } = {},
+  ): Promise<CrmResourceCatalog> {
     if (!this.hub) throw new CrmUnavailableError(this.unavailableReason());
     return this.hub.catalog(ownerUserId, options);
   }
@@ -325,7 +328,7 @@ export class ResourceRecommendService {
       retrieval: retrieval.retrieval,
       customer: retrieval.customer,
       warnings,
-      tookMs: Date.now() - started
+      tookMs: Date.now() - started,
     };
   }
 
@@ -349,7 +352,7 @@ export class ResourceRecommendService {
       curatorNote: "",
       replyEngine: "none",
       model: null,
-      curated: false
+      curated: false,
     };
     const finish = (): ResourceSuggestResult => {
       result.tookMs = Date.now() - started;
@@ -362,7 +365,8 @@ export class ResourceRecommendService {
      * 所以调用方只给了 `engine` 时按这条约定兜底关闭复排；显式 `withAi:true` 仍然尊重 ——
      * 「我要慢的、但挑得准一点」不该被这个默认值挡掉。
      */
-    const useAi = input.withAi === true ? true : input.withAi === false ? false : input.engine !== "rules";
+    const useAi =
+      input.withAi === true ? true : input.withAi === false ? false : input.engine !== "rules";
     if (!useAi) return finish();
     if (!retrieval.candidates.length) return finish();
     if (!this.cli) {
@@ -388,8 +392,15 @@ export class ResourceRecommendService {
    * 唯一的取数口，**永不抛错**：按对话推荐（四路打分）或按关键词列目录。
    * 失败时返回空候选 + 一句可显示的原因，而不是把异常抛给调用方。
    */
-  private async collect(ownerUserId: string, input: ResourceSearchInput): Promise<{ retrieval: Retrieval; warnings: string[] }> {
-    const empty: Retrieval = { candidates: [], retrieval: null, customer: { matched: false, id: "", company: "" } };
+  private async collect(
+    ownerUserId: string,
+    input: ResourceSearchInput,
+  ): Promise<{ retrieval: Retrieval; warnings: string[] }> {
+    const empty: Retrieval = {
+      candidates: [],
+      retrieval: null,
+      customer: { matched: false, id: "", company: "" },
+    };
     const warnings: string[] = [];
     if (!this.hub) {
       warnings.push("资料推荐未取到：插件未接入 CRM 资源中心");
@@ -411,7 +422,10 @@ export class ResourceRecommendService {
   }
 
   /** 实际发请求的地方。失败**向上抛**，由 `collect` 统一收口成 warnings。 */
-  private async retrieve(ownerUserId: string, input: ResourceSearchInput): Promise<Retrieval & { warnings?: string[] }> {
+  private async retrieve(
+    ownerUserId: string,
+    input: ResourceSearchInput,
+  ): Promise<Retrieval & { warnings?: string[] }> {
     const conversation = toCrmConversation(input.messages ?? []);
     if (conversation.length) {
       const response = await this.hub!.recommend(ownerUserId, {
@@ -420,17 +434,21 @@ export class ResourceRecommendService {
         conversationKey: input.conversationKey,
         limit: input.limit ?? DEFAULT_LIMIT,
         sourceTypes: input.sourceTypes,
-        signal: input.signal ?? "manual"
+        signal: input.signal ?? "manual",
       });
       return {
         candidates: response.recommendations ?? [],
         retrieval: response.retrieval ?? null,
         customer: response.customer ?? { matched: false, id: "", company: "" },
-        warnings: response.warnings ?? []
+        warnings: response.warnings ?? [],
       };
     }
     const listed = await this.hub!.list(ownerUserId, { q: input.q, limit: input.limit ?? 20 });
-    return { candidates: listed.resources ?? [], retrieval: null, customer: { matched: false, id: "", company: "" } };
+    return {
+      candidates: listed.resources ?? [],
+      retrieval: null,
+      customer: { matched: false, id: "", company: "" },
+    };
   }
 
   /**
@@ -444,14 +462,27 @@ export class ResourceRecommendService {
     ownerUserId: string,
     sourceType: ResourceSourceType,
     id: string,
-    body: { reason?: string; conversationKey?: string } = {}
-  ): Promise<{ ok: true; resource: CrmRevealResponse["resource"]; access: CrmRevealResponse["access"]; accessId: string } | { ok: false; reason: string }> {
+    body: { reason?: string; conversationKey?: string } = {},
+  ): Promise<
+    | {
+        ok: true;
+        resource: CrmRevealResponse["resource"];
+        access: CrmRevealResponse["access"];
+        accessId: string;
+      }
+    | { ok: false; reason: string }
+  > {
     if (!this.hub) return { ok: false, reason: "插件未接入 CRM 资源中心" };
     const reason = this.hub.unavailableReason();
     if (reason) return { ok: false, reason };
     try {
       const revealed = await this.hub.reveal(ownerUserId, sourceType, id, body);
-      return { ok: true, resource: revealed.resource, access: revealed.access, accessId: revealed.accessId };
+      return {
+        ok: true,
+        resource: revealed.resource,
+        access: revealed.access,
+        accessId: revealed.accessId,
+      };
     } catch (error) {
       return { ok: false, reason: detailOf(error) };
     }
@@ -461,7 +492,11 @@ export class ResourceRecommendService {
    * 采纳/忽略埋点。**永不抛错、也永不阻塞界面**：埋点丢一次不影响任何功能，
    * 但让它把「复制链接」这个动作卡住就本末倒置了。
    */
-  async feedback(ownerUserId: string, items: ResourceFeedbackItem[], conversationKey = ""): Promise<void> {
+  async feedback(
+    ownerUserId: string,
+    items: ResourceFeedbackItem[],
+    conversationKey = "",
+  ): Promise<void> {
     if (!this.hub || !items.length) return;
     if (this.hub.unavailableReason()) return;
     try {
@@ -477,8 +512,13 @@ export class ResourceRecommendService {
    */
   private async curate(
     input: ResourceSuggestInput,
-    candidates: CrmResourceCandidate[]
-  ): Promise<{ resources: SuggestedResource[]; curatorNote: string; model: string; warnings: string[] }> {
+    candidates: CrmResourceCandidate[],
+  ): Promise<{
+    resources: SuggestedResource[];
+    curatorNote: string;
+    model: string;
+    warnings: string[];
+  }> {
     const shortlist = candidates.slice(0, MAX_CANDIDATES_IN_PROMPT);
     const limit = Math.max(1, Math.min(shortlist.length, input.limit ?? DEFAULT_LIMIT));
     const prompt = buildResourceCuratePrompt(input.messages ?? [], shortlist, limit);
@@ -488,7 +528,7 @@ export class ResourceRecommendService {
       effort: sanitizeCliEffort(input.effort),
       // 单次生成：给 2 轮余量（有的模型会先输出一句话再给 JSON）。
       maxTurns: 2,
-      timeoutMs: CURATE_TIMEOUT_MS
+      timeoutMs: CURATE_TIMEOUT_MS,
     });
     const parsed = curateSchema.parse(JSON.parse(extractJsonObject(run.text)));
     const warnings: string[] = [];
@@ -513,13 +553,14 @@ export class ResourceRecommendService {
       if (picked.length >= limit) break;
     }
     if (invented) warnings.push(`已丢弃 ${invented} 条不在候选清单里的资料（模型可能臆造）`);
-    if (stripped) warnings.push(`${stripped} 条建议话术含金额字样已清空（防把历史报价当成新承诺发出去）`);
+    if (stripped)
+      warnings.push(`${stripped} 条建议话术含金额字样已清空（防把历史报价当成新承诺发出去）`);
 
     return {
       resources: picked,
       curatorNote: parsed.reply,
       model: run.model || sanitizeCliModel(input.model) || CLI_MODEL_DEFAULT,
-      warnings
+      warnings,
     };
   }
 }

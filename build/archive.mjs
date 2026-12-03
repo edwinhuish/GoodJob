@@ -49,7 +49,9 @@ async function createZipWithRoot(sourceDir, outFile, rootName = path.basename(so
 // 把压缩数据整块取回后用 zlib 同步解压写盘，绕开流式收尾问题。
 async function readZipEntries(zipFile) {
   const zipfile = await new Promise((resolve, reject) => {
-    yauzl.open(zipFile, { lazyEntries: true }, (error, handle) => (error ? reject(error) : resolve(handle)));
+    yauzl.open(zipFile, { lazyEntries: true }, (error, handle) =>
+      error ? reject(error) : resolve(handle),
+    );
   });
   const entries = [];
   try {
@@ -70,7 +72,12 @@ async function readZipEntries(zipFile) {
 
 async function readZipEntryData(handle, header, entry) {
   if (entry.compressedSize === 0) return Buffer.alloc(0);
-  const { bytesRead: headerBytes } = await handle.read(header, 0, 30, entry.relativeOffsetOfLocalHeader);
+  const { bytesRead: headerBytes } = await handle.read(
+    header,
+    0,
+    30,
+    entry.relativeOffsetOfLocalHeader,
+  );
   if (headerBytes !== 30 || header.readUInt32LE(0) !== 0x04034b50) {
     throw new Error(`zip 本地文件头异常：${entry.fileName}`);
   }
@@ -80,15 +87,21 @@ async function readZipEntryData(handle, header, entry) {
   const compressed = Buffer.alloc(entry.compressedSize);
   const { bytesRead } = await handle.read(compressed, 0, entry.compressedSize, dataStart);
   if (bytesRead !== entry.compressedSize) {
-    throw new Error(`zip 条目读取不完整：${entry.fileName}（${bytesRead}/${entry.compressedSize}）`);
+    throw new Error(
+      `zip 条目读取不完整：${entry.fileName}（${bytesRead}/${entry.compressedSize}）`,
+    );
   }
   if (entry.compressionMethod === 0) return compressed;
   if (entry.compressionMethod !== 8) {
-    throw new Error(`zip 条目使用了不支持的压缩方式：${entry.compressionMethod}（${entry.fileName}）`);
+    throw new Error(
+      `zip 条目使用了不支持的压缩方式：${entry.compressionMethod}（${entry.fileName}）`,
+    );
   }
   const data = zlib.inflateRawSync(compressed);
   if (data.length !== entry.uncompressedSize) {
-    throw new Error(`zip 条目解压后大小不符：${entry.fileName}（${data.length}/${entry.uncompressedSize}）`);
+    throw new Error(
+      `zip 条目解压后大小不符：${entry.fileName}（${data.length}/${entry.uncompressedSize}）`,
+    );
   }
   return data;
 }
@@ -120,7 +133,9 @@ async function extractZipFile(zipFile, destDir) {
 
 // 断言压缩包只有一个顶层目录，返回该目录路径（mac / win 产物都遵循这一约定）。
 async function requireSingleTopLevelDir(root) {
-  const topLevel = (await fs.readdir(root, { withFileTypes: true })).filter((entry) => entry.isDirectory());
+  const topLevel = (await fs.readdir(root, { withFileTypes: true })).filter((entry) =>
+    entry.isDirectory(),
+  );
   if (topLevel.length !== 1) throw new Error(`压缩包结构异常，顶层目录数量为 ${topLevel.length}`);
   return path.join(root, topLevel[0].name);
 }

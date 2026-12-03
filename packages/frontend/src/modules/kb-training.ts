@@ -205,7 +205,7 @@ const KB_KIND_TEXT: Record<string, string> = {
   qa: "问答对",
   snippet: "口径片段",
   policy: "政策",
-  forbidden: "禁用词"
+  forbidden: "禁用词",
 };
 
 /** 视图态：纯视图偏好 + 本次会话数据，不进 AppState（不该跟着全量持久化走）。 */
@@ -241,7 +241,7 @@ const kbTrainingState = {
    * 「正在停止…」并禁用 —— 否则按钮回到可点状态，用户会以为没生效而反复点，
    * 而它本来就要等几十秒。
    */
-  cancelPending: new Set<string>()
+  cancelPending: new Set<string>(),
 };
 
 /**
@@ -262,7 +262,7 @@ const kbKnowledgeState = {
   query: "",
   /** 面板底部的常驻提示（插件没同步成功这类"保存成功但没生效"必须留在屏幕上）。 */
   notice: "",
-  noticeOk: false
+  noticeOk: false,
 };
 
 /** 自动刷新连续失败几次就停（再刷只是重复报同一个错）。 */
@@ -316,7 +316,14 @@ function kbCandidateStatusTag(candidate: KbTrainingCandidate) {
 }
 
 function kbKindTag(candidate: KbTrainingCandidate) {
-  const tone = candidate.kind === "qa" ? " is-brand" : candidate.kind === "policy" ? " is-ok" : candidate.kind === "forbidden" ? " is-bad" : "";
+  const tone =
+    candidate.kind === "qa"
+      ? " is-brand"
+      : candidate.kind === "policy"
+        ? " is-ok"
+        : candidate.kind === "forbidden"
+          ? " is-bad"
+          : "";
   return `<span class="kb-tag${tone}">${escapeHtml(KB_KIND_TEXT[candidate.kind] || candidate.kind)}</span>`;
 }
 
@@ -329,7 +336,8 @@ function kbVisibleCandidates(): KbTrainingCandidate[] {
     if (status !== "all" && candidate.status !== status) return false;
     if (kind !== "all" && candidate.kind !== kind) return false;
     if (confidence === "high" && candidate.confidence < 0.9) return false;
-    if (confidence === "mid" && (candidate.confidence < 0.5 || candidate.confidence >= 0.9)) return false;
+    if (confidence === "mid" && (candidate.confidence < 0.5 || candidate.confidence >= 0.9))
+      return false;
     if (confidence === "low" && candidate.confidence >= 0.5) return false;
     if (gapOnly && !candidate.gapFlag) return false;
     return true;
@@ -349,13 +357,17 @@ function kbRunAdvice(run: KbTrainingRun) {
   const unprocessed = kbUnprocessedSegments(run);
   // 取消的「发生了什么」由批次自带的说明负责（停在半路 / 停在最后一批，说法不同）；
   // 这里只说**下一步做什么**，否则同一张卡片上两行字在重复同一句话。
-  if (run.status === "cancelled") return "下一步：确认右侧候选后发布；剩余段落要补齐，点下面「用同一份资料再训一次」";
-  if (run.status === "failed") return "引擎或插件不可用：修好后把同一份资料再提交一次即可（重复条目不会再进库）";
-  if (unprocessed > 0) return `还有约 ${unprocessed} 段没提炼：把同一份资料再提交一次补齐，已进库的不会重复`;
+  if (run.status === "cancelled")
+    return "下一步：确认右侧候选后发布；剩余段落要补齐，点下面「用同一份资料再训一次」";
+  if (run.status === "failed")
+    return "引擎或插件不可用：修好后把同一份资料再提交一次即可（重复条目不会再进库）";
+  if (unprocessed > 0)
+    return `还有约 ${unprocessed} 段没提炼：把同一份资料再提交一次补齐，已进库的不会重复`;
   if (run.status === "succeeded" && run.stats && run.stats.candidates === 0) {
-    const why = run.stats.duplicates > 0
-      ? `${run.stats.duplicates} 条与库里既有条目重复`
-      : "这份资料里没有能变成问答 / 口径 / 政策的内容";
+    const why =
+      run.stats.duplicates > 0
+        ? `${run.stats.duplicates} 条与库里既有条目重复`
+        : "这份资料里没有能变成问答 / 口径 / 政策的内容";
     return `本批没有新增条目：${why}。可以换一份更具体（参数、口径、常见问答）的资料`;
   }
   if (run.status === "partial") return "本批只完成了一部分：先把已出的候选处理掉，再补提剩余段落";
@@ -365,7 +377,8 @@ function kbRunAdvice(run: KbTrainingRun) {
 /** 运行耗时：结束时用 finishedAt，运行中用「此刻」—— 每秒刷新由轮询重绘带动。 */
 function kbRunElapsedText(run: KbTrainingRun): string {
   const start = new Date(run.progress?.startedAt || run.createdAt).getTime();
-  const end = run.status === "running" ? Date.now() : new Date(run.finishedAt || run.createdAt).getTime();
+  const end =
+    run.status === "running" ? Date.now() : new Date(run.finishedAt || run.createdAt).getTime();
   const seconds = Math.max(0, Math.round((end - start) / 1000));
   if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
@@ -401,9 +414,9 @@ function kbRunProgressHtml(run: KbTrainingRun): string {
   // 这一段改用不定长扫光，并把「单批要多久」直接写出来 —— 用户据此决定等还是停。
   const pendingFirstBatch = Boolean(progress?.totalSegments) && (progress?.batchesDone ?? 0) === 0;
   const detail = progress?.totalSegments
-    ? (pendingFirstBatch
+    ? pendingFirstBatch
       ? `模型正在提炼第 1/${progress.batches} 批（单批通常 1~2 分钟）· 已等待 ${elapsed}`
-      : `第 ${Math.min(progress.batchesDone + 1, progress.batches)}/${progress.batches} 批 · 已处理 ${progress.processedSegments}/${progress.totalSegments} 段 · ${elapsed}`)
+      : `第 ${Math.min(progress.batchesDone + 1, progress.batches)}/${progress.batches} 批 · 已处理 ${progress.processedSegments}/${progress.totalSegments} 段 · ${elapsed}`
     : `正在读取资料 · ${elapsed}`;
   const bar = pendingFirstBatch
     ? `<div class="kb-run-bar"><i></i></div>`
@@ -433,17 +446,20 @@ function renderKbRunList() {
   const notice = kbTrainingState.pollStopped
     ? `<div class="kb-truncated">自动刷新已停（连续 ${kbTrainingState.pollFailures} 次读取失败）：点右上角「刷新」重试</div>`
     : "";
-  host.innerHTML = notice + kbTrainingState.runs.map((run) => {
-    const meta = kbRunStatusMeta(run.status);
-    const stats = run.stats;
-    const statsText = stats
-      ? `语料 ${stats.segments} 段 · 入池 ${stats.candidates} 条 · 重复 ${stats.duplicates} · 无出处 ${stats.skipped} · 越界 ${stats.invented}`
-      : "等待提炼结果…";
-    const advice = kbRunAdvice(run);
-    // 批次上标明「这批发布后会归入哪个库」：发布是逐条带上 kbId 的，
-    // 用户不在卡片上看到归属，发布完就只能在知识库列表里反推。
-    const kbName = kbKnowledgeNameOf(run.kbId);
-    return `<article class="kb-run-card${run.id === kbTrainingState.activeRunId ? " is-active" : ""}" data-kb-run="${escapeHtml(run.id)}" role="button" tabindex="0">
+  host.innerHTML =
+    notice +
+    kbTrainingState.runs
+      .map((run) => {
+        const meta = kbRunStatusMeta(run.status);
+        const stats = run.stats;
+        const statsText = stats
+          ? `语料 ${stats.segments} 段 · 入池 ${stats.candidates} 条 · 重复 ${stats.duplicates} · 无出处 ${stats.skipped} · 越界 ${stats.invented}`
+          : "等待提炼结果…";
+        const advice = kbRunAdvice(run);
+        // 批次上标明「这批发布后会归入哪个库」：发布是逐条带上 kbId 的，
+        // 用户不在卡片上看到归属，发布完就只能在知识库列表里反推。
+        const kbName = kbKnowledgeNameOf(run.kbId);
+        return `<article class="kb-run-card${run.id === kbTrainingState.activeRunId ? " is-active" : ""}" data-kb-run="${escapeHtml(run.id)}" role="button" tabindex="0">
       <div class="kb-run-top">
         <span class="kb-tag ${meta.cls}">${meta.text}</span>
         <span class="kb-tag">${escapeHtml(kbEngineText(run.engine, run.model))}</span>
@@ -455,15 +471,18 @@ function renderKbRunList() {
       <div class="kb-run-stats">${escapeHtml(statsText)}</div>
       ${advice ? `<div class="kb-run-stats kb-run-advice">${escapeHtml(advice)}</div>` : ""}
       ${run.errorMessage ? `<div class="kb-run-error">${escapeHtml(run.errorMessage)}</div>` : ""}
-      ${run.status === "running"
-        ? (kbTrainingState.cancelPending.has(run.id)
-          ? `<div class="kb-run-actions"><button type="button" class="kb-run-action" data-kb-run-cancel="${escapeHtml(run.id)}" disabled>正在停止…（等当前这批结束）</button></div>`
-          : `<div class="kb-run-actions"><button type="button" class="kb-run-action" data-kb-run-cancel="${escapeHtml(run.id)}">停止这批</button></div>`)
-        : run.status === "failed" || run.status === "partial" || run.status === "cancelled"
-          ? `<div class="kb-run-actions"><button type="button" class="kb-run-action" data-kb-run-retry="${escapeHtml(run.id)}">用同一份资料再训一次</button></div>`
-          : ""}
+      ${
+        run.status === "running"
+          ? kbTrainingState.cancelPending.has(run.id)
+            ? `<div class="kb-run-actions"><button type="button" class="kb-run-action" data-kb-run-cancel="${escapeHtml(run.id)}" disabled>正在停止…（等当前这批结束）</button></div>`
+            : `<div class="kb-run-actions"><button type="button" class="kb-run-action" data-kb-run-cancel="${escapeHtml(run.id)}">停止这批</button></div>`
+          : run.status === "failed" || run.status === "partial" || run.status === "cancelled"
+            ? `<div class="kb-run-actions"><button type="button" class="kb-run-action" data-kb-run-retry="${escapeHtml(run.id)}">用同一份资料再训一次</button></div>`
+            : ""
+      }
     </article>`;
-  }).join("");
+      })
+      .join("");
 }
 
 function syncKbCandidateSelection() {
@@ -485,7 +504,8 @@ function syncKbCandidateSelection() {
   const selectVisible = qs<HTMLButtonElement>("#kbSelectVisibleButton");
   if (selectVisible) {
     const rows = kbVisibleCandidates();
-    const allPicked = rows.length > 0 && rows.every((candidate) => kbTrainingState.selected.has(candidate.id));
+    const allPicked =
+      rows.length > 0 && rows.every((candidate) => kbTrainingState.selected.has(candidate.id));
     selectVisible.disabled = rows.length === 0;
     selectVisible.textContent = allPicked ? "取消全选" : "全选本页";
     selectVisible.title = rows.length
@@ -560,41 +580,45 @@ function renderKbCandidateList() {
   }
   setNotice(kbCandidateNoticeText(rows.length));
   const focusSnapshot = kbEditFocusSnapshot();
-  host.innerHTML = rows.map((candidate, index) => {
-    const editing = candidate.id === kbTrainingState.editId;
-    const meta = [
-      `<span>出处：${kbSourceRefHtml(candidate.sourceRef, candidate.sourceType)}</span>`,
-      candidate.rationale ? `<span>依据：${escapeHtml(candidate.rationale)}</span>` : "",
-      candidate.tags?.length ? `<span>标签：${escapeHtml(candidate.tags.join("、"))}</span>` : ""
-    ].filter(Boolean).join("");
-    const actions = candidate.status === "published"
-      ? `<button class="btn" data-kb-act="revoke" data-kb-id="${escapeHtml(candidate.id)}">从训练库撤回</button>`
-      : editing
-        ? `<button class="btn" data-kb-act="edit-cancel" data-kb-id="${escapeHtml(candidate.id)}">取消编辑</button>
+  host.innerHTML = rows
+    .map((candidate, index) => {
+      const editing = candidate.id === kbTrainingState.editId;
+      const meta = [
+        `<span>出处：${kbSourceRefHtml(candidate.sourceRef, candidate.sourceType)}</span>`,
+        candidate.rationale ? `<span>依据：${escapeHtml(candidate.rationale)}</span>` : "",
+        candidate.tags?.length ? `<span>标签：${escapeHtml(candidate.tags.join("、"))}</span>` : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      const actions =
+        candidate.status === "published"
+          ? `<button class="btn" data-kb-act="revoke" data-kb-id="${escapeHtml(candidate.id)}">从训练库撤回</button>`
+          : editing
+            ? `<button class="btn" data-kb-act="edit-cancel" data-kb-id="${escapeHtml(candidate.id)}">取消编辑</button>
            <button class="btn primary" data-kb-act="edit-confirm" data-kb-id="${escapeHtml(candidate.id)}">保存并确认</button>`
-        // 待确认的行**不渲染发布键**：发布是确认之后的事，把按钮摆在第一步就会有人点。
-        // 后端也会拒，但界面上少一个「点了报错」的入口，比事后解释更省事。
-        : `<button class="btn" data-kb-act="edit-start" data-kb-id="${escapeHtml(candidate.id)}">编辑</button>
+            : // 待确认的行**不渲染发布键**：发布是确认之后的事，把按钮摆在第一步就会有人点。
+              // 后端也会拒，但界面上少一个「点了报错」的入口，比事后解释更省事。
+              `<button class="btn" data-kb-act="edit-start" data-kb-id="${escapeHtml(candidate.id)}">编辑</button>
            ${candidate.status === "pending" ? `<button class="btn" data-kb-act="confirm" data-kb-id="${escapeHtml(candidate.id)}">确认</button>` : ""}
            <button class="btn" data-kb-act="drop" data-kb-id="${escapeHtml(candidate.id)}">丢弃</button>
            ${candidate.status === "approved" ? `<button class="btn primary" data-kb-act="publish" data-kb-id="${escapeHtml(candidate.id)}">发布</button>` : ""}`;
-    const note = editing
-      ? "改完点「保存并确认」：改过内容的条目会重算指纹，下次训练同一份资料不会再被当成重复"
-      : candidate.status === "published"
-        ? "已进训练库（运行端读副本）；撤回只是下架，运行端保留留痕"
-        : !candidate.sourceRef
-          ? "没有出处，无法发布"
-          : candidate.status === "approved"
-            ? "已确认，点「发布」后进训练库"
-            : "人工确认后才会进训练库";
-    const content = editing
-      ? `<div class="kb-edit">
+      const note = editing
+        ? "改完点「保存并确认」：改过内容的条目会重算指纹，下次训练同一份资料不会再被当成重复"
+        : candidate.status === "published"
+          ? "已进训练库（运行端读副本）；撤回只是下架，运行端保留留痕"
+          : !candidate.sourceRef
+            ? "没有出处，无法发布"
+            : candidate.status === "approved"
+              ? "已确认，点「发布」后进训练库"
+              : "人工确认后才会进训练库";
+      const content = editing
+        ? `<div class="kb-edit">
            <label><span>问法（口径片段 / 政策可为空）</span><textarea data-kb-edit="question" rows="2" maxlength="2000">${escapeHtml(kbTrainingState.editQuestion)}</textarea></label>
            <label><span>答案</span><textarea data-kb-edit="answer" rows="6" maxlength="4000">${escapeHtml(kbTrainingState.editAnswer)}</textarea></label>
          </div>`
-      : `${candidate.question ? `<div class="kb-candidate-q">${escapeHtml(candidate.question)}</div>` : ""}
+        : `${candidate.question ? `<div class="kb-candidate-q">${escapeHtml(candidate.question)}</div>` : ""}
          <div class="kb-candidate-a">${escapeHtml(candidate.answer)}</div>`;
-    return `<article class="kb-candidate${candidate.status === "published" ? " is-published" : ""}${editing ? " is-editing" : ""}" data-kb-candidate="${escapeHtml(candidate.id)}" data-kb-index="${index}" tabindex="0">
+      return `<article class="kb-candidate${candidate.status === "published" ? " is-published" : ""}${editing ? " is-editing" : ""}" data-kb-candidate="${escapeHtml(candidate.id)}" data-kb-index="${index}" tabindex="0">
       <label class="kb-check"><input type="checkbox" data-kb-pick="${escapeHtml(candidate.id)}"></label>
       <div class="kb-candidate-body">
         <div class="kb-candidate-top">
@@ -612,7 +636,8 @@ function renderKbCandidateList() {
         </div>
       </div>
     </article>`;
-  }).join("");
+    })
+    .join("");
   if (kbTrainingState.focusIndex >= 0) focusKbCandidate(kbTrainingState.focusIndex);
   kbRestoreEditFocus(focusSnapshot);
   syncKbCandidateSelection();
@@ -625,7 +650,7 @@ function renderKbCandidateList() {
 const KB_PROBE_GROUPS: Array<{ kind: KbCandidateKind; title: string }> = [
   { kind: "qa", title: "命中的问答对" },
   { kind: "snippet", title: "会一并进提示词的口径片段" },
-  { kind: "policy", title: "并入护栏的政策（全量注入）" }
+  { kind: "policy", title: "并入护栏的政策（全量注入）" },
 ];
 
 function kbProbeCitationHtml(citation: KbProbeCitation, match?: KbProbeMatch) {
@@ -633,20 +658,30 @@ function kbProbeCitationHtml(citation: KbProbeCitation, match?: KbProbeMatch) {
     citation.verified ? `<span class="kb-tag is-ok">已校订</span>` : "",
     citation.adopted ? `<span class="kb-tag is-brand">被采纳过</span>` : "",
     citation.hitCount ? `<span class="kb-tag">历史命中 ${citation.hitCount}</span>` : "",
-    match?.expandedHits ? `<span class="kb-tag is-run">含词典等价命中 ${match.expandedHits}</span>` : ""
-  ].filter(Boolean).join(" ");
+    match?.expandedHits
+      ? `<span class="kb-tag is-run">含词典等价命中 ${match.expandedHits}</span>`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   // 问答对报相似度与共同特征数；口径 / 政策报分数（政策恒为 1，不代表相关度）。
   const detail = [
     citation.hitTerms?.length ? `命中词：${citation.hitTerms.join("、")}` : "",
-    match ? `相似度 ${match.similarity.toFixed(3)} · 共同特征 ${match.matched}` : `得分 ${citation.score.toFixed(3)}`
-  ].filter(Boolean).join(" · ");
+    match
+      ? `相似度 ${match.similarity.toFixed(3)} · 共同特征 ${match.matched}`
+      : `得分 ${citation.score.toFixed(3)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   // 出处三件套：「《文件》§段落 · 描述」。anchor 自带 § 前缀（生成时就是 `§${index}`），
   // 这里只拼不加工。有才显示 —— 历史条目 / 人工录入没有这套。
   const sourceBits = [
     citation.sourceTitle ? `《${citation.sourceTitle}》` : "",
     citation.sourceAnchor || "",
-    citation.sourceNote || ""
-  ].filter(Boolean).join(" ");
+    citation.sourceNote || "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return `<div class="kb-probe-hit">
     <b>${escapeHtml(citation.title || citation.refId)}</b> ${tags}
     ${sourceBits ? `<div class="kb-cite"><em>出处：${escapeHtml(sourceBits)}</em></div>` : ""}
@@ -673,28 +708,39 @@ function renderKbProbe() {
   const forbidden = probe.forbidden || [];
   const parts: string[] = [];
   // ① 护栏判决：文案是插件那条 resolve() 自己给的结论，前端不另行总结。
-  parts.push(`<div class="kb-verdict"><b>问法：</b>${escapeHtml(kbTrainingState.probeQuestion)}${probe.verdict ? `<div>${escapeHtml(probe.verdict)}</div>` : ""}</div>`);
+  parts.push(
+    `<div class="kb-verdict"><b>问法：</b>${escapeHtml(kbTrainingState.probeQuestion)}${probe.verdict ? `<div>${escapeHtml(probe.verdict)}</div>` : ""}</div>`,
+  );
   // ①.5 检索范围：**「明明有这个库却没命中」的唯一判据就在这里**。
   //      停用某个知识库后某条问法突然答不上来，用户只能靠这三个数（启用几个库 /
   //      实际读了几条 / 被清单挡了几条）判断是"被清单挡掉"还是"库里压根没有这条语料"。
   const scope = probe.kbScope;
   if (scope) {
     const enabledCount = scope.enabledKbIds?.length || 0;
-    const scopeText = (scope.configured
-      ? `检索范围：启用 ${enabledCount} 个知识库，参与检索 ${scope.considered} 条语料`
-      : `检索范围：还没设置默认知识库（按兼容口径读自有语料）${scope.considered} 条`)
-      + (scope.skippedByScope ? `，另有 ${scope.skippedByScope} 条因不在启用清单里被跳过` : "");
+    const scopeText =
+      (scope.configured
+        ? `检索范围：启用 ${enabledCount} 个知识库，参与检索 ${scope.considered} 条语料`
+        : `检索范围：还没设置默认知识库（按兼容口径读自有语料）${scope.considered} 条`) +
+      (scope.skippedByScope ? `，另有 ${scope.skippedByScope} 条因不在启用清单里被跳过` : "");
     parts.push(`<div class="kb-cite">${escapeHtml(scopeText)}</div>`);
   }
   // ② 「哪句被拦、为什么」：客户这句踩到禁用场景就该转人工，不是让模型自由发挥。
   if (forbidden.length) {
-    parts.push(`<div class="kb-forbidden"><b>客户这句话踩到禁用场景，自动回复会转人工。</b>${forbidden
-      .map((item) => `<div>命中的禁用场景：${escapeHtml(item.entry.question || item.entry.answer)}</div>`)
-      .join("")}</div>`);
+    parts.push(
+      `<div class="kb-forbidden"><b>客户这句话踩到禁用场景，自动回复会转人工。</b>${forbidden
+        .map(
+          (item) =>
+            `<div>命中的禁用场景：${escapeHtml(item.entry.question || item.entry.answer)}</div>`,
+        )
+        .join("")}</div>`,
+    );
   }
-  for (const warning of probe.warnings || []) parts.push(`<div class="kb-warn-line">${escapeHtml(warning)}</div>`);
+  for (const warning of probe.warnings || [])
+    parts.push(`<div class="kb-warn-line">${escapeHtml(warning)}</div>`);
   if (!citations.length) {
-    parts.push(`<div class="kb-empty">没有命中任何条目：这条问法就是知识缺口 —— 运行端不会给出业务口径，只会走话术库或转人工。把它补成一条问答再试。</div>`);
+    parts.push(
+      `<div class="kb-empty">没有命中任何条目：这条问法就是知识缺口 —— 运行端不会给出业务口径，只会走话术库或转人工。把它补成一条问答再试。</div>`,
+    );
     host.innerHTML = parts.join("");
     return;
   }
@@ -704,12 +750,16 @@ function renderKbProbe() {
   for (const group of KB_PROBE_GROUPS) {
     const items = citations.filter((citation) => citation.kind === group.kind);
     if (!items.length) continue;
-    parts.push(`<section class="kb-probe-group"><header>${group.title} · ${items.length}</header>${
-      items.map((citation) => kbProbeCitationHtml(citation, matchesById.get(citation.refId))).join("")
-    }</section>`);
+    parts.push(
+      `<section class="kb-probe-group"><header>${group.title} · ${items.length}</header>${items
+        .map((citation) => kbProbeCitationHtml(citation, matchesById.get(citation.refId)))
+        .join("")}</section>`,
+    );
   }
   if (probe.forbiddenPhrases?.length) {
-    parts.push(`<div class="kb-cite"><em>库里启用 ${probe.forbiddenPhrases.length} 条禁用短语，出稿时会逐条校验回复内容</em></div>`);
+    parts.push(
+      `<div class="kb-cite"><em>库里启用 ${probe.forbiddenPhrases.length} 条禁用短语，出稿时会逐条校验回复内容</em></div>`,
+    );
   }
   host.innerHTML = parts.join("");
 }
@@ -735,7 +785,7 @@ function renderKbPipeline() {
       label: "选资料",
       value: staged ? `已就绪 ${staged} 份` : "PDF / Word / 文本",
       done: staged > 0 || Boolean(run),
-      active: !run && staged === 0
+      active: !run && staged === 0,
     },
     {
       key: "train",
@@ -746,36 +796,40 @@ function renderKbPipeline() {
           ? kbRunStatusMeta(run.status).text
           : "等待提交",
       done: Boolean(run && run.status !== "running"),
-      active: running
+      active: running,
     },
     {
       key: "review",
       label: "确认",
       value: pending ? `待确认 ${pending}` : "没有待确认",
       done: pending === 0 && Boolean(counts?.total),
-      active: Boolean(run && !running && pending > 0)
+      active: Boolean(run && !running && pending > 0),
     },
     {
       key: "publish",
       label: "发布",
       value: published ? `已发布 ${published} 条` : "等待确认",
       done: published > 0,
-      active: Boolean(run && !running && pending === 0 && (counts?.approved || 0) > 0)
+      active: Boolean(run && !running && pending === 0 && (counts?.approved || 0) > 0),
     },
     {
       key: "live",
       label: "生效",
       value: enabledBases ? `启用 ${enabledBases} 个库` : "未启用任何库",
       done: enabledBases > 0,
-      active: published > 0 && enabledBases === 0
-    }
+      active: published > 0 && enabledBases === 0,
+    },
   ];
-  host.innerHTML = `<ol>${steps.map((step, index) => `
+  host.innerHTML = `<ol>${steps
+    .map(
+      (step, index) => `
     <li class="kb-step${step.done ? " is-done" : ""}${step.active ? " is-active" : ""}" data-kb-step="${step.key}">
       <b>${String(index + 1).padStart(2, "0")}</b>
       <span>${step.label}</span>
       <em>${escapeHtml(step.value)}</em>
-    </li>`).join("")}</ol>`;
+    </li>`,
+    )
+    .join("")}</ol>`;
 }
 
 function renderKbTraining() {
@@ -811,7 +865,9 @@ async function loadKbKnowledgeBases(options: { silent?: boolean } = {}) {
   if (kbKnowledgeState.loading) return;
   kbKnowledgeState.loading = true;
   try {
-    const result = await api<{ items: KbKnowledgeBaseView[]; enabledIds: string[] }>("/api/kb/training/knowledge-bases");
+    const result = await api<{ items: KbKnowledgeBaseView[]; enabledIds: string[] }>(
+      "/api/kb/training/knowledge-bases",
+    );
     kbKnowledgeState.items = result.items || [];
     kbKnowledgeState.enabledIds = result.enabledIds || [];
     // 服务端已推的清单与本地勾选若有出入（例如插件恢复后重新同步），以服务端为准；
@@ -859,13 +915,15 @@ function kbKnowledgeRowHtml(item: KbKnowledgeBaseView): string {
       : `<span class="kb-kb-tag">${escapeHtml(item.ownerName)} 分享</span>`,
     item.visibility === "team"
       ? `<span class="kb-kb-tag is-public">公开</span>`
-      : `<span class="kb-kb-tag">私用</span>`
+      : `<span class="kb-kb-tag">私用</span>`,
   ].join("");
   const stats = [
     `已发布 ${item.entryCount} 条`,
     item.pendingCount ? `待确认 ${item.pendingCount} 条` : "",
-    `更新于 ${formatTime(item.updatedAt)}`
-  ].filter(Boolean).join(" · ");
+    `更新于 ${formatTime(item.updatedAt)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return `<article class="kb-card${item.enabled ? "" : " is-off"}" data-kb-kb="${id}">
     <div class="kb-card-main">
       ${icon}
@@ -915,11 +973,13 @@ function renderKbKnowledgePanel() {
     const legacyNotice = legacyRuns
       ? `<div class="kb-kb-legacy">另有 ${legacyRuns} 个历史批次（知识库功能上线前）没有归库：它们的语料照常参与出稿，不影响使用。</div>`
       : "";
-    host.innerHTML = legacyNotice + (items.length
-      ? items.map(kbKnowledgeRowHtml).join("")
-      : query
-        ? `<div class="kb-empty">没有匹配「${escapeHtml(kbKnowledgeState.query.trim())}」的知识库：换个名字试试，或清空搜索看全部。</div>`
-        : `<div class="kb-empty">还没有知识库。在左边发起一次训练会自动建一个；训练完把候选发布进它，它才会参与出稿。</div>`);
+    host.innerHTML =
+      legacyNotice +
+      (items.length
+        ? items.map(kbKnowledgeRowHtml).join("")
+        : query
+          ? `<div class="kb-empty">没有匹配「${escapeHtml(kbKnowledgeState.query.trim())}」的知识库：换个名字试试，或清空搜索看全部。</div>`
+          : `<div class="kb-empty">还没有知识库。在左边发起一次训练会自动建一个；训练完把候选发布进它，它才会参与出稿。</div>`);
   }
   const notice = qs<HTMLElement>("#kbKnowledgeNotice");
   if (notice) {
@@ -938,21 +998,24 @@ function renderKbKnowledgePanel() {
 async function saveKbEnabledKnowledgeBases(nextIds: string[], successText: string) {
   const result = await api<KbEnabledSaveResult>("/api/kb/training/knowledge-bases/defaults", {
     method: "PUT",
-    body: JSON.stringify({ kbIds: nextIds })
+    body: JSON.stringify({ kbIds: nextIds }),
   });
   kbKnowledgeState.enabledIds = result.enabled || [];
   if (result.rejected?.length) {
     setKbKnowledgeNotice(
       `有 ${result.rejected.length} 个知识库没能启用（${result.rejected.map((item) => item.id).join("、")}）：${result.rejected[0].reason}`,
-      false
+      false,
     );
   } else if (!result.pluginPushed) {
     setKbKnowledgeNotice(
       `清单已存到 CRM，但同步到 WhatsApp 插件失败（${result.pluginError}）：在插件恢复前，出稿与试问仍按旧清单读语料。`,
-      false
+      false,
     );
   } else {
-    setKbKnowledgeNotice(`${successText}：已启用 ${kbKnowledgeState.enabledIds.length} 个知识库，出稿与试问即刻按这个清单读语料。`, true);
+    setKbKnowledgeNotice(
+      `${successText}：已启用 ${kbKnowledgeState.enabledIds.length} 个知识库，出稿与试问即刻按这个清单读语料。`,
+      true,
+    );
   }
 }
 
@@ -985,13 +1048,13 @@ async function toggleKbKnowledgeVisibility(id: string) {
   try {
     await api(`/api/kb/training/knowledge-bases/${encodeURIComponent(id)}`, {
       method: "PATCH",
-      body: JSON.stringify({ visibility: next })
+      body: JSON.stringify({ visibility: next }),
     });
     setKbKnowledgeNotice(
       next === "team"
         ? `「${item.name}」已公开：同团队账号可以在他们自己的清单里勾选启用它。`
         : `「${item.name}」已改为私用：除了你，别人看不到了。`,
-      true
+      true,
     );
     toast(next === "team" ? "已公开给团队" : "已改为私用");
   } catch (error) {
@@ -1022,9 +1085,9 @@ async function deleteKbKnowledgeBase(id: string) {
     consequences: [
       `${item.entryCount} 条已发布语料会从 WhatsApp 训练库下线（保留留痕，可重新发布到别的库）`,
       "训练批次、候选和原文都保留，只解除它们与这个库的归属",
-      "删除后不可撤销"
+      "删除后不可撤销",
     ],
-    confirmLabel: "删除知识库"
+    confirmLabel: "删除知识库",
   });
   if (!ok) return;
   kbKnowledgeState.pending.add(id);
@@ -1034,11 +1097,11 @@ async function deleteKbKnowledgeBase(id: string) {
   try {
     const result = await api<{ archivedEntries: number; detachedRuns: number }>(
       `/api/kb/training/knowledge-bases/${encodeURIComponent(id)}`,
-      { method: "DELETE" }
+      { method: "DELETE" },
     );
     setKbKnowledgeNotice(
       `已删除「${item.name}」：${result.archivedEntries} 条语料已从训练库下线，${result.detachedRuns} 个训练批次解除归库（批次与原文保留）。`,
-      true
+      true,
     );
     toast("知识库已删除");
     // 详情弹窗正看着这个库 → 关掉，否则会停在空白列表上，看着像"库还在、只是空了"。
@@ -1092,7 +1155,7 @@ async function confirmKbKnowledgeRename() {
   try {
     await api(`/api/kb/training/knowledge-bases/${encodeURIComponent(id)}`, {
       method: "PATCH",
-      body: JSON.stringify({ name })
+      body: JSON.stringify({ name }),
     });
     toast("知识库已改名");
     setKbKnowledgeNotice(`已改名为「${name}」。`, true);
@@ -1128,9 +1191,14 @@ function renderKbTargetOptions() {
   if (!select) return;
   const current = select.value;
   const owned = kbKnowledgeSorted().filter((item) => item.isOwner);
-  select.innerHTML = `<option value="">新建一个知识库（用资料标题命名）</option>` + owned.map((item) =>
-    `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}（已发布 ${item.entryCount} 条）</option>`
-  ).join("");
+  select.innerHTML =
+    `<option value="">新建一个知识库（用资料标题命名）</option>` +
+    owned
+      .map(
+        (item) =>
+          `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}（已发布 ${item.entryCount} 条）</option>`,
+      )
+      .join("");
   // 保留用户当前的选择；只有那个库已经不在可选集合里（被删 / 不再属于自己）才退回"新建"。
   select.value = owned.some((item) => item.id === current) ? current : "";
 }
@@ -1139,9 +1207,14 @@ function renderKbAssetOptions(assets: KnowledgeAsset[]) {
   const select = qs<HTMLSelectElement>("#kbSourceAsset");
   if (!select) return;
   const current = select.value;
-  select.innerHTML = `<option value="">不关联</option>` + assets.map((asset) =>
-    `<option value="${escapeHtml(asset.id)}">${escapeHtml(asset.title || asset.id)}</option>`
-  ).join("");
+  select.innerHTML =
+    `<option value="">不关联</option>` +
+    assets
+      .map(
+        (asset) =>
+          `<option value="${escapeHtml(asset.id)}">${escapeHtml(asset.title || asset.id)}</option>`,
+      )
+      .join("");
   if (current) select.value = current;
 }
 
@@ -1235,14 +1308,18 @@ async function refreshKbRunDetail(options: { showToast?: boolean; silent?: boole
     return;
   }
   try {
-    const result = await api<{ run: KbTrainingRun; counts: Record<string, number>; candidates: KbTrainingCandidate[] }>(
-      `/api/kb/training/runs/${encodeURIComponent(runId)}`
-    );
+    const result = await api<{
+      run: KbTrainingRun;
+      counts: Record<string, number>;
+      candidates: KbTrainingCandidate[];
+    }>(`/api/kb/training/runs/${encodeURIComponent(runId)}`);
     kbTrainingState.counts = result.counts || null;
     kbTrainingState.candidates = result.candidates || [];
     // counts.total 来自数据库计数，candidates 是「装进界面的那批」——
     // 两者不等就说明被 limit 截断了，界面必须说出来（静默截断是历史踩过的坑）。
-    kbTrainingState.candidateTotal = Number(result.counts?.total ?? kbTrainingState.candidates.length);
+    kbTrainingState.candidateTotal = Number(
+      result.counts?.total ?? kbTrainingState.candidates.length,
+    );
     if (result.run) {
       const index = kbTrainingState.runs.findIndex((run) => run.id === result.run.id);
       if (index >= 0) kbTrainingState.runs[index] = result.run;
@@ -1250,9 +1327,15 @@ async function refreshKbRunDetail(options: { showToast?: boolean; silent?: boole
     }
     // 刷新不清掉用户的勾选：轮询每 3 秒来一次，清了就没法选了。
     const alive = new Set(kbTrainingState.candidates.map((candidate) => candidate.id));
-    [...kbTrainingState.selected].forEach((id) => { if (!alive.has(id)) kbTrainingState.selected.delete(id); });
+    [...kbTrainingState.selected].forEach((id) => {
+      if (!alive.has(id)) kbTrainingState.selected.delete(id);
+    });
     kbTrainingState.candidates.forEach((candidate) => {
-      if (candidate.preselect && candidate.status === "pending" && !kbTrainingState.touched.has(candidate.id)) {
+      if (
+        candidate.preselect &&
+        candidate.status === "pending" &&
+        !kbTrainingState.touched.has(candidate.id)
+      ) {
         kbTrainingState.selected.add(candidate.id);
       }
     });
@@ -1280,8 +1363,9 @@ export async function loadKbTraining(options: { silent?: boolean } = {}) {
   kbTrainingState.loading = true;
   if (!kbTrainingState.runs.length) renderKbRunList();
   try {
-    const assetResult = await api<{ assets: KnowledgeAsset[] }>("/api/knowledge/assets")
-      .catch(() => ({ assets: [] as KnowledgeAsset[] }));
+    const assetResult = await api<{ assets: KnowledgeAsset[] }>("/api/knowledge/assets").catch(
+      () => ({ assets: [] as KnowledgeAsset[] }),
+    );
     kbTrainingState.assets = assetResult.assets;
     renderKbAssetOptions(assetResult.assets);
     const runResult = await api<{ runs: KbTrainingRun[] }>("/api/kb/training/runs?limit=30");
@@ -1292,7 +1376,10 @@ export async function loadKbTraining(options: { silent?: boolean } = {}) {
       const live = kbTrainingState.runs.find((run) => run.id === id);
       if (!live || live.status !== "running") kbTrainingState.cancelPending.delete(id);
     });
-    if (!kbTrainingState.activeRunId || !kbTrainingState.runs.some((run) => run.id === kbTrainingState.activeRunId)) {
+    if (
+      !kbTrainingState.activeRunId ||
+      !kbTrainingState.runs.some((run) => run.id === kbTrainingState.activeRunId)
+    ) {
       // 默认落在**真正有待确认**的那一批：原来固定取最新一批，
       // 于是「昨天那批还有 8 条没确认，今天又提交了一批失败的」会看到空候选屏，
       // 用户以为候选丢了。没有待确认的批次才退回最新一批。
@@ -1338,8 +1425,14 @@ function renderKbStaged() {
     return;
   }
   const chars = staged.reduce((sum, item) => sum + item.body.length, 0);
-  host.innerHTML = `<div class="kb-staged-item"><b>已暂存 ${staged.length} 份</b><span>共 ${chars.toLocaleString()} 字符</span><button type="button" data-kb-staged="clear">全部移除</button></div>`
-    + staged.map((item, index) => `<div class="kb-staged-item"><b>${escapeHtml(item.title)}</b><span>${item.body.length.toLocaleString()} 字符</span><button type="button" data-kb-staged="${index}">移除</button><input data-kb-staged-note="${index}" maxlength="200" placeholder="来源描述（选填）：这份资料从哪来 / 谁给的口径" value="${escapeHtml(item.note)}"></div>`).join("");
+  host.innerHTML =
+    `<div class="kb-staged-item"><b>已暂存 ${staged.length} 份</b><span>共 ${chars.toLocaleString()} 字符</span><button type="button" data-kb-staged="clear">全部移除</button></div>` +
+    staged
+      .map(
+        (item, index) =>
+          `<div class="kb-staged-item"><b>${escapeHtml(item.title)}</b><span>${item.body.length.toLocaleString()} 字符</span><button type="button" data-kb-staged="${index}">移除</button><input data-kb-staged-note="${index}" maxlength="200" placeholder="来源描述（选填）：这份资料从哪来 / 谁给的口径" value="${escapeHtml(item.note)}"></div>`,
+      )
+      .join("");
 }
 
 async function startKbTrainingRun(button: HTMLButtonElement | null) {
@@ -1359,19 +1452,25 @@ async function startKbTrainingRun(button: HTMLButtonElement | null) {
     titleInput?.focus();
     return;
   }
-  const items: Array<{ title: string; body: string; assetId?: string; note?: string }> = staged.map((item) => ({
-    title: soloStaged && title ? title : item.title,
-    body: item.body,
-    assetId: soloStaged && assetId ? assetId : undefined,
-    note: soloStaged && mainNote ? mainNote : item.note || undefined
-  }));
-  if (body.trim()) items.push({ title, body, assetId: assetId || undefined, note: mainNote || undefined });
+  const items: Array<{ title: string; body: string; assetId?: string; note?: string }> = staged.map(
+    (item) => ({
+      title: soloStaged && title ? title : item.title,
+      body: item.body,
+      assetId: soloStaged && assetId ? assetId : undefined,
+      note: soloStaged && mainNote ? mainNote : item.note || undefined,
+    }),
+  );
+  if (body.trim())
+    items.push({ title, body, assetId: assetId || undefined, note: mainNote || undefined });
   if (!items.length) {
     setKbSourceHint("先粘一段资料正文，或点上面的方框选一份 PDF / Word / txt / md 文件。", true);
     return;
   }
   if (!staged.length && body.trim().length < 20) {
-    setKbSourceHint("正文太短，至少贴一段有内容的资料再开始（文件中心只存链接与说明，正文不在库里）。", true);
+    setKbSourceHint(
+      "正文太短，至少贴一段有内容的资料再开始（文件中心只存链接与说明，正文不在库里）。",
+      true,
+    );
     qs<HTMLTextAreaElement>("#kbSourceBody")?.focus();
     return;
   }
@@ -1381,19 +1480,27 @@ async function startKbTrainingRun(button: HTMLButtonElement | null) {
   // 避免同一份资料反复提炼攒出一堆同名近似的库。
   const targetKbId = qs<HTMLSelectElement>("#kbTargetKnowledgeBase")?.value || "";
   try {
-    setKbSourceHint(`已提交 ${items.length} 份资料，正在提炼（每 20 段一次调用，长资料需要点时间）…`);
-    const result = await api<{ run: KbTrainingRun; knowledgeBaseSync?: { ok: boolean; error?: string } }>("/api/kb/training/runs", {
+    setKbSourceHint(
+      `已提交 ${items.length} 份资料，正在提炼（每 20 段一次调用，长资料需要点时间）…`,
+    );
+    const result = await api<{
+      run: KbTrainingRun;
+      knowledgeBaseSync?: { ok: boolean; error?: string };
+    }>("/api/kb/training/runs", {
       method: "POST",
       body: JSON.stringify({
         // 出处只走 `text.items[].assetId`：后端解析资产元数据时会把它并进同一张映射表，
         // 出处照样能回指。**刻意不发 `files.assetIds`** —— 那条路径会把资料自身的说明
         // 也当成一份语料喂进去（文件中心的说明常常只有几个字），凭空多出一段垃圾语料。
         sources: { text: { items } },
-        ...(targetKbId ? { kbId: targetKbId } : {})
-      })
+        ...(targetKbId ? { kbId: targetKbId } : {}),
+      }),
     });
     if (result.run) {
-      kbTrainingState.runs = [result.run, ...kbTrainingState.runs.filter((run) => run.id !== result.run.id)];
+      kbTrainingState.runs = [
+        result.run,
+        ...kbTrainingState.runs.filter((run) => run.id !== result.run.id),
+      ];
       // 提交后**切到这批**：用户刚点下「开始训练」，等的是它的进度；
       // 停在上一批会让人以为没提交成功（勾选与编辑态本来就随提交清空了，不存在半途打断）。
       kbTrainingState.activeRunId = result.run.id;
@@ -1410,7 +1517,7 @@ async function startKbTrainingRun(button: HTMLButtonElement | null) {
     if (result.knowledgeBaseSync && !result.knowledgeBaseSync.ok) {
       setKbKnowledgeNotice(
         `知识库已建好，但启用清单没同步到 WhatsApp 插件（${result.knowledgeBaseSync.error}）：在插件恢复前，出稿仍按旧清单读语料。在下面勾选任意一个知识库可以重试同步。`,
-        false
+        false,
       );
     }
     // 新批次 = 新知识库（默认私用、且已给自己勾上），列表必须立刻反映出来，
@@ -1439,7 +1546,9 @@ function kbSourceFileKind(name: string): "text" | "extract" | "" {
  * PDF / Word 的正文只能由后端抽（浏览器读不了）。
  * 走同源 fetch 而不是 api()：这里要发原始字节，不能被 `content-type: application/json` 覆盖。
  */
-async function kbExtractSourceFile(file: File): Promise<{ title: string; body: string; warnings: string[]; chars: number }> {
+async function kbExtractSourceFile(
+  file: File,
+): Promise<{ title: string; body: string; warnings: string[]; chars: number }> {
   const csrfToken = cookieValue("gj_csrf");
   const response = await fetch("/api/kb/training/extract", {
     method: "POST",
@@ -1448,15 +1557,20 @@ async function kbExtractSourceFile(file: File): Promise<{ title: string; body: s
       "content-type": "application/octet-stream",
       "x-file-name": encodeURIComponent(file.name),
       "x-file-type": file.type || "application/octet-stream",
-      ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+      ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
     },
-    body: file
+    body: file,
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({ message: "抽取失败" }));
     throw new Error(body.message || "抽取失败");
   }
-  return response.json() as Promise<{ title: string; body: string; warnings: string[]; chars: number }>;
+  return response.json() as Promise<{
+    title: string;
+    body: string;
+    warnings: string[];
+    chars: number;
+  }>;
 }
 
 /** 本地 txt / md 读取（可多选）：一次训练就能带上好几份资料，不必一份份点。 */
@@ -1472,7 +1586,10 @@ async function readKbLocalFiles(dropped?: File[]) {
   let unsupported = 0;
   for (const file of accepted) {
     const kind = kbSourceFileKind(file.name);
-    if (!kind) { unsupported += 1; continue; }
+    if (!kind) {
+      unsupported += 1;
+      continue;
+    }
     try {
       if (kind === "text") {
         const text = await file.text();
@@ -1481,23 +1598,29 @@ async function readKbLocalFiles(dropped?: File[]) {
         kbTrainingState.staged.push({
           title: file.name.replace(/\.[^.]+$/u, "").slice(0, 200) || file.name.slice(0, 200),
           body,
-          note: ""
+          note: "",
         });
       } else {
         // 扫描件要在后端逐页做本机 OCR（约 0.4 秒/页，第一次还要编译识别组件），
         // 提示里说清楚"可能要等"，否则用户会以为卡住又点一次。
-        setKbSourceHint(`正在抽取《${file.name}》的正文…扫描件要逐页 OCR，可能需要十几秒到一分钟，请不要关闭页面`);
+        setKbSourceHint(
+          `正在抽取《${file.name}》的正文…扫描件要逐页 OCR，可能需要十几秒到一分钟，请不要关闭页面`,
+        );
         const extracted = await kbExtractSourceFile(file);
         // 单份资料上限 20 万字符（与文本路径一致）：后端抽出来的是整本书，
         // 一次训练也跑不完，截断并如实说明比悄悄塞进 200 段更有用。
         const body = extracted.body.slice(0, 200_000);
         if (body.length < extracted.body.length) clipped.push(file.name);
         kbTrainingState.staged.push({ title: extracted.title.slice(0, 200), body, note: "" });
-        if (extracted.warnings.length) extractNotes.push(`《${file.name}》${extracted.warnings.join("，")}`);
+        if (extracted.warnings.length)
+          extractNotes.push(`《${file.name}》${extracted.warnings.join("，")}`);
       }
       added += 1;
     } catch (error) {
-      toast(`读取 ${file.name} 失败：${error instanceof Error ? error.message : "未知错误"}`, "error");
+      toast(
+        `读取 ${file.name} 失败：${error instanceof Error ? error.message : "未知错误"}`,
+        "error",
+      );
     }
   }
   // 拖拽进来的文件不经过 input，清空它的值没有意义；反过来点选后必须清，
@@ -1510,9 +1633,11 @@ async function readKbLocalFiles(dropped?: File[]) {
   if (skipped > 0) notes.push(`${skipped} 份超出单批 50 份上限未读入`);
   if (unsupported) notes.push(`${unsupported} 份格式不支持（只收 PDF / Word / txt / md / csv）`);
   notes.push(...extractNotes);
-  notes.push(kbTrainingState.staged.length > 1
-    ? "多份资料各自用文件名作出处；要给某一份挂文件中心资料，请单独训那一份"
-    : "可用上方「关联文件中心资料」给这份资料挂出处");
+  notes.push(
+    kbTrainingState.staged.length > 1
+      ? "多份资料各自用文件名作出处；要给某一份挂文件中心资料，请单独训那一份"
+      : "可用上方「关联文件中心资料」给这份资料挂出处",
+  );
   notes.push("确认无误后点「开始训练」");
   setKbSourceHint(notes.join("；"), clipped.length > 0 || skipped > 0 || unsupported > 0);
 }
@@ -1544,13 +1669,17 @@ async function confirmKbEdit(id: string) {
     toast("答案不能为空：空答案进库只会污染提示词", "error");
     return;
   }
-  await reviewKbCandidates("confirm", [id], [{ id, question: kbTrainingState.editQuestion.trim(), answer }]);
+  await reviewKbCandidates(
+    "confirm",
+    [id],
+    [{ id, question: kbTrainingState.editQuestion.trim(), answer }],
+  );
 }
 
 async function reviewKbCandidates(
   action: "confirm" | "drop",
   ids?: string[],
-  edits?: Array<{ id: string; question?: string; answer?: string }>
+  edits?: Array<{ id: string; question?: string; answer?: string }>,
 ) {
   const target = ids?.length ? ids : [...kbTrainingState.selected];
   if (!target.length) {
@@ -1561,11 +1690,12 @@ async function reviewKbCandidates(
     // 后端单次上限 20 条。**分批提交**而不是 slice(0,20)：静默丢掉用户选中的后半截，
     // 界面却提示「已处理 N 条」，是最难发现的一类不诚实。
     const chunks: string[][] = [];
-    for (let index = 0; index < target.length; index += 20) chunks.push(target.slice(index, index + 20));
+    for (let index = 0; index < target.length; index += 20)
+      chunks.push(target.slice(index, index + 20));
     for (const chunk of chunks) {
       await api("/api/kb/training/candidates/review", {
         method: "POST",
-        body: JSON.stringify({ ids: chunk, action, edits: edits?.length ? edits : undefined })
+        body: JSON.stringify({ ids: chunk, action, edits: edits?.length ? edits : undefined }),
       });
     }
     // 「确认」保留勾选并把筛选切到「已确认」：主流程是「勾选 → 确认 → 发布」，
@@ -1582,9 +1712,13 @@ async function reviewKbCandidates(
       kbTrainingState.editQuestion = "";
       kbTrainingState.editAnswer = "";
     }
-    toast(action === "confirm"
-      ? (edits?.length ? `已保存修改并确认 ${target.length} 条，可直接发布` : `已确认 ${target.length} 条，可直接发布`)
-      : `已丢弃 ${target.length} 条`);
+    toast(
+      action === "confirm"
+        ? edits?.length
+          ? `已保存修改并确认 ${target.length} 条，可直接发布`
+          : `已确认 ${target.length} 条，可直接发布`
+        : `已丢弃 ${target.length} 条`,
+    );
     await refreshKbRunDetail();
   } catch (error) {
     toast(error instanceof Error ? error.message : "候选处理失败", "error");
@@ -1624,7 +1758,7 @@ async function publishKbCandidates(button: HTMLButtonElement | null, ids?: strin
   // 待确认的不能发布：后端也会拒，但在这里拦住能说清「是哪几条、下一步做什么」，
   // 而不是让用户点完看到一条 400。
   const unconfirmed = kbTrainingState.candidates.filter(
-    (candidate) => target.includes(candidate.id) && candidate.status === "pending"
+    (candidate) => target.includes(candidate.id) && candidate.status === "pending",
   );
   if (unconfirmed.length) {
     toast(`有 ${unconfirmed.length} 条还没确认：先在「待确认」里点确认，再发布`, "error");
@@ -1638,7 +1772,7 @@ async function publishKbCandidates(button: HTMLButtonElement | null, ids?: strin
       const chunk = target.slice(index, index + 20);
       const result = await api<KbPublishOutcome>("/api/kb/training/candidates/publish", {
         method: "POST",
-        body: JSON.stringify({ ids: chunk })
+        body: JSON.stringify({ ids: chunk }),
       });
       total.published.push(...(result.published || []));
       total.existing.push(...(result.existing || []));
@@ -1665,7 +1799,10 @@ async function publishKbCandidates(button: HTMLButtonElement | null, ids?: strin
 
 async function revokeKbCandidate(id: string) {
   try {
-    await api(`/api/kb/training/candidates/${encodeURIComponent(id)}/revoke`, { method: "POST", body: JSON.stringify({}) });
+    await api(`/api/kb/training/candidates/${encodeURIComponent(id)}/revoke`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
     toast("已从训练库撤回（运行端归档留痕，不硬删）");
     kbTrainingState.selected.delete(id);
     await refreshKbRunDetail();
@@ -1685,7 +1822,10 @@ async function cancelKbRun(id: string, button: HTMLButtonElement | null) {
   if (button) setButtonPending(button, true, "停止这批", "正在停止…");
   kbTrainingState.cancelPending.add(id);
   try {
-    await api(`/api/kb/training/runs/${encodeURIComponent(id)}/cancel`, { method: "POST", body: JSON.stringify({}) });
+    await api(`/api/kb/training/runs/${encodeURIComponent(id)}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
     toast("已发出停止请求：当前这批处理完就停，已入池的候选保留");
     await refreshKbRunDetail();
     // 不在这里移除：批次此刻仍是 running，标记要留到状态真的变了（见 loadKbTraining）。
@@ -1714,7 +1854,9 @@ function restoreKbRunSources(id: string) {
   }
   let items: Array<{ title?: string; body?: string; note?: string }> = [];
   try {
-    const spec = JSON.parse(run.sourcesJson) as { text?: { items?: Array<{ title?: string; body?: string; note?: string }> } };
+    const spec = JSON.parse(run.sourcesJson) as {
+      text?: { items?: Array<{ title?: string; body?: string; note?: string }> };
+    };
     items = spec?.text?.items ?? [];
   } catch {
     items = [];
@@ -1723,7 +1865,7 @@ function restoreKbRunSources(id: string) {
     .map((item) => ({
       title: String(item.title || "未命名资料").slice(0, 200),
       body: String(item.body || ""),
-      note: String(item.note || "").slice(0, 200)
+      note: String(item.note || "").slice(0, 200),
     }))
     .filter((item) => item.body.trim());
   if (!usable.length) {
@@ -1738,7 +1880,9 @@ function restoreKbRunSources(id: string) {
     if (titleInput) titleInput.value = usable[0].title;
   }
   qs<HTMLElement>("#kbUploadButton")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  setKbSourceHint(`已把 ${usable.length} 份资料填回上方（共 ${usable.reduce((sum, item) => sum + item.body.length, 0).toLocaleString()} 字符），确认无误后点「开始训练」`);
+  setKbSourceHint(
+    `已把 ${usable.length} 份资料填回上方（共 ${usable.reduce((sum, item) => sum + item.body.length, 0).toLocaleString()} 字符），确认无误后点「开始训练」`,
+  );
   toast("资料已填回，可直接重新训练");
 }
 
@@ -1751,12 +1895,14 @@ const kbEntriesState = {
   name: "",
   entries: [] as KbTrainingCandidate[],
   query: "",
-  loading: false
+  loading: false,
 };
 
 function kbEntriesRowHtml(entry: KbTrainingCandidate) {
   const source = entry.sourceRef
-    ? [entry.sourceRef.title ? `《${entry.sourceRef.title}》` : "", entry.sourceRef.anchor || ""].filter(Boolean).join(" ")
+    ? [entry.sourceRef.title ? `《${entry.sourceRef.title}》` : "", entry.sourceRef.anchor || ""]
+        .filter(Boolean)
+        .join(" ")
     : "";
   return `<article class="kb-entry" data-kb-entry="${escapeHtml(entry.id)}">
     <div class="kb-entry-top">
@@ -1780,14 +1926,17 @@ function renderKbEntriesModal() {
   if (title) title.textContent = kbEntriesState.name || "知识库";
   const query = kbEntriesState.query.trim().toLowerCase();
   const items = query
-    ? kbEntriesState.entries.filter((entry) => `${entry.question} ${entry.answer}`.toLowerCase().includes(query))
+    ? kbEntriesState.entries.filter((entry) =>
+        `${entry.question} ${entry.answer}`.toLowerCase().includes(query),
+      )
     : kbEntriesState.entries;
   const summary = qs<HTMLElement>("#kbEntriesSummary");
-  if (summary) summary.textContent = kbEntriesState.loading
-    ? "正在读取…"
-    : query
-      ? `匹配 ${items.length} / 共 ${kbEntriesState.entries.length} 条`
-      : `共 ${kbEntriesState.entries.length} 条已发布语料`;
+  if (summary)
+    summary.textContent = kbEntriesState.loading
+      ? "正在读取…"
+      : query
+        ? `匹配 ${items.length} / 共 ${kbEntriesState.entries.length} 条`
+        : `共 ${kbEntriesState.entries.length} 条已发布语料`;
   if (kbEntriesState.loading) {
     host.innerHTML = `<div class="kb-empty">正在读取这个知识库的条目…</div>`;
     return;
@@ -1802,13 +1951,15 @@ async function loadKbKnowledgeEntries(kbId: string, options: { silent?: boolean 
   kbEntriesState.loading = true;
   renderKbEntriesModal();
   try {
-    const result = await api<{ knowledgeBase: KbKnowledgeBaseView; entries: KbTrainingCandidate[] }>(
-      `/api/kb/training/knowledge-bases/${encodeURIComponent(kbId)}/entries`
-    );
+    const result = await api<{
+      knowledgeBase: KbKnowledgeBaseView;
+      entries: KbTrainingCandidate[];
+    }>(`/api/kb/training/knowledge-bases/${encodeURIComponent(kbId)}/entries`);
     kbEntriesState.name = result.knowledgeBase?.name || "";
     kbEntriesState.entries = result.entries || [];
   } catch (error) {
-    if (!options.silent) toast(error instanceof Error ? error.message : "知识库条目读取失败", "error");
+    if (!options.silent)
+      toast(error instanceof Error ? error.message : "知识库条目读取失败", "error");
   } finally {
     kbEntriesState.loading = false;
     renderKbEntriesModal();
@@ -1843,7 +1994,7 @@ async function runKbProbe(button: HTMLButtonElement | null) {
   try {
     kbTrainingState.probe = await api<KbProbeResult>("/api/kb/training/probe", {
       method: "POST",
-      body: JSON.stringify({ body: question })
+      body: JSON.stringify({ body: question }),
     });
   } catch (error) {
     kbTrainingState.probe = { message: error instanceof Error ? error.message : "试问失败" };
@@ -1867,7 +2018,14 @@ function kbTrainingKeyHandler(event: KeyboardEvent) {
     return;
   }
   const target = event.target as HTMLElement | null;
-  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+  if (
+    target &&
+    (target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.tagName === "SELECT" ||
+      target.isContentEditable)
+  )
+    return;
   if (event.key === "Escape" && kbTrainingState.editId) {
     event.preventDefault();
     cancelKbEdit();
@@ -1878,7 +2036,8 @@ function kbTrainingKeyHandler(event: KeyboardEvent) {
   const key = event.key.toLowerCase();
   if (key === "j" || key === "k") {
     event.preventDefault();
-    const base = kbTrainingState.focusIndex < 0 ? 0 : kbTrainingState.focusIndex + (key === "j" ? 1 : -1);
+    const base =
+      kbTrainingState.focusIndex < 0 ? 0 : kbTrainingState.focusIndex + (key === "j" ? 1 : -1);
     focusKbCandidate(Math.max(0, Math.min(rows.length - 1, base)));
     return;
   }
@@ -1910,15 +2069,16 @@ function kbTrainingKeyHandler(event: KeyboardEvent) {
 
 export function bindKbTrainingEvents() {
   const refresh = qs<HTMLButtonElement>("#kbRefreshButton");
-  if (refresh) refresh.onclick = async () => {
-    if (refresh.disabled) return;
-    setButtonPending(refresh, true, "刷新", "刷新中");
-    try {
-      await loadKbTraining();
-    } finally {
-      setButtonPending(refresh, false, "刷新", "刷新中");
-    }
-  };
+  if (refresh)
+    refresh.onclick = async () => {
+      if (refresh.disabled) return;
+      setButtonPending(refresh, true, "刷新", "刷新中");
+      try {
+        await loadKbTraining();
+      } finally {
+        setButtonPending(refresh, false, "刷新", "刷新中");
+      }
+    };
 
   const start = qs<HTMLButtonElement>("#kbStartRunButton");
   if (start) start.onclick = () => void startKbTrainingRun(start);
@@ -1946,7 +2106,8 @@ export function bindKbTrainingEvents() {
       if (!all.length) return;
       const ok = all.filter((item) => kbSourceFileKind(item.name) !== "");
       const skipped = all.length - ok.length;
-      if (skipped > 0) toast(`${skipped} 个文件格式不支持，已跳过：拖入只收 PDF / Word / txt / md / csv`, "error");
+      if (skipped > 0)
+        toast(`${skipped} 个文件格式不支持，已跳过：拖入只收 PDF / Word / txt / md / csv`, "error");
       if (ok.length) void readKbLocalFiles(ok);
     };
   }
@@ -1954,58 +2115,67 @@ export function bindKbTrainingEvents() {
 
   const stagedList = qs<HTMLElement>("#kbStagedList");
   // 来源描述只存草稿、**不重绘**：重绘会换掉 input 本身，打字的人光标就没了。
-  if (stagedList) stagedList.oninput = (event) => {
-    const input = event.target as HTMLInputElement | null;
-    if (!input) return;
-    const raw = input.dataset?.kbStagedNote;
-    if (raw === undefined) return;
-    const index = Number(raw);
-    if (Number.isInteger(index) && index >= 0 && kbTrainingState.staged[index]) {
-      kbTrainingState.staged[index].note = input.value.slice(0, 200);
-    }
-  };
-  if (stagedList) stagedList.onclick = (event) => {
-    const trigger = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-kb-staged]");
-    const raw = trigger?.dataset?.kbStaged;
-    if (raw === undefined) return;
-    if (raw === "clear") kbTrainingState.staged = [];
-    else {
+  if (stagedList)
+    stagedList.oninput = (event) => {
+      const input = event.target as HTMLInputElement | null;
+      if (!input) return;
+      const raw = input.dataset?.kbStagedNote;
+      if (raw === undefined) return;
       const index = Number(raw);
-      if (Number.isInteger(index) && index >= 0) kbTrainingState.staged.splice(index, 1);
-    }
-    renderKbStaged();
-    setKbSourceHint(kbTrainingState.staged.length ? `已暂存 ${kbTrainingState.staged.length} 份，点「开始训练」提交` : "");
-  };
+      if (Number.isInteger(index) && index >= 0 && kbTrainingState.staged[index]) {
+        kbTrainingState.staged[index].note = input.value.slice(0, 200);
+      }
+    };
+  if (stagedList)
+    stagedList.onclick = (event) => {
+      const trigger = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        "[data-kb-staged]",
+      );
+      const raw = trigger?.dataset?.kbStaged;
+      if (raw === undefined) return;
+      if (raw === "clear") kbTrainingState.staged = [];
+      else {
+        const index = Number(raw);
+        if (Number.isInteger(index) && index >= 0) kbTrainingState.staged.splice(index, 1);
+      }
+      renderKbStaged();
+      setKbSourceHint(
+        kbTrainingState.staged.length
+          ? `已暂存 ${kbTrainingState.staged.length} 份，点「开始训练」提交`
+          : "",
+      );
+    };
 
   const runList = qs<HTMLElement>("#kbRunList");
-  if (runList) runList.onclick = (event) => {
-    const target = event.target as HTMLElement | null;
-    const card = target?.closest<HTMLElement>("[data-kb-run]");
-    const id = card?.dataset.kbRun;
-    // 卡片级动作先于「选中这批」处理：否则点「停止」会顺带切批次，用户看到的是另一批的进度。
-    const cancel = target?.closest<HTMLButtonElement>("[data-kb-run-cancel]");
-    if (cancel) {
-      event.stopPropagation();
-      void cancelKbRun(cancel.dataset.kbRunCancel || "", cancel);
-      return;
-    }
-    const retry = target?.closest<HTMLButtonElement>("[data-kb-run-retry]");
-    if (retry) {
-      event.stopPropagation();
-      if (id) restoreKbRunSources(retry.dataset.kbRunRetry || id);
-      return;
-    }
-    if (!id || id === kbTrainingState.activeRunId) return;
-    kbTrainingState.activeRunId = id;
-    kbTrainingState.selected.clear();
-    kbTrainingState.touched.clear();
-    kbTrainingState.focusIndex = -1;
-    kbTrainingState.editId = "";
-    kbTrainingState.editQuestion = "";
-    kbTrainingState.editAnswer = "";
-    renderKbRunList();
-    void refreshKbRunDetail();
-  };
+  if (runList)
+    runList.onclick = (event) => {
+      const target = event.target as HTMLElement | null;
+      const card = target?.closest<HTMLElement>("[data-kb-run]");
+      const id = card?.dataset.kbRun;
+      // 卡片级动作先于「选中这批」处理：否则点「停止」会顺带切批次，用户看到的是另一批的进度。
+      const cancel = target?.closest<HTMLButtonElement>("[data-kb-run-cancel]");
+      if (cancel) {
+        event.stopPropagation();
+        void cancelKbRun(cancel.dataset.kbRunCancel || "", cancel);
+        return;
+      }
+      const retry = target?.closest<HTMLButtonElement>("[data-kb-run-retry]");
+      if (retry) {
+        event.stopPropagation();
+        if (id) restoreKbRunSources(retry.dataset.kbRunRetry || id);
+        return;
+      }
+      if (!id || id === kbTrainingState.activeRunId) return;
+      kbTrainingState.activeRunId = id;
+      kbTrainingState.selected.clear();
+      kbTrainingState.touched.clear();
+      kbTrainingState.focusIndex = -1;
+      kbTrainingState.editId = "";
+      kbTrainingState.editQuestion = "";
+      kbTrainingState.editAnswer = "";
+      renderKbRunList();
+      void refreshKbRunDetail();
+    };
 
   // 知识库面板：勾选即启用（**没有保存按钮** —— 多一步就会有人勾完不点保存，
   // 然后以为启用了）、行内改名、公开/私用切换。
@@ -2043,7 +2213,8 @@ export function bindKbTrainingEvents() {
         startKbKnowledgeRename(rename);
         return;
       }
-      const visibility = target?.closest<HTMLElement>("[data-kb-kb-visibility]")?.dataset.kbKbVisibility;
+      const visibility =
+        target?.closest<HTMLElement>("[data-kb-kb-visibility]")?.dataset.kbKbVisibility;
       if (visibility) {
         void toggleKbKnowledgeVisibility(visibility);
         return;
@@ -2065,12 +2236,18 @@ export function bindKbTrainingEvents() {
 
   // 顶部搜索框：只过滤卡片展示（含「归入哪个库」下拉不受影响 —— 提交口径不能被搜索框收窄）。
   const knowledgeSearch = qs<HTMLInputElement>("#kbKnowledgeSearch");
-  if (knowledgeSearch) knowledgeSearch.oninput = () => {
-    kbKnowledgeState.query = knowledgeSearch.value.slice(0, 200);
-    renderKbKnowledgePanel();
-  };
+  if (knowledgeSearch)
+    knowledgeSearch.oninput = () => {
+      kbKnowledgeState.query = knowledgeSearch.value.slice(0, 200);
+      renderKbKnowledgePanel();
+    };
 
-  ["#kbCandidateStatusFilter", "#kbCandidateKindFilter", "#kbCandidateConfidenceFilter", "#kbCandidateGapOnly"].forEach((selector) => {
+  [
+    "#kbCandidateStatusFilter",
+    "#kbCandidateKindFilter",
+    "#kbCandidateConfidenceFilter",
+    "#kbCandidateGapOnly",
+  ].forEach((selector) => {
     qs<HTMLElement>(selector)?.addEventListener("change", () => {
       kbTrainingState.focusIndex = -1;
       renderKbCandidateList();
@@ -2087,8 +2264,10 @@ export function bindKbTrainingEvents() {
     // 编辑框只更新内存草稿、**不重绘**：一重绘就把光标和正在打的字冲掉。
     list.oninput = (event) => {
       const field = (event.target as HTMLTextAreaElement | null)?.dataset?.kbEdit;
-      if (field === "question") kbTrainingState.editQuestion = (event.target as HTMLTextAreaElement).value;
-      else if (field === "answer") kbTrainingState.editAnswer = (event.target as HTMLTextAreaElement).value;
+      if (field === "question")
+        kbTrainingState.editQuestion = (event.target as HTMLTextAreaElement).value;
+      else if (field === "answer")
+        kbTrainingState.editAnswer = (event.target as HTMLTextAreaElement).value;
     };
     list.onclick = (event) => {
       const target = event.target as HTMLElement | null;
@@ -2131,32 +2310,40 @@ export function bindKbTrainingEvents() {
   const publishButton = qs<HTMLButtonElement>("#kbPublishButton");
   if (publishButton) publishButton.onclick = () => void publishKbCandidates(publishButton);
   const highConfidenceButton = qs<HTMLButtonElement>("#kbHighConfidenceButton");
-  if (highConfidenceButton) highConfidenceButton.onclick = () => void confirmKbHighConfidence(highConfidenceButton);
+  if (highConfidenceButton)
+    highConfidenceButton.onclick = () => void confirmKbHighConfidence(highConfidenceButton);
 
   // 知识库详情弹窗：条目列表、搜索、单条撤回。与试问弹窗同一套 .modal-backdrop 语言。
   const entriesModal = qs<HTMLElement>("#kbEntriesModal");
   const entriesClose = qs<HTMLButtonElement>("#kbEntriesClose");
-  if (entriesModal && entriesClose) entriesClose.onclick = () => entriesModal.classList.remove("active");
-  if (entriesModal) entriesModal.onclick = (event) => {
-    if (event.target === entriesModal) entriesModal.classList.remove("active");
-  };
+  if (entriesModal && entriesClose)
+    entriesClose.onclick = () => entriesModal.classList.remove("active");
+  if (entriesModal)
+    entriesModal.onclick = (event) => {
+      if (event.target === entriesModal) entriesModal.classList.remove("active");
+    };
   const entriesSearch = qs<HTMLInputElement>("#kbEntriesSearch");
-  if (entriesSearch) entriesSearch.oninput = () => {
-    kbEntriesState.query = entriesSearch.value.slice(0, 120);
-    renderKbEntriesModal();
-  };
+  if (entriesSearch)
+    entriesSearch.oninput = () => {
+      kbEntriesState.query = entriesSearch.value.slice(0, 120);
+      renderKbEntriesModal();
+    };
   const entriesList = qs<HTMLElement>("#kbEntriesList");
-  if (entriesList) entriesList.onclick = (event) => {
-    const id = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-kb-entry-revoke]")?.dataset.kbEntryRevoke;
-    if (id) void revokeKbCandidate(id);
-  };
+  if (entriesList)
+    entriesList.onclick = (event) => {
+      const id = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        "[data-kb-entry-revoke]",
+      )?.dataset.kbEntryRevoke;
+      if (id) void revokeKbCandidate(id);
+    };
 
   const probeInput = qs<HTMLInputElement>("#kbProbeInput");
-  if (probeInput) probeInput.onkeydown = (event) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    void runKbProbe(qs<HTMLButtonElement>("#kbProbeButton"));
-  };
+  if (probeInput)
+    probeInput.onkeydown = (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      void runKbProbe(qs<HTMLButtonElement>("#kbProbeButton"));
+    };
   const probeButton = qs<HTMLButtonElement>("#kbProbeButton");
   if (probeButton) probeButton.onclick = () => void runKbProbe(probeButton);
 
@@ -2164,15 +2351,18 @@ export function bindKbTrainingEvents() {
   // 点遮罩或关闭键收起 —— 与全局其它弹窗同一套 .modal-backdrop.active 语言。
   const kbProbeModal = qs<HTMLElement>("#kbProbeModal");
   const kbProbeOpenButton = qs<HTMLButtonElement>("#kbProbeOpenButton");
-  if (kbProbeModal && kbProbeOpenButton) kbProbeOpenButton.onclick = () => {
-    kbProbeModal.classList.add("active");
-    qs<HTMLInputElement>("#kbProbeInput")?.focus();
-  };
+  if (kbProbeModal && kbProbeOpenButton)
+    kbProbeOpenButton.onclick = () => {
+      kbProbeModal.classList.add("active");
+      qs<HTMLInputElement>("#kbProbeInput")?.focus();
+    };
   const kbProbeModalClose = qs<HTMLButtonElement>("#kbProbeModalClose");
-  if (kbProbeModal && kbProbeModalClose) kbProbeModalClose.onclick = () => kbProbeModal.classList.remove("active");
-  if (kbProbeModal) kbProbeModal.onclick = (event) => {
-    if (event.target === kbProbeModal) kbProbeModal.classList.remove("active");
-  };
+  if (kbProbeModal && kbProbeModalClose)
+    kbProbeModalClose.onclick = () => kbProbeModal.classList.remove("active");
+  if (kbProbeModal)
+    kbProbeModal.onclick = (event) => {
+      if (event.target === kbProbeModal) kbProbeModal.classList.remove("active");
+    };
 
   if (!kbTrainingKeysBound) {
     kbTrainingKeysBound = true;
@@ -2192,12 +2382,6 @@ export function examStatusTone(status: string) {
   return "";
 }
 
-function examTargetText(targetRole?: string) {
-  if (targetRole === "manager") return "主管必考";
-  if (targetRole === "all") return "全员必考";
-  return "销售必考";
-}
-
 export function difficultyTone(difficulty: string) {
   if (difficulty === "hard") return "red";
   if (difficulty === "easy") return "green";
@@ -2205,15 +2389,27 @@ export function difficultyTone(difficulty: string) {
 }
 
 export function correctIndexesForQuestion(question: ExamQuestion) {
-  return [...new Set(question.answerIndexes?.length ? question.answerIndexes : [question.answerIndex])].sort((left, right) => left - right);
+  return [
+    ...new Set(question.answerIndexes?.length ? question.answerIndexes : [question.answerIndex]),
+  ].sort((left, right) => left - right);
 }
 
 export function questionTypeText(question: ExamQuestion) {
-  return question.questionType === "multiple" || correctIndexesForQuestion(question).length > 1 ? "多选" : "单选";
+  return question.questionType === "multiple" || correctIndexesForQuestion(question).length > 1
+    ? "多选"
+    : "单选";
 }
 
 export function formatExamDate(value?: string) {
   if (!value) return "长期有效";
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "--";
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleString("zh-CN", {
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
+    : "--";
 }

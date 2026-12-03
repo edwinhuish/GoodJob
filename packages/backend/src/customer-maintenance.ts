@@ -3,26 +3,36 @@ import { z } from "zod";
 import type { AgentActor } from "./ai-agent.js";
 import type { CrmStore } from "./store.js";
 import type { CustomerMaintenanceFinding, CustomerMaintenanceWatch, Todo } from "./types.js";
-import { recordSalesPlaybookUsage, salesPlaybookActionForStageAndGrade } from "./sales-distillation.js";
+import {
+  recordSalesPlaybookUsage,
+  salesPlaybookActionForStageAndGrade,
+} from "./sales-distillation.js";
 
 const rulesSchema = z.object({
-  intervalHours: z.coerce.number().int().min(1).max(24 * 7).default(24),
+  intervalHours: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 7)
+    .default(24),
   inactivityDays: z.coerce.number().int().min(1).max(90).default(7),
   healthBelow: z.coerce.number().int().min(0).max(100).default(60),
   includeOverdueReminder: z.boolean().default(true),
   includeMissingNextAction: z.boolean().default(true),
-  grades: z.array(z.enum(["A", "B", "C", "D"])).max(4).default(["A", "B", "C", "D"]),
-  maxTodosPerRun: z.coerce.number().int().min(1).max(50).default(10)
+  grades: z
+    .array(z.enum(["A", "B", "C", "D"]))
+    .max(4)
+    .default(["A", "B", "C", "D"]),
+  maxTodosPerRun: z.coerce.number().int().min(1).max(50).default(10),
 });
 
 const watchInputSchema = z.object({
   name: z.string().trim().min(1).max(120).default("客户自动维护"),
-  rules: rulesSchema.default({})
+  rules: rulesSchema.default({}),
 });
 
 function canAccess(watch: CustomerMaintenanceWatch, user: AgentActor) {
-  return watch.ownerId === user.id
-    && watch.teamId === user.teamId;
+  return watch.ownerId === user.id && watch.teamId === user.teamId;
 }
 
 function localMinuteText(date = new Date()) {
@@ -31,10 +41,20 @@ function localMinuteText(date = new Date()) {
 }
 
 function nextSortOrder(store: CrmStore, ownerId: string) {
-  return Math.min(0, ...store.todos.filter((item) => item.ownerId === ownerId).map((item) => item.sortOrder || 0)) - 1;
+  return (
+    Math.min(
+      0,
+      ...store.todos.filter((item) => item.ownerId === ownerId).map((item) => item.sortOrder || 0),
+    ) - 1
+  );
 }
 
-function appendMissionEvent(store: CrmStore, watch: CustomerMaintenanceWatch, message: string, type: "result" | "error" = "result") {
+function appendMissionEvent(
+  store: CrmStore,
+  watch: CustomerMaintenanceWatch,
+  message: string,
+  type: "result" | "error" = "result",
+) {
   if (!watch.missionRunId) return;
   store.agentRunEvents.push({
     id: `age_${randomUUID()}`,
@@ -43,19 +63,26 @@ function appendMissionEvent(store: CrmStore, watch: CustomerMaintenanceWatch, me
     teamId: watch.teamId,
     type,
     message,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   });
 }
 
-export function scanCustomerMaintenance(store: CrmStore, watch: CustomerMaintenanceWatch, now = new Date()) {
+export function scanCustomerMaintenance(
+  store: CrmStore,
+  watch: CustomerMaintenanceWatch,
+  now = new Date(),
+) {
   const inactivityBoundary = now.getTime() - watch.rules.inactivityDays * 86_400_000;
   const findings: CustomerMaintenanceFinding[] = [];
-  const owner = store.users.find((item) => item.id === watch.ownerId && item.teamId === watch.teamId);
-  for (const customer of store.customers.filter((item) =>
-    item.ownerId === watch.ownerId
-    && item.teamId === watch.teamId
-    && item.poolStatus !== "public"
-    && (!watch.rules.grades.length || watch.rules.grades.includes(item.grade || "C"))
+  const owner = store.users.find(
+    (item) => item.id === watch.ownerId && item.teamId === watch.teamId,
+  );
+  for (const customer of store.customers.filter(
+    (item) =>
+      item.ownerId === watch.ownerId &&
+      item.teamId === watch.teamId &&
+      item.poolStatus !== "public" &&
+      (!watch.rules.grades.length || watch.rules.grades.includes(item.grade || "C")),
   )) {
     const reasonCodes: string[] = [];
     const reasons: string[] = [];
@@ -75,12 +102,13 @@ export function scanCustomerMaintenance(store: CrmStore, watch: CustomerMaintena
       reasonCodes.push("inactive_customer");
       reasons.push(lastActivityAt ? `${watch.rules.inactivityDays} 天未跟进` : "暂无跟进记录");
     }
-    const activeDeals = store.deals.filter((item) =>
-      item.customerId === customer.id
-      && item.ownerId === watch.ownerId
-      && !item.archivedAt
-      && item.stage !== "成交"
-      && item.stage !== "丢单"
+    const activeDeals = store.deals.filter(
+      (item) =>
+        item.customerId === customer.id &&
+        item.ownerId === watch.ownerId &&
+        !item.archivedAt &&
+        item.stage !== "成交" &&
+        item.stage !== "丢单",
     );
     const deal = activeDeals.sort((left, right) => right.amount - left.amount)[0];
     if (watch.rules.includeMissingNextAction && deal) {
@@ -93,51 +121,70 @@ export function scanCustomerMaintenance(store: CrmStore, watch: CustomerMaintena
       }
     }
     if (!reasonCodes.length) continue;
-    const fingerprint = createHash("sha256").update(JSON.stringify({
-      watchId: watch.id,
-      customerId: customer.id,
-      reasonCodes,
-      health: customer.health,
-      nextReminder: customer.nextReminder,
-      lastActivityAt,
-      dealId: deal?.id || "",
-      nextAction: deal?.nextAction || "",
-      nextActionAt: deal?.nextActionAt || ""
-    })).digest("hex").slice(0, 32);
-    const playbook = salesPlaybookActionForStageAndGrade(store, { id: watch.ownerId, teamId: watch.teamId, role: owner?.role || "sales" }, deal?.stage || customer.stage, customer.grade as "A" | "B" | "C" | "D" | "" | undefined);
+    const fingerprint = createHash("sha256")
+      .update(
+        JSON.stringify({
+          watchId: watch.id,
+          customerId: customer.id,
+          reasonCodes,
+          health: customer.health,
+          nextReminder: customer.nextReminder,
+          lastActivityAt,
+          dealId: deal?.id || "",
+          nextAction: deal?.nextAction || "",
+          nextActionAt: deal?.nextActionAt || "",
+        }),
+      )
+      .digest("hex")
+      .slice(0, 32);
+    const playbook = salesPlaybookActionForStageAndGrade(
+      store,
+      { id: watch.ownerId, teamId: watch.teamId, role: owner?.role || "sales" },
+      deal?.stage || customer.stage,
+      customer.grade as "A" | "B" | "C" | "D" | "" | undefined,
+    );
     findings.push({
       customerId: customer.id,
       customerName: customer.company,
       dealId: deal?.id || "",
       reasonCodes,
       reason: reasons.join("；"),
-      priority: reasonCodes.includes("overdue_followup") || customer.health < 40 ? "high" : "medium",
+      priority:
+        reasonCodes.includes("overdue_followup") || customer.health < 40 ? "high" : "medium",
       triggerKey: `maintenance:${watch.id}:${fingerprint}`,
       playbookActivationId: playbook?.activation.id,
       playbookName: playbook?.distillation.sourceUserName,
-      playbookAction: playbook?.item.action
+      playbookAction: playbook?.item.action,
     });
   }
   return findings.sort((left, right) => {
     const priority = { high: 3, medium: 2, normal: 1 };
-    return priority[right.priority] - priority[left.priority] || left.customerName.localeCompare(right.customerName);
+    return (
+      priority[right.priority] - priority[left.priority] ||
+      left.customerName.localeCompare(right.customerName)
+    );
   });
 }
 
-export function previewCustomerMaintenance(store: CrmStore, user: AgentActor, rawInput: Record<string, unknown>, now = new Date()) {
+export function previewCustomerMaintenance(
+  store: CrmStore,
+  user: AgentActor,
+  rawInput: Record<string, unknown>,
+  now = new Date(),
+) {
   const rules = rulesSchema.parse(rawInput.rules || rawInput);
   const previewWatch = {
     id: "preview",
     ownerId: user.id,
     teamId: user.teamId,
-    rules
+    rules,
   } as CustomerMaintenanceWatch;
   const findings = scanCustomerMaintenance(store, previewWatch, now);
   return {
     matchedCount: findings.length,
     creatableCount: Math.min(findings.length, rules.maxTodosPerRun),
     findings: findings.slice(0, 10),
-    rules
+    rules,
   };
 }
 
@@ -146,10 +193,12 @@ export async function createCustomerMaintenanceWatch(
   user: AgentActor,
   rawInput: Record<string, unknown>,
   missionRunId: string,
-  approvalStepId: string
+  approvalStepId: string,
 ) {
   const input = watchInputSchema.parse(rawInput);
-  const replay = store.customerMaintenanceWatches.find((item) => item.ownerId === user.id && item.approvalStepId === approvalStepId);
+  const replay = store.customerMaintenanceWatches.find(
+    (item) => item.ownerId === user.id && item.approvalStepId === approvalStepId,
+  );
   if (replay) return replay;
   const now = new Date().toISOString();
   const watch: CustomerMaintenanceWatch = {
@@ -172,10 +221,14 @@ export async function createCustomerMaintenanceWatch(
     approvedBy: user.id,
     approvedAt: now,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
   store.customerMaintenanceWatches.unshift(watch);
-  appendMissionEvent(store, watch, `客户守护已启用：每 ${watch.rules.intervalHours} 小时巡检，单次最多创建 ${watch.rules.maxTodosPerRun} 个待办`);
+  appendMissionEvent(
+    store,
+    watch,
+    `客户守护已启用：每 ${watch.rules.intervalHours} 小时巡检，单次最多创建 ${watch.rules.maxTodosPerRun} 个待办`,
+  );
   await store.persist();
   return watch;
 }
@@ -188,7 +241,7 @@ export async function createCustomerMaintenanceWatch(
 export async function createCustomerMaintenanceWatchDirect(
   store: CrmStore,
   user: AgentActor,
-  rawInput: Record<string, unknown>
+  rawInput: Record<string, unknown>,
 ) {
   const input = watchInputSchema.parse(rawInput);
   const now = new Date().toISOString();
@@ -212,7 +265,7 @@ export async function createCustomerMaintenanceWatchDirect(
     approvedBy: user.id,
     approvedAt: now,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
   store.customerMaintenanceWatches.unshift(watch);
   await store.persist();
@@ -224,15 +277,21 @@ export function customerMaintenanceWatchFor(store: CrmStore, user: AgentActor, i
 }
 
 /** 命中明细：最近一次巡检的 findings + 该策略实际产出的待办（用于追溯"机器建了什么"）。 */
-export function listCustomerMaintenanceFindings(store: CrmStore, user: AgentActor, watchId: string, limit = 50) {
+export function listCustomerMaintenanceFindings(
+  store: CrmStore,
+  user: AgentActor,
+  watchId: string,
+  limit = 50,
+) {
   const watch = customerMaintenanceWatchFor(store, user, watchId);
   if (!watch) throw new Error("客户守护策略不存在");
   const bounded = Math.max(1, Math.min(200, limit));
   const todos = store.todos
-    .filter((item) =>
-      item.reminderRuleId === `maintenance_watch:${watch.id}`
-      && item.ownerId === watch.ownerId
-      && item.teamId === watch.teamId
+    .filter(
+      (item) =>
+        item.reminderRuleId === `maintenance_watch:${watch.id}` &&
+        item.ownerId === watch.ownerId &&
+        item.teamId === watch.teamId,
     )
     .sort((left, right) => (right.createdAt || "").localeCompare(left.createdAt || ""))
     .slice(0, bounded)
@@ -246,7 +305,7 @@ export function listCustomerMaintenanceFindings(store: CrmStore, user: AgentActo
       dueAt: item.dueAt,
       related: item.related,
       createdAt: item.createdAt || "",
-      triggerKey: item.triggerKey || ""
+      triggerKey: item.triggerKey || "",
     }));
   return {
     watchId: watch.id,
@@ -258,7 +317,7 @@ export function listCustomerMaintenanceFindings(store: CrmStore, user: AgentActo
     lastSkippedCount: watch.lastSkippedCount,
     totalCreatedCount: watch.totalCreatedCount,
     findings: watch.lastFindings.slice(0, bounded),
-    todos
+    todos,
   };
 }
 
@@ -273,15 +332,18 @@ export async function controlCustomerMaintenanceWatch(
   store: CrmStore,
   user: AgentActor,
   id: string,
-  action: "pause" | "resume" | "cancel"
+  action: "pause" | "resume" | "cancel",
 ) {
-  const watch = store.customerMaintenanceWatches.find((item) => item.id === id && canAccess(item, user));
+  const watch = store.customerMaintenanceWatches.find(
+    (item) => item.id === id && canAccess(item, user),
+  );
   if (!watch) throw new Error("客户守护策略不存在");
   if (action === "pause") {
     if (watch.status !== "active") throw new Error("只有运行中的客户守护可以暂停");
     watch.status = "paused";
   } else if (action === "resume") {
-    if (!["paused", "error"].includes(watch.status)) throw new Error("只有暂停或受阻的客户守护可以继续");
+    if (!["paused", "error"].includes(watch.status))
+      throw new Error("只有暂停或受阻的客户守护可以继续");
     watch.status = "active";
     watch.lastError = "";
     watch.nextRunAt = new Date().toISOString();
@@ -290,12 +352,20 @@ export async function controlCustomerMaintenanceWatch(
     watch.status = "cancelled";
   }
   watch.updatedAt = new Date().toISOString();
-  appendMissionEvent(store, watch, `客户守护${action === "pause" ? "已暂停" : action === "resume" ? "已继续" : "已取消"}`);
+  appendMissionEvent(
+    store,
+    watch,
+    `客户守护${action === "pause" ? "已暂停" : action === "resume" ? "已继续" : "已取消"}`,
+  );
   await store.persist();
   return watch;
 }
 
-export async function runCustomerMaintenanceWatch(store: CrmStore, watch: CustomerMaintenanceWatch, now = new Date()) {
+export async function runCustomerMaintenanceWatch(
+  store: CrmStore,
+  watch: CustomerMaintenanceWatch,
+  now = new Date(),
+) {
   const findings = scanCustomerMaintenance(store, watch, now);
   const selected = findings.slice(0, watch.rules.maxTodosPerRun);
   const created: Todo[] = [];
@@ -305,7 +375,9 @@ export async function runCustomerMaintenanceWatch(store: CrmStore, watch: Custom
       skippedCount += 1;
       continue;
     }
-    const customer = store.customers.find((item) => item.id === finding.customerId && item.ownerId === watch.ownerId);
+    const customer = store.customers.find(
+      (item) => item.id === finding.customerId && item.ownerId === watch.ownerId,
+    );
     if (!customer) {
       skippedCount += 1;
       continue;
@@ -328,9 +400,10 @@ export async function runCustomerMaintenanceWatch(store: CrmStore, watch: Custom
       customerId: customer.id,
       dealId: finding.dealId || undefined,
       reminderRuleId: `maintenance_watch:${watch.id}`,
-      triggerKey: finding.triggerKey
+      triggerKey: finding.triggerKey,
     });
-    if (finding.playbookActivationId) recordSalesPlaybookUsage(store, finding.playbookActivationId, true);
+    if (finding.playbookActivationId)
+      recordSalesPlaybookUsage(store, finding.playbookActivationId, true);
   }
   store.todos.unshift(...created);
   watch.lastRunAt = now.toISOString();
@@ -342,7 +415,11 @@ export async function runCustomerMaintenanceWatch(store: CrmStore, watch: Custom
   watch.lastError = "";
   watch.nextRunAt = new Date(now.getTime() + watch.rules.intervalHours * 3_600_000).toISOString();
   watch.updatedAt = now.toISOString();
-  appendMissionEvent(store, watch, `客户守护巡检完成：发现 ${findings.length} 项，创建 ${created.length} 个待办，跳过 ${skippedCount} 项`);
+  appendMissionEvent(
+    store,
+    watch,
+    `客户守护巡检完成：发现 ${findings.length} 项，创建 ${created.length} 个待办，跳过 ${skippedCount} 项`,
+  );
   await store.persist();
   return { watch, findings, created, skippedCount };
 }
@@ -351,7 +428,10 @@ export class CustomerMaintenanceRunner {
   private timer: NodeJS.Timeout | null = null;
   private busy = false;
 
-  constructor(private readonly store: CrmStore, private readonly pollMs = 30_000) {}
+  constructor(
+    private readonly store: CrmStore,
+    private readonly pollMs = 30_000,
+  ) {}
 
   async start() {
     this.timer = setInterval(() => void this.synchronize(), this.pollMs);
@@ -364,7 +444,9 @@ export class CustomerMaintenanceRunner {
     try {
       for (let cycle = 0; cycle < 50; cycle += 1) {
         const watch = this.store.customerMaintenanceWatches
-          .filter((item) => item.status === "active" && new Date(item.nextRunAt).getTime() <= Date.now())
+          .filter(
+            (item) => item.status === "active" && new Date(item.nextRunAt).getTime() <= Date.now(),
+          )
           .sort((left, right) => left.nextRunAt.localeCompare(right.nextRunAt))[0];
         if (!watch) break;
         try {

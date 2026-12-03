@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type {
   ChannelAccount,
@@ -8,7 +8,7 @@ import type {
   TrainingExportPreview,
   TrainingExportRecord,
   TrainingProfile,
-  TrainingStyleSample
+  TrainingStyleSample,
 } from "../../shared/types.js";
 import { Repository } from "../db/repository.js";
 import { DomainError } from "../errors.js";
@@ -30,7 +30,7 @@ const DEFAULT_GUARDRAILS = [
   "不编造公司资质、认证、证书、客户名单或成功案例",
   "不发送合同、付款账户、银行信息或任何敏感财务信息",
   "客户要求转人工、投诉、退款或涉及法律问题时，立即停止自动回复并提醒人工介入",
-  "回复保持与训练档案一致的语言和语气，一次不超过 2 条短消息"
+  "回复保持与训练档案一致的语言和语气，一次不超过 2 条短消息",
 ];
 
 const PLACEHOLDER_PATTERN = /^\[[^\]]{1,20}\]$/u;
@@ -39,7 +39,7 @@ const MEDIA_TYPE_LABELS: Record<string, string> = {
   video: "[视频]",
   audio: "[语音]",
   file: "[文件]",
-  system: "[系统消息]"
+  system: "[系统消息]",
 };
 
 const aiStyleSchema = z.object({
@@ -47,7 +47,7 @@ const aiStyleSchema = z.object({
   tone: z.string().trim().min(1).max(80),
   guidelines: z.array(z.string().trim().min(1).max(300)).min(1).max(12),
   signaturePhrases: z.array(z.string().trim().min(1).max(120)).max(12),
-  guardrails: z.array(z.string().trim().min(1).max(300)).max(12)
+  guardrails: z.array(z.string().trim().min(1).max(300)).max(12),
 });
 
 /**
@@ -72,8 +72,8 @@ export const trainingImportSchema = z.object({
         reply: z.string().trim().min(1).max(2_000),
         occurredAt: z.string().trim().max(40).optional(),
         conversationId: z.string().trim().max(120).optional(),
-        score: z.number().min(0).max(1).optional()
-      })
+        score: z.number().min(0).max(1).optional(),
+      }),
     )
     .max(200),
   stats: z
@@ -81,15 +81,15 @@ export const trainingImportSchema = z.object({
       conversations: z.number().int().min(0).max(100_000).optional(),
       messages: z.number().int().min(0).max(1_000_000).optional(),
       exchanges: z.number().int().min(0).max(100_000).optional(),
-      samples: z.number().int().min(0).max(100_000).optional()
+      samples: z.number().int().min(0).max(100_000).optional(),
     })
     .optional(),
   source: z
     .object({
       from: z.string().trim().max(40).nullable().optional(),
-      to: z.string().trim().max(40).nullable().optional()
+      to: z.string().trim().max(40).nullable().optional(),
     })
-    .optional()
+    .optional(),
 });
 
 export type TrainingImportInput = z.infer<typeof trainingImportSchema>;
@@ -163,38 +163,50 @@ function normalizeDateBoundary(value: string | undefined, endOfDay: boolean): nu
 
 /** 还原 WhatsApp 导出文本格式，便于人工阅读或喂给第三方工具。 */
 function renderWhatsAppText(record: TrainingExportRecord): string {
-  const lines = [`# ${record.contactName} (${record.contactPhone})`, `# 会话 ${record.conversationId}`, ""];
+  const lines = [
+    `# ${record.contactName} (${record.contactPhone})`,
+    `# 会话 ${record.conversationId}`,
+    "",
+  ];
   for (const message of record.messages) {
     const stamp = new Date(message.occurredAt);
     const date = `${String(stamp.getUTCDate()).padStart(2, "0")}/${String(stamp.getUTCMonth() + 1).padStart(2, "0")}/${stamp.getUTCFullYear()}`;
     const time = `${String(stamp.getUTCHours()).padStart(2, "0")}:${String(stamp.getUTCMinutes()).padStart(2, "0")}`;
-    lines.push(`[${date}, ${time}] ${message.direction === "inbound" ? record.contactName : "我方"}: ${message.body}`);
+    lines.push(
+      `[${date}, ${time}] ${message.direction === "inbound" ? record.contactName : "我方"}: ${message.body}`,
+    );
   }
   return lines.join("\n");
 }
 
 export function renderTrainingExport(preview: TrainingExportPreview): string {
   if (preview.format === "json") {
-    return JSON.stringify({ generatedAt: new Date().toISOString(), records: preview.records }, null, 2);
+    return JSON.stringify(
+      { generatedAt: new Date().toISOString(), records: preview.records },
+      null,
+      2,
+    );
   }
   if (preview.format === "txt") {
     return preview.records.map(renderWhatsAppText).join("\n\n");
   }
   return preview.records
-    .map((record) => JSON.stringify({
-      conversationId: record.conversationId,
-      accountId: record.accountId,
-      accountName: record.accountName,
-      contactName: record.contactName,
-      contactPhone: record.contactPhone,
-      messageCount: record.messageCount,
-      messages: record.messages.map((message) => ({
-        role: message.direction === "inbound" ? "customer" : "agent",
-        at: message.occurredAt,
-        type: message.messageType,
-        content: message.body
-      }))
-    }))
+    .map((record) =>
+      JSON.stringify({
+        conversationId: record.conversationId,
+        accountId: record.accountId,
+        accountName: record.accountName,
+        contactName: record.contactName,
+        contactPhone: record.contactPhone,
+        messageCount: record.messageCount,
+        messages: record.messages.map((message) => ({
+          role: message.direction === "inbound" ? "customer" : "agent",
+          at: message.occurredAt,
+          type: message.messageType,
+          content: message.body,
+        })),
+      }),
+    )
     .join("\n");
 }
 
@@ -207,7 +219,10 @@ export function renderTrainingExport(preview: TrainingExportPreview): string {
  */
 type TrainableMessage = Pick<ChatMessage, "body" | "direction" | "messageType" | "occurredAt">;
 
-function buildExchanges(conversationId: string, messages: ReadonlyArray<TrainableMessage>): Exchange[] {
+function buildExchanges(
+  conversationId: string,
+  messages: ReadonlyArray<TrainableMessage>,
+): Exchange[] {
   const exchanges: Exchange[] = [];
   let pendingInbound: string[] = [];
   let pendingInboundAt = "";
@@ -236,7 +251,7 @@ function buildExchanges(conversationId: string, messages: ReadonlyArray<Trainabl
       inbound: pendingInbound.join("\n"),
       reply,
       occurredAt: pendingInboundAt || message.occurredAt,
-      score: 0
+      score: 0,
     };
     pendingInbound = [];
     pendingInboundAt = "";
@@ -273,7 +288,10 @@ function analyzeStyle(outbound: string[], inbound: string[]): StyleStats {
     if (!language || language === "unknown") continue;
     languageCounts.set(language, (languageCounts.get(language) ?? 0) + 1);
   }
-  const languages = [...languageCounts.entries()].sort((a, b) => b[1] - a[1]).map(([language]) => language).slice(0, 4);
+  const languages = [...languageCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([language]) => language)
+    .slice(0, 4);
 
   const nonEmpty = outbound.filter((text) => text.length > 0);
   const averageLength = nonEmpty.length
@@ -281,8 +299,14 @@ function analyzeStyle(outbound: string[], inbound: string[]): StyleStats {
     : 0;
   const emojiCount = nonEmpty.filter((text) => /\p{Extended_Pictographic}/u.test(text)).length;
   const emojiRate = nonEmpty.length ? emojiCount / nonEmpty.length : 0;
-  const greetingCount = nonEmpty.filter((text) => /^(hi|hello|hey|dear|greetings|good (morning|afternoon|evening)|你好|您好|亲爱的)/iu.test(text)).length;
-  const closingCount = nonEmpty.filter((text) => /(best regards|kind regards|regards|sincerely|thanks|thank you|此致|祝好|谢谢|感谢)/iu.test(text)).length;
+  const greetingCount = nonEmpty.filter((text) =>
+    /^(hi|hello|hey|dear|greetings|good (morning|afternoon|evening)|你好|您好|亲爱的)/iu.test(text),
+  ).length;
+  const closingCount = nonEmpty.filter((text) =>
+    /(best regards|kind regards|regards|sincerely|thanks|thank you|此致|祝好|谢谢|感谢)/iu.test(
+      text,
+    ),
+  ).length;
   const questionCount = nonEmpty.filter((text) => /[?？]/u.test(text)).length;
 
   const tone = (() => {
@@ -295,7 +319,10 @@ function analyzeStyle(outbound: string[], inbound: string[]): StyleStats {
 
   const phrases = new Map<string, number>();
   for (const text of nonEmpty.slice(0, 200)) {
-    const opening = cleanText(text).slice(0, 48).replace(/[，。,.!！:：]/gu, " ").trim();
+    const opening = cleanText(text)
+      .slice(0, 48)
+      .replace(/[，。,.!！:：]/gu, " ")
+      .trim();
     const tokens = opening.split(" ").filter(Boolean).slice(0, 5).join(" ");
     if (tokens.length < 6) continue;
     phrases.set(tokens, (phrases.get(tokens) ?? 0) + 1);
@@ -310,8 +337,12 @@ function analyzeStyle(outbound: string[], inbound: string[]): StyleStats {
     `回复长度参考训练样本，平均约 ${averageLength || 40} 字，避免长篇大论`,
     greetingCount > nonEmpty.length * 0.3 ? "开头保留固定的问候语习惯" : "直接进入正题，不额外寒暄",
     closingCount > nonEmpty.length * 0.2 ? "结尾保留固定的收尾与署名习惯" : "结尾简短，不重复客套",
-    questionCount > nonEmpty.length * 0.3 ? "每条回复以一个明确的下一步问题收尾" : "给出明确结论后再补充必要信息",
-    languages.length ? `客户主要使用 ${languages.join(" / ")}，沿用同一语言回复` : "按客户来信语言回复"
+    questionCount > nonEmpty.length * 0.3
+      ? "每条回复以一个明确的下一步问题收尾"
+      : "给出明确结论后再补充必要信息",
+    languages.length
+      ? `客户主要使用 ${languages.join(" / ")}，沿用同一语言回复`
+      : "按客户来信语言回复",
   ];
   if (signaturePhrases.length) {
     guidelines.push(`优先复用训练样本中的高频表达，例如「${signaturePhrases[0]}」`);
@@ -354,7 +385,10 @@ function scrubSample(value: string): string {
  * 档案提炼提示词的唯一来源（CLI 与 AI 逐字同源，只差喂法 —— 与 followup-sync 的
  * `buildSummaryPromptParts` 同一模式）。测试可以直接 import 做两条通道的 parity 断言。
  */
-export function buildRefinePromptParts(payload: RefinePromptPayload): { system: string; user: string } {
+export function buildRefinePromptParts(payload: RefinePromptPayload): {
+  system: string;
+  user: string;
+} {
   const system = [
     "You build a reusable reply-style profile for a B2B export sales team from their own WhatsApp history.",
     "Return one valid JSON object only, written in Chinese.",
@@ -363,7 +397,7 @@ export function buildRefinePromptParts(payload: RefinePromptPayload): { system: 
     "guidelines must be actionable writing rules (length, structure, language, follow-up question style).",
     "signaturePhrases must be short verbatim phrases that actually appear in the samples.",
     "guardrails must state what the assistant must never do.",
-    `Profile version: ${AI_PROMPT_VERSION}.`
+    `Profile version: ${AI_PROMPT_VERSION}.`,
   ].join(" ");
   const user = JSON.stringify({
     account: { id: payload.accountId, name: payload.accountName },
@@ -372,13 +406,13 @@ export function buildRefinePromptParts(payload: RefinePromptPayload): { system: 
       tone: payload.style.tone,
       averageReplyLength: payload.style.averageLength,
       emojiRate: Number(payload.style.emojiRate.toFixed(2)),
-      languages: payload.style.languages
+      languages: payload.style.languages,
     },
     sampleExchanges: payload.examples.slice(0, 20).map((example) => ({
       ...example,
       inbound: scrubSample(example.inbound),
-      reply: scrubSample(example.reply)
-    }))
+      reply: scrubSample(example.reply),
+    })),
   });
   return { system, user };
 }
@@ -388,10 +422,13 @@ export class TrainingService {
     private readonly repository: Repository,
     private readonly translation?: TranslationService,
     /** 本机 WorkBuddy CLI。给定时档案提炼优先走 CLI 托管，其次才是配置的 AI 模型。 */
-    private readonly cli?: CliEngine
+    private readonly cli?: CliEngine,
   ) {}
 
-  private async selectConversations(ownerUserId: string, input: TrainingExportInput): Promise<{
+  private async selectConversations(
+    ownerUserId: string,
+    input: TrainingExportInput,
+  ): Promise<{
     conversations: Conversation[];
     accountNames: Map<string, string>;
     skipped: number;
@@ -401,8 +438,9 @@ export class TrainingService {
     }
     const all = await this.repository.listConversations(input.accountId, ownerUserId);
     const requested = input.conversationIds?.length ? new Set(input.conversationIds) : null;
-    const candidates = (requested ? all.filter((conversation) => requested.has(conversation.id)) : all)
-      .slice(0, MAX_TRAINING_CONVERSATIONS);
+    const candidates = (
+      requested ? all.filter((conversation) => requested.has(conversation.id)) : all
+    ).slice(0, MAX_TRAINING_CONVERSATIONS);
     if (requested) {
       const found = new Set(candidates.map((conversation) => conversation.id));
       const missing = [...requested].filter((id) => !found.has(id));
@@ -412,10 +450,18 @@ export class TrainingService {
     }
     const accounts: ChannelAccount[] = await this.repository.listAccounts(ownerUserId);
     const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
-    return { conversations: candidates, accountNames, skipped: Math.max(0, all.length - candidates.length) };
+    return {
+      conversations: candidates,
+      accountNames,
+      skipped: Math.max(0, all.length - candidates.length),
+    };
   }
 
-  private filterMessages(messages: ChatMessage[], from: number | null, to: number | null): ChatMessage[] {
+  private filterMessages(
+    messages: ChatMessage[],
+    from: number | null,
+    to: number | null,
+  ): ChatMessage[] {
     return messages.filter((message) => {
       const at = toTimestamp(message.occurredAt);
       if (!Number.isFinite(at)) return false;
@@ -425,14 +471,20 @@ export class TrainingService {
     });
   }
 
-  async previewExport(ownerUserId: string, input: TrainingExportInput): Promise<TrainingExportPreview> {
+  async previewExport(
+    ownerUserId: string,
+    input: TrainingExportInput,
+  ): Promise<TrainingExportPreview> {
     const format: TrainingExportFormat = input.format ?? "jsonl";
     const from = normalizeDateBoundary(input.from, false);
     const to = normalizeDateBoundary(input.to, true);
     if (from !== null && to !== null && from > to) {
       throw new DomainError("TRAINING_RANGE_INVALID", 400, "开始时间不能晚于结束时间");
     }
-    const { conversations, accountNames, skipped } = await this.selectConversations(ownerUserId, input);
+    const { conversations, accountNames, skipped } = await this.selectConversations(
+      ownerUserId,
+      input,
+    );
 
     const records: TrainingExportRecord[] = [];
     let messageCount = 0;
@@ -441,7 +493,11 @@ export class TrainingService {
     let skippedConversations = skipped;
 
     for (const conversation of conversations) {
-      const messages = this.filterMessages(await this.repository.listMessages(conversation.id, ownerUserId), from, to);
+      const messages = this.filterMessages(
+        await this.repository.listMessages(conversation.id, ownerUserId),
+        from,
+        to,
+      );
       if (!messages.length) {
         skippedConversations += 1;
         continue;
@@ -451,7 +507,7 @@ export class TrainingService {
         direction: message.direction,
         body: readableBody(message),
         messageType: message.messageType,
-        sourceLanguage: message.sourceLanguage
+        sourceLanguage: message.sourceLanguage,
       }));
       const inboundCount = exported.filter((message) => message.direction === "inbound").length;
       const outboundCount = exported.length - inboundCount;
@@ -469,7 +525,7 @@ export class TrainingService {
         outboundCount,
         firstMessageAt: exported[0]?.occurredAt ?? null,
         lastMessageAt: exported.at(-1)?.occurredAt ?? null,
-        messages: exported
+        messages: exported,
       });
     }
 
@@ -488,11 +544,14 @@ export class TrainingService {
       characters,
       fileName: `goodjob-whatsapp-训练数据-${suffix}.${extension}`,
       records,
-      skippedConversations
+      skippedConversations,
     };
   }
 
-  async renderExport(ownerUserId: string, input: TrainingExportInput): Promise<{ fileName: string; content: string }> {
+  async renderExport(
+    ownerUserId: string,
+    input: TrainingExportInput,
+  ): Promise<{ fileName: string; content: string }> {
     const preview = await this.previewExport(ownerUserId, input);
     return { fileName: preview.fileName, content: renderTrainingExport(preview) };
   }
@@ -501,7 +560,10 @@ export class TrainingService {
    * 面向浏览器的导出结果：统计 + 少量样例 + 完整文件内容。
    * 由前端拼成 Blob 下载，避免依赖 CRM 反向代理的文件流。
    */
-  async exportForClient(ownerUserId: string, input: TrainingExportInput): Promise<{
+  async exportForClient(
+    ownerUserId: string,
+    input: TrainingExportInput,
+  ): Promise<{
     format: TrainingExportFormat;
     fileName: string;
     conversationCount: number;
@@ -509,18 +571,26 @@ export class TrainingService {
     exchangeCount: number;
     characters: number;
     skippedConversations: number;
-    sample: Array<{ conversationId: string; contactName: string; at: string; role: "customer" | "agent"; body: string }>;
+    sample: Array<{
+      conversationId: string;
+      contactName: string;
+      at: string;
+      role: "customer" | "agent";
+      body: string;
+    }>;
     content: string;
   }> {
     const preview = await this.previewExport(ownerUserId, input);
     const sample = preview.records
-      .flatMap((record) => record.messages.slice(-8).map((message) => ({
-        conversationId: record.conversationId,
-        contactName: record.contactName,
-        at: message.occurredAt,
-        role: (message.direction === "inbound" ? "customer" : "agent") as "customer" | "agent",
-        body: message.body
-      })))
+      .flatMap((record) =>
+        record.messages.slice(-8).map((message) => ({
+          conversationId: record.conversationId,
+          contactName: record.contactName,
+          at: message.occurredAt,
+          role: (message.direction === "inbound" ? "customer" : "agent") as "customer" | "agent",
+          body: message.body,
+        })),
+      )
       .slice(0, 12);
     return {
       format: preview.format,
@@ -531,7 +601,7 @@ export class TrainingService {
       characters: preview.characters,
       skippedConversations: preview.skippedConversations,
       sample,
-      content: renderTrainingExport(preview)
+      content: renderTrainingExport(preview),
     };
   }
 
@@ -541,30 +611,49 @@ export class TrainingService {
    * 返回 `reused=true` 表示**输入指纹与同名档案完全一致**：直接复用上次结果，不再跑
    * 模型（点两次「开始训练」不该花两次 CLI/模型的钱）。要强制重训就换个名字或改范围。
    */
-  async train(ownerUserId: string, input: TrainingTrainInput): Promise<{ profile: TrainingProfile; reused: boolean }> {
+  async train(
+    ownerUserId: string,
+    input: TrainingTrainInput,
+  ): Promise<{ profile: TrainingProfile; reused: boolean }> {
     const name = input.name.trim();
-    if (name.length < 1) throw new DomainError("TRAINING_NAME_REQUIRED", 400, "请给训练档案起一个名字");
+    if (name.length < 1)
+      throw new DomainError("TRAINING_NAME_REQUIRED", 400, "请给训练档案起一个名字");
 
     const preview = await this.previewExport(ownerUserId, { ...input, format: "json" });
 
     // 输入指纹：范围 + 数据内容 + 提示词版本。数据一个字没变就别再花钱跑模型 ——
     // 与 web-import 的内容指纹幂等同一思路；想强制重训，换个名字或改时间范围即可。
-    const inputFingerprint = createHash("sha256").update(JSON.stringify({
-      promptVersion: AI_PROMPT_VERSION,
-      useAi: Boolean(input.useAi),
-      providerId: input.useAi ? input.providerId ?? null : null,
-      scope: { accountId: input.accountId ?? null, conversationIds: input.conversationIds ?? null, from: input.from ?? null, to: input.to ?? null },
-      data: preview.records.map((record) => [record.conversationId, record.messages.map((message) => [message.occurredAt, message.direction, message.body])])
-    })).digest("hex");
+    const inputFingerprint = createHash("sha256")
+      .update(
+        JSON.stringify({
+          promptVersion: AI_PROMPT_VERSION,
+          useAi: Boolean(input.useAi),
+          providerId: input.useAi ? (input.providerId ?? null) : null,
+          scope: {
+            accountId: input.accountId ?? null,
+            conversationIds: input.conversationIds ?? null,
+            from: input.from ?? null,
+            to: input.to ?? null,
+          },
+          data: preview.records.map((record) => [
+            record.conversationId,
+            record.messages.map((message) => [message.occurredAt, message.direction, message.body]),
+          ]),
+        }),
+      )
+      .digest("hex");
     const existingProfiles = await this.repository.listTrainingProfiles(ownerUserId);
-    const reusedProfile = existingProfiles.find((profile) =>
-      profile.name === name && profile.engine !== "web-import" && profile.inputFingerprint === inputFingerprint
+    const reusedProfile = existingProfiles.find(
+      (profile) =>
+        profile.name === name &&
+        profile.engine !== "web-import" &&
+        profile.inputFingerprint === inputFingerprint,
     );
     if (reusedProfile) return { profile: reusedProfile, reused: true };
 
     const exchanges: Exchange[] = [];
-    let outbound: string[] = [];
-    let inbound: string[] = [];
+    const outbound: string[] = [];
+    const inbound: string[] = [];
     const languages = new Set<string>();
     let messageCount = 0;
 
@@ -584,12 +673,14 @@ export class TrainingService {
     }
 
     const style = analyzeStyle(outbound, inbound);
-    const ranked = exchanges.slice().sort((a, b) => b.score - a.score || a.occurredAt.localeCompare(b.occurredAt));
+    const ranked = exchanges
+      .slice()
+      .sort((a, b) => b.score - a.score || a.occurredAt.localeCompare(b.occurredAt));
     const examples: TrainingStyleSample[] = ranked.slice(0, MAX_STYLE_EXAMPLES).map((exchange) => ({
       conversationId: exchange.conversationId,
       occurredAt: exchange.occurredAt,
       inbound: exchange.inbound.slice(0, MAX_EXAMPLE_CHARS),
-      reply: exchange.reply.slice(0, MAX_EXAMPLE_CHARS)
+      reply: exchange.reply.slice(0, MAX_EXAMPLE_CHARS),
     }));
 
     let engine: TrainingProfile["engine"] = "rules";
@@ -611,24 +702,35 @@ export class TrainingService {
      */
     const refinePayload = {
       accountId,
-      accountName: accountId ? preview.records.find((record) => record.accountId === accountId)?.accountName ?? null : null,
+      accountName: accountId
+        ? (preview.records.find((record) => record.accountId === accountId)?.accountName ?? null)
+        : null,
       style,
       examples,
       stats: {
         conversations: preview.conversationCount,
         messages: messageCount,
-        exchanges: exchanges.length
-      }
+        exchanges: exchanges.length,
+      },
     };
     const warnings: string[] = [];
     const applyRefined = (
-      refined: { summary: string; tone: string; guidelines: string[]; signaturePhrases: string[]; guardrails: string[]; model: string },
-      refinedEngine: TrainingProfile["engine"]
+      refined: {
+        summary: string;
+        tone: string;
+        guidelines: string[];
+        signaturePhrases: string[];
+        guardrails: string[];
+        model: string;
+      },
+      refinedEngine: TrainingProfile["engine"],
     ): void => {
       summary = refined.summary;
       tone = refined.tone;
       guidelines = refined.guidelines;
-      signaturePhrases = refined.signaturePhrases.length ? refined.signaturePhrases : signaturePhrases;
+      signaturePhrases = refined.signaturePhrases.length
+        ? refined.signaturePhrases
+        : signaturePhrases;
       guardrails = refined.guardrails.length ? refined.guardrails : DEFAULT_GUARDRAILS;
       model = refined.model;
       engine = refinedEngine;
@@ -648,18 +750,24 @@ export class TrainingService {
         applyRefined(await this.refineWithAi(ownerUserId, input.providerId, refinePayload), "ai");
         refined = true;
       } catch (error) {
-        warnings.push(`AI 提炼失败，已使用规则结果：${error instanceof Error ? error.message : "未知错误"}`);
+        warnings.push(
+          `AI 提炼失败，已使用规则结果：${error instanceof Error ? error.message : "未知错误"}`,
+        );
       }
     }
     const warning = warnings.length ? warnings.join("；") : null;
 
-    const timestamps = preview.records.flatMap((record) => [record.firstMessageAt, record.lastMessageAt]).filter((value): value is string => Boolean(value));
+    const timestamps = preview.records
+      .flatMap((record) => [record.firstMessageAt, record.lastMessageAt])
+      .filter((value): value is string => Boolean(value));
     const now = new Date().toISOString();
     const profile = await this.repository.saveTrainingProfile({
       id: `trn_${hash(`${ownerUserId}:${name}:${now}`)}`,
       ownerUserId,
       accountId,
-      accountName: accountId ? preview.records.find((record) => record.accountId === accountId)?.accountName ?? null : null,
+      accountName: accountId
+        ? (preview.records.find((record) => record.accountId === accountId)?.accountName ?? null)
+        : null,
       name,
       status: examples.length && outbound.length ? "ready" : "empty",
       engine,
@@ -683,7 +791,7 @@ export class TrainingService {
       updatedAt: now,
       hitCount: 0,
       lastHitAt: null,
-      inputFingerprint
+      inputFingerprint,
     });
     return { profile, reused: false };
   }
@@ -694,8 +802,8 @@ export class TrainingService {
       [
         input.name,
         ...input.examples.map((example) => `${example.inbound}\u0001${example.reply}`),
-        ...(input.guardrails ?? [])
-      ].join("\u0000")
+        ...(input.guardrails ?? []),
+      ].join("\u0000"),
     );
   }
 
@@ -709,19 +817,24 @@ export class TrainingService {
    * 问答样本与护栏进训练库这一步由路由在保存后调 `trainingLibrary.importFromProfile` 完成，
    * 那边自带 fingerprint 幂等 —— 整条链路「推多少次都只落一份」。
    */
-  async importFromClient(ownerUserId: string, input: TrainingImportInput): Promise<{ profile: TrainingProfile; updated: boolean }> {
+  async importFromClient(
+    ownerUserId: string,
+    input: TrainingImportInput,
+  ): Promise<{ profile: TrainingProfile; updated: boolean }> {
     const name = input.name.trim();
     const fingerprint = this.importFingerprint(input);
 
     const existing = (await this.repository.listTrainingProfiles(ownerUserId)).find(
-      (profile) => profile.engine === "web-import" && profile.name === name
+      (profile) => profile.engine === "web-import" && profile.name === name,
     );
     if (existing) {
-      const existingFingerprint = hash([
-        existing.name,
-        ...existing.examples.map((example) => `${example.inbound}\u0001${example.reply}`),
-        ...existing.guardrails
-      ].join("\u0000"));
+      const existingFingerprint = hash(
+        [
+          existing.name,
+          ...existing.examples.map((example) => `${example.inbound}\u0001${example.reply}`),
+          ...existing.guardrails,
+        ].join("\u0000"),
+      );
       if (existingFingerprint === fingerprint) return { profile: existing, updated: false };
     }
 
@@ -731,7 +844,7 @@ export class TrainingService {
       occurredAt: example.occurredAt ?? "",
       inbound: example.inbound,
       reply: example.reply,
-      score: example.score ?? 0.5
+      score: example.score ?? 0.5,
     }));
     const profile = await this.repository.saveTrainingProfile({
       id: existing?.id ?? `trn_${hash(`${ownerUserId}:web-import:${name}:${now}`)}`,
@@ -761,32 +874,41 @@ export class TrainingService {
       lastHitAt: existing?.lastHitAt ?? null,
       trainedAt: now,
       createdAt: existing?.createdAt ?? now,
-      updatedAt: now
+      updatedAt: now,
     });
     return { profile, updated: true };
   }
 
-  private buildRuleSummary(preview: TrainingExportPreview, style: StyleStats, exampleCount: number): string {
+  private buildRuleSummary(
+    preview: TrainingExportPreview,
+    style: StyleStats,
+    exampleCount: number,
+  ): string {
     return [
       `基于 ${preview.conversationCount} 个会话、${preview.messageCount} 条消息、${preview.exchangeCount} 组问答提炼。`,
       `语气判定：${style.tone}；我方回复平均 ${style.averageLength} 字。`,
       exampleCount
         ? `已选出 ${exampleCount} 组高质量问答作为话术样板。`
-        : "暂时没有足够完整的一问一答，建议先补充我方已回复的聊天记录。"
+        : "暂时没有足够完整的一问一答，建议先补充我方已回复的聊天记录。",
     ].join("");
   }
 
   /** CLI 通道。提示词与 AI 通道**逐字同源**（同一份 system + user，只差喂法）。 */
-  private async refineWithCli(
-    payload: RefinePromptPayload
-  ): Promise<{ summary: string; tone: string; guidelines: string[]; signaturePhrases: string[]; guardrails: string[]; model: string }> {
+  private async refineWithCli(payload: RefinePromptPayload): Promise<{
+    summary: string;
+    tone: string;
+    guidelines: string[];
+    signaturePhrases: string[];
+    guardrails: string[];
+    model: string;
+  }> {
     const parts = buildRefinePromptParts(payload);
     const run = await this.cli!.run({
       prompt: `${parts.system}\n\n${parts.user}`,
       model: sanitizeCliModel(""),
       effort: sanitizeCliEffort(""),
       maxTurns: 2,
-      timeoutMs: REFINE_TIMEOUT_MS
+      timeoutMs: REFINE_TIMEOUT_MS,
     });
     const parsed = aiStyleSchema.parse(JSON.parse(unwrapJson(extractJsonObject(run.text))));
     return { ...parsed, model: run.model };
@@ -796,10 +918,22 @@ export class TrainingService {
   private async refineWithAi(
     ownerUserId: string,
     providerId: string,
-    payload: RefinePromptPayload
-  ): Promise<{ summary: string; tone: string; guidelines: string[]; signaturePhrases: string[]; guardrails: string[]; model: string }> {
+    payload: RefinePromptPayload,
+  ): Promise<{
+    summary: string;
+    tone: string;
+    guidelines: string[];
+    signaturePhrases: string[];
+    guardrails: string[];
+    model: string;
+  }> {
     const parts = buildRefinePromptParts(payload);
-    const completion = await this.translation!.completeStructuredJson(providerId, ownerUserId, parts.system, parts.user);
+    const completion = await this.translation!.completeStructuredJson(
+      providerId,
+      ownerUserId,
+      parts.system,
+      parts.user,
+    );
     const parsed = aiStyleSchema.parse(JSON.parse(unwrapJson(completion.content)));
     return { ...parsed, model: completion.model };
   }

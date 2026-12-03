@@ -12,7 +12,7 @@ import type {
   Conversation,
   TrainingLibraryEntry,
   TrainingLibraryMatchResult,
-  TrainingProfile
+  TrainingProfile,
 } from "../src/shared/types";
 import { createAppRuntime, type AppRuntime } from "../src/server/app";
 import { inMemoryDatabasePaths } from "./helpers/test-database";
@@ -38,21 +38,26 @@ describe("自动回复训练库", () => {
 
   const api = () => request(httpServer);
 
-  const createEntry = (body: Record<string, unknown>) => api().post("/api/v1/training/library").send(body);
+  const createEntry = (body: Record<string, unknown>) =>
+    api().post("/api/v1/training/library").send(body);
   const listEntries = async (query = ""): Promise<TrainingLibraryEntry[]> =>
-    (await api().get(`/api/v1/training/library${query}`).expect(200)).body as TrainingLibraryEntry[];
+    (await api().get(`/api/v1/training/library${query}`).expect(200))
+      .body as TrainingLibraryEntry[];
   const match = async (body: string): Promise<TrainingLibraryMatchResult> =>
-    (await api().post("/api/v1/training/library/match").send({ body }).expect(200)).body as TrainingLibraryMatchResult;
+    (await api().post("/api/v1/training/library/match").send({ body }).expect(200))
+      .body as TrainingLibraryMatchResult;
 
   const listDrafts = async (): Promise<AutoChatDraft[]> =>
     (await api().get("/api/v1/auto-chat/drafts?limit=100").expect(200)).body as AutoChatDraft[];
 
   /** 造一条入站消息并等它触发的那份草稿出现（入站钩子是 fire-and-forget）。 */
   const inboundAndWait = async (phone: string, body: string): Promise<AutoChatDraft> => {
-    const message = (await api()
-      .post("/api/v1/demo/inbound")
-      .send({ accountId: europe.id, displayName: `训练库客户 ${phone.slice(-4)}`, phone, body })
-      .expect(201)).body as ChatMessage;
+    const message = (
+      await api()
+        .post("/api/v1/demo/inbound")
+        .send({ accountId: europe.id, displayName: `训练库客户 ${phone.slice(-4)}`, phone, body })
+        .expect(201)
+    ).body as ChatMessage;
     const deadline = Date.now() + 15_000;
     while (Date.now() < deadline) {
       const found = (await listDrafts()).find((draft) => draft.inboundMessageId === message.id);
@@ -77,12 +82,21 @@ describe("自动回复训练库", () => {
       // 本文件测的是训练库与规则通道：把 CLI 指向不存在的路径，避免开发机上装了 codebuddy
       // 就走 CLI 子进程（断言全变，而且慢且依赖登录态）。
       cliBinary: path.join(scratch, "no-such-codebuddy"),
-      autoChatSweep: false
+      autoChatSweep: false,
     } as never);
     httpServer = await bindPersistentTestServer(runtime.app);
-    europe = ((await api().get("/api/v1/accounts").expect(200)).body as ChannelAccount[]).find((account) => account.name === "欧洲销售")!;
+    europe = ((await api().get("/api/v1/accounts").expect(200)).body as ChannelAccount[]).find(
+      (account) => account.name === "欧洲销售",
+    )!;
     // 规则引擎训练：把演示会话抽成一份可用档案（自动聊必须绑定 ready 档案才会工作）。
-    profile = ((await api().post("/api/v1/training/profiles").send({ name: "训练库回测档案", useAi: false }).expect(201)).body as { profile: TrainingProfile }).profile;
+    profile = (
+      (
+        await api()
+          .post("/api/v1/training/profiles")
+          .send({ name: "训练库回测档案", useAi: false })
+          .expect(201)
+      ).body as { profile: TrainingProfile }
+    ).profile;
     expect(profile.status).toBe("ready");
   }, 60_000);
 
@@ -93,17 +107,32 @@ describe("自动回复训练库", () => {
 
   describe("入库：去重与幂等", () => {
     it("问答对缺问法会被拒，只有答法不算一条完整问答", async () => {
-      const response = await createEntry({ kind: "qa", answer: "有的，我们支持小批量试单。" }).expect(400);
+      const response = await createEntry({
+        kind: "qa",
+        answer: "有的，我们支持小批量试单。",
+      }).expect(400);
       expect(response.body).toMatchObject({ code: "INVALID_REQUEST" });
     });
 
     it("首次入库返回 201，同一条问答重复提交返回既有那条（200）且不新增", async () => {
-      const first = await createEntry({ kind: "qa", question: "你们最小的型号是什么？", answer: "最小的机型是 X-20。" }).expect(201);
-      const again = await createEntry({ kind: "qa", question: "你们最小的型号是什么？", answer: "最小的机型是 X-20。" }).expect(200);
+      const first = await createEntry({
+        kind: "qa",
+        question: "你们最小的型号是什么？",
+        answer: "最小的机型是 X-20。",
+      }).expect(201);
+      const again = await createEntry({
+        kind: "qa",
+        question: "你们最小的型号是什么？",
+        answer: "最小的机型是 X-20。",
+      }).expect(200);
       expect(again.body.id).toBe(first.body.id);
 
       // 只差空白与大小写也算同一条：否则反复导入会堆出几十条一模一样的东西。
-      const spaced = await createEntry({ kind: "qa", question: "  你们最小的型号是什么？  ", answer: "最小的机型是  X-20。" }).expect(200);
+      const spaced = await createEntry({
+        kind: "qa",
+        question: "  你们最小的型号是什么？  ",
+        answer: "最小的机型是  X-20。",
+      }).expect(200);
       expect(spaced.body.id).toBe(first.body.id);
 
       const qa = await listEntries("?kind=qa");
@@ -111,29 +140,63 @@ describe("自动回复训练库", () => {
     });
 
     it("答法不同就是另一条，不会被误合并", async () => {
-      const other = await createEntry({ kind: "qa", question: "你们最小的型号是什么？", answer: "最小的机型是 X-30。" }).expect(201);
-      expect((await listEntries("?kind=qa")).some((entry) => entry.id === other.body.id)).toBe(true);
+      const other = await createEntry({
+        kind: "qa",
+        question: "你们最小的型号是什么？",
+        answer: "最小的机型是 X-30。",
+      }).expect(201);
+      expect((await listEntries("?kind=qa")).some((entry) => entry.id === other.body.id)).toBe(
+        true,
+      );
     });
 
     it("按类型与启用状态过滤列表", async () => {
-      const snippet = await createEntry({ kind: "snippet", question: "付款方式", answer: "常规是 30% 定金 + 70% 见提单副本。" }).expect(201);
-      await api().patch(`/api/v1/training/library/${snippet.body.id}`).send({ kind: "snippet", question: "付款方式", answer: "常规是 30% 定金 + 70% 见提单副本。", enabled: false }).expect(200);
+      const snippet = await createEntry({
+        kind: "snippet",
+        question: "付款方式",
+        answer: "常规是 30% 定金 + 70% 见提单副本。",
+      }).expect(201);
+      await api()
+        .patch(`/api/v1/training/library/${snippet.body.id}`)
+        .send({
+          kind: "snippet",
+          question: "付款方式",
+          answer: "常规是 30% 定金 + 70% 见提单副本。",
+          enabled: false,
+        })
+        .expect(200);
 
-      expect((await listEntries("?kind=snippet")).map((entry) => entry.id)).toContain(snippet.body.id);
-      expect((await listEntries("?kind=snippet&enabled=true")).map((entry) => entry.id)).not.toContain(snippet.body.id);
+      expect((await listEntries("?kind=snippet")).map((entry) => entry.id)).toContain(
+        snippet.body.id,
+      );
+      expect(
+        (await listEntries("?kind=snippet&enabled=true")).map((entry) => entry.id),
+      ).not.toContain(snippet.body.id);
       // 非法的 kind 会被忽略而不是 500
       expect(Array.isArray(await listEntries("?kind=nonsense"))).toBe(true);
     });
 
     it("更新内容时保留来源、创建时间与命中计数", async () => {
-      const created = (await createEntry({ kind: "policy", question: "报价权限", answer: "不得在聊天里给具体价格。" }).expect(201)).body as TrainingLibraryEntry;
+      const created = (
+        await createEntry({
+          kind: "policy",
+          question: "报价权限",
+          answer: "不得在聊天里给具体价格。",
+        }).expect(201)
+      ).body as TrainingLibraryEntry;
       await runtime.trainingLibrary.recordHits([created.id]);
       const before = (await listEntries()).find((entry) => entry.id === created.id)!;
 
-      const updated = (await api()
-        .patch(`/api/v1/training/library/${created.id}`)
-        .send({ kind: "policy", question: "报价权限", answer: "不得在聊天里给具体价格，统一回复安排报价。" })
-        .expect(200)).body as TrainingLibraryEntry;
+      const updated = (
+        await api()
+          .patch(`/api/v1/training/library/${created.id}`)
+          .send({
+            kind: "policy",
+            question: "报价权限",
+            answer: "不得在聊天里给具体价格，统一回复安排报价。",
+          })
+          .expect(200)
+      ).body as TrainingLibraryEntry;
 
       expect(updated.answer).toContain("统一回复安排报价");
       expect(updated.createdAt).toBe(before.createdAt);
@@ -143,28 +206,44 @@ describe("自动回复训练库", () => {
     });
 
     it("删除之后列表里不再有这一条", async () => {
-      const created = (await createEntry({ kind: "snippet", question: "临时", answer: "这条会被删掉。" }).expect(201)).body as TrainingLibraryEntry;
+      const created = (
+        await createEntry({ kind: "snippet", question: "临时", answer: "这条会被删掉。" }).expect(
+          201,
+        )
+      ).body as TrainingLibraryEntry;
       await api().delete(`/api/v1/training/library/${created.id}`).expect(204);
       expect((await listEntries()).some((entry) => entry.id === created.id)).toBe(false);
     });
 
     it("出处三件套随发布入库：列表保留、编辑不抹掉、引用带出去", async () => {
-      const source = { sourceTitle: "付款条款汇总.docx", sourceAnchor: "§3", sourceNote: "2026-10 客户 Anna 邮件确认" };
-      const created = (await createEntry({
-        kind: "qa",
-        question: "训练出处探针：定金比例是多少？",
-        answer: "常规是 30% 定金，发货前结清余款。",
-        ...source
-      }).expect(201)).body as TrainingLibraryEntry;
+      const source = {
+        sourceTitle: "付款条款汇总.docx",
+        sourceAnchor: "§3",
+        sourceNote: "2026-10 客户 Anna 邮件确认",
+      };
+      const created = (
+        await createEntry({
+          kind: "qa",
+          question: "训练出处探针：定金比例是多少？",
+          answer: "常规是 30% 定金，发货前结清余款。",
+          ...source,
+        }).expect(201)
+      ).body as TrainingLibraryEntry;
       expect(created.sourceTitle).toBe(source.sourceTitle);
       expect(created.sourceAnchor).toBe(source.sourceAnchor);
       expect(created.sourceNote).toBe(source.sourceNote);
 
       // 出处是观测数据：编辑答法（不带出处）不能把它抹掉。
-      const updated = (await api()
-        .patch(`/api/v1/training/library/${created.id}`)
-        .send({ kind: "qa", question: "训练出处探针：定金比例是多少？", answer: "常规是 30% 定金，余款见提单副本结清。" })
-        .expect(200)).body as TrainingLibraryEntry;
+      const updated = (
+        await api()
+          .patch(`/api/v1/training/library/${created.id}`)
+          .send({
+            kind: "qa",
+            question: "训练出处探针：定金比例是多少？",
+            answer: "常规是 30% 定金，余款见提单副本结清。",
+          })
+          .expect(200)
+      ).body as TrainingLibraryEntry;
       expect(updated.sourceTitle).toBe(source.sourceTitle);
       expect(updated.sourceNote).toBe(source.sourceNote);
 
@@ -180,7 +259,11 @@ describe("自动回复训练库", () => {
 
   describe("检索：四类条目各归其位", () => {
     it("中文短问句能命中标准问答对（按相邻两字切特征）", async () => {
-      await createEntry({ kind: "qa", question: "你们的最小型号是什么？", answer: "最小的机型是 X-20。" }).expect([200, 201]);
+      await createEntry({
+        kind: "qa",
+        question: "你们的最小型号是什么？",
+        answer: "最小的机型是 X-20。",
+      }).expect([200, 201]);
       const result = await match("请问你们的最小型号是什么呢");
       expect(result.hits.length).toBeGreaterThan(0);
       expect(result.hits[0].entry.answer).toBe("最小的机型是 X-20。");
@@ -195,20 +278,48 @@ describe("自动回复训练库", () => {
     });
 
     it("停用的问答对不参与检索", async () => {
-      const created = (await createEntry({ kind: "qa", question: "你们的质保期是多久？", answer: "整机一年。" }).expect(201)).body as TrainingLibraryEntry;
-      expect((await match("你们的质保期是多久")).hits.map((hit) => hit.entry.id)).toContain(created.id);
+      const created = (
+        await createEntry({
+          kind: "qa",
+          question: "你们的质保期是多久？",
+          answer: "整机一年。",
+        }).expect(201)
+      ).body as TrainingLibraryEntry;
+      expect((await match("你们的质保期是多久")).hits.map((hit) => hit.entry.id)).toContain(
+        created.id,
+      );
 
-      await api().patch(`/api/v1/training/library/${created.id}`).send({ kind: "qa", question: "你们的质保期是多久？", answer: "整机一年。", enabled: false }).expect(200);
-      expect((await match("你们的质保期是多久")).hits.map((hit) => hit.entry.id)).not.toContain(created.id);
+      await api()
+        .patch(`/api/v1/training/library/${created.id}`)
+        .send({
+          kind: "qa",
+          question: "你们的质保期是多久？",
+          answer: "整机一年。",
+          enabled: false,
+        })
+        .expect(200);
+      expect((await match("你们的质保期是多久")).hits.map((hit) => hit.entry.id)).not.toContain(
+        created.id,
+      );
     });
 
     it("口径片段与政策无论是否命中问法都会带上，禁用词两侧都能用", async () => {
-      await createEntry({ kind: "snippet", question: "交期口径", answer: "标准交期以排产确认为准。" }).expect(201);
-      const forbidden = (await createEntry({ kind: "forbidden", question: "counterfeit", answer: "我们承担全部损失" }).expect(201)).body as TrainingLibraryEntry;
+      await createEntry({
+        kind: "snippet",
+        question: "交期口径",
+        answer: "标准交期以排产确认为准。",
+      }).expect(201);
+      const forbidden = (
+        await createEntry({
+          kind: "forbidden",
+          question: "counterfeit",
+          answer: "我们承担全部损失",
+        }).expect(201)
+      ).body as TrainingLibraryEntry;
 
       const untouched = await match("completely unrelated question about weather");
       expect(untouched.snippets.map((entry) => entry.id)).toContain(
-        (await listEntries("?kind=snippet")).find((entry) => entry.question === "交期口径")!.id
+        (await listEntries("?kind=snippet")).find((entry) => entry.question === "交期口径")!.id,
       );
       expect(untouched.policies.length).toBeGreaterThan(0);
       // 禁用词是「回复里出现就拦」，所以永远在 forbiddenPhrases 里，跟当前这句问话无关
@@ -223,11 +334,21 @@ describe("自动回复训练库", () => {
 
   describe("从训练档案导入", () => {
     it("样板进问答对、护栏进政策，重复导入只算已存在", async () => {
-      const first = (await api().post("/api/v1/training/library/import").send({ profileId: profile.id }).expect(200)).body as { created: number; skipped: number; total: number };
+      const first = (
+        await api()
+          .post("/api/v1/training/library/import")
+          .send({ profileId: profile.id })
+          .expect(200)
+      ).body as { created: number; skipped: number; total: number };
       expect(first.created).toBe(profile.examples.length + profile.guardrails.length);
       expect(first.total).toBe(first.created);
 
-      const second = (await api().post("/api/v1/training/library/import").send({ profileId: profile.id }).expect(200)).body as { created: number; skipped: number; total: number };
+      const second = (
+        await api()
+          .post("/api/v1/training/library/import")
+          .send({ profileId: profile.id })
+          .expect(200)
+      ).body as { created: number; skipped: number; total: number };
       // 幂等：重复导入不该让库膨胀，这正是「反复导同一份档案」的自然操作。
       expect(second.created).toBe(0);
       expect(second.skipped).toBe(first.created);
@@ -238,14 +359,21 @@ describe("自动回复训练库", () => {
       const imported = await listEntries("?kind=qa&status=candidate");
       expect(imported.some((entry) => entry.source === "profile")).toBe(true);
       // 候选一律 enabled=false：检索路径读 enabled，状态过滤读 status，两个都得拦住。
-      expect(imported.filter((entry) => entry.source === "profile").every((entry) => entry.enabled === false)).toBe(true);
+      expect(
+        imported
+          .filter((entry) => entry.source === "profile")
+          .every((entry) => entry.enabled === false),
+      ).toBe(true);
 
       const policies = await listEntries("?kind=policy&status=candidate");
       expect(policies.some((entry) => entry.answer.includes("不编造公司资质"))).toBe(true);
     });
 
     it("档案不存在时返回 404", async () => {
-      const response = await api().post("/api/v1/training/library/import").send({ profileId: "trn_0000000000000000" }).expect(404);
+      const response = await api()
+        .post("/api/v1/training/library/import")
+        .send({ profileId: "trn_0000000000000000" })
+        .expect(404);
       expect(response.body).toMatchObject({ code: "TRAINING_PROFILE_NOT_FOUND" });
     });
   });
@@ -256,7 +384,9 @@ describe("自动回复训练库", () => {
       expect(response.headers["content-type"]).toContain("text/markdown");
       const markdown = response.text;
       expect(markdown).toContain("# 自动回复训练库");
-      const order = ["## 政策（必须遵守）", "## 禁用语 / 红线", "## 标准问答对", "## 口径片段"].map((heading) => markdown.indexOf(heading));
+      const order = ["## 政策（必须遵守）", "## 禁用语 / 红线", "## 标准问答对", "## 口径片段"].map(
+        (heading) => markdown.indexOf(heading),
+      );
       expect(order.every((index) => index >= 0)).toBe(true);
       expect(order).toEqual([...order].sort((left, right) => left - right));
       expect(markdown).toContain("我们承担全部损失");
@@ -266,24 +396,30 @@ describe("自动回复训练库", () => {
 
   describe("训练库驱动的自动回复", () => {
     beforeAll(async () => {
-      await api().put("/api/v1/auto-chat/settings").send({
-        enabled: true,
-        mode: "auto",
-        engine: "rules",
-        accountId: null,
-        profileId: profile.id,
-        confidenceThreshold: 0.5,
-        // 三条都是为了确定性：不限时（起止相同即「不限时段」）、不限间隔（否则第一条发出后
-        // 后续用例会被「距上一条不足 N 分钟」拦下，断言全变）、不限每日条数。
-        activeHoursStart: 0,
-        activeHoursEnd: 0,
-        minIntervalMinutes: 0,
-        dailyLimit: 0
-      }).expect(200);
+      await api()
+        .put("/api/v1/auto-chat/settings")
+        .send({
+          enabled: true,
+          mode: "auto",
+          engine: "rules",
+          accountId: null,
+          profileId: profile.id,
+          confidenceThreshold: 0.5,
+          // 三条都是为了确定性：不限时（起止相同即「不限时段」）、不限间隔（否则第一条发出后
+          // 后续用例会被「距上一条不足 N 分钟」拦下，断言全变）、不限每日条数。
+          activeHoursStart: 0,
+          activeHoursEnd: 0,
+          minIntervalMinutes: 0,
+          dailyLimit: 0,
+        })
+        .expect(200);
     });
 
     afterAll(async () => {
-      await api().put("/api/v1/auto-chat/settings").send({ enabled: false, mode: "off", accountId: null }).expect(200);
+      await api()
+        .put("/api/v1/auto-chat/settings")
+        .send({ enabled: false, mode: "off", accountId: null })
+        .expect(200);
     });
 
     it("命中训练库问答时，规则通道直接用库里的口径回复并自动发出", async () => {
@@ -299,15 +435,25 @@ describe("自动回复训练库", () => {
       expect(draft.confidence).toBeGreaterThanOrEqual(0.5);
       expect(draft.status).toBe("sent");
 
-      const conversation = (await api().get("/api/v1/conversations").expect(200)).body as Conversation[];
+      const conversation = (await api().get("/api/v1/conversations").expect(200))
+        .body as Conversation[];
       const mine = conversation.find((item) => item.id === draft.conversationId)!;
-      const messages = (await api().get(`/api/v1/conversations/${mine.id}/messages`).expect(200)).body as ChatMessage[];
-      expect(messages.filter((message) => message.direction === "outbound").map((message) => message.body)).toContain(answer);
+      const messages = (await api().get(`/api/v1/conversations/${mine.id}/messages`).expect(200))
+        .body as ChatMessage[];
+      expect(
+        messages
+          .filter((message) => message.direction === "outbound")
+          .map((message) => message.body),
+      ).toContain(answer);
     });
 
     it("回复里出现训练库禁用短语时，不自动发送，只留草稿", async () => {
       const question = "Do you offer free shipping to Spain?";
-      await createEntry({ kind: "qa", question, answer: "Yes, we always offer free shipping to Spain." }).expect(201);
+      await createEntry({
+        kind: "qa",
+        question,
+        answer: "Yes, we always offer free shipping to Spain.",
+      }).expect(201);
       await createEntry({ kind: "forbidden", answer: "free shipping" }).expect(201);
 
       const draft = await inboundAndWait("+8613900001002", question);
@@ -332,7 +478,10 @@ describe("自动回复训练库", () => {
     });
 
     it("库里没有相近问法时不硬回，留一条请人工处理的草稿", async () => {
-      const draft = await inboundAndWait("+8613900001004", "Could you send me the customs paperwork for Bolivia?");
+      const draft = await inboundAndWait(
+        "+8613900001004",
+        "Could you send me the customs paperwork for Bolivia?",
+      );
       expect(draft.body).toBe("");
       expect(draft.status).toBe("pending");
       expect(draft.confidence).toBeLessThan(0.5);
@@ -350,13 +499,20 @@ describe("自动回复训练库", () => {
       languages: ["en"],
       examples: [
         { inbound: "What is your MOQ?", reply: "Our MOQ is 500 pieces per design.", score: 0.9 },
-        { inbound: "How long is the lead time?", reply: "Usually 25 days after deposit.", score: 0.8 }
+        {
+          inbound: "How long is the lead time?",
+          reply: "Usually 25 days after deposit.",
+          score: 0.8,
+        },
       ],
-      stats: { conversations: 2, messages: 12, exchanges: 4, samples: 2 }
+      stats: { conversations: 2, messages: 12, exchanges: 4, samples: 2 },
     });
 
     it("首次推送：建档（engine=web-import）+ 问答样本进训练库", async () => {
-      const response = await api().post("/api/v1/training/profiles/import").send(importBody()).expect(201);
+      const response = await api()
+        .post("/api/v1/training/profiles/import")
+        .send(importBody())
+        .expect(201);
       expect(response.body.updated).toBe(true);
       expect(response.body.profile.engine).toBe("web-import");
       expect(response.body.profile.sampleCount).toBe(2);
@@ -376,29 +532,45 @@ describe("自动回复训练库", () => {
       expect(sample).toBeTruthy();
       expect(sample.enabled).toBe(false);
       // 候选不参与命中：resolve 走 enabled=1 且 status=active
-      expect((await match(sample.question)).hits.map((hit) => hit.entry.id)).not.toContain(sample.id);
+      expect((await match(sample.question)).hits.map((hit) => hit.entry.id)).not.toContain(
+        sample.id,
+      );
 
-      const confirmed = (await api()
-        .post("/api/v1/training/library/confirm")
-        .send({ ids: [sample.id], action: "confirm" })
-        .expect(200)).body as { changed: number; status: string };
+      const confirmed = (
+        await api()
+          .post("/api/v1/training/library/confirm")
+          .send({ ids: [sample.id], action: "confirm" })
+          .expect(200)
+      ).body as { changed: number; status: string };
       // 一次动作要同时翻 status 与 enabled，否则「确认」看起来没反应（条目既不进列表也不进提示词）
       expect(confirmed).toMatchObject({ changed: 1, status: "active" });
-      const promoted = (await listEntries("?kind=qa&status=all")).find((entry) => entry.id === sample.id)!;
+      const promoted = (await listEntries("?kind=qa&status=all")).find(
+        (entry) => entry.id === sample.id,
+      )!;
       expect(promoted).toMatchObject({ status: "active", enabled: true });
       expect((await match(sample.question)).hits.map((hit) => hit.entry.id)).toContain(sample.id);
 
       // 复原成归档，避免这条英文问答影响后面「跨语言检索」的排序断言
-      await api().post("/api/v1/training/library/confirm").send({ ids: [sample.id], action: "drop" }).expect(200);
-      const dropped = (await listEntries("?kind=qa&status=all")).find((entry) => entry.id === sample.id)!;
+      await api()
+        .post("/api/v1/training/library/confirm")
+        .send({ ids: [sample.id], action: "drop" })
+        .expect(200);
+      const dropped = (await listEntries("?kind=qa&status=all")).find(
+        (entry) => entry.id === sample.id,
+      )!;
       expect(dropped).toMatchObject({ status: "archived", enabled: false });
       // 丢弃是「留痕」不是删除：行还在，指纹还在，下次导入不会又把它加回来
-      expect((await match(sample.question)).hits.map((hit) => hit.entry.id)).not.toContain(sample.id);
+      expect((await match(sample.question)).hits.map((hit) => hit.entry.id)).not.toContain(
+        sample.id,
+      );
     });
 
     it("同内容重复推送：内容指纹一致 → 200 且不重复入库", async () => {
       const before = (await listEntries()).length;
-      const response = await api().post("/api/v1/training/profiles/import").send(importBody()).expect(200);
+      const response = await api()
+        .post("/api/v1/training/profiles/import")
+        .send(importBody())
+        .expect(200);
       expect(response.body.updated).toBe(false);
       expect(response.body.library).toBeNull();
       expect((await listEntries()).length).toBe(before);
@@ -406,7 +578,11 @@ describe("自动回复训练库", () => {
 
     it("内容变化后推送：原位更新档案，训练库只补新增的部分", async () => {
       const body = importBody();
-      body.examples.push({ inbound: "Do you offer OEM service?", reply: "Yes, we support OEM with your logo.", score: 0.7 });
+      body.examples.push({
+        inbound: "Do you offer OEM service?",
+        reply: "Yes, we support OEM with your logo.",
+        score: 0.7,
+      });
       const response = await api().post("/api/v1/training/profiles/import").send(body).expect(201);
       expect(response.body.updated).toBe(true);
       expect(response.body.profile.sampleCount).toBe(3);
@@ -419,7 +595,7 @@ describe("自动回复训练库", () => {
       const body = importBody();
       body.examples = Array.from({ length: 201 }, (_, index) => ({
         inbound: `Question ${index}`,
-        reply: `Answer ${index}`
+        reply: `Answer ${index}`,
       }));
       const response = await api().post("/api/v1/training/profiles/import").send(body).expect(400);
       expect(response.body.code).toBe("INVALID_REQUEST");
@@ -436,22 +612,28 @@ describe("自动回复训练库", () => {
      * 其余用例只调 match()，不依赖开关，开着无副作用（autoChatSweep=false，没有后台轮询）。
      */
     beforeAll(async () => {
-      await api().put("/api/v1/auto-chat/settings").send({
-        enabled: true,
-        mode: "auto",
-        engine: "rules",
-        accountId: null,
-        profileId: profile.id,
-        confidenceThreshold: 0.5,
-        activeHoursStart: 0,
-        activeHoursEnd: 0,
-        minIntervalMinutes: 0,
-        dailyLimit: 0
-      }).expect(200);
+      await api()
+        .put("/api/v1/auto-chat/settings")
+        .send({
+          enabled: true,
+          mode: "auto",
+          engine: "rules",
+          accountId: null,
+          profileId: profile.id,
+          confidenceThreshold: 0.5,
+          activeHoursStart: 0,
+          activeHoursEnd: 0,
+          minIntervalMinutes: 0,
+          dailyLimit: 0,
+        })
+        .expect(200);
     });
 
     afterAll(async () => {
-      await api().put("/api/v1/auto-chat/settings").send({ enabled: false, mode: "off", accountId: null }).expect(200);
+      await api()
+        .put("/api/v1/auto-chat/settings")
+        .send({ enabled: false, mode: "off", accountId: null })
+        .expect(200);
     });
 
     /**
@@ -461,7 +643,7 @@ describe("自动回复训练库", () => {
      */
     const waitForEntries = async (
       predicate: (entries: TrainingLibraryEntry[]) => boolean,
-      timeoutMs = 5_000
+      timeoutMs = 5_000,
     ): Promise<TrainingLibraryEntry[]> => {
       const deadline = Date.now() + timeoutMs;
       let latest = await listEntries("?status=all");
@@ -477,11 +659,13 @@ describe("自动回复训练库", () => {
      * 判据全部落在**可回指**上：一个出处若指不回库里的条目，它就只是一段好看的文字。
      */
     it("试问一句带回 citations，每条都含 refId/标题/切片/命中词，且都能回指到库里的条目", async () => {
-      const created = (await createEntry({
-        kind: "qa",
-        question: "你们支持定制外箱印刷吗？",
-        answer: "支持定制外箱印刷，起订量 500 个。"
-      }).expect(201)).body as TrainingLibraryEntry;
+      const created = (
+        await createEntry({
+          kind: "qa",
+          question: "你们支持定制外箱印刷吗？",
+          answer: "支持定制外箱印刷，起订量 500 个。",
+        }).expect(201)
+      ).body as TrainingLibraryEntry;
 
       const result = await match("我们想在外箱上印我们的 logo，可以定制吗");
       const citation = result.citations.find((item) => item.refId === created.id);
@@ -519,11 +703,13 @@ describe("自动回复训练库", () => {
       // ⚠️ 这条判据必须用**新建的**条目：文件更早处有一条用例直接调过 `recordHits([policyId])`，
       // 老条目上的 hit_count 会被那一次污染，写成"大于 0"就永远绿（实测踩过：故意弄坏政策计数，
       // 用例照样通过）。新建条目的计数只能来自真实链路。
-      const fresh = (await createEntry({
-        kind: "snippet",
-        question: "包装口径（P0 计数探针）",
-        answer: "外箱一律用五层瓦楞，木箱按需另计。"
-      }).expect(201)).body as TrainingLibraryEntry;
+      const fresh = (
+        await createEntry({
+          kind: "snippet",
+          question: "包装口径（P0 计数探针）",
+          answer: "外箱一律用五层瓦楞，木箱按需另计。",
+        }).expect(201)
+      ).body as TrainingLibraryEntry;
       expect(fresh.hitCount).toBe(0);
 
       // 走**真实生成链路**（入站消息 → 生成 → 发出），不是直接调 recordHits。
@@ -531,7 +717,7 @@ describe("自动回复训练库", () => {
       expect(draft.status).toBe("sent");
 
       const entries = await waitForEntries((list) =>
-        list.some((entry) => entry.id === fresh.id && entry.hitCount > 0)
+        list.some((entry) => entry.id === fresh.id && entry.hitCount > 0),
       );
       const counted = entries.find((entry) => entry.id === fresh.id)!;
       // 口径片段不该命中任何问法，但**每次生成都会进提示词** —— 它必须计数，
@@ -564,7 +750,11 @@ describe("自动回复训练库", () => {
 
   describe("跨语言检索（词典扩展）", () => {
     it("英文 MOQ 问句能命中中文问答对（扩展前这两侧共同特征恒 0）", async () => {
-      await createEntry({ kind: "qa", question: "起订量是多少？", answer: "我们的起订量是 500 个。" }).expect(201);
+      await createEntry({
+        kind: "qa",
+        question: "起订量是多少？",
+        answer: "我们的起订量是 500 个。",
+      }).expect(201);
       const result = await match("What's your MOQ for this item?");
       // 同语言的英文条目（别的用例造的）排在前面很正常；这里断言的是**中文条目也进来了**。
       const hit = result.hits.find((item) => item.entry.question.includes("起订量"));
@@ -574,7 +764,11 @@ describe("自动回复训练库", () => {
     });
 
     it("中文问句也能命中英文问答对（词典双向）", async () => {
-      await createEntry({ kind: "qa", question: "What is your lead time for bulk orders?", answer: "Usually 25 days." }).expect(201);
+      await createEntry({
+        kind: "qa",
+        question: "What is your lead time for bulk orders?",
+        answer: "Usually 25 days.",
+      }).expect(201);
       const result = await match("你们交期多久？");
       expect(result.hits.length).toBeGreaterThan(0);
       expect(result.hits[0].entry.question).toContain("lead time");
@@ -636,7 +830,7 @@ describe("自动回复训练库", () => {
         lastAdoptedAt: null,
         createdAt: now,
         updatedAt: now,
-        fingerprint: `fp_${kbId || "legacy"}_${question.length}`
+        fingerprint: `fp_${kbId || "legacy"}_${question.length}`,
       });
     };
 

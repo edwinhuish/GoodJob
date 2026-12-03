@@ -4,7 +4,7 @@ import {
   type LocalRunner,
   type LocalRunnerAdapter,
   type LocalRunnerTask,
-  type LocalRunnerTaskEvent
+  type LocalRunnerTaskEvent,
 } from "./integration-api";
 
 interface Dependencies {
@@ -17,42 +17,71 @@ interface Dependencies {
 
 const terminal = new Set(["succeeded", "failed", "cancelled"]);
 const labels: Record<string, string> = {
-  queued: "等待本机", running: "执行中", cancelling: "正在停止", succeeded: "已完成", failed: "失败", cancelled: "已取消"
+  queued: "等待本机",
+  running: "执行中",
+  cancelling: "正在停止",
+  succeeded: "已完成",
+  failed: "失败",
+  cancelled: "已取消",
 };
 
 /** 适配器元数据：名称、短标签、CLI 字段与安装提示 */
 const ADAPTERS: Array<{ id: LocalRunnerAdapter; name: string; badge: string; hint: string }> = [
-  { id: "workbuddy", name: "WorkBuddy CLI", badge: "WORKBUDDY", hint: "WorkBuddy 桌面端自带的 codebuddy CLI" },
-  { id: "codex", name: "Codex CLI", badge: "CODEX", hint: "独立安装的 Codex CLI（可带独立浏览器）" }
+  {
+    id: "workbuddy",
+    name: "WorkBuddy CLI",
+    badge: "WORKBUDDY",
+    hint: "WorkBuddy 桌面端自带的 codebuddy CLI",
+  },
+  {
+    id: "codex",
+    name: "Codex CLI",
+    badge: "CODEX",
+    hint: "独立安装的 Codex CLI（可带独立浏览器）",
+  },
 ];
 
-const adapterMeta = (adapter: string) => ADAPTERS.find((item) => item.id === adapter) || ADAPTERS[1];
+const adapterMeta = (adapter: string) =>
+  ADAPTERS.find((item) => item.id === adapter) || ADAPTERS[1];
 const adapterLabel = (adapter: string) => adapterMeta(adapter).name;
 const adapterVersion = (runner: LocalRunner, adapter: LocalRunnerAdapter) =>
   adapter === "workbuddy" ? runner.workbuddyVersion : runner.codexVersion;
 
 /** 设备卡片上展示的 CLI 摘要，例如 “WorkBuddy CLI 2.156.0 · Codex CLI 0.9.1” */
 function runnerCliSummary(runner: LocalRunner) {
-  const parts = ADAPTERS.filter((item) => runner.capabilities.includes(item.id))
-    .map((item) => {
-      const version = adapterVersion(runner, item.id);
-      return version ? `${item.name} ${version}` : item.name;
-    });
+  const parts = ADAPTERS.filter((item) => runner.capabilities.includes(item.id)).map((item) => {
+    const version = adapterVersion(runner, item.id);
+    return version ? `${item.name} ${version}` : item.name;
+  });
   return parts.length ? parts.join(" · ") : "未检测到 Codex / WorkBuddy CLI";
 }
 
 function escapeHtml(value: unknown) {
-  return String(value ?? "").replace(/[&<>"']/gu, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[char] || char));
+  return String(value ?? "").replace(
+    /[&<>"']/gu,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char] || char,
+  );
 }
 
 function formatDate(value: string) {
   if (!value) return "-";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "-" : new Intl.DateTimeFormat("zh-CN", {
-    month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"
-  }).format(date);
+  return Number.isNaN(date.getTime())
+    ? "-"
+    : new Intl.DateTimeFormat("zh-CN", {
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      }).format(date);
 }
 
 function basename(value: string) {
@@ -67,7 +96,11 @@ function formatDuration(startValue: string, endValue = "") {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const remainder = seconds % 60;
-  return hours ? `${hours}时 ${minutes}分 ${remainder}秒` : minutes ? `${minutes}分 ${remainder}秒` : `${remainder}秒`;
+  return hours
+    ? `${hours}时 ${minutes}分 ${remainder}秒`
+    : minutes
+      ? `${minutes}分 ${remainder}秒`
+      : `${remainder}秒`;
 }
 
 /** 超时上限的人类可读形式：86400 → “24 小时” */
@@ -80,8 +113,16 @@ function formatTimeout(seconds: number) {
 }
 
 const eventStageLabels: Record<string, string> = {
-  session: "会话", analysis: "分析", command: "终端", tool: "工具", browser: "浏览器",
-  search: "搜索", file: "文件", message: "回复", usage: "用量", system: "系统"
+  session: "会话",
+  analysis: "分析",
+  command: "终端",
+  tool: "工具",
+  browser: "浏览器",
+  search: "搜索",
+  file: "文件",
+  message: "回复",
+  usage: "用量",
+  system: "系统",
 };
 
 function eventStage(event: LocalRunnerTaskEvent) {
@@ -93,7 +134,8 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
   const panel = root.querySelector<HTMLElement>('[data-integration-panel="local-runner"]');
   const client = createIntegrationClient(dependencies.request);
   if (!panel) return { async refresh() {}, activate() {} };
-  const one = <T extends Element>(selector: string, scope: ParentNode = panel) => scope.querySelector<T>(selector);
+  const one = <T extends Element>(selector: string, scope: ParentNode = panel) =>
+    scope.querySelector<T>(selector);
   let runners: LocalRunner[] = [];
   let tasks: LocalRunnerTask[] = [];
   let events: LocalRunnerTaskEvent[] = [];
@@ -104,24 +146,33 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
   let loading: Promise<void> | null = null;
   let pollTimer = 0;
 
-  const selectedRunner = () => runners.find((item) => item.id === selectedRunnerId) || runners.find((item) => item.online && item.status === "active") || runners[0];
+  const selectedRunner = () =>
+    runners.find((item) => item.id === selectedRunnerId) ||
+    runners.find((item) => item.online && item.status === "active") ||
+    runners[0];
   const selectedTask = () => tasks.find((item) => item.id === selectedTaskId) || tasks[0];
   /**
    * 解析实际要用的适配器：优先用户选择；不可用时回退到该设备已具备的能力。
    * WorkBuddy 优先于 Codex —— 本机同时具备两者时默认走 WorkBuddy CLI。
    */
   const resolvedAdapter = (runner: LocalRunner | undefined): LocalRunnerAdapter => {
-    const available = ADAPTERS.map((item) => item.id).filter((id) => runner?.capabilities.includes(id));
+    const available = ADAPTERS.map((item) => item.id).filter((id) =>
+      runner?.capabilities.includes(id),
+    );
     if (adapter && available.includes(adapter)) return adapter;
     return available.includes("workbuddy") ? "workbuddy" : available[0] || "codex";
   };
 
   const renderSummary = () => {
     const online = runners.filter((item) => item.online).length;
-    const running = tasks.filter((item) => ["queued", "running", "cancelling"].includes(item.status)).length;
+    const running = tasks.filter((item) =>
+      ["queued", "running", "cancelling"].includes(item.status),
+    ).length;
     const completed = tasks.filter((item) => item.status === "succeeded").length;
     const values = [online, runners.length, running, completed];
-    panel.querySelectorAll<HTMLElement>("[data-runner-summary]").forEach((node, index) => { node.textContent = String(values[index] || 0); });
+    panel.querySelectorAll<HTMLElement>("[data-runner-summary]").forEach((node, index) => {
+      node.textContent = String(values[index] || 0);
+    });
   };
 
   const renderRunners = () => {
@@ -146,11 +197,19 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
     const offlineHint = runners.some((runner) => runner.online)
       ? ""
       : `<div class="local-runner-offline-hint">设备离线：本机 Runner 进程没在跑。在终端执行 <b>goodjob-runner start</b>；已装 launchd 的话用 <b>launchctl kickstart -k gui/$(id -u)/com.goodjob.local-runner.prod</b>。</div>`;
-    list.innerHTML = offlineHint + runners.map((runner) => `<button type="button" class="local-runner-device ${runner.id === selectedRunner()?.id ? "selected" : ""}" data-local-runner-select="${escapeHtml(runner.id)}">
+    list.innerHTML =
+      offlineHint +
+      runners
+        .map(
+          (
+            runner,
+          ) => `<button type="button" class="local-runner-device ${runner.id === selectedRunner()?.id ? "selected" : ""}" data-local-runner-select="${escapeHtml(runner.id)}">
       <span class="local-runner-device-status ${runner.online ? "online" : ""}"></span>
       <span><b>${escapeHtml(runner.displayName)}</b><small>${escapeHtml(runner.online ? "在线" : runner.status === "revoked" ? "已解除" : `离线 · ${formatDate(runner.lastSeenAt)}`)}</small></span>
       <em>${escapeHtml(runnerCliSummary(runner))}</em>
-    </button>`).join("");
+    </button>`,
+        )
+        .join("");
     const revoke = one<HTMLButtonElement>("#localRunnerRevokeButton");
     if (revoke) revoke.hidden = !selectedRunner() || selectedRunner()?.status !== "active";
   };
@@ -162,7 +221,10 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
     const submit = one<HTMLButtonElement>("#localRunnerSubmit");
     const identity = one<HTMLElement>("#localRunnerComposerIdentity");
     const badge = one<HTMLElement>("[data-local-runner-adapter-badge]");
-    if (identity) identity.textContent = runner ? `${runner.online ? "在线" : "离线"} · ${runner.hostname || runner.displayName}` : "等待配对设备";
+    if (identity)
+      identity.textContent = runner
+        ? `${runner.online ? "在线" : "离线"} · ${runner.hostname || runner.displayName}`
+        : "等待配对设备";
     if (badge) badge.textContent = adapterMeta(active).badge;
     const group = one<HTMLElement>("[data-runner-adapter-group]");
     if (group) {
@@ -176,7 +238,12 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
     if (select) {
       const previous = select.value;
       select.innerHTML = runner?.workspaces.length
-        ? runner.workspaces.map((workspace) => `<option value="${escapeHtml(workspace)}">${escapeHtml(basename(workspace))} · ${escapeHtml(workspace)}</option>`).join("")
+        ? runner.workspaces
+            .map(
+              (workspace) =>
+                `<option value="${escapeHtml(workspace)}">${escapeHtml(basename(workspace))} · ${escapeHtml(workspace)}</option>`,
+            )
+            .join("")
         : `<option value="">没有已授权目录</option>`;
       if ([...select.options].some((option) => option.value === previous)) select.value = previous;
       select.disabled = !runner?.online;
@@ -196,10 +263,16 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
       list.innerHTML = `<div class="local-runner-empty compact"><b>暂无执行记录</b><span>提交的 Codex / WorkBuddy 任务会按时间排列。</span></div>`;
       return;
     }
-    list.innerHTML = tasks.map((task) => `<button type="button" class="local-runner-task ${task.id === selectedTask()?.id ? "selected" : ""}" data-local-runner-task="${escapeHtml(task.id)}">
+    list.innerHTML = tasks
+      .map(
+        (
+          task,
+        ) => `<button type="button" class="local-runner-task ${task.id === selectedTask()?.id ? "selected" : ""}" data-local-runner-task="${escapeHtml(task.id)}">
       <span class="local-runner-task-main"><b>${escapeHtml(task.prompt.slice(0, 72))}</b><small>${escapeHtml(adapterLabel(task.adapter))} · ${escapeHtml(basename(task.workspace))} · ${formatDate(task.createdAt)}</small></span>
       <span class="local-runner-task-status is-${escapeHtml(task.status)}">${escapeHtml(labels[task.status] || task.status)}</span>
-    </button>`).join("");
+    </button>`,
+      )
+      .join("");
   };
 
   const renderDetail = () => {
@@ -213,17 +286,32 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
     const previousTimeline = one<HTMLOListElement>(".local-runner-timeline", detail);
     const previousOutput = one<HTMLElement>(".local-runner-output", detail);
     const sameTask = detail.dataset.runnerTaskId === task.id;
-    const timelineFollowing = !previousTimeline || previousTimeline.scrollHeight - previousTimeline.scrollTop - previousTimeline.clientHeight < 32;
-    const outputFollowing = !previousOutput || previousOutput.scrollHeight - previousOutput.scrollTop - previousOutput.clientHeight < 32;
+    const timelineFollowing =
+      !previousTimeline ||
+      previousTimeline.scrollHeight - previousTimeline.scrollTop - previousTimeline.clientHeight <
+        32;
+    const outputFollowing =
+      !previousOutput ||
+      previousOutput.scrollHeight - previousOutput.scrollTop - previousOutput.clientHeight < 32;
     const previousTimelineTop = previousTimeline?.scrollTop || 0;
     const previousOutputTop = previousOutput?.scrollTop || 0;
     const active = ["queued", "running", "cancelling"].includes(task.status);
-    const liveOutput = events.filter((event) => event.eventType === "output" && event.payload?.stage === "message").map((event) => event.message).join("\n\n");
-    const output = task.resultText || task.errorMessage || liveOutput || `等待 ${adapterLabel(task.adapter)} 返回内容...`;
-    const eventRows = events.slice(-80).map((event) => {
-      const meta = eventStage(event);
-      return `<li class="is-${escapeHtml(event.eventType)} stage-${escapeHtml(meta.stage)}"><i></i><em>${escapeHtml(meta.label)}</em><span>${escapeHtml(event.message)}</span><time>${formatDate(event.createdAt)}</time></li>`;
-    }).join("");
+    const liveOutput = events
+      .filter((event) => event.eventType === "output" && event.payload?.stage === "message")
+      .map((event) => event.message)
+      .join("\n\n");
+    const output =
+      task.resultText ||
+      task.errorMessage ||
+      liveOutput ||
+      `等待 ${adapterLabel(task.adapter)} 返回内容...`;
+    const eventRows = events
+      .slice(-80)
+      .map((event) => {
+        const meta = eventStage(event);
+        return `<li class="is-${escapeHtml(event.eventType)} stage-${escapeHtml(meta.stage)}"><i></i><em>${escapeHtml(meta.label)}</em><span>${escapeHtml(event.message)}</span><time>${formatDate(event.createdAt)}</time></li>`;
+      })
+      .join("");
     const elapsedFrom = task.startedAt || task.createdAt;
     detail.innerHTML = `<header class="local-runner-detail-head">
       <div><span class="local-runner-task-status is-${escapeHtml(task.status)}">${escapeHtml(labels[task.status] || task.status)}</span>${active ? `<span class="local-runner-live"><i></i>实时同步中</span>` : ""}<h3>${escapeHtml(task.prompt)}</h3></div>
@@ -238,8 +326,12 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
     detail.dataset.runnerTaskId = task.id;
     const timeline = one<HTMLOListElement>(".local-runner-timeline", detail);
     const outputPanel = one<HTMLElement>(".local-runner-output", detail);
-    if (timeline) timeline.scrollTop = !sameTask || timelineFollowing ? timeline.scrollHeight : previousTimelineTop;
-    if (outputPanel) outputPanel.scrollTop = !sameTask || outputFollowing ? outputPanel.scrollHeight : previousOutputTop;
+    if (timeline)
+      timeline.scrollTop =
+        !sameTask || timelineFollowing ? timeline.scrollHeight : previousTimelineTop;
+    if (outputPanel)
+      outputPanel.scrollTop =
+        !sameTask || outputFollowing ? outputPanel.scrollHeight : previousOutputTop;
   };
 
   const render = () => {
@@ -251,7 +343,11 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
   };
 
   const loadDetail = async (id: string) => {
-    if (!id) { events = []; renderDetail(); return; }
+    if (!id) {
+      events = [];
+      renderDetail();
+      return;
+    }
     try {
       const detail = await client.localRunnerTask(id);
       const index = tasks.findIndex((item) => item.id === id);
@@ -260,30 +356,45 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
       renderTasks();
       renderDetail();
     } catch (error) {
-      dependencies.toast(error instanceof Error ? error.message : "Runner 任务详情加载失败", "error");
+      dependencies.toast(
+        error instanceof Error ? error.message : "Runner 任务详情加载失败",
+        "error",
+      );
     }
   };
 
   const schedulePolling = () => {
     window.clearTimeout(pollTimer);
     if (panel.hidden) return;
-    pollTimer = window.setTimeout(() => void refresh(true), tasks.some((task) => !terminal.has(task.status)) ? 1_000 : 5_000);
+    pollTimer = window.setTimeout(
+      () => void refresh(true),
+      tasks.some((task) => !terminal.has(task.status)) ? 1_000 : 5_000,
+    );
   };
 
   const refresh = async (silent = false) => {
     if (loading) return loading;
     loading = (async () => {
       try {
-        const [runnerResult, taskResult] = await Promise.all([client.localRunners(), client.localRunnerTasks()]);
+        const [runnerResult, taskResult] = await Promise.all([
+          client.localRunners(),
+          client.localRunnerTasks(),
+        ]);
         runners = runnerResult;
         tasks = taskResult;
-        if (!runners.some((item) => item.id === selectedRunnerId)) selectedRunnerId = selectedRunner()?.id || "";
-        if (!tasks.some((item) => item.id === selectedTaskId)) selectedTaskId = selectedTask()?.id || "";
+        if (!runners.some((item) => item.id === selectedRunnerId))
+          selectedRunnerId = selectedRunner()?.id || "";
+        if (!tasks.some((item) => item.id === selectedTaskId))
+          selectedTaskId = selectedTask()?.id || "";
         render();
         if (selectedTaskId) await loadDetail(selectedTaskId);
         schedulePolling();
       } catch (error) {
-        if (!silent) dependencies.toast(error instanceof Error ? error.message : "本地 Runner 加载失败", "error");
+        if (!silent)
+          dependencies.toast(
+            error instanceof Error ? error.message : "本地 Runner 加载失败",
+            "error",
+          );
       } finally {
         loading = null;
       }
@@ -293,7 +404,9 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
 
   const openPairing = () => {
     const beforeCount = runners.length;
-    dependencies.openModal("配对本地 Runner", `<div class="form-grid local-runner-pair-form">
+    dependencies.openModal(
+      "配对本地 Runner",
+      `<div class="form-grid local-runner-pair-form">
       <label>设备名称<input id="localRunnerPairName" maxlength="160" value="我的开发电脑" autocomplete="off"></label>
       <div class="local-runner-precheck">
         <b>生成前先确认这台电脑已就绪</b>
@@ -305,102 +418,134 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
         <small>登录和装包必须在系统 Terminal 里做，网页无法代劳——这是安全边界。</small>
       </div>
       <p class="hint">配对码生成后 30 分钟内有效，只能绑定一台设备；过期不用重开窗口，结果页直接点「重新生成」。Runner 由本机主动连接 CRM，不需要开放本机端口，并会自动探测 Codex CLI 与 WorkBuddy CLI。</p>
-    </div>`, `<button class="btn" data-modal-close type="button">取消</button><button class="btn primary" id="localRunnerPairCreate" type="button">生成配对码</button>`);
-    document.querySelector<HTMLButtonElement>("#localRunnerPairCreate")?.addEventListener("click", async (event) => {
-      const button = event.currentTarget as HTMLButtonElement;
-      button.disabled = true;
-      try {
-        const deviceName = document.querySelector<HTMLInputElement>("#localRunnerPairName")?.value.trim() || "我的电脑";
-        const result = await client.createLocalRunnerPairing(deviceName);
-        const showResult = (code: { pairingCode: string; expiresAt: string; expiresInSeconds: number; command: string }) => {
-          // 倒计时按服务端给的有效期算，不信浏览器时钟：本机时间偏几分钟也不会把码判错
-          const deadline = Date.now() + Math.max(0, Number(code.expiresInSeconds) || 0) * 1000;
-          dependencies.openModal("在本机完成配对", `<div class="local-runner-pair-result">
+    </div>`,
+      `<button class="btn" data-modal-close type="button">取消</button><button class="btn primary" id="localRunnerPairCreate" type="button">生成配对码</button>`,
+    );
+    document
+      .querySelector<HTMLButtonElement>("#localRunnerPairCreate")
+      ?.addEventListener("click", async (event) => {
+        const button = event.currentTarget as HTMLButtonElement;
+        button.disabled = true;
+        try {
+          const deviceName =
+            document.querySelector<HTMLInputElement>("#localRunnerPairName")?.value.trim() ||
+            "我的电脑";
+          const result = await client.createLocalRunnerPairing(deviceName);
+          const showResult = (code: {
+            pairingCode: string;
+            expiresAt: string;
+            expiresInSeconds: number;
+            command: string;
+          }) => {
+            // 倒计时按服务端给的有效期算，不信浏览器时钟：本机时间偏几分钟也不会把码判错
+            const deadline = Date.now() + Math.max(0, Number(code.expiresInSeconds) || 0) * 1000;
+            dependencies.openModal(
+              "在本机完成配对",
+              `<div class="local-runner-pair-result">
           <span>一次性配对码</span><strong id="localRunnerPairCode">${escapeHtml(code.pairingCode)}</strong>
           <small id="localRunnerPairTtl" data-state="live"></small>
           <label>① 在已装 Runner 的终端执行（把 /path/to/workspace 换成本机项目绝对路径）</label><code id="localRunnerPairCommand">${escapeHtml(code.command)}</code>
           <p>② 执行成功后点「检查设备」；30 秒内没出现就看终端报错。码只能用一个设备，换设备要重新生成。</p>
           <p class="warn">配对只解决「谁来执行」，不解决「能不能执行」：本机 CLI 没登录时任务仍会 401 失败，务必先跑通 <b>codebuddy /login</b>。</p>
-        </div>`, `<button class="btn" data-modal-close type="button">关闭</button><button class="btn" id="localRunnerPairRegenerate" type="button">重新生成</button><button class="btn" id="localRunnerPairCheck" type="button">我已执行，检查设备</button><button class="btn primary" id="localRunnerCopyCommand" type="button">复制命令</button>`);
-          const ttl = document.querySelector<HTMLElement>("#localRunnerPairTtl");
-          const clock = () => {
-            if (!ttl || !ttl.isConnected) return false;
-            const left = Math.round((deadline - Date.now()) / 1000);
-            if (left <= 0) {
-              ttl.dataset.state = "expired";
-              ttl.textContent = "已过期：点「重新生成」再拿一个新码（不用关这个窗口）";
-              return false;
+        </div>`,
+              `<button class="btn" data-modal-close type="button">关闭</button><button class="btn" id="localRunnerPairRegenerate" type="button">重新生成</button><button class="btn" id="localRunnerPairCheck" type="button">我已执行，检查设备</button><button class="btn primary" id="localRunnerCopyCommand" type="button">复制命令</button>`,
+            );
+            const ttl = document.querySelector<HTMLElement>("#localRunnerPairTtl");
+            const clock = () => {
+              if (!ttl || !ttl.isConnected) return false;
+              const left = Math.round((deadline - Date.now()) / 1000);
+              if (left <= 0) {
+                ttl.dataset.state = "expired";
+                ttl.textContent = "已过期：点「重新生成」再拿一个新码（不用关这个窗口）";
+                return false;
+              }
+              ttl.dataset.state = left <= 120 ? "soon" : "live";
+              const minutes = Math.floor(left / 60);
+              const seconds = String(left % 60).padStart(2, "0");
+              ttl.textContent = `只剩 ${minutes}:${seconds}（${formatDate(code.expiresAt)} 到期）`;
+              return true;
+            };
+            if (clock()) {
+              const timer = window.setInterval(() => {
+                if (!clock()) window.clearInterval(timer);
+              }, 1000);
             }
-            ttl.dataset.state = left <= 120 ? "soon" : "live";
-            const minutes = Math.floor(left / 60);
-            const seconds = String(left % 60).padStart(2, "0");
-            ttl.textContent = `只剩 ${minutes}:${seconds}（${formatDate(code.expiresAt)} 到期）`;
-            return true;
+            document
+              .querySelector<HTMLButtonElement>("#localRunnerCopyCommand")
+              ?.addEventListener("click", async () => {
+                await navigator.clipboard.writeText(code.command);
+                dependencies.toast("配对命令已复制", "success");
+              });
+            document
+              .querySelector<HTMLButtonElement>("#localRunnerPairRegenerate")
+              ?.addEventListener("click", async (regenEvent) => {
+                const button = regenEvent.currentTarget as HTMLButtonElement;
+                button.disabled = true;
+                button.textContent = "生成中…";
+                try {
+                  const next = await client.createLocalRunnerPairing(deviceName);
+                  showResult(next);
+                  dependencies.toast("已生成新的配对码，旧码作废", "success");
+                } catch (error) {
+                  button.disabled = false;
+                  button.textContent = "重新生成";
+                  dependencies.toast(
+                    error instanceof Error ? error.message : "配对码创建失败",
+                    "error",
+                  );
+                }
+              });
+            document
+              .querySelector<HTMLButtonElement>("#localRunnerPairCheck")
+              ?.addEventListener("click", async (checkEvent) => {
+                const check = checkEvent.currentTarget as HTMLButtonElement;
+                check.disabled = true;
+                const original = check.textContent || "检查设备";
+                check.textContent = "检查中…";
+                await refresh(true);
+                if (runners.length > beforeCount) {
+                  dependencies.closeModal();
+                  dependencies.toast("配对成功，设备已上线", "success");
+                } else {
+                  check.disabled = false;
+                  check.textContent = original;
+                  dependencies.toast("还没看到新设备：确认终端里命令执行成功、没有报错", "warn");
+                }
+              });
           };
-          if (clock()) {
-            const timer = window.setInterval(() => { if (!clock()) window.clearInterval(timer); }, 1000);
-          }
-          document.querySelector<HTMLButtonElement>("#localRunnerCopyCommand")?.addEventListener("click", async () => {
-            await navigator.clipboard.writeText(code.command);
-            dependencies.toast("配对命令已复制", "success");
-          });
-          document.querySelector<HTMLButtonElement>("#localRunnerPairRegenerate")?.addEventListener("click", async (regenEvent) => {
-            const button = regenEvent.currentTarget as HTMLButtonElement;
-            button.disabled = true;
-            button.textContent = "生成中…";
-            try {
-              const next = await client.createLocalRunnerPairing(deviceName);
-              showResult(next);
-              dependencies.toast("已生成新的配对码，旧码作废", "success");
-            } catch (error) {
-              button.disabled = false;
-              button.textContent = "重新生成";
-              dependencies.toast(error instanceof Error ? error.message : "配对码创建失败", "error");
-            }
-          });
-          document.querySelector<HTMLButtonElement>("#localRunnerPairCheck")?.addEventListener("click", async (checkEvent) => {
-            const check = checkEvent.currentTarget as HTMLButtonElement;
-            check.disabled = true;
-            const original = check.textContent || "检查设备";
-            check.textContent = "检查中…";
-            await refresh(true);
-            if (runners.length > beforeCount) {
-              dependencies.closeModal();
-              dependencies.toast("配对成功，设备已上线", "success");
-            } else {
-              check.disabled = false;
-              check.textContent = original;
-              dependencies.toast("还没看到新设备：确认终端里命令执行成功、没有报错", "warn");
-            }
-          });
-        };
-        showResult(result);
-      } catch (error) {
-        button.disabled = false;
-        dependencies.toast(error instanceof Error ? error.message : "配对码创建失败", "error");
-      }
-    });
+          showResult(result);
+        } catch (error) {
+          button.disabled = false;
+          dependencies.toast(error instanceof Error ? error.message : "配对码创建失败", "error");
+        }
+      });
   };
 
   one<HTMLButtonElement>("#localRunnerPairButton")?.addEventListener("click", openPairing);
   one<HTMLButtonElement>("#localRunnerRevokeButton")?.addEventListener("click", () => {
     const runner = selectedRunner();
     if (!runner) return;
-    dependencies.openModal("解除本地设备", `<p>解除后，<strong>${escapeHtml(runner.displayName)}</strong> 的凭证立即失效，未完成任务会停止。</p>`, `<button class="btn" data-modal-close type="button">取消</button><button class="btn primary" id="localRunnerRevokeConfirm" type="button">确认解除</button>`);
-    document.querySelector<HTMLButtonElement>("#localRunnerRevokeConfirm")?.addEventListener("click", async (event) => {
-      const button = event.currentTarget as HTMLButtonElement;
-      button.disabled = true;
-      try {
-        await client.revokeLocalRunner(runner.id);
-        dependencies.closeModal();
-        selectedRunnerId = "";
-        dependencies.toast("本地设备已解除", "success");
-        await refresh(true);
-      } catch (error) {
-        button.disabled = false;
-        dependencies.toast(error instanceof Error ? error.message : "设备解除失败", "error");
-      }
-    });
+    dependencies.openModal(
+      "解除本地设备",
+      `<p>解除后，<strong>${escapeHtml(runner.displayName)}</strong> 的凭证立即失效，未完成任务会停止。</p>`,
+      `<button class="btn" data-modal-close type="button">取消</button><button class="btn primary" id="localRunnerRevokeConfirm" type="button">确认解除</button>`,
+    );
+    document
+      .querySelector<HTMLButtonElement>("#localRunnerRevokeConfirm")
+      ?.addEventListener("click", async (event) => {
+        const button = event.currentTarget as HTMLButtonElement;
+        button.disabled = true;
+        try {
+          await client.revokeLocalRunner(runner.id);
+          dependencies.closeModal();
+          selectedRunnerId = "";
+          dependencies.toast("本地设备已解除", "success");
+          await refresh(true);
+        } catch (error) {
+          button.disabled = false;
+          dependencies.toast(error instanceof Error ? error.message : "设备解除失败", "error");
+        }
+      });
   });
   panel.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
@@ -432,17 +577,21 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
     }
     const modeButton = target.closest<HTMLButtonElement>("[data-runner-mode]");
     if (modeButton) {
-      executionMode = modeButton.dataset.runnerMode === "workspace_write" ? "workspace_write" : "read_only";
+      executionMode =
+        modeButton.dataset.runnerMode === "workspace_write" ? "workspace_write" : "read_only";
       renderComposer();
       return;
     }
     const cancelButton = target.closest<HTMLButtonElement>("[data-local-runner-cancel]");
     if (cancelButton) {
       cancelButton.disabled = true;
-      void client.cancelLocalRunnerTask(cancelButton.dataset.localRunnerCancel || "").then(() => refresh(true)).catch((error) => {
-        cancelButton.disabled = false;
-        dependencies.toast(error instanceof Error ? error.message : "任务停止失败", "error");
-      });
+      void client
+        .cancelLocalRunnerTask(cancelButton.dataset.localRunnerCancel || "")
+        .then(() => refresh(true))
+        .catch((error) => {
+          cancelButton.disabled = false;
+          dependencies.toast(error instanceof Error ? error.message : "任务停止失败", "error");
+        });
     }
   });
   one<HTMLButtonElement>("#localRunnerSubmit")?.addEventListener("click", async (event) => {
@@ -451,13 +600,29 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
     const prompt = one<HTMLTextAreaElement>("#localRunnerPrompt")?.value.trim() || "";
     const workspace = one<HTMLSelectElement>("#localRunnerWorkspace")?.value || "";
     const timeoutSeconds = Number(one<HTMLSelectElement>("#localRunnerTimeout")?.value || 600);
-    if (!runner?.online) { dependencies.toast("请先启动本地 Runner", "warn"); return; }
+    if (!runner?.online) {
+      dependencies.toast("请先启动本地 Runner", "warn");
+      return;
+    }
     const activeAdapter = resolvedAdapter(runner);
-    if (!runner.capabilities.includes(activeAdapter)) { dependencies.toast(`这台设备未检测到 ${adapterLabel(activeAdapter)}`, "warn"); return; }
-    if (!prompt || !workspace) { dependencies.toast("请填写任务并选择工作目录", "warn"); return; }
+    if (!runner.capabilities.includes(activeAdapter)) {
+      dependencies.toast(`这台设备未检测到 ${adapterLabel(activeAdapter)}`, "warn");
+      return;
+    }
+    if (!prompt || !workspace) {
+      dependencies.toast("请填写任务并选择工作目录", "warn");
+      return;
+    }
     button.disabled = true;
     try {
-      const task = await client.createLocalRunnerTask({ runnerId: runner.id, adapter: activeAdapter, prompt, workspace, executionMode, timeoutSeconds });
+      const task = await client.createLocalRunnerTask({
+        runnerId: runner.id,
+        adapter: activeAdapter,
+        prompt,
+        workspace,
+        executionMode,
+        timeoutSeconds,
+      });
       selectedTaskId = task.id;
       const input = one<HTMLTextAreaElement>("#localRunnerPrompt");
       if (input) input.value = "";
@@ -470,5 +635,10 @@ export function mountLocalRunnerCenter(root: HTMLElement, dependencies: Dependen
     }
   });
 
-  return { refresh, activate() { void refresh(true); } };
+  return {
+    refresh,
+    activate() {
+      void refresh(true);
+    },
+  };
 }

@@ -5,8 +5,20 @@
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
 import { activateNavView, closeModal, openModal, state as appState } from "../prototype-api";
-import { type AiEngineJobView, type BackgroundResearch, type LfindTaskResponse, type WebsiteOpportunity } from "./models";
-import { bindContactChannelCopy, contactChannelsHtml, contactScoreDimensionsHtml, escapeHtml, qs, qsa } from "./shared";
+import {
+  type AiEngineJobView,
+  type BackgroundResearch,
+  type LfindTaskResponse,
+  type WebsiteOpportunity,
+} from "./models";
+import {
+  bindContactChannelCopy,
+  contactChannelsHtml,
+  contactScoreDimensionsHtml,
+  escapeHtml,
+  qs,
+  qsa,
+} from "./shared";
 import { awaitAiEngineJob, effectiveResearchSource } from "./ai-engine-settings";
 import { api, toast } from "./ui";
 
@@ -227,7 +239,7 @@ const AUTO_FLOW_STEPS: AutoFlowStep[] = [
     seconds: 9,
     icon: '<path d="M21 21l-4.3-4.3"/><circle cx="11" cy="11" r="7"/>',
     prompt:
-      "以「产品关键词 × 目标市场」为条件，调用已启用的免费源（GLEIF、Wikidata、EU TED、各国采购公告）与搜索源，产出 20–50 家候选企业。每条必须带来源 URL 与抓取时间；同一注册域名合并为一条；没有官网的标记「待补官网」，不进入下一节点。"
+      "以「产品关键词 × 目标市场」为条件，调用已启用的免费源（GLEIF、Wikidata、EU TED、各国采购公告）与搜索源，产出 20–50 家候选企业。每条必须带来源 URL 与抓取时间；同一注册域名合并为一条；没有官网的标记「待补官网」，不进入下一节点。",
   },
   {
     key: "research",
@@ -242,7 +254,7 @@ const AUTO_FLOW_STEPS: AutoFlowStep[] = [
     seconds: 11,
     icon: '<path d="M12 3l7 3v5c0 4.6-2.8 8.2-7 10-4.2-1.8-7-5.4-7-10V6l7-3Z"/><path d="M9 12l2 2 4-4"/>',
     prompt:
-      "对候选企业逐家做背景调查：核验官网与工商登记主体是否一致、主营产品是否匹配采购品类、抓取近 12 个月的采购/中标/招聘信号。输出不少于 3 条可引用证据 + ICP 匹配分（0–100）。证据不足 3 条的退回获客节点，不进入写信。"
+      "对候选企业逐家做背景调查：核验官网与工商登记主体是否一致、主营产品是否匹配采购品类、抓取近 12 个月的采购/中标/招聘信号。输出不少于 3 条可引用证据 + ICP 匹配分（0–100）。证据不足 3 条的退回获客节点，不进入写信。",
   },
   {
     key: "compose",
@@ -257,7 +269,7 @@ const AUTO_FLOW_STEPS: AutoFlowStep[] = [
     seconds: 10,
     icon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     prompt:
-      "基于背调证据写一封 120 词以内的英文开发信：开头引用对方的具体业务事实（禁止「贵司业务广泛」这类空话），中段只讲一个与我方产品对应的能力点，结尾给一个低门槛问题。禁止编造认证、交期与客户案例；不确定的信息一律不写。"
+      "基于背调证据写一封 120 词以内的英文开发信：开头引用对方的具体业务事实（禁止「贵司业务广泛」这类空话），中段只讲一个与我方产品对应的能力点，结尾给一个低门槛问题。禁止编造认证、交期与客户案例；不确定的信息一律不写。",
   },
   {
     key: "send",
@@ -272,7 +284,7 @@ const AUTO_FLOW_STEPS: AutoFlowStep[] = [
     seconds: 8,
     icon: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/>',
     prompt:
-      "按冻结批次参数发送：单域名每日上限、随机间隔、退信即停。发送前二次校验邮箱可投递性（MX + 语法 + 历史退信），发送后写入发件台账并回写客户时间线。命中黑名单或投诉记录的地址不发送。"
+      "按冻结批次参数发送：单域名每日上限、随机间隔、退信即停。发送前二次校验邮箱可投递性（MX + 语法 + 历史退信），发送后写入发件台账并回写客户时间线。命中黑名单或投诉记录的地址不发送。",
   },
   {
     key: "monitor",
@@ -288,8 +300,8 @@ const AUTO_FLOW_STEPS: AutoFlowStep[] = [
     seconds: 4,
     icon: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>',
     prompt:
-      "对已发出的这一批做持续监控：按批次台账统计送达 / 打开 / 点击 / 回复 / 退信，按时段对比变化。打开率低先怀疑主题行与送达，回复率低先怀疑开场是否具体。退信率超过 5% 立即停发并清洗地址；出现回复立刻转人工跟进，绝不自动回信。"
-  }
+      "对已发出的这一批做持续监控：按批次台账统计送达 / 打开 / 点击 / 回复 / 退信，按时段对比变化。打开率低先怀疑主题行与送达，回复率低先怀疑开场是否具体。退信率超过 5% 立即停发并清洗地址；出现回复立刻转人工跟进，绝不自动回信。",
+  },
 ];
 
 let autoFlowState: AutoFlowState | null = null;
@@ -318,7 +330,7 @@ function autoFlowInitialState(): AutoFlowState {
     stepMode: false,
     targetCount: AUTO_FLOW_TARGET_DEFAULT,
     senderEmail: "",
-    senderRotateEvery: AUTO_FLOW_ROTATE_EVERY_DEFAULT
+    senderRotateEvery: AUTO_FLOW_ROTATE_EVERY_DEFAULT,
   };
 }
 
@@ -337,13 +349,20 @@ function autoFlowEnsure(): AutoFlowState {
           logs: Array.isArray(parsed.logs) ? parsed.logs.slice(-AUTO_FLOW_MAX_LOGS) : [],
           activeKey: typeof parsed.activeKey === "string" ? parsed.activeKey : null,
           command: typeof parsed.command === "string" ? parsed.command : "",
-          artifacts: { ...autoFlowFreshArtifacts(), ...(parsed.artifacts && typeof parsed.artifacts === "object" ? parsed.artifacts : {}) },
+          artifacts: {
+            ...autoFlowFreshArtifacts(),
+            ...(parsed.artifacts && typeof parsed.artifacts === "object" ? parsed.artifacts : {}),
+          },
           // 步进模式必须一起恢复：漏了它，刷新页面后「步进运行」按钮会变回未激活，
           // 但日志里还写着"步进运行：…已完成并停下"，界面自相矛盾。
           stepMode: Boolean(parsed.stepMode),
-          targetCount: AUTO_FLOW_TARGET_OPTIONS.includes(Number(parsed.targetCount)) ? Number(parsed.targetCount) : AUTO_FLOW_TARGET_DEFAULT,
+          targetCount: AUTO_FLOW_TARGET_OPTIONS.includes(Number(parsed.targetCount))
+            ? Number(parsed.targetCount)
+            : AUTO_FLOW_TARGET_DEFAULT,
           senderEmail: typeof parsed.senderEmail === "string" ? parsed.senderEmail : "",
-          senderRotateEvery: AUTO_FLOW_ROTATE_EVERY_OPTIONS.includes(Number(parsed.senderRotateEvery))
+          senderRotateEvery: AUTO_FLOW_ROTATE_EVERY_OPTIONS.includes(
+            Number(parsed.senderRotateEvery),
+          )
             ? Number(parsed.senderRotateEvery)
             : AUTO_FLOW_ROTATE_EVERY_DEFAULT,
           // 必须恢复时间戳：漏了它，刷新后本地状态等于「零时间」，会被服务器上更旧的
@@ -352,7 +371,7 @@ function autoFlowEnsure(): AutoFlowState {
           // 归档标识也要恢复：漏了它，刷新页面会把同一轮任务再归档一次
           runId: typeof parsed.runId === "string" ? parsed.runId : undefined,
           startedAt: typeof parsed.startedAt === "string" ? parsed.startedAt : undefined,
-          archivedAt: typeof parsed.archivedAt === "string" ? parsed.archivedAt : undefined
+          archivedAt: typeof parsed.archivedAt === "string" ? parsed.archivedAt : undefined,
         };
       }
     }
@@ -364,10 +383,15 @@ function autoFlowEnsure(): AutoFlowState {
   autoFlowHealEmptyArtifacts(autoFlowState);
   autoFlowHealLegacyMonitor(autoFlowState);
   // 旧版本在发送失败时没清这个标志：恢复历史状态时一并兜底，否则重试会直接外发
-  if (autoFlowState.status.send === "failed" && autoFlowState.artifacts) autoFlowState.artifacts.sendConfirmed = false;
+  if (autoFlowState.status.send === "failed" && autoFlowState.artifacts)
+    autoFlowState.artifacts.sendConfirmed = false;
   // 发送停在「等人工确认」时，autoFlowSendPending 只是内存标志：刷新页面后详情区的
   // 确认列表会整块消失，用户只剩「继续运行」可点，看起来像流程丢了。按持久化状态重建它。
-  if (autoFlowState.status.send === "paused" && !autoFlowState.activeKey && !autoFlowState.artifacts?.sendConfirmed) {
+  if (
+    autoFlowState.status.send === "paused" &&
+    !autoFlowState.activeKey &&
+    !autoFlowState.artifacts?.sendConfirmed
+  ) {
     autoFlowSendPending = Boolean(autoFlowState.artifacts?.drafts.some((draft) => draft.to));
   }
   return autoFlowState;
@@ -401,7 +425,8 @@ function autoFlowHealEmptyArtifacts(state: AutoFlowState) {
   const firstIndex = Math.min(...indexes);
   // 从第一个缺产出的步骤起，后面的产出也不可能可信，一并退回待执行
   for (const step of AUTO_FLOW_STEPS.slice(firstIndex)) {
-    if (state.status[step.key] === "done" || state.status[step.key] === "failed") state.status[step.key] = "idle";
+    if (state.status[step.key] === "done" || state.status[step.key] === "failed")
+      state.status[step.key] = "idle";
     state.progress[step.key] = 0;
   }
   state.activeKey = null;
@@ -409,7 +434,7 @@ function autoFlowHealEmptyArtifacts(state: AutoFlowState) {
   state.logs.push({
     at: Date.now(),
     kind: "warn",
-    text: `第 ${firstIndex + 1} 步「${step.title}」之前标着完成，但这一步没有任何产出，已自动退回待执行；点「开始运行」会从「${step.title}」重新跑。`
+    text: `第 ${firstIndex + 1} 步「${step.title}」之前标着完成，但这一步没有任何产出，已自动退回待执行；点「开始运行」会从「${step.title}」重新跑。`,
   });
   autoFlowWrite();
 }
@@ -456,7 +481,7 @@ function autoFlowHealLegacyFailure(state: AutoFlowState) {
   state.logs.push({
     at: Date.now(),
     kind: "warn",
-    text: "已清理上次失败留下的残留状态（原来显示「已暂停 N%」，实际没有任务在跑）。点「重试」会重新派单。"
+    text: "已清理上次失败留下的残留状态（原来显示「已暂停 N%」，实际没有任务在跑）。点「重试」会重新派单。",
   });
   autoFlowWrite();
 }
@@ -485,35 +510,40 @@ function autoFlowCompactRemotePayload() {
     startedAt: autoFlowState.startedAt,
     archivedAt: autoFlowState.archivedAt,
     updatedAt: autoFlowState.updatedAt || Date.now(),
-    artifacts: artifacts ? {
-      lfindTaskId: artifacts.lfindTaskId,
-      lfindParseRetry: artifacts.lfindParseRetry,
-      selectedIds: artifacts.selectedIds,
-      sendConfirmed: artifacts.sendConfirmed,
-      composeGoal: artifacts.composeGoal,
-      batchId: artifacts.batchId,
-      sent: artifacts.sent.slice(-50),
-      // 背调结论只存评分与判定（摘要会撑爆快照体积）：不存的话，
-      // 换台设备/开新标签页拉回快照就会出现「第 2 步已完成、其实一家都没背调」。
-      researched: Object.fromEntries(
-        Object.entries(artifacts.researched)
-          .slice(0, 80)
-          .map(([id, item]) => [id, item ? { score: item.score, verdict: item.verdict } : null])
-      ),
-      opportunities: artifacts.opportunities.slice(0, 60).map((item) => ({
-        id: item.id,
-        company: item.company,
-        email: item.email,
-        country: item.country,
-        website: item.website,
-        contact: item.contact
-      }))
-    } : undefined
+    artifacts: artifacts
+      ? {
+          lfindTaskId: artifacts.lfindTaskId,
+          lfindParseRetry: artifacts.lfindParseRetry,
+          selectedIds: artifacts.selectedIds,
+          sendConfirmed: artifacts.sendConfirmed,
+          composeGoal: artifacts.composeGoal,
+          batchId: artifacts.batchId,
+          sent: artifacts.sent.slice(-50),
+          // 背调结论只存评分与判定（摘要会撑爆快照体积）：不存的话，
+          // 换台设备/开新标签页拉回快照就会出现「第 2 步已完成、其实一家都没背调」。
+          researched: Object.fromEntries(
+            Object.entries(artifacts.researched)
+              .slice(0, 80)
+              .map(([id, item]) => [
+                id,
+                item ? { score: item.score, verdict: item.verdict } : null,
+              ]),
+          ),
+          opportunities: artifacts.opportunities.slice(0, 60).map((item) => ({
+            id: item.id,
+            company: item.company,
+            email: item.email,
+            country: item.country,
+            website: item.website,
+            contact: item.contact,
+          })),
+        }
+      : undefined,
   };
   return {
     updatedAt: compactState.updatedAt,
     state: compactState,
-    schedule
+    schedule,
   };
 }
 
@@ -530,7 +560,7 @@ function autoFlowScheduleRemoteSync() {
     autoFlowLastRemoteSig = sig;
     void api("/api/auto-flow/state", {
       method: "PUT",
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     }).catch(() => undefined);
   }, 1_500);
 }
@@ -540,7 +570,13 @@ async function autoFlowPullRemoteState() {
   if (!userId || autoFlowRemotePulledUser === userId) return;
   autoFlowRemotePulledUser = userId;
   try {
-    const res = await api<{ data?: { updatedAt?: number; state?: Partial<AutoFlowState>; schedule?: Partial<AutoFlowSchedule> } | null }>("/api/auto-flow/state");
+    const res = await api<{
+      data?: {
+        updatedAt?: number;
+        state?: Partial<AutoFlowState>;
+        schedule?: Partial<AutoFlowSchedule>;
+      } | null;
+    }>("/api/auto-flow/state");
     const remote = res?.data;
     if (!remote || !remote.updatedAt) return;
     const local = autoFlowEnsure();
@@ -554,9 +590,15 @@ async function autoFlowPullRemoteState() {
       const mergedArtifacts: AutoFlowArtifacts = {
         ...autoFlowFreshArtifacts(),
         ...remoteArtifacts,
-        opportunities: (remoteArtifacts.opportunities || []).length ? remoteArtifacts.opportunities! : localArtifacts.opportunities,
-        researched: Object.keys(remoteArtifacts.researched || {}).length ? remoteArtifacts.researched! : localArtifacts.researched,
-        drafts: (remoteArtifacts.drafts || []).length ? remoteArtifacts.drafts! : localArtifacts.drafts
+        opportunities: (remoteArtifacts.opportunities || []).length
+          ? remoteArtifacts.opportunities!
+          : localArtifacts.opportunities,
+        researched: Object.keys(remoteArtifacts.researched || {}).length
+          ? remoteArtifacts.researched!
+          : localArtifacts.researched,
+        drafts: (remoteArtifacts.drafts || []).length
+          ? remoteArtifacts.drafts!
+          : localArtifacts.drafts,
       };
       autoFlowState = {
         ...base,
@@ -564,12 +606,16 @@ async function autoFlowPullRemoteState() {
         status: { ...base.status, ...(remote.state.status || {}) },
         progress: { ...base.progress, ...(remote.state.progress || {}) },
         artifacts: mergedArtifacts,
-        updatedAt: remote.updatedAt
+        updatedAt: remote.updatedAt,
       };
       // 拉回来的完成状态如果和产物对不上（快照缺产物），就地退回待执行，别让用户卡在下一步
       autoFlowHealEmptyArtifacts(autoFlowState);
       autoFlowHealLegacyMonitor(autoFlowState);
-      try { localStorage.setItem(AUTO_FLOW_STORAGE_KEY, JSON.stringify(autoFlowState)); } catch { /* ignore */ }
+      try {
+        localStorage.setItem(AUTO_FLOW_STORAGE_KEY, JSON.stringify(autoFlowState));
+      } catch {
+        /* ignore */
+      }
       autoFlowSync();
       autoFlowRenderStage();
     }
@@ -578,10 +624,17 @@ async function autoFlowPullRemoteState() {
       const mergedSchedule: AutoFlowSchedule = {
         ...prevSchedule,
         enabled: Boolean(remote.schedule.enabled),
-        repeat: remote.schedule.repeat === "weekdays" || remote.schedule.repeat === "once" ? remote.schedule.repeat : prevSchedule.repeat,
-        time: /^\d{2}:\d{2}$/.test(String(remote.schedule.time || "")) ? String(remote.schedule.time) : prevSchedule.time,
-        date: /^\d{4}-\d{2}-\d{2}$/.test(String(remote.schedule.date || "")) ? String(remote.schedule.date) : prevSchedule.date,
-        lastSlot: Math.max(prevSchedule.lastSlot || 0, Number(remote.schedule.lastSlot) || 0)
+        repeat:
+          remote.schedule.repeat === "weekdays" || remote.schedule.repeat === "once"
+            ? remote.schedule.repeat
+            : prevSchedule.repeat,
+        time: /^\d{2}:\d{2}$/.test(String(remote.schedule.time || ""))
+          ? String(remote.schedule.time)
+          : prevSchedule.time,
+        date: /^\d{4}-\d{2}-\d{2}$/.test(String(remote.schedule.date || ""))
+          ? String(remote.schedule.date)
+          : prevSchedule.date,
+        lastSlot: Math.max(prevSchedule.lastSlot || 0, Number(remote.schedule.lastSlot) || 0),
       };
       autoFlowWriteSchedule(mergedSchedule);
       autoFlowRenderSchedule();
@@ -671,32 +724,38 @@ interface AutoFlowLiveMetrics {
   updatedAt: number;
 }
 
-
 let autoFlowLive: AutoFlowLiveMetrics | null = null;
-
 
 /** 本轮运行每一步的数量：卡片「查看结果」上的数字与节点详情「本次」都用它 */
 function autoFlowRunCount(key: string): { value: number; of: number } {
   const artifacts = autoFlowEnsure().artifacts!;
-  if (key === "prospect") return { value: autoFlowSelectedCandidates().length, of: artifacts.opportunities.length };
+  if (key === "prospect")
+    return { value: autoFlowSelectedCandidates().length, of: artifacts.opportunities.length };
   if (key === "research") {
     const targets = autoFlowSelectedCandidates();
-    return { value: targets.filter((item) => artifacts.researched[item.id]).length, of: targets.length };
+    return {
+      value: targets.filter((item) => artifacts.researched[item.id]).length,
+      of: targets.length,
+    };
   }
   if (key === "compose") {
     const ready = artifacts.opportunities.filter((item) => artifacts.researched[item.id]).length;
     return { value: artifacts.drafts.length, of: ready };
   }
   if (key === "send") {
-    return { value: artifacts.sent.filter((item) => item.ok).length, of: artifacts.drafts.filter((draft) => draft.to).length };
+    return {
+      value: artifacts.sent.filter((item) => item.ok).length,
+      of: artifacts.drafts.filter((draft) => draft.to).length,
+    };
   }
   if (key === "monitor") {
     // 第 5 步的分母是「这一批真发出去几封」，分子是「其中被打开几封」——和下方指标卡同口径
     const snapshot = autoFlowMonitorData;
-    const engagement = snapshot && snapshot.batchId === artifacts.batchId ? snapshot.engagement : null;
+    const engagement =
+      snapshot && snapshot.batchId === artifacts.batchId ? snapshot.engagement : null;
     return {
       value: engagement ? engagement.opened : 0,
-      of: engagement ? engagement.sent : artifacts.sent.filter((item) => item.ok).length
+      of: engagement ? engagement.sent : artifacts.sent.filter((item) => item.ok).length,
     };
   }
   return { value: 0, of: 0 };
@@ -704,7 +763,8 @@ function autoFlowRunCount(key: string): { value: number; of: number } {
 
 function autoFlowLiveTextOf(key: string) {
   const { value, of } = autoFlowRunCount(key);
-  if (key === "prospect") return of ? (value === of ? `找到 ${of} 家` : `选中 ${value} / ${of} 家`) : "还没有候选";
+  if (key === "prospect")
+    return of ? (value === of ? `找到 ${of} 家` : `选中 ${value} / ${of} 家`) : "还没有候选";
   if (key === "research") return of ? `已背调 ${value} / ${of} 家` : "等第 1 步交来名单";
   if (key === "compose") return of ? `已写 ${value} / ${of} 封` : "等背调通过的公司";
   if (key === "monitor") {
@@ -733,13 +793,19 @@ async function loadAutoFlowLive() {
   try {
     const [performance, opportunities] = await Promise.allSettled([
       api<{ performance?: { metrics?: Record<string, unknown> } }>("/api/prospect-performance"),
-      api<{ opportunities?: Array<{ lastDevelopmentEmailAt?: string; scorecard?: { icpMatch?: { score?: number } } }> }>(
-        "/api/tools/website-opportunities"
-      )
+      api<{
+        opportunities?: Array<{
+          lastDevelopmentEmailAt?: string;
+          scorecard?: { icpMatch?: { score?: number } };
+        }>;
+      }>("/api/tools/website-opportunities"),
     ]);
-    const metrics = performance.status === "fulfilled" ? performance.value.performance?.metrics || {} : {};
-    const list = opportunities.status === "fulfilled" ? opportunities.value.opportunities || [] : [];
-    const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+    const metrics =
+      performance.status === "fulfilled" ? performance.value.performance?.metrics || {} : {};
+    const list =
+      opportunities.status === "fulfilled" ? opportunities.value.opportunities || [] : [];
+    const count = (value: unknown) =>
+      typeof value === "number" && Number.isFinite(value) ? value : 0;
     next = {
       candidates: count(metrics.candidates) || list.length,
       verified: list.filter((item) => Number(item.scorecard?.icpMatch?.score || 0) > 0).length,
@@ -747,7 +813,7 @@ async function loadAutoFlowLive() {
       contacted: count(metrics.contacted),
       replies: count(metrics.validReplies),
       leads: count(metrics.leads),
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
     };
   } catch {
     next = null;
@@ -777,7 +843,9 @@ function autoFlowStageLabel(status: AutoFlowStatus, progress: number) {
 
 function autoFlowFocusStep() {
   const state = autoFlowEnsure();
-  const known = autoFlowFocusPinned ? AUTO_FLOW_STEPS.find((item) => item.key === autoFlowFocusKey) : undefined;
+  const known = autoFlowFocusPinned
+    ? AUTO_FLOW_STEPS.find((item) => item.key === autoFlowFocusKey)
+    : undefined;
   if (known) return known;
   const running = AUTO_FLOW_STEPS.find((item) => state.status[item.key] === "running");
   if (running) return running;
@@ -801,7 +869,10 @@ function autoFlowRenderStage() {
   const status = state.status[step.key] || "idle";
   // 第 5 步不是「跑一下」而是「一直盯着」：完成后标签写「监控中」，详情区换成实时读数
   const isMonitor = step.key === "monitor";
-  const tagText = isMonitor && status === "done" ? "监控中" : autoFlowStageLabel(status, state.progress[step.key] || 0);
+  const tagText =
+    isMonitor && status === "done"
+      ? "监控中"
+      : autoFlowStageLabel(status, state.progress[step.key] || 0);
   box.innerHTML = `
     <div class="af-stage-head">
       <span class="af-stage-no">第 ${AUTO_FLOW_STEPS.indexOf(step) + 1} 步</span>
@@ -815,12 +886,14 @@ function autoFlowRenderStage() {
       <span class="af-io-chip"><span>输入</span><b>${escapeHtml(step.input)}</b></span>
       <span class="af-io-chip"><span>产出</span><b>${escapeHtml(step.output)}</b></span>
     </div>
-    ${isMonitor
-      ? `<section class="af-mon" data-role="mon-body" aria-label="这一批的打开与回复">${autoFlowMonitorBodyHtml()}</section>`
-      : `<aside class="af-stage-run" aria-label="本次进度">
+    ${
+      isMonitor
+        ? `<section class="af-mon" data-role="mon-body" aria-label="这一批的打开与回复">${autoFlowMonitorBodyHtml()}</section>`
+        : `<aside class="af-stage-run" aria-label="本次进度">
       <div class="af-stage-run-h"><span>本次进度</span><b data-role="stage-run-count"></b></div>
       <ul class="af-stage-run-rows" data-role="stage-run-rows"></ul>
-    </aside>`}
+    </aside>`
+    }
     <details class="af-stage-prompt">
       <summary>这一步按什么要求执行</summary>
       <p>${escapeHtml(step.prompt)}</p>
@@ -828,8 +901,13 @@ function autoFlowRenderStage() {
       step.key === "send" && autoFlowSendPending
         ? `<div class="af-send-confirm">
             <p class="af-send-confirm-title">发送前确认：共 ${artifacts.drafts.filter((draft) => draft.to).length} 封真实外发</p>
-            <ul>${artifacts.drafts.filter((draft) => draft.to).map((draft) =>
-              `<li data-af-draft="${escapeHtml(draft.prospectId)}" tabindex="0" role="button" title="点开查看全文、修改"><b>${escapeHtml(draft.company)}</b><span>${escapeHtml(draft.to)}</span><span>${escapeHtml(draft.subject)}</span><i>查看 / 编辑</i></li>`).join("")}</ul>
+            <ul>${artifacts.drafts
+              .filter((draft) => draft.to)
+              .map(
+                (draft) =>
+                  `<li data-af-draft="${escapeHtml(draft.prospectId)}" tabindex="0" role="button" title="点开查看全文、修改"><b>${escapeHtml(draft.company)}</b><span>${escapeHtml(draft.to)}</span><span>${escapeHtml(draft.subject)}</span><i>查看 / 编辑</i></li>`,
+              )
+              .join("")}</ul>
             <div class="af-send-confirm-sender">
               <label><span>发信身份</span>
                 <select data-af-sender-select aria-label="本轮开发信用哪个邮箱发出"></select>
@@ -879,13 +957,21 @@ function autoFlowFillStageRun() {
     if (countEl) countEl.textContent = autoFlowLiveTextOf(key);
     const limit = 6;
     rowsEl.innerHTML = payload.rows.length
-      ? payload.rows.slice(0, limit).map((row) => `
+      ? payload.rows
+          .slice(0, limit)
+          .map(
+            (row) => `
           <li data-tone="${row.tone || "wait"}"${key === "research" && row.id ? ` data-af-report="${escapeHtml(row.id)}" class="is-link" title="查看完整背调报告"` : (key === "compose" || key === "send") && row.id ? ` data-af-draft="${escapeHtml(row.id)}" class="is-link" title="查看并编辑这封信"` : ""}>
             <i aria-hidden="true"></i>
             <span class="af-run-name" title="${escapeHtml(row.c1)}">${escapeHtml(row.c1)}</span>
             <span class="af-run-note" title="${escapeHtml(row.c2)}">${escapeHtml(row.c2)}</span>
             ${row.tag ? `<em class="${row.tone || "wait"}">${escapeHtml(row.tag)}</em>` : ""}
-          </li>`).join("") + (payload.rows.length > limit ? `<li class="af-run-more"><button type="button" data-af-stage-more="${escapeHtml(key)}">还有 ${payload.rows.length - limit} 条，查看全部</button></li>` : "")
+          </li>`,
+          )
+          .join("") +
+        (payload.rows.length > limit
+          ? `<li class="af-run-more"><button type="button" data-af-stage-more="${escapeHtml(key)}">还有 ${payload.rows.length - limit} 条，查看全部</button></li>`
+          : "")
       : `<li class="af-run-empty">${key === "prospect" ? `开始后会显示找到的公司，这次目标 ${autoFlowEnsure().targetCount || AUTO_FLOW_TARGET_DEFAULT} 家` : "这一步还没开始，开始后逐条显示在这里"}</li>`;
   });
 }
@@ -901,7 +987,10 @@ function autoFlowSyncStage() {
   const tag = qs<HTMLElement>('#afStage [data-role="stage-tag"]');
   if (tag) {
     const status = state.status[desired.key] || "idle";
-    tag.textContent = desired.key === "monitor" && status === "done" ? "监控中" : autoFlowStageLabel(status, state.progress[desired.key] || 0);
+    tag.textContent =
+      desired.key === "monitor" && status === "done"
+        ? "监控中"
+        : autoFlowStageLabel(status, state.progress[desired.key] || 0);
   }
   const live = qs<HTMLElement>('#afStage [data-role="stage-live"]');
   if (live) live.textContent = autoFlowLiveTextOf(desired.key);
@@ -913,7 +1002,7 @@ const AUTO_FLOW_RESULT_HEADERS: Record<string, [string, string, string]> = {
   research: ["公司", "核验等级", "置信度"],
   compose: ["收件人", "主题", "生成时间"],
   send: ["收件人", "主题", "投递状态"],
-  monitor: ["收件人", "最新状态", "时间"]
+  monitor: ["收件人", "最新状态", "时间"],
 };
 
 interface AutoFlowResultRow {
@@ -953,7 +1042,12 @@ interface AutoFlowMonitorData {
    * 这批信用的发件邮箱里，有几个在 IMAP 监听范围内。
    * 回信 / 退信只能靠收件箱同步回写，没覆盖到的邮箱这两栏永远是 0 —— 面板要说清楚。
    */
-  replyCoverage: { watchers: number; senders: string[]; uncovered: string[]; unknownSender: number };
+  replyCoverage: {
+    watchers: number;
+    senders: string[];
+    uncovered: string[];
+    unknownSender: number;
+  };
   /** 取数时间（毫秒），用于「上次刷新 hh:mm:ss」 */
   at: number;
 }
@@ -961,7 +1055,6 @@ interface AutoFlowMonitorData {
 let autoFlowMonitorData: AutoFlowMonitorData | null = null;
 let autoFlowMonitorLoading = false;
 let autoFlowMonitorError = "";
-
 
 /** 进入页面后静默取一次，让卡片上的条数与展开看到的表完全一致。 */
 async function prefetchAutoFlowResults() {
@@ -982,16 +1075,15 @@ function autoFlowResultTimeOf(value: unknown) {
  */
 async function loadAutoFlowResult(key: string): Promise<AutoFlowResultPayload> {
   const artifacts = autoFlowEnsure().artifacts!;
-  const shortTime = (value: string) => autoFlowResultTimeOf(value);
   let rows: AutoFlowResultRow[] = [];
   if (key === "prospect") {
     const picked = new Set(autoFlowSelectedCandidates().map((item) => item.id));
     rows = artifacts.opportunities.map((item) => ({
       c1: item.company,
-      c2: `${item.country || "—"}　${item.business || ""}`.trim(),
+      c2: `${item.country || "—"} ${item.business || ""}`.trim(),
       c3: item.email || "缺邮箱",
       tag: picked.has(item.id) ? "已选" : "未选",
-      tone: picked.has(item.id) ? "ok" : "wait"
+      tone: picked.has(item.id) ? "ok" : "wait",
     }));
   } else if (key === "research") {
     rows = autoFlowSelectedCandidates().map((item) => {
@@ -1003,7 +1095,7 @@ async function loadAutoFlowResult(key: string): Promise<AutoFlowResultPayload> {
         c2: result ? result.verdict || "已完成" : done ? "背调没有结果，已跳过" : "等待背调",
         c3: result ? `${result.score} 分` : "—",
         tag: result ? "已背调" : done ? "已跳过" : "待背调",
-        tone: result ? "ok" : done ? "warn" : "wait"
+        tone: result ? "ok" : done ? "warn" : "wait",
       };
     });
   } else if (key === "compose") {
@@ -1013,19 +1105,34 @@ async function loadAutoFlowResult(key: string): Promise<AutoFlowResultPayload> {
       c2: draft.subject,
       c3: draft.engineNote,
       tag: draft.to ? "可发送" : "缺邮箱",
-      tone: draft.to ? "ok" : "warn"
+      tone: draft.to ? "ok" : "warn",
     }));
   } else if (key === "send") {
     const sentKeys = new Set(artifacts.sent.map((item) => `${item.to}|${item.subject}`));
     rows = [
-      ...artifacts.sent.map((item) => ({ c1: item.to, c2: item.subject, c3: item.note, tag: item.ok ? "已发出" : "被拦下", tone: (item.ok ? "ok" : "warn") as AutoFlowResultRow["tone"] })),
-      ...artifacts.drafts.filter((draft) => draft.to && !sentKeys.has(`${draft.to}|${draft.subject}`))
-        .map((draft) => ({ id: draft.prospectId, c1: draft.to, c2: draft.subject, c3: "—", tag: "待确认发送", tone: "wait" as const }))
+      ...artifacts.sent.map((item) => ({
+        c1: item.to,
+        c2: item.subject,
+        c3: item.note,
+        tag: item.ok ? "已发出" : "被拦下",
+        tone: (item.ok ? "ok" : "warn") as AutoFlowResultRow["tone"],
+      })),
+      ...artifacts.drafts
+        .filter((draft) => draft.to && !sentKeys.has(`${draft.to}|${draft.subject}`))
+        .map((draft) => ({
+          id: draft.prospectId,
+          c1: draft.to,
+          c2: draft.subject,
+          c3: "—",
+          tag: "待确认发送",
+          tone: "wait" as const,
+        })),
     ];
   } else if (key === "monitor") {
     // 回复最要紧，其次退信（要停发），再是打开过的；剩下的按发出时间倒序垫底
     const data = await loadAutoFlowMonitor();
-    const rank = (row: AutoFlowRunRow) => row.repliedAt ? 0 : row.bouncedAt ? 1 : row.openCount > 0 ? 2 : 3;
+    const rank = (row: AutoFlowRunRow) =>
+      row.repliedAt ? 0 : row.bouncedAt ? 1 : row.openCount > 0 ? 2 : 3;
     rows = (data?.rows || [])
       .slice()
       .sort((a, b) => rank(a) - rank(b) || String(b.sentAt).localeCompare(String(a.sentAt)))
@@ -1035,16 +1142,26 @@ async function loadAutoFlowResult(key: string): Promise<AutoFlowResultPayload> {
           : row.bouncedAt
             ? { tag: "退信", tone: "warn" as const, when: row.bouncedAt, note: "退信时间" }
             : row.openCount > 0
-              ? { tag: `已打开 ${row.openCount} 次`, tone: "ok" as const, when: row.firstOpenedAt, note: "首次打开" }
+              ? {
+                  tag: `已打开 ${row.openCount} 次`,
+                  tone: "ok" as const,
+                  when: row.firstOpenedAt,
+                  note: "首次打开",
+                }
               : row.dispatchStatus !== "sent"
                 ? { tag: "未确认送达", tone: "warn" as const, when: row.sentAt, note: "发出时间" }
-                : { tag: "已送达 · 未打开", tone: "wait" as const, when: row.sentAt, note: "发出时间" };
+                : {
+                    tag: "已送达 · 未打开",
+                    tone: "wait" as const,
+                    when: row.sentAt,
+                    note: "发出时间",
+                  };
         return {
           c1: row.to || "—",
           c2: `${row.subject || "（无主题）"} · ${state.tag}`,
           c3: `${state.note} ${autoFlowResultTimeOf(state.when)}`,
           tag: state.tag,
-          tone: state.tone
+          tone: state.tone,
         };
       });
   }
@@ -1095,61 +1212,104 @@ function autoFlowShowCompanyDetail(key: string) {
   const scorecard = (item.scorecard || {}) as Record<string, unknown>;
   const icp = (scorecard.icpMatch || {}) as Record<string, unknown>;
   const vqa = (scorecard.vqa || {}) as Record<string, unknown>;
-  const evidence = Array.isArray(item.sourceEvidence) ? item.sourceEvidence as Array<Record<string, unknown>> : [];
-  const checks = Array.isArray(verification.checks) ? verification.checks as Array<Record<string, unknown>> : [];
-  const checkedSources = Array.isArray(searchReport.checkedSources) ? searchReport.checkedSources as Array<Record<string, unknown>> : [];
-  const contacts = Array.isArray(item.extractedContacts) ? item.extractedContacts as Array<Record<string, unknown>> : [];
-  const tags = [item.business, item.description, item.coverageClassification].map((value) => autoFlowDetailValue(value)).filter((value) => value !== "—");
+  const evidence = Array.isArray(item.sourceEvidence)
+    ? (item.sourceEvidence as Array<Record<string, unknown>>)
+    : [];
+  const checks = Array.isArray(verification.checks)
+    ? (verification.checks as Array<Record<string, unknown>>)
+    : [];
+  const checkedSources = Array.isArray(searchReport.checkedSources)
+    ? (searchReport.checkedSources as Array<Record<string, unknown>>)
+    : [];
+  const contacts = Array.isArray(item.extractedContacts)
+    ? (item.extractedContacts as Array<Record<string, unknown>>)
+    : [];
+  const tags = [item.business, item.description, item.coverageClassification]
+    .map((value) => autoFlowDetailValue(value))
+    .filter((value) => value !== "—");
 
-  const basic = autoFlowDetailSection("基本信息", [
-    autoFlowDetailKv("公司", escapeHtml(autoFlowDetailValue(item.company))),
-    autoFlowDetailKv("国家 / 地区", escapeHtml(autoFlowDetailValue(item.country))),
-    autoFlowDetailKv("业务", escapeHtml(autoFlowDetailValue(item.business))),
-    autoFlowDetailKv("状态", escapeHtml(autoFlowDetailValue(item.status))),
-    autoFlowDetailKv("来源", escapeHtml(autoFlowDetailValue(item.sourceLabel || item.source))),
-    autoFlowDetailKv("创建时间", escapeHtml(autoFlowDetailValue(item.createdAt)))
-  ].join(""));
+  const basic = autoFlowDetailSection(
+    "基本信息",
+    [
+      autoFlowDetailKv("公司", escapeHtml(autoFlowDetailValue(item.company))),
+      autoFlowDetailKv("国家 / 地区", escapeHtml(autoFlowDetailValue(item.country))),
+      autoFlowDetailKv("业务", escapeHtml(autoFlowDetailValue(item.business))),
+      autoFlowDetailKv("状态", escapeHtml(autoFlowDetailValue(item.status))),
+      autoFlowDetailKv("来源", escapeHtml(autoFlowDetailValue(item.sourceLabel || item.source))),
+      autoFlowDetailKv("创建时间", escapeHtml(autoFlowDetailValue(item.createdAt))),
+    ].join(""),
+  );
 
-  const website = autoFlowDetailSection("官网与业务标签", [
-    autoFlowDetailKv("官网", autoFlowDetailLink(item.website)),
-    autoFlowDetailKv("业务标签", tags.length ? escapeHtml(tags.join(" · ")) : "—"),
-    autoFlowDetailKv("公司简介", escapeHtml(autoFlowDetailValue(item.description)))
-  ].join(""));
+  const website = autoFlowDetailSection(
+    "官网与业务标签",
+    [
+      autoFlowDetailKv("官网", autoFlowDetailLink(item.website)),
+      autoFlowDetailKv("业务标签", tags.length ? escapeHtml(tags.join(" · ")) : "—"),
+      autoFlowDetailKv("公司简介", escapeHtml(autoFlowDetailValue(item.description))),
+    ].join(""),
+  );
 
   const icpBody = [
     autoFlowDetailKv("ICP 匹配分", escapeHtml(autoFlowDetailValue(icp.score))),
     autoFlowDetailKv("评估状态", escapeHtml(autoFlowDetailValue(icp.status))),
-    autoFlowDetailKv("通过资格门禁", vqa.qualified === true ? "是" : vqa.qualified === false ? "否" : "—"),
-    autoFlowDetailKv("原因码", escapeHtml((Array.isArray(vqa.reasonCodes) ? vqa.reasonCodes : []).join("、") || "—")),
-    autoFlowDetailKv("ICP 证据引用", escapeHtml((Array.isArray(icp.evidenceRefs) ? icp.evidenceRefs : []).join("、") || "—"))
+    autoFlowDetailKv(
+      "通过资格门禁",
+      vqa.qualified === true ? "是" : vqa.qualified === false ? "否" : "—",
+    ),
+    autoFlowDetailKv(
+      "原因码",
+      escapeHtml((Array.isArray(vqa.reasonCodes) ? vqa.reasonCodes : []).join("、") || "—"),
+    ),
+    autoFlowDetailKv(
+      "ICP 证据引用",
+      escapeHtml((Array.isArray(icp.evidenceRefs) ? icp.evidenceRefs : []).join("、") || "—"),
+    ),
   ].join("");
   const icpSection = autoFlowDetailSection("ICP 评估", icpBody);
 
-  const research = autoFlowDetailSection("背调结论与证据", [
-    autoFlowDetailKv("核验等级", escapeHtml(autoFlowDetailValue(verification.levelLabel || verification.level))),
-    autoFlowDetailKv("结论", escapeHtml(autoFlowDetailValue(verification.conclusion))),
-    autoFlowDetailKv("生成时间", escapeHtml(autoFlowDetailValue(verification.generatedAt))),
-    checks.length
-      ? `<ul class="afd-list">${checks.map((check) => `<li><b>${escapeHtml(autoFlowDetailValue(check.label || check.code))}</b> · ${escapeHtml(autoFlowDetailValue(check.status))}<br>${escapeHtml(autoFlowDetailValue(check.summary))}<br><small>${escapeHtml(autoFlowDetailValue(check.source))}</small></li>`).join("")}</ul>`
-      : '<p class="afd-none">暂无逐项核验记录</p>',
-    autoFlowDetailKv("搜索报告", escapeHtml(autoFlowDetailValue(searchReport.summary))),
-    checkedSources.length
-      ? `<ul class="afd-list">${checkedSources.map((source) => `<li>${autoFlowDetailLink(source.url, autoFlowDetailValue(source.title))}<br>${escapeHtml(autoFlowDetailValue(source.finding))}<br><small>${escapeHtml((Array.isArray(source.verifiedFields) ? source.verifiedFields : []).join("、") || "—")}</small></li>`).join("")}</ul>`
-      : '<p class="afd-none">暂无已核查来源</p>'
-  ].join(""));
+  const research = autoFlowDetailSection(
+    "背调结论与证据",
+    [
+      autoFlowDetailKv(
+        "核验等级",
+        escapeHtml(autoFlowDetailValue(verification.levelLabel || verification.level)),
+      ),
+      autoFlowDetailKv("结论", escapeHtml(autoFlowDetailValue(verification.conclusion))),
+      autoFlowDetailKv("生成时间", escapeHtml(autoFlowDetailValue(verification.generatedAt))),
+      checks.length
+        ? `<ul class="afd-list">${checks.map((check) => `<li><b>${escapeHtml(autoFlowDetailValue(check.label || check.code))}</b> · ${escapeHtml(autoFlowDetailValue(check.status))}<br>${escapeHtml(autoFlowDetailValue(check.summary))}<br><small>${escapeHtml(autoFlowDetailValue(check.source))}</small></li>`).join("")}</ul>`
+        : '<p class="afd-none">暂无逐项核验记录</p>',
+      autoFlowDetailKv("搜索报告", escapeHtml(autoFlowDetailValue(searchReport.summary))),
+      checkedSources.length
+        ? `<ul class="afd-list">${checkedSources.map((source) => `<li>${autoFlowDetailLink(source.url, autoFlowDetailValue(source.title))}<br>${escapeHtml(autoFlowDetailValue(source.finding))}<br><small>${escapeHtml((Array.isArray(source.verifiedFields) ? source.verifiedFields : []).join("、") || "—")}</small></li>`).join("")}</ul>`
+        : '<p class="afd-none">暂无已核查来源</p>',
+    ].join(""),
+  );
 
-  const sources = autoFlowDetailSection("来源链接", evidence.length
-    ? `<ul class="afd-list">${evidence.map((source) => `<li>${autoFlowDetailLink(source.sourceUrl, autoFlowDetailValue(source.providerId || source.sourceUrl))}${autoFlowDetailUrl(source.officialWebsite) ? ` · ${autoFlowDetailLink(source.officialWebsite, "官网")}` : ""}<br>${escapeHtml(autoFlowDetailValue(source.evidenceSummary))}<br><small>${escapeHtml(autoFlowDetailValue(source.recordType))} · ${escapeHtml(autoFlowDetailValue(source.fetchedAt))}</small></li>`).join("")}</ul>`
-    : '<p class="afd-none">暂无来源证据记录</p>');
+  const sources = autoFlowDetailSection(
+    "来源链接",
+    evidence.length
+      ? `<ul class="afd-list">${evidence.map((source) => `<li>${autoFlowDetailLink(source.sourceUrl, autoFlowDetailValue(source.providerId || source.sourceUrl))}${autoFlowDetailUrl(source.officialWebsite) ? ` · ${autoFlowDetailLink(source.officialWebsite, "官网")}` : ""}<br>${escapeHtml(autoFlowDetailValue(source.evidenceSummary))}<br><small>${escapeHtml(autoFlowDetailValue(source.recordType))} · ${escapeHtml(autoFlowDetailValue(source.fetchedAt))}</small></li>`).join("")}</ul>`
+      : '<p class="afd-none">暂无来源证据记录</p>',
+  );
 
   const contactFinding = (searchReport.contactFinding || {}) as Record<string, unknown>;
-  const contactsSection = autoFlowDetailSection("联系人与联系方式", [
-    autoFlowDetailKv("联系方式核验", escapeHtml(autoFlowDetailValue(contactFinding.status))),
-    autoFlowDetailKv("联系方式来源", autoFlowDetailLink(contactFinding.sourceUrl)),
-    contacts.length
-      ? `<ul class="afd-list">${contacts.slice(0, 25).map((contact) => `<li><b>${escapeHtml(autoFlowDetailValue(contact.name))}</b> · ${escapeHtml(autoFlowDetailValue(contact.title))}<br>${contactChannelsHtml(contact as NonNullable<WebsiteOpportunity["extractedContacts"]>[number])}${contactScoreDimensionsHtml(contact as NonNullable<WebsiteOpportunity["extractedContacts"]>[number])}<br><small>${escapeHtml(autoFlowDetailValue(contact.sourceLabel || contact.source))} · ${autoFlowDetailLink(contact.evidenceUrl, "证据")}</small></li>`).join("")}</ul>`
-      : '<p class="afd-none">暂无结构化联系人</p>'
-  ].join(""));
+  const contactsSection = autoFlowDetailSection(
+    "联系人与联系方式",
+    [
+      autoFlowDetailKv("联系方式核验", escapeHtml(autoFlowDetailValue(contactFinding.status))),
+      autoFlowDetailKv("联系方式来源", autoFlowDetailLink(contactFinding.sourceUrl)),
+      contacts.length
+        ? `<ul class="afd-list">${contacts
+            .slice(0, 25)
+            .map(
+              (contact) =>
+                `<li><b>${escapeHtml(autoFlowDetailValue(contact.name))}</b> · ${escapeHtml(autoFlowDetailValue(contact.title))}<br>${contactChannelsHtml(contact as NonNullable<WebsiteOpportunity["extractedContacts"]>[number])}${contactScoreDimensionsHtml(contact as NonNullable<WebsiteOpportunity["extractedContacts"]>[number])}<br><small>${escapeHtml(autoFlowDetailValue(contact.sourceLabel || contact.source))} · ${autoFlowDetailLink(contact.evidenceUrl, "证据")}</small></li>`,
+            )
+            .join("")}</ul>`
+        : '<p class="afd-none">暂无结构化联系人</p>',
+    ].join(""),
+  );
 
   let overlay = qs<HTMLElement>("#afCompanyDetail");
   if (!overlay) {
@@ -1208,11 +1368,13 @@ function autoFlowRenderResult(key: string, payload?: AutoFlowResultPayload, erro
                 (row) =>
                   `<tr><td>${row.detailKey ? `<button class="link af-company-link" type="button" data-detail="${escapeHtml(row.detailKey)}" title="查看公司背景详情">${escapeHtml(row.c1)}</button>` : escapeHtml(row.c1)}</td><td>${escapeHtml(row.c2)}</td><td>${escapeHtml(row.c3)}${
                     row.tag ? ` <em class="${row.tone || "wait"}">${escapeHtml(row.tag)}</em>` : ""
-                  }</td></tr>`
+                  }</td></tr>`,
               )
               .join("")}</tbody>
           </table></div>`
-        : '<div class="af-result-empty">这一步本次还没有产出。以前的记录在右上角「打开' + escapeHtml(step.viewLabel) + '」里。</div>';
+        : '<div class="af-result-empty">这一步本次还没有产出。以前的记录在右上角「打开' +
+          escapeHtml(step.viewLabel) +
+          "」里。</div>";
 
   box.innerHTML = `
     <div class="af-result-h">
@@ -1231,27 +1393,43 @@ function autoFlowRenderResult(key: string, payload?: AutoFlowResultPayload, erro
 
 // ---------- 关键人 / 邮箱 ----------
 /** 从获客结果里取关键人：优先结构化的人员联系人，其次 CLI 给的 contact 文本（常见「姓名 - 岗位」） */
-function autoFlowPeopleOf(item: { contact?: string; extractedContacts?: Array<{ kind: string; name: string; title: string; emails: string[] }> }): AutoFlowPerson[] {
+function autoFlowPeopleOf(item: {
+  contact?: string;
+  extractedContacts?: Array<{ kind: string; name: string; title: string; emails: string[] }>;
+}): AutoFlowPerson[] {
   const people: AutoFlowPerson[] = (item.extractedContacts || [])
     .filter((contact) => contact.kind === "person" && (contact.name || contact.title))
-    .map((contact) => ({ name: contact.name.trim(), title: contact.title.trim(), email: contact.emails?.[0] || "" }));
+    .map((contact) => ({
+      name: contact.name.trim(),
+      title: contact.title.trim(),
+      email: contact.emails?.[0] || "",
+    }));
   const raw = String(item.contact || "").trim();
   if (!people.length && raw && !/@/.test(raw)) {
     const [name, ...rest] = raw.split(/\s*[-–—|,，(（]\s*/);
-    people.push({ name: name || raw, title: rest.join(" ").replace(/[)）]$/, "").trim(), email: "" });
+    people.push({
+      name: name || raw,
+      title: rest
+        .join(" ")
+        .replace(/[)）]$/, "")
+        .trim(),
+      email: "",
+    });
   }
   return autoFlowDedupePeople(people);
 }
 
 function autoFlowDedupePeople(people: AutoFlowPerson[]) {
   const seen = new Set<string>();
-  return people.filter((person) => {
-    const key = `${person.name.toLowerCase()}|${person.email.toLowerCase()}`;
-    if (!person.name && !person.email) return false;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  }).slice(0, 6);
+  return people
+    .filter((person) => {
+      const key = `${person.name.toLowerCase()}|${person.email.toLowerCase()}`;
+      if (!person.name && !person.email) return false;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 6);
 }
 
 /** 背调报告里的关键人：事实里标为联系人/负责人/决策人的条目，以及联系方式里的邮箱 */
@@ -1262,18 +1440,35 @@ function autoFlowMergeResearch(candidate: AutoFlowCandidate, research: Backgroun
     .filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
   const people = [
     // 背调报告里的结构化关键人排最前（有岗位、有出处）
-    ...(research.keyPeople || []).map((person) => ({ name: person.name, title: person.title, email: person.email })),
-    ...(candidate.people || [])
+    ...(research.keyPeople || []).map((person) => ({
+      name: person.name,
+      title: person.title,
+      email: person.email,
+    })),
+    ...(candidate.people || []),
   ];
   // 发信邮箱：候选本身没有时，优先用关键人的个人邮箱，其次公司邮箱
-  if (!candidate.email) candidate.email = people.find((person) => person.email)?.email || emails[0] || "";
+  if (!candidate.email)
+    candidate.email = people.find((person) => person.email)?.email || emails[0] || "";
   for (const fact of research.facts || []) {
-    if (!/联系人|关键人|决策|负责人|采购|经理|总监|CEO|owner|director|manager|buyer|purchas|contact/i.test(fact.label)) continue;
+    if (
+      !/联系人|关键人|决策|负责人|采购|经理|总监|CEO|owner|director|manager|buyer|purchas|contact/i.test(
+        fact.label,
+      )
+    )
+      continue;
     const value = String(fact.value || "").trim();
     if (!value || value === "待核实") continue;
     const email = /[^\s@，,;；]+@[^\s@，,;；]+\.[a-z]{2,}/i.exec(value)?.[0] || "";
-    const name = value.replace(email, "").split(/[，,;；|]/)[0]!.trim();
-    people.push({ name: name || value, title: /联系人|contact/i.test(fact.label) ? "" : fact.label, email });
+    const name = value
+      .replace(email, "")
+      .split(/[，,;；|]/)[0]!
+      .trim();
+    people.push({
+      name: name || value,
+      title: /联系人|contact/i.test(fact.label) ? "" : fact.label,
+      email,
+    });
   }
   candidate.people = autoFlowDedupePeople(people);
 }
@@ -1290,19 +1485,21 @@ function autoFlowResearchTableHtml() {
   if (!targets.length) return '<div class="af-result-empty">还没有交给背调的公司。</div>';
   return `<div class="af-tbl-wrap"><table class="af-tbl af-rs-tbl">
     <thead><tr><th>公司</th><th>关键人</th><th>邮箱</th><th>背调结论</th><th>匹配分</th></tr></thead>
-    <tbody>${targets.map((item) => {
-      const done = Object.prototype.hasOwnProperty.call(artifacts.researched, item.id);
-      const result = artifacts.researched[item.id];
-      const people = item.people || [];
-      const first = people[0];
-      return `<tr data-af-report="${escapeHtml(item.id)}" tabindex="0" role="button" aria-label="查看 ${escapeHtml(item.company)} 的背调报告">
+    <tbody>${targets
+      .map((item) => {
+        const done = Object.prototype.hasOwnProperty.call(artifacts.researched, item.id);
+        const result = artifacts.researched[item.id];
+        const people = item.people || [];
+        const first = people[0];
+        return `<tr data-af-report="${escapeHtml(item.id)}" tabindex="0" role="button" aria-label="查看 ${escapeHtml(item.company)} 的背调报告">
         <td><b>${escapeHtml(item.company)}</b><small>${escapeHtml(item.country || "")}</small></td>
         <td>${first ? `<b class="af-rs-person">${escapeHtml(first.name || "（未署名）")}</b><small>${escapeHtml(first.title || "岗位未知")}${people.length > 1 ? `，另有 ${people.length - 1} 人` : ""}</small>` : '<span class="af-rs-none">未找到具名联系人</span>'}</td>
         <td>${item.email ? `<span class="af-rs-mail">${escapeHtml(item.email)}</span>` : '<em class="warn">缺邮箱</em>'}</td>
         <td><span class="af-rs-verdict">${result ? escapeHtml(result.verdict || "已完成") : done ? '<span class="af-rs-none">背调没有结果，已跳过</span>' : '<span class="af-rs-none">等待背调</span>'}</span></td>
         <td>${result ? `<span class="af-rs-score" data-tone="${result.score >= 75 ? "ok" : result.score >= 50 ? "mid" : "low"}">${result.score}</span>` : done ? '<em class="warn">已跳过</em>' : "<em>待背调</em>"}</td>
       </tr>`;
-    }).join("")}</tbody>
+      })
+      .join("")}</tbody>
   </table></div>`;
 }
 
@@ -1316,24 +1513,50 @@ async function openAutoFlowReport(candidateId: string) {
   const title = `${candidate.company} 背调报告`;
   let research = autoFlowReports.get(candidateId) || null;
   if (!research) {
-    openModal(title, '<div class="af-report-loading">正在读取完整背调报告…</div>', '<button class="btn" type="button" data-modal-close>关闭</button>', { modalClass: "af-report-modal", description: "本次自动流第 2 步的背调结果" });
+    openModal(
+      title,
+      '<div class="af-report-loading">正在读取完整背调报告…</div>',
+      '<button class="btn" type="button" data-modal-close>关闭</button>',
+      { modalClass: "af-report-modal", description: "本次自动流第 2 步的背调结果" },
+    );
     try {
-      const result = await api<{ research: BackgroundResearch | null }>(`/api/prospect-list/${encodeURIComponent(candidateId)}/background-research`);
+      const result = await api<{ research: BackgroundResearch | null }>(
+        `/api/prospect-list/${encodeURIComponent(candidateId)}/background-research`,
+      );
       research = result.research || null;
       if (research) autoFlowReports.set(candidateId, research);
     } catch (error) {
-      openModal(title, `<div class="af-report-loading">报告读取失败：${escapeHtml(error instanceof Error ? error.message : "未知错误")}</div>`, '<button class="btn" type="button" data-modal-close>关闭</button>', { modalClass: "af-report-modal" });
+      openModal(
+        title,
+        `<div class="af-report-loading">报告读取失败：${escapeHtml(error instanceof Error ? error.message : "未知错误")}</div>`,
+        '<button class="btn" type="button" data-modal-close>关闭</button>',
+        { modalClass: "af-report-modal" },
+      );
       return;
     }
   }
   if (!research) {
     const state = artifacts.researched[candidateId];
-    openModal(title, `<div class="af-report-loading">${state === null ? "这家公司背调没有返回结果，已跳过。可以去搜客清单单独重跑背调。" : "这家公司还没有背调，第 2 步跑到它之后再来看。"}</div>`, '<button class="btn" type="button" data-modal-close>关闭</button>', { modalClass: "af-report-modal" });
+    openModal(
+      title,
+      `<div class="af-report-loading">${state === null ? "这家公司背调没有返回结果，已跳过。可以去搜客清单单独重跑背调。" : "这家公司还没有背调，第 2 步跑到它之后再来看。"}</div>`,
+      '<button class="btn" type="button" data-modal-close>关闭</button>',
+      { modalClass: "af-report-modal" },
+    );
     return;
   }
-  openModal(title, autoFlowReportHtml(candidate, research), `
+  openModal(
+    title,
+    autoFlowReportHtml(candidate, research),
+    `
     <button class="btn" type="button" data-af-report-open="prospect-list">在搜客清单里打开</button>
-    <button class="btn primary" type="button" data-modal-close>关闭</button>`, { modalClass: "af-report-modal", description: `${research.country || candidate.country || ""}${research.completedAt ? `　背调于 ${new Date(research.completedAt).toLocaleString("zh-CN", { hour12: false })}` : ""}`.trim() });
+    <button class="btn primary" type="button" data-modal-close>关闭</button>`,
+    {
+      modalClass: "af-report-modal",
+      description:
+        `${research.country || candidate.country || ""}${research.completedAt ? ` 背调于 ${new Date(research.completedAt).toLocaleString("zh-CN", { hour12: false })}` : ""}`.trim(),
+    },
+  );
   qs<HTMLButtonElement>("[data-af-report-open]")?.addEventListener("click", () => {
     closeModal();
     activateNavView("prospect-list");
@@ -1345,8 +1568,13 @@ function autoFlowReportHtml(candidate: AutoFlowCandidate, research: BackgroundRe
   const tone = score >= 75 ? "ok" : score >= 50 ? "mid" : "low";
   const people = candidate.people || [];
   const contacts = (research.contacts || []).filter((item) => item.value);
-  const list = (items: string[] | undefined) => (items || []).filter(Boolean).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
-  const section = (title: string, body: string) => body ? `<section class="af-rp-sec"><h5>${escapeHtml(title)}</h5>${body}</section>` : "";
+  const list = (items: string[] | undefined) =>
+    (items || [])
+      .filter(Boolean)
+      .map((item) => `<li>${escapeHtml(item)}</li>`)
+      .join("");
+  const section = (title: string, body: string) =>
+    body ? `<section class="af-rp-sec"><h5>${escapeHtml(title)}</h5>${body}</section>` : "";
   const domain = autoFlowDomain(candidate.website);
   const riskLabel: Record<string, string> = { high: "高", medium: "中", low: "低" };
   return `
@@ -1367,31 +1595,65 @@ function autoFlowReportHtml(candidate: AutoFlowCandidate, research: BackgroundRe
       </header>
 
       <div class="af-rp-grid">
-        ${section("关键人", people.length
-          ? `<ul class="af-rp-people">${people.map((person) => `
+        ${section(
+          "关键人",
+          people.length
+            ? `<ul class="af-rp-people">${people
+                .map(
+                  (person) => `
               <li>
                 <span class="af-rp-avatar" aria-hidden="true">${escapeHtml((person.name || "?").trim().slice(0, 1).toUpperCase())}</span>
                 <span class="af-rp-person"><b>${escapeHtml(person.name || "（未署名）")}</b><small>${escapeHtml(person.title || "岗位未知")}</small></span>
-                ${person.email ? `<a href="mailto:${escapeHtml(person.email)}">${escapeHtml(person.email)}</a>` : '<em>无个人邮箱</em>'}
-              </li>`).join("")}</ul>`
-          : '<p class="af-rp-empty">公开资料里没有找到具名的关键人。写信会发到公司邮箱。</p>')}
-        ${section("联系方式", `<ul class="af-rp-contacts">
-            ${candidate.email ? `<li><span>发信邮箱</span><a href="mailto:${escapeHtml(candidate.email)}">${escapeHtml(candidate.email)}</a></li>` : '<li><span>发信邮箱</span><em>还没有找到，需要补充后才能发信</em></li>'}
-            ${contacts.filter((item) => item.value !== candidate.email).map((item) => `<li><span>${escapeHtml(item.channel)}</span><b>${escapeHtml(item.value)}</b></li>`).join("")}
-          </ul>`)}
+                ${person.email ? `<a href="mailto:${escapeHtml(person.email)}">${escapeHtml(person.email)}</a>` : "<em>无个人邮箱</em>"}
+              </li>`,
+                )
+                .join("")}</ul>`
+            : '<p class="af-rp-empty">公开资料里没有找到具名的关键人。写信会发到公司邮箱。</p>',
+        )}
+        ${section(
+          "联系方式",
+          `<ul class="af-rp-contacts">
+            ${candidate.email ? `<li><span>发信邮箱</span><a href="mailto:${escapeHtml(candidate.email)}">${escapeHtml(candidate.email)}</a></li>` : "<li><span>发信邮箱</span><em>还没有找到，需要补充后才能发信</em></li>"}
+            ${contacts
+              .filter((item) => item.value !== candidate.email)
+              .map(
+                (item) =>
+                  `<li><span>${escapeHtml(item.channel)}</span><b>${escapeHtml(item.value)}</b></li>`,
+              )
+              .join("")}
+          </ul>`,
+        )}
       </div>
 
       ${section("摘要", research.summary ? `<p class="af-rp-text">${escapeHtml(research.summary)}</p>` : "")}
-      ${section("核实到的事实", (research.facts || []).length ? `<dl class="af-rp-facts">${research.facts.map((fact) => `
-          <div><dt>${escapeHtml(fact.label)}</dt><dd>${escapeHtml(fact.value)}${fact.sourceUrl ? ` <a href="${escapeHtml(fact.sourceUrl)}" target="_blank" rel="noopener noreferrer">来源</a>` : ""}</dd></div>`).join("")}</dl>` : "")}
+      ${section(
+        "核实到的事实",
+        (research.facts || []).length
+          ? `<dl class="af-rp-facts">${research.facts
+              .map(
+                (fact) => `
+          <div><dt>${escapeHtml(fact.label)}</dt><dd>${escapeHtml(fact.value)}${fact.sourceUrl ? ` <a href="${escapeHtml(fact.sourceUrl)}" target="_blank" rel="noopener noreferrer">来源</a>` : ""}</dd></div>`,
+              )
+              .join("")}</dl>`
+          : "",
+      )}
       <div class="af-rp-grid">
         ${section("合作机会", list(research.opportunities) ? `<ul class="af-rp-bullets">${list(research.opportunities)}</ul>` : "")}
         ${section("风险", (research.risks || []).length ? `<ul class="af-rp-risks">${research.risks.map((risk) => `<li data-level="${escapeHtml(risk.level)}"><em>${riskLabel[risk.level] || risk.level}</em><span><b>${escapeHtml(risk.title)}</b>${risk.detail ? `<small>${escapeHtml(risk.detail)}</small>` : ""}</span></li>`).join("")}</ul>` : "")}
       </div>
       ${section("建议切入话术", list(research.talkTracks) ? `<ul class="af-rp-bullets">${list(research.talkTracks)}</ul>` : "")}
       ${section("下一步", research.nextAction ? `<p class="af-rp-next">${escapeHtml(research.nextAction)}</p>` : "")}
-      ${section(`证据来源（${(research.sources || []).length}）`, (research.sources || []).length ? `<ol class="af-rp-sources">${research.sources.map((source) => `
-          <li><a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.title || source.url)}</a>${source.detail ? `<small>${escapeHtml(source.detail)}</small>` : ""}</li>`).join("")}</ol>` : "")}
+      ${section(
+        `证据来源（${(research.sources || []).length}）`,
+        (research.sources || []).length
+          ? `<ol class="af-rp-sources">${research.sources
+              .map(
+                (source) => `
+          <li><a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.title || source.url)}</a>${source.detail ? `<small>${escapeHtml(source.detail)}</small>` : ""}</li>`,
+              )
+              .join("")}</ol>`
+          : "",
+      )}
     </div>`;
 }
 
@@ -1413,17 +1675,22 @@ function autoFlowSelectedCandidates() {
 /** 勾选只在「获客已完成、背调还没开始」时可改；之后锁定，避免改了已经交出去的名单 */
 function autoFlowCanEditPick() {
   const state = autoFlowEnsure();
-  return state.status.prospect === "done"
-    && !state.activeKey
-    && ["idle", "failed"].includes(state.status.research || "idle")
-    && Object.keys(state.artifacts!.researched).length === 0;
+  return (
+    state.status.prospect === "done" &&
+    !state.activeKey &&
+    ["idle", "failed"].includes(state.status.research || "idle") &&
+    Object.keys(state.artifacts!.researched).length === 0
+  );
 }
 
 function autoFlowDomain(url?: string) {
   const text = String(url || "").trim();
   if (!text) return "";
   try {
-    return new URL(/^https?:/i.test(text) ? text : `https://${text}`).hostname.replace(/^www\./, "");
+    return new URL(/^https?:/i.test(text) ? text : `https://${text}`).hostname.replace(
+      /^www\./,
+      "",
+    );
   } catch {
     return text.replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
   }
@@ -1436,10 +1703,11 @@ function autoFlowPickHtml() {
   const selected = new Set(autoFlowSelectedCandidates().map((item) => item.id));
   const editable = autoFlowCanEditPick();
   const withEmail = list.filter((item) => item.email).length;
-  const rows = list.map((item, index) => {
-    const on = selected.has(item.id);
-    const domain = autoFlowDomain(item.website);
-    return `
+  const rows = list
+    .map((item, index) => {
+      const on = selected.has(item.id);
+      const domain = autoFlowDomain(item.website);
+      return `
       <li class="af-pick-row" data-on="${on ? "1" : "0"}" style="--r:${index}">
         <label class="af-pick-check">
           <input type="checkbox" data-af-pick="${escapeHtml(item.id)}" ${on ? "checked" : ""} ${editable ? "" : "disabled"} aria-label="选择 ${escapeHtml(item.company)}">
@@ -1454,7 +1722,8 @@ function autoFlowPickHtml() {
         <p class="af-pick-biz" title="${escapeHtml(item.business || "")}">${escapeHtml(item.business || "暂无业务描述")}</p>
         <span class="af-pick-mail" data-ok="${item.email ? "1" : "0"}" title="${escapeHtml(item.email || "还没有找到联系邮箱，写好的信需要先补邮箱才能发")}">${item.email ? "有邮箱" : "缺邮箱"}</span>
       </li>`;
-  }).join("");
+    })
+    .join("");
   const count = selected.size;
   return `
     <div class="af-result-h af-pick-head">
@@ -1472,10 +1741,12 @@ function autoFlowPickHtml() {
     <ul class="af-pick-list">${rows}</ul>
     <div class="af-pick-foot" data-editable="${editable ? "1" : "0"}">
       <span class="af-pick-count">已选 <b data-role="pick-count">${count}</b> / ${list.length} 家</span>
-      ${editable
-        ? `<span class="af-pick-hint">取消勾选的公司不会进入背调和写信</span>
+      ${
+        editable
+          ? `<span class="af-pick-hint">取消勾选的公司不会进入背调和写信</span>
            <button class="btn primary" type="button" data-af-pick-go ${count ? "" : "disabled"}>把选中的 <span data-role="pick-count">${count}</span> 家交给第 2 步背调</button>`
-        : `<span class="af-pick-hint">${state.status.prospect === "done" ? "这批名单已经交给背调，勾选已锁定" : "第 1 步完成后可以在这里勾选"}</span>`}
+          : `<span class="af-pick-hint">${state.status.prospect === "done" ? "这批名单已经交给背调，勾选已锁定" : "第 1 步完成后可以在这里勾选"}</span>`
+      }
     </div>`;
 }
 
@@ -1493,7 +1764,7 @@ let autoFlowExcelBusy = false;
 let autoFlowExcelHint = "";
 
 function autoFlowExcelImportButton() {
-  const label = autoFlowExcelBusy ? (autoFlowExcelHint || "识别中…") : "导入 Excel";
+  const label = autoFlowExcelBusy ? autoFlowExcelHint || "识别中…" : "导入 Excel";
   return `<button class="link" type="button" data-af-excel-import ${autoFlowExcelBusy ? "disabled" : ""} title="把自己的名单（.xlsx / .xls / .csv，任意表头）交给本机 CLI 识别，并进本轮候选">${escapeHtml(label)}</button>`;
 }
 
@@ -1542,9 +1813,12 @@ async function autoFlowImportExcel(file: File) {
     });
     const created = await api<{ task: { id: string } }>("/api/lead-finder/excel-imports", {
       method: "POST",
-      body: JSON.stringify({ filename: file.name, contentBase64 })
+      body: JSON.stringify({ filename: file.name, contentBase64 }),
     });
-    autoFlowLog("start", `Excel「${file.name}」已交给本机 CLI 识别（任务 ${created.task.id.slice(-8)}）`);
+    autoFlowLog(
+      "start",
+      `Excel「${file.name}」已交给本机 CLI 识别（任务 ${created.task.id.slice(-8)}）`,
+    );
     autoFlowWrite();
     autoFlowExcelHint = "CLI 正在识别表格…";
     autoFlowRefreshProspectResult();
@@ -1556,11 +1830,13 @@ async function autoFlowImportExcel(file: File) {
         throw new Error("识别超过 15 分钟仍未完成，可在集成中心查看这次执行记录");
       }
       const response = await api<LfindTaskResponse & { filename?: string }>(
-        `/api/lead-finder/excel-imports/${encodeURIComponent(created.task.id)}`
+        `/api/lead-finder/excel-imports/${encodeURIComponent(created.task.id)}`,
       );
       const status = response.task.status;
       if (status === "failed" || status === "cancelled") {
-        throw new Error(response.task.errorMessage || `识别任务${status === "cancelled" ? "已取消" : "失败"}`);
+        throw new Error(
+          response.task.errorMessage || `识别任务${status === "cancelled" ? "已取消" : "失败"}`,
+        );
       }
       if (!response.synced) continue;
       const known = new Set(artifacts.opportunities.map((item) => item.id));
@@ -1569,15 +1845,16 @@ async function autoFlowImportExcel(file: File) {
         .map((item) => ({
           id: item.id,
           company: item.company,
-          email: item.emailEligibility?.recipient
-            || item.extractedContacts?.find((contact) => contact.emails?.length)?.emails[0]
-            || "",
+          email:
+            item.emailEligibility?.recipient ||
+            item.extractedContacts?.find((contact) => contact.emails?.length)?.emails[0] ||
+            "",
           country: item.country || "",
           website: item.website || "",
           business: item.business || item.description || "",
           contact: item.contact || "",
           source: item.sourceLabel || item.source || "",
-          people: autoFlowPeopleOf(item)
+          people: autoFlowPeopleOf(item),
         }));
       artifacts.opportunities = [...artifacts.opportunities, ...added];
       // 新导入的公司默认选中：原本全选就继续保持全选；原本手动选过就追加进去
@@ -1589,10 +1866,13 @@ async function autoFlowImportExcel(file: File) {
       const skipped = Array.isArray(response.skipped) ? response.skipped.length : 0;
       autoFlowLog(
         "done",
-        `Excel 导入完成：新增 ${added.length} 家${merged > 0 ? `，${merged} 家已入池（合并了证据）` : ""}${skipped ? `，跳过 ${skipped} 家` : ""}`
+        `Excel 导入完成：新增 ${added.length} 家${merged > 0 ? `，${merged} 家已入池（合并了证据）` : ""}${skipped ? `，跳过 ${skipped} 家` : ""}`,
       );
       autoFlowWrite();
-      toast(`Excel 导入完成：新增 ${added.length} 家候选${merged > 0 ? `，${merged} 家已存在` : ""}`, added.length ? "success" : "error");
+      toast(
+        `Excel 导入完成：新增 ${added.length} 家候选${merged > 0 ? `，${merged} 家已存在` : ""}`,
+        added.length ? "success" : "error",
+      );
       return;
     }
   } catch (error) {
@@ -1622,7 +1902,9 @@ function autoFlowApplyPick(ids: string[]) {
     all.checked = ids.length === artifacts.opportunities.length;
     all.indeterminate = ids.length > 0 && ids.length < artifacts.opportunities.length;
   }
-  qsa<HTMLElement>('#afResult [data-role="pick-count"]').forEach((el) => { el.textContent = String(ids.length); });
+  qsa<HTMLElement>('#afResult [data-role="pick-count"]').forEach((el) => {
+    el.textContent = String(ids.length);
+  });
   const go = qs<HTMLButtonElement>("#afResult [data-af-pick-go]");
   if (go) go.disabled = ids.length === 0;
   autoFlowCheckpointSig = ""; // 停靠点按钮上的家数跟着变
@@ -1699,8 +1981,10 @@ function autoFlowSync() {
     if (!node) continue;
     const previous = node.dataset.status;
     node.dataset.status = status;
-    if (previous && previous !== status && status === "done" && !autoFlowIntroActive()) autoFlowFlash(node, "af-just-done", 1100);
-    if (previous && previous !== status && status === "running") autoFlowFlash(node, "af-just-start", 900);
+    if (previous && previous !== status && status === "done" && !autoFlowIntroActive())
+      autoFlowFlash(node, "af-just-done", 1100);
+    if (previous && previous !== status && status === "running")
+      autoFlowFlash(node, "af-just-start", 900);
     const chip = node.querySelector<HTMLElement>('[data-role="chip"]');
     const waiting = autoFlowWaitingKey(state) === step.key;
     node.dataset.wait = waiting ? "1" : "0";
@@ -1712,7 +1996,8 @@ function autoFlowSync() {
       else if (watching) nextText = "监控中";
       else if (status === "done") nextText = "已完成";
       else if (status === "running") nextText = `进行中 ${Math.round(progress)}%`;
-      else if (status === "paused") nextText = progress > 0 ? `已暂停 ${Math.round(progress)}%` : "已暂停";
+      else if (status === "paused")
+        nextText = progress > 0 ? `已暂停 ${Math.round(progress)}%` : "已暂停";
       else if (status === "failed") nextText = "失败";
       // 进度百分比每秒都在变，只在「状态类别」变化时翻一下，避免标签一直抖
       const kind = waiting ? "wait" : watching ? "watch" : status;
@@ -1723,7 +2008,6 @@ function autoFlowSync() {
     node.dataset.watch = step.key === "monitor" && status === "done" ? "1" : "0";
     node.style.setProperty("--af-progress", `${status === "done" ? 100 : Math.round(progress)}%`);
   }
-
 
   const overall = Math.round(progressSum / AUTO_FLOW_STEPS.length);
   const overallText = qs<HTMLElement>("#afOverallText");
@@ -1736,7 +2020,9 @@ function autoFlowSync() {
     const active = autoFlowStepOf(state.activeKey);
     const pausedStep = AUTO_FLOW_STEPS.find((step) => state.status[step.key] === "paused");
     const failedStep = AUTO_FLOW_STEPS.find((step) => state.status[step.key] === "failed");
-    const lastDone = [...AUTO_FLOW_STEPS].reverse().find((step) => state.status[step.key] === "done");
+    const lastDone = [...AUTO_FLOW_STEPS]
+      .reverse()
+      .find((step) => state.status[step.key] === "done");
     currentText.textContent = active
       ? `${active.title}${state.stepMode ? "（步进）" : ""}`
       : pausedStep
@@ -1762,7 +2048,7 @@ function autoFlowSync() {
       ? "暂停"
       : failed
         ? "重试"
-        : paused || doneCount > 0 && doneCount < AUTO_FLOW_STEPS.length
+        : paused || (doneCount > 0 && doneCount < AUTO_FLOW_STEPS.length)
           ? "继续运行"
           : doneCount === AUTO_FLOW_STEPS.length
             ? "重新运行"
@@ -1772,9 +2058,10 @@ function autoFlowSync() {
   if (stepButton) {
     const allDone = doneCount === AUTO_FLOW_STEPS.length;
     stepButton.textContent = state.stepMode && !allDone ? "一次跑完剩余" : "步进运行";
-    stepButton.title = state.stepMode && !allDone
-      ? "退出步进：剩余节点连续执行，不再逐步停下"
-      : "每完成一个节点就停下，在下方查看这一步的运行结果，再点「继续运行」进入下一步";
+    stepButton.title =
+      state.stepMode && !allDone
+        ? "退出步进：剩余节点连续执行，不再逐步停下"
+        : "每完成一个节点就停下，在下方查看这一步的运行结果，再点「继续运行」进入下一步";
     stepButton.classList.toggle("is-active", Boolean(state.stepMode) && !allDone);
   }
 
@@ -1801,7 +2088,10 @@ function autoFlowFlash(el: HTMLElement | null, cls: string, ms: number) {
   el.classList.add(cls);
   const old = autoFlowFlashTimers.get(el);
   if (old) window.clearTimeout(old);
-  autoFlowFlashTimers.set(el, window.setTimeout(() => el.classList.remove(cls), ms));
+  autoFlowFlashTimers.set(
+    el,
+    window.setTimeout(() => el.classList.remove(cls), ms),
+  );
 }
 
 function autoFlowIntroActive() {
@@ -1850,13 +2140,20 @@ function autoFlowRefreshOpenResult() {
     autoFlowRefreshDraftsPanel();
     return;
   }
-  void loadAutoFlowResult(key).then((payload) => { if (autoFlowResultKey === key) autoFlowRenderResult(key, payload); });
+  void loadAutoFlowResult(key).then((payload) => {
+    if (autoFlowResultKey === key) autoFlowRenderResult(key, payload);
+  });
 }
 
 /** 步进停下时「下一步」是谁：没有节点在跑、没有暂停/失败、已有完成节点，且处在步进模式 */
 function autoFlowWaitingKey(state: AutoFlowState) {
   if (!state.stepMode || state.activeKey) return null;
-  if (AUTO_FLOW_STEPS.some((step) => state.status[step.key] === "paused" || state.status[step.key] === "failed")) return null;
+  if (
+    AUTO_FLOW_STEPS.some(
+      (step) => state.status[step.key] === "paused" || state.status[step.key] === "failed",
+    )
+  )
+    return null;
   if (!AUTO_FLOW_STEPS.some((step) => state.status[step.key] === "done")) return null;
   return AUTO_FLOW_STEPS.find((step) => state.status[step.key] !== "done")?.key || null;
 }
@@ -1874,7 +2171,15 @@ function autoFlowRenderCheckpoint() {
   const paused = AUTO_FLOW_STEPS.find((step) => state.status[step.key] === "paused");
   const failed = AUTO_FLOW_STEPS.find((step) => state.status[step.key] === "failed");
   const waitingKey = autoFlowWaitingKey(state);
-  const kind = state.activeKey ? "" : failed ? "failed" : paused ? "paused" : waitingKey ? "step" : "";
+  const kind = state.activeKey
+    ? ""
+    : failed
+      ? "failed"
+      : paused
+        ? "paused"
+        : waitingKey
+          ? "step"
+          : "";
   /** 停在哪一步：退回按钮要按它算出「上一步」是第几步 */
   const currentKey = failed?.key || paused?.key || "";
   const doneSteps = AUTO_FLOW_STEPS.filter((step) => state.status[step.key] === "done");
@@ -1896,21 +2201,25 @@ function autoFlowRenderCheckpoint() {
     const next = autoFlowStepOf(waitingKey)!;
     title = `第 ${indexOf(lastDone!.key)} 步「${lastDone!.title}」已完成`;
     note = `流水线停在这里，等你看过结果再继续。下一步是第 ${indexOf(next.key)} 步「${next.title}」：${next.desc}`;
-    primary = next.key === "research" && state.artifacts!.opportunities.length
-      ? `继续第 ${indexOf(next.key)} 步：背调选中的 ${autoFlowSelectedCandidates().length} 家`
-      : `继续第 ${indexOf(next.key)} 步：${next.title}`;
+    primary =
+      next.key === "research" && state.artifacts!.opportunities.length
+        ? `继续第 ${indexOf(next.key)} 步：背调选中的 ${autoFlowSelectedCandidates().length} 家`
+        : `继续第 ${indexOf(next.key)} 步：${next.title}`;
     summaryKey = lastDone!.key;
   } else if (kind === "paused") {
     title = `第 ${indexOf(paused!.key)} 步「${paused!.title}」已暂停`;
-    note = paused!.key === "send" && autoFlowSendPending
-      ? "开发信已经备好，正在等你确认收件人和主题。确认区在下方节点详情里。"
-      : `已完成 ${Math.round(state.progress[paused!.key] || 0)}%，继续后从断点接着跑，不会重复派单。`;
+    note =
+      paused!.key === "send" && autoFlowSendPending
+        ? "开发信已经备好，正在等你确认收件人和主题。确认区在下方节点详情里。"
+        : `已完成 ${Math.round(state.progress[paused!.key] || 0)}%，继续后从断点接着跑，不会重复派单。`;
     primary = "继续运行";
     summaryKey = lastDone?.key || "";
   } else {
     title = `第 ${indexOf(failed!.key)} 步「${failed!.title}」失败了`;
     const lastWarn = [...state.logs].reverse().find((entry) => entry.kind === "warn");
-    note = lastWarn ? lastWarn.text : "这一步没有在运行。处理完原因后点重试，会从这一步开头重新执行。";
+    note = lastWarn
+      ? lastWarn.text
+      : "这一步没有在运行。处理完原因后点重试，会从这一步开头重新执行。";
     primary = `重试第 ${indexOf(failed!.key)} 步`;
     summaryKey = lastDone?.key || "";
   }
@@ -1920,20 +2229,26 @@ function autoFlowRenderCheckpoint() {
     <div class="af-cp-main">
       <h4 class="af-cp-title">${escapeHtml(title)}</h4>
       <p class="af-cp-note">${escapeHtml(note)}</p>
-      ${summaryStep ? `
+      ${
+        summaryStep
+          ? `
         <div class="af-cp-result">
           <div class="af-cp-result-head">
             <span>「${escapeHtml(summaryStep.title)}」的产出</span>
             <b data-role="cp-total">读取中…</b>
           </div>
           <ul class="af-cp-rows" data-role="cp-rows"></ul>
-        </div>` : ""}
+        </div>`
+          : ""
+      }
     </div>
     <div class="af-cp-actions">
       <button class="btn primary" type="button" data-af-cp="continue">${escapeHtml(primary)}</button>
-      ${(kind === "failed" || kind === "paused") && indexOf(currentKey) > 1
-        ? `<button class="btn" type="button" data-af-cp="back" data-key="${escapeHtml(currentKey)}">退回第 ${indexOf(currentKey) - 1} 步重做</button>`
-        : ""}
+      ${
+        (kind === "failed" || kind === "paused") && indexOf(currentKey) > 1
+          ? `<button class="btn" type="button" data-af-cp="back" data-key="${escapeHtml(currentKey)}">退回第 ${indexOf(currentKey) - 1} 步重做</button>`
+          : ""
+      }
       ${kind === "step" ? '<button class="btn" type="button" data-af-cp="finish">一次跑完剩余</button>' : ""}
       ${kind === "failed" ? '<button class="btn" type="button" data-af-cp="restart">从头重新开始</button>' : ""}
       ${summaryStep ? `<button class="af-cp-link" type="button" data-af-cp="view" data-key="${escapeHtml(summaryStep.key)}">查看完整结果</button>` : ""}
@@ -1952,9 +2267,17 @@ async function autoFlowFillCheckpointRows(key: string, sig: string) {
     rows.innerHTML = error
       ? `<li class="af-cp-empty">${escapeHtml(error)}</li>`
       : payload && payload.rows.length
-        ? payload.rows.slice(0, 3).map((row) => `<li><b>${escapeHtml(row.c1)}</b><span>${escapeHtml(row.c2)}</span>${
-            row.tag ? `<em class="${row.tone || "wait"}">${escapeHtml(row.tag)}</em>` : `<span class="af-cp-c3">${escapeHtml(row.c3)}</span>`
-          }</li>`).join("")
+        ? payload.rows
+            .slice(0, 3)
+            .map(
+              (row) =>
+                `<li><b>${escapeHtml(row.c1)}</b><span>${escapeHtml(row.c2)}</span>${
+                  row.tag
+                    ? `<em class="${row.tone || "wait"}">${escapeHtml(row.tag)}</em>`
+                    : `<span class="af-cp-c3">${escapeHtml(row.c3)}</span>`
+                }</li>`,
+            )
+            .join("")
         : '<li class="af-cp-empty">这一步还没有可展示的产出</li>';
   };
   try {
@@ -1987,7 +2310,8 @@ function autoFlowRenderLogs() {
   if (count) count.textContent = `${state.logs.length} 条`;
 
   if (!state.logs.length) {
-    list.innerHTML = '<li class="af-live-empty">还没有事件。点「开始运行」后，每个节点的开始与完成都会记在这里。</li>';
+    list.innerHTML =
+      '<li class="af-live-empty">还没有事件。点「开始运行」后，每个节点的开始与完成都会记在这里。</li>';
     autoFlowRenderedLogCount = 0;
     return;
   }
@@ -1999,7 +2323,10 @@ function autoFlowRenderLogs() {
     list.innerHTML = state.logs.slice().reverse().map(row).join("");
   } else if (freshCount > 0) {
     // 只把新事件插到最上面，旧行不动（滑入动画只属于新行）
-    list.insertAdjacentHTML("afterbegin", state.logs.slice(-freshCount).reverse().map(row).join(""));
+    list.insertAdjacentHTML(
+      "afterbegin",
+      state.logs.slice(-freshCount).reverse().map(row).join(""),
+    );
     while (list.children.length > 40) list.removeChild(list.lastElementChild as ChildNode);
   }
   autoFlowRenderedLogCount = state.logs.length;
@@ -2021,7 +2348,7 @@ const AUTO_FLOW_RUN_STATUS: Record<string, string> = {
   queued: "排队",
   pending: "待执行",
   paused: "已暂停",
-  cancelled: "已取消"
+  cancelled: "已取消",
 };
 
 let autoFlowFeed: AutoFlowFeedItem[] = [];
@@ -2031,7 +2358,11 @@ let autoFlowFeedTimer: number | null = null;
 function autoFlowRenderFeed() {
   const list = qs<HTMLElement>("#afFeedList");
   if (!list) return;
-  const tagText: Record<AutoFlowFeedKind, string> = { prospect: "获客", send: "发送", reply: "回信" };
+  const tagText: Record<AutoFlowFeedKind, string> = {
+    prospect: "获客",
+    send: "发送",
+    reply: "回信",
+  };
   const row = (item: AutoFlowFeedItem) =>
     `<li><time>${autoFlowShortTime(item.at)}</time><span class="af-live-tag" data-k="${item.kind}">${tagText[item.kind]}</span><span>${escapeHtml(item.text)}</span></li>`;
   if (!autoFlowFeed.length) {
@@ -2058,9 +2389,15 @@ async function loadAutoFlowFeed() {
   autoFlowFeedLastAt = Date.now();
   const stamp = qs<HTMLElement>("#afFeedTime");
   const settled = await Promise.allSettled([
-    api<{ runs?: Array<{ id?: string; status?: string; updatedAt?: string; createdAt?: string }> }>("/api/prospect-runs?limit=6"),
-    api<{ logs?: Array<{ to?: string; subject?: string; sentAt?: string; createdAt?: string }> }>("/api/outbound-emails?limit=6"),
-    api<{ messages?: Array<{ direction?: string; subject?: string; date?: string }> }>("/api/mail-center/messages?limit=8")
+    api<{ runs?: Array<{ id?: string; status?: string; updatedAt?: string; createdAt?: string }> }>(
+      "/api/prospect-runs?limit=6",
+    ),
+    api<{ logs?: Array<{ to?: string; subject?: string; sentAt?: string; createdAt?: string }> }>(
+      "/api/outbound-emails?limit=6",
+    ),
+    api<{ messages?: Array<{ direction?: string; subject?: string; date?: string }> }>(
+      "/api/mail-center/messages?limit=8",
+    ),
   ]);
   const parseTime = (value?: string) => {
     const at = value ? Date.parse(value) : Number.NaN;
@@ -2073,14 +2410,22 @@ async function loadAutoFlowFeed() {
     const at = parseTime(run.updatedAt || run.createdAt);
     if (!at) continue;
     const status = AUTO_FLOW_RUN_STATUS[run.status || ""] || run.status || "";
-    items.push({ at, kind: "prospect", text: `搜客任务${status} · ${String(run.id || "").slice(-6)}` });
+    items.push({
+      at,
+      kind: "prospect",
+      text: `搜客任务${status} · ${String(run.id || "").slice(-6)}`,
+    });
   }
 
   const outbound = settled[1].status === "fulfilled" ? settled[1].value.logs || [] : [];
   for (const log of outbound) {
     const at = parseTime(log.sentAt || log.createdAt);
     if (!at) continue;
-    items.push({ at, kind: "send", text: `发给 ${log.to || "—"}${log.subject ? ` · ${log.subject}` : ""}` });
+    items.push({
+      at,
+      kind: "send",
+      text: `发给 ${log.to || "—"}${log.subject ? ` · ${log.subject}` : ""}`,
+    });
   }
 
   const messages = settled[2].status === "fulfilled" ? settled[2].value.messages || [] : [];
@@ -2111,7 +2456,11 @@ function startAutoFlowFeed() {
   if (!autoFlowFeedVisibilityBound) {
     autoFlowFeedVisibilityBound = true;
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && autoFlowFeedTimer !== null && Date.now() - autoFlowFeedLastAt > 10_000) {
+      if (
+        document.visibilityState === "visible" &&
+        autoFlowFeedTimer !== null &&
+        Date.now() - autoFlowFeedLastAt > 10_000
+      ) {
         void loadAutoFlowFeed();
       }
     });
@@ -2146,14 +2495,22 @@ function autoFlowSleep(ms: number) {
 }
 
 // ---------- 等待提示：正在等什么、已经等了多久（每秒刷新） ----------
-let autoFlowWait: { key: string; label: string; detail: string; since: number; stepSince: number } | null = null;
+let autoFlowWait: {
+  key: string;
+  label: string;
+  detail: string;
+  since: number;
+  stepSince: number;
+} | null = null;
 let autoFlowWaitTicker: number | null = null;
 
 function autoFlowClock(ms: number) {
   const total = Math.max(0, Math.floor(ms / 1000));
   const m = Math.floor(total / 60);
   const sec = String(total % 60).padStart(2, "0");
-  return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+  return m >= 60
+    ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${sec}`
+    : `${m}:${sec}`;
 }
 
 /**
@@ -2169,9 +2526,16 @@ function autoFlowSetWait(key: string, label: string, detail = "") {
     }
     return;
   }
-  autoFlowWait = { key, label, detail, since: now, stepSince: autoFlowWait?.key === key ? autoFlowWait.stepSince : now };
+  autoFlowWait = {
+    key,
+    label,
+    detail,
+    since: now,
+    stepSince: autoFlowWait?.key === key ? autoFlowWait.stepSince : now,
+  };
   autoFlowRenderWait();
-  if (autoFlowWaitTicker === null) autoFlowWaitTicker = window.setInterval(autoFlowRenderWait, 1000);
+  if (autoFlowWaitTicker === null)
+    autoFlowWaitTicker = window.setInterval(autoFlowRenderWait, 1000);
 }
 
 function autoFlowClearWait() {
@@ -2189,7 +2553,8 @@ function autoFlowRenderWait() {
   qsa<HTMLElement>('#afTrack [data-role="wait"]').forEach((el) => {
     const mine = Boolean(wait) && el.closest<HTMLElement>(".af-node")?.dataset.step === wait!.key;
     el.hidden = !mine;
-    if (mine) el.textContent = `${wait!.label}${wait!.detail}，已等 ${autoFlowClock(now - wait!.since)}`;
+    if (mine)
+      el.textContent = `${wait!.label}${wait!.detail}，已等 ${autoFlowClock(now - wait!.since)}`;
   });
   const stageEl = qs<HTMLElement>('#afStage [data-role="stage-wait"]');
   if (stageEl) {
@@ -2198,7 +2563,10 @@ function autoFlowRenderWait() {
     if (mine) {
       const phase = autoFlowClock(now - wait!.since);
       const step = autoFlowClock(now - wait!.stepSince);
-      stageEl.textContent = phase === step ? `${wait!.label}${wait!.detail}，已等 ${phase}` : `${wait!.label}${wait!.detail}，已等 ${phase}（这一步共 ${step}）`;
+      stageEl.textContent =
+        phase === step
+          ? `${wait!.label}${wait!.detail}，已等 ${phase}`
+          : `${wait!.label}${wait!.detail}，已等 ${phase}（这一步共 ${step}）`;
     }
   }
 }
@@ -2206,7 +2574,9 @@ function autoFlowRenderWait() {
 /** 网络抖动 / 后端重启这类瞬时错误：重连几次再说，不要一次失败就把整步判死 */
 function autoFlowIsTransient(error: unknown) {
   const message = error instanceof Error ? error.message : String(error || "");
-  return /failed to fetch|fetch failed|networkerror|load failed|econnrefused|econnreset|timeout|请求失败|bad gateway|service unavailable/i.test(message);
+  return /failed to fetch|fetch failed|networkerror|load failed|econnrefused|econnreset|timeout|请求失败|bad gateway|service unavailable/i.test(
+    message,
+  );
 }
 
 function autoFlowSetProgress(key: string, pct: number) {
@@ -2238,7 +2608,11 @@ function autoFlowPausePoint(key: string) {
 function autoFlowFriendlyError(message: string) {
   const raw = String(message || "").trim();
   if (!raw) return "未知错误";
-  if (/"code"\s*:\s*"(invalid_type|invalid_enum_value|invalid_union|invalid_date|too_small|too_big|not_multiple_of)"/.test(raw)) {
+  if (
+    /"code"\s*:\s*"(invalid_type|invalid_enum_value|invalid_union|invalid_date|too_small|too_big|not_multiple_of)"/.test(
+      raw,
+    )
+  ) {
     const code = /"code"\s*:\s*"([^"]+)"/.exec(raw)?.[1] || "";
     // path 是数组：以前只取第一段，导致 opportunities[13].searchReport.sourceAuthenticity
     // 被显示成「opportunities」，完全看不出错在哪一层。
@@ -2252,17 +2626,28 @@ function autoFlowFriendlyError(message: string) {
     })();
     const expected = /"expected"\s*:\s*"([^"]+)"/.exec(raw)?.[1] || "";
     const received = /"received"\s*:\s*"([^"]+)"/.exec(raw)?.[1] || "";
-    const options = [...(/"options"\s*:\s*\[([^\]]*)\]/.exec(raw)?.[1] || "").matchAll(/"([^"]+)"/g)].map((item) => item[1]);
+    const options = [
+      ...(/"options"\s*:\s*\[([^\]]*)\]/.exec(raw)?.[1] || "").matchAll(/"([^"]+)"/g),
+    ].map((item) => item[1]);
     const zh = (value: string) =>
-      value === "array" ? "列表"
-        : value === "number" ? "数字"
-          : value === "integer" ? "整数"
-            : value === "string" ? "文本"
-              : value === "object" ? "对象"
-                : value === "boolean" ? "是/否"
-                  : value === "nan" ? "非数字"
-                    : value === "undefined" ? "缺失"
-                      : value === "null" ? "空值"
+      value === "array"
+        ? "列表"
+        : value === "number"
+          ? "数字"
+          : value === "integer"
+            ? "整数"
+            : value === "string"
+              ? "文本"
+              : value === "object"
+                ? "对象"
+                : value === "boolean"
+                  ? "是/否"
+                  : value === "nan"
+                    ? "非数字"
+                    : value === "undefined"
+                      ? "缺失"
+                      : value === "null"
+                        ? "空值"
                         : value;
     const suffix = "这一步没有产出，点「重试」会重新派单。";
     if (pathSegments) {
@@ -2315,7 +2700,10 @@ function autoFlowRollbackTo(upstreamKey: string, reason: string) {
     state.progress[step.key] = 0;
   }
   const upstream = AUTO_FLOW_STEPS[upstreamIndex]!;
-  autoFlowLog("warn", `${reason} 已退回第 ${upstreamIndex + 1} 步「${upstream.title}」，点「重试第 ${upstreamIndex + 1} 步」从这一步重新跑。`);
+  autoFlowLog(
+    "warn",
+    `${reason} 已退回第 ${upstreamIndex + 1} 步「${upstream.title}」，点「重试第 ${upstreamIndex + 1} 步」从这一步重新跑。`,
+  );
   autoFlowWrite();
   autoFlowSync();
   autoFlowRenderStage();
@@ -2332,7 +2720,8 @@ function autoFlowDropArtifactsFrom(key: string): string[] {
   const artifacts = autoFlowEnsure().artifacts!;
   const index = AUTO_FLOW_STEPS.findIndex((step) => step.key === key);
   if (index < 0) return [];
-  const from = (target: string) => AUTO_FLOW_STEPS.findIndex((step) => step.key === target) >= index;
+  const from = (target: string) =>
+    AUTO_FLOW_STEPS.findIndex((step) => step.key === target) >= index;
   const erased: string[] = [];
   if (from("prospect")) {
     if (artifacts.opportunities.length) erased.push(`候选 ${artifacts.opportunities.length} 家`);
@@ -2376,16 +2765,21 @@ function autoFlowStepBack(fromKey: string) {
   const target = AUTO_FLOW_STEPS[fromIndex - 1]!;
   const artifacts = autoFlowEnsure().artifacts!;
   const willDrop: string[] = [];
-  if (targetNo <= 1 && artifacts.opportunities.length) willDrop.push(`候选 ${artifacts.opportunities.length} 家`);
-  if (targetNo <= 2 && Object.keys(artifacts.researched).length) willDrop.push(`背调 ${Object.keys(artifacts.researched).length} 家`);
+  if (targetNo <= 1 && artifacts.opportunities.length)
+    willDrop.push(`候选 ${artifacts.opportunities.length} 家`);
+  if (targetNo <= 2 && Object.keys(artifacts.researched).length)
+    willDrop.push(`背调 ${Object.keys(artifacts.researched).length} 家`);
   if (targetNo <= 3 && artifacts.drafts.length) willDrop.push(`草稿 ${artifacts.drafts.length} 封`);
   if (targetNo <= 4 && artifacts.sent.length) willDrop.push(`发信记录 ${artifacts.sent.length} 条`);
   const upstream = targetNo > 1 ? `第 1～${targetNo - 1} 步的产物保留。` : "";
-  if (!window.confirm(
-    `退回第 ${targetNo} 步「${target.title}」重做。\n\n`
-    + `会清掉：${willDrop.length ? willDrop.join("、") : "（这一步及之后还没有产物）"}\n`
-    + `${upstream ? `${upstream}\n` : ""}\n继续？`
-  )) return;
+  if (
+    !window.confirm(
+      `退回第 ${targetNo} 步「${target.title}」重做。\n\n` +
+        `会清掉：${willDrop.length ? willDrop.join("、") : "（这一步及之后还没有产物）"}\n` +
+        `${upstream ? `${upstream}\n` : ""}\n继续？`,
+    )
+  )
+    return;
   const state = autoFlowEnsure();
   autoFlowRunToken += 1;
   autoFlowStopTimers();
@@ -2405,7 +2799,10 @@ function autoFlowStepBack(fromKey: string) {
   autoFlowMonitorData = null;
   autoFlowMonitorError = "";
   autoFlowInvalidateResults();
-  autoFlowLog("warn", `已退回第 ${targetNo} 步「${target.title}」：${erased.length ? `${erased.join("、")}已作废` : "没有产物需要作废"}；改完条件后点「继续运行」从这一步重跑`);
+  autoFlowLog(
+    "warn",
+    `已退回第 ${targetNo} 步「${target.title}」：${erased.length ? `${erased.join("、")}已作废` : "没有产物需要作废"}；改完条件后点「继续运行」从这一步重跑`,
+  );
   autoFlowWrite();
   autoFlowSync();
   autoFlowRenderStage();
@@ -2422,7 +2819,9 @@ function autoFlowBeginStep(key: string, resume = false) {
     state.archivedAt = undefined;
   }
   if (autoFlowResultKey === "prospect" && qs<HTMLElement>("#afResult")?.dataset.mode === "pick") {
-    window.setTimeout(() => { if (autoFlowResultKey === "prospect") autoFlowRenderPick(); }, 0);
+    window.setTimeout(() => {
+      if (autoFlowResultKey === "prospect") autoFlowRenderPick();
+    }, 0);
   }
   if (!resume) autoFlowFocusPinned = false;
   autoFlowStopTimers();
@@ -2482,7 +2881,10 @@ function autoFlowCompleteStep(key: string) {
   const next = AUTO_FLOW_STEPS.find((item) => state.status[item.key] !== "done");
   if (next && state.stepMode) {
     // 步进运行：停在这里，把这一步的产出展开给用户看，等「继续运行」
-    autoFlowLog("warn", `步进运行：${step?.title || key} 已完成并停下，可在下方查看运行结果；点「继续运行」进入下一步「${next.title}」`);
+    autoFlowLog(
+      "warn",
+      `步进运行：${step?.title || key} 已完成并停下，可在下方查看运行结果；点「继续运行」进入下一步「${next.title}」`,
+    );
     autoFlowWrite();
     autoFlowSync();
     void prefetchAutoFlowResults();
@@ -2504,7 +2906,10 @@ function autoFlowCompleteStep(key: string) {
     }, AUTO_FLOW_GAP_MS);
     return;
   }
-  autoFlowLog("done", "整条流水线跑完：候选已入池、确认过的信已发出。本轮会归档成一条任务，点右上角「任务归档」按任务看打开与回复");
+  autoFlowLog(
+    "done",
+    "整条流水线跑完：候选已入池、确认过的信已发出。本轮会归档成一条任务，点右上角「任务归档」按任务看打开与回复",
+  );
   autoFlowFlash(qs<HTMLElement>("#afTrack"), "af-finale", 2600);
   autoFlowWrite();
   autoFlowSync();
@@ -2535,10 +2940,14 @@ async function autoFlowRunProspect(token: number) {
     try {
       autoFlowSetWait("prospect", "AI 正在理解你的目标");
       autoFlowLog("start", "AI 解析自然语言目标…");
-      const data = await api<{ name?: string; markets?: string[]; products?: string[]; industries?: string[]; customerType?: string; exclusions?: string[] }>(
-        "/api/lead-finder/parse-goal",
-        { method: "POST", body: JSON.stringify({ goal }) }
-      );
+      const data = await api<{
+        name?: string;
+        markets?: string[];
+        products?: string[];
+        industries?: string[];
+        customerType?: string;
+        exclusions?: string[];
+      }>("/api/lead-finder/parse-goal", { method: "POST", body: JSON.stringify({ goal }) });
       if (token !== autoFlowRunToken) return;
       parsed = {
         name: String(data.name || "").slice(0, 120),
@@ -2546,13 +2955,19 @@ async function autoFlowRunProspect(token: number) {
         markets: (data.markets || []).map((item) => String(item).trim()).filter(Boolean),
         industries: (data.industries || []).map((item) => String(item).trim()).filter(Boolean),
         customerType: String(data.customerType || "*"),
-        exclusions: (data.exclusions || []).map((item) => String(item).trim()).filter(Boolean)
+        exclusions: (data.exclusions || []).map((item) => String(item).trim()).filter(Boolean),
       };
-      autoFlowLog("done", `解析结果：产品 ${parsed.products.join("、") || "—"}，市场 ${parsed.markets.join("、") || "全球"}${parsed.name ? `，项目 ${parsed.name}` : ""}`);
+      autoFlowLog(
+        "done",
+        `解析结果：产品 ${parsed.products.join("、") || "—"}，市场 ${parsed.markets.join("、") || "全球"}${parsed.name ? `，项目 ${parsed.name}` : ""}`,
+      );
     } catch (error) {
       if (token !== autoFlowRunToken) return;
       parsed = null;
-      autoFlowLog("warn", `AI 解析失败（${error instanceof Error ? error.message : "未知错误"}），改用原句直接搜客`);
+      autoFlowLog(
+        "warn",
+        `AI 解析失败（${error instanceof Error ? error.message : "未知错误"}），改用原句直接搜客`,
+      );
     }
     artifacts.parsed = parsed ?? null;
     autoFlowWrite();
@@ -2561,35 +2976,49 @@ async function autoFlowRunProspect(token: number) {
 
     autoFlowSetWait("prospect", "正在把任务交给本机 Runner");
     const products = parsed?.products.length ? parsed.products : [goal];
-    const created = await api<{ task: { id: string }; message: string }>("/api/lead-finder/lfind-tasks", {
-      method: "POST",
-      body: JSON.stringify({
-        goal: [
-          goal,
-          `Products: ${products.join(", ")}`,
-          parsed?.markets.length ? `Markets: ${parsed.markets.join(", ")}` : "",
-          parsed?.industries.length ? `Industries: ${parsed.industries.join(", ")}` : "",
-          parsed && parsed.customerType && parsed.customerType !== "*" ? `Customer type: ${parsed.customerType}` : "",
-          parsed?.exclusions.length ? `Exclusions: ${parsed.exclusions.join(", ")}` : ""
-        ].filter(Boolean).join("; "),
-        productKeywords: products.join(", "),
-        countries: parsed?.markets.join(", ") || "",
-        industry: parsed?.industries.join(", ") || "",
-        customerType: parsed?.customerType || "*",
-        excludeKeywords: parsed?.exclusions.join(", ") || "",
-        limit: state.targetCount || AUTO_FLOW_TARGET_DEFAULT
-      })
-    }).catch((error) => {
+    const created = await api<{ task: { id: string }; message: string }>(
+      "/api/lead-finder/lfind-tasks",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          goal: [
+            goal,
+            `Products: ${products.join(", ")}`,
+            parsed?.markets.length ? `Markets: ${parsed.markets.join(", ")}` : "",
+            parsed?.industries.length ? `Industries: ${parsed.industries.join(", ")}` : "",
+            parsed && parsed.customerType && parsed.customerType !== "*"
+              ? `Customer type: ${parsed.customerType}`
+              : "",
+            parsed?.exclusions.length ? `Exclusions: ${parsed.exclusions.join(", ")}` : "",
+          ]
+            .filter(Boolean)
+            .join("; "),
+          productKeywords: products.join(", "),
+          countries: parsed?.markets.join(", ") || "",
+          industry: parsed?.industries.join(", ") || "",
+          customerType: parsed?.customerType || "*",
+          excludeKeywords: parsed?.exclusions.join(", ") || "",
+          limit: state.targetCount || AUTO_FLOW_TARGET_DEFAULT,
+        }),
+      },
+    ).catch((error) => {
       // 最常见的是没有在线 Runner（409）：把怎么处理一起说清楚
       const message = error instanceof Error ? error.message : "派单失败";
-      throw new Error(/runner/i.test(message) ? `${message}。请在「集成中心 · 本地 Runner」启动并配对 Runner，确认显示在线后点「重试」。` : message);
+      throw new Error(
+        /runner/i.test(message)
+          ? `${message}。请在「集成中心 · 本地 Runner」启动并配对 Runner，确认显示在线后点「重试」。`
+          : message,
+      );
     });
     if (token !== autoFlowRunToken) return;
     artifacts.lfindTaskId = created.task.id;
     artifacts.lfindParseRetry = undefined;
     artifacts.opportunities = [];
     autoFlowWrite();
-    autoFlowLog("done", `搜客任务 ${created.task.id} 已交给本地 Runner，由本机 CLI 执行，目标 ${state.targetCount || AUTO_FLOW_TARGET_DEFAULT} 家`);
+    autoFlowLog(
+      "done",
+      `搜客任务 ${created.task.id} 已交给本地 Runner，由本机 CLI 执行，目标 ${state.targetCount || AUTO_FLOW_TARGET_DEFAULT} 家`,
+    );
     autoFlowSetProgress("prospect", 14);
   }
 
@@ -2607,7 +3036,9 @@ async function autoFlowRunProspect(token: number) {
       if (autoFlowPausePoint("prospect")) return;
       let response: LfindTaskResponse;
       try {
-        response = await api<LfindTaskResponse>(`/api/lead-finder/lfind-tasks/${encodeURIComponent(taskId)}`);
+        response = await api<LfindTaskResponse>(
+          `/api/lead-finder/lfind-tasks/${encodeURIComponent(taskId)}`,
+        );
         transientFailures = 0;
       } catch (error) {
         if (token !== autoFlowRunToken) return;
@@ -2615,7 +3046,8 @@ async function autoFlowRunProspect(token: number) {
         if (autoFlowIsTransient(error) && transientFailures < 4) {
           transientFailures += 1;
           autoFlowSetWait("prospect", `连接中断，第 ${transientFailures} 次重连`);
-          if (transientFailures === 1) autoFlowLog("warn", "查询任务进度时连接中断，正在自动重连，本机任务不受影响");
+          if (transientFailures === 1)
+            autoFlowLog("warn", "查询任务进度时连接中断，正在自动重连，本机任务不受影响");
           await autoFlowSleep(transientFailures * 2_000);
           continue;
         }
@@ -2632,9 +3064,10 @@ async function autoFlowRunProspect(token: number) {
         artifacts.opportunities = response.opportunities.map((item) => ({
           id: item.id,
           company: item.company,
-          email: item.emailEligibility?.recipient
-            || item.extractedContacts?.find((contact) => contact.emails?.length)?.emails[0]
-            || "",
+          email:
+            item.emailEligibility?.recipient ||
+            item.extractedContacts?.find((contact) => contact.emails?.length)?.emails[0] ||
+            "",
           country: item.country || "",
           website: item.website || "",
           business: item.business || item.description || "",
@@ -2642,7 +3075,7 @@ async function autoFlowRunProspect(token: number) {
           source: item.sourceLabel || item.source || "",
           people: autoFlowPeopleOf(item),
           // D7：保留后端统一引擎产出的完整联系人结构，不在前端裁剪成最小集
-          extractedContacts: item.extractedContacts
+          extractedContacts: item.extractedContacts,
         }));
         artifacts.selectedIds = undefined; // 新的一批候选：默认全选
       }
@@ -2655,50 +3088,78 @@ async function autoFlowRunProspect(token: number) {
         autoFlowSetWait("prospect", "排队中，等本机 Runner 领取任务");
         if (queuedFor > 45_000 && queuedHintLevel < 1) {
           queuedHintLevel = 1;
-          autoFlowLog("warn", "Runner 还没领取任务：确认电脑上的 GoodJob Runner 在运行、电脑没有休眠");
+          autoFlowLog(
+            "warn",
+            "Runner 还没领取任务：确认电脑上的 GoodJob Runner 在运行、电脑没有休眠",
+          );
         }
         if (queuedFor > 180_000 && queuedHintLevel < 2) {
           queuedHintLevel = 2;
-          autoFlowLog("warn", "已排队 3 分钟仍未被领取，可能 Runner 已离线；打开「集成中心 · 本地 Runner」看它的在线状态");
+          autoFlowLog(
+            "warn",
+            "已排队 3 分钟仍未被领取，可能 Runner 已离线；打开「集成中心 · 本地 Runner」看它的在线状态",
+          );
         }
         if (queuedFor > AUTO_FLOW_QUEUE_GIVE_UP_MS) {
           artifacts.lfindTaskId = undefined;
           autoFlowWrite();
-          throw new Error("排队 10 分钟没有 Runner 领取任务。请在「集成中心 · 本地 Runner」确认 Runner 在线后点「重试」");
+          throw new Error(
+            "排队 10 分钟没有 Runner 领取任务。请在「集成中心 · 本地 Runner」确认 Runner 在线后点「重试」",
+          );
         }
-        autoFlowSetProgress("prospect", Math.max(current, 14 + 8 * (1 - Math.exp(-queuedFor / 60_000))));
+        autoFlowSetProgress(
+          "prospect",
+          Math.max(current, 14 + 8 * (1 - Math.exp(-queuedFor / 60_000))),
+        );
       } else if (task.status === "running" || task.status === "cancelling") {
-        if (lastStatus !== task.status && task.status === "running") autoFlowLog("start", "本机 CLI 已开始搜客");
+        if (lastStatus !== task.status && task.status === "running")
+          autoFlowLog("start", "本机 CLI 已开始搜客");
         runningSince = runningSince || Date.parse(task.startedAt) || now;
         const runFor = now - runningSince;
-        autoFlowSetWait("prospect", task.status === "cancelling" ? "任务正在取消" : "本机 CLI 正在搜客", events.length && task.status !== "cancelling" ? `，已收到 ${events.length} 条进度` : "");
+        autoFlowSetWait(
+          "prospect",
+          task.status === "cancelling" ? "任务正在取消" : "本机 CLI 正在搜客",
+          events.length && task.status !== "cancelling" ? `，已收到 ${events.length} 条进度` : "",
+        );
         if (runFor > AUTO_FLOW_RUN_GIVE_UP_MS) {
           artifacts.lfindTaskId = undefined;
           autoFlowWrite();
-          throw new Error("本机 CLI 搜客超过 30 分钟仍未结束，已停止等待。可在「集成中心」查看这次执行记录，或换个更具体的描述后重试");
+          throw new Error(
+            "本机 CLI 搜客超过 30 分钟仍未结束，已停止等待。可在「集成中心」查看这次执行记录，或换个更具体的描述后重试",
+          );
         }
         // 时间推进 + 进度事件一起推进度，最多到 92%，剩下的留给结果入池
         const byTime = 70 * (1 - Math.exp(-runFor / 240_000));
-        autoFlowSetProgress("prospect", Math.max(current, Math.min(92, 22 + byTime + events.length * 2)));
+        autoFlowSetProgress(
+          "prospect",
+          Math.max(current, Math.min(92, 22 + byTime + events.length * 2)),
+        );
       }
       lastStatus = task.status;
 
       if (["succeeded", "failed", "cancelled"].includes(task.status)) {
         const stats = response.incrementalStats;
-        const skipped = Array.isArray(response.skipped) ? response.skipped.length : Number(response.skipped) || 0;
+        const skipped = Array.isArray(response.skipped)
+          ? response.skipped.length
+          : Number(response.skipped) || 0;
         if (task.status !== "succeeded" || !artifacts.opportunities.length) {
-          const reason = response.lfind?.summary?.noResultReason || task.errorMessage || `任务 ${task.status}`;
+          const reason =
+            response.lfind?.summary?.noResultReason || task.errorMessage || `任务 ${task.status}`;
           // 查重已从 CLI 提示词移回后端（2026-11-22）：跑成功但一条新候选都没有时，
           // 真实原因通常是「这个市场上一轮已经搜过」，而不是 CLI 失败。给出可执行的下一步。
-          const duplicateHint = task.status === "succeeded" && (stats?.unchangedCount || stats?.existingFilteredCount)
-            ? `本轮没有新增候选：${stats?.unchangedCount || 0} 家与历史候选重复，${stats?.existingFilteredCount || 0} 家已在客户库或线索库。这个市场可能已经搜过，换个市场、产品或更具体的行业描述再试。`
-            : "";
+          const duplicateHint =
+            task.status === "succeeded" && (stats?.unchangedCount || stats?.existingFilteredCount)
+              ? `本轮没有新增候选：${stats?.unchangedCount || 0} 家与历史候选重复，${stats?.existingFilteredCount || 0} 家已在客户库或线索库。这个市场可能已经搜过，换个市场、产品或更具体的行业描述再试。`
+              : "";
           // 终态任务不能复用：清掉任务号与候选，下一次「重试」会重新提交。
           // 否则瞬时故障（429 额度、超时）会把这个坏任务号永久钉在状态里，重试永远卡在同一处。
           artifacts.lfindTaskId = undefined;
           artifacts.opportunities = [];
           autoFlowWrite();
-          throw new Error(duplicateHint || `没有候选入池（原始 ${response.lfind?.summary?.rawFound ?? 0} 条）：${reason}`);
+          throw new Error(
+            duplicateHint ||
+              `没有候选入池（原始 ${response.lfind?.summary?.rawFound ?? 0} 条）：${reason}`,
+          );
         }
         autoFlowSetProgress("prospect", 100);
         const mergedEvidence = stats?.evidenceUpdatedCount || 0;
@@ -2706,12 +3167,12 @@ async function autoFlowRunProspect(token: number) {
         const duplicateExisting = stats?.existingFilteredCount || 0;
         autoFlowLog(
           "done",
-          `本轮新增 ${artifacts.opportunities.length} 家候选`
-          + (mergedEvidence ? `，${mergedEvidence} 家补到新来源证据` : "")
-          + (duplicateHistory ? `；${duplicateHistory} 家与历史候选重复，已合并` : "")
-          + (duplicateExisting ? `；${duplicateExisting} 家已在客户库/线索库，已跳过` : "")
-          + (skipped ? `；共过滤 ${skipped} 条` : "")
-          + `，用时 ${autoFlowClock(Date.now() - pollStarted)}`
+          `本轮新增 ${artifacts.opportunities.length} 家候选` +
+            (mergedEvidence ? `，${mergedEvidence} 家补到新来源证据` : "") +
+            (duplicateHistory ? `；${duplicateHistory} 家与历史候选重复，已合并` : "") +
+            (duplicateExisting ? `；${duplicateExisting} 家已在客户库/线索库，已跳过` : "") +
+            (skipped ? `；共过滤 ${skipped} 条` : "") +
+            `，用时 ${autoFlowClock(Date.now() - pollStarted)}`,
         );
         autoFlowResults = {};
         artifacts.lfindParseRetry = undefined;
@@ -2729,12 +3190,16 @@ async function autoFlowRunProspect(token: number) {
     // 前者往往已经跑完并产出了几十家候选（实测 57KB / 20 家），直接丢任务号等于把
     // 3 分钟搜索和额度一起扔掉。所以第一次格式失败保留任务号，复用一次；再失败才重新派单。
     const failureText = error instanceof Error ? error.message : String(error || "");
-    const parseFailure = /"code"\s*:\s*"invalid_/.test(failureText) || failureText.includes("LFIND_RESULT_INVALID");
+    const parseFailure =
+      /"code"\s*:\s*"invalid_/.test(failureText) || failureText.includes("LFIND_RESULT_INVALID");
     if (artifacts.lfindTaskId === taskId) {
       if (parseFailure && !artifacts.lfindParseRetry) {
         artifacts.lfindParseRetry = true;
         autoFlowWrite();
-        autoFlowLog("warn", "结果格式不对，但任务本身已经跑完。这次结果先留着：点「重试第 1 步」会直接复用这份结果重新解析，不会重跑 CLI");
+        autoFlowLog(
+          "warn",
+          "结果格式不对，但任务本身已经跑完。这次结果先留着：点「重试第 1 步」会直接复用这份结果重新解析，不会重跑 CLI",
+        );
         throw error;
       }
       artifacts.lfindTaskId = undefined;
@@ -2752,7 +3217,7 @@ async function autoFlowRunPool<T>(
   items: T[],
   concurrency: number,
   shouldStop: () => boolean,
-  worker: (item: T, index: number) => Promise<void>
+  worker: (item: T, index: number) => Promise<void>,
 ) {
   let cursor = 0;
   const limit = Math.max(1, Math.min(concurrency, items.length));
@@ -2776,10 +3241,14 @@ async function autoFlowRunResearch(token: number) {
     autoFlowRollbackTo("prospect", "背调需要候选，但第 1 步「获客」没有留下任何候选。");
     return;
   }
-  if (!targets.length) throw new Error("第 1 步的候选一家都没勾选，回到「获客」的结果里勾选后再继续");
+  if (!targets.length)
+    throw new Error("第 1 步的候选一家都没勾选，回到「获客」的结果里勾选后再继续");
   const source = effectiveResearchSource();
   const concurrency = source === "ai" ? 3 : 1;
-  autoFlowLog("start", `对勾选的 ${targets.length} 家候选做背调（执行方式：${source === "cli" ? "本机 CLI" : source === "ai" ? "AI 模型 · 3 并发" : "本地"}）`);
+  autoFlowLog(
+    "start",
+    `对勾选的 ${targets.length} 家候选做背调（执行方式：${source === "cli" ? "本机 CLI" : source === "ai" ? "AI 模型 · 3 并发" : "本地"}）`,
+  );
   let doneCount = targets.filter((target) => artifacts.researched[target.id] !== undefined).length;
   const pendingTargets = targets.filter((target) => artifacts.researched[target.id] === undefined);
 
@@ -2790,7 +3259,10 @@ async function autoFlowRunResearch(token: number) {
     async (target) => {
       if (token !== autoFlowRunToken || autoFlowPausePoint("research")) return;
       autoFlowLog("start", `背调 ${target.company}…`);
-      autoFlowSetWait("research", `正在背调（已完成 ${doneCount}/${targets.length}）：${target.company}`);
+      autoFlowSetWait(
+        "research",
+        `正在背调（已完成 ${doneCount}/${targets.length}）：${target.company}`,
+      );
       try {
         const first = await api<{
           research: { score: number; verdict: string; sources?: unknown[] } | null;
@@ -2800,24 +3272,41 @@ async function autoFlowRunResearch(token: number) {
           engine?: string;
         }>("/api/ai-background-research", {
           method: "POST",
-          body: JSON.stringify({ entityType: "prospect", entityId: target.id, source })
+          body: JSON.stringify({ entityType: "prospect", entityId: target.id, source }),
         });
         if (token !== autoFlowRunToken) return;
         let research = first.research;
         if (!research && first.pending && first.engineJob) {
-          autoFlowLog("start", `${target.company} 已派给 ${first.runnerName || "本机 Runner"}，CLI 调研中…`);
-          autoFlowSetWait("research", `本机 CLI 正在调研（已完成 ${doneCount}/${targets.length}）：${target.company}`);
+          autoFlowLog(
+            "start",
+            `${target.company} 已派给 ${first.runnerName || "本机 Runner"}，CLI 调研中…`,
+          );
+          autoFlowSetWait(
+            "research",
+            `本机 CLI 正在调研（已完成 ${doneCount}/${targets.length}）：${target.company}`,
+          );
           const payload = await awaitAiEngineJob(first.engineJob);
           if (token !== autoFlowRunToken) return;
-          research = (payload.research || null) as { score: number; verdict: string; sources?: unknown[] } | null;
+          research = (payload.research || null) as {
+            score: number;
+            verdict: string;
+            sources?: unknown[];
+          } | null;
         }
         if (research) {
           const full = research as unknown as BackgroundResearch;
           autoFlowReports.set(target.id, full);
           const candidate = artifacts.opportunities.find((item) => item.id === target.id);
           if (candidate) autoFlowMergeResearch(candidate, full);
-          artifacts.researched[target.id] = { score: Number(research.score || 0), verdict: String(research.verdict || ""), summary: String(full.summary || "").slice(0, 400) };
-          autoFlowLog("done", `${target.company} 背调完成：评分 ${research.score} · ${research.verdict}${research.sources?.length ? ` · 证据 ${research.sources.length} 条` : ""}`);
+          artifacts.researched[target.id] = {
+            score: Number(research.score || 0),
+            verdict: String(research.verdict || ""),
+            summary: String(full.summary || "").slice(0, 400),
+          };
+          autoFlowLog(
+            "done",
+            `${target.company} 背调完成：评分 ${research.score} · ${research.verdict}${research.sources?.length ? ` · 证据 ${research.sources.length} 条` : ""}`,
+          );
         } else {
           artifacts.researched[target.id] = null;
           autoFlowLog("warn", `${target.company} 背调没有返回结果，先跳过（可去搜客清单单独重跑）`);
@@ -2825,12 +3314,15 @@ async function autoFlowRunResearch(token: number) {
       } catch (error) {
         if (token !== autoFlowRunToken) return;
         artifacts.researched[target.id] = null;
-        autoFlowLog("warn", `${target.company} 背调失败：${error instanceof Error ? error.message : "未知错误"}`);
+        autoFlowLog(
+          "warn",
+          `${target.company} 背调失败：${error instanceof Error ? error.message : "未知错误"}`,
+        );
       }
       doneCount += 1;
       autoFlowWrite();
       autoFlowSetProgress("research", Math.round((doneCount / targets.length) * 100));
-    }
+    },
   );
   if (token !== autoFlowRunToken || autoFlowPausePoint("research")) return;
   const okCount = targets.filter((target) => artifacts.researched[target.id]).length;
@@ -2842,7 +3334,8 @@ async function autoFlowRunResearch(token: number) {
 
 // ---------- 节点 3 · 写信：引用背调结论逐家出草稿 ----------
 async function autoFlowRunCompose(token: number) {
-  const state = autoFlowEnsure(), artifacts = state.artifacts!;
+  const state = autoFlowEnsure(),
+    artifacts = state.artifacts!;
   const targets = artifacts.opportunities.filter((item) => artifacts.researched[item.id]);
   if (!targets.length) {
     if (!artifacts.opportunities.length) {
@@ -2852,30 +3345,51 @@ async function autoFlowRunCompose(token: number) {
     }
     return;
   }
-  artifacts.drafts = artifacts.drafts.filter((draft) => targets.some((target) => target.id === draft.prospectId));
-  const pendingTargets = targets.filter((target) => !artifacts.drafts.some((draft) => draft.prospectId === target.id));
+  artifacts.drafts = artifacts.drafts.filter((draft) =>
+    targets.some((target) => target.id === draft.prospectId),
+  );
+  const pendingTargets = targets.filter(
+    (target) => !artifacts.drafts.some((draft) => draft.prospectId === target.id),
+  );
   let doneCount = targets.length - pendingTargets.length;
-  await autoFlowRunPool(pendingTargets, effectiveResearchSource() === "ai" ? 3 : 1, () => token !== autoFlowRunToken || autoFlowPauseRequested, async (target) => {
-    if (token !== autoFlowRunToken || autoFlowPausePoint("compose")) return;
-    autoFlowLog("start", `为 ${target.company} 写信…`);
-    autoFlowSetWait("compose", `正在写信 ${doneCount}/${targets.length}：${target.company}`);
-    const generated = await autoFlowGenerateDraft(target, artifacts.composeGoal || "", () => {
-      autoFlowLog("start", `${target.company} 由本机 CLI 撰写…`);
-      autoFlowSetWait("compose", `CLI 写信 ${doneCount}/${targets.length}：${target.company}`);
-    });
-    if (token !== autoFlowRunToken) return;
-    const draft = generated?.draft || null, engineNote = generated?.engineNote || "";
-    if (draft?.subject && draft?.body) {
-      artifacts.drafts.push({ prospectId: target.id, company: target.company, to: target.email, subject: draft.subject, body: draft.body, engineNote });
-      if (!target.email) autoFlowLog("warn", `${target.company} 暂无可用邮箱，草稿先备着，发送前需去搜客清单补联系方式`);
-      autoFlowLog("done", `${target.company} 草稿就绪（${engineNote}）：${draft.subject}`);
-    } else {
-      autoFlowLog("warn", `${target.company} 没有拿到草稿，跳过`);
-    }
-    doneCount += 1;
-    autoFlowWrite();
-    autoFlowSetProgress("compose", Math.round((doneCount / targets.length) * 100));
-  });
+  await autoFlowRunPool(
+    pendingTargets,
+    effectiveResearchSource() === "ai" ? 3 : 1,
+    () => token !== autoFlowRunToken || autoFlowPauseRequested,
+    async (target) => {
+      if (token !== autoFlowRunToken || autoFlowPausePoint("compose")) return;
+      autoFlowLog("start", `为 ${target.company} 写信…`);
+      autoFlowSetWait("compose", `正在写信 ${doneCount}/${targets.length}：${target.company}`);
+      const generated = await autoFlowGenerateDraft(target, artifacts.composeGoal || "", () => {
+        autoFlowLog("start", `${target.company} 由本机 CLI 撰写…`);
+        autoFlowSetWait("compose", `CLI 写信 ${doneCount}/${targets.length}：${target.company}`);
+      });
+      if (token !== autoFlowRunToken) return;
+      const draft = generated?.draft || null,
+        engineNote = generated?.engineNote || "";
+      if (draft?.subject && draft?.body) {
+        artifacts.drafts.push({
+          prospectId: target.id,
+          company: target.company,
+          to: target.email,
+          subject: draft.subject,
+          body: draft.body,
+          engineNote,
+        });
+        if (!target.email)
+          autoFlowLog(
+            "warn",
+            `${target.company} 暂无可用邮箱，草稿先备着，发送前需去搜客清单补联系方式`,
+          );
+        autoFlowLog("done", `${target.company} 草稿就绪（${engineNote}）：${draft.subject}`);
+      } else {
+        autoFlowLog("warn", `${target.company} 没有拿到草稿，跳过`);
+      }
+      doneCount += 1;
+      autoFlowWrite();
+      autoFlowSetProgress("compose", Math.round((doneCount / targets.length) * 100));
+    },
+  );
   if (token !== autoFlowRunToken || autoFlowPausePoint("compose")) return;
   if (!artifacts.drafts.length) throw new Error("一封草稿都没写成，请检查写信引擎配置");
   autoFlowLog("done", `${artifacts.drafts.length} 封草稿就绪，发送前需要人工确认`);
@@ -2892,7 +3406,12 @@ async function autoFlowGenerateDraft(target: AutoFlowCandidate, goal: string, on
     readiness?: { aiGenerated: boolean; aiError: string };
   }>("/api/development-email/draft", {
     method: "POST",
-    body: JSON.stringify({ entityType: "prospect", entityId: target.id, scenario: "first_touch", goal: goal.trim().slice(0, 1000) })
+    body: JSON.stringify({
+      entityType: "prospect",
+      entityId: target.id,
+      scenario: "first_touch",
+      goal: goal.trim().slice(0, 1000),
+    }),
   });
   let draft = result.draft;
   let engineNote = result.readiness?.aiGenerated ? "AI 生成" : "模板";
@@ -2907,7 +3426,9 @@ async function autoFlowGenerateDraft(target: AutoFlowCandidate, goal: string, on
 
 // ---------- 开发信：查看、手改、按要求让 AI 重写 ----------
 function autoFlowDraftLocked(draft: AutoFlowDraftItem) {
-  return autoFlowEnsure().artifacts!.sent.some((item) => item.ok && item.to === draft.to && item.subject === draft.subject);
+  return autoFlowEnsure().artifacts!.sent.some(
+    (item) => item.ok && item.to === draft.to && item.subject === draft.subject,
+  );
 }
 
 function autoFlowWordCount(text: string) {
@@ -2916,7 +3437,9 @@ function autoFlowWordCount(text: string) {
 
 /** 正文去掉落款后的词数（落款不算长度） */
 function autoFlowBodyWords(body: string) {
-  const cut = body.search(/\n\s*(best regards|kind regards|regards|sincerely|thanks|thank you)[,!.]?\s*\n/i);
+  const cut = body.search(
+    /\n\s*(best regards|kind regards|regards|sincerely|thanks|thank you)[,!.]?\s*\n/i,
+  );
   return autoFlowWordCount(cut > 0 ? body.slice(0, cut) : body);
 }
 
@@ -2924,11 +3447,16 @@ function autoFlowDraftsHtml(step: AutoFlowStep) {
   const artifacts = autoFlowEnsure().artifacts!;
   const drafts = artifacts.drafts;
   const busy = autoFlowRegenBusy;
-  const cards = drafts.map((draft, index) => {
-    const locked = autoFlowDraftLocked(draft);
-    const words = autoFlowBodyWords(draft.body);
-    const preview = draft.body.split(/\n+/).filter((line) => line.trim() && !/^(dear|hi|hello)\b/i.test(line.trim())).slice(0, 3).join(" ");
-    return `
+  const cards = drafts
+    .map((draft, index) => {
+      const locked = autoFlowDraftLocked(draft);
+      const words = autoFlowBodyWords(draft.body);
+      const preview = draft.body
+        .split(/\n+/)
+        .filter((line) => line.trim() && !/^(dear|hi|hello)\b/i.test(line.trim()))
+        .slice(0, 3)
+        .join(" ");
+      return `
       <li class="af-mail" data-af-draft="${escapeHtml(draft.prospectId)}" tabindex="0" role="button" style="--r:${index}" aria-label="查看并编辑写给 ${escapeHtml(draft.company)} 的信">
         <div class="af-mail-top">
           <b>${escapeHtml(draft.company)}</b>
@@ -2942,7 +3470,8 @@ function autoFlowDraftsHtml(step: AutoFlowStep) {
           ${locked ? '<em class="ok">已发出</em>' : '<span class="af-mail-edit">查看 / 编辑</span>'}
         </div>
       </li>`;
-  }).join("");
+    })
+    .join("");
   return `
     <div class="af-result-h">
       <b>「${escapeHtml(step.title)}」的产出 <span>${drafts.length} 封，点开可以查看全文、修改或让 AI 重写</span></b>
@@ -2979,20 +3508,33 @@ async function autoFlowRegenerateAll() {
   if (!targets.length) return;
   let done = 0;
   let failed = 0;
-  autoFlowLog("start", `按要求重写 ${targets.length} 封开发信${artifacts.composeGoal ? `：${artifacts.composeGoal.slice(0, 60)}` : ""}`);
+  autoFlowLog(
+    "start",
+    `按要求重写 ${targets.length} 封开发信${artifacts.composeGoal ? `：${artifacts.composeGoal.slice(0, 60)}` : ""}`,
+  );
   for (const draft of targets) {
     autoFlowRegenBusy = `正在重写 ${done + failed + 1}/${targets.length}：${draft.company}`;
     autoFlowSetWait("compose", autoFlowRegenBusy);
     autoFlowRefreshDraftsPanel();
     const candidate = artifacts.opportunities.find((item) => item.id === draft.prospectId);
     try {
-      const generated = candidate ? await autoFlowGenerateDraft(candidate, artifacts.composeGoal || "") : null;
+      const generated = candidate
+        ? await autoFlowGenerateDraft(candidate, artifacts.composeGoal || "")
+        : null;
       if (!generated) throw new Error("没有拿到新稿");
-      Object.assign(draft, { subject: generated.draft.subject, body: generated.draft.body, engineNote: generated.engineNote, edited: false });
+      Object.assign(draft, {
+        subject: generated.draft.subject,
+        body: generated.draft.body,
+        engineNote: generated.engineNote,
+        edited: false,
+      });
       done += 1;
     } catch (error) {
       failed += 1;
-      autoFlowLog("warn", `${draft.company} 重写失败：${error instanceof Error ? error.message : "未知错误"}，保留原稿`);
+      autoFlowLog(
+        "warn",
+        `${draft.company} 重写失败：${error instanceof Error ? error.message : "未知错误"}，保留原稿`,
+      );
     }
     autoFlowWrite();
   }
@@ -3004,7 +3546,10 @@ async function autoFlowRegenerateAll() {
   autoFlowSync();
   autoFlowRenderStage();
   autoFlowRefreshDraftsPanel(true);
-  toast(failed ? `重写完成 ${done} 封，${failed} 封失败` : `已按要求重写 ${done} 封`, failed ? "error" : undefined);
+  toast(
+    failed ? `重写完成 ${done} 封，${failed} 封失败` : `已按要求重写 ${done} 封`,
+    failed ? "error" : undefined,
+  );
 }
 
 /** 结果区正显示信件列表时重画（保留要求输入框里正在打的字） */
@@ -3029,15 +3574,20 @@ function openAutoFlowDraftEditor(prospectId: string) {
   const locked = autoFlowDraftLocked(draft);
   const candidate = artifacts.opportunities.find((item) => item.id === prospectId);
   const person = candidate?.people?.[0];
-  openModal(`写给 ${draft.company} 的开发信`, `
+  openModal(
+    `写给 ${draft.company} 的开发信`,
+    `
     <div class="af-ed">
       <div class="af-ed-meta">
         <label><span>收件人</span><input id="afEdTo" type="email" value="${escapeHtml(draft.to)}" ${locked ? "disabled" : ""} placeholder="name@company.com"></label>
-        ${person ? `<p class="af-ed-person">关键人：${escapeHtml(person.name || "（未署名）")}${person.title ? `，${escapeHtml(person.title)}` : ""}${person.email && person.email !== draft.to ? `　<button type="button" class="af-ed-use" data-email="${escapeHtml(person.email)}">改发给 ${escapeHtml(person.email)}</button>` : ""}</p>` : ""}
+        ${person ? `<p class="af-ed-person">关键人：${escapeHtml(person.name || "（未署名）")}${person.title ? `，${escapeHtml(person.title)}` : ""}${person.email && person.email !== draft.to ? ` <button type="button" class="af-ed-use" data-email="${escapeHtml(person.email)}">改发给 ${escapeHtml(person.email)}</button>` : ""}</p>` : ""}
       </div>
       <label class="af-ed-field"><span>主题</span><input id="afEdSubject" value="${escapeHtml(draft.subject)}" maxlength="160" ${locked ? "disabled" : ""}></label>
       <label class="af-ed-field"><span>正文 <b id="afEdWords">${autoFlowBodyWords(draft.body)} 词</b></span><textarea id="afEdBody" rows="14" ${locked ? "disabled" : ""}>${escapeHtml(draft.body)}</textarea></label>
-      ${locked ? '<p class="af-ed-locked">这封信已经发出，只能查看。</p>' : `
+      ${
+        locked
+          ? '<p class="af-ed-locked">这封信已经发出，只能查看。</p>'
+          : `
       <div class="af-ed-ai">
         <label for="afEdGoal">让 AI 按要求重写这一封</label>
         <div class="af-ed-ai-row">
@@ -3045,14 +3595,25 @@ function openAutoFlowDraftEditor(prospectId: string) {
           <button class="btn" type="button" id="afEdRegen">AI 重写</button>
         </div>
         <p class="af-ed-hint" id="afEdHint">重写后会替换上面的主题和正文，保存前都可以再改。</p>
-      </div>`}
-    </div>`, locked
-    ? '<button class="btn primary" type="button" data-modal-close>关闭</button>'
-    : '<button class="btn" type="button" data-modal-close>取消</button><button class="btn primary" type="button" id="afEdSave">保存修改</button>', { modalClass: "af-report-modal", description: candidate ? `${candidate.country || ""}${candidate.website ? `　${autoFlowDomain(candidate.website)}` : ""}`.trim() : "" });
+      </div>`
+      }
+    </div>`,
+    locked
+      ? '<button class="btn primary" type="button" data-modal-close>关闭</button>'
+      : '<button class="btn" type="button" data-modal-close>取消</button><button class="btn primary" type="button" id="afEdSave">保存修改</button>',
+    {
+      modalClass: "af-report-modal",
+      description: candidate
+        ? `${candidate.country || ""}${candidate.website ? ` ${autoFlowDomain(candidate.website)}` : ""}`.trim()
+        : "",
+    },
+  );
   if (locked) return;
   const bodyEl = qs<HTMLTextAreaElement>("#afEdBody");
   const wordsEl = qs<HTMLElement>("#afEdWords");
-  bodyEl?.addEventListener("input", () => { if (wordsEl) wordsEl.textContent = `${autoFlowBodyWords(bodyEl.value)} 词`; });
+  bodyEl?.addEventListener("input", () => {
+    if (wordsEl) wordsEl.textContent = `${autoFlowBodyWords(bodyEl.value)} 词`;
+  });
   qs<HTMLButtonElement>(".af-ed-use")?.addEventListener("click", (event) => {
     const to = qs<HTMLInputElement>("#afEdTo");
     if (to) to.value = (event.currentTarget as HTMLButtonElement).dataset.email || to.value;
@@ -3063,18 +3624,32 @@ function openAutoFlowDraftEditor(prospectId: string) {
     if (!candidate) return;
     button.disabled = true;
     button.textContent = "重写中…";
-    if (hint) { hint.textContent = "AI 正在结合背调重写这一封…"; hint.dataset.state = "busy"; }
+    if (hint) {
+      hint.textContent = "AI 正在结合背调重写这一封…";
+      hint.dataset.state = "busy";
+    }
     try {
       const goal = qs<HTMLInputElement>("#afEdGoal")?.value || "";
-      const generated = await autoFlowGenerateDraft(candidate, goal, () => { if (hint) hint.textContent = "已交给本机 CLI 重写，通常需要 30 秒到 2 分钟…"; });
+      const generated = await autoFlowGenerateDraft(candidate, goal, () => {
+        if (hint) hint.textContent = "已交给本机 CLI 重写，通常需要 30 秒到 2 分钟…";
+      });
       if (!generated) throw new Error("没有拿到新稿");
       const subject = qs<HTMLInputElement>("#afEdSubject");
       if (subject) subject.value = generated.draft.subject;
-      if (bodyEl) { bodyEl.value = generated.draft.body; bodyEl.dispatchEvent(new Event("input")); }
+      if (bodyEl) {
+        bodyEl.value = generated.draft.body;
+        bodyEl.dispatchEvent(new Event("input"));
+      }
       button.dataset.engine = generated.engineNote;
-      if (hint) { hint.textContent = `已重写（${generated.engineNote}），点「保存修改」才会替换原稿。`; hint.dataset.state = "ok"; }
+      if (hint) {
+        hint.textContent = `已重写（${generated.engineNote}），点「保存修改」才会替换原稿。`;
+        hint.dataset.state = "ok";
+      }
     } catch (error) {
-      if (hint) { hint.textContent = `重写失败：${error instanceof Error ? error.message : "未知错误"}`; hint.dataset.state = "error"; }
+      if (hint) {
+        hint.textContent = `重写失败：${error instanceof Error ? error.message : "未知错误"}`;
+        hint.dataset.state = "error";
+      }
     } finally {
       button.disabled = false;
       button.textContent = "AI 重写";
@@ -3084,12 +3659,21 @@ function openAutoFlowDraftEditor(prospectId: string) {
     const to = (qs<HTMLInputElement>("#afEdTo")?.value || "").trim();
     const subject = (qs<HTMLInputElement>("#afEdSubject")?.value || "").trim();
     const body = (bodyEl?.value || "").trim();
-    if (to && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) { toast("收件邮箱格式不对", "error"); return; }
-    if (!subject || !body) { toast("主题和正文都不能为空", "error"); return; }
+    if (to && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      toast("收件邮箱格式不对", "error");
+      return;
+    }
+    if (!subject || !body) {
+      toast("主题和正文都不能为空", "error");
+      return;
+    }
     const regenEngine = qs<HTMLButtonElement>("#afEdRegen")?.dataset.engine;
     const changed = to !== draft.to || subject !== draft.subject || body !== draft.body;
     Object.assign(draft, { to, subject, body });
-    if (regenEngine) { draft.engineNote = regenEngine; draft.edited = false; }
+    if (regenEngine) {
+      draft.engineNote = regenEngine;
+      draft.edited = false;
+    }
     if (changed && !regenEngine) draft.edited = true;
     if (candidate && to && !candidate.email) candidate.email = to;
     autoFlowWrite();
@@ -3107,7 +3691,9 @@ async function autoFlowRunSend(token: number) {
   const state = autoFlowEnsure();
   const artifacts = state.artifacts!;
   const alreadySent = new Set(artifacts.sent.map((item) => `${item.to}|${item.subject}`));
-  const drafts = artifacts.drafts.filter((draft) => draft.to && !alreadySent.has(`${draft.to}|${draft.subject}`));
+  const drafts = artifacts.drafts.filter(
+    (draft) => draft.to && !alreadySent.has(`${draft.to}|${draft.subject}`),
+  );
   if (!artifacts.drafts.length) {
     autoFlowRollbackTo("compose", "发送需要草稿，但第 3 步「写信」一封都没写出来。");
     return;
@@ -3122,14 +3708,20 @@ async function autoFlowRunSend(token: number) {
     autoFlowSendPending = true;
     state.status.send = "paused";
     if (state.activeKey === "send") state.activeKey = null;
-    autoFlowLog("warn", `发送前需人工确认：共 ${drafts.length} 封，发信身份「${autoFlowSenderLabel()}」。核对详情区列表后点「确认发送」`);
+    autoFlowLog(
+      "warn",
+      `发送前需人工确认：共 ${drafts.length} 封，发信身份「${autoFlowSenderLabel()}」。核对详情区列表后点「确认发送」`,
+    );
     autoFlowWrite();
     autoFlowSync();
     autoFlowRenderStage();
     return;
   }
   autoFlowSendPending = false;
-  autoFlowLog("start", `已确认，按防风控随机间隔发送 ${drafts.length} 封（发信身份：${autoFlowSenderLabel()}）…`);
+  autoFlowLog(
+    "start",
+    `已确认，按防风控随机间隔发送 ${drafts.length} 封（发信身份：${autoFlowSenderLabel()}）…`,
+  );
   autoFlowSetWait("send", `正在发送 ${drafts.length} 封`);
   // 轮换基准：本轮开始前已经成功发过几封（循环里 values 会变，必须先在循环外取）
   const sentOkBefore = artifacts.sent.filter((item) => item.ok).length;
@@ -3160,12 +3752,17 @@ async function autoFlowRunSend(token: number) {
           subject: draft.subject,
           body: draft.body,
           requestId,
-          ...(senderEmail ? { senderEmail } : {})
-        })
+          ...(senderEmail ? { senderEmail } : {}),
+        }),
       });
       consecutiveFailures = 0;
       const sentAt = new Date().toISOString();
-      artifacts.sent.push({ to: draft.to, subject: draft.subject, ok: true, note: "已进入发件台账" });
+      artifacts.sent.push({
+        to: draft.to,
+        subject: draft.subject,
+        ok: true,
+        note: "已进入发件台账",
+      });
       archivedBatchItems.push({
         prospectId: draft.prospectId,
         company: draft.company,
@@ -3173,20 +3770,27 @@ async function autoFlowRunSend(token: number) {
         subject: draft.subject,
         body: draft.body,
         sentAt,
-        requestId
+        requestId,
       });
-      autoFlowLog("done", `已发送：${draft.company} <${draft.to}> · ${draft.subject}${senderEmail ? `（发件：${senderEmail}）` : ""}`);
+      autoFlowLog(
+        "done",
+        `已发送：${draft.company} <${draft.to}> · ${draft.subject}${senderEmail ? `（发件：${senderEmail}）` : ""}`,
+      );
     } catch (error) {
       consecutiveFailures += 1;
       const message = error instanceof Error ? error.message : "发送失败";
       artifacts.sent.push({ to: draft.to, subject: draft.subject, ok: false, note: message });
       autoFlowLog("warn", `发送被拦下：${draft.company} · ${message}`);
 
-      const isRiskOrSmtpError = /上限|停用|smtp|auth|535|550|554|spam|rate|quota|退信|blacklist/i.test(message);
+      const isRiskOrSmtpError =
+        /上限|停用|smtp|auth|535|550|554|spam|rate|quota|退信|blacklist/i.test(message);
       if ((isRiskOrSmtpError && consecutiveFailures >= 2) || consecutiveFailures >= 3) {
         state.status.send = "paused";
         state.activeKey = null;
-        autoFlowLog("warn", `触发风控熔断：连续 ${consecutiveFailures} 封发送失败（${message}），已自动暂停发送，请检查发件邮箱状态后再点「继续运行」`);
+        autoFlowLog(
+          "warn",
+          `触发风控熔断：连续 ${consecutiveFailures} 封发送失败（${message}），已自动暂停发送，请检查发件邮箱状态后再点「继续运行」`,
+        );
         autoFlowWriteNow();
         autoFlowSync();
         autoFlowRenderStage();
@@ -3200,7 +3804,10 @@ async function autoFlowRunSend(token: number) {
     // 每封之间加 3~8 秒随机抖动间隔（最后一封不等待）
     if (index < drafts.length - 1) {
       const jitterMs = 3_000 + Math.floor(Math.random() * 5_000);
-      autoFlowSetWait("send", `防风控间隔 ${Math.round(jitterMs / 1000)}s，准备发第 ${index + 2}/${drafts.length} 封`);
+      autoFlowSetWait(
+        "send",
+        `防风控间隔 ${Math.round(jitterMs / 1000)}s，准备发第 ${index + 2}/${drafts.length} 封`,
+      );
       await autoFlowSleep(jitterMs);
     }
   }
@@ -3219,8 +3826,8 @@ async function autoFlowRunSend(token: number) {
           batchId: artifacts.pendingBatchId,
           items: archivedBatchItems,
           // 失败封数只用于企业微信「本轮已发完」的文案，不参与归档统计
-          failed: Math.max(0, drafts.length - archivedBatchItems.length)
-        })
+          failed: Math.max(0, drafts.length - archivedBatchItems.length),
+        }),
       });
       // 记住批次号：任务归档后，打开 / 点击 / 回复都按 `batch:<id>:` 前缀实时统计
       if (archived?.batchId) {
@@ -3300,7 +3907,14 @@ interface AutoFlowRunRow {
   bouncedAt: string;
 }
 
-const EMPTY_ENGAGEMENT: AutoFlowEngagement = { sent: 0, opened: 0, clicked: 0, replied: 0, bounced: 0, openRate: 0 };
+const EMPTY_ENGAGEMENT: AutoFlowEngagement = {
+  sent: 0,
+  opened: 0,
+  clicked: 0,
+  replied: 0,
+  bounced: 0,
+  openRate: 0,
+};
 
 // ---------------------------------------------------------------------------
 // 通知总结：企业微信「本轮已发完」/ 发送总结邮件 / 打开回复统一刷新
@@ -3327,7 +3941,13 @@ interface AutoFlowNotifyView {
     mode: "app" | "robot";
     recipients: string[];
     ruleOn: boolean;
-    entry: { at: string; title: string; recipients: string; status: "sent" | "failed" | "skipped"; message: string } | null;
+    entry: {
+      at: string;
+      title: string;
+      recipients: string;
+      status: "sent" | "failed" | "skipped";
+      message: string;
+    } | null;
   };
   email: {
     autoSend: boolean;
@@ -3368,7 +3988,10 @@ function autoFlowArchiveWhen(value: string) {
  * 每一轮任务存一条归档（同一轮只存一次）。
  * reason=finished：四步跑完或跳过发送；reason=abandoned：中途重置/重开，也要留档，不能这一轮白跑。
  */
-async function autoFlowArchiveRun(reason: "finished" | "abandoned" = "finished", snapshot?: AutoFlowState) {
+async function autoFlowArchiveRun(
+  reason: "finished" | "abandoned" = "finished",
+  snapshot?: AutoFlowState,
+) {
   // 重置会先归档、再立刻把全局状态换成空白的下一轮：调用方必须把「要归档的那一轮」按快照传进来，
   // 否则异步走到这里时读到的已经是新状态，归档出来是一条空记录（或者干脆被 if (!runId) 挡掉）。
   const state = snapshot || autoFlowEnsure();
@@ -3382,13 +4005,12 @@ async function autoFlowArchiveRun(reason: "finished" | "abandoned" = "finished",
     candidates: artifacts.opportunities.length,
     researched: Object.values(artifacts.researched).filter(Boolean).length,
     drafts: artifacts.drafts.length,
-    sent: artifacts.sent.filter((item) => item.ok).length
+    sent: artifacts.sent.filter((item) => item.ok).length,
   };
   // 空跑（一条候选都没有）不归档，免得归档列表里全是没内容的记录
   if (!counts.candidates && !counts.drafts) return;
-  const status: AutoFlowRunArchiveView["status"] = counts.sent > 0
-    ? "sent"
-    : reason === "abandoned" ? "partial" : "draft_only";
+  const status: AutoFlowRunArchiveView["status"] =
+    counts.sent > 0 ? "sent" : reason === "abandoned" ? "partial" : "draft_only";
   state.archivedAt = runId;
   if (!isSnapshot) autoFlowWrite();
   try {
@@ -3403,16 +4025,19 @@ async function autoFlowArchiveRun(reason: "finished" | "abandoned" = "finished",
         counts,
         batchId: artifacts.batchId || "",
         senderEmail: state.senderEmail || "",
-        status
-      })
+        status,
+      }),
     });
-    autoFlowLog("done", isSnapshot
-      ? `上一轮已归档（中途重置）：候选 ${counts.candidates} 家、草稿 ${counts.drafts} 封保留在「任务归档」里`
-      : counts.sent > 0
-        ? `本轮已归档：发出 ${counts.sent} 封，打开与回复会随邮件实时更新，可在右上角「任务归档」里切换任务查看`
-        : reason === "abandoned"
-          ? "本轮已归档（中途停下）：候选与草稿都留在归档里，下次可以照着这批继续"
-          : "本轮已归档：这批信没有发出，可在归档里找回候选与草稿");
+    autoFlowLog(
+      "done",
+      isSnapshot
+        ? `上一轮已归档（中途重置）：候选 ${counts.candidates} 家、草稿 ${counts.drafts} 封保留在「任务归档」里`
+        : counts.sent > 0
+          ? `本轮已归档：发出 ${counts.sent} 封，打开与回复会随邮件实时更新，可在右上角「任务归档」里切换任务查看`
+          : reason === "abandoned"
+            ? "本轮已归档（中途停下）：候选与草稿都留在归档里，下次可以照着这批继续"
+            : "本轮已归档：这批信没有发出，可在归档里找回候选与草稿",
+    );
     autoFlowSelectedRunId = runId;
     await loadAutoFlowRuns(true);
     void loadAutoFlowNotify(runId);
@@ -3449,7 +4074,9 @@ function autoFlowBindArchive() {
   autoFlowArchiveBound = true;
   refresh.addEventListener("click", () => void loadAutoFlowRuns(true));
   list.addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-af-run]");
+    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>(
+      "[data-af-run]",
+    );
     if (!button?.dataset.afRun) return;
     autoFlowSelectedRunId = button.dataset.afRun;
     autoFlowRunDetail = null;
@@ -3477,9 +4104,13 @@ async function loadAutoFlowRuns(force = false) {
   autoFlowRunsLoading = true;
   try {
     const payload = await api<{ runs?: AutoFlowRunArchiveView[] }>("/api/auto-flow/runs");
-    autoFlowRuns = (payload.runs || []).map((run) => ({ ...run, engagement: { ...EMPTY_ENGAGEMENT, ...(run.engagement || {}) } }));
+    autoFlowRuns = (payload.runs || []).map((run) => ({
+      ...run,
+      engagement: { ...EMPTY_ENGAGEMENT, ...(run.engagement || {}) },
+    }));
     autoFlowRunsLoaded = true;
-    if (!autoFlowRuns.some((run) => run.id === autoFlowSelectedRunId)) autoFlowSelectedRunId = autoFlowRuns[0]?.id || "";
+    if (!autoFlowRuns.some((run) => run.id === autoFlowSelectedRunId))
+      autoFlowSelectedRunId = autoFlowRuns[0]?.id || "";
   } catch {
     // 拉不到就显示空态，不影响主流程
     autoFlowRunsLoaded = true;
@@ -3501,9 +4132,19 @@ async function loadAutoFlowRunDetail(runId: string) {
   if (autoFlowRunDetailLoading && autoFlowRunDetail?.id === runId) return;
   autoFlowRunDetailLoading = true;
   try {
-    const payload = await api<{ run?: AutoFlowRunArchiveView; rows?: AutoFlowRunRow[] }>(`/api/auto-flow/runs/${encodeURIComponent(runId)}`);
+    const payload = await api<{ run?: AutoFlowRunArchiveView; rows?: AutoFlowRunRow[] }>(
+      `/api/auto-flow/runs/${encodeURIComponent(runId)}`,
+    );
     if (payload.run) {
-      autoFlowRuns = autoFlowRuns.map((run) => run.id === runId ? { ...run, ...payload.run!, engagement: { ...EMPTY_ENGAGEMENT, ...(payload.run!.engagement || {}) } } : run);
+      autoFlowRuns = autoFlowRuns.map((run) =>
+        run.id === runId
+          ? {
+              ...run,
+              ...payload.run!,
+              engagement: { ...EMPTY_ENGAGEMENT, ...(payload.run!.engagement || {}) },
+            }
+          : run,
+      );
     }
     autoFlowRunDetail = { id: runId, rows: payload.rows || [] };
   } catch {
@@ -3542,13 +4183,22 @@ async function loadAutoFlowNotify(runId: string) {
   if (autoFlowNotifyLoading) return;
   autoFlowNotifyLoading = true;
   try {
-    const view = await api<AutoFlowNotifyView>(`/api/auto-flow/runs/${encodeURIComponent(runId)}/notify`);
+    const view = await api<AutoFlowNotifyView>(
+      `/api/auto-flow/runs/${encodeURIComponent(runId)}/notify`,
+    );
     autoFlowNotify = view;
     // 推送是异步的：第一次读不到就 4 秒后补查一次（每轮只补一次，不是常驻轮询）
-    if (view.wecom.configured && view.wecom.enabled && view.wecom.ruleOn
-      && !view.wecom.entry && !autoFlowNotifyRetried.has(runId)) {
+    if (
+      view.wecom.configured &&
+      view.wecom.enabled &&
+      view.wecom.ruleOn &&
+      !view.wecom.entry &&
+      !autoFlowNotifyRetried.has(runId)
+    ) {
       autoFlowNotifyRetried.add(runId);
-      window.setTimeout(() => { void loadAutoFlowNotify(runId); }, 4_000);
+      window.setTimeout(() => {
+        void loadAutoFlowNotify(runId);
+      }, 4_000);
     }
   } catch {
     // 读不到就保留上一次结果：面板不能因为一次接口失败就变成空白
@@ -3568,14 +4218,19 @@ export function startAutoFlowMonitor() {
   if (!autoFlowMonitorVisibilityBound) {
     autoFlowMonitorVisibilityBound = true;
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible"
-        && autoFlowMonitorTimer !== null
-        && Date.now() - autoFlowMonitorLastAt > AUTO_FLOW_MONITOR_INTERVAL_MS) {
+      if (
+        document.visibilityState === "visible" &&
+        autoFlowMonitorTimer !== null &&
+        Date.now() - autoFlowMonitorLastAt > AUTO_FLOW_MONITOR_INTERVAL_MS
+      ) {
         void autoFlowMonitorTick();
       }
     });
   }
-  autoFlowMonitorTimer = window.setInterval(() => void autoFlowMonitorTick(), AUTO_FLOW_MONITOR_INTERVAL_MS);
+  autoFlowMonitorTimer = window.setInterval(
+    () => void autoFlowMonitorTick(),
+    AUTO_FLOW_MONITOR_INTERVAL_MS,
+  );
 }
 
 export function stopAutoFlowMonitor() {
@@ -3634,7 +4289,9 @@ function autoFlowMonitorRate(part: number, whole: number) {
  * 台账一行都没对上时返回 null —— 不能当成「刚发出 0 小时」，否则会给出"0 打开很正常"的错误结论。
  */
 function autoFlowMonitorHours(data: AutoFlowMonitorData): number | null {
-  const times = data.rows.map((row) => Date.parse(row.sentAt || "")).filter((at) => Number.isFinite(at));
+  const times = data.rows
+    .map((row) => Date.parse(row.sentAt || ""))
+    .filter((at) => Number.isFinite(at));
   if (!times.length) return null;
   return Math.max(0, (Date.now() - Math.min(...times)) / 3_600_000);
 }
@@ -3652,8 +4309,11 @@ async function loadAutoFlowMonitor(force = false): Promise<AutoFlowMonitorData |
     autoFlowMonitorError = "";
     return null;
   }
-  if (!force && autoFlowMonitorData?.batchId === batchId
-    && Date.now() - autoFlowMonitorData.at < AUTO_FLOW_MONITOR_INTERVAL_MS) {
+  if (
+    !force &&
+    autoFlowMonitorData?.batchId === batchId &&
+    Date.now() - autoFlowMonitorData.at < AUTO_FLOW_MONITOR_INTERVAL_MS
+  ) {
     return autoFlowMonitorData;
   }
   if (autoFlowMonitorLoading) return autoFlowMonitorData;
@@ -3661,9 +4321,10 @@ async function loadAutoFlowMonitor(force = false): Promise<AutoFlowMonitorData |
   try {
     if (!autoFlowRunsLoaded) await loadAutoFlowRuns(true);
     const state = autoFlowEnsure();
-    const run = autoFlowRuns.find((item) => item.id === state.runId)
-      || autoFlowRuns.find((item) => item.batchId === batchId)
-      || null;
+    const run =
+      autoFlowRuns.find((item) => item.id === state.runId) ||
+      autoFlowRuns.find((item) => item.batchId === batchId) ||
+      null;
     if (!run) {
       autoFlowMonitorError = "这一批还没进任务归档，监控稍后再试";
       return autoFlowMonitorData?.batchId === batchId ? autoFlowMonitorData : null;
@@ -3679,9 +4340,13 @@ async function loadAutoFlowMonitor(force = false): Promise<AutoFlowMonitorData |
       runId: run.id,
       engagement: { ...EMPTY_ENGAGEMENT, ...(payload.run?.engagement || run.engagement || {}) },
       rows: payload.rows || [],
-      replyCoverage: payload.replyCoverage
-        || { watchers: 0, senders: [], uncovered: [], unknownSender: 0 },
-      at: Date.now()
+      replyCoverage: payload.replyCoverage || {
+        watchers: 0,
+        senders: [],
+        uncovered: [],
+        unknownSender: 0,
+      },
+      at: Date.now(),
     };
     return autoFlowMonitorData;
   } catch (error) {
@@ -3694,50 +4359,84 @@ async function loadAutoFlowMonitor(force = false): Promise<AutoFlowMonitorData |
 }
 
 /** 这一批的读数要说明什么：先给结论，再给动作，不堆数字 */
-function autoFlowMonitorAdvice(data: AutoFlowMonitorData): Array<{ tone: "ok" | "warn" | "bad" | "wait"; text: string }> {
+function autoFlowMonitorAdvice(
+  data: AutoFlowMonitorData,
+): Array<{ tone: "ok" | "warn" | "bad" | "wait"; text: string }> {
   const e = data.engagement;
   const hours = autoFlowMonitorHours(data);
   const bounceRate = autoFlowMonitorRate(e.bounced, e.sent);
   const replyRate = autoFlowMonitorRate(e.replied, e.sent);
   const list: Array<{ tone: "ok" | "warn" | "bad" | "wait"; text: string }> = [];
   if (!e.sent) {
-    return [{
-      tone: "warn",
-      text: "这一批已经没有「已送达」的信可以统计：可能还在投递队列，或全部被拦下。先看第 4 步「发送」的台账。"
-    }];
+    return [
+      {
+        tone: "warn",
+        text: "这一批已经没有「已送达」的信可以统计：可能还在投递队列，或全部被拦下。先看第 4 步「发送」的台账。",
+      },
+    ];
   }
   if (e.replied > 0) {
     list.push({
       tone: "ok",
-      text: `已有 ${e.replied} 家回信（回复率 ${replyRate}%）：回信不会自己变成商机，去「监控明细」逐个跟进，24 小时内回第一封。`
+      text: `已有 ${e.replied} 家回信（回复率 ${replyRate}%）：回信不会自己变成商机，去「监控明细」逐个跟进，24 小时内回第一封。`,
     });
   }
   if (bounceRate >= 5) {
     list.push({
       tone: "bad",
-      text: `退信 ${e.bounced} 封，退信率 ${bounceRate}% 已超过 5%：先停下这一批用的发件域名，清洗地址后再发，否则域名信誉会被拖垮。`
+      text: `退信 ${e.bounced} 封，退信率 ${bounceRate}% 已超过 5%：先停下这一批用的发件域名，清洗地址后再发，否则域名信誉会被拖垮。`,
     });
   } else if (bounceRate > 0) {
-    list.push({ tone: "warn", text: `退信 ${e.bounced} 封（${bounceRate}%）：还在安全线内，把退信地址从名单里剔掉就行。` });
+    list.push({
+      tone: "warn",
+      text: `退信 ${e.bounced} 封（${bounceRate}%）：还在安全线内，把退信地址从名单里剔掉就行。`,
+    });
   }
   if (e.opened === 0) {
-    list.push(hours !== null && hours >= 24
-      ? { tone: "warn", text: `发出已 ${Math.round(hours)} 小时还是 0 打开：先查送达（是否进了垃圾箱），再改主题行——现在这版标题没人愿意点。` }
-      : { tone: "wait", text: `刚发出 ${hours === null ? "不久" : Math.max(1, Math.round(hours)) + " 小时"}，0 打开是正常的：对方读信要先加载图片才会被记一次打开。` });
+    list.push(
+      hours !== null && hours >= 24
+        ? {
+            tone: "warn",
+            text: `发出已 ${Math.round(hours)} 小时还是 0 打开：先查送达（是否进了垃圾箱），再改主题行——现在这版标题没人愿意点。`,
+          }
+        : {
+            tone: "wait",
+            text: `刚发出 ${hours === null ? "不久" : Math.max(1, Math.round(hours)) + " 小时"}，0 打开是正常的：对方读信要先加载图片才会被记一次打开。`,
+          },
+    );
   } else if (e.replied === 0) {
-    list.push(hours !== null && hours >= 48
-      ? { tone: "warn", text: `打开 ${e.opened} 家、0 回复：信被看到了但没打动对方，下一步改开场那句（要引用对方的具体业务事实）。` }
-      : { tone: "wait", text: `打开 ${e.opened} 家、暂未回复：给到 48 小时再看，期间不要重复发同一封。` });
+    list.push(
+      hours !== null && hours >= 48
+        ? {
+            tone: "warn",
+            text: `打开 ${e.opened} 家、0 回复：信被看到了但没打动对方，下一步改开场那句（要引用对方的具体业务事实）。`,
+          }
+        : {
+            tone: "wait",
+            text: `打开 ${e.opened} 家、暂未回复：给到 48 小时再看，期间不要重复发同一封。`,
+          },
+    );
   } else if (e.clicked === 0) {
-    list.push({ tone: "wait", text: "有打开但没点击：正文里的链接没人点，说明对方只是扫了一眼，跟进时补一个有价值的资料链接。" });
+    list.push({
+      tone: "wait",
+      text: "有打开但没点击：正文里的链接没人点，说明对方只是扫了一眼，跟进时补一个有价值的资料链接。",
+    });
   }
   if (!list.some((item) => item.tone === "ok" || item.tone === "bad")) {
-    list.push({ tone: "ok", text: `打开率 ${e.openRate}%，回复率 ${replyRate}%：这一批跑得平稳，保持现在的主题行与开场写法。` });
+    list.push({
+      tone: "ok",
+      text: `打开率 ${e.openRate}%，回复率 ${replyRate}%：这一批跑得平稳，保持现在的主题行与开场写法。`,
+    });
   }
   return list;
 }
 
-function autoFlowMonitorMetric(label: string, value: string, note: string, tone: "ok" | "warn" | "bad" | "wait" | "dim") {
+function autoFlowMonitorMetric(
+  label: string,
+  value: string,
+  note: string,
+  tone: "ok" | "warn" | "bad" | "wait" | "dim",
+) {
   return `<div class="af-mon-metric" data-tone="${tone}">
       <span>${escapeHtml(label)}</span>
       <b>${escapeHtml(value)}</b>
@@ -3789,12 +4488,16 @@ function autoFlowMonitorBodyHtml(): string {
       </div>`;
     }
     return `<div class="af-mon-empty">
-        <p>${sentOk
-          ? `这一批发出了 ${sentOk} 封，但归档接口没返回批次号，监控对不上台账。去「发信明细」按发件箱看打开与回复。`
-          : "本轮没有发出信，没有可监控的数据。想监控打开与回复，先在「发送」节点确认发出这一批。"}</p>
-        ${sentOk && artifacts.pendingBatchItems?.length
-          ? `<button class="btn" type="button" data-af-monitor="rearchive">重新归档这一批</button>`
-          : ""}
+        <p>${
+          sentOk
+            ? `这一批发出了 ${sentOk} 封，但归档接口没返回批次号，监控对不上台账。去「发信明细」按发件箱看打开与回复。`
+            : "本轮没有发出信，没有可监控的数据。想监控打开与回复，先在「发送」节点确认发出这一批。"
+        }</p>
+        ${
+          sentOk && artifacts.pendingBatchItems?.length
+            ? `<button class="btn" type="button" data-af-monitor="rearchive">重新归档这一批</button>`
+            : ""
+        }
       </div>`;
   }
   const data = autoFlowMonitorData?.batchId === artifacts.batchId ? autoFlowMonitorData : null;
@@ -3812,14 +4515,20 @@ function autoFlowMonitorBodyHtml(): string {
   const ledgerMismatch = !e.sent && sentOk > 0;
   const chips = [
     `<span class="af-mon-chip">批次 ${escapeHtml(data.batchId.slice(-8))}</span>`,
-    `<span class="af-mon-chip">${hours === null
-      ? "台账里还没有发出记录"
-      : `发出已 ${hours >= 1 ? `${Math.round(hours)} 小时` : `${Math.max(1, Math.round(hours * 60))} 分钟`}`}</span>`,
-    `<span class="af-mon-chip">上次刷新 ${autoFlowNotifyRefreshClock(data.at)}</span>`
+    `<span class="af-mon-chip">${
+      hours === null
+        ? "台账里还没有发出记录"
+        : `发出已 ${hours >= 1 ? `${Math.round(hours)} 小时` : `${Math.max(1, Math.round(hours * 60))} 分钟`}`
+    }</span>`,
+    `<span class="af-mon-chip">上次刷新 ${autoFlowNotifyRefreshClock(data.at)}</span>`,
   ].join("");
   const hot = data.rows
     .filter((row) => row.repliedAt || row.bouncedAt || row.openCount > 0)
-    .sort((a, b) => (b.repliedAt ? 1 : 0) - (a.repliedAt ? 1 : 0) || String(b.lastOpenedAt || b.bouncedAt).localeCompare(String(a.lastOpenedAt || a.bouncedAt)))
+    .sort(
+      (a, b) =>
+        (b.repliedAt ? 1 : 0) - (a.repliedAt ? 1 : 0) ||
+        String(b.lastOpenedAt || b.bouncedAt).localeCompare(String(a.lastOpenedAt || a.bouncedAt)),
+    )
     .slice(0, 6);
   return `
     <div class="af-mon-metrics">
@@ -3830,15 +4539,32 @@ function autoFlowMonitorBodyHtml(): string {
       ${autoFlowMonitorMetric("退信", String(e.bounced), bounceRate ? `${bounceRate}%` : "0%", e.bounced ? (bounceRate >= 5 ? "bad" : "warn") : "dim")}
     </div>
     ${autoFlowMonitorCoverageHtml(data, sentOk)}
-    ${ledgerMismatch ? "" : `<ul class="af-mon-advice">
-      ${autoFlowMonitorAdvice(data).map((item) => `<li data-tone="${item.tone}"><i aria-hidden="true"></i>${escapeHtml(item.text)}</li>`).join("")}
-    </ul>`}
+    ${
+      ledgerMismatch
+        ? ""
+        : `<ul class="af-mon-advice">
+      ${autoFlowMonitorAdvice(data)
+        .map(
+          (item) =>
+            `<li data-tone="${item.tone}"><i aria-hidden="true"></i>${escapeHtml(item.text)}</li>`,
+        )
+        .join("")}
+    </ul>`
+    }
     <div class="af-mon-hot">
       <div class="af-mon-hot-h"><span>最近有动静的收件人</span><b>${hot.length ? `前 ${hot.length} 个` : "还没有人打开"}</b></div>
-      ${hot.length ? `<ul>${hot.map((row) => `<li>
+      ${
+        hot.length
+          ? `<ul>${hot
+              .map(
+                (row) => `<li>
           <b title="${escapeHtml(row.to)}">${escapeHtml(row.to || "—")}</b>
           <span>${row.repliedAt ? `已回复 · ${autoFlowResultTimeOf(row.repliedAt)}` : row.bouncedAt ? `退信 · ${autoFlowResultTimeOf(row.bouncedAt)}` : `打开 ${row.openCount} 次 · ${autoFlowResultTimeOf(row.firstOpenedAt)}`}</span>
-        </li>`).join("")}</ul>` : `<p>发出后打开统计依赖对方加载邮件图片，通常要等几小时；有动静这里会第一个亮。</p>`}
+        </li>`,
+              )
+              .join("")}</ul>`
+          : `<p>发出后打开统计依赖对方加载邮件图片，通常要等几小时；有动静这里会第一个亮。</p>`
+      }
     </div>
     <div class="af-mon-foot">
       ${chips}
@@ -3888,7 +4614,7 @@ async function autoFlowRetryArchiveBatch(): Promise<boolean> {
   try {
     const archived = await api<{ batchId?: string }>("/api/auto-flow/complete-send", {
       method: "POST",
-      body: JSON.stringify({ batchId: artifacts.pendingBatchId, items, failed: 0 })
+      body: JSON.stringify({ batchId: artifacts.pendingBatchId, items, failed: 0 }),
     });
     if (!archived?.batchId) return false;
     artifacts.batchId = archived.batchId;
@@ -3938,14 +4664,20 @@ async function autoFlowRunMonitor(token: number) {
     autoFlowLog("start", "发现这一批发完没有归档成功，正在用同一批次号补归档…");
     const archivedOk = await autoFlowRetryArchiveBatch();
     if (token !== autoFlowRunToken) return;
-    autoFlowLog(archivedOk ? "done" : "warn", archivedOk
-      ? "补归档成功：这一批已进台账，打开与回复可以按批次统计了"
-      : "补归档还是失败：打开与回复暂时统计不到，稍后点「重新归档这一批」再试");
+    autoFlowLog(
+      archivedOk ? "done" : "warn",
+      archivedOk
+        ? "补归档成功：这一批已进台账，打开与回复可以按批次统计了"
+        : "补归档还是失败：打开与回复暂时统计不到，稍后点「重新归档这一批」再试",
+    );
   }
   if (!artifacts.batchId) {
-    autoFlowLog("warn", sentOk
-      ? `这一批发出了 ${sentOk} 封，但没拿到批次号，监控只能按发件明细粗看；点「打开监控明细」查看`
-      : "本轮没有发出信，没有可监控的数据，监控节点直接跳过");
+    autoFlowLog(
+      "warn",
+      sentOk
+        ? `这一批发出了 ${sentOk} 封，但没拿到批次号，监控只能按发件明细粗看；点「打开监控明细」查看`
+        : "本轮没有发出信，没有可监控的数据，监控节点直接跳过",
+    );
     autoFlowCompleteStep("monitor");
     return;
   }
@@ -3958,10 +4690,16 @@ async function autoFlowRunMonitor(token: number) {
   const data = await loadAutoFlowMonitor(true);
   if (token !== autoFlowRunToken) return;
   if (!data) {
-    autoFlowLog("warn", `监控数据暂时没取到：${autoFlowMonitorError || "接口不可用"}；节点照常完成，之后每 30 秒自动再试一次`);
+    autoFlowLog(
+      "warn",
+      `监控数据暂时没取到：${autoFlowMonitorError || "接口不可用"}；节点照常完成，之后每 30 秒自动再试一次`,
+    );
   } else {
     const e = data.engagement;
-    autoFlowLog("done", `监控基线：已发 ${e.sent} 封 · 打开 ${e.opened}${e.sent ? `（${e.openRate}%）` : ""} · 点击 ${e.clicked} · 回复 ${e.replied} · 退信 ${e.bounced}`);
+    autoFlowLog(
+      "done",
+      `监控基线：已发 ${e.sent} 封 · 打开 ${e.opened}${e.sent ? `（${e.openRate}%）` : ""} · 点击 ${e.clicked} · 回复 ${e.replied} · 退信 ${e.bounced}`,
+    );
   }
   autoFlowSetProgress("monitor", 100);
   autoFlowCompleteStep("monitor");
@@ -3972,7 +4710,7 @@ function autoFlowNotifyRow(
   detailEl: HTMLElement | null,
   value: string,
   tone: "ok" | "warn" | "bad" | "wait",
-  detail: string
+  detail: string,
 ) {
   if (valueEl) {
     valueEl.textContent = value;
@@ -3990,13 +4728,17 @@ function autoFlowNotifyExtraHtml() {
     return `<div class="af-notify-extra-empty">还没有寄送记录：这一轮发完后，会按发件邮箱各寄一份 Excel 总结。</div>`;
   }
   const sorted = [...email.deliveries].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  const rows = sorted.map((row) => `<tr>
+  const rows = sorted
+    .map(
+      (row) => `<tr>
       <td>${escapeHtml(row.senderEmail || "—")}</td>
       <td>${row.status === "sent" ? '<span class="af-notify-ok">已寄出</span>' : '<span class="af-notify-bad">失败</span>'}</td>
       <td>${row.customers} 家 / ${row.letters} 封</td>
       <td class="af-notify-file" title="${escapeHtml(row.fileName || "")}">${escapeHtml(row.fileName || "—")}</td>
       <td class="af-notify-file">${escapeHtml(autoFlowNotifyClock(row.at) || "—")}</td>
-    </tr>${row.status === "failed" && row.error ? `<tr><td></td><td colspan="4" class="af-notify-bad">${escapeHtml(row.error)}</td></tr>` : ""}`).join("");
+    </tr>${row.status === "failed" && row.error ? `<tr><td></td><td colspan="4" class="af-notify-bad">${escapeHtml(row.error)}</td></tr>` : ""}`,
+    )
+    .join("");
   return `<table>
     <thead><tr><th>发件邮箱</th><th>状态</th><th>客户 / 信件</th><th>发送总结附件</th><th>时间</th></tr></thead>
     <tbody>${rows}</tbody>
@@ -4015,36 +4757,72 @@ function autoFlowRenderNotify() {
   let wecomActionText = "去配置";
   let wecomActionVisible = false;
   if (!run || !run.batchId) {
-    autoFlowNotifyRow(wecomValue, wecomDetail, "还没有批次", "wait", "本轮发完最后一步后，自动推一条「本轮已发完」到企业微信");
+    autoFlowNotifyRow(
+      wecomValue,
+      wecomDetail,
+      "还没有批次",
+      "wait",
+      "本轮发完最后一步后，自动推一条「本轮已发完」到企业微信",
+    );
   } else if (!notify) {
     autoFlowNotifyRow(wecomValue, wecomDetail, "读取中…", "wait", "正在读这一轮的推送结果");
   } else if (!notify.wecom.configured) {
     wecomActionText = "去配置";
     wecomActionVisible = true;
-    autoFlowNotifyRow(wecomValue, wecomDetail, "未配置", "warn", "到系统设置里填企业微信 CorpID / Secret，或者用群机器人");
+    autoFlowNotifyRow(
+      wecomValue,
+      wecomDetail,
+      "未配置",
+      "warn",
+      "到系统设置里填企业微信 CorpID / Secret，或者用群机器人",
+    );
   } else if (!notify.wecom.enabled) {
     wecomActionText = "去开启";
     wecomActionVisible = true;
-    autoFlowNotifyRow(wecomValue, wecomDetail, "未启用", "warn", "配置已保存，但企业微信推送开关还是关着的");
+    autoFlowNotifyRow(
+      wecomValue,
+      wecomDetail,
+      "未启用",
+      "warn",
+      "配置已保存，但企业微信推送开关还是关着的",
+    );
   } else if (!notify.wecom.ruleOn) {
     wecomActionText = "去设置";
     wecomActionVisible = true;
-    autoFlowNotifyRow(wecomValue, wecomDetail, "规则已关", "warn", "「自动流本轮发完」这条推送规则没有勾选");
+    autoFlowNotifyRow(
+      wecomValue,
+      wecomDetail,
+      "规则已关",
+      "warn",
+      "「自动流本轮发完」这条推送规则没有勾选",
+    );
   } else if (notify.wecom.entry?.status === "sent") {
     autoFlowNotifyRow(
       wecomValue,
       wecomDetail,
       "已通知",
       "ok",
-      `${autoFlowNotifyClock(notify.wecom.entry.at)} · ${notify.wecom.entry.recipients || "已推送"} · ${notify.wecom.entry.title}`
+      `${autoFlowNotifyClock(notify.wecom.entry.at)} · ${notify.wecom.entry.recipients || "已推送"} · ${notify.wecom.entry.title}`,
     );
   } else if (notify.wecom.entry?.status === "failed") {
     wecomActionText = "去检查";
     wecomActionVisible = true;
-    autoFlowNotifyRow(wecomValue, wecomDetail, "推送失败", "bad", notify.wecom.entry.message || "企业微信拒绝了这条消息，去系统设置里看记录");
+    autoFlowNotifyRow(
+      wecomValue,
+      wecomDetail,
+      "推送失败",
+      "bad",
+      notify.wecom.entry.message || "企业微信拒绝了这条消息，去系统设置里看记录",
+    );
   } else {
     wecomActionVisible = false;
-    autoFlowNotifyRow(wecomValue, wecomDetail, "等待推送", "wait", "批次已登记，推送正在路上；稍等几秒或点「刷新」");
+    autoFlowNotifyRow(
+      wecomValue,
+      wecomDetail,
+      "等待推送",
+      "wait",
+      "批次已登记，推送正在路上；稍等几秒或点「刷新」",
+    );
   }
   if (wecomAction) {
     wecomAction.hidden = !wecomActionVisible;
@@ -4057,27 +4835,53 @@ function autoFlowRenderNotify() {
   const emailAction = qs<HTMLButtonElement>("#afNotifyEmailAction");
   let emailHasRows = false;
   if (!run || !run.batchId) {
-    autoFlowNotifyRow(emailValue, emailDetail, "还没发出", "wait", "本轮发完后，按发件邮箱各寄一份 Excel：客户清单 / 背调详情 / 开发信原文");
+    autoFlowNotifyRow(
+      emailValue,
+      emailDetail,
+      "还没发出",
+      "wait",
+      "本轮发完后，按发件邮箱各寄一份 Excel：客户清单 / 背调详情 / 开发信原文",
+    );
   } else if (!notify) {
     autoFlowNotifyRow(emailValue, emailDetail, "读取中…", "wait", "正在读这一轮的总结寄送结果");
   } else if (!notify.email.autoSend) {
-    autoFlowNotifyRow(emailValue, emailDetail, "未开启自动寄送", "warn", "团队关掉了自动寄送；可到「邮件中心 · 自动发信」找到这批，点「发送总结」补寄");
+    autoFlowNotifyRow(
+      emailValue,
+      emailDetail,
+      "未开启自动寄送",
+      "warn",
+      "团队关掉了自动寄送；可到「邮件中心 · 自动发信」找到这批，点「发送总结」补寄",
+    );
   } else if (!notify.email.deliveries.length) {
-    autoFlowNotifyRow(emailValue, emailDetail, "等待寄出", "wait", "总结正在生成，寄出后这里会显示每个发件邮箱与附件名");
+    autoFlowNotifyRow(
+      emailValue,
+      emailDetail,
+      "等待寄出",
+      "wait",
+      "总结正在生成，寄出后这里会显示每个发件邮箱与附件名",
+    );
   } else {
     emailHasRows = true;
-    const latest = [...notify.email.deliveries].sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+    const latest = [...notify.email.deliveries].sort((a, b) =>
+      String(b.at).localeCompare(String(a.at)),
+    )[0];
     const customers = notify.email.deliveries.reduce((sum, row) => sum + row.customers, 0);
     const letters = notify.email.deliveries.reduce((sum, row) => sum + row.letters, 0);
     if (!notify.email.sent) {
-      autoFlowNotifyRow(emailValue, emailDetail, `寄送失败 ${notify.email.failed} 个`, "bad", latest?.error || "总结邮件没寄出去，可到邮件中心看发件记录");
+      autoFlowNotifyRow(
+        emailValue,
+        emailDetail,
+        `寄送失败 ${notify.email.failed} 个`,
+        "bad",
+        latest?.error || "总结邮件没寄出去，可到邮件中心看发件记录",
+      );
     } else if (notify.email.failed) {
       autoFlowNotifyRow(
         emailValue,
         emailDetail,
         `已寄 ${notify.email.sent} 个 · ${notify.email.failed} 个失败`,
         "warn",
-        `${customers} 家客户 / ${letters} 封信 · ${latest?.fileName || "见明细"}`
+        `${customers} 家客户 / ${letters} 封信 · ${latest?.fileName || "见明细"}`,
       );
     } else {
       autoFlowNotifyRow(
@@ -4085,7 +4889,7 @@ function autoFlowRenderNotify() {
         emailDetail,
         `已寄 ${notify.email.sent} 个邮箱`,
         "ok",
-        `${autoFlowNotifyClock(latest?.at || "")} · ${customers} 家客户 / ${letters} 封信 · ${latest?.fileName || "见明细"}`
+        `${autoFlowNotifyClock(latest?.at || "")} · ${customers} 家客户 / ${letters} 封信 · ${latest?.fileName || "见明细"}`,
       );
     }
   }
@@ -4106,15 +4910,24 @@ function autoFlowRenderNotify() {
   const monitorDetail = qs<HTMLElement>("#afNotifyMonitorDetail");
   const watched = autoFlowRuns.filter((item) => item.batchId);
   if (!watched.length) {
-    autoFlowNotifyRow(monitorValue, monitorDetail, "等待第一轮", "wait", "跑完一轮后开始统计；所有任务共用同一次刷新，不会一个任务开一条线程");
+    autoFlowNotifyRow(
+      monitorValue,
+      monitorDetail,
+      "等待第一轮",
+      "wait",
+      "跑完一轮后开始统计；所有任务共用同一次刷新，不会一个任务开一条线程",
+    );
   } else {
-    const total = watched.reduce((sum, item) => {
-      sum.sent += item.engagement.sent || item.counts.sent || 0;
-      sum.opened += item.engagement.opened || 0;
-      sum.clicked += item.engagement.clicked || 0;
-      sum.replied += item.engagement.replied || 0;
-      return sum;
-    }, { sent: 0, opened: 0, clicked: 0, replied: 0 });
+    const total = watched.reduce(
+      (sum, item) => {
+        sum.sent += item.engagement.sent || item.counts.sent || 0;
+        sum.opened += item.engagement.opened || 0;
+        sum.clicked += item.engagement.clicked || 0;
+        sum.replied += item.engagement.replied || 0;
+        return sum;
+      },
+      { sent: 0, opened: 0, clicked: 0, replied: 0 },
+    );
     const rate = total.sent ? Math.round((total.opened / total.sent) * 1000) / 10 : 0;
     const last = autoFlowNotifyRefreshClock(autoFlowMonitorLastAt);
     autoFlowNotifyRow(
@@ -4122,7 +4935,7 @@ function autoFlowRenderNotify() {
       monitorDetail,
       `监控 ${watched.length} 轮`,
       total.replied ? "ok" : "wait",
-      `打开 ${total.opened}/${total.sent}${total.sent ? `（${rate}%）` : ""} · 点击 ${total.clicked} · 回复 ${total.replied}${last ? ` · 上次刷新 ${last}` : ""}`
+      `打开 ${total.opened}/${total.sent}${total.sent ? `（${rate}%）` : ""} · 点击 ${total.clicked} · 回复 ${total.replied}${last ? ` · 上次刷新 ${last}` : ""}`,
     );
   }
 
@@ -4140,10 +4953,6 @@ function autoFlowOpenWecomSettings() {
   }, 150);
 }
 
-function autoFlowEngagementChip(label: string, value: number, tone: "ok" | "wait" | "dim" = "dim") {
-  return `<span class="af-arch-chip" data-tone="${value ? tone : "dim"}">${escapeHtml(label)} <b>${value}</b></span>`;
-}
-
 function autoFlowRenderArchive() {
   const list = qs<HTMLElement>("#afArchiveList");
   const detail = qs<HTMLElement>("#afArchiveDetail");
@@ -4153,10 +4962,11 @@ function autoFlowRenderArchive() {
   if (badge) badge.textContent = String(autoFlowRuns.length);
   if (list) {
     list.innerHTML = autoFlowRuns.length
-      ? autoFlowRuns.map((run) => {
-        const active = run.id === autoFlowSelectedRunId;
-        const e = run.engagement;
-        return `<li>
+      ? autoFlowRuns
+          .map((run) => {
+            const active = run.id === autoFlowSelectedRunId;
+            const e = run.engagement;
+            return `<li>
           <button class="af-arch-item${active ? " is-active" : ""}" type="button" data-af-run="${escapeHtml(run.id)}" aria-pressed="${active}">
             <span class="af-arch-when">${escapeHtml(autoFlowArchiveWhen(run.finishedAt || run.startedAt))}</span>
             <span class="af-arch-command" title="${escapeHtml(run.command || "")}">${escapeHtml(run.command || "（没有填目标）")}</span>
@@ -4165,7 +4975,8 @@ function autoFlowRenderArchive() {
             </span>
           </button>
         </li>`;
-      }).join("")
+          })
+          .join("")
       : `<li class="af-arch-empty">还没有归档的任务。跑完一轮（获客 → 背调 → 写信 → 发送）会自动存一条，这里就能看打开和回复。</li>`;
   }
   if (detail) {
@@ -4180,26 +4991,35 @@ function autoFlowRenderArchive() {
       ["已发", e.sent || run.counts.sent, ""],
       ["打开", e.opened, e.sent ? `${e.openRate}%` : ""],
       ["点击", e.clicked, ""],
-      ["回复", e.replied, ""]
-    ].map(([label, value, note]) => `<div class="af-arch-stat"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ""}</div>`).join("");
+      ["回复", e.replied, ""],
+    ]
+      .map(
+        ([label, value, note]) =>
+          `<div class="af-arch-stat"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ""}</div>`,
+      )
+      .join("");
     const rowsHtml = rows.length
-      ? `<div class="af-arch-table-wrap"><table class="af-arch-table"><thead><tr><th>收件人</th><th>主题</th><th>打开</th><th>回复</th><th>发送时间</th></tr></thead><tbody>${rows.map((row) => {
-        const opened = row.openCount > 0;
-        const replied = Boolean(row.repliedAt);
-        const bounced = Boolean(row.bouncedAt) || row.dispatchStatus === "bounced";
-        return `<tr>
+      ? `<div class="af-arch-table-wrap"><table class="af-arch-table"><thead><tr><th>收件人</th><th>主题</th><th>打开</th><th>回复</th><th>发送时间</th></tr></thead><tbody>${rows
+          .map((row) => {
+            const opened = row.openCount > 0;
+            const replied = Boolean(row.repliedAt);
+            const bounced = Boolean(row.bouncedAt) || row.dispatchStatus === "bounced";
+            return `<tr>
           <td><span class="af-arch-to">${escapeHtml(row.to || "—")}</span>${bounced ? '<em class="af-arch-bad">退信</em>' : ""}</td>
           <td><span class="af-arch-subject" title="${escapeHtml(row.subject || "")}">${escapeHtml(row.subject || "（无主题）")}</span></td>
           <td>${opened ? `<span class="af-arch-ok">${row.openCount} 次</span><small>${escapeHtml(autoFlowArchiveWhen(row.lastOpenedAt || row.firstOpenedAt))}</small>` : '<span class="af-arch-dim">未打开</span>'}</td>
           <td>${replied ? `<span class="af-arch-ok">已回复</span><small>${escapeHtml(autoFlowArchiveWhen(row.repliedAt))}</small>` : '<span class="af-arch-dim">—</span>'}</td>
           <td><span class="af-arch-dim">${escapeHtml(autoFlowArchiveWhen(row.sentAt))}</span></td>
         </tr>`;
-      }).join("")}</tbody></table></div>`
-      : `<div class="af-arch-placeholder">${run.status === "draft_only"
-        ? "这一轮没有发送（草稿留在产物里），所以没有打开与回复数据。"
-        : run.status === "partial"
-          ? "这一轮中途停下了（没跑完四步），只留下候选与草稿；重新跑一轮发信后才有打开与回复。"
-          : "这批邮件还没有台账明细：发送完成后会写入，打开与回复随之更新。"}</div>`;
+          })
+          .join("")}</tbody></table></div>`
+      : `<div class="af-arch-placeholder">${
+          run.status === "draft_only"
+            ? "这一轮没有发送（草稿留在产物里），所以没有打开与回复数据。"
+            : run.status === "partial"
+              ? "这一轮中途停下了（没跑完四步），只留下候选与草稿；重新跑一轮发信后才有打开与回复。"
+              : "这批邮件还没有台账明细：发送完成后会写入，打开与回复随之更新。"
+        }</div>`;
     detail.innerHTML = `
       <div class="af-arch-detail-head">
         <div>
@@ -4218,7 +5038,6 @@ async function autoFlowShowResult(key: string) {
   await autoFlowToggleResult(key);
   qs<HTMLElement>("#afResult")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
-
 
 // ===========================================================================
 // 定时运行：到点自动从第 1 步开始跑一轮（一次跑完；到「发送」前仍会停下等人工确认）
@@ -4258,8 +5077,15 @@ let autoFlowScheduleCache: AutoFlowSchedule | null = null;
 
 function autoFlowReadSchedule(): AutoFlowSchedule {
   const key = autoFlowScheduleStorageKey();
-  if (autoFlowScheduleCache && autoFlowScheduleCacheKey === key) return { ...autoFlowScheduleCache };
-  const fallback: AutoFlowSchedule = { enabled: false, repeat: "daily", time: "09:00", date: autoFlowTodayText(), lastSlot: 0 };
+  if (autoFlowScheduleCache && autoFlowScheduleCacheKey === key)
+    return { ...autoFlowScheduleCache };
+  const fallback: AutoFlowSchedule = {
+    enabled: false,
+    repeat: "daily",
+    time: "09:00",
+    date: autoFlowTodayText(),
+    lastSlot: 0,
+  };
   try {
     const raw = localStorage.getItem(key);
     if (!raw) {
@@ -4272,8 +5098,10 @@ function autoFlowReadSchedule(): AutoFlowSchedule {
       enabled: Boolean(parsed.enabled),
       repeat: parsed.repeat === "weekdays" || parsed.repeat === "once" ? parsed.repeat : "daily",
       time: /^\d{2}:\d{2}$/.test(String(parsed.time || "")) ? String(parsed.time) : fallback.time,
-      date: /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date || "")) ? String(parsed.date) : fallback.date,
-      lastSlot: Number(parsed.lastSlot) || 0
+      date: /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date || ""))
+        ? String(parsed.date)
+        : fallback.date,
+      lastSlot: Number(parsed.lastSlot) || 0,
     };
     autoFlowScheduleCacheKey = key;
     autoFlowScheduleCache = normalized;
@@ -4350,7 +5178,11 @@ function autoFlowSlotText(at: number) {
 }
 
 function autoFlowRepeatText(schedule: AutoFlowSchedule) {
-  return schedule.repeat === "weekdays" ? `工作日 ${schedule.time}` : schedule.repeat === "once" ? `${schedule.date} ${schedule.time}` : `每天 ${schedule.time}`;
+  return schedule.repeat === "weekdays"
+    ? `工作日 ${schedule.time}`
+    : schedule.repeat === "once"
+      ? `${schedule.date} ${schedule.time}`
+      : `每天 ${schedule.time}`;
 }
 
 /** 到点：上一轮没结束就跳过；否则保留目标，从第 1 步开始一次跑完 */
@@ -4366,7 +5198,11 @@ function autoFlowFireSchedule(schedule: AutoFlowSchedule, slot: number) {
     toast("自动流定时运行跳过：先在自动流页填写要找什么样的客户", "error");
     return;
   }
-  if (state.activeKey || autoFlowSendPending || AUTO_FLOW_STEPS.some((step) => state.status[step.key] === "paused")) {
+  if (
+    state.activeKey ||
+    autoFlowSendPending ||
+    AUTO_FLOW_STEPS.some((step) => state.status[step.key] === "paused")
+  ) {
     autoFlowLog("warn", "定时运行跳过：上一轮还没结束（在运行或等你确认）");
     autoFlowWrite();
     autoFlowSync();
@@ -4376,10 +5212,15 @@ function autoFlowFireSchedule(schedule: AutoFlowSchedule, slot: number) {
   autoFlowReset(false);
   const fresh = autoFlowEnsure();
   fresh.stepMode = false;
-  autoFlowLog("start", `定时运行（${autoFlowRepeatText(schedule)}）：从第 1 步开始，一次跑完；到发送前会停下等你确认`);
+  autoFlowLog(
+    "start",
+    `定时运行（${autoFlowRepeatText(schedule)}）：从第 1 步开始，一次跑完；到发送前会停下等你确认`,
+  );
   autoFlowWrite();
   autoFlowBeginStep(AUTO_FLOW_STEPS[0]!.key);
-  toast(`自动流已按定时开始运行：${fresh.command.slice(0, 18)}${fresh.command.length > 18 ? "…" : ""}`);
+  toast(
+    `自动流已按定时开始运行：${fresh.command.slice(0, 18)}${fresh.command.length > 18 ? "…" : ""}`,
+  );
 }
 
 function autoFlowScheduleTick() {
@@ -4449,9 +5290,13 @@ function autoFlowSaveScheduleForm() {
     repeat,
     time: qs<HTMLInputElement>("#afScheduleTime")?.value || "09:00",
     date: qs<HTMLInputElement>("#afScheduleDate")?.value || autoFlowTodayText(),
-    lastSlot: previous.lastSlot
+    lastSlot: previous.lastSlot,
   };
-  if (next.enabled && !autoFlowEnsure().command.trim() && !(qs<HTMLInputElement>("#afCommandInput")?.value || "").trim()) {
+  if (
+    next.enabled &&
+    !autoFlowEnsure().command.trim() &&
+    !(qs<HTMLInputElement>("#afCommandInput")?.value || "").trim()
+  ) {
     toast("先在上面填写要找什么样的客户，定时运行才知道搜什么", "error");
     qs<HTMLInputElement>("#afCommandInput")?.focus();
     return;
@@ -4464,7 +5309,13 @@ function autoFlowSaveScheduleForm() {
   autoFlowScheduleRemoteSync();
   autoFlowRenderSchedule();
   const at = autoFlowNextSlot(next);
-  toast(next.enabled ? (at ? `定时已保存，下次运行：${autoFlowSlotText(at)}` : "定时已保存，但这个时间已经过了") : "定时运行已关闭");
+  toast(
+    next.enabled
+      ? at
+        ? `定时已保存，下次运行：${autoFlowSlotText(at)}`
+        : "定时已保存，但这个时间已经过了"
+      : "定时运行已关闭",
+  );
   if (next.enabled) autoFlowLog("start", `已设置定时运行：${autoFlowRepeatText(next)}`);
   else autoFlowLog("warn", "已关闭定时运行");
   autoFlowWrite();
@@ -4476,7 +5327,10 @@ function autoFlowSaveScheduleForm() {
 function autoFlowAtStartLine(state: AutoFlowState) {
   if (state.activeKey) return false;
   const statuses = AUTO_FLOW_STEPS.map((item) => state.status[item.key]);
-  return statuses.every((status) => status === "done") || statuses.every((status) => !status || status === "idle");
+  return (
+    statuses.every((status) => status === "done") ||
+    statuses.every((status) => !status || status === "idle")
+  );
 }
 
 /** 「步进运行」按钮：未开启时开启并启动（或从当前位置继续）；已开启时改为一次跑完剩余 */
@@ -4497,9 +5351,12 @@ function autoFlowToggleStepMode() {
     return;
   }
   state.stepMode = true;
-  autoFlowLog("start", state.activeKey
-    ? "已切换为步进运行：当前节点完成后会停下"
-    : "步进运行：每完成一个节点就停下，可在下方查看结果后再继续");
+  autoFlowLog(
+    "start",
+    state.activeKey
+      ? "已切换为步进运行：当前节点完成后会停下"
+      : "步进运行：每完成一个节点就停下，可在下方查看结果后再继续",
+  );
   autoFlowWrite();
   if (!state.activeKey) autoFlowStart();
   else autoFlowSync();
@@ -4549,17 +5406,31 @@ function autoFlowPause() {
 function autoFlowReset(withLog = true) {
   const previous = autoFlowEnsure();
   const previousArtifacts = previous.artifacts;
-  const hadArtifacts = Boolean(previousArtifacts && (previousArtifacts.opportunities.length || previousArtifacts.drafts.length));
+  const hadArtifacts = Boolean(
+    previousArtifacts &&
+    (previousArtifacts.opportunities.length || previousArtifacts.drafts.length),
+  );
   // 重置是破坏性操作：本轮进度、产物会当场清空，必须先讲清楚清什么。
   // 定时任务走 autoFlowReset(false)，不会弹窗（没人坐在屏幕前）。
   if (withLog && hadArtifacts) {
     const detail = [
-      previousArtifacts!.opportunities.length ? `候选 ${previousArtifacts!.opportunities.length} 家` : "",
-      Object.keys(previousArtifacts!.researched || {}).length ? `背调 ${Object.keys(previousArtifacts!.researched).length} 家` : "",
+      previousArtifacts!.opportunities.length
+        ? `候选 ${previousArtifacts!.opportunities.length} 家`
+        : "",
+      Object.keys(previousArtifacts!.researched || {}).length
+        ? `背调 ${Object.keys(previousArtifacts!.researched).length} 家`
+        : "",
       previousArtifacts!.drafts.length ? `草稿 ${previousArtifacts!.drafts.length} 封` : "",
-      previousArtifacts!.sent.length ? `发信记录 ${previousArtifacts!.sent.length} 条` : ""
-    ].filter(Boolean).join("、");
-    if (!window.confirm(`重置会清空本轮进度与产物：${detail}。\n\n本轮${previous.archivedAt === previous.runId ? "已经" : "会先"}归档成「未跑完」，可在右上角「任务归档」找回。继续？`)) return;
+      previousArtifacts!.sent.length ? `发信记录 ${previousArtifacts!.sent.length} 条` : "",
+    ]
+      .filter(Boolean)
+      .join("、");
+    if (
+      !window.confirm(
+        `重置会清空本轮进度与产物：${detail}。\n\n本轮${previous.archivedAt === previous.runId ? "已经" : "会先"}归档成「未跑完」，可在右上角「任务归档」找回。继续？`,
+      )
+    )
+      return;
   }
   // 中途重置 / 从头重开：这一轮已经跑出来的候选和草稿也要留一条归档，否则这一轮就白跑了。
   // 必须传快照——下面马上会把全局状态换成空白的下一轮，异步归档不能再去读全局。
@@ -4599,9 +5470,12 @@ function autoFlowReset(withLog = true) {
   if (withLog) {
     const input = qs<HTMLInputElement>("#afCommandInput");
     if (input) input.value = previousCommand;
-    autoFlowLog("warn", previousCommand
-      ? `已重置：本轮产物与进度已清空${hadArtifacts ? "，上一轮已归档，可在「任务归档」找回" : "（这一轮还没有候选或草稿，没有可归档的内容）"}，找客户的目标保留在输入框里，点「开始运行」就能重新跑一轮`
-      : "已重置，全部节点回到待执行");
+    autoFlowLog(
+      "warn",
+      previousCommand
+        ? `已重置：本轮产物与进度已清空${hadArtifacts ? "，上一轮已归档，可在「任务归档」找回" : "（这一轮还没有候选或草稿，没有可归档的内容）"}，找客户的目标保留在输入框里，点「开始运行」就能重新跑一轮`
+        : "已重置，全部节点回到待执行",
+    );
   }
   autoFlowWrite();
   autoFlowSync();
@@ -4656,7 +5530,9 @@ async function loadAutoFlowMailboxes(force = false) {
   try {
     const payload = await api<{ mailboxes?: AutoFlowMailboxOption[] }>("/api/sender-mailboxes");
     // 没有 SMTP 授权码的邮箱发不出信，不列出来误导用户
-    autoFlowMailboxes = (payload.mailboxes || []).filter((row) => row && row.email && row.hasSmtpPassword !== false);
+    autoFlowMailboxes = (payload.mailboxes || []).filter(
+      (row) => row && row.email && row.hasSmtpPassword !== false,
+    );
     autoFlowMailboxLoaded = true;
     autoFlowMailboxLoadedAt = Date.now();
   } catch {
@@ -4699,11 +5575,13 @@ function autoFlowRenderSenderControl() {
       const selected = current && current.toLowerCase() === row.email.toLowerCase();
       return `<option value="${escapeHtml(row.email)}"${selected ? " selected" : ""}${row.enabled ? "" : " disabled"}>${escapeHtml(row.label || row.email)} · ${escapeHtml(row.email)}${row.enabled ? "" : "（已停用）"}</option>`;
     }),
-    `<option value="rotate"${current === "rotate" ? " selected" : ""}>按封数轮换</option>`
+    `<option value="rotate"${current === "rotate" ? " selected" : ""}>按封数轮换</option>`,
   ];
   // 之前选的邮箱已经从池里删掉：保留一条「已不在池」的选项，发送前会明确拦下而不是悄悄换主邮箱
   if (current && current !== "rotate" && !known) {
-    options.push(`<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}（已不在邮箱池）</option>`);
+    options.push(
+      `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}（已不在邮箱池）</option>`,
+    );
   }
   const html = options.join("");
   // 顶部命令栏与发送确认区各有一个选择器，两边共用同一份状态
@@ -4737,9 +5615,13 @@ function autoFlowAssertSenderReady() {
     return;
   }
   if (!autoFlowMailboxLoaded) return; // 池子还没拉到 → 交给后端校验
-  const mailbox = autoFlowMailboxes.find((row) => row.email.toLowerCase() === setting.toLowerCase());
-  if (!mailbox) throw new Error(`选定的发信邮箱 ${setting} 已不在发件邮箱池里，请在上方「发信用」重新选择`);
-  if (!mailbox.enabled) throw new Error(`选定的发信邮箱 ${setting} 已停用，请在上方「发信用」换一个`);
+  const mailbox = autoFlowMailboxes.find(
+    (row) => row.email.toLowerCase() === setting.toLowerCase(),
+  );
+  if (!mailbox)
+    throw new Error(`选定的发信邮箱 ${setting} 已不在发件邮箱池里，请在上方「发信用」重新选择`);
+  if (!mailbox.enabled)
+    throw new Error(`选定的发信邮箱 ${setting} 已停用，请在上方「发信用」换一个`);
 }
 
 /** 本轮第 index 封信该用哪个发件邮箱；空串 = 账号主发件邮箱。
@@ -4752,7 +5634,10 @@ function autoFlowSenderForIndex(index: number, sentOkBefore: number): string {
   if (setting !== "rotate") return setting;
   const pool = autoFlowEnabledMailboxes();
   if (!pool.length) return "";
-  const every = Math.max(1, Math.floor(Number(state.senderRotateEvery) || AUTO_FLOW_ROTATE_EVERY_DEFAULT));
+  const every = Math.max(
+    1,
+    Math.floor(Number(state.senderRotateEvery) || AUTO_FLOW_ROTATE_EVERY_DEFAULT),
+  );
   return pool[Math.floor((sentOkBefore + index) / every) % pool.length]!.email;
 }
 
@@ -4771,18 +5656,36 @@ async function autoFlowBackfillCandidates() {
   if (!list.some((item) => !item.country || !item.business || !item.website)) return;
   autoFlowBackfillDone = true;
   try {
-    const response = await api<{ opportunities?: Array<{
-      id: string; country?: string; business?: string; website?: string; contact?: string;
-    }> }>("/api/tools/website-opportunities");
+    const response = await api<{
+      opportunities?: Array<{
+        id: string;
+        country?: string;
+        business?: string;
+        website?: string;
+        contact?: string;
+      }>;
+    }>("/api/tools/website-opportunities");
     const byId = new Map((response?.opportunities || []).map((row) => [row.id, row]));
     let changed = false;
     for (const item of list) {
       const row = byId.get(item.id);
       if (!row) continue;
-      if (!item.country && row.country) { item.country = row.country; changed = true; }
-      if (!item.business && row.business) { item.business = row.business; changed = true; }
-      if (!item.website && row.website) { item.website = row.website; changed = true; }
-      if (!item.contact && row.contact) { item.contact = row.contact; changed = true; }
+      if (!item.country && row.country) {
+        item.country = row.country;
+        changed = true;
+      }
+      if (!item.business && row.business) {
+        item.business = row.business;
+        changed = true;
+      }
+      if (!item.website && row.website) {
+        item.website = row.website;
+        changed = true;
+      }
+      if (!item.contact && row.contact) {
+        item.contact = row.contact;
+        changed = true;
+      }
     }
     if (changed) {
       autoFlowWrite();
@@ -4823,11 +5726,14 @@ export function renderAutoFlow() {
       }
       autoFlowStart();
     });
-    qs<HTMLButtonElement>("#afStepButton")?.addEventListener("click", () => autoFlowToggleStepMode());
+    qs<HTMLButtonElement>("#afStepButton")?.addEventListener("click", () =>
+      autoFlowToggleStepMode(),
+    );
     qs<HTMLButtonElement>("#afResetButton")?.addEventListener("click", () => autoFlowReset());
     // 第 5 步详情区里的「刷新 / 打开监控明细」：面板每次重绘都换节点，绑在 #afStage 上做委托
     qs<HTMLElement>("#afStage")?.addEventListener("click", (event) => {
-      const action = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-af-monitor]")?.dataset.afMonitor;
+      const action = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-af-monitor]")
+        ?.dataset.afMonitor;
       if (action === "refresh") void autoFlowRefreshMonitorStage(true);
       else if (action === "open") activateNavView("auto-flow-history");
       else if (action === "rearchive") void autoFlowManualRearchive();
@@ -4835,13 +5741,17 @@ export function renderAutoFlow() {
         // 回复 / 退信靠 IMAP 收信监听，入口在邮件中心设置页的账号配置里
         activateNavView("mail-settings");
         window.setTimeout(() => {
-          qs<HTMLElement>("#profileImapEnabled")?.scrollIntoView({ block: "center", behavior: "smooth" });
+          qs<HTMLElement>("#profileImapEnabled")?.scrollIntoView({
+            block: "center",
+            behavior: "smooth",
+          });
         }, 200);
       }
     });
     // 通知总结：刷新 / 展开邮箱明细 / 去配置企业微信（事件委托，面板重绘不丢）
     qs<HTMLElement>("#afNotify")?.addEventListener("click", (event) => {
-      const action = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-af-notify]")?.dataset.afNotify;
+      const action = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-af-notify]")
+        ?.dataset.afNotify;
       if (action === "refresh") {
         void autoFlowRefreshNotify(true);
         return;
@@ -4866,9 +5776,14 @@ export function renderAutoFlow() {
       }
     });
     qs<HTMLSelectElement>("#afScheduleRepeat")?.addEventListener("change", (event) => {
-      qs<HTMLElement>("#afScheduleDateField")?.toggleAttribute("hidden", (event.currentTarget as HTMLSelectElement).value !== "once");
+      qs<HTMLElement>("#afScheduleDateField")?.toggleAttribute(
+        "hidden",
+        (event.currentTarget as HTMLSelectElement).value !== "once",
+      );
     });
-    qs<HTMLButtonElement>("#afScheduleSave")?.addEventListener("click", () => autoFlowSaveScheduleForm());
+    qs<HTMLButtonElement>("#afScheduleSave")?.addEventListener("click", () =>
+      autoFlowSaveScheduleForm(),
+    );
     qs<HTMLButtonElement>("#afScheduleCancel")?.addEventListener("click", () => {
       qs<HTMLElement>("#afSchedulePanel")?.setAttribute("hidden", "");
       qs<HTMLButtonElement>("#afScheduleButton")?.setAttribute("aria-expanded", "false");
@@ -4897,7 +5812,8 @@ export function renderAutoFlow() {
     });
     qs<HTMLSelectElement>("#afTargetCount")?.addEventListener("change", (event) => {
       const state = autoFlowEnsure();
-      state.targetCount = Number((event.currentTarget as HTMLSelectElement).value) || AUTO_FLOW_TARGET_DEFAULT;
+      state.targetCount =
+        Number((event.currentTarget as HTMLSelectElement).value) || AUTO_FLOW_TARGET_DEFAULT;
       autoFlowWrite();
       autoFlowRenderStage();
     });
@@ -4941,7 +5857,9 @@ export function renderAutoFlow() {
         input?.focus();
         return;
       }
-      toast(`已按「${state.command.slice(0, 18)}${state.command.length > 18 ? "…" : ""}」启动流水线`);
+      toast(
+        `已按「${state.command.slice(0, 18)}${state.command.length > 18 ? "…" : ""}」启动流水线`,
+      );
       // 「以此开始」从头启动时一次性跑完；中途点它只是继续，保持当前模式
       if (autoFlowAtStartLine(state)) {
         state.stepMode = false;
@@ -4956,7 +5874,8 @@ export function renderAutoFlow() {
       if (!action) return;
       if (action.dataset.afCp === "continue") autoFlowStart();
       else if (action.dataset.afCp === "finish") autoFlowToggleStepMode();
-      else if (action.dataset.afCp === "back" && action.dataset.key) autoFlowStepBack(action.dataset.key);
+      else if (action.dataset.afCp === "back" && action.dataset.key)
+        autoFlowStepBack(action.dataset.key);
       else if (action.dataset.afCp === "restart") {
         autoFlowReset();
         // 目标为空时别把第 1 步判成失败：先把人引到输入框
@@ -4966,8 +5885,8 @@ export function renderAutoFlow() {
         } else {
           autoFlowStart();
         }
-      }
-      else if (action.dataset.afCp === "view" && action.dataset.key) void autoFlowShowResult(action.dataset.key);
+      } else if (action.dataset.afCp === "view" && action.dataset.key)
+        void autoFlowShowResult(action.dataset.key);
     });
     // 键盘：节点可聚焦，回车 = 点击
     track.addEventListener("keydown", (event) => {
@@ -4982,11 +5901,15 @@ export function renderAutoFlow() {
       const input = event.target as HTMLInputElement;
       if (!autoFlowCanEditPick()) return;
       if (input.matches("[data-af-pick-all]")) {
-        autoFlowApplyPick(input.checked ? autoFlowEnsure().artifacts!.opportunities.map((item) => item.id) : []);
+        autoFlowApplyPick(
+          input.checked ? autoFlowEnsure().artifacts!.opportunities.map((item) => item.id) : [],
+        );
         return;
       }
       if (input.matches("[data-af-pick]")) {
-        const ids = qsa<HTMLInputElement>("#afResult [data-af-pick]").filter((item) => item.checked).map((item) => item.dataset.afPick || "");
+        const ids = qsa<HTMLInputElement>("#afResult [data-af-pick]")
+          .filter((item) => item.checked)
+          .map((item) => item.dataset.afPick || "");
         autoFlowApplyPick(ids);
       }
     });
@@ -5015,9 +5938,12 @@ export function renderAutoFlow() {
       return true;
     };
     qs<HTMLElement>("#afResult")?.addEventListener("keydown", (event) => {
-      if ((event as KeyboardEvent).key === "Enter" && reportFromEvent(event)) event.preventDefault();
+      if ((event as KeyboardEvent).key === "Enter" && reportFromEvent(event))
+        event.preventDefault();
     });
-    qs<HTMLElement>("#afStage")?.addEventListener("click", (event) => { reportFromEvent(event); });
+    qs<HTMLElement>("#afStage")?.addEventListener("click", (event) => {
+      reportFromEvent(event);
+    });
     qs<HTMLElement>("#afResult")?.addEventListener("click", (event) => {
       if (reportFromEvent(event)) return;
       if ((event.target as HTMLElement | null)?.closest("[data-af-excel-import]")) {
@@ -5042,7 +5968,8 @@ export function renderAutoFlow() {
       if (target) activateNavView(target);
     });
     document.addEventListener("click", (event) => {
-      if ((event.target as HTMLElement | null)?.closest<HTMLElement>("[data-afd-close]")) autoFlowCloseCompanyDetail();
+      if ((event.target as HTMLElement | null)?.closest<HTMLElement>("[data-afd-close]"))
+        autoFlowCloseCompanyDetail();
     });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") autoFlowCloseCompanyDetail();
@@ -5051,7 +5978,9 @@ export function renderAutoFlow() {
       const target = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-open]");
       const view = target?.dataset.open || "";
       if (view) activateNavView(view);
-      const more = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-af-stage-more]");
+      const more = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        "[data-af-stage-more]",
+      );
       if (more?.dataset.afStageMore) {
         void autoFlowShowResult(more.dataset.afStageMore);
         return;

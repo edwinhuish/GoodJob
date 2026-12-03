@@ -73,28 +73,28 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
   const targetSnapshot = {
     accounts: await snapshot(
       database,
-      "SELECT id,updated_at::text AS marker FROM channel_accounts WHERE provider='demo' ORDER BY id"
+      "SELECT id,updated_at::text AS marker FROM channel_accounts WHERE provider='demo' ORDER BY id",
     ),
     contacts: await snapshot(
       database,
       `SELECT c.id,c.updated_at::text AS marker FROM contacts c
-       JOIN channel_accounts a ON a.id=c.account_id WHERE a.provider='demo' ORDER BY c.id`
+       JOIN channel_accounts a ON a.id=c.account_id WHERE a.provider='demo' ORDER BY c.id`,
     ),
     conversations: await snapshot(
       database,
       `SELECT c.id,c.updated_at::text AS marker FROM conversations c
-       JOIN channel_accounts a ON a.id=c.account_id WHERE a.provider='demo' ORDER BY c.id`
+       JOIN channel_accounts a ON a.id=c.account_id WHERE a.provider='demo' ORDER BY c.id`,
     ),
     messages: await snapshot(
       database,
       `SELECT m.id,m.created_at::text AS marker FROM messages m
-       JOIN channel_accounts a ON a.id=m.account_id WHERE a.provider='demo' ORDER BY m.id`
+       JOIN channel_accounts a ON a.id=m.account_id WHERE a.provider='demo' ORDER BY m.id`,
     ),
     translations: await snapshot(
       database,
       `SELECT t.id,t.updated_at::text AS marker FROM translations t
        JOIN messages m ON m.id=t.message_id
-       JOIN channel_accounts a ON a.id=m.account_id WHERE a.provider='demo' ORDER BY t.id`
+       JOIN channel_accounts a ON a.id=m.account_id WHERE a.provider='demo' ORDER BY t.id`,
     ),
     routingRules: await snapshot(
       database,
@@ -105,7 +105,7 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
        ) AND NOT EXISTS (
          SELECT 1 FROM channel_accounts a
          WHERE a.provider<>'demo' AND (a.id=r.preferred_account_id OR a.id=r.fallback_account_id)
-       ) ORDER BY r.id`
+       ) ORDER BY r.id`,
     ),
     crmContacts: await snapshot(
       database,
@@ -113,7 +113,7 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
        WHERE crm.source='demo' OR EXISTS (
          SELECT 1 FROM contacts c JOIN channel_accounts a ON a.id=c.account_id
          WHERE a.provider='demo' AND c.id=crm.source_contact_id
-       ) ORDER BY crm.id`
+       ) ORDER BY crm.id`,
     ),
     removableMockProfiles: await snapshot(
       database,
@@ -125,7 +125,7 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
            JOIN messages m ON m.id=t.message_id
            JOIN channel_accounts a ON a.id=m.account_id
            WHERE t.profile_id=p.id AND a.provider<>'demo'
-         ) ORDER BY p.id`
+         ) ORDER BY p.id`,
     ),
     removableMockTranslations: await snapshot(
       database,
@@ -141,7 +141,7 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
            JOIN channel_accounts real_account ON real_account.id=real_message.account_id
            WHERE real_translation.profile_id=p.id AND real_account.provider<>'demo'
          )
-       ORDER BY t.id`
+       ORDER BY t.id`,
     ),
     blockedMockProfiles: await snapshot(
       database,
@@ -154,42 +154,42 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
            JOIN channel_accounts a ON a.id=m.account_id
            WHERE t.profile_id=p.id AND a.provider<>'demo'
          )
-       ) ORDER BY p.id`
-    )
+       ) ORDER BY p.id`,
+    ),
   };
 
   const protectedSnapshot = {
     accounts: await snapshot(
       database,
-      "SELECT id,updated_at::text AS marker FROM channel_accounts WHERE provider<>'demo' ORDER BY id"
+      "SELECT id,updated_at::text AS marker FROM channel_accounts WHERE provider<>'demo' ORDER BY id",
     ),
     contacts: await snapshot(
       database,
       `SELECT c.id,c.updated_at::text AS marker FROM contacts c
-       JOIN channel_accounts a ON a.id=c.account_id WHERE a.provider<>'demo' ORDER BY c.id`
+       JOIN channel_accounts a ON a.id=c.account_id WHERE a.provider<>'demo' ORDER BY c.id`,
     ),
     conversations: await snapshot(
       database,
       `SELECT c.id,c.updated_at::text AS marker FROM conversations c
-       JOIN channel_accounts a ON a.id=c.account_id WHERE a.provider<>'demo' ORDER BY c.id`
+       JOIN channel_accounts a ON a.id=c.account_id WHERE a.provider<>'demo' ORDER BY c.id`,
     ),
     messages: await snapshot(
       database,
       `SELECT m.id,m.created_at::text AS marker FROM messages m
-       JOIN channel_accounts a ON a.id=m.account_id WHERE a.provider<>'demo' ORDER BY m.id`
+       JOIN channel_accounts a ON a.id=m.account_id WHERE a.provider<>'demo' ORDER BY m.id`,
     ),
     translations: await snapshot(
       database,
       `SELECT t.id,t.updated_at::text AS marker FROM translations t
        JOIN messages m ON m.id=t.message_id
-       JOIN channel_accounts a ON a.id=m.account_id WHERE a.provider<>'demo' ORDER BY t.id`
+       JOIN channel_accounts a ON a.id=m.account_id WHERE a.provider<>'demo' ORDER BY t.id`,
     ),
     sessionKeys: await snapshot(
       database,
       `SELECT CONCAT(k.account_id,':',k.key_type,':',k.key_id) AS id,
          CONCAT(k.updated_at::text,':',k.cipher_text) AS marker
        FROM provider_session_keys k JOIN channel_accounts a ON a.id=k.account_id
-       WHERE a.provider<>'demo' ORDER BY id`
+       WHERE a.provider<>'demo' ORDER BY id`,
     ),
     crmContacts: await snapshot(
       database,
@@ -197,7 +197,7 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
        WHERE crm.source<>'demo' AND NOT EXISTS (
          SELECT 1 FROM contacts c JOIN channel_accounts a ON a.id=c.account_id
          WHERE a.provider='demo' AND c.id=crm.source_contact_id
-       ) ORDER BY crm.id`
+       ) ORDER BY crm.id`,
     ),
     aiProfiles: await snapshot(
       database,
@@ -209,16 +209,16 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
            JOIN messages m ON m.id=t.message_id
            JOIN channel_accounts a ON a.id=m.account_id
            WHERE t.profile_id=p.id AND a.provider<>'demo'
-         ) ORDER BY p.id`
+         ) ORDER BY p.id`,
     ),
     metaApps: await snapshot(
       database,
-      "SELECT id,updated_at::text AS marker FROM meta_app_configs ORDER BY id"
+      "SELECT id,updated_at::text AS marker FROM meta_app_configs ORDER BY id",
     ),
     metaCredentials: await snapshot(
       database,
       `SELECT c.account_id AS id,c.updated_at::text AS marker FROM meta_account_credentials c
-       JOIN channel_accounts a ON a.id=c.account_id WHERE a.provider<>'demo' ORDER BY c.account_id`
+       JOIN channel_accounts a ON a.id=c.account_id WHERE a.provider<>'demo' ORDER BY c.account_id`,
     ),
     routingRules: await snapshot(
       database,
@@ -237,7 +237,7 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
            SELECT 1 FROM channel_accounts a
            WHERE a.provider<>'demo' AND (a.id=r.preferred_account_id OR a.id=r.fallback_account_id)
          )
-       ) ORDER BY r.id`
+       ) ORDER BY r.id`,
     ),
     blockedMixedRoutingRules: await snapshot(
       database,
@@ -254,8 +254,8 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
        ) AND EXISTS (
          SELECT 1 FROM channel_accounts a
          WHERE a.provider<>'demo' AND (a.id=r.preferred_account_id OR a.id=r.fallback_account_id)
-       ) ORDER BY r.id`
-    )
+       ) ORDER BY r.id`,
+    ),
   };
 
   const counts: DemoCleanupCounts = {
@@ -269,10 +269,10 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
     demoCrmContacts: targetSnapshot.crmContacts.length,
     removableMockProfiles: targetSnapshot.removableMockProfiles.length,
     removableMockTranslations: targetSnapshot.removableMockTranslations.length,
-    blockedMockProfiles: targetSnapshot.blockedMockProfiles.length
+    blockedMockProfiles: targetSnapshot.blockedMockProfiles.length,
   };
   const protectedCounts = Object.fromEntries(
-    Object.entries(protectedSnapshot).map(([key, rows]) => [key, rows.length])
+    Object.entries(protectedSnapshot).map(([key, rows]) => [key, rows.length]),
   ) as unknown as ProtectedDataCounts;
   const protectedDigest = digest(protectedSnapshot);
   const planDigest = digest({ targetSnapshot, protectedDigest });
@@ -285,7 +285,7 @@ async function buildInternalPlan(database: DatabaseTransaction): Promise<Interna
   return {
     targetSnapshot,
     protectedSnapshot,
-    report: { planDigest, protectedDigest, counts, protectedCounts, hasTargets }
+    report: { planDigest, protectedDigest, counts, protectedCounts, hasTargets },
   };
 }
 
@@ -296,13 +296,18 @@ export async function planDemoCleanup(database: DatabaseTransaction): Promise<De
 async function deleteReturningCount(
   database: DatabaseTransaction,
   postgresSql: string,
-  mysqlSql: string
+  mysqlSql: string,
 ): Promise<number> {
-  const result = await database.query<{ id: string }>(database.kind === "mysql" ? mysqlSql : postgresSql);
+  const result = await database.query<{ id: string }>(
+    database.kind === "mysql" ? mysqlSql : postgresSql,
+  );
   return database.kind === "mysql" ? Number(result.affectedRows ?? 0) : result.rows.length;
 }
 
-export async function applyDemoCleanup(database: Database, expectedPlanDigest: string): Promise<DemoCleanupResult> {
+export async function applyDemoCleanup(
+  database: Database,
+  expectedPlanDigest: string,
+): Promise<DemoCleanupResult> {
   if (!/^[a-f0-9]{64}$/u.test(expectedPlanDigest)) {
     throw new Error("A valid cleanup plan digest is required");
   }
@@ -327,7 +332,7 @@ export async function applyDemoCleanup(database: Database, expectedPlanDigest: s
         "ai_provider_profiles",
         "translation_preferences",
         "meta_app_configs",
-        "meta_account_credentials"
+        "meta_account_credentials",
       ]) {
         await transaction.query(`SELECT 1 FROM \`${table}\` FOR UPDATE`);
       }
@@ -340,7 +345,7 @@ export async function applyDemoCleanup(database: Database, expectedPlanDigest: s
 
     if (before.report.counts.blockedMixedRoutingRules > 0) {
       throw new Error(
-        "Cleanup blocked: routing rules that mix Demo and non-Demo accounts must be resolved manually"
+        "Cleanup blocked: routing rules that mix Demo and non-Demo accounts must be resolved manually",
       );
     }
 
@@ -349,7 +354,7 @@ export async function applyDemoCleanup(database: Database, expectedPlanDigest: s
         ...before.report,
         applied: true,
         deleted: { accounts: 0, routingRules: 0, crmContacts: 0, mockProfiles: 0 },
-        auditRecordsCreated: 0
+        auditRecordsCreated: 0,
       };
     }
 
@@ -368,7 +373,7 @@ export async function applyDemoCleanup(database: Database, expectedPlanDigest: s
        ) AND NOT EXISTS (
          SELECT 1 FROM channel_accounts a
          WHERE a.provider<>'demo' AND (a.id=r.preferred_account_id OR a.id=r.fallback_account_id)
-       )`
+       )`,
     );
     const crmContacts = await deleteReturningCount(
       transaction,
@@ -379,12 +384,12 @@ export async function applyDemoCleanup(database: Database, expectedPlanDigest: s
       `DELETE crm FROM crm_contacts crm WHERE crm.source='demo' OR EXISTS (
          SELECT 1 FROM contacts c JOIN channel_accounts a ON a.id=c.account_id
          WHERE a.provider='demo' AND c.id=crm.source_contact_id
-       )`
+       )`,
     );
     const accounts = await deleteReturningCount(
       transaction,
       "DELETE FROM channel_accounts WHERE provider='demo' RETURNING id",
-      "DELETE FROM channel_accounts WHERE provider='demo'"
+      "DELETE FROM channel_accounts WHERE provider='demo'",
     );
     const mockProfiles = await deleteReturningCount(
       transaction,
@@ -394,7 +399,7 @@ export async function applyDemoCleanup(database: Database, expectedPlanDigest: s
        RETURNING p.id`,
       `DELETE p FROM ai_provider_profiles p WHERE p.kind='mock'
          AND NOT EXISTS (SELECT 1 FROM translation_preferences pref WHERE pref.provider_id=p.id)
-         AND NOT EXISTS (SELECT 1 FROM translations t WHERE t.profile_id=p.id)`
+         AND NOT EXISTS (SELECT 1 FROM translations t WHERE t.profile_id=p.id)`,
     );
 
     const deleted = { accounts, routingRules, crmContacts, mockProfiles };
@@ -418,9 +423,13 @@ export async function applyDemoCleanup(database: Database, expectedPlanDigest: s
       [
         randomUUID(),
         randomUUID(),
-        JSON.stringify({ planDigest: before.report.planDigest, deleted, cascadeCounts: before.report.counts }),
-        databaseTimestamp(new Date())
-      ]
+        JSON.stringify({
+          planDigest: before.report.planDigest,
+          deleted,
+          cascadeCounts: before.report.counts,
+        }),
+        databaseTimestamp(new Date()),
+      ],
     );
 
     return { ...before.report, applied: true, deleted, auditRecordsCreated: 1 };

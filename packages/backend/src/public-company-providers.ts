@@ -5,7 +5,7 @@ import {
   type LeadProvider,
   type NormalizedProviderQuery,
   type ProviderAdapterPage,
-  type RawLead
+  type RawLead,
 } from "./provider-contract.js";
 import {
   freeProcurementUsage,
@@ -13,13 +13,11 @@ import {
   positiveCursor,
   procurementSchemaError,
   procurementSearchTerms,
-  textLimit
+  textLimit,
 } from "./procurement-provider-utils.js";
 
 function targetsCountry(countries: string[], aliases: Set<string>) {
-  return !countries.length || countries.some((country) =>
-    aliases.has(country.toLocaleLowerCase())
-  );
+  return !countries.length || countries.some((country) => aliases.has(country.toLocaleLowerCase()));
 }
 
 function skippedPage(message: string, label: string): ProviderAdapterPage {
@@ -28,7 +26,7 @@ function skippedPage(message: string, label: string): ProviderAdapterPage {
     rawCount: 0,
     exhausted: true,
     warnings: [message],
-    usage: { ...freeProcurementUsage(label), requestCount: 0 }
+    usage: { ...freeProcurementUsage(label), requestCount: 0 },
   };
 }
 
@@ -41,10 +39,13 @@ function exactSiren(query: NormalizedProviderQuery) {
     ...query.productKeywords,
     ...query.industries,
     ...query.customerTypes,
-    query.goal
+    query.goal,
   ];
   for (const value of values) {
-    const normalized = value.trim().replace(/^SIREN\s*:?\s*/iu, "").replace(/\s+/gu, "");
+    const normalized = value
+      .trim()
+      .replace(/^SIREN\s*:?\s*/iu, "")
+      .replace(/\s+/gu, "");
     if (/^\d{9}$/u.test(normalized)) return normalized;
   }
   return null;
@@ -55,29 +56,37 @@ const FRANCE_HOST = "recherche-entreprises.api.gouv.fr";
 const FRANCE_BASE_URL = `https://${FRANCE_HOST}`;
 const FRANCE_PATH = "/search";
 
-const franceOfficeSchema = z.object({
-  activite_principale: z.string().nullable().optional(),
-  adresse: z.string().nullable().optional(),
-  code_postal: z.string().nullable().optional(),
-  libelle_commune: z.string().nullable().optional(),
-  siret: z.string().nullable().optional()
-}).passthrough().nullable().optional();
+const franceOfficeSchema = z
+  .object({
+    activite_principale: z.string().nullable().optional(),
+    adresse: z.string().nullable().optional(),
+    code_postal: z.string().nullable().optional(),
+    libelle_commune: z.string().nullable().optional(),
+    siret: z.string().nullable().optional(),
+  })
+  .passthrough()
+  .nullable()
+  .optional();
 
-const franceCompanySchema = z.object({
-  nom_complet: z.string().min(1),
-  siren: z.string().min(1),
-  activite_principale: z.string().nullable().optional(),
-  etat_administratif: z.string().nullable().optional(),
-  siege: franceOfficeSchema
-}).passthrough();
+const franceCompanySchema = z
+  .object({
+    nom_complet: z.string().min(1),
+    siren: z.string().min(1),
+    activite_principale: z.string().nullable().optional(),
+    etat_administratif: z.string().nullable().optional(),
+    siege: franceOfficeSchema,
+  })
+  .passthrough();
 
-const franceResponseSchema = z.object({
-  results: z.array(franceCompanySchema).default([]),
-  total_results: z.number().int().nonnegative().default(0),
-  page: z.number().int().positive().optional(),
-  per_page: z.number().int().positive().optional(),
-  total_pages: z.number().int().nonnegative().optional()
-}).passthrough();
+const franceResponseSchema = z
+  .object({
+    results: z.array(franceCompanySchema).default([]),
+    total_results: z.number().int().nonnegative().default(0),
+    page: z.number().int().positive().optional(),
+    per_page: z.number().int().positive().optional(),
+    total_pages: z.number().int().nonnegative().optional(),
+  })
+  .passthrough();
 
 export const FR_COMPANY_SEARCH_PROVIDER = defineProvider({
   id: "fr_company_search",
@@ -96,7 +105,7 @@ export const FR_COMPANY_SEARCH_PROVIDER = defineProvider({
     allowedPathPrefixes: [FRANCE_PATH],
     allowedMethods: ["GET"],
     maxResponseBytes: 4 * 1024 * 1024,
-    timeoutMs: 20_000
+    timeoutMs: 20_000,
   },
   async search({ query, cursor }, _cred, tools) {
     if (!targetsCountry(query.countries, FRANCE_ALIASES)) {
@@ -115,7 +124,7 @@ export const FR_COMPANY_SEARCH_PROVIDER = defineProvider({
     url.searchParams.set("per_page", String(limit));
     const response = await tools.http.fetch(url.toString(), {
       method: "GET",
-      headers: { accept: "application/json" }
+      headers: { accept: "application/json" },
     });
     if (!response.ok) throw providerHttpStatusError(response, "France Company Search");
     let data: z.infer<typeof franceResponseSchema>;
@@ -128,16 +137,24 @@ export const FR_COMPANY_SEARCH_PROVIDER = defineProvider({
       ? data.results.filter((item) => item.siren.replace(/\s+/gu, "") === siren)
       : data.results;
     const records = eligibleResults
-      .filter((item) => !isExcludedProcurement(
-        `${item.nom_complet} ${item.activite_principale || ""} ${item.siege?.adresse || ""}`,
-        query
-      ))
+      .filter(
+        (item) =>
+          !isExcludedProcurement(
+            `${item.nom_complet} ${item.activite_principale || ""} ${item.siege?.adresse || ""}`,
+            query,
+          ),
+      )
       .map<RawLead>((item) => {
-        const address = textLimit([
-          item.siege?.adresse || "",
-          item.siege?.code_postal || "",
-          item.siege?.libelle_commune || ""
-        ].filter(Boolean).join(" "), 500);
+        const address = textLimit(
+          [
+            item.siege?.adresse || "",
+            item.siege?.code_postal || "",
+            item.siege?.libelle_commune || "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+          500,
+        );
         const activity = item.activite_principale || item.siege?.activite_principale || "";
         return {
           company: textLimit(item.nom_complet, 200),
@@ -146,17 +163,29 @@ export const FR_COMPANY_SEARCH_PROVIDER = defineProvider({
           business: textLimit(activity ? `NAF ${activity}` : "法国注册企业", 500),
           contact: "",
           contactInfo: "",
-          description: textLimit([
-            item.etat_administratif === "A" ? "登记状态：在营" : item.etat_administratif ? `登记状态：${item.etat_administratif}` : "",
-            address ? `注册地址：${address}` : "",
-            item.siege?.siret ? `SIRET：${item.siege.siret}` : ""
-          ].filter(Boolean).join("；"), 2000),
+          description: textLimit(
+            [
+              item.etat_administratif === "A"
+                ? "登记状态：在营"
+                : item.etat_administratif
+                  ? `登记状态：${item.etat_administratif}`
+                  : "",
+              address ? `注册地址：${address}` : "",
+              item.siege?.siret ? `SIRET：${item.siege.siret}` : "",
+            ]
+              .filter(Boolean)
+              .join("；"),
+            2000,
+          ),
           confidence: siren ? 98 : item.etat_administratif === "A" ? 94 : 86,
           providerRecordId: `SIREN:${item.siren}`,
           sourceUrl: `https://annuaire-entreprises.data.gouv.fr/entreprise/${encodeURIComponent(item.siren)}`,
           recordType: "identity_evidence",
-          evidenceSummary: textLimit(`法国政府企业名录：${item.nom_complet}；SIREN ${item.siren}${address ? `；${address}` : ""}`, 1000),
-          matchedFields: ["company", "country", "description"]
+          evidenceSummary: textLimit(
+            `法国政府企业名录：${item.nom_complet}；SIREN ${item.siren}${address ? `；${address}` : ""}`,
+            1000,
+          ),
+          matchedFields: ["company", "country", "description"],
         };
       });
     const totalPages = data.total_pages || Math.ceil(data.total_results / limit);
@@ -168,47 +197,74 @@ export const FR_COMPANY_SEARCH_PROVIDER = defineProvider({
       nextCursor: hasNext ? String(page + 1) : null,
       exhausted: !hasNext,
       warnings: [],
-      usage: identityUsage(siren
-        ? records.length
-          ? `法国企业名录按 SIREN ${siren} 精确核验`
-          : `法国企业名录未找到 SIREN ${siren}`
-        : `法国企业名录命中 ${data.total_results} 家`)
+      usage: identityUsage(
+        siren
+          ? records.length
+            ? `法国企业名录按 SIREN ${siren} 精确核验`
+            : `法国企业名录未找到 SIREN ${siren}`
+          : `法国企业名录命中 ${data.total_results} 家`,
+      ),
     };
   },
   async health() {
     return { ok: true, message: "法国政府企业名录公开接口，内置可用，无需配置" };
-  }
+  },
 });
 
 const ROR_HOST = "api.ror.org";
 const ROR_BASE_URL = `https://${ROR_HOST}`;
 const ROR_PATH = "/v2/organizations";
 
-const rorItemSchema = z.object({
-  id: z.string().url(),
-  names: z.array(z.object({
-    value: z.string(),
+const rorItemSchema = z
+  .object({
+    id: z.string().url(),
+    names: z
+      .array(
+        z
+          .object({
+            value: z.string(),
+            types: z.array(z.string()).default([]),
+            lang: z.string().nullable().optional(),
+          })
+          .passthrough(),
+      )
+      .default([]),
+    locations: z
+      .array(
+        z
+          .object({
+            geonames_details: z
+              .object({
+                country_name: z.string().optional(),
+                country_code: z.string().optional(),
+                name: z.string().optional(),
+              })
+              .passthrough()
+              .optional(),
+          })
+          .passthrough(),
+      )
+      .default([]),
     types: z.array(z.string()).default([]),
-    lang: z.string().nullable().optional()
-  }).passthrough()).default([]),
-  locations: z.array(z.object({
-    geonames_details: z.object({
-      country_name: z.string().optional(),
-      country_code: z.string().optional(),
-      name: z.string().optional()
-    }).passthrough().optional()
-  }).passthrough()).default([]),
-  types: z.array(z.string()).default([]),
-  links: z.array(z.object({
-    type: z.string().optional(),
-    value: z.string().optional()
-  }).passthrough()).default([])
-}).passthrough();
+    links: z
+      .array(
+        z
+          .object({
+            type: z.string().optional(),
+            value: z.string().optional(),
+          })
+          .passthrough(),
+      )
+      .default([]),
+  })
+  .passthrough();
 
-const rorResponseSchema = z.object({
-  number_of_results: z.number().int().nonnegative().default(0),
-  items: z.array(rorItemSchema).default([])
-}).passthrough();
+const rorResponseSchema = z
+  .object({
+    number_of_results: z.number().int().nonnegative().default(0),
+    items: z.array(rorItemSchema).default([]),
+  })
+  .passthrough();
 
 export const ROR_PROVIDER = defineProvider({
   id: "ror",
@@ -227,7 +283,7 @@ export const ROR_PROVIDER = defineProvider({
     allowedPathPrefixes: [ROR_PATH],
     allowedMethods: ["GET"],
     maxResponseBytes: 4 * 1024 * 1024,
-    timeoutMs: 20_000
+    timeoutMs: 20_000,
   },
   async search({ query, cursor }, _cred, tools) {
     const terms = procurementSearchTerms(query);
@@ -238,7 +294,7 @@ export const ROR_PROVIDER = defineProvider({
     url.searchParams.set("page", String(page));
     const response = await tools.http.fetch(url.toString(), {
       method: "GET",
-      headers: { accept: "application/json" }
+      headers: { accept: "application/json" },
     });
     if (!response.ok) throw providerHttpStatusError(response, "ROR");
     let data: z.infer<typeof rorResponseSchema>;
@@ -251,15 +307,18 @@ export const ROR_PROVIDER = defineProvider({
     const records = data.items
       .filter((item) => {
         const country = item.locations[0]?.geonames_details?.country_name || "";
-        return (!requestedCountry || country.toLocaleLowerCase().includes(requestedCountry))
-          && !isExcludedProcurement(item.names.map((name) => name.value).join(" "), query);
+        return (
+          (!requestedCountry || country.toLocaleLowerCase().includes(requestedCountry)) &&
+          !isExcludedProcurement(item.names.map((name) => name.value).join(" "), query)
+        );
       })
       .slice(0, query.limit)
       .map<RawLead>((item) => {
-        const displayName = item.names.find((name) => name.types.includes("ror_display"))?.value
-          || item.names.find((name) => name.types.includes("label"))?.value
-          || item.names[0]?.value
-          || "Unknown organization";
+        const displayName =
+          item.names.find((name) => name.types.includes("ror_display"))?.value ||
+          item.names.find((name) => name.types.includes("label"))?.value ||
+          item.names[0]?.value ||
+          "Unknown organization";
         const location = item.locations[0]?.geonames_details;
         const website = item.links.find((link) => link.type === "website")?.value || "";
         return {
@@ -269,16 +328,24 @@ export const ROR_PROVIDER = defineProvider({
           business: textLimit(item.types.join(", ") || "研究及专业机构", 500),
           contact: "",
           contactInfo: "",
-          description: textLimit([
-            location?.name ? `所在地：${location.name}` : "",
-            item.types.length ? `机构类型：${item.types.join(", ")}` : ""
-          ].filter(Boolean).join("；"), 2000),
+          description: textLimit(
+            [
+              location?.name ? `所在地：${location.name}` : "",
+              item.types.length ? `机构类型：${item.types.join(", ")}` : "",
+            ]
+              .filter(Boolean)
+              .join("；"),
+            2000,
+          ),
           confidence: website ? 92 : 86,
           providerRecordId: `ROR:${item.id.split("/").pop() || item.id}`,
           sourceUrl: item.id,
           recordType: "identity_evidence",
-          evidenceSummary: textLimit(`ROR 官方机构记录：${displayName}${location?.country_name ? `；${location.country_name}` : ""}`, 1000),
-          matchedFields: ["company", "country", ...(website ? ["officialWebsite"] : [])]
+          evidenceSummary: textLimit(
+            `ROR 官方机构记录：${displayName}${location?.country_name ? `；${location.country_name}` : ""}`,
+            1000,
+          ),
+          matchedFields: ["company", "country", ...(website ? ["officialWebsite"] : [])],
         };
       });
     const pageSize = data.items.length || 20;
@@ -290,12 +357,12 @@ export const ROR_PROVIDER = defineProvider({
       nextCursor: hasNext ? String(page + 1) : null,
       exhausted: !hasNext,
       warnings: [],
-      usage: identityUsage(`ROR 命中 ${data.number_of_results} 家机构`)
+      usage: identityUsage(`ROR 命中 ${data.number_of_results} 家机构`),
     };
   },
   async health() {
     return { ok: true, message: "ROR 官方开放接口，内置可用，无需配置" };
-  }
+  },
 });
 
 const US_ALIASES = new Set(["us", "usa", "united states", "united states of america", "美国"]);
@@ -303,36 +370,54 @@ const NPPES_HOST = "npiregistry.cms.hhs.gov";
 const NPPES_BASE_URL = `https://${NPPES_HOST}`;
 const NPPES_PATH = "/api/";
 
-const nppesResultSchema = z.object({
-  number: z.string().min(1),
-  basic: z.object({
-    organization_name: z.string().min(1),
-    status: z.string().optional(),
-    authorized_official_first_name: z.string().optional(),
-    authorized_official_last_name: z.string().optional(),
-    authorized_official_title_or_position: z.string().optional(),
-    authorized_official_telephone_number: z.string().optional()
-  }).passthrough(),
-  addresses: z.array(z.object({
-    address_purpose: z.string().optional(),
-    address_1: z.string().optional(),
-    address_2: z.string().optional(),
-    city: z.string().optional(),
-    state: z.string().optional(),
-    postal_code: z.string().optional(),
-    country_name: z.string().optional(),
-    telephone_number: z.string().optional()
-  }).passthrough()).default([]),
-  taxonomies: z.array(z.object({
-    desc: z.string().optional(),
-    primary: z.boolean().optional()
-  }).passthrough()).default([])
-}).passthrough();
+const nppesResultSchema = z
+  .object({
+    number: z.string().min(1),
+    basic: z
+      .object({
+        organization_name: z.string().min(1),
+        status: z.string().optional(),
+        authorized_official_first_name: z.string().optional(),
+        authorized_official_last_name: z.string().optional(),
+        authorized_official_title_or_position: z.string().optional(),
+        authorized_official_telephone_number: z.string().optional(),
+      })
+      .passthrough(),
+    addresses: z
+      .array(
+        z
+          .object({
+            address_purpose: z.string().optional(),
+            address_1: z.string().optional(),
+            address_2: z.string().optional(),
+            city: z.string().optional(),
+            state: z.string().optional(),
+            postal_code: z.string().optional(),
+            country_name: z.string().optional(),
+            telephone_number: z.string().optional(),
+          })
+          .passthrough(),
+      )
+      .default([]),
+    taxonomies: z
+      .array(
+        z
+          .object({
+            desc: z.string().optional(),
+            primary: z.boolean().optional(),
+          })
+          .passthrough(),
+      )
+      .default([]),
+  })
+  .passthrough();
 
-const nppesResponseSchema = z.object({
-  result_count: z.number().int().nonnegative().default(0),
-  results: z.array(nppesResultSchema).default([])
-}).passthrough();
+const nppesResponseSchema = z
+  .object({
+    result_count: z.number().int().nonnegative().default(0),
+    results: z.array(nppesResultSchema).default([]),
+  })
+  .passthrough();
 
 export const NPPES_PROVIDER = defineProvider({
   id: "nppes",
@@ -351,14 +436,15 @@ export const NPPES_PROVIDER = defineProvider({
     allowedPathPrefixes: [NPPES_PATH],
     allowedMethods: ["GET"],
     maxResponseBytes: 4 * 1024 * 1024,
-    timeoutMs: 20_000
+    timeoutMs: 20_000,
   },
   async search({ query, cursor }, _cred, tools) {
     if (!targetsCountry(query.countries, US_ALIASES)) {
       return skippedPage("目标国家不是美国，本次已自动跳过 NPPES", "美国 NPPES 医疗机构");
     }
     const terms = procurementSearchTerms(query);
-    if (!terms.length) return skippedPage("NPPES 需要医疗产品、行业或机构关键词", "美国 NPPES 医疗机构");
+    if (!terms.length)
+      return skippedPage("NPPES 需要医疗产品、行业或机构关键词", "美国 NPPES 医疗机构");
     const limit = Math.min(query.limit, 20);
     const skip = positiveCursor(cursor, 0, 1_000);
     const url = new URL(`${NPPES_BASE_URL}${NPPES_PATH}`);
@@ -369,7 +455,7 @@ export const NPPES_PROVIDER = defineProvider({
     url.searchParams.set("skip", String(skip));
     const response = await tools.http.fetch(url.toString(), {
       method: "GET",
-      headers: { accept: "application/json" }
+      headers: { accept: "application/json" },
     });
     if (!response.ok) throw providerHttpStatusError(response, "NPPES");
     let data: z.infer<typeof nppesResponseSchema>;
@@ -379,35 +465,68 @@ export const NPPES_PROVIDER = defineProvider({
       throw procurementSchemaError("美国 NPPES", error);
     }
     const records = data.results
-      .filter((item) => !isExcludedProcurement(
-        `${item.basic.organization_name} ${item.taxonomies.map((taxonomy) => taxonomy.desc || "").join(" ")}`,
-        query
-      ))
+      .filter(
+        (item) =>
+          !isExcludedProcurement(
+            `${item.basic.organization_name} ${item.taxonomies.map((taxonomy) => taxonomy.desc || "").join(" ")}`,
+            query,
+          ),
+      )
       .map<RawLead>((item) => {
-        const address = item.addresses.find((entry) => entry.address_purpose === "LOCATION") || item.addresses[0];
-        const taxonomy = item.taxonomies.find((entry) => entry.primary)?.desc || item.taxonomies[0]?.desc || "";
+        const address =
+          item.addresses.find((entry) => entry.address_purpose === "LOCATION") || item.addresses[0];
+        const taxonomy =
+          item.taxonomies.find((entry) => entry.primary)?.desc || item.taxonomies[0]?.desc || "";
         const official = [
           item.basic.authorized_official_first_name || "",
-          item.basic.authorized_official_last_name || ""
-        ].filter(Boolean).join(" ");
-        const phone = address?.telephone_number || item.basic.authorized_official_telephone_number || "";
+          item.basic.authorized_official_last_name || "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const phone =
+          address?.telephone_number || item.basic.authorized_official_telephone_number || "";
         return {
           company: textLimit(item.basic.organization_name, 200),
           officialWebsite: "",
           country: "United States",
           business: textLimit(taxonomy || "美国医疗服务机构", 500),
-          contact: textLimit(official || item.basic.authorized_official_title_or_position || "", 160),
+          contact: textLimit(
+            official || item.basic.authorized_official_title_or_position || "",
+            160,
+          ),
           contactInfo: textLimit(phone, 255),
-          description: textLimit([
-            address ? [address.address_1, address.address_2, address.city, address.state, address.postal_code].filter(Boolean).join(" ") : "",
-            item.basic.status === "A" ? "NPI 状态：有效" : item.basic.status ? `NPI 状态：${item.basic.status}` : ""
-          ].filter(Boolean).join("；"), 2000),
+          description: textLimit(
+            [
+              address
+                ? [
+                    address.address_1,
+                    address.address_2,
+                    address.city,
+                    address.state,
+                    address.postal_code,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                : "",
+              item.basic.status === "A"
+                ? "NPI 状态：有效"
+                : item.basic.status
+                  ? `NPI 状态：${item.basic.status}`
+                  : "",
+            ]
+              .filter(Boolean)
+              .join("；"),
+            2000,
+          ),
           confidence: item.basic.status === "A" ? 94 : 86,
           providerRecordId: `NPI:${item.number}`,
           sourceUrl: `https://npiregistry.cms.hhs.gov/provider-view/${encodeURIComponent(item.number)}`,
           recordType: "identity_evidence",
-          evidenceSummary: textLimit(`美国 NPI Registry：${item.basic.organization_name}；NPI ${item.number}${taxonomy ? `；${taxonomy}` : ""}`, 1000),
-          matchedFields: ["company", "country", "business", ...(phone ? ["contactInfo"] : [])]
+          evidenceSummary: textLimit(
+            `美国 NPI Registry：${item.basic.organization_name}；NPI ${item.number}${taxonomy ? `；${taxonomy}` : ""}`,
+            1000,
+          ),
+          matchedFields: ["company", "country", "business", ...(phone ? ["contactInfo"] : [])],
         };
       });
     const hasNext = data.results.length === limit && skip + data.results.length < 1_000;
@@ -418,42 +537,50 @@ export const NPPES_PROVIDER = defineProvider({
       nextCursor: hasNext ? String(skip + data.results.length) : null,
       exhausted: !hasNext,
       warnings: [],
-      usage: identityUsage(`NPPES 返回 ${data.result_count} 家医疗机构`)
+      usage: identityUsage(`NPPES 返回 ${data.result_count} 家医疗机构`),
     };
   },
   async health() {
     return { ok: true, message: "美国 NPPES 官方公开接口，内置可用，无需配置" };
-  }
+  },
 });
 
 const OPENFDA_HOST = "api.fda.gov";
 const OPENFDA_BASE_URL = `https://${OPENFDA_HOST}`;
 const OPENFDA_PATH = "/device/510k.json";
 
-const openFdaItemSchema = z.object({
-  k_number: z.string().min(1),
-  applicant: z.string().min(1),
-  device_name: z.string().optional(),
-  decision_date: z.string().optional(),
-  contact: z.string().optional(),
-  address_1: z.string().optional(),
-  address_2: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  country_code: z.string().optional(),
-  zip_code: z.string().optional()
-}).passthrough();
+const openFdaItemSchema = z
+  .object({
+    k_number: z.string().min(1),
+    applicant: z.string().min(1),
+    device_name: z.string().optional(),
+    decision_date: z.string().optional(),
+    contact: z.string().optional(),
+    address_1: z.string().optional(),
+    address_2: z.string().optional(),
+    city: z.string().optional(),
+    state: z.string().optional(),
+    country_code: z.string().optional(),
+    zip_code: z.string().optional(),
+  })
+  .passthrough();
 
-const openFdaResponseSchema = z.object({
-  meta: z.object({
-    results: z.object({
-      skip: z.number().int().nonnegative(),
-      limit: z.number().int().positive(),
-      total: z.number().int().nonnegative()
-    }).passthrough()
-  }).passthrough(),
-  results: z.array(openFdaItemSchema).default([])
-}).passthrough();
+const openFdaResponseSchema = z
+  .object({
+    meta: z
+      .object({
+        results: z
+          .object({
+            skip: z.number().int().nonnegative(),
+            limit: z.number().int().positive(),
+            total: z.number().int().nonnegative(),
+          })
+          .passthrough(),
+      })
+      .passthrough(),
+    results: z.array(openFdaItemSchema).default([]),
+  })
+  .passthrough();
 
 export const OPENFDA_510K_PROVIDER = defineProvider({
   id: "openfda_510k",
@@ -472,7 +599,7 @@ export const OPENFDA_510K_PROVIDER = defineProvider({
     allowedPathPrefixes: [OPENFDA_PATH],
     allowedMethods: ["GET"],
     maxResponseBytes: 4 * 1024 * 1024,
-    timeoutMs: 20_000
+    timeoutMs: 20_000,
   },
   async search({ query, cursor }, _cred, tools) {
     const terms = procurementSearchTerms(query);
@@ -485,7 +612,7 @@ export const OPENFDA_510K_PROVIDER = defineProvider({
     url.searchParams.set("skip", String(skip));
     const response = await tools.http.fetch(url.toString(), {
       method: "GET",
-      headers: { accept: "application/json" }
+      headers: { accept: "application/json" },
     });
     if (response.status === 404) {
       return {
@@ -493,7 +620,7 @@ export const OPENFDA_510K_PROVIDER = defineProvider({
         rawCount: 0,
         exhausted: true,
         warnings: ["openFDA 未找到匹配的 510(k) 医疗器械记录"],
-        usage: identityUsage("openFDA 510(k) 未命中")
+        usage: identityUsage("openFDA 510(k) 未命中"),
       };
     }
     if (!response.ok) throw providerHttpStatusError(response, "openFDA 510(k)");
@@ -504,7 +631,9 @@ export const OPENFDA_510K_PROVIDER = defineProvider({
       throw procurementSchemaError("openFDA 510(k)", error);
     }
     const records = data.results
-      .filter((item) => !isExcludedProcurement(`${item.applicant} ${item.device_name || ""}`, query))
+      .filter(
+        (item) => !isExcludedProcurement(`${item.applicant} ${item.device_name || ""}`, query),
+      )
       .map<RawLead>((item) => ({
         company: textLimit(item.applicant, 200),
         officialWebsite: "",
@@ -512,17 +641,27 @@ export const OPENFDA_510K_PROVIDER = defineProvider({
         business: textLimit(item.device_name || "FDA 510(k) 医疗器械", 500),
         contact: textLimit(item.contact || "", 160),
         contactInfo: "",
-        description: textLimit([
-          item.device_name || "",
-          item.decision_date ? `FDA 决定日期：${item.decision_date}` : "",
-          [item.address_1, item.address_2, item.city, item.state, item.zip_code].filter(Boolean).join(" ")
-        ].filter(Boolean).join("；"), 2000),
+        description: textLimit(
+          [
+            item.device_name || "",
+            item.decision_date ? `FDA 决定日期：${item.decision_date}` : "",
+            [item.address_1, item.address_2, item.city, item.state, item.zip_code]
+              .filter(Boolean)
+              .join(" "),
+          ]
+            .filter(Boolean)
+            .join("；"),
+          2000,
+        ),
         confidence: 92,
         providerRecordId: `FDA510K:${item.k_number}`,
         sourceUrl: `https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/pmn.cfm?ID=${encodeURIComponent(item.k_number)}`,
         recordType: "identity_evidence",
-        evidenceSummary: textLimit(`FDA 510(k) 官方记录：${item.applicant}；${item.k_number}；${item.device_name || ""}`, 1000),
-        matchedFields: ["company", "country", "business", ...(item.contact ? ["contact"] : [])]
+        evidenceSummary: textLimit(
+          `FDA 510(k) 官方记录：${item.applicant}；${item.k_number}；${item.device_name || ""}`,
+          1000,
+        ),
+        matchedFields: ["company", "country", "business", ...(item.contact ? ["contact"] : [])],
       }));
     const total = data.meta.results.total;
     const nextSkip = skip + data.results.length;
@@ -534,17 +673,17 @@ export const OPENFDA_510K_PROVIDER = defineProvider({
       nextCursor: hasNext ? String(nextSkip) : null,
       exhausted: !hasNext,
       warnings: ["openFDA 明确提示公开数据未经临床验证，本来源仅用于企业发现和证据核验。"],
-      usage: identityUsage(`openFDA 命中 ${total} 条 510(k) 记录`)
+      usage: identityUsage(`openFDA 命中 ${total} 条 510(k) 记录`),
     };
   },
   async health() {
     return { ok: true, message: "openFDA 510(k) 官方公开接口，内置可用，无需配置" };
-  }
+  },
 });
 
 export const PUBLIC_COMPANY_PROVIDERS: LeadProvider[] = [
   FR_COMPANY_SEARCH_PROVIDER,
   ROR_PROVIDER,
   NPPES_PROVIDER,
-  OPENFDA_510K_PROVIDER
+  OPENFDA_510K_PROVIDER,
 ];

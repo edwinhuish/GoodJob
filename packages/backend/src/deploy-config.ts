@@ -20,11 +20,7 @@ import { resolve } from "node:path";
  * ⚠️ 填了真实密钥后不要把这个文件提交到公开仓库。
  */
 
-const SUPPORTED_KEYS = [
-  "JWT_SECRET",
-  "EMAIL_TRACKING_SECRET",
-  "EMAIL_TRACKING_BASE_URL"
-] as const;
+const SUPPORTED_KEYS = ["JWT_SECRET", "EMAIL_TRACKING_SECRET", "EMAIL_TRACKING_BASE_URL"] as const;
 
 export type DeploySecretsResult = {
   loaded: boolean;
@@ -39,7 +35,7 @@ export function loadDeploySecrets(options: { file?: string } = {}): DeploySecret
     ? [resolve(options.file)]
     : [
         resolve(process.cwd(), "deploy-secrets.json"),
-        resolve(process.cwd(), "backend", "deploy-secrets.json")
+        resolve(process.cwd(), "backend", "deploy-secrets.json"),
       ];
   const filePath = candidates.find((item) => existsSync(item));
   if (!filePath) return empty;

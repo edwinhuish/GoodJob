@@ -1,14 +1,10 @@
 import assert from "node:assert/strict";
-import {
-  migrateProspectFollowUpTodos,
-  recordProspectTouchpoint
-} from "./prospect-outreach.js";
+import { migrateProspectFollowUpTodos, recordProspectTouchpoint } from "./prospect-outreach.js";
 import { getStore } from "./store.js";
 import type { CrmStore } from "./store.js";
 import type { WebsiteOpportunity } from "./types.js";
 
-const at = (day: number, hour = 9) =>
-  new Date(Date.UTC(2026, 6, day, hour)).toISOString();
+const at = (day: number, hour = 9) => new Date(Date.UTC(2026, 6, day, hour)).toISOString();
 
 function localDueText(value: string) {
   const date = new Date(value);
@@ -37,15 +33,11 @@ function isolatedStore(): CrmStore {
     },
     async readBarrier() {
       // The test executes synchronously.
-    }
+    },
   };
 }
 
-function candidate(
-  suffix: string,
-  ownerId = "sales-owner",
-  teamId = "team-a"
-): WebsiteOpportunity {
+function candidate(suffix: string, ownerId = "sales-owner", teamId = "team-a"): WebsiteOpportunity {
   return {
     id: `candidate-${suffix}`,
     company: `Prospect ${suffix} GmbH`,
@@ -59,7 +51,7 @@ function candidate(
     teamId,
     status: "contactable",
     createdAt: at(1),
-    outreachState: "uncontacted"
+    outreachState: "uncontacted",
   };
 }
 
@@ -70,7 +62,7 @@ async function testOutboundIdempotencyAndTodoReuse() {
   const protectedCounts = {
     leads: store.leads.length,
     customers: store.customers.length,
-    deals: store.deals.length
+    deals: store.deals.length,
   };
 
   const first = await recordProspectTouchpoint(store, {
@@ -82,7 +74,7 @@ async function testOutboundIdempotencyAndTodoReuse() {
     subject: "Product introduction",
     content: "A structured development email.",
     requestId: "outbound-idempotency-1",
-    occurredAt: at(15)
+    occurredAt: at(15),
   });
 
   assert.equal(first.replayed, false);
@@ -100,7 +92,7 @@ async function testOutboundIdempotencyAndTodoReuse() {
     direction: "outbound",
     contactValue: prospect.contactInfo,
     requestId: "outbound-idempotency-1",
-    occurredAt: at(16)
+    occurredAt: at(16),
   });
 
   assert.equal(replay.replayed, true);
@@ -108,11 +100,14 @@ async function testOutboundIdempotencyAndTodoReuse() {
   assert.equal(replay.todo?.id, first.todo?.id);
   assert.equal(store.prospectTouchpoints.length, 1);
   assert.equal(store.todos.length, 1);
-  assert.deepEqual({
-    leads: store.leads.length,
-    customers: store.customers.length,
-    deals: store.deals.length
-  }, protectedCounts);
+  assert.deepEqual(
+    {
+      leads: store.leads.length,
+      customers: store.customers.length,
+      deals: store.deals.length,
+    },
+    protectedCounts,
+  );
 }
 
 async function testReplyReschedulesExistingTodo() {
@@ -126,7 +121,7 @@ async function testReplyReschedulesExistingTodo() {
     direction: "outbound",
     contactValue: prospect.contactInfo,
     requestId: "reply-outbound-1",
-    occurredAt: at(15)
+    occurredAt: at(15),
   });
   const originalTodoId = outbound.todo?.id;
 
@@ -139,7 +134,7 @@ async function testReplyReschedulesExistingTodo() {
     content: "Please send the quotation this week.",
     replyClassification: "clear_demand",
     requestId: "reply-inbound-1",
-    occurredAt: at(16, 11)
+    occurredAt: at(16, 11),
   });
 
   assert.equal(store.prospectTouchpoints.length, 2);
@@ -164,7 +159,7 @@ async function testSuppressionCancelsActiveTodo() {
       direction: "outbound",
       contactValue: "+49 170 123456",
       requestId: `${classification}-outbound`,
-      occurredAt: at(15)
+      occurredAt: at(15),
     });
 
     const reply = await recordProspectTouchpoint(store, {
@@ -175,7 +170,7 @@ async function testSuppressionCancelsActiveTodo() {
       contactValue: "+49 170 123456",
       replyClassification: classification,
       requestId: `${classification}-reply`,
-      occurredAt: at(16)
+      occurredAt: at(16),
     });
 
     assert.equal(reply.cancelled?.length, 1);
@@ -199,7 +194,7 @@ async function testBounceMarksChannelInvalid() {
     direction: "outbound",
     contactValue: prospect.contactInfo,
     requestId: "bounce-outbound",
-    occurredAt: at(15)
+    occurredAt: at(15),
   });
 
   await recordProspectTouchpoint(store, {
@@ -210,17 +205,14 @@ async function testBounceMarksChannelInvalid() {
     contactValue: prospect.contactInfo,
     replyClassification: "bounced",
     requestId: "bounce-reply",
-    occurredAt: at(16)
+    occurredAt: at(16),
   });
 
   assert.deepEqual(prospect.invalidContactChannels, ["email"]);
   assert.equal(prospect.status, "preview");
   assert.equal(prospect.outreachState, "contact_invalid");
   assert.equal(store.todos[0]?.done, true);
-  assert.equal(
-    store.todos[0]?.cancellationReason,
-    "联系方式退信，待补充有效联系方式"
-  );
+  assert.equal(store.todos[0]?.cancellationReason, "联系方式退信，待补充有效联系方式");
 }
 
 async function testLeadMigrationReusesOutreachData() {
@@ -234,7 +226,7 @@ async function testLeadMigrationReusesOutreachData() {
     direction: "outbound",
     contactValue: "+49 30 123456",
     requestId: "migration-outbound",
-    occurredAt: at(15)
+    occurredAt: at(15),
   });
   const todoId = store.todos[0]?.id;
   const touchpointId = store.prospectTouchpoints[0]?.id;
@@ -248,10 +240,7 @@ async function testLeadMigrationReusesOutreachData() {
   assert.match(store.todos[0]?.title || "", /^跟进线索：/u);
   assert.equal(store.prospectTouchpoints.length, 1);
   assert.equal(store.prospectTouchpoints[0]?.id, touchpointId);
-  assert.equal(
-    store.prospectTouchpoints[0]?.leadId,
-    "lead-migration-1"
-  );
+  assert.equal(store.prospectTouchpoints[0]?.leadId, "lead-migration-1");
   assert.equal(store.customers.length, 0);
   assert.equal(store.deals.length, 0);
 }
@@ -268,9 +257,9 @@ async function testOwnerIsolation() {
       channel: "email",
       direction: "outbound",
       requestId: "owner-isolation",
-      occurredAt: at(15)
+      occurredAt: at(15),
     }),
-    /只有候选归属业务员可以记录触达/u
+    /只有候选归属业务员可以记录触达/u,
   );
   assert.equal(store.prospectTouchpoints.length, 0);
   assert.equal(store.todos.length, 0);
@@ -292,7 +281,7 @@ async function testHistoricalOutboundIsFactOnly() {
     subject: "Previously sent message",
     content: "This message was sent outside the CRM yesterday.",
     requestId: "historical-fact-only",
-    occurredAt: at(14)
+    occurredAt: at(14),
   });
 
   assert.equal(result.replayed, false);

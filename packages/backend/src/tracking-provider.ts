@@ -65,11 +65,17 @@ const HUB_BY_COURIER: Record<string, { origin: string; transit: string; dest: st
   yunda: { origin: "上海转运中心", transit: "苏州转运中心", dest: "目的城市分拨" },
   jd: { origin: "上海亚洲一号", transit: "武汉亚一", dest: "目的城市营业部" },
   ems: { origin: "上海邮政处理中心", transit: "北京邮件枢纽", dest: "目的城市邮政" },
-  tt: { origin: "始发国揽收点", transit: "国际中转口岸", dest: "目的国派送网络" }
+  tt: { origin: "始发国揽收点", transit: "国际中转口岸", dest: "目的国派送网络" },
 };
 
 function hub(courier: string) {
-  return HUB_BY_COURIER[courier] || { origin: "始发地揽收中心", transit: "国际中转口岸", dest: "目的国派送站" };
+  return (
+    HUB_BY_COURIER[courier] || {
+      origin: "始发地揽收中心",
+      transit: "国际中转口岸",
+      dest: "目的国派送站",
+    }
+  );
 }
 
 /** 里程碑（发货后小时数） */
@@ -98,13 +104,22 @@ class MockCarrierGateway implements TrackingProvider {
 
     ev("shipped", at(M.pickup), h.origin, `快件已揽收（运单号 ${trackingCode}）`);
     if (elapsedH >= M.depart) ev("in_transit", at(M.depart), h.origin, "已发出，离开揽收中心");
-    if (elapsedH >= M.transit) ev("in_transit", at(M.transit), h.transit, "到达国际转运中心，分拣中转");
+    if (elapsedH >= M.transit)
+      ev("in_transit", at(M.transit), h.transit, "到达国际转运中心，分拣中转");
     if (hazard && elapsedH >= M.customs) {
       ev("exception", at(M.customs + 2), h.transit, "清关异常：随附单据不全，海关暂扣，待补充资料");
-      return { status: "exception", events, source: "carrier", provider: `mock:${courier}`, syncedAt };
+      return {
+        status: "exception",
+        events,
+        source: "carrier",
+        provider: `mock:${courier}`,
+        syncedAt,
+      };
     }
-    if (elapsedH >= M.customs) ev("in_transit", at(M.customs), h.dest, "完成清关，进入目的国派送网络");
-    if (elapsedH >= M.outForDelivery) ev("in_transit", at(M.outForDelivery), h.dest, "快件已出库，派送中");
+    if (elapsedH >= M.customs)
+      ev("in_transit", at(M.customs), h.dest, "完成清关，进入目的国派送网络");
+    if (elapsedH >= M.outForDelivery)
+      ev("in_transit", at(M.outForDelivery), h.dest, "快件已出库，派送中");
     if (elapsedH >= M.delivered) ev("delivered", at(M.delivered), h.dest, "快件已签收");
 
     let status: ShipmentStatus = "shipped";
@@ -133,7 +148,7 @@ class SeventeenTrackGateway implements TrackingProvider {
       method: "POST",
       headers: { "17token": token, "content-type": "application/json" },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(20_000)
+      signal: AbortSignal.timeout(20_000),
     });
     const raw = await response.text();
     let data: any;
@@ -161,7 +176,7 @@ class SeventeenTrackGateway implements TrackingProvider {
       time: parsed.toISOString(),
       status: this.statusFromRaw(raw),
       location: location || "承运商未提供扫描位置",
-      description: description || `运单 ${fallbackCode} 有新的扫描记录`
+      description: description || `运单 ${fallbackCode} 有新的扫描记录`,
     };
   }
 
@@ -179,7 +194,7 @@ class SeventeenTrackGateway implements TrackingProvider {
       ...(Array.isArray(trackInfo?.tracking?.providers)
         ? trackInfo.tracking.providers.flatMap((provider: any) => provider?.events || [])
         : []),
-      ...(Array.isArray(trackInfo?.tracking?.events) ? trackInfo.tracking.events : [])
+      ...(Array.isArray(trackInfo?.tracking?.events) ? trackInfo.tracking.events : []),
     ];
     const seen = new Set<string>();
     return rawEvents
@@ -200,14 +215,17 @@ class SeventeenTrackGateway implements TrackingProvider {
     // 17TRACK requires registration before the first detail query. A duplicate
     // registration is harmless and keeps the button reliable for new numbers.
     await this.request("register", payload).catch((error) => {
-      if (!/exist|重复|已注册|already/iu.test(error instanceof Error ? error.message : "")) throw error;
+      if (!/exist|重复|已注册|already/iu.test(error instanceof Error ? error.message : ""))
+        throw error;
     });
     const result = await this.request("gettrackinfo", payload);
     const accepted = Array.isArray(result?.data?.accepted) ? result.data.accepted : [];
     const rejected = Array.isArray(result?.data?.rejected) ? result.data.rejected : [];
-    const item = accepted.find((entry: any) => entry?.number === input.trackingCode.trim()) || accepted[0];
+    const item =
+      accepted.find((entry: any) => entry?.number === input.trackingCode.trim()) || accepted[0];
     if (!item) {
-      const reason = rejected[0]?.error?.message || rejected[0]?.error?.detail || "承运商暂未返回轨迹";
+      const reason =
+        rejected[0]?.error?.message || rejected[0]?.error?.detail || "承运商暂未返回轨迹";
       throw new Error(`17TRACK 未返回该运单轨迹：${reason}`);
     }
     const events = this.eventsFromTrackInfo(item.track_info || item, input.trackingCode);
@@ -218,7 +236,7 @@ class SeventeenTrackGateway implements TrackingProvider {
       events,
       source: "carrier",
       provider: "17track",
-      syncedAt
+      syncedAt,
     };
   }
 }
@@ -226,8 +244,9 @@ class SeventeenTrackGateway implements TrackingProvider {
 const REAL_PROVIDER = new SeventeenTrackGateway();
 const MOCK_PROVIDER = new MockCarrierGateway();
 
-export function getTrackingProvider(courier: string): TrackingProvider {
-  if (process.env.TRACKING_PROVIDER === "mock" || process.env.NODE_ENV === "test") return MOCK_PROVIDER;
+export function getTrackingProvider(_courier: string): TrackingProvider {
+  if (process.env.TRACKING_PROVIDER === "mock" || process.env.NODE_ENV === "test")
+    return MOCK_PROVIDER;
   return REAL_PROVIDER;
 }
 
@@ -240,7 +259,7 @@ export function isSyncable(status: ShipmentStatus, trackingCode?: string): boole
 /** 根据官网快照计算要写回发货单的字段 */
 export function buildTrackingUpdate(
   current: { estimatedArrival?: string },
-  snapshot: TrackingSnapshot
+  snapshot: TrackingSnapshot,
 ): {
   status: ShipmentStatus;
   statusSource: "carrier";
@@ -255,6 +274,6 @@ export function buildTrackingUpdate(
     trackingEvents: snapshot.events,
     lastSyncedAt: snapshot.syncedAt,
     syncError: snapshot.error || "",
-    estimatedArrival: snapshot.estimatedArrival || current.estimatedArrival || ""
+    estimatedArrival: snapshot.estimatedArrival || current.estimatedArrival || "",
   };
 }

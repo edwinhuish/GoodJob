@@ -6,7 +6,7 @@ import {
   type NormalizedTradeQuery,
   type ProviderTradeAdapterPage,
   type ProviderUsage,
-  type TradeObservationAdapter
+  type TradeObservationAdapter,
 } from "./provider-contract.js";
 
 const EUROSTAT_HOST = "ec.europa.eu";
@@ -20,7 +20,7 @@ const EXPECTED_DIMENSIONS = [
   "product",
   "flow",
   "indicators",
-  "time"
+  "time",
 ] as const;
 
 const COUNTRY_CODES: Record<string, { code: string; label: string }> = {
@@ -88,41 +88,70 @@ const COUNTRY_CODES: Record<string, { code: string; label: string }> = {
   "804": { code: "UA", label: "Ukraine" },
   "818": { code: "EG", label: "Egypt" },
   "826": { code: "GB", label: "United Kingdom" },
-  "842": { code: "US", label: "United States" }
+  "842": { code: "US", label: "United States" },
 };
 
 const EU_REPORTER_CODES = new Set([
-  "40", "56", "100", "191", "196", "203", "208", "233", "246",
-  "250", "276", "300", "348", "372", "380", "428", "440", "442",
-  "470", "528", "616", "620", "642", "703", "705", "724", "752"
+  "40",
+  "56",
+  "100",
+  "191",
+  "196",
+  "203",
+  "208",
+  "233",
+  "246",
+  "250",
+  "276",
+  "300",
+  "348",
+  "372",
+  "380",
+  "428",
+  "440",
+  "442",
+  "470",
+  "528",
+  "616",
+  "620",
+  "642",
+  "703",
+  "705",
+  "724",
+  "752",
 ]);
 
-const categorySchema = z.object({
-  index: z.union([
-    z.record(z.number().int().nonnegative()),
-    z.array(z.string().min(1).max(120))
-  ]),
-  label: z.record(z.string().max(500)).optional()
-}).passthrough();
+const categorySchema = z
+  .object({
+    index: z.union([z.record(z.number().int().nonnegative()), z.array(z.string().min(1).max(120))]),
+    label: z.record(z.string().max(500)).optional(),
+  })
+  .passthrough();
 
-const responseSchema = z.object({
-  id: z.array(z.string().min(1).max(80)).max(20),
-  size: z.array(z.number().int().nonnegative()).max(20),
-  value: z.union([
-    z.array(z.number().finite().nullable()),
-    z.record(z.union([z.number().finite(), z.null()]))
-  ]),
-  dimension: z.record(z.object({
-    category: categorySchema
-  }).passthrough()),
-  updated: z.string().max(120).optional()
-}).passthrough();
+const responseSchema = z
+  .object({
+    id: z.array(z.string().min(1).max(80)).max(20),
+    size: z.array(z.number().int().nonnegative()).max(20),
+    value: z.union([
+      z.array(z.number().finite().nullable()),
+      z.record(z.union([z.number().finite(), z.null()])),
+    ]),
+    dimension: z.record(
+      z
+        .object({
+          category: categorySchema,
+        })
+        .passthrough(),
+    ),
+    updated: z.string().max(120).optional(),
+  })
+  .passthrough();
 
 type EurostatResponse = z.infer<typeof responseSchema>;
 
 function providerError(
   message: string,
-  code: "PROVIDER_POLICY_BLOCKED" | "PROVIDER_SCHEMA_CHANGED"
+  code: "PROVIDER_POLICY_BLOCKED" | "PROVIDER_SCHEMA_CHANGED",
 ) {
   return new ProviderContractError({
     code,
@@ -130,7 +159,7 @@ function providerError(
     retryAfterAt: null,
     publicMessage: message,
     httpStatus: null,
-    phase: "trade"
+    phase: "trade",
   });
 }
 
@@ -142,7 +171,7 @@ function usage(): Partial<ProviderUsage> {
     costAmount: 0,
     currency: "EUR",
     estimated: false,
-    display: "Eurostat Comext 官方统计 API"
+    display: "Eurostat Comext 官方统计 API",
   };
 }
 
@@ -164,7 +193,10 @@ function eurostatMonth(period: string) {
 
 function validateQuery(query: NormalizedTradeQuery, baseUrl: string) {
   if (baseUrl.trim()) {
-    throw providerError("Eurostat Comext 使用固定官方地址，不允许自定义基础地址", "PROVIDER_POLICY_BLOCKED");
+    throw providerError(
+      "Eurostat Comext 使用固定官方地址，不允许自定义基础地址",
+      "PROVIDER_POLICY_BLOCKED",
+    );
   }
   if (query.frequency !== "monthly") {
     throw providerError("Eurostat Comext 当前仅支持月度查询", "PROVIDER_POLICY_BLOCKED");
@@ -172,28 +204,50 @@ function validateQuery(query: NormalizedTradeQuery, baseUrl: string) {
   if (query.hsVersion !== "HS") {
     throw providerError("Eurostat Comext 当前仅支持官方现行 HS/CN 口径", "PROVIDER_POLICY_BLOCKED");
   }
-  if (query.reporterCodes.length !== 1
-    || !EU_REPORTER_CODES.has(canonicalNumericCode(query.reporterCodes[0] || ""))
-    || !country(query.reporterCodes[0] || "")) {
-    throw providerError("Eurostat Comext 当前仅支持单个欧盟成员国报告代码", "PROVIDER_POLICY_BLOCKED");
+  if (
+    query.reporterCodes.length !== 1 ||
+    !EU_REPORTER_CODES.has(canonicalNumericCode(query.reporterCodes[0] || "")) ||
+    !country(query.reporterCodes[0] || "")
+  ) {
+    throw providerError(
+      "Eurostat Comext 当前仅支持单个欧盟成员国报告代码",
+      "PROVIDER_POLICY_BLOCKED",
+    );
   }
   if (query.partnerCodes.length !== 1 || !country(query.partnerCodes[0] || "")) {
-    throw providerError("Eurostat Comext 当前仅支持单个已映射的伙伴国代码", "PROVIDER_POLICY_BLOCKED");
+    throw providerError(
+      "Eurostat Comext 当前仅支持单个已映射的伙伴国代码",
+      "PROVIDER_POLICY_BLOCKED",
+    );
   }
-  if (query.commodityCodes.length !== 1
-    || !/^(?:\d{2}|\d{4}|\d{6})$/.test(query.commodityCodes[0] || "")) {
-    throw providerError("Eurostat Comext 当前仅支持单个 2、4 或 6 位 HS 编码", "PROVIDER_POLICY_BLOCKED");
+  if (
+    query.commodityCodes.length !== 1 ||
+    !/^(?:\d{2}|\d{4}|\d{6})$/.test(query.commodityCodes[0] || "")
+  ) {
+    throw providerError(
+      "Eurostat Comext 当前仅支持单个 2、4 或 6 位 HS 编码",
+      "PROVIDER_POLICY_BLOCKED",
+    );
   }
   if (query.periods.length < 1 || query.periods.length > 36) {
-    throw providerError("Eurostat Comext 查询月份必须为连续的 1 至 36 个月", "PROVIDER_POLICY_BLOCKED");
+    throw providerError(
+      "Eurostat Comext 查询月份必须为连续的 1 至 36 个月",
+      "PROVIDER_POLICY_BLOCKED",
+    );
   }
   const sortedPeriods = [...query.periods].sort();
-  if (sortedPeriods.some((period, index) =>
-    !/^\d{6}$/.test(period)
-    || !/^(?:0[1-9]|1[0-2])$/.test(period.slice(4))
-    || (index > 0 && monthNumber(period) !== monthNumber(sortedPeriods[index - 1]!) + 1)
-  )) {
-    throw providerError("Eurostat Comext 查询月份必须使用 YYYYMM 且保持连续", "PROVIDER_POLICY_BLOCKED");
+  if (
+    sortedPeriods.some(
+      (period, index) =>
+        !/^\d{6}$/.test(period) ||
+        !/^(?:0[1-9]|1[0-2])$/.test(period.slice(4)) ||
+        (index > 0 && monthNumber(period) !== monthNumber(sortedPeriods[index - 1]!) + 1),
+    )
+  ) {
+    throw providerError(
+      "Eurostat Comext 查询月份必须使用 YYYYMM 且保持连续",
+      "PROVIDER_POLICY_BLOCKED",
+    );
   }
 }
 
@@ -219,11 +273,7 @@ function categoryIndexes(category: z.infer<typeof categorySchema>) {
     : new Map(Object.entries(category.index));
 }
 
-function flattenedIndex(
-  ids: string[],
-  sizes: number[],
-  coordinates: Record<string, number>
-) {
+function flattenedIndex(ids: string[], sizes: number[], coordinates: Record<string, number>) {
   let result = 0;
   for (let index = 0; index < ids.length; index += 1) {
     const id = ids[index]!;
@@ -237,9 +287,7 @@ function flattenedIndex(
 
 function valueAt(data: EurostatResponse, index: number | null) {
   if (index === null) return null;
-  const raw = Array.isArray(data.value)
-    ? data.value[index]
-    : data.value[String(index)];
+  const raw = Array.isArray(data.value) ? data.value[index] : data.value[String(index)];
   return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : null;
 }
 
@@ -248,26 +296,36 @@ function parseResponse(value: unknown, query: NormalizedTradeQuery): ProviderTra
   try {
     data = responseSchema.parse(value);
   } catch (error) {
-    throw new ProviderContractError({
-      code: "PROVIDER_SCHEMA_CHANGED",
-      retryable: false,
-      retryAfterAt: null,
-      publicMessage: "Eurostat Comext 返回结构发生变化，已暂停本次查询",
-      httpStatus: null,
-      phase: "trade"
-    }, { cause: error });
+    throw new ProviderContractError(
+      {
+        code: "PROVIDER_SCHEMA_CHANGED",
+        retryable: false,
+        retryAfterAt: null,
+        publicMessage: "Eurostat Comext 返回结构发生变化，已暂停本次查询",
+        httpStatus: null,
+        phase: "trade",
+      },
+      { cause: error },
+    );
   }
-  if (data.id.length !== data.size.length
-    || data.id.length !== EXPECTED_DIMENSIONS.length
-    || EXPECTED_DIMENSIONS.some((dimension) => !data.id.includes(dimension))
-    || EXPECTED_DIMENSIONS.some((dimension) => !data.dimension[dimension]?.category)) {
-    throw providerError("Eurostat Comext 返回维度发生变化，已暂停本次查询", "PROVIDER_SCHEMA_CHANGED");
+  if (
+    data.id.length !== data.size.length ||
+    data.id.length !== EXPECTED_DIMENSIONS.length ||
+    EXPECTED_DIMENSIONS.some((dimension) => !data.id.includes(dimension)) ||
+    EXPECTED_DIMENSIONS.some((dimension) => !data.dimension[dimension]?.category)
+  ) {
+    throw providerError(
+      "Eurostat Comext 返回维度发生变化，已暂停本次查询",
+      "PROVIDER_SCHEMA_CHANGED",
+    );
   }
 
-  const indexes = Object.fromEntries(EXPECTED_DIMENSIONS.map((dimension) => [
-    dimension,
-    categoryIndexes(data.dimension[dimension]!.category)
-  ])) as Record<typeof EXPECTED_DIMENSIONS[number], Map<string, number>>;
+  const indexes = Object.fromEntries(
+    EXPECTED_DIMENSIONS.map((dimension) => [
+      dimension,
+      categoryIndexes(data.dimension[dimension]!.category),
+    ]),
+  ) as Record<(typeof EXPECTED_DIMENSIONS)[number], Map<string, number>>;
   const reporter = country(query.reporterCodes[0]!)!;
   const partner = country(query.partnerCodes[0]!)!;
   const product = query.commodityCodes[0]!;
@@ -277,7 +335,7 @@ function parseResponse(value: unknown, query: NormalizedTradeQuery): ProviderTra
     reporter: reporter.code,
     partner: partner.code,
     product,
-    flow
+    flow,
   };
   const fixedCoordinates: Record<string, number> = {};
   for (const [dimension, code] of Object.entries(fixedCodes)) {
@@ -289,38 +347,38 @@ function parseResponse(value: unknown, query: NormalizedTradeQuery): ProviderTra
         invalidCount: 0,
         exhausted: true,
         warnings: ["Eurostat Comext 本次查询暂无匹配维度或数据"],
-        usage: usage()
+        usage: usage(),
       };
     }
     fixedCoordinates[dimension] = coordinate;
   }
 
-  const indicatorCodes = [
-    "VALUE_IN_EUROS",
-    "QUANTITY_IN_100KG",
-    "SUPPLEMENTARY_QUANTITY"
-  ] as const;
   const requestedPeriods = new Set(query.periods);
   const returnedPeriods = new Set<string>();
   const timeEntries = [...indexes.time.entries()]
     .map(([period, coordinate]) => ({
       apiPeriod: period,
       period: period.replace("-", ""),
-      coordinate
+      coordinate,
     }))
     .filter((item) => requestedPeriods.has(item.period))
     .sort((left, right) => left.period.localeCompare(right.period));
   const productLabel = data.dimension.product?.category.label?.[product] || "";
   const observations: TradeObservationAdapter[] = timeEntries.map((time) => {
     returnedPeriods.add(time.period);
-    const indicatorValue = (indicator: typeof indicatorCodes[number]) => {
+    const indicatorValue = (
+      indicator: "VALUE_IN_EUROS" | "QUANTITY_IN_100KG" | "SUPPLEMENTARY_QUANTITY",
+    ) => {
       const indicatorCoordinate = indexes.indicators.get(indicator);
       if (indicatorCoordinate === undefined) return null;
-      return valueAt(data, flattenedIndex(data.id, data.size, {
-        ...fixedCoordinates,
-        indicators: indicatorCoordinate,
-        time: time.coordinate
-      }));
+      return valueAt(
+        data,
+        flattenedIndex(data.id, data.size, {
+          ...fixedCoordinates,
+          indicators: indicatorCoordinate,
+          time: time.coordinate,
+        }),
+      );
     };
     const valueEur = indicatorValue("VALUE_IN_EUROS");
     const quantity100Kg = indicatorValue("QUANTITY_IN_100KG");
@@ -333,7 +391,7 @@ function parseResponse(value: unknown, query: NormalizedTradeQuery): ProviderTra
       ...(quantity100Kg === null ? ["NET_WEIGHT_MISSING"] : ["NET_WEIGHT_FROM_100KG"]),
       ...(supplementaryQuantity === null
         ? ["SUPPLEMENTARY_QUANTITY_MISSING"]
-        : ["SUPPLEMENTARY_QUANTITY_REPORTED"])
+        : ["SUPPLEMENTARY_QUANTITY_REPORTED"]),
     ];
     return {
       reporterCountry: data.dimension.reporter?.category.label?.[reporter.code] || reporter.label,
@@ -360,33 +418,32 @@ function parseResponse(value: unknown, query: NormalizedTradeQuery): ProviderTra
         partner.code,
         query.flow === "import" ? "IMPORT" : "EXPORT",
         product,
-        time.period
-      ].join(":")
+        time.period,
+      ].join(":"),
     };
   });
-  const unavailableMonths = [...requestedPeriods].sort()
+  const unavailableMonths = [...requestedPeriods]
+    .sort()
     .filter((period) => !returnedPeriods.has(period));
   return {
     observations,
     rawCount: timeEntries.length,
     invalidCount: 0,
     exhausted: true,
-    warnings: unavailableMonths.length
-      ? [`unavailableMonths=${unavailableMonths.join(",")}`]
-      : [],
-    usage: usage()
+    warnings: unavailableMonths.length ? [`unavailableMonths=${unavailableMonths.join(",")}`] : [],
+    usage: usage(),
   };
 }
 
 async function fetchTrade(
   query: NormalizedTradeQuery,
   baseUrl: string,
-  fetcher: (url: string, init?: RequestInit) => Promise<Response>
+  fetcher: (url: string, init?: RequestInit) => Promise<Response>,
 ) {
   validateQuery(query, baseUrl);
   const response = await fetcher(requestUrl(query), {
     method: "GET",
-    headers: { accept: "application/json" }
+    headers: { accept: "application/json" },
   });
   if (!response.ok) throw providerHttpStatusError(response, "Eurostat Comext");
   return parseResponse(await response.json(), query);
@@ -400,7 +457,8 @@ export const EUROSTAT_COMEXT_PROVIDER = defineTradeProvider({
   category: "market_trade",
   requiresKey: false,
   capabilities: ["trade"],
-  docsUrl: "https://ec.europa.eu/eurostat/web/user-guides/data-browser/api-data-access/api-getting-started/comext-database",
+  docsUrl:
+    "https://ec.europa.eu/eurostat/web/user-guides/data-browser/api-data-access/api-getting-started/comext-database",
   keyHint: "Eurostat 官方免费统计接口，无需 API Key。",
   defaultBaseUrl: EUROSTAT_BASE_URL,
   costNote: "欧盟月度货物贸易统计；欧元原值保留为证据，不伪装成美元。",
@@ -410,28 +468,32 @@ export const EUROSTAT_COMEXT_PROVIDER = defineTradeProvider({
     allowedPaths: [DATASET_PATH],
     allowedMethods: ["GET"],
     maxResponseBytes: 4 * 1024 * 1024,
-    timeoutMs: 20_000
+    timeoutMs: 20_000,
   },
   async trade({ query }, cred, tools) {
     return await fetchTrade(query, cred.baseUrl || "", tools.http.fetch);
   },
   async health(cred, tools) {
-    const result = await fetchTrade({
-      reporterCodes: ["276"],
-      partnerCodes: ["156"],
-      flow: "import",
-      hsVersion: "HS",
-      commodityCodes: ["9405"],
-      periods: ["202401"],
-      frequency: "monthly",
-      limit: 10
-    }, cred.baseUrl || "", tools.http.fetch);
+    const result = await fetchTrade(
+      {
+        reporterCodes: ["276"],
+        partnerCodes: ["156"],
+        flow: "import",
+        hsVersion: "HS",
+        commodityCodes: ["9405"],
+        periods: ["202401"],
+        frequency: "monthly",
+        limit: 10,
+      },
+      cred.baseUrl || "",
+      tools.http.fetch,
+    );
     return {
       ok: true,
       message: result.observations.length
         ? "Eurostat Comext 连接通过"
         : "Eurostat Comext 连接通过，测试月份暂无可用记录",
-      usage: result.usage
+      usage: result.usage,
     };
-  }
+  },
 });

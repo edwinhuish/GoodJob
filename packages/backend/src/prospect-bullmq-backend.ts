@@ -3,17 +3,13 @@ import type {
   ProspectQueueBackend,
   ProspectQueueEnqueueOptions,
   ProspectQueueSignal,
-  ProspectQueueSignalKind
+  ProspectQueueSignalKind,
 } from "./prospect-queue-coordinator.js";
 
 const EXECUTION_QUEUE_NAME = "goodjob-prospect-execution-v1";
 const DEAD_LETTER_QUEUE_NAME = "goodjob-prospect-dead-letter-v1";
 
-function withTimeout<T>(
-  operation: Promise<T>,
-  timeoutMs: number,
-  code: string
-) {
+function withTimeout<T>(operation: Promise<T>, timeoutMs: number, code: string) {
   let timer: NodeJS.Timeout | null = null;
   return Promise.race([
     operation,
@@ -23,7 +19,7 @@ function withTimeout<T>(
         Object.assign(error, { code });
         reject(error);
       }, timeoutMs);
-    })
+    }),
   ]).finally(() => {
     if (timer) clearTimeout(timer);
   });
@@ -37,9 +33,11 @@ export function validateProspectRedisUrl(value: string) {
   } catch {
     throw new Error("REDIS_URL 格式无效");
   }
-  if (!["redis:", "rediss:"].includes(url.protocol)
-    || !url.hostname
-    || url.pathname.split("/").filter(Boolean).length > 1) {
+  if (
+    !["redis:", "rediss:"].includes(url.protocol) ||
+    !url.hostname ||
+    url.pathname.split("/").filter(Boolean).length > 1
+  ) {
     throw new Error("REDIS_URL 必须是有效的 redis:// 或 rediss:// 地址");
   }
   return raw;
@@ -48,7 +46,7 @@ export function validateProspectRedisUrl(value: string) {
 function redisConnectionOptions(
   value: string,
   connectionTimeoutMs: number,
-  worker: boolean
+  worker: boolean,
 ): ConnectionOptions {
   const url = new URL(value);
   const databasePath = url.pathname.replace(/^\/+/, "");
@@ -65,18 +63,20 @@ function redisConnectionOptions(
     tls: url.protocol === "rediss:" ? {} : undefined,
     enableOfflineQueue: false,
     maxRetriesPerRequest: worker ? null : 1,
-    connectTimeout: connectionTimeoutMs
+    connectTimeout: connectionTimeoutMs,
   };
 }
 
 function validateSignal(signal: unknown): ProspectQueueSignal {
-  if (!signal
-    || typeof signal !== "object"
-    || !("agentJobId" in signal)
-    || typeof signal.agentJobId !== "string"
-    || !signal.agentJobId
-    || signal.agentJobId.length > 160
-    || Object.keys(signal).some((key) => key !== "agentJobId")) {
+  if (
+    !signal ||
+    typeof signal !== "object" ||
+    !("agentJobId" in signal) ||
+    typeof signal.agentJobId !== "string" ||
+    !signal.agentJobId ||
+    signal.agentJobId.length > 160 ||
+    Object.keys(signal).some((key) => key !== "agentJobId")
+  ) {
     const error = new Error("BullMQ 获客协调信号格式无效");
     Object.assign(error, { code: "PROSPECT_QUEUE_SIGNAL_INVALID" });
     throw error;
@@ -100,34 +100,22 @@ export class BullMqProspectQueueBackend implements ProspectQueueBackend {
   constructor(options: BullMqProspectQueueBackendOptions) {
     this.redisUrl = validateProspectRedisUrl(options.redisUrl);
     const timeout = Number(options.connectionTimeoutMs);
-    this.connectionTimeoutMs = Number.isFinite(timeout) && timeout > 0
-      ? Math.trunc(timeout)
-      : 3_000;
+    this.connectionTimeoutMs =
+      Number.isFinite(timeout) && timeout > 0 ? Math.trunc(timeout) : 3_000;
   }
 
   async start(
-    onSignal: (
-      signal: ProspectQueueSignal,
-      kind: ProspectQueueSignalKind
-    ) => Promise<void>
+    onSignal: (signal: ProspectQueueSignal, kind: ProspectQueueSignalKind) => Promise<void>,
   ) {
     if (this.worker) return;
-    const queueConnection = redisConnectionOptions(
-      this.redisUrl,
-      this.connectionTimeoutMs,
-      false
-    );
-    const workerConnection = redisConnectionOptions(
-      this.redisUrl,
-      this.connectionTimeoutMs,
-      true
-    );
+    const queueConnection = redisConnectionOptions(this.redisUrl, this.connectionTimeoutMs, false);
+    const workerConnection = redisConnectionOptions(this.redisUrl, this.connectionTimeoutMs, true);
     try {
       this.executionQueue = new Queue(EXECUTION_QUEUE_NAME, {
-        connection: queueConnection
+        connection: queueConnection,
       });
       this.deadLetterQueue = new Queue(DEAD_LETTER_QUEUE_NAME, {
-        connection: queueConnection
+        connection: queueConnection,
       });
       this.worker = new Worker<ProspectQueueSignal>(
         EXECUTION_QUEUE_NAME,
@@ -136,18 +124,18 @@ export class BullMqProspectQueueBackend implements ProspectQueueBackend {
         },
         {
           connection: workerConnection,
-          concurrency: 1
-        }
+          concurrency: 1,
+        },
       );
       this.worker.on("error", () => undefined);
       await withTimeout(
         Promise.all([
           this.executionQueue.waitUntilReady(),
           this.deadLetterQueue.waitUntilReady(),
-          this.worker.waitUntilReady()
+          this.worker.waitUntilReady(),
         ]),
         this.connectionTimeoutMs,
-        "PROSPECT_BULLMQ_READY_TIMEOUT"
+        "PROSPECT_BULLMQ_READY_TIMEOUT",
       );
     } catch (error) {
       await this.stop().catch(() => undefined);
@@ -158,11 +146,9 @@ export class BullMqProspectQueueBackend implements ProspectQueueBackend {
   async enqueue(
     kind: ProspectQueueSignalKind,
     signal: ProspectQueueSignal,
-    options: ProspectQueueEnqueueOptions
+    options: ProspectQueueEnqueueOptions,
   ) {
-    const queue = kind === "execution"
-      ? this.executionQueue
-      : this.deadLetterQueue;
+    const queue = kind === "execution" ? this.executionQueue : this.deadLetterQueue;
     if (!queue) {
       const error = new Error("BullMQ 获客协调器尚未启动");
       Object.assign(error, { code: "PROSPECT_BULLMQ_NOT_READY" });
@@ -172,7 +158,7 @@ export class BullMqProspectQueueBackend implements ProspectQueueBackend {
       jobId: options.signalId,
       delay: Math.max(0, Math.trunc(options.delayMs)),
       removeOnComplete: { age: 86_400, count: 10_000 },
-      removeOnFail: { age: 604_800, count: 20_000 }
+      removeOnFail: { age: 604_800, count: 20_000 },
     });
   }
 
@@ -183,10 +169,6 @@ export class BullMqProspectQueueBackend implements ProspectQueueBackend {
     this.worker = null;
     this.executionQueue = null;
     this.deadLetterQueue = null;
-    await Promise.allSettled([
-      worker?.close(),
-      executionQueue?.close(),
-      deadLetterQueue?.close()
-    ]);
+    await Promise.allSettled([worker?.close(), executionQueue?.close(), deadLetterQueue?.close()]);
   }
 }

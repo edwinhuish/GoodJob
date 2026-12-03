@@ -5,14 +5,16 @@ describe("MySQL query compilation", () => {
   it("reorders and repeats PostgreSQL-style parameters without changing their values", () => {
     expect(compileMysqlQuery("SELECT $2,$1,$2::text", ["first", "second"])).toEqual({
       text: "SELECT ?,?,?",
-      params: ["second", "first", "second"]
+      params: ["second", "first", "second"],
     });
   });
 
   it("removes portable result casts and PostgreSQL null ordering", () => {
-    expect(compileMysqlQuery("SELECT count(*)::int FROM messages ORDER BY occurred_at DESC NULLS LAST")).toEqual({
+    expect(
+      compileMysqlQuery("SELECT count(*)::int FROM messages ORDER BY occurred_at DESC NULLS LAST"),
+    ).toEqual({
       text: "SELECT count(*) FROM messages ORDER BY occurred_at DESC",
-      params: []
+      params: [],
     });
   });
 

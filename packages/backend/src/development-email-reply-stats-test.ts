@@ -25,7 +25,7 @@ function makeLog(overrides: Partial<OutboundEmailLog> = {}): OutboundEmailLog {
     sentAt: NOW.toISOString(),
     openCount: 0,
     clickCount: 0,
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -41,8 +41,11 @@ function makeLog(overrides: Partial<OutboundEmailLog> = {}): OutboundEmailLog {
   const logs = [
     makeLog({ sentAt: NOW.toISOString(), repliedAt: NOW.toISOString(), openCount: 1 }),
     makeLog({ sentAt: NOW.toISOString(), openCount: 1 }),
-    makeLog({ sentAt: new Date(NOW.getTime() - 86_400_000).toISOString(), bouncedAt: NOW.toISOString() }),
-    makeLog({ sentAt: NOW.toISOString(), senderEmail: "  Sales@Longtec.com " })
+    makeLog({
+      sentAt: new Date(NOW.getTime() - 86_400_000).toISOString(),
+      bouncedAt: NOW.toISOString(),
+    }),
+    makeLog({ sentAt: NOW.toISOString(), senderEmail: "  Sales@Longtec.com " }),
   ];
   const result = aggregateReplyStats(logs, 7, NOW);
   const today = result.daily.find((row) => row.key === TODAY)!;
@@ -59,7 +62,10 @@ function makeLog(overrides: Partial<OutboundEmailLog> = {}): OutboundEmailLog {
   assert.equal(mailbox.sent, 4);
   assert.equal(mailbox.bounceRate, 0.25, "1/4 退信");
   assert.equal(mailbox.risk, "high", "退信率 25% ≥ 5% 必须高危");
-  assert.ok(mailbox.riskReasons.some((r) => r.includes("退信率")), "高危原因必须写退信率");
+  assert.ok(
+    mailbox.riskReasons.some((r) => r.includes("退信率")),
+    "高危原因必须写退信率",
+  );
 }
 
 {
@@ -74,7 +80,9 @@ function makeLog(overrides: Partial<OutboundEmailLog> = {}): OutboundEmailLog {
 
   const peak: OutboundEmailLog[] = [];
   for (let i = 0; i < 40; i += 1) {
-    peak.push(makeLog({ sentAt: NOW.toISOString(), senderEmail: "b@x.com", repliedAt: NOW.toISOString() }));
+    peak.push(
+      makeLog({ sentAt: NOW.toISOString(), senderEmail: "b@x.com", repliedAt: NOW.toISOString() }),
+    );
   }
   const peakResult = aggregateReplyStats(peak, 30, NOW);
   assert.equal(peakResult.mailboxes[0].peakDaySent, 40);
@@ -85,26 +93,48 @@ function makeLog(overrides: Partial<OutboundEmailLog> = {}): OutboundEmailLog {
 {
   // 打开率口径：30 封 0 打开 = 关注（进垃圾箱）；29 封 0 打开不触发；30 封开 2 封（6.7%）不触发
   const deadLogs: OutboundEmailLog[] = [];
-  for (let i = 0; i < 30; i += 1) deadLogs.push(makeLog({ sentAt: NOW.toISOString(), senderEmail: "d@x.com" }));
+  for (let i = 0; i < 30; i += 1)
+    deadLogs.push(makeLog({ sentAt: NOW.toISOString(), senderEmail: "d@x.com" }));
   const dead = aggregateReplyStats(deadLogs, 30, NOW);
   assert.equal(dead.mailboxes[0].risk, "watch", "30 封 0 打开必须进入关注");
-  assert.ok(dead.mailboxes[0].riskReasons.some((r) => r.includes("打开率")), "原因必须写打开率");
+  assert.ok(
+    dead.mailboxes[0].riskReasons.some((r) => r.includes("打开率")),
+    "原因必须写打开率",
+  );
   assert.equal(dead.mailboxes[0].openRate, 0);
 
   const below: OutboundEmailLog[] = [];
-  for (let i = 0; i < 29; i += 1) below.push(makeLog({ sentAt: NOW.toISOString(), senderEmail: "e@x.com" }));
-  assert.equal(aggregateReplyStats(below, 30, NOW).mailboxes[0].risk, "low", "样本不足 30 封不下打开率结论");
+  for (let i = 0; i < 29; i += 1)
+    below.push(makeLog({ sentAt: NOW.toISOString(), senderEmail: "e@x.com" }));
+  assert.equal(
+    aggregateReplyStats(below, 30, NOW).mailboxes[0].risk,
+    "low",
+    "样本不足 30 封不下打开率结论",
+  );
 
   const seen: OutboundEmailLog[] = [];
-  for (let i = 0; i < 30; i += 1) seen.push(makeLog({ sentAt: NOW.toISOString(), senderEmail: "f@x.com", openCount: i < 2 ? 1 : 0 }));
-  assert.equal(aggregateReplyStats(seen, 30, NOW).mailboxes[0].risk, "low", "打开率 6.7% ≥5% 不预警");
+  for (let i = 0; i < 30; i += 1)
+    seen.push(
+      makeLog({ sentAt: NOW.toISOString(), senderEmail: "f@x.com", openCount: i < 2 ? 1 : 0 }),
+    );
+  assert.equal(
+    aggregateReplyStats(seen, 30, NOW).mailboxes[0].risk,
+    "low",
+    "打开率 6.7% ≥5% 不预警",
+  );
 }
 
 {
   // 边界下探：退信率 4.9%（49/1000）→ watch 不是 high
   const logs: OutboundEmailLog[] = [];
   for (let i = 0; i < 1000; i += 1) {
-    logs.push(makeLog({ sentAt: NOW.toISOString(), senderEmail: "c@x.com", bouncedAt: i < 49 ? NOW.toISOString() : undefined }));
+    logs.push(
+      makeLog({
+        sentAt: NOW.toISOString(),
+        senderEmail: "c@x.com",
+        bouncedAt: i < 49 ? NOW.toISOString() : undefined,
+      }),
+    );
   }
   const result = aggregateReplyStats(logs, 30, NOW);
   assert.equal(result.mailboxes[0].risk, "watch", "4.9% 是关注档");
@@ -113,7 +143,11 @@ function makeLog(overrides: Partial<OutboundEmailLog> = {}): OutboundEmailLog {
 
 {
   // 范围裁剪：范围外的信不计入
-  const old = aggregateReplyStats([makeLog({ sentAt: new Date(NOW.getTime() - 200 * 86_400_000).toISOString() })], 90, NOW);
+  const old = aggregateReplyStats(
+    [makeLog({ sentAt: new Date(NOW.getTime() - 200 * 86_400_000).toISOString() })],
+    90,
+    NOW,
+  );
   assert.equal(old.totals.sent, 0, "200 天前的信不入 90 天统计");
 }
 

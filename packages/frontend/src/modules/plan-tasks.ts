@@ -4,8 +4,22 @@
  * 由 prototype-api.ts 拆分而来：代码逐字迁移。本模块只包含函数、类型和字面量初始化的状态，
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
-import { activateNavView, closeModal, confirmAction, openModal, renderMemos, renderProspectList, state } from "../prototype-api";
-import { type Memo, type PlanTask, type PlanTemplate, type Todo, type WebsiteOpportunity } from "./models";
+import {
+  activateNavView,
+  closeModal,
+  confirmAction,
+  openModal,
+  renderMemos,
+  renderProspectList,
+  state,
+} from "../prototype-api";
+import {
+  type Memo,
+  type PlanTask,
+  type PlanTemplate,
+  type Todo,
+  type WebsiteOpportunity,
+} from "./models";
 import { refreshDashboardOnly, renderTodos, updateTodoChips } from "./dashboard";
 import { collectWebsiteRows, loadProspectQualification, prospectRequestId } from "./prospecting";
 import { escapeHtml, qs, qsa } from "./shared";
@@ -23,19 +37,22 @@ export async function openWebsiteQualification(button?: HTMLButtonElement) {
     button.textContent = "保存中";
   }
   try {
-    const saved = await Promise.all(opportunities.map((item) =>
-      api<{ opportunity: WebsiteOpportunity }>(`/api/prospect-list/${encodeURIComponent(item.id)}/details`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          ...item,
-          requestId: prospectRequestId("candidate-details")
-        })
-      })
-    ));
+    const saved = await Promise.all(
+      opportunities.map((item) =>
+        api<{ opportunity: WebsiteOpportunity }>(
+          `/api/prospect-list/${encodeURIComponent(item.id)}/details`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({
+              ...item,
+              requestId: prospectRequestId("candidate-details"),
+            }),
+          },
+        ),
+      ),
+    );
     saved.forEach((result) => {
-      const existing = state.websiteOpportunities.find((item) =>
-        item.id === result.opportunity.id
-      );
+      const existing = state.websiteOpportunities.find((item) => item.id === result.opportunity.id);
       if (existing) Object.assign(existing, result.opportunity);
     });
     const first = saved[0]?.opportunity;
@@ -58,7 +75,9 @@ export async function openWebsiteQualification(button?: HTMLButtonElement) {
 
 export function openTodoModal(prefill = "", editing?: Todo) {
   const titleValue = editing?.title || prefill;
-  openModal(editing ? "编辑待办" : "新增待办", `
+  openModal(
+    editing ? "编辑待办" : "新增待办",
+    `
     <div class="form-grid">
       <div class="form-field full"><label>待办内容</label><input id="todoTitleInput" value="${escapeHtml(titleValue)}" placeholder="例如：明天 10 点跟进重点客户报价"></div>
       <div class="form-field"><label>类型</label><select id="todoTypeInput"><option value="other">其它</option><option value="customer">客户跟进</option><option value="knowledge">资料维护</option><option value="exam">在线考试</option><option value="ocr">OCR 线索</option></select></div>
@@ -66,12 +85,16 @@ export function openTodoModal(prefill = "", editing?: Todo) {
       <div class="form-field"><label>目标完成时间</label><input id="todoDueInput" value="${escapeHtml(editing?.dueAt || "")}" placeholder="例如：2026-06-27 18:00"></div>
       <div class="form-field"><label>关联对象</label><input id="todoRelatedInput" value="${escapeHtml(editing?.related || "")}" placeholder="可选：客户、商机、资料或考试名称"></div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveTodoButton">${editing ? "保存修改" : "保存待办"}</button>`);
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveTodoButton">${editing ? "保存修改" : "保存待办"}</button>`,
+  );
   qs<HTMLSelectElement>("#todoTypeInput")!.value = editing?.type || "other";
   qs<HTMLSelectElement>("#todoPriorityInput")!.value = editing?.priority || "normal";
   qsa("[data-modal-close]").forEach((node) => node.addEventListener("click", closeModal));
   qs("#saveTodoButton")?.addEventListener("click", () => void saveTodo(editing?.id));
-  qsa<HTMLInputElement | HTMLSelectElement>("#todoTitleInput, #todoTypeInput, #todoPriorityInput, #todoDueInput, #todoRelatedInput").forEach((node) => {
+  qsa<HTMLInputElement | HTMLSelectElement>(
+    "#todoTitleInput, #todoTypeInput, #todoPriorityInput, #todoDueInput, #todoRelatedInput",
+  ).forEach((node) => {
     node.addEventListener("keydown", (event) => {
       const keyboardEvent = event as KeyboardEvent;
       if (keyboardEvent.key !== "Enter" || keyboardEvent.isComposing) return;
@@ -93,11 +116,11 @@ async function saveTodo(id?: string) {
     type: qs<HTMLSelectElement>("#todoTypeInput")?.value || "other",
     priority: qs<HTMLSelectElement>("#todoPriorityInput")?.value || "normal",
     dueAt: qs<HTMLInputElement>("#todoDueInput")?.value.trim() || "",
-    related: qs<HTMLInputElement>("#todoRelatedInput")?.value.trim() || ""
+    related: qs<HTMLInputElement>("#todoRelatedInput")?.value.trim() || "",
   };
   const result = await api<{ todo: Todo }>(id ? `/api/todos/${id}` : "/api/todos", {
     method: id ? "PATCH" : "POST",
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
   });
   if (id) {
     const todo = state.todos.find((item) => item.id === id);
@@ -122,8 +145,8 @@ export async function createQuickTodo(title: string) {
       type: "other",
       priority: "normal",
       dueAt: "",
-      related: ""
-    })
+      related: "",
+    }),
   });
   state.todos.unshift(result.todo);
   renderTodos(state.todos);
@@ -137,7 +160,13 @@ function planTaskPriorityText(priority: PlanTask["priority"]) {
 }
 
 function planTaskStatusText(status: PlanTask["status"]) {
-  return status === "active" ? "进行中" : status === "done" ? "已完成" : status === "cancelled" ? "已取消" : "计划中";
+  return status === "active"
+    ? "进行中"
+    : status === "done"
+      ? "已完成"
+      : status === "cancelled"
+        ? "已取消"
+        : "计划中";
 }
 
 function parsePlanTaskDate(value: string) {
@@ -146,12 +175,13 @@ function parsePlanTaskDate(value: string) {
   const [, year, month, day, hour, minute] = matched;
   const date = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
   if (
-    date.getFullYear() !== Number(year)
-    || date.getMonth() !== Number(month) - 1
-    || date.getDate() !== Number(day)
-    || date.getHours() !== Number(hour)
-    || date.getMinutes() !== Number(minute)
-  ) return null;
+    date.getFullYear() !== Number(year) ||
+    date.getMonth() !== Number(month) - 1 ||
+    date.getDate() !== Number(day) ||
+    date.getHours() !== Number(hour) ||
+    date.getMinutes() !== Number(minute)
+  )
+    return null;
   return date;
 }
 
@@ -165,16 +195,19 @@ function planTaskWeekRange(reference = new Date()) {
 }
 
 function sameLocalDay(left: Date, right: Date) {
-  return left.getFullYear() === right.getFullYear()
-    && left.getMonth() === right.getMonth()
-    && left.getDate() === right.getDate();
+  return (
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate()
+  );
 }
 
 function planTaskTimeState(task: PlanTask, now = new Date()) {
   const due = parsePlanTaskDate(task.dueAt);
   if (!due) return "unplanned" as const;
   if (sameLocalDay(due, now)) return "today" as const;
-  if (due.getTime() < new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) return "overdue" as const;
+  if (due.getTime() < new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime())
+    return "overdue" as const;
   const week = planTaskWeekRange(now);
   if (due >= week.start && due < week.end) return "week" as const;
   return "future" as const;
@@ -189,7 +222,7 @@ function formatPlanTaskTime(value?: string) {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false
+    hour12: false,
   });
 }
 
@@ -211,16 +244,29 @@ function planTaskRelationLabel(task: PlanTask) {
 }
 
 function planTaskStatusTone(status: PlanTask["status"]) {
-  return status === "done" ? "green" : status === "cancelled" ? "red" : status === "active" ? "amber" : "";
+  return status === "done"
+    ? "green"
+    : status === "cancelled"
+      ? "red"
+      : status === "active"
+        ? "amber"
+        : "";
 }
 
 const planMemoTitle = "计划任务执行方案";
 
 function planMemoContent() {
-  const active = state.planTasks.filter((task) => task.status === "active" || task.status === "planned");
+  const active = state.planTasks.filter(
+    (task) => task.status === "active" || task.status === "planned",
+  );
   const done = state.planTasks.filter((task) => task.status === "done");
   const taskLines = state.planTasks.map((task, index) => {
-    const result = task.completionResult || task.cancellationReason || task.target || task.description || "待补充目标";
+    const result =
+      task.completionResult ||
+      task.cancellationReason ||
+      task.target ||
+      task.description ||
+      "待补充目标";
     return `${index + 1}. [${planTaskStatusText(task.status)}][${planTaskPriorityText(task.priority)}] ${task.title} - ${result}`;
   });
   return [
@@ -228,7 +274,7 @@ function planMemoContent() {
     `待执行：${active.length}`,
     `已完成：${done.length}`,
     "",
-    taskLines.length ? taskLines.join("\n") : "当前账号尚未创建计划任务。"
+    taskLines.length ? taskLines.join("\n") : "当前账号尚未创建计划任务。",
   ].join("\n");
 }
 
@@ -245,7 +291,10 @@ export function renderPlanTemplates(templates = state.planTemplates) {
   const knowledgeItems = sorted.filter((item) => item.section === "knowledge");
   const personaItems = sorted.filter((item) => item.section === "persona");
   const executionItems = sorted.filter((item) => item.section === "execution");
-  knowledge.innerHTML = knowledgeItems.length ? knowledgeItems.map((item, index) => `
+  knowledge.innerHTML = knowledgeItems.length
+    ? knowledgeItems
+        .map(
+          (item, index) => `
     <div class="knowledge-row" data-plan-template-id="${escapeHtml(item.id)}">
       <strong>${String(index + 1).padStart(2, "0")}</strong>
       <div><b>${escapeHtml(item.title)}</b><span>${escapeHtml(item.summary)}</span></div>
@@ -256,10 +305,15 @@ export function renderPlanTemplates(templates = state.planTemplates) {
         <button class="btn compact danger" data-plan-template-delete="${escapeHtml(item.id)}">删除</button>
       </div>
     </div>
-  `).join("") : `<div class="empty-state"><b>暂无前置知识训练项</b></div>`;
-  persona.innerHTML = personaItems.length ? personaItems.map((item) => {
-    const [keyword = "", action = ""] = item.output.split("\n");
-    return `
+  `,
+        )
+        .join("")
+    : `<div class="empty-state"><b>暂无前置知识训练项</b></div>`;
+  persona.innerHTML = personaItems.length
+    ? personaItems
+        .map((item) => {
+          const [keyword = "", action = ""] = item.output.split("\n");
+          return `
       <article class="persona-card" data-plan-template-id="${escapeHtml(item.id)}">
         <div class="persona-head"><b>${escapeHtml(item.title)}</b><span class="badge ${escapeHtml(item.badgeTone)}">${escapeHtml(item.badge || "画像")}</span></div>
         <p>${escapeHtml(item.summary)}</p>
@@ -267,31 +321,67 @@ export function renderPlanTemplates(templates = state.planTemplates) {
         <div class="template-actions"><button class="btn compact" data-plan-template-add="${escapeHtml(item.id)}">加入计划</button><button class="btn compact" data-plan-template-edit="${escapeHtml(item.id)}">编辑</button><button class="btn compact danger" data-plan-template-delete="${escapeHtml(item.id)}">删除</button></div>
       </article>
     `;
-  }).join("") : `<div class="empty-state"><b>暂无客户画像</b></div>`;
-  execution.innerHTML = executionItems.length ? executionItems.map((item) => `
+        })
+        .join("")
+    : `<div class="empty-state"><b>暂无客户画像</b></div>`;
+  execution.innerHTML = executionItems.length
+    ? executionItems
+        .map(
+          (item) => `
     <div class="execution-day" data-plan-template-id="${escapeHtml(item.id)}">
       <div class="execution-title-row"><h3>${escapeHtml(item.title)}</h3><span class="badge ${escapeHtml(item.badgeTone)}">${escapeHtml(item.badge || "执行")}</span></div>
-      <ul>${(item.output || item.summary).split("\n").filter(Boolean).map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+      <ul>${(item.output || item.summary)
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => `<li>${escapeHtml(line)}</li>`)
+        .join("")}</ul>
       <div class="template-actions"><button class="btn compact" data-plan-template-add="${escapeHtml(item.id)}">加入计划</button><button class="btn compact" data-plan-template-edit="${escapeHtml(item.id)}">编辑</button></div>
     </div>
-  `).join("") : `<div class="empty-state"><b>暂无首周执行拆解</b></div>`;
-  qsa<HTMLButtonElement>("[data-plan-template-add]").forEach((button) => button.addEventListener("click", () => void createPlanTaskFromTemplate(button.dataset.planTemplateAdd || "", button)));
-  qsa<HTMLButtonElement>("[data-plan-template-edit]").forEach((button) => button.addEventListener("click", () => openPlanTemplateModal(state.planTemplates.find((item) => item.id === button.dataset.planTemplateEdit))));
-  qsa<HTMLButtonElement>("[data-plan-template-delete]").forEach((button) => button.addEventListener("click", () => void deletePlanTemplate(button.dataset.planTemplateDelete || "")));
+  `,
+        )
+        .join("")
+    : `<div class="empty-state"><b>暂无首周执行拆解</b></div>`;
+  qsa<HTMLButtonElement>("[data-plan-template-add]").forEach((button) =>
+    button.addEventListener(
+      "click",
+      () => void createPlanTaskFromTemplate(button.dataset.planTemplateAdd || "", button),
+    ),
+  );
+  qsa<HTMLButtonElement>("[data-plan-template-edit]").forEach((button) =>
+    button.addEventListener("click", () =>
+      openPlanTemplateModal(
+        state.planTemplates.find((item) => item.id === button.dataset.planTemplateEdit),
+      ),
+    ),
+  );
+  qsa<HTMLButtonElement>("[data-plan-template-delete]").forEach((button) =>
+    button.addEventListener(
+      "click",
+      () => void deletePlanTemplate(button.dataset.planTemplateDelete || ""),
+    ),
+  );
 }
 
 export function renderPlanTasks(tasks = state.planTasks) {
   const container = qs<HTMLElement>("#planTaskList");
   if (!container) return;
   const sorted = [...tasks].sort((left, right) => {
-    const statusWeight = { active: 0, planned: 1, done: 2, cancelled: 3 } as Record<PlanTask["status"], number>;
-    const priorityWeight = { high: 0, medium: 1, normal: 2 } as Record<PlanTask["priority"], number>;
+    const statusWeight = { active: 0, planned: 1, done: 2, cancelled: 3 } as Record<
+      PlanTask["status"],
+      number
+    >;
+    const priorityWeight = { high: 0, medium: 1, normal: 2 } as Record<
+      PlanTask["priority"],
+      number
+    >;
     const leftDue = parsePlanTaskDate(left.dueAt)?.getTime() || Number.MAX_SAFE_INTEGER;
     const rightDue = parsePlanTaskDate(right.dueAt)?.getTime() || Number.MAX_SAFE_INTEGER;
-    return statusWeight[left.status] - statusWeight[right.status]
-      || priorityWeight[left.priority] - priorityWeight[right.priority]
-      || leftDue - rightDue
-      || String(right.updatedAt || "").localeCompare(String(left.updatedAt || ""));
+    return (
+      statusWeight[left.status] - statusWeight[right.status] ||
+      priorityWeight[left.priority] - priorityWeight[right.priority] ||
+      leftDue - rightDue ||
+      String(right.updatedAt || "").localeCompare(String(left.updatedAt || ""))
+    );
   });
   const stats = qs<HTMLElement>("#planTaskStats");
   if (stats) {
@@ -304,18 +394,21 @@ export function renderPlanTasks(tasks = state.planTasks) {
       <div><span>可推待办</span><b>${tasks.filter((task) => task.status === "planned" || task.status === "active").length}</b></div>
     `;
   }
-  container.innerHTML = sorted.length ? `
+  container.innerHTML = sorted.length
+    ? `
     <table class="plan-task-table">
       <thead><tr><th><input id="planTaskSelectAll" type="checkbox" aria-label="全选计划任务"></th><th>任务</th><th>阶段/分类</th><th>业务关联</th><th>目标/结果</th><th>状态/时间</th><th>操作</th></tr></thead>
       <tbody>
-        ${sorted.map((task) => {
-    const result = task.status === "done"
-      ? task.completionResult || "未记录完成结果"
-      : task.status === "cancelled"
-        ? task.cancellationReason || "未记录取消原因"
-        : task.target || task.description || "未填写验收目标";
-    const open = task.status === "planned" || task.status === "active";
-    return `
+        ${sorted
+          .map((task) => {
+            const result =
+              task.status === "done"
+                ? task.completionResult || "未记录完成结果"
+                : task.status === "cancelled"
+                  ? task.cancellationReason || "未记录取消原因"
+                  : task.target || task.description || "未填写验收目标";
+            const open = task.status === "planned" || task.status === "active";
+            return `
           <tr data-plan-task-id="${escapeHtml(task.id)}">
             <td><input type="checkbox" data-plan-task-check="${escapeHtml(task.id)}" ${state.selectedPlanTaskIds.includes(task.id) ? "checked" : ""} aria-label="选择${escapeHtml(task.title)}"></td>
             <td class="plan-title-cell"><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.description || "暂无执行说明")}</small></td>
@@ -329,10 +422,12 @@ export function renderPlanTasks(tasks = state.planTasks) {
             </td>
           </tr>
     `;
-  }).join("")}
+          })
+          .join("")}
       </tbody>
     </table>
-  ` : `<div class="empty-state"><b>还没有计划任务</b><span>先新增一条开拓任务，再推送到待办执行。</span><button class="btn primary plan-empty-action" data-plan-empty-new>新增任务</button></div>`;
+  `
+    : `<div class="empty-state"><b>还没有计划任务</b><span>先新增一条开拓任务，再推送到待办执行。</span><button class="btn primary plan-empty-action" data-plan-empty-new>新增任务</button></div>`;
   qs<HTMLInputElement>("#planTaskSelectAll")?.addEventListener("change", (event) => {
     const checked = (event.currentTarget as HTMLInputElement).checked;
     state.selectedPlanTaskIds = checked ? sorted.map((task) => task.id) : [];
@@ -346,13 +441,38 @@ export function renderPlanTasks(tasks = state.planTasks) {
         : state.selectedPlanTaskIds.filter((item) => item !== id);
     });
   });
-  qsa<HTMLButtonElement>("[data-plan-edit]", container).forEach((button) => button.addEventListener("click", () => openPlanTaskModal(state.planTasks.find((task) => task.id === button.dataset.planEdit))));
-  qsa<HTMLButtonElement>("[data-plan-delete]", container).forEach((button) => button.addEventListener("click", () => void deletePlanTask(button.dataset.planDelete || "")));
-  qsa<HTMLButtonElement>("[data-plan-complete]", container).forEach((button) => button.addEventListener("click", () => openPlanTaskCompleteModal(button.dataset.planComplete || "")));
-  qsa<HTMLButtonElement>("[data-plan-cancel]", container).forEach((button) => button.addEventListener("click", () => openPlanTaskCancelModal(button.dataset.planCancel || "")));
-  qsa<HTMLButtonElement>("[data-plan-reschedule]", container).forEach((button) => button.addEventListener("click", () => openPlanTaskRescheduleModal(button.dataset.planReschedule || "")));
-  qsa<HTMLButtonElement>("[data-plan-push]", container).forEach((button) => button.addEventListener("click", () => void pushPlanTasksToTodos([button.dataset.planPush || ""], button)));
-  qs<HTMLButtonElement>("[data-plan-empty-new]", container)?.addEventListener("click", () => openPlanTaskModal());
+  qsa<HTMLButtonElement>("[data-plan-edit]", container).forEach((button) =>
+    button.addEventListener("click", () =>
+      openPlanTaskModal(state.planTasks.find((task) => task.id === button.dataset.planEdit)),
+    ),
+  );
+  qsa<HTMLButtonElement>("[data-plan-delete]", container).forEach((button) =>
+    button.addEventListener("click", () => void deletePlanTask(button.dataset.planDelete || "")),
+  );
+  qsa<HTMLButtonElement>("[data-plan-complete]", container).forEach((button) =>
+    button.addEventListener("click", () =>
+      openPlanTaskCompleteModal(button.dataset.planComplete || ""),
+    ),
+  );
+  qsa<HTMLButtonElement>("[data-plan-cancel]", container).forEach((button) =>
+    button.addEventListener("click", () =>
+      openPlanTaskCancelModal(button.dataset.planCancel || ""),
+    ),
+  );
+  qsa<HTMLButtonElement>("[data-plan-reschedule]", container).forEach((button) =>
+    button.addEventListener("click", () =>
+      openPlanTaskRescheduleModal(button.dataset.planReschedule || ""),
+    ),
+  );
+  qsa<HTMLButtonElement>("[data-plan-push]", container).forEach((button) =>
+    button.addEventListener(
+      "click",
+      () => void pushPlanTasksToTodos([button.dataset.planPush || ""], button),
+    ),
+  );
+  qs<HTMLButtonElement>("[data-plan-empty-new]", container)?.addEventListener("click", () =>
+    openPlanTaskModal(),
+  );
 }
 
 export function openPlanTaskModal(task?: PlanTask) {
@@ -361,15 +481,29 @@ export function openPlanTaskModal(task?: PlanTask) {
     toast("已结束任务只保留结果记录，不能再编辑", "error");
     return;
   }
-  const relationType = task?.leadId ? "lead" : task?.dealId ? "deal" : task?.customerId ? "customer" : "none";
+  const relationType = task?.leadId
+    ? "lead"
+    : task?.dealId
+      ? "deal"
+      : task?.customerId
+        ? "customer"
+        : "none";
   const leadOptions = state.leads
     .filter((lead) => !lead.deletedAt && lead.status !== "converted")
-    .map((lead) => `<option value="${escapeHtml(lead.id)}" ${task?.leadId === lead.id ? "selected" : ""}>${escapeHtml(lead.company)} · ${escapeHtml(lead.contact || "待维护")}</option>`)
+    .map(
+      (lead) =>
+        `<option value="${escapeHtml(lead.id)}" ${task?.leadId === lead.id ? "selected" : ""}>${escapeHtml(lead.company)} · ${escapeHtml(lead.contact || "待维护")}</option>`,
+    )
     .join("");
   const customerOptions = state.customers
-    .map((customer) => `<option value="${escapeHtml(customer.id)}" ${task?.customerId === customer.id ? "selected" : ""}>${escapeHtml(customer.company)}${customer.country ? ` · ${escapeHtml(customer.country)}` : ""}</option>`)
+    .map(
+      (customer) =>
+        `<option value="${escapeHtml(customer.id)}" ${task?.customerId === customer.id ? "selected" : ""}>${escapeHtml(customer.company)}${customer.country ? ` · ${escapeHtml(customer.country)}` : ""}</option>`,
+    )
     .join("");
-  openModal(editing ? "编辑计划任务" : "新增计划任务", `
+  openModal(
+    editing ? "编辑计划任务" : "新增计划任务",
+    `
     <div class="form-grid">
       <div class="form-field full"><label>任务标题</label><input id="planTaskTitleInput" value="${escapeHtml(task?.title || "")}" placeholder="例如：跟进重点客户报价反馈"></div>
       <div class="form-field full"><label>计划时间</label><input id="planTaskDueInput" type="datetime-local" value="${escapeHtml(task?.dueAt || localDateTimeValue())}"></div>
@@ -387,13 +521,17 @@ export function openPlanTaskModal(task?: PlanTask) {
         <div class="form-field full"><label>执行说明</label><textarea id="planTaskDescriptionInput" rows="4" placeholder="可选：关键口径、资料要求或注意事项">${escapeHtml(task?.description || "")}</textarea></div>
       </div>
     </details>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="savePlanTaskButton" data-editing-id="${escapeHtml(task?.id || "")}">${editing ? "保存修改" : "保存任务"}</button>`);
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="savePlanTaskButton" data-editing-id="${escapeHtml(task?.id || "")}">${editing ? "保存修改" : "保存任务"}</button>`,
+  );
   const relationSelect = qs<HTMLSelectElement>("#planTaskRelationType");
   const customerSelect = qs<HTMLSelectElement>("#planTaskCustomerInput");
   const dealSelect = qs<HTMLSelectElement>("#planTaskDealInput");
   const updateDealOptions = () => {
     if (!dealSelect || !customerSelect) return;
-    const deals = state.deals.filter((deal) => !customerSelect.value || deal.customerId === customerSelect.value);
+    const deals = state.deals.filter(
+      (deal) => !customerSelect.value || deal.customerId === customerSelect.value,
+    );
     dealSelect.innerHTML = `<option value="">请选择商机</option>${deals.map((deal) => `<option value="${escapeHtml(deal.id)}" ${task?.dealId === deal.id ? "selected" : ""}>${escapeHtml(deal.title)}</option>`).join("")}`;
   };
   const updateRelationFields = () => {
@@ -430,9 +568,14 @@ async function savePlanTask() {
   const saveButton = qs<HTMLButtonElement>("#savePlanTaskButton");
   const editingId = saveButton?.dataset.editingId || "";
   const relationType = qs<HTMLSelectElement>("#planTaskRelationType")?.value || "none";
-  const leadId = relationType === "lead" ? qs<HTMLSelectElement>("#planTaskLeadInput")?.value || "" : "";
-  const customerId = relationType === "customer" || relationType === "deal" ? qs<HTMLSelectElement>("#planTaskCustomerInput")?.value || "" : "";
-  const dealId = relationType === "deal" ? qs<HTMLSelectElement>("#planTaskDealInput")?.value || "" : "";
+  const leadId =
+    relationType === "lead" ? qs<HTMLSelectElement>("#planTaskLeadInput")?.value || "" : "";
+  const customerId =
+    relationType === "customer" || relationType === "deal"
+      ? qs<HTMLSelectElement>("#planTaskCustomerInput")?.value || ""
+      : "";
+  const dealId =
+    relationType === "deal" ? qs<HTMLSelectElement>("#planTaskDealInput")?.value || "" : "";
   if (relationType === "lead" && !leadId) {
     toast("请选择关联线索", "error");
     return;
@@ -449,22 +592,29 @@ async function savePlanTask() {
     title,
     phase: "计划任务",
     category: "客户开发",
-    priority: (qs<HTMLSelectElement>("#planTaskPriorityInput")?.value || "normal") as PlanTask["priority"],
-    status: (qs<HTMLSelectElement>("#planTaskStatusInput")?.value || "planned") as PlanTask["status"],
+    priority: (qs<HTMLSelectElement>("#planTaskPriorityInput")?.value ||
+      "normal") as PlanTask["priority"],
+    status: (qs<HTMLSelectElement>("#planTaskStatusInput")?.value ||
+      "planned") as PlanTask["status"],
     dueAt: qs<HTMLInputElement>("#planTaskDueInput")?.value.trim() || "",
     target: qs<HTMLInputElement>("#planTaskTargetInput")?.value.trim() || "",
     description: qs<HTMLTextAreaElement>("#planTaskDescriptionInput")?.value.trim() || "",
     leadId,
     customerId,
-    dealId
+    dealId,
   };
   if (saveButton) saveButton.disabled = true;
   try {
-    const result = await api<{ task: PlanTask }>(editingId ? `/api/plan-tasks/${editingId}` : "/api/plan-tasks", {
-      method: editingId ? "PATCH" : "POST",
-      body: JSON.stringify(payload)
-    });
-    state.planTasks = editingId ? state.planTasks.map((task) => task.id === result.task.id ? result.task : task) : [result.task, ...state.planTasks];
+    const result = await api<{ task: PlanTask }>(
+      editingId ? `/api/plan-tasks/${editingId}` : "/api/plan-tasks",
+      {
+        method: editingId ? "PATCH" : "POST",
+        body: JSON.stringify(payload),
+      },
+    );
+    state.planTasks = editingId
+      ? state.planTasks.map((task) => (task.id === result.task.id ? result.task : task))
+      : [result.task, ...state.planTasks];
     renderPlanTasks(state.planTasks);
     closeModal();
     toast(editingId ? "计划任务已保存" : "计划任务已新增");
@@ -476,14 +626,16 @@ async function savePlanTask() {
 }
 
 function replacePlanTask(updated: PlanTask) {
-  state.planTasks = state.planTasks.map((task) => task.id === updated.id ? updated : task);
+  state.planTasks = state.planTasks.map((task) => (task.id === updated.id ? updated : task));
   renderPlanTasks(state.planTasks);
 }
 
 function openPlanTaskCompleteModal(id: string) {
   const task = state.planTasks.find((item) => item.id === id);
   if (!task) return;
-  openModal("完成并记录结果", `
+  openModal(
+    "完成并记录结果",
+    `
     <div class="form-grid">
       <div class="form-field full"><label>任务</label><input value="${escapeHtml(task.title)}" disabled></div>
       <div class="form-field full"><label>完成结果</label><textarea id="planTaskCompleteResult" rows="5" placeholder="例如：客户确认参数，已发送新版报价，预计周五回复"></textarea></div>
@@ -493,14 +645,18 @@ function openPlanTaskCompleteModal(id: string) {
       <button class="btn compact" type="button" data-plan-result-preset="客户已回复，需求与关键参数已记录。">已回复</button>
       <button class="btn compact" type="button" data-plan-result-preset="已完成报价或资料发送，并约定下一步。">已报价/发资料</button>
     </div>
-  `, `<button class="btn" data-modal-close>暂不完成</button><button class="btn primary" id="confirmPlanTaskComplete">确认完成</button>`);
-  qsa<HTMLButtonElement>("[data-plan-result-preset]").forEach((button) => button.addEventListener("click", () => {
-    const input = qs<HTMLTextAreaElement>("#planTaskCompleteResult");
-    if (input) {
-      input.value = button.dataset.planResultPreset || "";
-      input.focus();
-    }
-  }));
+  `,
+    `<button class="btn" data-modal-close>暂不完成</button><button class="btn primary" id="confirmPlanTaskComplete">确认完成</button>`,
+  );
+  qsa<HTMLButtonElement>("[data-plan-result-preset]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const input = qs<HTMLTextAreaElement>("#planTaskCompleteResult");
+      if (input) {
+        input.value = button.dataset.planResultPreset || "";
+        input.focus();
+      }
+    }),
+  );
   qs<HTMLButtonElement>("#confirmPlanTaskComplete")?.addEventListener("click", async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     const result = qs<HTMLTextAreaElement>("#planTaskCompleteResult")?.value.trim() || "";
@@ -512,7 +668,7 @@ function openPlanTaskCompleteModal(id: string) {
     try {
       const response = await api<{ task: PlanTask }>(`/api/plan-tasks/${id}/complete`, {
         method: "POST",
-        body: JSON.stringify({ result })
+        body: JSON.stringify({ result }),
       });
       replacePlanTask(response.task);
       closeModal();
@@ -528,12 +684,16 @@ function openPlanTaskCompleteModal(id: string) {
 function openPlanTaskCancelModal(id: string) {
   const task = state.planTasks.find((item) => item.id === id);
   if (!task) return;
-  openModal("取消计划任务", `
+  openModal(
+    "取消计划任务",
+    `
     <div class="form-grid">
       <div class="form-field full"><label>任务</label><input value="${escapeHtml(task.title)}" disabled></div>
       <div class="form-field full"><label>取消原因</label><textarea id="planTaskCancelReason" rows="4" placeholder="说明为什么不再执行，便于后续复盘"></textarea></div>
     </div>
-  `, `<button class="btn" data-modal-close>返回</button><button class="btn danger" id="confirmPlanTaskCancel">确认取消</button>`);
+  `,
+    `<button class="btn" data-modal-close>返回</button><button class="btn danger" id="confirmPlanTaskCancel">确认取消</button>`,
+  );
   qs<HTMLButtonElement>("#confirmPlanTaskCancel")?.addEventListener("click", async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     const reason = qs<HTMLTextAreaElement>("#planTaskCancelReason")?.value.trim() || "";
@@ -545,7 +705,7 @@ function openPlanTaskCancelModal(id: string) {
     try {
       const response = await api<{ task: PlanTask }>(`/api/plan-tasks/${id}/cancel`, {
         method: "POST",
-        body: JSON.stringify({ reason })
+        body: JSON.stringify({ reason }),
       });
       replacePlanTask(response.task);
       closeModal();
@@ -562,13 +722,17 @@ function openPlanTaskRescheduleModal(id: string) {
   const task = state.planTasks.find((item) => item.id === id);
   if (!task) return;
   const overdue = planTaskTimeState(task) === "overdue";
-  openModal("调整计划时间", `
+  openModal(
+    "调整计划时间",
+    `
     <div class="form-grid">
       <div class="form-field full"><label>任务</label><input value="${escapeHtml(task.title)}" disabled></div>
       <div class="form-field full"><label>新的计划时间</label><input id="planTaskRescheduleDue" type="datetime-local" value="${escapeHtml(task.dueAt || localDateTimeValue())}"></div>
       <div class="form-field full"><label>改期原因${overdue ? "（逾期任务必填）" : "（选填）"}</label><textarea id="planTaskRescheduleReason" rows="3" placeholder="例如：等待客户补充技术参数"></textarea></div>
     </div>
-  `, `<button class="btn" data-modal-close>返回</button><button class="btn primary" id="confirmPlanTaskReschedule">确认改期</button>`);
+  `,
+    `<button class="btn" data-modal-close>返回</button><button class="btn primary" id="confirmPlanTaskReschedule">确认改期</button>`,
+  );
   qs<HTMLButtonElement>("#confirmPlanTaskReschedule")?.addEventListener("click", async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     const dueAt = qs<HTMLInputElement>("#planTaskRescheduleDue")?.value || "";
@@ -585,7 +749,7 @@ function openPlanTaskRescheduleModal(id: string) {
     try {
       const response = await api<{ task: PlanTask }>(`/api/plan-tasks/${id}/reschedule`, {
         method: "POST",
-        body: JSON.stringify({ dueAt, reason })
+        body: JSON.stringify({ dueAt, reason }),
       });
       replacePlanTask(response.task);
       closeModal();
@@ -599,7 +763,9 @@ function openPlanTaskRescheduleModal(id: string) {
 
 function openPlanTemplateModal(template?: PlanTemplate) {
   if (!template) return;
-  openModal("编辑模板", `
+  openModal(
+    "编辑模板",
+    `
     <div class="form-grid">
       <div class="form-field"><label>模块</label><select id="planTemplateSectionInput"><option value="knowledge" ${template.section === "knowledge" ? "selected" : ""}>前置知识</option><option value="persona" ${template.section === "persona" ? "selected" : ""}>客户画像</option><option value="execution" ${template.section === "execution" ? "selected" : ""}>首周执行</option></select></div>
       <div class="form-field"><label>排序</label><input id="planTemplateSortInput" type="number" value="${template.sortOrder}"></div>
@@ -614,7 +780,9 @@ function openPlanTemplateModal(template?: PlanTemplate) {
       <div class="form-field full"><label>加入计划后的验收目标</label><input id="planTemplateTargetInput" value="${escapeHtml(template.target)}"></div>
       <div class="form-field full"><label>加入计划后的执行说明</label><textarea id="planTemplateDescriptionInput" rows="4">${escapeHtml(template.description)}</textarea></div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="savePlanTemplateButton" data-template-id="${escapeHtml(template.id)}">保存模板</button>`);
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="savePlanTemplateButton" data-template-id="${escapeHtml(template.id)}">保存模板</button>`,
+  );
   qs("#savePlanTemplateButton")?.addEventListener("click", () => void savePlanTemplate());
   qs<HTMLInputElement>("#planTemplateTitleInput")?.focus();
 }
@@ -628,7 +796,8 @@ async function savePlanTemplate() {
     return;
   }
   const payload = {
-    section: (qs<HTMLSelectElement>("#planTemplateSectionInput")?.value || "knowledge") as PlanTemplate["section"],
+    section: (qs<HTMLSelectElement>("#planTemplateSectionInput")?.value ||
+      "knowledge") as PlanTemplate["section"],
     title,
     summary: qs<HTMLTextAreaElement>("#planTemplateSummaryInput")?.value.trim() || "",
     output: qs<HTMLTextAreaElement>("#planTemplateOutputInput")?.value.trim() || "",
@@ -636,28 +805,35 @@ async function savePlanTemplate() {
     badgeTone: qs<HTMLSelectElement>("#planTemplateToneInput")?.value || "",
     phase: qs<HTMLInputElement>("#planTemplatePhaseInput")?.value.trim() || "计划任务",
     category: qs<HTMLInputElement>("#planTemplateCategoryInput")?.value.trim() || "客户开发",
-    priority: (qs<HTMLSelectElement>("#planTemplatePriorityInput")?.value || "normal") as PlanTemplate["priority"],
+    priority: (qs<HTMLSelectElement>("#planTemplatePriorityInput")?.value ||
+      "normal") as PlanTemplate["priority"],
     target: qs<HTMLInputElement>("#planTemplateTargetInput")?.value.trim() || "",
     description: qs<HTMLTextAreaElement>("#planTemplateDescriptionInput")?.value.trim() || "",
-    sortOrder: Number(qs<HTMLInputElement>("#planTemplateSortInput")?.value || 0)
+    sortOrder: Number(qs<HTMLInputElement>("#planTemplateSortInput")?.value || 0),
   };
   const result = await api<{ template: PlanTemplate }>(`/api/plan-templates/${id}`, {
     method: "PATCH",
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
   });
-  state.planTemplates = state.planTemplates.map((item) => item.id === result.template.id ? result.template : item);
+  state.planTemplates = state.planTemplates.map((item) =>
+    item.id === result.template.id ? result.template : item,
+  );
   renderPlanTemplates(state.planTemplates);
   closeModal();
   toast("模板已保存");
 }
 
 async function deletePlanTemplate(id: string) {
-  if (!id || !await confirmAction({
-    title: "删除计划模板",
-    message: "该模板将无法再用于创建计划任务。",
-    consequences: ["模板配置会被删除", "已生成的计划任务不会受影响"],
-    confirmLabel: "删除模板"
-  })) return;
+  if (
+    !id ||
+    !(await confirmAction({
+      title: "删除计划模板",
+      message: "该模板将无法再用于创建计划任务。",
+      consequences: ["模板配置会被删除", "已生成的计划任务不会受影响"],
+      confirmLabel: "删除模板",
+    }))
+  )
+    return;
   await api(`/api/plan-templates/${id}`, { method: "DELETE" });
   state.planTemplates = state.planTemplates.filter((item) => item.id !== id);
   renderPlanTemplates(state.planTemplates);
@@ -685,8 +861,8 @@ async function createPlanTaskFromTemplate(id: string, button?: HTMLButtonElement
         status: "planned",
         dueAt: "",
         target: template.target || "",
-        description: template.description || template.summary || ""
-      })
+        description: template.description || template.summary || "",
+      }),
     });
     state.planTasks = [result.task, ...state.planTasks];
     state.selectedPlanTaskIds = Array.from(new Set([...state.selectedPlanTaskIds, result.task.id]));
@@ -698,12 +874,16 @@ async function createPlanTaskFromTemplate(id: string, button?: HTMLButtonElement
 }
 
 async function deletePlanTask(id: string) {
-  if (!id || !await confirmAction({
-    title: "删除计划任务",
-    message: "这条计划任务将从计划清单中删除。",
-    consequences: ["任务状态与备注会被移除", "已经推送到待办的事项不会自动删除"],
-    confirmLabel: "删除任务"
-  })) return;
+  if (
+    !id ||
+    !(await confirmAction({
+      title: "删除计划任务",
+      message: "这条计划任务将从计划清单中删除。",
+      consequences: ["任务状态与备注会被移除", "已经推送到待办的事项不会自动删除"],
+      confirmLabel: "删除任务",
+    }))
+  )
+    return;
   await api(`/api/plan-tasks/${id}`, { method: "DELETE" });
   state.planTasks = state.planTasks.filter((task) => task.id !== id);
   state.selectedPlanTaskIds = state.selectedPlanTaskIds.filter((taskId) => taskId !== id);
@@ -712,13 +892,17 @@ async function deletePlanTask(id: string) {
 }
 
 export async function pushPlanTasksToTodos(ids: string[], button?: HTMLButtonElement) {
-  const tasks = ids.map((id) => state.planTasks.find((task) => task.id === id)).filter(Boolean) as PlanTask[];
+  const tasks = ids
+    .map((id) => state.planTasks.find((task) => task.id === id))
+    .filter(Boolean) as PlanTask[];
   const pending = tasks.filter((task) => task.status === "planned" || task.status === "active");
   if (!pending.length) {
     toast("请选择未完成的计划任务", "error");
     return;
   }
-  const existingTitles = new Set(state.todos.filter((todo) => !todo.done).map((todo) => todo.title));
+  const existingTitles = new Set(
+    state.todos.filter((todo) => !todo.done).map((todo) => todo.title),
+  );
   const missing = pending.filter((task) => !existingTitles.has(task.title));
   if (!missing.length) {
     toast("所选计划任务已在待办中");
@@ -735,8 +919,11 @@ export async function pushPlanTasksToTodos(ids: string[], button?: HTMLButtonEle
           type: "other",
           priority: task.priority,
           dueAt: task.dueAt,
-          related: planTaskRelationLabel(task) === "未关联业务" ? `计划任务 / ${task.phase}` : planTaskRelationLabel(task)
-        })
+          related:
+            planTaskRelationLabel(task) === "未关联业务"
+              ? `计划任务 / ${task.phase}`
+              : planTaskRelationLabel(task),
+        }),
       });
       created.push(result.todo);
     }
@@ -762,12 +949,12 @@ export async function savePlanMemo(button?: HTMLButtonElement) {
       category: "计划任务",
       tags: "计划任务,执行计划",
       content: planMemoContent(),
-      pinned: true
+      pinned: true,
     };
     if (existing) {
       const result = await api<{ memo: Memo }>(`/api/memos/${existing.id}`, {
         method: "PATCH",
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
       Object.assign(existing, result.memo);
       state.selectedMemoId = existing.id;
@@ -775,7 +962,7 @@ export async function savePlanMemo(button?: HTMLButtonElement) {
     } else {
       const result = await api<{ memo: Memo }>("/api/memos", {
         method: "POST",
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
       state.memos.unshift(result.memo);
       state.selectedMemoId = result.memo.id;
@@ -806,13 +993,31 @@ export function exportPlanCsv() {
     task.rescheduledFrom || "",
     task.rescheduleReason || "",
     task.phase,
-    task.category
+    task.category,
   ]);
   const rows = [
-    ["任务", "优先级", "状态", "计划时间", "业务关联", "验收目标", "执行说明", "完成结果", "完成时间", "取消原因", "取消时间", "改期前时间", "改期原因", "历史阶段", "历史分类"],
-    ...taskRows
+    [
+      "任务",
+      "优先级",
+      "状态",
+      "计划时间",
+      "业务关联",
+      "验收目标",
+      "执行说明",
+      "完成结果",
+      "完成时间",
+      "取消原因",
+      "取消时间",
+      "改期前时间",
+      "改期原因",
+      "历史阶段",
+      "历史分类",
+    ],
+    ...taskRows,
   ];
-  const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const csv = rows
+    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    .join("\n");
   const blob = new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);

@@ -35,7 +35,7 @@ const OFFICE_CONVERTIBLE_EXTENSIONS = new Set(["xls", "xlsx", "docx"]);
 const OFFICE_EXTENSION_HINTS: Record<string, string> = {
   doc: "旧版 .doc 是二进制格式，无法直接抽取文字：请用 Word 另存为 .docx 或 PDF 后再上传",
   ppt: "暂不支持 PowerPoint 资料：请把客户信息截图，或另存为 PDF 后再上传",
-  pptx: "暂不支持 PowerPoint 资料：请把客户信息截图，或另存为 PDF 后再上传"
+  pptx: "暂不支持 PowerPoint 资料：请把客户信息截图，或另存为 PDF 后再上传",
 };
 
 /** 转换失败时给用户看的可执行建议 */
@@ -244,7 +244,12 @@ function officePythonCandidates() {
   const candidates: string[] = [];
   const explicit = (process.env.GOODJOB_OFFICE_PYTHON || "").trim();
   if (explicit) candidates.push(explicit);
-  candidates.push("python3", "/usr/bin/python3", "/opt/homebrew/bin/python3", "/usr/local/bin/python3");
+  candidates.push(
+    "python3",
+    "/usr/bin/python3",
+    "/opt/homebrew/bin/python3",
+    "/usr/local/bin/python3",
+  );
   const home = process.env.HOME || "";
   const framework = "/Library/Frameworks/Python.framework/Versions";
   if (existsSync(framework)) {
@@ -256,7 +261,7 @@ function officePythonCandidates() {
     `${home}/.workbuddy/binaries/python/versions`,
     `${home}/.pyenv/versions`,
     `${home}/miniconda3/bin`,
-    `${home}/anaconda3/bin`
+    `${home}/anaconda3/bin`,
   ];
   for (const root of globals) {
     if (!root || !existsSync(root)) continue;
@@ -281,7 +286,7 @@ async function resolveOfficePython(): Promise<OfficePythonCandidate | null> {
         timeout: OFFICE_PYTHON_PROBE_TIMEOUT_MS,
         encoding: "utf8",
         windowsHide: true,
-        maxBuffer: 1024 * 1024
+        maxBuffer: 1024 * 1024,
       });
       stdout = result.stdout || "";
     } catch {
@@ -293,7 +298,11 @@ async function resolveOfficePython(): Promise<OfficePythonCandidate | null> {
     } catch {
       continue;
     }
-    const candidate: OfficePythonCandidate = { bin, zip: Boolean(parsed.zip), legacy: Boolean(parsed.legacy) };
+    const candidate: OfficePythonCandidate = {
+      bin,
+      zip: Boolean(parsed.zip),
+      legacy: Boolean(parsed.legacy),
+    };
     if (candidate.legacy) {
       cachedPython = candidate;
       return candidate;
@@ -319,7 +328,7 @@ export interface OfficeTextExtractResult {
  */
 export async function officeDocumentToText(
   filePath: string,
-  extension: string
+  extension: string,
 ): Promise<OfficeTextExtractResult | null> {
   const ext = extension.toLowerCase().replace(/^\./u, "");
   if (!OFFICE_CONVERTIBLE_EXTENSIONS.has(ext)) return null;
@@ -336,21 +345,25 @@ export async function officeDocumentToText(
         timeout: OFFICE_EXTRACT_TIMEOUT_MS,
         encoding: "utf8",
         windowsHide: true,
-        maxBuffer: 4 * 1024 * 1024
-      }
+        maxBuffer: 4 * 1024 * 1024,
+      },
     );
     stdout = result.stdout || "";
   } catch {
     return null;
   }
   try {
-    const parsed = JSON.parse(stdout.trim() || "{}") as { ok?: boolean; text?: string; note?: string };
+    const parsed = JSON.parse(stdout.trim() || "{}") as {
+      ok?: boolean;
+      text?: string;
+      note?: string;
+    };
     const text = typeof parsed.text === "string" ? parsed.text.trim() : "";
     if (!parsed.ok || !text) return null;
     return {
       text: text.slice(0, OFFICE_TEXT_MAX_CHARS),
       note: (parsed.note || "").trim(),
-      pythonBin: python.bin
+      pythonBin: python.bin,
     };
   } catch {
     return null;
@@ -369,6 +382,6 @@ export async function officeExtractionCapability() {
     legacy: Boolean(python?.legacy),
     supportedExtensions: python
       ? Array.from(OFFICE_CONVERTIBLE_EXTENSIONS).filter((ext) => ext !== "xls" || python.legacy)
-      : []
+      : [],
   };
 }

@@ -17,7 +17,7 @@ function makeFakeDatabase() {
     async transaction<Result>(callback: (tx: Database) => Promise<Result>): Promise<Result> {
       return callback(database);
     },
-    async close(): Promise<void> {}
+    async close(): Promise<void> {},
   };
   return { database, queries };
 }
@@ -26,7 +26,12 @@ describe("automation rhythm owner cache", () => {
   it("编号没变时 tick 复用 owner 缓存，写账号后重新读", async () => {
     const { database, queries } = makeFakeDatabase();
     const repository = new Repository(database);
-    const service = new AutomationRhythmService(repository, undefined as never, "http://crm.invalid", undefined);
+    const service = new AutomationRhythmService(
+      repository,
+      undefined as never,
+      "http://crm.invalid",
+      undefined,
+    );
 
     const countAccountsQueries = () => queries.filter((q) => q.includes("channel_accounts")).length;
 

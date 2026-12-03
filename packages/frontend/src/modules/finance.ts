@@ -49,12 +49,6 @@ interface BankTransaction {
   note: string;
 }
 
-interface InvoiceMatchSuggestion {
-  invoiceId: string;
-  score: number;
-  reasons: string[];
-}
-
 interface BankMatchSuggestion {
   transactionId: string;
   invoiceId: string;
@@ -67,7 +61,10 @@ interface FinanceSummary {
   invoiceAmountCents: number;
   invoiceTaxCents: number;
   invoiceTotalCents: number;
-  byTaxRate: Record<"13%" | "6%" | "unknown", { count: number; totalCents: number; taxCents: number }>;
+  byTaxRate: Record<
+    "13%" | "6%" | "unknown",
+    { count: number; totalCents: number; taxCents: number }
+  >;
   transactionCount: number;
   incomeCents: number;
   expenseCents: number;
@@ -79,14 +76,17 @@ interface FinanceSummary {
 const parseStatusMeta: Record<string, { label: string; tone: "green" | "amber" | "gray" }> = {
   parsed: { label: "已解析", tone: "green" },
   partial: { label: "待核对", tone: "amber" },
-  manual: { label: "手工录入", tone: "gray" }
+  manual: { label: "手工录入", tone: "gray" },
 };
 
-const matchStatusMeta: Record<string, { label: string; tone: "green" | "amber" | "blue" | "gray" }> = {
+const matchStatusMeta: Record<
+  string,
+  { label: string; tone: "green" | "amber" | "blue" | "gray" }
+> = {
   matched: { label: "已关联", tone: "green" },
   suggested: { label: "待确认", tone: "amber" },
   unmatched: { label: "未关联", tone: "gray" },
-  ignored: { label: "已忽略", tone: "blue" }
+  ignored: { label: "已忽略", tone: "blue" },
 };
 
 // ---------------------------------------------------------------------------
@@ -100,7 +100,6 @@ let financeTransactions: BankTransaction[] = [];
 let financeSummary: FinanceSummary | null = null;
 /** invoiceId → 可关联的流水候选 */
 let financeInvoiceMatches: Record<string, BankMatchSuggestion[]> = {};
-let financeLoaded = false;
 let financeLoading = false;
 
 /** 默认月份跟随当前自然月；切到该页面时才把旧数据清掉重拉 */
@@ -218,10 +217,19 @@ export function renderFinance() {
   const pdfInput = qs<HTMLInputElement>("#financePdfInput");
   qs<HTMLButtonElement>("#financeImportButton")?.addEventListener("click", () => pdfInput?.click());
   if (pdfInput) pdfInput.onchange = () => void uploadInvoicePdf(pdfInput);
-  qs<HTMLButtonElement>("#financeManualButton")?.addEventListener("click", () => openInvoiceModal());
-  qs<HTMLButtonElement>("#financeExportButton")?.addEventListener("click", () => void exportPackage());
-  qs<HTMLButtonElement>("#financeTransactionImportButton")?.addEventListener("click", () => openTransactionImportModal());
-  qs<HTMLButtonElement>("#financeTransactionManualButton")?.addEventListener("click", () => openTransactionModal());
+  qs<HTMLButtonElement>("#financeManualButton")?.addEventListener("click", () =>
+    openInvoiceModal(),
+  );
+  qs<HTMLButtonElement>("#financeExportButton")?.addEventListener(
+    "click",
+    () => void exportPackage(),
+  );
+  qs<HTMLButtonElement>("#financeTransactionImportButton")?.addEventListener("click", () =>
+    openTransactionImportModal(),
+  );
+  qs<HTMLButtonElement>("#financeTransactionManualButton")?.addEventListener("click", () =>
+    openTransactionModal(),
+  );
 
   renderSummary();
   renderInvoices();
@@ -249,7 +257,7 @@ function renderSummary() {
     `<div class="stat-card"><div class="stat-body"><b>${yuanText(summary.invoiceTaxCents)}</b><span>可抵扣税额</span></div></div>`,
     `<div class="stat-card"><div class="stat-body"><b>${yuanText(summary.incomeCents)} / ${yuanText(summary.expenseCents)}</b><span>流水 收入 / 支出</span></div></div>`,
     `<div class="stat-card"><div class="stat-body"><b>${summary.matchedCount} / ${summary.unmatchedCount}</b><span>流水 已匹配 / 未匹配</span></div></div>`,
-    rateCards
+    rateCards,
   ].join("");
 }
 
@@ -305,10 +313,17 @@ function invoiceOptions(selectedId: string, monthOnly: boolean) {
     : financeInvoices;
   const options = [`<option value="">不关联</option>`];
   for (const invoice of list) {
-    const label = [invoice.issueDate, invoice.invoiceNo || "无票号", invoice.sellerName || "未识别销方", yuanText(invoice.totalCents)]
+    const label = [
+      invoice.issueDate,
+      invoice.invoiceNo || "无票号",
+      invoice.sellerName || "未识别销方",
+      yuanText(invoice.totalCents),
+    ]
       .filter(Boolean)
       .join(" · ");
-    options.push(`<option value="${escapeHtml(invoice.id)}"${invoice.id === selectedId ? " selected" : ""}>${escapeHtml(label)}</option>`);
+    options.push(
+      `<option value="${escapeHtml(invoice.id)}"${invoice.id === selectedId ? " selected" : ""}>${escapeHtml(label)}</option>`,
+    );
   }
   return options.join("");
 }
@@ -324,9 +339,10 @@ function renderTransactions() {
     .map((transaction) => {
       const status = matchStatusMeta[transaction.matchStatus] || matchStatusMeta.unmatched;
       const amount = yuanText(transaction.amountCents);
-      const suggestion = transaction.matchStatus === "suggested"
-        ? `<div style="font-size:12px;color:var(--muted)">建议关联：${escapeHtml(transaction.note || "见右列候选项")}</div>`
-        : "";
+      const suggestion =
+        transaction.matchStatus === "suggested"
+          ? `<div style="font-size:12px;color:var(--muted)">建议关联：${escapeHtml(transaction.note || "见右列候选项")}</div>`
+          : "";
       return `
         <tr>
           <td>${inputValue(transaction.transactionDate) || "—"}</td>
@@ -348,7 +364,9 @@ function renderTransactions() {
 
   qsa<HTMLButtonElement>("[data-transaction-link]", tbody).forEach((button) => {
     button.onclick = () => {
-      const transaction = financeTransactions.find((row) => row.id === button.dataset.transactionLink);
+      const transaction = financeTransactions.find(
+        (row) => row.id === button.dataset.transactionLink,
+      );
       if (transaction) openLinkModal(transaction);
     };
   });
@@ -357,7 +375,9 @@ function renderTransactions() {
   });
   qsa<HTMLButtonElement>("[data-transaction-edit]", tbody).forEach((button) => {
     button.onclick = () => {
-      const transaction = financeTransactions.find((row) => row.id === button.dataset.transactionEdit);
+      const transaction = financeTransactions.find(
+        (row) => row.id === button.dataset.transactionEdit,
+      );
       if (transaction) openTransactionModal(transaction);
     };
   });
@@ -366,10 +386,15 @@ function renderTransactions() {
   });
 }
 
-function renderMatchCell(transaction: BankTransaction, status: { label: string; tone: "green" | "amber" | "blue" | "gray" }) {
+function renderMatchCell(
+  transaction: BankTransaction,
+  status: { label: string; tone: "green" | "amber" | "blue" | "gray" },
+) {
   if (transaction.matchStatus === "matched" && transaction.invoiceId) {
     const invoice = financeInvoices.find((row) => row.id === transaction.invoiceId);
-    const label = invoice ? `${invoice.invoiceNo || "无票号"} · ${yuanText(invoice.totalCents)}` : "已关联";
+    const label = invoice
+      ? `${invoice.invoiceNo || "无票号"} · ${yuanText(invoice.totalCents)}`
+      : "已关联";
     return `${badge(status.label, status.tone)}<div style="font-size:12px;color:var(--muted)">${escapeHtml(label)}</div>`;
   }
   return badge(status.label, status.tone);
@@ -379,9 +404,16 @@ function renderMatchCell(transaction: BankTransaction, status: { label: string; 
 // 数据加载
 // ---------------------------------------------------------------------------
 
-interface InvoiceListResponse { invoices: FinanceInvoice[] }
-interface TransactionListResponse { transactions: BankTransaction[] }
-interface SummaryResponse { summary: FinanceSummary; invoiceMatches: Record<string, BankMatchSuggestion[]> }
+interface InvoiceListResponse {
+  invoices: FinanceInvoice[];
+}
+interface TransactionListResponse {
+  transactions: BankTransaction[];
+}
+interface SummaryResponse {
+  summary: FinanceSummary;
+  invoiceMatches: Record<string, BankMatchSuggestion[]>;
+}
 
 export async function loadFinanceData() {
   if (financeLoading) return;
@@ -392,13 +424,12 @@ export async function loadFinanceData() {
     const [invoiceData, transactionData, summaryData] = await Promise.all([
       api<InvoiceListResponse>(`/api/tools/finance/invoices?${monthQuery}${keywordQuery}`),
       api<TransactionListResponse>(`/api/tools/finance/transactions?${monthQuery}`),
-      api<SummaryResponse>(`/api/tools/finance/summary?${monthQuery}`)
+      api<SummaryResponse>(`/api/tools/finance/summary?${monthQuery}`),
     ]);
     financeInvoices = invoiceData.invoices || [];
     financeTransactions = transactionData.transactions || [];
     financeSummary = summaryData.summary || null;
     financeInvoiceMatches = summaryData.invoiceMatches || {};
-    financeLoaded = true;
   } catch (error) {
     toast(error instanceof Error ? error.message : "财务数据加载失败", "error");
   } finally {
@@ -435,16 +466,19 @@ async function uploadInvoicePdf(input: HTMLInputElement) {
       headers: {
         "content-type": "application/octet-stream",
         "x-file-name": encodeURIComponent(file.name),
-        ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+        ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
       },
-      body: await file.arrayBuffer()
+      body: await file.arrayBuffer(),
     });
     if (!response.ok) {
       const body = await response.json().catch(() => ({ message: "上传失败" }));
       throw new Error(body.message || "上传失败");
     }
     const result = (await response.json()) as { invoice: FinanceInvoice };
-    toast(result.invoice.parseStatus === "parsed" ? "发票已识别" : "发票已上传，请核对识别结果", "ok");
+    toast(
+      result.invoice.parseStatus === "parsed" ? "发票已识别" : "发票已上传，请核对识别结果",
+      "ok",
+    );
     await refreshAll();
     if (result.invoice.parseStatus !== "parsed") openInvoiceModal(result.invoice);
   } catch (error) {
@@ -481,7 +515,8 @@ function openInvoiceModal(invoice?: FinanceInvoice) {
   const saveButton = qs<HTMLButtonElement>("#financeInvoiceSave");
   if (!saveButton) return;
   saveButton.onclick = async () => {
-    const field = (name: string) => qs<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`)?.value.trim() || "";
+    const field = (name: string) =>
+      qs<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`)?.value.trim() || "";
     const totalCents = centsFromInput(field("total"));
     const amountCents = centsFromInput(field("amount"));
     const taxInput = centsFromInput(field("tax"));
@@ -499,7 +534,12 @@ function openInvoiceModal(invoice?: FinanceInvoice) {
       toast("税率应在 0–100 之间", "error");
       return;
     }
-    const taxCents = taxInput !== null ? taxInput : totalCents !== null && amountCents !== null ? totalCents - amountCents : null;
+    const taxCents =
+      taxInput !== null
+        ? taxInput
+        : totalCents !== null && amountCents !== null
+          ? totalCents - amountCents
+          : null;
     const payload = {
       invoiceNo: field("invoiceNo"),
       invoiceCode: field("invoiceCode"),
@@ -513,12 +553,15 @@ function openInvoiceModal(invoice?: FinanceInvoice) {
       taxCents: taxCents ?? 0,
       totalCents: totalCents ?? 0,
       taxRate,
-      note: field("note")
+      note: field("note"),
     };
     setButtonPending(saveButton, true, isEdit ? "保存" : "补录", "保存中…");
     try {
       if (isEdit && invoice) {
-        await api(`/api/tools/finance/invoices/${encodeURIComponent(invoice.id)}`, { method: "PATCH", body: JSON.stringify(payload) });
+        await api(`/api/tools/finance/invoices/${encodeURIComponent(invoice.id)}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
       } else {
         await api("/api/tools/finance/invoices", { method: "POST", body: JSON.stringify(payload) });
       }
@@ -537,7 +580,10 @@ async function reparseInvoice(button: HTMLButtonElement) {
   if (!id) return;
   setButtonPending(button, true, "重新解析", "解析中…");
   try {
-    await api(`/api/tools/finance/invoices/${encodeURIComponent(id)}/reparse`, { method: "POST", body: JSON.stringify({}) });
+    await api(`/api/tools/finance/invoices/${encodeURIComponent(id)}/reparse`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
     toast("已重新解析", "ok");
     await refreshAll();
   } catch (error) {
@@ -553,7 +599,7 @@ async function deleteInvoice(button: HTMLButtonElement) {
     title: "删除发票",
     message: "删除后该发票及其解析结果不可恢复，已关联的流水会自动解除关联。",
     confirmLabel: "删除",
-    tone: "danger"
+    tone: "danger",
   });
   if (!ok) return;
   try {
@@ -572,11 +618,13 @@ async function deleteInvoice(button: HTMLButtonElement) {
 function openLinkModal(transaction: BankTransaction) {
   const candidates = financeInvoiceMatches[transaction.id] || [];
   const candidateHtml = candidates.length
-    ? `<div class="form-field full"><span>系统建议</span><div>${candidates.map((item) => {
-        const invoice = financeInvoices.find((row) => row.id === item.invoiceId);
-        if (!invoice) return "";
-        return `<div style="margin-bottom:6px"><button class="btn ghost" type="button" data-link-suggest="${escapeHtml(item.invoiceId)}">${escapeHtml(`${invoice.issueDate} · ${invoice.invoiceNo || "无票号"} · ${yuanText(invoice.totalCents)}`)}</button><div style="font-size:12px;color:var(--muted)">${escapeHtml(item.reasons.join("、"))}</div></div>`;
-      }).join("")}</div></div>`
+    ? `<div class="form-field full"><span>系统建议</span><div>${candidates
+        .map((item) => {
+          const invoice = financeInvoices.find((row) => row.id === item.invoiceId);
+          if (!invoice) return "";
+          return `<div style="margin-bottom:6px"><button class="btn ghost" type="button" data-link-suggest="${escapeHtml(item.invoiceId)}">${escapeHtml(`${invoice.issueDate} · ${invoice.invoiceNo || "无票号"} · ${yuanText(invoice.totalCents)}`)}</button><div style="font-size:12px;color:var(--muted)">${escapeHtml(item.reasons.join("、"))}</div></div>`;
+        })
+        .join("")}</div></div>`
     : "";
   const body = `
     <div class="form-grid">
@@ -600,7 +648,7 @@ function openLinkModal(transaction: BankTransaction) {
     try {
       await api(`/api/tools/finance/transactions/${encodeURIComponent(transaction.id)}`, {
         method: "PATCH",
-        body: JSON.stringify({ invoiceId })
+        body: JSON.stringify({ invoiceId }),
       });
       closeModal();
       toast(invoiceId ? "已关联发票" : "已解除关联", "ok");
@@ -618,7 +666,7 @@ async function ignoreTransaction(button: HTMLButtonElement) {
   try {
     await api(`/api/tools/finance/transactions/${encodeURIComponent(id)}`, {
       method: "PATCH",
-      body: JSON.stringify({ invoiceId: "", matchStatus: "ignored" })
+      body: JSON.stringify({ invoiceId: "", matchStatus: "ignored" }),
     });
     toast("已忽略该流水", "ok");
     await refreshAll();
@@ -634,7 +682,7 @@ async function deleteTransaction(button: HTMLButtonElement) {
     title: "删除流水",
     message: "删除后不可恢复。",
     confirmLabel: "删除",
-    tone: "danger"
+    tone: "danger",
   });
   if (!ok) return;
   try {
@@ -661,7 +709,8 @@ function transactionFormFields(transaction?: BankTransaction) {
 }
 
 function readTransactionForm() {
-  const field = (name: string) => qs<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.value.trim() || "";
+  const field = (name: string) =>
+    qs<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.value.trim() || "";
   const amountCents = centsFromInput(field("amount"));
   if (amountCents === null || amountCents <= 0) {
     toast("请填写正确的金额", "error");
@@ -676,14 +725,19 @@ function readTransactionForm() {
     counterparty: field("counterparty"),
     summary: field("summary"),
     balanceCents: centsFromInput(field("balance")),
-    note: field("note")
+    note: field("note"),
   };
 }
 
 function openTransactionModal(transaction?: BankTransaction) {
   const isEdit = Boolean(transaction);
   const foot = `<button class="btn" type="button" data-modal-cancel>取消</button><button class="btn primary" type="button" id="financeTransactionSave">${isEdit ? "保存" : "新增"}</button>`;
-  openModal(isEdit ? "编辑流水" : `手工新增流水 · ${currentUserName()}`, transactionFormFields(transaction), foot, { modalClass: "modal-wide" });
+  openModal(
+    isEdit ? "编辑流水" : `手工新增流水 · ${currentUserName()}`,
+    transactionFormFields(transaction),
+    foot,
+    { modalClass: "modal-wide" },
+  );
   const saveButton = qs<HTMLButtonElement>("#financeTransactionSave");
   if (!saveButton) return;
   saveButton.onclick = async () => {
@@ -692,9 +746,15 @@ function openTransactionModal(transaction?: BankTransaction) {
     setButtonPending(saveButton, true, isEdit ? "保存" : "新增", "保存中…");
     try {
       if (isEdit && transaction) {
-        await api(`/api/tools/finance/transactions/${encodeURIComponent(transaction.id)}`, { method: "PATCH", body: JSON.stringify(payload) });
+        await api(`/api/tools/finance/transactions/${encodeURIComponent(transaction.id)}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
       } else {
-        await api("/api/tools/finance/transactions", { method: "POST", body: JSON.stringify(payload) });
+        await api("/api/tools/finance/transactions", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
       }
       closeModal();
       toast(isEdit ? "流水已保存" : "流水已新增", "ok");
@@ -715,7 +775,10 @@ function openTransactionImportModal() {
     </div>
     <p style="font-size:12px;color:var(--muted);margin:0">支持表头包含「交易日期 / 日期」「收入 / 支出 / 收支」「金额 / 发生额」「对方户名 / 对方户名」「摘要 / 用途」「余额」等常见列名，按主体文字自动匹配列。</p>`;
   const foot = `<button class="btn" type="button" data-modal-cancel>取消</button><button class="btn primary" type="button" id="financeTransactionImport">导入</button>`;
-  openModal("导入银行流水", body, foot, { modalClass: "modal-wide", description: "从网银导出 CSV 后，把内容整段粘贴进来。" });
+  openModal("导入银行流水", body, foot, {
+    modalClass: "modal-wide",
+    description: "从网银导出 CSV 后，把内容整段粘贴进来。",
+  });
   const saveButton = qs<HTMLButtonElement>("#financeTransactionImport");
   if (!saveButton) return;
   saveButton.onclick = async () => {
@@ -728,12 +791,18 @@ function openTransactionImportModal() {
     const autoSuggest = qs<HTMLSelectElement>('[name="autoSuggest"]')?.value !== "0";
     setButtonPending(saveButton, true, "导入", "导入中…");
     try {
-      const result = await api<{ imported: number; skipped: number; suggested: number }>("/api/tools/finance/transactions/import", {
-        method: "POST",
-        body: JSON.stringify({ csv, accountName, autoSuggest })
-      });
+      const result = await api<{ imported: number; skipped: number; suggested: number }>(
+        "/api/tools/finance/transactions/import",
+        {
+          method: "POST",
+          body: JSON.stringify({ csv, accountName, autoSuggest }),
+        },
+      );
       closeModal();
-      toast(`已导入 ${result.imported} 笔，跳过 ${result.skipped} 笔，${result.suggested} 笔有待确认的关联建议`, "ok");
+      toast(
+        `已导入 ${result.imported} 笔，跳过 ${result.skipped} 笔，${result.suggested} 笔有待确认的关联建议`,
+        "ok",
+      );
       await refreshAll();
     } catch (error) {
       toast(error instanceof Error ? error.message : "导入失败", "error");
@@ -750,9 +819,12 @@ async function exportPackage() {
   const button = qs<HTMLButtonElement>("#financeExportButton");
   setButtonPending(button, true, "导出月度票据包", "导出中…");
   try {
-    const response = await fetch(`/api/tools/finance/export?month=${encodeURIComponent(financeMonth)}&format=csv`, {
-      credentials: "same-origin"
-    });
+    const response = await fetch(
+      `/api/tools/finance/export?month=${encodeURIComponent(financeMonth)}&format=csv`,
+      {
+        credentials: "same-origin",
+      },
+    );
     if (!response.ok) throw new Error("导出失败");
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);

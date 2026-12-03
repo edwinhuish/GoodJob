@@ -11,7 +11,8 @@ import { ConversationIntelligenceService } from "../src/server/services/conversa
 
 async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  for await (const chunk of request)
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   return JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
 }
 
@@ -26,7 +27,11 @@ describe("automation CRM delivery", () => {
   const crmHandler = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     response.setHeader("content-type", "application/json");
     if (request.method === "GET" && request.url === "/api/customers") {
-      response.end(JSON.stringify({ customers: [{ id: "crm-customer-42", whatsappPhone: "+34 612 140 788" }] }));
+      response.end(
+        JSON.stringify({
+          customers: [{ id: "crm-customer-42", whatsappPhone: "+34 612 140 788" }],
+        }),
+      );
       return;
     }
     if (request.method === "POST" && request.url === "/api/todos") {
@@ -82,13 +87,15 @@ describe("automation CRM delivery", () => {
       ...inMemoryDatabasePaths(directory),
       sessionMasterKey: randomBytes(32).toString("base64"),
       seedDemo: false,
-      allowPrivateAiEndpoints: false
+      allowPrivateAiEndpoints: false,
     });
   });
 
   afterAll(async () => {
     await runtime.close();
-    await new Promise<void>((resolve, reject) => crmServer.close((error) => error ? reject(error) : resolve()));
+    await new Promise<void>((resolve, reject) =>
+      crmServer.close((error) => (error ? reject(error) : resolve())),
+    );
   });
 
   it("links customers, deduplicates across days and retries failed writes", async () => {
@@ -97,14 +104,14 @@ describe("automation CRM delivery", () => {
       name: "Automation Test",
       provider: "demo",
       riskAccepted: true,
-      ownerUserId
+      ownerUserId,
     });
     const contact = await runtime.repository.upsertContact({
       accountId: account.id,
       providerContactId: "34612140788@s.whatsapp.net",
       displayName: "Sofia Martinez",
       phone: "+34612140788",
-      source: "demo"
+      source: "demo",
     });
     const conversation = await runtime.repository.ensureConversationForContact(contact.id);
     await runtime.repository.createMessage({
@@ -113,24 +120,36 @@ describe("automation CRM delivery", () => {
       providerMessageId: "automation-inbound-1",
       direction: "inbound",
       body: "Please send your price for 500 units.",
-      status: "delivered"
+      status: "delivered",
     });
 
     const realtime = { publish: () => undefined } as never;
     const intelligence = new ConversationIntelligenceService(runtime.repository, realtime);
     let currentTime = new Date("2026-08-09T01:00:00.000Z");
-    const automation = new AutomationRhythmService(runtime.repository, intelligence, crmBaseUrl, "automation-test-secret-at-least-32-characters", () => currentTime);
+    const automation = new AutomationRhythmService(
+      runtime.repository,
+      intelligence,
+      crmBaseUrl,
+      "automation-test-secret-at-least-32-characters",
+      () => currentTime,
+    );
 
     await expect(automation.runNow(ownerUserId)).rejects.toThrow("CRM 交付失败 1 项");
     expect(todos.size).toBe(1);
     expect(notifications.size).toBe(2);
-    const failedDeliveries = await runtime.database.query<{ status: string; attempts: number; last_error: string | null }>(
+    const failedDeliveries = await runtime.database.query<{
+      status: string;
+      attempts: number;
+      last_error: string | null;
+    }>(
       "SELECT status,attempts,last_error FROM automation_deliveries WHERE owner_user_id=$1 AND delivery_type='todo' ORDER BY created_at",
-      [ownerUserId]
+      [ownerUserId],
     );
-    expect(failedDeliveries.rows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ status: "failed", attempts: 1, last_error: "CRM 暂时不可用" })
-    ]));
+    expect(failedDeliveries.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ status: "failed", attempts: 1, last_error: "CRM 暂时不可用" }),
+      ]),
+    );
 
     const retried = await automation.runNow(ownerUserId);
     expect(retried.todosCreated).toBe(1);
@@ -138,13 +157,23 @@ describe("automation CRM delivery", () => {
     expect(retried.skipped).toBe(3);
     expect(todos.size).toBe(2);
     expect(notifications.size).toBe(2);
-    const retriedDeliveries = await runtime.database.query<{ status: string; attempts: number; external_id: string | null }>(
+    const retriedDeliveries = await runtime.database.query<{
+      status: string;
+      attempts: number;
+      external_id: string | null;
+    }>(
       "SELECT status,attempts,external_id FROM automation_deliveries WHERE owner_user_id=$1 AND delivery_type='todo' ORDER BY created_at",
-      [ownerUserId]
+      [ownerUserId],
     );
-    expect(retriedDeliveries.rows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ status: "success", attempts: 2, external_id: expect.stringMatching(/^todo-/u) })
-    ]));
+    expect(retriedDeliveries.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          status: "success",
+          attempts: 2,
+          external_id: expect.stringMatching(/^todo-/u),
+        }),
+      ]),
+    );
     for (const todo of todos.values()) {
       expect(todo).toMatchObject({ customerId: "crm-customer-42" });
       expect(todo.triggerKey).toMatch(/^whatsapp-insight:crm-customer-42:/u);

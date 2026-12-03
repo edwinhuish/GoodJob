@@ -42,9 +42,17 @@ export interface AiEngineCliModelOption {
 export const AI_ENGINE_CLI_MODELS: AiEngineCliModelOption[] = [
   { id: "fast-model", label: "fast-model · 最快", note: "CLI 最轻的一档，响应最快、思考最少" },
   { id: "balanced-model", label: "balanced-model · 均衡", note: "速度与质量折中，日常任务够用" },
-  { id: "deep-model", label: "deep-model · 深度", note: "思考最充分，适合背调、写开发信这类需要判断力的任务" },
+  {
+    id: "deep-model",
+    label: "deep-model · 深度",
+    note: "思考最充分，适合背调、写开发信这类需要判断力的任务",
+  },
   { id: "deepseek-v4-pro", label: "deepseek-v4-pro", note: "强推理，长文分析与结论归纳稳" },
-  { id: "deepseek-v4.1-flash", label: "deepseek-v4.1-flash · 系统默认", note: "快而稳的通用档；系统的出厂默认模型，未配置时即用它" },
+  {
+    id: "deepseek-v4.1-flash",
+    label: "deepseek-v4.1-flash · 系统默认",
+    note: "快而稳的通用档；系统的出厂默认模型，未配置时即用它",
+  },
   { id: "hy4-preview", label: "hy4-preview（混元）", note: "混元最新预览版，中文理解好" },
   { id: "hy4-preview-f", label: "hy4-preview-f（混元快版）", note: "混元预览的快版本" },
   { id: "hy3", label: "hy3（混元 3）", note: "上一代混元，稳定" },
@@ -59,7 +67,7 @@ export const AI_ENGINE_CLI_MODELS: AiEngineCliModelOption[] = [
   { id: "kimi-k3-1", label: "kimi-k3-1", note: "超长上下文，适合大文件" },
   { id: "kimi-k2.8-preview", label: "kimi-k2.8-preview", note: "Kimi 预览版" },
   { id: "kimi-k2.7", label: "kimi-k2.7", note: "Kimi 稳定版" },
-  { id: "kimi-k2.6", label: "kimi-k2.6", note: "Kimi 较早版本" }
+  { id: "kimi-k2.6", label: "kimi-k2.6", note: "Kimi 较早版本" },
 ];
 
 export const AI_ENGINE_CLI_MODEL_IDS = new Set(AI_ENGINE_CLI_MODELS.map((item) => item.id));
@@ -79,7 +87,11 @@ export const AI_ENGINE_CLI_MODEL_DEFAULT = "deepseek-v4.1-flash";
 // 也接受符合安全字符规则的自定义名（Runner 侧按同样的规则再挡一道）。
 // ---------------------------------------------------------------------------
 export const AI_ENGINE_CODEX_MODELS: AiEngineCliModelOption[] = [
-  { id: "gpt-5.6-sol", label: "gpt-5.6-sol · 系统默认", note: "团队指定的 Codex 默认模型；未配置时即用它" }
+  {
+    id: "gpt-5.6-sol",
+    label: "gpt-5.6-sol · 系统默认",
+    note: "团队指定的 Codex 默认模型；未配置时即用它",
+  },
 ];
 export const AI_ENGINE_CODEX_MODEL_DEFAULT = "gpt-5.6-sol";
 export const AI_ENGINE_CODEX_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/u;
@@ -95,8 +107,16 @@ export const AI_ENGINE_CODEX_EFFORTS = ["minimal", "low", "medium", "high"] as c
 // Muse 没有与 WorkBuddy「思考档位」一一对应的参数，因此只存模型、不存档位。
 // ---------------------------------------------------------------------------
 export const AI_ENGINE_MUSE_MODELS: AiEngineCliModelOption[] = [
-  { id: "muse-spark-1.3", label: "muse-spark-1.3 · 系统默认", note: "Meta 通用档：快、便宜，背调与开发信足够" },
-  { id: "muse-wonder-1.0", label: "muse-wonder-1.0（预览）", note: "Meta 最强档：长任务、复杂判断更稳，速度较慢" }
+  {
+    id: "muse-spark-1.3",
+    label: "muse-spark-1.3 · 系统默认",
+    note: "Meta 通用档：快、便宜，背调与开发信足够",
+  },
+  {
+    id: "muse-wonder-1.0",
+    label: "muse-wonder-1.0（预览）",
+    note: "Meta 最强档：长任务、复杂判断更稳，速度较慢",
+  },
 ];
 export const AI_ENGINE_MUSE_MODEL_DEFAULT = "muse-spark-1.3";
 export const AI_ENGINE_MUSE_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/u;
@@ -110,7 +130,7 @@ export const aiEngineCliEffortLabels: Record<string, string> = {
   medium: "medium · 标准",
   high: "high · 深入",
   xhigh: "xhigh · 很深入",
-  max: "max · 最深（最慢）"
+  max: "max · 最深（最慢）",
 };
 
 export interface TeamAiEngineSettings {
@@ -158,7 +178,7 @@ export const aiEngineSourceLabels: Record<string, string> = {
   crm: "CRM 本地证据",
   ai: "AI API",
   cli: "本机 CLI",
-  template: "规则模板"
+  template: "规则模板",
 };
 
 export function aiEngineSourceLabel(source: string) {
@@ -171,7 +191,10 @@ export function aiEngineAdapterLabel(adapter: AiEngineAdapter) {
 
 export function clampAiEngineTimeout(value: number) {
   if (!Number.isFinite(value)) return AI_ENGINE_CLI_TIMEOUT_DEFAULT;
-  return Math.max(AI_ENGINE_CLI_TIMEOUT_MIN, Math.min(AI_ENGINE_CLI_TIMEOUT_MAX, Math.floor(value)));
+  return Math.max(
+    AI_ENGINE_CLI_TIMEOUT_MIN,
+    Math.min(AI_ENGINE_CLI_TIMEOUT_MAX, Math.floor(value)),
+  );
 }
 
 export function defaultTeamAiEngineSettings(teamId: string): TeamAiEngineSettings {
@@ -191,7 +214,7 @@ export function defaultTeamAiEngineSettings(teamId: string): TeamAiEngineSetting
     cliTimeoutSeconds: AI_ENGINE_CLI_TIMEOUT_DEFAULT,
     runnerId: "",
     updatedBy: "",
-    updatedAt: ""
+    updatedAt: "",
   };
 }
 
@@ -201,50 +224,74 @@ export function aiEngineSettingsKey(teamId: string) {
 
 export function sanitizeTeamAiEngineSettings(
   teamId: string,
-  input: (Partial<TeamAiEngineSettings> & Record<string, unknown>) | TeamAiEngineSettings | null | undefined,
-  base?: TeamAiEngineSettings
+  input:
+    | (Partial<TeamAiEngineSettings> & Record<string, unknown>)
+    | TeamAiEngineSettings
+    | null
+    | undefined,
+  base?: TeamAiEngineSettings,
 ): TeamAiEngineSettings {
   const fallback = base && base.teamId === teamId ? base : defaultTeamAiEngineSettings(teamId);
   const raw = (input || {}) as Record<string, unknown>;
-  const researchSource = RESEARCH_ENGINE_SOURCES.includes(raw.researchSource as ResearchEngineSource)
-    ? raw.researchSource as ResearchEngineSource
+  const researchSource = RESEARCH_ENGINE_SOURCES.includes(
+    raw.researchSource as ResearchEngineSource,
+  )
+    ? (raw.researchSource as ResearchEngineSource)
     : fallback.researchSource;
   const emailSource = EMAIL_ENGINE_SOURCES.includes(raw.emailSource as EmailEngineSource)
-    ? raw.emailSource as EmailEngineSource
+    ? (raw.emailSource as EmailEngineSource)
     : fallback.emailSource;
   const cliAdapter = AI_ENGINE_ADAPTERS.includes(raw.cliAdapter as AiEngineAdapter)
-    ? raw.cliAdapter as AiEngineAdapter
+    ? (raw.cliAdapter as AiEngineAdapter)
     : fallback.cliAdapter;
   // 模型 / 档位：空串是合法值（= 跟随 CLI 默认）；非空必须在白名单内，否则回落到上一次的值。
   // 挡在这里的原因：Runner 对非法取值是「静默忽略」，存下去会变成一个永远不生效的假设置。
   const cliModelRaw = typeof raw.cliModel === "string" ? raw.cliModel.trim() : fallback.cliModel;
-  const cliModel = !cliModelRaw || AI_ENGINE_CLI_MODEL_IDS.has(cliModelRaw) ? cliModelRaw : fallback.cliModel;
-  const cliEffortRaw = typeof raw.cliEffort === "string" ? raw.cliEffort.trim().toLowerCase() : fallback.cliEffort;
-  const cliEffort = !cliEffortRaw || (AI_ENGINE_CLI_EFFORTS as readonly string[]).includes(cliEffortRaw)
-    ? cliEffortRaw
-    : fallback.cliEffort;
+  const cliModel =
+    !cliModelRaw || AI_ENGINE_CLI_MODEL_IDS.has(cliModelRaw) ? cliModelRaw : fallback.cliModel;
+  const cliEffortRaw =
+    typeof raw.cliEffort === "string" ? raw.cliEffort.trim().toLowerCase() : fallback.cliEffort;
+  const cliEffort =
+    !cliEffortRaw || (AI_ENGINE_CLI_EFFORTS as readonly string[]).includes(cliEffortRaw)
+      ? cliEffortRaw
+      : fallback.cliEffort;
   // Codex 模型：空串 = 跟随 Codex 本机配置；非空必须符合安全字符规则（会作为 -m 参数传给 CLI）。
   // 老数据没有这个字段时落到出厂默认 gpt-5.6-sol。
-  const codexModelRaw = typeof raw.codexModel === "string" ? raw.codexModel.trim() : (fallback.codexModel ?? AI_ENGINE_CODEX_MODEL_DEFAULT);
-  const codexModel = !codexModelRaw || AI_ENGINE_CODEX_MODEL_PATTERN.test(codexModelRaw)
-    ? codexModelRaw
-    : (fallback.codexModel ?? AI_ENGINE_CODEX_MODEL_DEFAULT);
-  const codexEffortRaw = typeof raw.codexEffort === "string" ? raw.codexEffort.trim().toLowerCase() : (fallback.codexEffort ?? "");
-  const codexEffort = !codexEffortRaw || (AI_ENGINE_CODEX_EFFORTS as readonly string[]).includes(codexEffortRaw)
-    ? codexEffortRaw
-    : (fallback.codexEffort ?? "");
+  const codexModelRaw =
+    typeof raw.codexModel === "string"
+      ? raw.codexModel.trim()
+      : (fallback.codexModel ?? AI_ENGINE_CODEX_MODEL_DEFAULT);
+  const codexModel =
+    !codexModelRaw || AI_ENGINE_CODEX_MODEL_PATTERN.test(codexModelRaw)
+      ? codexModelRaw
+      : (fallback.codexModel ?? AI_ENGINE_CODEX_MODEL_DEFAULT);
+  const codexEffortRaw =
+    typeof raw.codexEffort === "string"
+      ? raw.codexEffort.trim().toLowerCase()
+      : (fallback.codexEffort ?? "");
+  const codexEffort =
+    !codexEffortRaw || (AI_ENGINE_CODEX_EFFORTS as readonly string[]).includes(codexEffortRaw)
+      ? codexEffortRaw
+      : (fallback.codexEffort ?? "");
   // Muse 模型：与 Codex 同样的安全字符规则（会作为 --model 传给 muse），空串 = 跟随 Muse 账号默认
-  const museModelRaw = typeof raw.museModel === "string" ? raw.museModel.trim() : (fallback.museModel ?? AI_ENGINE_MUSE_MODEL_DEFAULT);
-  const museModel = !museModelRaw || AI_ENGINE_MUSE_MODEL_PATTERN.test(museModelRaw)
-    ? museModelRaw
-    : (fallback.museModel ?? AI_ENGINE_MUSE_MODEL_DEFAULT);
-  const cliWorkspace = typeof raw.cliWorkspace === "string"
-    ? raw.cliWorkspace.trim().slice(0, 1000)
-    : fallback.cliWorkspace;
-  const runnerId = typeof raw.runnerId === "string" ? raw.runnerId.trim().slice(0, 80) : fallback.runnerId;
-  const cliTimeoutSeconds = typeof raw.cliTimeoutSeconds === "number"
-    ? clampAiEngineTimeout(raw.cliTimeoutSeconds)
-    : fallback.cliTimeoutSeconds;
+  const museModelRaw =
+    typeof raw.museModel === "string"
+      ? raw.museModel.trim()
+      : (fallback.museModel ?? AI_ENGINE_MUSE_MODEL_DEFAULT);
+  const museModel =
+    !museModelRaw || AI_ENGINE_MUSE_MODEL_PATTERN.test(museModelRaw)
+      ? museModelRaw
+      : (fallback.museModel ?? AI_ENGINE_MUSE_MODEL_DEFAULT);
+  const cliWorkspace =
+    typeof raw.cliWorkspace === "string"
+      ? raw.cliWorkspace.trim().slice(0, 1000)
+      : fallback.cliWorkspace;
+  const runnerId =
+    typeof raw.runnerId === "string" ? raw.runnerId.trim().slice(0, 80) : fallback.runnerId;
+  const cliTimeoutSeconds =
+    typeof raw.cliTimeoutSeconds === "number"
+      ? clampAiEngineTimeout(raw.cliTimeoutSeconds)
+      : fallback.cliTimeoutSeconds;
   return {
     teamId,
     researchSource,
@@ -259,7 +306,7 @@ export function sanitizeTeamAiEngineSettings(
     cliTimeoutSeconds,
     runnerId,
     updatedBy: typeof raw.updatedBy === "string" ? raw.updatedBy.slice(0, 64) : fallback.updatedBy,
-    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt.slice(0, 40) : fallback.updatedAt
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt.slice(0, 40) : fallback.updatedAt,
   };
 }
 
@@ -268,10 +315,18 @@ export function sanitizeTeamAiEngineSettings(
  * WorkBuddy 与 Codex 的模型命名互不相通，所以必须按「实际派给哪个 CLI」取值，
  * 不能把 WorkBuddy 的 deepseek-v4.1-flash 之类传给 Codex。
  */
-export function engineCliProfile(settings: TeamAiEngineSettings, adapter: AiEngineAdapter): { model: string; effort: string } {
-  if (adapter === "codex") return { model: settings.codexModel ?? AI_ENGINE_CODEX_MODEL_DEFAULT, effort: settings.codexEffort ?? "" };
+export function engineCliProfile(
+  settings: TeamAiEngineSettings,
+  adapter: AiEngineAdapter,
+): { model: string; effort: string } {
+  if (adapter === "codex")
+    return {
+      model: settings.codexModel ?? AI_ENGINE_CODEX_MODEL_DEFAULT,
+      effort: settings.codexEffort ?? "",
+    };
   // Muse 没有与 effort 对应的参数：档位恒为空，模型跟随团队配置
-  if (adapter === "muse") return { model: settings.museModel ?? AI_ENGINE_MUSE_MODEL_DEFAULT, effort: "" };
+  if (adapter === "muse")
+    return { model: settings.museModel ?? AI_ENGINE_MUSE_MODEL_DEFAULT, effort: "" };
   return { model: settings.cliModel, effort: settings.cliEffort };
 }
 
@@ -301,8 +356,14 @@ export async function readTeamAiEngineSettings(teamId: string): Promise<TeamAiEn
   }
 }
 
-export async function writeTeamAiEngineSettings(settings: TeamAiEngineSettings): Promise<TeamAiEngineSettings> {
-  const sanitized = sanitizeTeamAiEngineSettings(settings.teamId, settings, defaultTeamAiEngineSettings(settings.teamId));
+export async function writeTeamAiEngineSettings(
+  settings: TeamAiEngineSettings,
+): Promise<TeamAiEngineSettings> {
+  const sanitized = sanitizeTeamAiEngineSettings(
+    settings.teamId,
+    settings,
+    defaultTeamAiEngineSettings(settings.teamId),
+  );
   await setAppSetting(aiEngineSettingsKey(sanitized.teamId), JSON.stringify(sanitized));
   return sanitized;
 }
@@ -314,7 +375,9 @@ export async function writeTeamAiEngineSettings(settings: TeamAiEngineSettings):
 export function resolveEngineSource<T extends string>(
   requested: unknown,
   fallback: T,
-  allowed: readonly T[]
+  allowed: readonly T[],
 ): T {
-  return typeof requested === "string" && allowed.includes(requested as T) ? requested as T : fallback;
+  return typeof requested === "string" && allowed.includes(requested as T)
+    ? (requested as T)
+    : fallback;
 }

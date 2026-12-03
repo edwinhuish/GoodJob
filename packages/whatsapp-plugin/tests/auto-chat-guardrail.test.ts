@@ -16,7 +16,12 @@ function gate(reply: string, sourced: string): { blocked: boolean; reason: strin
   const service = new AutoChatService(null as never, null as never, null as never);
   return (
     service as unknown as {
-      applyGuardrails: (reply: string, guardrails: string[], forbidden: string[], sourced: string) => {
+      applyGuardrails: (
+        reply: string,
+        guardrails: string[],
+        forbidden: string[],
+        sourced: string,
+      ) => {
         blocked: boolean;
         reason: string;
       };
@@ -42,7 +47,10 @@ describe("报价护栏：有出处的金额放行", () => {
   });
 
   it("一半有出处一半是编的 —— 拦（只要有一个数对不上就不放行）", () => {
-    const result = gate("TR700 is RMB 1,650 per unit, and we can do USD 1,200 for 500 pcs.", SOURCED);
+    const result = gate(
+      "TR700 is RMB 1,650 per unit, and we can do USD 1,200 for 500 pcs.",
+      SOURCED,
+    );
     expect(result.blocked).toBe(true);
   });
 
@@ -51,6 +59,8 @@ describe("报价护栏：有出处的金额放行", () => {
   });
 
   it("回复里没有金额 —— 不拦", () => {
-    expect(gate("Could you tell me which model you are asking about?", SOURCED).blocked).toBe(false);
+    expect(gate("Could you tell me which model you are asking about?", SOURCED).blocked).toBe(
+      false,
+    );
   });
 });

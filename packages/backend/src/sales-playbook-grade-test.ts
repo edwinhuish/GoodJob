@@ -3,15 +3,17 @@ import {
   activateSalesPlaybook,
   publishSalesDistillation,
   salesPlaybookActionForStageAndGrade,
-  salesPlaybookActionForStage
+  salesPlaybookActionForStage,
 } from "./sales-distillation.js";
 import { memoryStore, type CrmStore } from "./store.js";
 
 function isolatedStore() {
-  const store = Object.fromEntries(Object.entries(memoryStore).map(([key, value]) => [
-    key,
-    Array.isArray(value) ? structuredClone(value) : value
-  ])) as unknown as CrmStore;
+  const store = Object.fromEntries(
+    Object.entries(memoryStore).map(([key, value]) => [
+      key,
+      Array.isArray(value) ? structuredClone(value) : value,
+    ]),
+  ) as unknown as CrmStore;
   store.salesDistillations = [];
   store.salesPlaybookActivations = [];
   store.salesTrainingRuns = [];
@@ -25,7 +27,9 @@ async function main() {
   const store = isolatedStore();
   const manager = store.users.find((item) => item.id === "u_manager_alex")!;
   const sales = store.users.find((item) => item.id === "u_sales_shirley")!;
-  const distillation = await (await import("./sales-distillation.js")).createSalesDistillation(store, manager, sales.id, 90);
+  const distillation = await (
+    await import("./sales-distillation.js")
+  ).createSalesDistillation(store, manager, sales.id, 90);
   await publishSalesDistillation(store, manager, distillation.id);
   await activateSalesPlaybook(store, sales, distillation.id);
 
@@ -33,9 +37,14 @@ async function main() {
   const playbook = distillation.playbook;
   playbook.length = 0;
   playbook.push(
-    { stage: "已报价", action: "A级：24 小时内安排高管对接", evidence: "A级客户成交周期减半", targetGrades: ["A"] },
+    {
+      stage: "已报价",
+      action: "A级：24 小时内安排高管对接",
+      evidence: "A级客户成交周期减半",
+      targetGrades: ["A"],
+    },
     { stage: "已报价", action: "通配：标准报价跟单", evidence: "通用跟单节奏" },
-    { stage: "商机推进", action: "商机：推动样品确认", evidence: "商机阶段标准动作" }
+    { stage: "商机推进", action: "商机：推动样品确认", evidence: "商机阶段标准动作" },
   );
 
   // ---- A 级命中等级专属条目 ----

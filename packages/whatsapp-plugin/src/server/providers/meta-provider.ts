@@ -1,5 +1,10 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { isE164PhoneNumber, type ChatMessage, type ContactSyncResult, type MessageStatus } from "../../shared/types.js";
+import {
+  isE164PhoneNumber,
+  type ChatMessage,
+  type ContactSyncResult,
+  type MessageStatus,
+} from "../../shared/types.js";
 import type { AppConfig } from "../config.js";
 import { Repository } from "../db/repository.js";
 import { DomainError } from "../errors.js";
@@ -8,7 +13,12 @@ import { RealtimeHub } from "../realtime.js";
 import { EncryptionService } from "../security/encryption.js";
 import { TranslationService, detectLanguage } from "../services/translation.js";
 import { ConversationIntelligenceService } from "../services/conversation-intelligence.js";
-import type { ChannelProvider, SendMediaCommand, SendMessageCommand, SendTemplateMessageCommand } from "./types.js";
+import type {
+  ChannelProvider,
+  SendMediaCommand,
+  SendMessageCommand,
+  SendTemplateMessageCommand,
+} from "./types.js";
 
 const META_SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -29,14 +39,35 @@ interface MetaWebhookValue {
     image?: { id?: string; caption?: string; mime_type?: string; sha256?: string };
     video?: { id?: string; caption?: string; mime_type?: string; sha256?: string };
     audio?: { id?: string; mime_type?: string; voice?: boolean };
-    document?: { id?: string; caption?: string; filename?: string; mime_type?: string; sha256?: string };
+    document?: {
+      id?: string;
+      caption?: string;
+      filename?: string;
+      mime_type?: string;
+      sha256?: string;
+    };
     sticker?: { id?: string; mime_type?: string; animated?: boolean };
     location?: { latitude?: number; longitude?: number; name?: string; address?: string };
-    contacts?: Array<{ name?: { formatted_name?: string }; phones?: Array<{ phone?: string; wa_id?: string }> }>;
-    interactive?: { type?: string; button_reply?: { id?: string; title?: string }; list_reply?: { id?: string; title?: string; description?: string } };
+    contacts?: Array<{
+      name?: { formatted_name?: string };
+      phones?: Array<{ phone?: string; wa_id?: string }>;
+    }>;
+    interactive?: {
+      type?: string;
+      button_reply?: { id?: string; title?: string };
+      list_reply?: { id?: string; title?: string; description?: string };
+    };
     button?: { text?: string; payload?: string };
     reaction?: { message_id?: string; emoji?: string };
-    order?: { catalog_id?: string; product_items?: Array<{ product_retailer_id?: string; quantity?: string; item_price?: string; currency?: string }> };
+    order?: {
+      catalog_id?: string;
+      product_items?: Array<{
+        product_retailer_id?: string;
+        quantity?: string;
+        item_price?: string;
+        currency?: string;
+      }>;
+    };
     referral?: { source_url?: string; source_type?: string; headline?: string; body?: string };
     errors?: Array<{ code?: number; title?: string; message?: string }>;
   }>;
@@ -82,29 +113,64 @@ function inboundMessageContent(item: NonNullable<MetaWebhookValue["messages"]>[n
   body: string;
   messageType: ChatMessage["messageType"];
 } {
-  if (item.type === "text") return { body: item.text?.body?.trim() || "[空文本消息]", messageType: "text" };
-  if (item.type === "image") return { body: item.image?.caption?.trim() || "[图片]", messageType: "image" };
-  if (item.type === "video") return { body: item.video?.caption?.trim() || "[视频]", messageType: "video" };
-  if (item.type === "audio") return { body: item.audio?.voice ? "[语音消息]" : "[音频]", messageType: "audio" };
-  if (item.type === "document") return { body: item.document?.caption?.trim() || `[文档] ${item.document?.filename || "未命名文件"}`, messageType: "file" };
-  if (item.type === "sticker") return { body: item.sticker?.animated ? "[动态贴纸]" : "[贴纸]", messageType: "image" };
+  if (item.type === "text")
+    return { body: item.text?.body?.trim() || "[空文本消息]", messageType: "text" };
+  if (item.type === "image")
+    return { body: item.image?.caption?.trim() || "[图片]", messageType: "image" };
+  if (item.type === "video")
+    return { body: item.video?.caption?.trim() || "[视频]", messageType: "video" };
+  if (item.type === "audio")
+    return { body: item.audio?.voice ? "[语音消息]" : "[音频]", messageType: "audio" };
+  if (item.type === "document")
+    return {
+      body: item.document?.caption?.trim() || `[文档] ${item.document?.filename || "未命名文件"}`,
+      messageType: "file",
+    };
+  if (item.type === "sticker")
+    return { body: item.sticker?.animated ? "[动态贴纸]" : "[贴纸]", messageType: "image" };
   if (item.type === "location") {
     const location = item.location;
-    return { body: `[位置] ${[location?.name, location?.address, location?.latitude, location?.longitude].filter((value) => value !== undefined && value !== "").join(" · ")}`, messageType: "system" };
+    return {
+      body: `[位置] ${[location?.name, location?.address, location?.latitude, location?.longitude].filter((value) => value !== undefined && value !== "").join(" · ")}`,
+      messageType: "system",
+    };
   }
   if (item.type === "contacts") {
-    const names = item.contacts?.map((contact) => contact.name?.formatted_name).filter(Boolean).join("、");
+    const names = item.contacts
+      ?.map((contact) => contact.name?.formatted_name)
+      .filter(Boolean)
+      .join("、");
     return { body: `[联系人] ${names || "未命名联系人"}`, messageType: "system" };
   }
   if (item.type === "interactive") {
     const reply = item.interactive?.button_reply ?? item.interactive?.list_reply;
     return { body: `[交互回复] ${reply?.title || reply?.id || "未知选项"}`, messageType: "text" };
   }
-  if (item.type === "button") return { body: `[按钮回复] ${item.button?.text || item.button?.payload || "未知按钮"}`, messageType: "text" };
-  if (item.type === "reaction") return { body: `[回应 ${item.reaction?.message_id || ""}] ${item.reaction?.emoji || "已移除"}`, messageType: "system" };
-  if (item.type === "order") return { body: `[订单] ${item.order?.product_items?.length ?? 0} 个商品`, messageType: "system" };
+  if (item.type === "button")
+    return {
+      body: `[按钮回复] ${item.button?.text || item.button?.payload || "未知按钮"}`,
+      messageType: "text",
+    };
+  if (item.type === "reaction")
+    return {
+      body: `[回应 ${item.reaction?.message_id || ""}] ${item.reaction?.emoji || "已移除"}`,
+      messageType: "system",
+    };
+  if (item.type === "order")
+    return {
+      body: `[订单] ${item.order?.product_items?.length ?? 0} 个商品`,
+      messageType: "system",
+    };
   if (item.type === "unsupported" || item.errors?.length) {
-    return { body: `[Meta 不支持的消息] ${item.errors?.map((error) => error.title || error.message || error.code).filter(Boolean).join("；") || "请在手机端查看"}`, messageType: "system" };
+    return {
+      body: `[Meta 不支持的消息] ${
+        item.errors
+          ?.map((error) => error.title || error.message || error.code)
+          .filter(Boolean)
+          .join("；") || "请在手机端查看"
+      }`,
+      messageType: "system",
+    };
   }
   return { body: `[${item.type || "未知"}消息]`, messageType: "system" };
 }
@@ -123,18 +189,23 @@ export class MetaProvider implements ChannelProvider {
     config: AppConfig,
     private readonly intelligence?: ConversationIntelligenceService,
     /** 入站消息落库后的扩展点：自动聊在这里决定是否生成草稿。 */
-    private readonly onInbound?: (message: ChatMessage) => void
+    private readonly onInbound?: (message: ChatMessage) => void,
   ) {
-    this.graphBaseUrl = (config.metaGraphBaseUrl ?? "https://graph.facebook.com").replace(/\/+$/u, "");
+    this.graphBaseUrl = (config.metaGraphBaseUrl ?? "https://graph.facebook.com").replace(
+      /\/+$/u,
+      "",
+    );
   }
 
   async connect(accountId: string): Promise<void> {
     const connectionEpoch = (this.connectionEpochs.get(accountId) ?? 0) + 1;
     this.connectionEpochs.set(accountId, connectionEpoch);
     const account = await this.repository.getAccount(accountId);
-    if (!account || account.provider !== "meta") throw new DomainError("META_ACCOUNT_NOT_FOUND", 404, "Meta account not found");
+    if (!account || account.provider !== "meta")
+      throw new DomainError("META_ACCOUNT_NOT_FOUND", 404, "Meta account not found");
     const credential = await this.repository.getMetaCredentialSecret(accountId);
-    if (!credential) throw new DomainError("META_NOT_CONFIGURED", 409, "Meta account is not configured");
+    if (!credential)
+      throw new DomainError("META_NOT_CONFIGURED", 409, "Meta account is not configured");
 
     const connecting = await this.repository.updateAccountStatus(accountId, "connecting");
     this.realtime.publish("account.connection.changed", accountId, connecting);
@@ -145,13 +216,15 @@ export class MetaProvider implements ChannelProvider {
       const response = await fetch(url, {
         ...outboundProxyInit(url.toString()),
         headers: { authorization },
-        signal: AbortSignal.timeout(15_000)
+        signal: AbortSignal.timeout(15_000),
       });
       if (!response.ok) {
         throw new DomainError(
-          response.status === 401 || response.status === 403 ? "META_CREDENTIAL_INVALID" : "META_GRAPH_UNAVAILABLE",
+          response.status === 401 || response.status === 403
+            ? "META_CREDENTIAL_INVALID"
+            : "META_GRAPH_UNAVAILABLE",
           response.status === 401 || response.status === 403 ? 422 : 502,
-          `Meta Graph API validation failed (HTTP ${response.status})`
+          `Meta Graph API validation failed (HTTP ${response.status})`,
         );
       }
       const payload = (await response.json()) as {
@@ -161,26 +234,39 @@ export class MetaProvider implements ChannelProvider {
         quality_rating?: string;
       };
       if (payload.id !== credential.phoneNumberId) {
-        throw new DomainError("META_PHONE_NUMBER_MISMATCH", 422, "Meta Phone Number ID validation mismatch");
+        throw new DomainError(
+          "META_PHONE_NUMBER_MISMATCH",
+          422,
+          "Meta Phone Number ID validation mismatch",
+        );
       }
-      const wabaUrl = this.graphUrl(credential.graphApiVersion, `${credential.wabaId}/phone_numbers`);
+      const wabaUrl = this.graphUrl(
+        credential.graphApiVersion,
+        `${credential.wabaId}/phone_numbers`,
+      );
       wabaUrl.searchParams.set("fields", "id");
       wabaUrl.searchParams.set("limit", "100");
       const wabaResponse = await fetch(wabaUrl, {
         ...outboundProxyInit(wabaUrl.toString()),
         headers: { authorization },
-        signal: AbortSignal.timeout(15_000)
+        signal: AbortSignal.timeout(15_000),
       });
       if (!wabaResponse.ok) {
         throw new DomainError(
-          wabaResponse.status === 401 || wabaResponse.status === 403 ? "META_CREDENTIAL_INVALID" : "META_GRAPH_UNAVAILABLE",
+          wabaResponse.status === 401 || wabaResponse.status === 403
+            ? "META_CREDENTIAL_INVALID"
+            : "META_GRAPH_UNAVAILABLE",
           wabaResponse.status === 401 || wabaResponse.status === 403 ? 422 : 502,
-          `Meta WABA validation failed (HTTP ${wabaResponse.status})`
+          `Meta WABA validation failed (HTTP ${wabaResponse.status})`,
         );
       }
       const wabaPayload = (await wabaResponse.json()) as { data?: Array<{ id?: string }> };
       if (!wabaPayload.data?.some((phoneNumber) => phoneNumber.id === credential.phoneNumberId)) {
-        throw new DomainError("META_WABA_MISMATCH", 422, "Meta Phone Number ID does not belong to the configured WABA");
+        throw new DomainError(
+          "META_WABA_MISMATCH",
+          422,
+          "Meta Phone Number ID does not belong to the configured WABA",
+        );
       }
       const phone = normalizeDisplayPhone(payload.display_phone_number);
       if (phone) {
@@ -189,7 +275,7 @@ export class MetaProvider implements ChannelProvider {
           throw new DomainError(
             "PHONE_ACTIVE_ON_OTHER_ACCOUNT",
             409,
-            `This WhatsApp number is already active on account “${activeConflict.name}”; pause that account before switching channels`
+            `This WhatsApp number is already active on account “${activeConflict.name}”; pause that account before switching channels`,
           );
         }
       }
@@ -199,10 +285,13 @@ export class MetaProvider implements ChannelProvider {
         enabled: true,
         displayPhoneNumber: payload.display_phone_number ?? null,
         verifiedName: payload.verified_name ?? null,
-        qualityRating: payload.quality_rating ?? null
+        qualityRating: payload.quality_rating ?? null,
       });
       this.connected.add(accountId);
-      const connected = await this.repository.updateAccountStatus(accountId, "connected", { phone, error: null });
+      const connected = await this.repository.updateAccountStatus(accountId, "connected", {
+        phone,
+        error: null,
+      });
       this.realtime.publish("account.connection.changed", accountId, connected);
     } catch (error) {
       if (this.connectionEpochs.get(accountId) !== connectionEpoch) return;
@@ -210,8 +299,16 @@ export class MetaProvider implements ChannelProvider {
       const domainError =
         error instanceof DomainError
           ? error
-          : new DomainError("META_GRAPH_UNAVAILABLE", 502, "Meta Graph API validation request failed");
-      await this.repository.updateMetaVerification({ accountId, enabled: false, error: domainError.message });
+          : new DomainError(
+              "META_GRAPH_UNAVAILABLE",
+              502,
+              "Meta Graph API validation request failed",
+            );
+      await this.repository.updateMetaVerification({
+        accountId,
+        enabled: false,
+        error: domainError.message,
+      });
       const failed = await this.repository.updateAccountStatus(
         accountId,
         domainError.code === "META_CREDENTIAL_INVALID" ||
@@ -219,7 +316,7 @@ export class MetaProvider implements ChannelProvider {
           domainError.code === "META_WABA_MISMATCH"
           ? "credential_invalid"
           : "degraded",
-        { error: domainError.message }
+        { error: domainError.message },
       );
       this.realtime.publish("account.connection.changed", accountId, failed);
       throw domainError;
@@ -228,7 +325,8 @@ export class MetaProvider implements ChannelProvider {
 
   async disconnect(accountId: string): Promise<void> {
     const account = await this.repository.getAccount(accountId);
-    if (!account || account.provider !== "meta") throw new DomainError("META_ACCOUNT_NOT_FOUND", 404, "Meta account not found");
+    if (!account || account.provider !== "meta")
+      throw new DomainError("META_ACCOUNT_NOT_FOUND", 404, "Meta account not found");
     this.connectionEpochs.set(accountId, (this.connectionEpochs.get(accountId) ?? 0) + 1);
     this.connected.delete(accountId);
     await this.repository.setMetaSendingEnabled(accountId, false);
@@ -258,19 +356,22 @@ export class MetaProvider implements ChannelProvider {
       language: { code: command.languageCode },
       ...(command.bodyParameters.length > 0
         ? {
-            components: [{
-              type: "body",
-              parameters: command.bodyParameters.map((text) => ({ type: "text", text }))
-            }]
+            components: [
+              {
+                type: "body",
+                parameters: command.bodyParameters.map((text) => ({ type: "text", text })),
+              },
+            ],
           }
-        : {})
+        : {}),
     };
-    const parameterSummary = command.bodyParameters.length > 0 ? ` · 参数：${command.bodyParameters.join(" | ")}` : "";
+    const parameterSummary =
+      command.bodyParameters.length > 0 ? ` · 参数：${command.bodyParameters.join(" | ")}` : "";
     const send = this.sendPreparedMessage(
       command,
       `[Meta 模板] ${command.templateName} (${command.languageCode})${parameterSummary}`,
       false,
-      { type: "template", template }
+      { type: "template", template },
     );
     this.pendingSends.set(pendingKey, send);
     try {
@@ -281,12 +382,10 @@ export class MetaProvider implements ChannelProvider {
   }
 
   private async sendMessageOnce(command: SendMessageCommand): Promise<ChatMessage> {
-    return this.sendPreparedMessage(
-      command,
-      command.body,
-      true,
-      { type: "text", text: { preview_url: false, body: command.body } }
-    );
+    return this.sendPreparedMessage(command, command.body, true, {
+      type: "text",
+      text: { preview_url: false, body: command.body },
+    });
   }
 
   /**
@@ -312,29 +411,49 @@ export class MetaProvider implements ChannelProvider {
     const account = await this.repository.getAccount(command.accountId);
     const conversation = await this.repository.getConversation(command.conversationId);
     const credential = await this.repository.getMetaCredentialSecret(command.accountId);
-    if (!account || account.provider !== "meta" || account.status !== "connected" || !credential?.sendingEnabled) {
+    if (
+      !account ||
+      account.provider !== "meta" ||
+      account.status !== "connected" ||
+      !credential?.sendingEnabled
+    ) {
       throw new DomainError("ACCOUNT_NOT_CONNECTED", 409, "Selected account is not connected");
     }
     if (!conversation || conversation.accountId !== command.accountId) {
-      throw new DomainError("ACCOUNT_CONVERSATION_MISMATCH", 409, "Account and conversation do not match");
+      throw new DomainError(
+        "ACCOUNT_CONVERSATION_MISMATCH",
+        409,
+        "Account and conversation do not match",
+      );
     }
 
-    const existing = await this.repository.findMessageByIdempotency(command.accountId, undefined, command.clientMessageId);
+    const existing = await this.repository.findMessageByIdempotency(
+      command.accountId,
+      undefined,
+      command.clientMessageId,
+    );
     if (existing) return existing;
 
     // 媒体消息属于自由格式消息：只在 24 小时客服窗口内可发，窗口外必须改用已审核模板。
     const lastInboundAt = await this.repository.getLastInboundAt(conversation.id);
     const lastInboundTime = lastInboundAt ? new Date(lastInboundAt).getTime() : Number.NaN;
-    if (!Number.isFinite(lastInboundTime) || Date.now() - lastInboundTime > META_SERVICE_WINDOW_MS) {
+    if (
+      !Number.isFinite(lastInboundTime) ||
+      Date.now() - lastInboundTime > META_SERVICE_WINDOW_MS
+    ) {
       throw new DomainError(
         "TEMPLATE_REQUIRED",
         409,
-        "Outside the Meta 24-hour customer service window; an approved template is required"
+        "Outside the Meta 24-hour customer service window; an approved template is required",
       );
     }
 
     if (!/^[1-9]\d{7,14}$/u.test(conversation.providerConversationId)) {
-      throw new DomainError("INVALID_META_RECIPIENT", 422, "Meta recipient must be a valid WhatsApp ID");
+      throw new DomainError(
+        "INVALID_META_RECIPIENT",
+        422,
+        "Meta recipient must be a valid WhatsApp ID",
+      );
     }
 
     const storedBody = command.caption.trim() || command.fileName;
@@ -347,7 +466,11 @@ export class MetaProvider implements ChannelProvider {
       body: storedBody,
       status: "sending",
       sourceLanguage: command.caption.trim() ? detectLanguage(command.caption.trim()) : null,
-      media: { fileName: command.fileName, mimeType: command.mimeType, sizeBytes: command.buffer.byteLength }
+      media: {
+        fileName: command.fileName,
+        mimeType: command.mimeType,
+        sizeBytes: command.buffer.byteLength,
+      },
     });
     this.realtime.publish("message.accepted", command.accountId, message);
 
@@ -355,12 +478,21 @@ export class MetaProvider implements ChannelProvider {
     const mediaType = metaMediaType(command.kind);
     let mediaId: string;
     try {
-      mediaId = await this.uploadMedia(credential.graphApiVersion, credential.phoneNumberId, authorization, mediaType, command);
+      mediaId = await this.uploadMedia(
+        credential.graphApiVersion,
+        credential.phoneNumberId,
+        authorization,
+        mediaType,
+        command,
+      );
     } catch (error) {
       // 上传失败也必须收敛消息状态：否则这条消息会永远停在 sending，用户以为还在发。
       // 4xx 是确定被拒（failed），5xx/超时是不确定（unknown）。
       const deterministic = error instanceof DomainError && error.code === "META_MEDIA_REJECTED";
-      const marked = await this.repository.updateMessageStatus(message.id, deterministic ? "failed" : "unknown");
+      const marked = await this.repository.updateMessageStatus(
+        message.id,
+        deterministic ? "failed" : "unknown",
+      );
       this.realtime.publish("message.status.changed", command.accountId, marked);
       throw error;
     }
@@ -369,7 +501,10 @@ export class MetaProvider implements ChannelProvider {
       if (command.caption.trim()) mediaObject.caption = command.caption.trim();
       if (mediaType === "document") mediaObject.filename = command.fileName;
 
-      const messagesUrl = this.graphUrl(credential.graphApiVersion, `${credential.phoneNumberId}/messages`);
+      const messagesUrl = this.graphUrl(
+        credential.graphApiVersion,
+        `${credential.phoneNumberId}/messages`,
+      );
       const response = await fetch(messagesUrl, {
         ...outboundProxyInit(messagesUrl.toString()),
         method: "POST",
@@ -379,18 +514,21 @@ export class MetaProvider implements ChannelProvider {
           recipient_type: "individual",
           to: conversation.providerConversationId,
           type: mediaType,
-          [mediaType]: mediaObject
+          [mediaType]: mediaObject,
         }),
-        signal: AbortSignal.timeout(30_000)
+        signal: AbortSignal.timeout(30_000),
       });
       if (!response.ok) {
-        const status = response.status >= 400 && response.status < 500 && response.status !== 408 ? "failed" : "unknown";
+        const status =
+          response.status >= 400 && response.status < 500 && response.status !== 408
+            ? "failed"
+            : "unknown";
         const updated = await this.repository.updateMessageStatus(message.id, status);
         this.realtime.publish("message.status.changed", command.accountId, updated);
         throw new DomainError(
           status === "failed" ? "META_SEND_REJECTED" : "META_SEND_UNCERTAIN",
           status === "failed" ? 422 : 502,
-          `Meta Graph API media send failed (HTTP ${response.status})`
+          `Meta Graph API media send failed (HTTP ${response.status})`,
         );
       }
       const payload = (await response.json()) as { messages?: Array<{ id?: string }> };
@@ -398,16 +536,28 @@ export class MetaProvider implements ChannelProvider {
       if (!providerMessageId) {
         const unknown = await this.repository.updateMessageStatus(message.id, "unknown");
         this.realtime.publish("message.status.changed", command.accountId, unknown);
-        throw new DomainError("META_SEND_UNCERTAIN", 502, "Meta Graph API did not return a message ID");
+        throw new DomainError(
+          "META_SEND_UNCERTAIN",
+          502,
+          "Meta Graph API did not return a message ID",
+        );
       }
-      const accepted = await this.repository.updateMessageStatus(message.id, "accepted", providerMessageId);
+      const accepted = await this.repository.updateMessageStatus(
+        message.id,
+        "accepted",
+        providerMessageId,
+      );
       this.realtime.publish("message.status.changed", command.accountId, accepted);
       return accepted;
     } catch (error) {
       if (error instanceof DomainError) throw error;
       const unknown = await this.repository.updateMessageStatus(message.id, "unknown");
       this.realtime.publish("message.status.changed", command.accountId, unknown);
-      throw new DomainError("META_SEND_UNCERTAIN", 502, "Meta Graph API media send result is unknown");
+      throw new DomainError(
+        "META_SEND_UNCERTAIN",
+        502,
+        "Meta Graph API media send result is unknown",
+      );
     }
   }
 
@@ -416,7 +566,7 @@ export class MetaProvider implements ChannelProvider {
     phoneNumberId: string,
     authorization: string,
     mediaType: "image" | "video" | "document",
-    command: SendMediaCommand
+    command: SendMediaCommand,
   ): Promise<string> {
     const url = this.graphUrl(graphApiVersion, `${phoneNumberId}/media`);
     const form = new FormData();
@@ -428,17 +578,24 @@ export class MetaProvider implements ChannelProvider {
       method: "POST",
       headers: { authorization },
       body: form,
-      signal: AbortSignal.timeout(60_000)
+      signal: AbortSignal.timeout(60_000),
     });
     if (!response.ok) {
       throw new DomainError(
-        response.status >= 400 && response.status < 500 && response.status !== 408 ? "META_MEDIA_REJECTED" : "META_GRAPH_UNAVAILABLE",
+        response.status >= 400 && response.status < 500 && response.status !== 408
+          ? "META_MEDIA_REJECTED"
+          : "META_GRAPH_UNAVAILABLE",
         response.status >= 400 && response.status < 500 && response.status !== 408 ? 422 : 502,
-        `Meta media upload failed (HTTP ${response.status})`
+        `Meta media upload failed (HTTP ${response.status})`,
       );
     }
     const payload = (await response.json()) as { id?: string };
-    if (!payload.id) throw new DomainError("META_MEDIA_REJECTED", 422, "Meta media upload did not return a media ID");
+    if (!payload.id)
+      throw new DomainError(
+        "META_MEDIA_REJECTED",
+        422,
+        "Meta media upload did not return a media ID",
+      );
     return payload.id;
   }
 
@@ -447,35 +604,55 @@ export class MetaProvider implements ChannelProvider {
     command: Pick<SendMessageCommand, "accountId" | "conversationId" | "clientMessageId">,
     storedBody: string,
     requiresServiceWindow: boolean,
-    graphContent: Record<string, unknown>
+    graphContent: Record<string, unknown>,
   ): Promise<ChatMessage> {
     const account = await this.repository.getAccount(command.accountId);
     const conversation = await this.repository.getConversation(command.conversationId);
     const credential = await this.repository.getMetaCredentialSecret(command.accountId);
-    if (!account || account.provider !== "meta" || account.status !== "connected" || !credential?.sendingEnabled) {
+    if (
+      !account ||
+      account.provider !== "meta" ||
+      account.status !== "connected" ||
+      !credential?.sendingEnabled
+    ) {
       throw new DomainError("ACCOUNT_NOT_CONNECTED", 409, "Selected account is not connected");
     }
     if (!conversation || conversation.accountId !== command.accountId) {
-      throw new DomainError("ACCOUNT_CONVERSATION_MISMATCH", 409, "Account and conversation do not match");
+      throw new DomainError(
+        "ACCOUNT_CONVERSATION_MISMATCH",
+        409,
+        "Account and conversation do not match",
+      );
     }
 
-    const existing = await this.repository.findMessageByIdempotency(command.accountId, undefined, command.clientMessageId);
+    const existing = await this.repository.findMessageByIdempotency(
+      command.accountId,
+      undefined,
+      command.clientMessageId,
+    );
     if (existing) return existing;
 
     if (requiresServiceWindow) {
       const lastInboundAt = await this.repository.getLastInboundAt(conversation.id);
       const lastInboundTime = lastInboundAt ? new Date(lastInboundAt).getTime() : Number.NaN;
-      if (!Number.isFinite(lastInboundTime) || Date.now() - lastInboundTime > META_SERVICE_WINDOW_MS) {
+      if (
+        !Number.isFinite(lastInboundTime) ||
+        Date.now() - lastInboundTime > META_SERVICE_WINDOW_MS
+      ) {
         throw new DomainError(
           "TEMPLATE_REQUIRED",
           409,
-          "Outside the Meta 24-hour customer service window; an approved template is required"
+          "Outside the Meta 24-hour customer service window; an approved template is required",
         );
       }
     }
 
     if (!/^[1-9]\d{7,14}$/u.test(conversation.providerConversationId)) {
-      throw new DomainError("INVALID_META_RECIPIENT", 422, "Meta recipient must be a valid WhatsApp ID");
+      throw new DomainError(
+        "INVALID_META_RECIPIENT",
+        422,
+        "Meta recipient must be a valid WhatsApp ID",
+      );
     }
 
     const message = await this.repository.createMessage({
@@ -485,35 +662,41 @@ export class MetaProvider implements ChannelProvider {
       direction: "outbound",
       body: storedBody,
       status: "sending",
-      sourceLanguage: detectLanguage(storedBody)
+      sourceLanguage: detectLanguage(storedBody),
     });
     this.realtime.publish("message.accepted", command.accountId, message);
 
     try {
-      const messagesUrl = this.graphUrl(credential.graphApiVersion, `${credential.phoneNumberId}/messages`);
+      const messagesUrl = this.graphUrl(
+        credential.graphApiVersion,
+        `${credential.phoneNumberId}/messages`,
+      );
       const response = await fetch(messagesUrl, {
         ...outboundProxyInit(messagesUrl.toString()),
         method: "POST",
         headers: {
           authorization: `Bearer ${this.encryption.decrypt(credential.accessTokenCipher)}`,
-          "content-type": "application/json"
+          "content-type": "application/json",
         },
         body: JSON.stringify({
           messaging_product: "whatsapp",
           recipient_type: "individual",
           to: conversation.providerConversationId,
-          ...graphContent
+          ...graphContent,
         }),
-        signal: AbortSignal.timeout(20_000)
+        signal: AbortSignal.timeout(20_000),
       });
       if (!response.ok) {
-        const status = response.status >= 400 && response.status < 500 && response.status !== 408 ? "failed" : "unknown";
+        const status =
+          response.status >= 400 && response.status < 500 && response.status !== 408
+            ? "failed"
+            : "unknown";
         const updated = await this.repository.updateMessageStatus(message.id, status);
         this.realtime.publish("message.status.changed", command.accountId, updated);
         throw new DomainError(
           status === "failed" ? "META_SEND_REJECTED" : "META_SEND_UNCERTAIN",
           status === "failed" ? 422 : 502,
-          `Meta Graph API send failed (HTTP ${response.status})`
+          `Meta Graph API send failed (HTTP ${response.status})`,
         );
       }
       const payload = (await response.json()) as { messages?: Array<{ id?: string }> };
@@ -521,9 +704,17 @@ export class MetaProvider implements ChannelProvider {
       if (!providerMessageId) {
         const unknown = await this.repository.updateMessageStatus(message.id, "unknown");
         this.realtime.publish("message.status.changed", command.accountId, unknown);
-        throw new DomainError("META_SEND_UNCERTAIN", 502, "Meta Graph API did not return a message ID");
+        throw new DomainError(
+          "META_SEND_UNCERTAIN",
+          502,
+          "Meta Graph API did not return a message ID",
+        );
       }
-      const accepted = await this.repository.updateMessageStatus(message.id, "accepted", providerMessageId);
+      const accepted = await this.repository.updateMessageStatus(
+        message.id,
+        "accepted",
+        providerMessageId,
+      );
       this.realtime.publish("message.status.changed", command.accountId, accepted);
       void this.translation.processIncoming(accepted).catch(() => {
         this.publishTranslationFailure(command.accountId);
@@ -539,11 +730,12 @@ export class MetaProvider implements ChannelProvider {
 
   async syncContacts(accountId: string): Promise<ContactSyncResult> {
     const account = await this.repository.getAccount(accountId);
-    if (!account || account.provider !== "meta") throw new DomainError("META_ACCOUNT_NOT_FOUND", 404, "Meta account not found");
+    if (!account || account.provider !== "meta")
+      throw new DomainError("META_ACCOUNT_NOT_FOUND", 404, "Meta account not found");
     const contacts = await this.repository.listContacts(accountId);
     const result = {
       count: contacts.length,
-      note: "Meta standard Cloud API does not expose a full address book; this count only includes known interactions, manual contacts, and CRM imports."
+      note: "Meta standard Cloud API does not expose a full address book; this count only includes known interactions, manual contacts, and CRM imports.",
     };
     this.realtime.publish("contact.sync.progress", accountId, { status: "completed", ...result });
     return result;
@@ -551,7 +743,8 @@ export class MetaProvider implements ChannelProvider {
 
   async resolveContactAddress(accountId: string, phone: string): Promise<string | null> {
     const account = await this.repository.getAccount(accountId);
-    if (!account || account.provider !== "meta") throw new DomainError("META_ACCOUNT_NOT_FOUND", 404, "Meta account not found");
+    if (!account || account.provider !== "meta")
+      throw new DomainError("META_ACCOUNT_NOT_FOUND", 404, "Meta account not found");
     return isE164PhoneNumber(phone) ? phone.slice(1) : null;
   }
 
@@ -565,7 +758,11 @@ export class MetaProvider implements ChannelProvider {
     this.pendingSends.clear();
   }
 
-  async verifyWebhookSubscription(webhookKey: string, mode: string, verifyToken: string): Promise<boolean> {
+  async verifyWebhookSubscription(
+    webhookKey: string,
+    mode: string,
+    verifyToken: string,
+  ): Promise<boolean> {
     if (mode !== "subscribe") return false;
     const app = await this.repository.getMetaAppSecretByWebhookKey(webhookKey);
     if (!app) return false;
@@ -573,13 +770,24 @@ export class MetaProvider implements ChannelProvider {
     return maskSafeEqual(actualDigest, app.verifyTokenDigest);
   }
 
-  async handleWebhook(webhookKey: string, signature: string | undefined, rawBody: Buffer): Promise<void> {
+  async handleWebhook(
+    webhookKey: string,
+    signature: string | undefined,
+    rawBody: Buffer,
+  ): Promise<void> {
     const app = await this.repository.getMetaAppSecretByWebhookKey(webhookKey);
-    if (!app) throw new DomainError("META_WEBHOOK_NOT_FOUND", 404, "Meta webhook configuration not found");
+    if (!app)
+      throw new DomainError("META_WEBHOOK_NOT_FOUND", 404, "Meta webhook configuration not found");
     const signatureHex = signature?.startsWith("sha256=") ? signature.slice(7) : "";
-    const expected = createHmac("sha256", this.encryption.decrypt(app.appSecretCipher)).update(rawBody).digest("hex");
+    const expected = createHmac("sha256", this.encryption.decrypt(app.appSecretCipher))
+      .update(rawBody)
+      .digest("hex");
     if (!maskSafeEqual(signatureHex, expected)) {
-      throw new DomainError("META_WEBHOOK_SIGNATURE_INVALID", 401, "Invalid Meta webhook signature");
+      throw new DomainError(
+        "META_WEBHOOK_SIGNATURE_INVALID",
+        401,
+        "Invalid Meta webhook signature",
+      );
     }
 
     let payload: MetaWebhookPayload;
@@ -591,11 +799,11 @@ export class MetaProvider implements ChannelProvider {
     const event = await this.repository.createMetaWebhookEvent({
       appConfigId: app.id,
       eventHash: createHash("sha256").update(rawBody).digest("hex"),
-      payloadCipher: this.encryption.encrypt(rawBody.toString("utf8"))
+      payloadCipher: this.encryption.encrypt(rawBody.toString("utf8")),
     });
     const claimed = await this.repository.claimMetaWebhookEvent(event.id, {
       maxAttempts: 8,
-      staleBefore: new Date(Date.now() - 5 * 60 * 1_000).toISOString()
+      staleBefore: new Date(Date.now() - 5 * 60 * 1_000).toISOString(),
     });
     if (!claimed) return;
 
@@ -605,7 +813,7 @@ export class MetaProvider implements ChannelProvider {
     } catch (error) {
       await this.repository.markMetaWebhookEventFailed(
         claimed.id,
-        error instanceof Error ? error.message : "Meta webhook processing failed"
+        error instanceof Error ? error.message : "Meta webhook processing failed",
       );
       throw error;
     }
@@ -617,12 +825,12 @@ export class MetaProvider implements ChannelProvider {
     const candidates = await this.repository.listRecoverableMetaWebhookEvents({
       maxAttempts: 8,
       staleBefore: new Date(Date.now() - 5 * 60 * 1_000).toISOString(),
-      limit: 100
+      limit: 100,
     });
     for (const event of candidates) {
       const claimed = await this.repository.claimMetaWebhookEvent(event.id, {
         maxAttempts: 8,
-        staleBefore: new Date(Date.now() - 5 * 60 * 1_000).toISOString()
+        staleBefore: new Date(Date.now() - 5 * 60 * 1_000).toISOString(),
       });
       if (!claimed) continue;
       try {
@@ -634,7 +842,7 @@ export class MetaProvider implements ChannelProvider {
       } catch (error) {
         await this.repository.markMetaWebhookEventFailed(
           claimed.id,
-          error instanceof Error ? error.message : "Meta webhook recovery failed"
+          error instanceof Error ? error.message : "Meta webhook recovery failed",
         );
         failed += 1;
       }
@@ -642,16 +850,25 @@ export class MetaProvider implements ChannelProvider {
     return { processed, failed };
   }
 
-  private async processWebhookPayload(payload: MetaWebhookPayload, appConfigId: string): Promise<void> {
+  private async processWebhookPayload(
+    payload: MetaWebhookPayload,
+    appConfigId: string,
+  ): Promise<void> {
     if (payload.object !== "whatsapp_business_account") return;
 
     for (const entry of payload.entry ?? []) {
       for (const change of entry.changes ?? []) {
         if (change.field !== "messages" || !change.value?.metadata?.phone_number_id) continue;
-        const credential = await this.repository.getMetaCredentialByPhoneNumberId(change.value.metadata.phone_number_id);
-        if (!credential || credential.appConfigId !== appConfigId || (entry.id && entry.id !== credential.wabaId)) {
+        const credential = await this.repository.getMetaCredentialByPhoneNumberId(
+          change.value.metadata.phone_number_id,
+        );
+        if (
+          !credential ||
+          credential.appConfigId !== appConfigId ||
+          (entry.id && entry.id !== credential.wabaId)
+        ) {
           await this.repository.audit("meta.webhook.orphan", "meta_app", appConfigId, "ignored", {
-            phoneNumberId: change.value.metadata.phone_number_id
+            phoneNumberId: change.value.metadata.phone_number_id,
           });
           continue;
         }
@@ -659,9 +876,15 @@ export class MetaProvider implements ChannelProvider {
         const account = await this.repository.getAccount(credential.accountId);
         if (!credential.sendingEnabled || account?.status !== "connected") {
           await this.processStatuses(credential.accountId, change.value);
-          await this.repository.audit("meta.webhook.paused", "account", credential.accountId, "ignored", {
-            inboundMessages: change.value.messages?.length ?? 0
-          });
+          await this.repository.audit(
+            "meta.webhook.paused",
+            "account",
+            credential.accountId,
+            "ignored",
+            {
+              inboundMessages: change.value.messages?.length ?? 0,
+            },
+          );
           continue;
         }
         await this.processInboundMessages(credential.accountId, change.value);
@@ -684,12 +907,12 @@ export class MetaProvider implements ChannelProvider {
         displayName: profile?.name,
         phone,
         source: "meta",
-        origin: "inbound_message"
+        origin: "inbound_message",
       });
       const conversation = await this.repository.upsertConversation({
         accountId,
         contactId: contact.id,
-        providerConversationId: item.from
+        providerConversationId: item.from,
       });
       const content = inboundMessageContent(item);
       const message = await this.repository.createMessage({
@@ -701,14 +924,16 @@ export class MetaProvider implements ChannelProvider {
         body: content.body,
         status: "delivered",
         sourceLanguage: content.messageType === "text" ? detectLanguage(content.body) : null,
-        occurredAt: webhookTimestamp(item.timestamp)
+        occurredAt: webhookTimestamp(item.timestamp),
       });
       this.realtime.publish("contact.upserted", accountId, contact);
       this.realtime.publish("conversation.upserted", accountId, conversation);
       this.realtime.publish("message.received", accountId, message);
 
       const accountOwner = await this.repository.getAccount(accountId);
-      const preference = await this.repository.getTranslationPreference(accountOwner?.ownerUserId ?? undefined);
+      const preference = await this.repository.getTranslationPreference(
+        accountOwner?.ownerUserId ?? undefined,
+      );
       if (preference.crmAutoCreate && !contact.crmContactId) {
         const crmContact = await this.repository.createCrmContact(contact.id);
         this.realtime.publish("crm.contact.created", accountId, crmContact);
@@ -730,7 +955,7 @@ export class MetaProvider implements ChannelProvider {
       const updated = await this.repository.updateMessageStatusMonotonic(existing.id, status);
       this.realtime.publish("message.status.changed", accountId, {
         ...updated,
-        providerOccurredAt: webhookTimestamp(item.timestamp) ?? null
+        providerOccurredAt: webhookTimestamp(item.timestamp) ?? null,
       });
     }
   }
@@ -743,7 +968,7 @@ export class MetaProvider implements ChannelProvider {
     this.realtime.publish("provider.event.failed", accountId, {
       provider: "meta",
       event: "translation.processIncoming",
-      error: "Automatic translation failed"
+      error: "Automatic translation failed",
     });
   }
 }

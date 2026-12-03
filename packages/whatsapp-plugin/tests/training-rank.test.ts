@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { TrainingLibraryService, type TrainingLibraryEntry } from "../src/server/services/training-library-service";
+import {
+  TrainingLibraryService,
+  type TrainingLibraryEntry,
+} from "../src/server/services/training-library-service";
 
 /**
  * 检索排序的回归测试（2026-10-20 自测后补）。
@@ -10,7 +13,9 @@ import { TrainingLibraryService, type TrainingLibraryEntry } from "../src/server
  * - 客户只发 `price?`，直接甩 TR700 的价 → 型号不匹配要降权；
  * - 客户只发 `price?`，被 200 字聊天记录抢答 → 短查询只认问法条目。
  */
-function entry(partial: Partial<TrainingLibraryEntry> & Pick<TrainingLibraryEntry, "id" | "question">): TrainingLibraryEntry {
+function entry(
+  partial: Partial<TrainingLibraryEntry> & Pick<TrainingLibraryEntry, "id" | "question">,
+): TrainingLibraryEntry {
   return {
     kind: "qa",
     answer: "answer",
@@ -18,7 +23,7 @@ function entry(partial: Partial<TrainingLibraryEntry> & Pick<TrainingLibraryEntr
     priority: 100,
     tags: [],
     enabled: true,
-    ...partial
+    ...partial,
   } as TrainingLibraryEntry;
 }
 
@@ -32,15 +37,24 @@ const ENTRIES: TrainingLibraryEntry[] = [
   entry({ id: "price-generic", question: "What's your price?", languages: ["en"] }),
   // 真实库里就这条：问法像、分数高，但**绑死了型号**。`price?` 时它的分数
   // （0.40）比泛问条目（0.33）高，只有型号降权能把它压下去。
-  entry({ id: "price-fob", question: "Please quote your best FOB price for TR700", languages: ["en"] }),
+  entry({
+    id: "price-fob",
+    question: "Please quote your best FOB price for TR700",
+    languages: ["en"],
+  }),
   // 真实库里的长聊天记录：恰好含 quote + price 两个词，分数同样 0.40。
   // 只有「短查询只认问法条目」能拦住它。
   entry({
     id: "noise-long",
-    question: "We would like to do DDP method deliver to our factory as discussed, please quote your best price and check the customs fee for us",
-    languages: ["en"]
+    question:
+      "We would like to do DDP method deliver to our factory as discussed, please quote your best price and check the customs fee for us",
+    languages: ["en"],
   }),
-  entry({ id: "indicator-generic", question: "I want to buy the indicator Weighing indicator Can you send", languages: ["en"] })
+  entry({
+    id: "indicator-generic",
+    question: "I want to buy the indicator Weighing indicator Can you send",
+    languages: ["en"],
+  }),
 ];
 
 const ids = (query: string) => service.rankQa(query, ENTRIES).map((hit) => hit.entry.id);
@@ -58,7 +72,9 @@ describe("训练库检索排序", () => {
   });
 
   it("quotation 问价能召回型号价格条目，而不是泛问", () => {
-    expect(ids("Can you give me a quotation for the TR700 weighing indicator?")[0]).toBe("price-en");
+    expect(ids("Can you give me a quotation for the TR700 weighing indicator?")[0]).toBe(
+      "price-en",
+    );
   });
 
   it("客户没提型号时不把绑死型号的条目排在前面（防止报错型号价）", () => {

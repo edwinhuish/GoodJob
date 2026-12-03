@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment -- 无 @types/three，整文件跳过类型检查 */
 // @ts-nocheck
 // 3D 单证星球：客户=恒星，单据=轨道卫星。基于 three 的沉浸式可视化。
 // 无 @types/three，故整文件跳过类型检查（Vite/esbuild 运行时不查类型）。
@@ -25,7 +26,7 @@ export interface PlanetMountOptions {
   onSelectDocument?: (documentId: string) => void;
 }
 
-const PALETTE = [0x1D9E75, 0xD85A30, 0xBA7517, 0x185FA5, 0x534AB7, 0x993556, 0x0F6E56, 0x854F0B];
+const PALETTE = [0x1d9e75, 0xd85a30, 0xba7517, 0x185fa5, 0x534ab7, 0x993556, 0x0f6e56, 0x854f0b];
 
 function injectStyles() {
   if (document.getElementById("planet-styles")) return;
@@ -115,7 +116,7 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
   }
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0C1A3A);
+  scene.background = new THREE.Color(0x0c1a3a);
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
   camera.position.set(0, 2, 16);
@@ -137,13 +138,25 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
 
   // 中心 GoodJob 发光球 + 光晕
   const coreGeo = new THREE.SphereGeometry(1.5, 48, 48);
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0x534AB7, emissive: 0x534AB7, emissiveIntensity: 0.7, roughness: 0.4 });
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: 0x534ab7,
+    emissive: 0x534ab7,
+    emissiveIntensity: 0.7,
+    roughness: 0.4,
+  });
   const core = new THREE.Mesh(coreGeo, coreMat);
   root.add(core);
   const haloGeo = new THREE.SphereGeometry(2.1, 48, 48);
-  const haloMat = new THREE.MeshBasicMaterial({ color: 0x7F77DD, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending });
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0x7f77dd,
+    transparent: true,
+    opacity: 0.18,
+    blending: THREE.AdditiveBlending,
+  });
   root.add(new THREE.Mesh(haloGeo, haloMat));
-  const coreLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeLabelTexture("GoodJob", 0xAFA9EC), transparent: true }));
+  const coreLabel = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: makeLabelTexture("GoodJob", 0xafa9ec), transparent: true }),
+  );
   coreLabel.scale.set(3, 0.75, 1);
   coreLabel.position.set(0, -2.6, 0);
   root.add(coreLabel);
@@ -158,7 +171,7 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
     const dirVec = new THREE.Vector3(
       Math.sin(phi) * Math.cos(theta),
       Math.sin(phi) * Math.sin(theta),
-      Math.cos(phi)
+      Math.cos(phi),
     );
     const pos = dirVec.clone().multiplyScalar(starRadius);
 
@@ -168,13 +181,23 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
 
     const color = PALETTE[i % PALETTE.length];
     const starGeo = new THREE.SphereGeometry(0.55, 32, 32);
-    const starMat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.5 });
+    const starMat = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 0.35,
+      roughness: 0.5,
+    });
     const star = new THREE.Mesh(starGeo, starMat);
     star.userData = { customerId: customer.id, baseScale: 1, color };
     cgroup.add(star);
     customerMeshes.push(star);
 
-    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeLabelTexture(customer.company, color), transparent: true }));
+    const label = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: makeLabelTexture(customer.company, color),
+        transparent: true,
+      }),
+    );
     label.scale.set(2.6, 0.65, 1);
     label.position.set(0, 0.95, 0);
     cgroup.add(label);
@@ -185,7 +208,12 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
     docs.forEach((doc, j) => {
       const a = (j / Math.max(docs.length, 1)) * Math.PI * 2;
       const satGeo = new THREE.BoxGeometry(0.28, 0.36, 0.06);
-      const satMat = new THREE.MeshStandardMaterial({ color: 0xEAF0FF, emissive: 0x6b7fb0, emissiveIntensity: 0.2, roughness: 0.6 });
+      const satMat = new THREE.MeshStandardMaterial({
+        color: 0xeaf0ff,
+        emissive: 0x6b7fb0,
+        emissiveIntensity: 0.2,
+        roughness: 0.6,
+      });
       const sat = new THREE.Mesh(satGeo, satMat);
       sat.position.set(Math.cos(a) * orbitR, Math.sin(a) * orbitR, 0);
       sat.userData = { docId: doc.id, baseScale: 1 };
@@ -205,15 +233,24 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
     dotPositions[i * 3 + 2] = r * Math.cos(p);
   }
   dotsGeo.setAttribute("position", new THREE.BufferAttribute(dotPositions, 3));
-  scene.add(new THREE.Points(dotsGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, transparent: true, opacity: 0.6 })));
+  scene.add(
+    new THREE.Points(
+      dotsGeo,
+      new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, transparent: true, opacity: 0.6 }),
+    ),
+  );
 
   // 交互状态
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let hovered: THREE.Mesh | null = null;
   let dragging = false;
-  let downX = 0, downY = 0, downTime = 0, moved = 0;
-  let rotVelX = 0, rotVelY = 0;
+  let downX = 0,
+    downY = 0,
+    downTime = 0,
+    moved = 0;
+  let rotVelX = 0,
+    rotVelY = 0;
   let autoRotate = true;
 
   function setPointerFromEvent(e: PointerEvent) {
@@ -232,7 +269,8 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
       rotVelX = dy * 0.005;
       root.rotation.y += rotVelY;
       root.rotation.x = Math.min(Math.max(root.rotation.x + rotVelX, -1.2), 1.2);
-      downX = e.clientX; downY = e.clientY;
+      downX = e.clientX;
+      downY = e.clientY;
       autoRotate = false;
       tooltip.hidden = true;
       return;
@@ -261,9 +299,12 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
 
   function onPointerDown(e: PointerEvent) {
     dragging = true;
-    downX = e.clientX; downY = e.clientY; downTime = Date.now();
+    downX = e.clientX;
+    downY = e.clientY;
+    downTime = Date.now();
     moved = 0;
-    rotVelX = 0; rotVelY = 0;
+    rotVelX = 0;
+    rotVelY = 0;
   }
 
   function onPointerUp(e: PointerEvent) {
@@ -272,7 +313,12 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
     if (!wasClick) return;
     setPointerFromEvent(e);
     raycaster.setFromCamera(pointer, camera);
-    const satHits = raycaster.intersectObjects(root.children.flatMap((g) => (g as THREE.Group).children || []).filter((m) => m.userData?.docId), false);
+    const satHits = raycaster.intersectObjects(
+      root.children
+        .flatMap((g) => (g as THREE.Group).children || [])
+        .filter((m) => m.userData?.docId),
+      false,
+    );
     if (satHits[0]) {
       const docId = (satHits[0].object as THREE.Mesh).userData.docId;
       opts.onSelectDocument?.(docId);
@@ -298,7 +344,11 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
       ${docs.length ? docs.map((d) => `<button class="ps-doc" data-doc-id="${escapeHtml(d.id)}"><b>${escapeHtml(d.type)} · ${escapeHtml(d.number)}</b><span>${escapeHtml(d.title)} · ${escapeHtml(d.status)}</span></button>`).join("") : `<div class="ps-empty">该客户暂无关联单据</div>`}
     `;
     sidepanel.hidden = false;
-    sidepanel.querySelector<HTMLButtonElement>("#planetSideClose")?.addEventListener("click", () => { sidepanel.hidden = true; });
+    sidepanel
+      .querySelector<HTMLButtonElement>("#planetSideClose")
+      ?.addEventListener("click", () => {
+        sidepanel.hidden = true;
+      });
     sidepanel.querySelectorAll<HTMLButtonElement>(".ps-doc").forEach((btn) => {
       btn.addEventListener("click", () => opts.onSelectDocument?.(btn.dataset.docId || ""));
     });
@@ -331,8 +381,14 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
     raf = requestAnimationFrame(animate);
     if (autoRotate && !dragging) root.rotation.y += 0.0015;
     if (!dragging) {
-      if (Math.abs(rotVelY) > 0.0001) { root.rotation.y += rotVelY; rotVelY *= 0.95; }
-      if (Math.abs(rotVelX) > 0.0001) { root.rotation.x = Math.min(Math.max(root.rotation.x + rotVelX, -1.2), 1.2); rotVelX *= 0.95; }
+      if (Math.abs(rotVelY) > 0.0001) {
+        root.rotation.y += rotVelY;
+        rotVelY *= 0.95;
+      }
+      if (Math.abs(rotVelX) > 0.0001) {
+        root.rotation.x = Math.min(Math.max(root.rotation.x + rotVelX, -1.2), 1.2);
+        rotVelX *= 0.95;
+      }
     }
     haloMat.opacity = 0.16 + Math.sin(Date.now() * 0.002) * 0.05;
     renderer.render(scene, camera);
@@ -354,7 +410,8 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
       else if (mat) mat.dispose();
     });
     renderer.dispose();
-    if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
+    if (renderer.domElement.parentNode)
+      renderer.domElement.parentNode.removeChild(renderer.domElement);
     tooltip.hidden = true;
     sidepanel.hidden = true;
   }
@@ -363,5 +420,8 @@ export function mountPlanet(planetView: HTMLElement, opts: PlanetMountOptions) {
 }
 
 function escapeHtml(s: string): string {
-  return (s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
+  return (s || "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c,
+  );
 }

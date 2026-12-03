@@ -1,5 +1,6 @@
 export type LocalRunnerStatus = "active" | "revoked";
-export type LocalRunnerTaskStatus = "queued" | "running" | "cancelling" | "succeeded" | "failed" | "cancelled";
+export type LocalRunnerTaskStatus =
+  "queued" | "running" | "cancelling" | "succeeded" | "failed" | "cancelled";
 export type LocalRunnerExecutionMode = "read_only" | "workspace_write";
 export type LocalRunnerAdapter = "codex" | "workbuddy" | "muse";
 

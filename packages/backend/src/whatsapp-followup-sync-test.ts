@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import { getStore, setStore } from "./store.js";
 import type { CrmStore } from "./store.js";
 import type { AiModelConfig, SessionUser } from "./types.js";
@@ -20,7 +19,7 @@ import {
   sanitizeSummary,
   type FollowupSyncConversationInput,
   type FollowupSyncDeps,
-  type RefineTask
+  type RefineTask,
 } from "./whatsapp-followup-sync.js";
 
 // ---------------------------------------------------------------------------
@@ -43,32 +42,57 @@ function check(label: string, condition: boolean, detail?: unknown) {
     passed += 1;
     return;
   }
-  failures.push(`${label}${detail === undefined ? "" : ` → ${typeof detail === "string" ? detail : JSON.stringify(detail)}`}`);
+  failures.push(
+    `${label}${detail === undefined ? "" : ` → ${typeof detail === "string" ? detail : JSON.stringify(detail)}`}`,
+  );
 }
 
 const USER = { id: "u_followup", teamId: "t1", role: "sales" } as SessionUser;
 const RUN_DATE = "2026-10-15";
 
-function conversation(overrides: Partial<FollowupSyncConversationInput> = {}): FollowupSyncConversationInput {
+function conversation(
+  overrides: Partial<FollowupSyncConversationInput> = {},
+): FollowupSyncConversationInput {
   return {
     conversationId: overrides.conversationId ?? "wa:4915112345678@c.us",
     contactName: overrides.contactName ?? "Sofia",
     contactPhone: overrides.contactPhone ?? "+4915112345678",
     priorActivityId: overrides.priorActivityId,
     messages: overrides.messages ?? [
-      { direction: "inbound", occurredAt: `${RUN_DATE}T03:05:00.000Z`, body: "Please quote 500 units" },
-      { direction: "outbound", occurredAt: `${RUN_DATE}T03:10:00.000Z`, body: "Sure, sending the quotation today" }
-    ]
+      {
+        direction: "inbound",
+        occurredAt: `${RUN_DATE}T03:05:00.000Z`,
+        body: "Please quote 500 units",
+      },
+      {
+        direction: "outbound",
+        occurredAt: `${RUN_DATE}T03:10:00.000Z`,
+        body: "Sure, sending the quotation today",
+      },
+    ],
   };
 }
 
 function modelConfig(overrides: Partial<AiModelConfig> = {}): AiModelConfig {
   return {
-    id: "aim_1", provider: "openai-compatible", protocol: "openai-compatible", name: "mock",
-    baseUrl: "http://127.0.0.1:9", model: "mock-model", apiKey: "k", enabled: true, temperature: 0.1,
-    useLeadFinder: false, useWebsiteParse: false, useScoring: false, useEmailDraft: false, useExam: false,
-    ownerId: USER.id, teamId: USER.teamId, updatedAt: new Date().toISOString(),
-    ...overrides
+    id: "aim_1",
+    provider: "openai-compatible",
+    protocol: "openai-compatible",
+    name: "mock",
+    baseUrl: "http://127.0.0.1:9",
+    model: "mock-model",
+    apiKey: "k",
+    enabled: true,
+    temperature: 0.1,
+    useLeadFinder: false,
+    useWebsiteParse: false,
+    useScoring: false,
+    useEmailDraft: false,
+    useExam: false,
+    ownerId: USER.id,
+    teamId: USER.teamId,
+    updatedAt: new Date().toISOString(),
+    ...overrides,
   };
 }
 
@@ -76,7 +100,13 @@ const CLI_OK = '{"summary":"客户询问样品进度并等待我方安排","wort
 const CLI_SKIP = '{"summary":"","worthRecording":false}';
 
 interface TestRig {
-  store: { customers: any[]; customerActivities: any[]; leads?: any[]; internalMessages: any[]; persistCalls: number };
+  store: {
+    customers: any[];
+    customerActivities: any[];
+    leads?: any[];
+    internalMessages: any[];
+    persistCalls: number;
+  };
   leads: Array<Record<string, unknown>>;
   deps: FollowupSyncDeps;
   refineTasks: RefineTask[];
@@ -84,13 +114,15 @@ interface TestRig {
   drainRefines: () => Promise<void>;
 }
 
-function rig(options: {
-  customers?: any[];
-  aiConfig?: AiModelConfig | null;
-  aiCall?: FollowupSyncDeps["aiCall"];
-  cliRun?: FollowupSyncDeps["cliRun"];
-  withLeadStore?: boolean;
-} = {}): TestRig {
+function rig(
+  options: {
+    customers?: any[];
+    aiConfig?: AiModelConfig | null;
+    aiCall?: FollowupSyncDeps["aiCall"];
+    cliRun?: FollowupSyncDeps["cliRun"];
+    withLeadStore?: boolean;
+  } = {},
+): TestRig {
   const store: TestRig["store"] = {
     customers: options.customers ?? [],
     customerActivities: [],
@@ -99,23 +131,25 @@ function rig(options: {
     persistCalls: 0,
     async persist() {
       this.persistCalls += 1;
-    }
+    },
   };
-  const previous = getStore();
   setStore(store as unknown as CrmStore);
   const leads: Array<Record<string, unknown>> = [];
   const refineTasks: RefineTask[] = [];
   const deps: FollowupSyncDeps = {
     customersOf: () => store.customers,
-    aiConfig: () => options.aiConfig === undefined ? modelConfig() : options.aiConfig,
+    aiConfig: () => (options.aiConfig === undefined ? modelConfig() : options.aiConfig),
     createLead: (_user, input) => {
       leads.push(input);
       return { lead: { id: `lead_${leads.length}` }, duplicate: leads.length > 1 };
     },
-    cliRun: options.cliRun ?? (async () => CLI_OK) as FollowupSyncDeps["cliRun"],
-    aiCall: options.aiCall ?? (async () => '{"summary":"客户询问样品进度并确认联系方式","worthRecording":true}') as FollowupSyncDeps["aiCall"],
+    cliRun: options.cliRun ?? ((async () => CLI_OK) as FollowupSyncDeps["cliRun"]),
+    aiCall:
+      options.aiCall ??
+      ((async () =>
+        '{"summary":"客户询问样品进度并确认联系方式","worthRecording":true}') as FollowupSyncDeps["aiCall"]),
     enqueueRefine: (task) => refineTasks.push(task),
-    clock: () => new Date()
+    clock: () => new Date(),
   };
   return {
     store,
@@ -125,7 +159,7 @@ function rig(options: {
     async drainRefines() {
       const queue = refineTasks.splice(0);
       for (const task of queue) await executeRefineTask(task, deps);
-    }
+    },
   };
 }
 
@@ -135,73 +169,125 @@ function restoreStore(previous: unknown) {
 
 /* ---------- 纯函数：前缀与幂等键 ---------- */
 
-check("marker 打头且日期可读", followupMarker(RUN_DATE) === `[${FOLLOWUP_MARKER_PREFIX} ${RUN_DATE}]`);
+check(
+  "marker 打头且日期可读",
+  followupMarker(RUN_DATE) === `[${FOLLOWUP_MARKER_PREFIX} ${RUN_DATE}]`,
+);
 {
   const content = buildActivityContent(RUN_DATE, "客".repeat(5_000));
-  check("跟进正文一定 marker 打头且不超 2000 字", content.startsWith("[WhatsApp 自动同步 2026-10-15]") && content.length <= 2_000);
+  check(
+    "跟进正文一定 marker 打头且不超 2000 字",
+    content.startsWith("[WhatsApp 自动同步 2026-10-15]") && content.length <= 2_000,
+  );
 }
 {
   const first = leadExternalId("+49 151 1234 5678");
-  check("线索幂等键只由号码决定且不带日期", first === "whatsapp:+4915112345678" && leadExternalId("004915112345678") === first);
+  check(
+    "线索幂等键只由号码决定且不带日期",
+    first === "whatsapp:+4915112345678" && leadExternalId("004915112345678") === first,
+  );
 }
-check("号码归一：数字以外的字符全剥掉", normalizePhone("+49 (151) 1234-5678") === "+4915112345678" && normalizePhone("") === "");
+check(
+  "号码归一：数字以外的字符全剥掉",
+  normalizePhone("+49 (151) 1234-5678") === "+4915112345678" && normalizePhone("") === "",
+);
 
 /* ---------- 同步预演：只说结论，不写任何东西 ---------- */
 {
   const customers = [
     { id: "c1", company: "Nordwind GmbH", whatsappPhone: "+4915112345678" },
     { id: "c2", company: "Dup A", whatsapp: "+971501234567" },
-    { id: "c3", company: "Dup B", whatsappPhone: "+971501234567" }
+    { id: "c3", company: "Dup B", whatsappPhone: "+971501234567" },
   ];
-  const items = previewWhatsappFollowupSync(USER, {
-    runDate: RUN_DATE,
-    conversations: [
-      { conversationId: "wa:1", contactName: "Sofia", contactPhone: "+49 151 1234 5678" },
-      { conversationId: "wa:2", contactName: "Ahmed", contactPhone: "+971501234567" },
-      { conversationId: "wa:3", contactName: "New guy", contactPhone: "+44 7700 900123" }
-    ]
-  }, { customersOf: () => customers });
-  check("预演：命中唯一客户 → customer，并带客户公司名", items[0].match === "customer" && items[0].customerId === "c1" && items[0].customerName === "Nordwind GmbH", items[0]);
-  check("预演：号码对应多个客户 → ambiguous，且不指向任何客户", items[1].match === "ambiguous" && items[1].customerId === null, items[1]);
-  check("预演：号码不在 CRM → lead", items[2].match === "lead" && items[2].customerId === null, items[2]);
-  check("预演：号码写法不同也能命中（+49 151… 与 +49151…）", items[0].contactPhone !== customers[0].whatsappPhone && items[0].match === "customer");
+  const items = previewWhatsappFollowupSync(
+    USER,
+    {
+      runDate: RUN_DATE,
+      conversations: [
+        { conversationId: "wa:1", contactName: "Sofia", contactPhone: "+49 151 1234 5678" },
+        { conversationId: "wa:2", contactName: "Ahmed", contactPhone: "+971501234567" },
+        { conversationId: "wa:3", contactName: "New guy", contactPhone: "+44 7700 900123" },
+      ],
+    },
+    { customersOf: () => customers },
+  );
+  check(
+    "预演：命中唯一客户 → customer，并带客户公司名",
+    items[0].match === "customer" &&
+      items[0].customerId === "c1" &&
+      items[0].customerName === "Nordwind GmbH",
+    items[0],
+  );
+  check(
+    "预演：号码对应多个客户 → ambiguous，且不指向任何客户",
+    items[1].match === "ambiguous" && items[1].customerId === null,
+    items[1],
+  );
+  check(
+    "预演：号码不在 CRM → lead",
+    items[2].match === "lead" && items[2].customerId === null,
+    items[2],
+  );
+  check(
+    "预演：号码写法不同也能命中（+49 151… 与 +49151…）",
+    items[0].contactPhone !== customers[0].whatsappPhone && items[0].match === "customer",
+  );
 }
 {
-  const previous = getStore();
-  const probe = rig({ customers: [{ id: "c1", company: "Nordwind GmbH", whatsappPhone: "+4915112345678" }] });
-  try {
-    previewWhatsappFollowupSync(USER, {
+  const probe = rig({
+    customers: [{ id: "c1", company: "Nordwind GmbH", whatsappPhone: "+4915112345678" }],
+  });
+  previewWhatsappFollowupSync(
+    USER,
+    {
       runDate: RUN_DATE,
-      conversations: [{ conversationId: "wa:1", contactName: "Sofia", contactPhone: "+4915112345678" }]
-    }, probe.deps);
-    check(
-      "预演不写跟进、不建线索、不发站内信、不落库",
-      probe.store.customerActivities.length === 0 && probe.leads.length === 0 && probe.store.internalMessages.length === 0 && probe.store.persistCalls === 0
-    );
-  } finally {
-    restoreStore(previous);
-  }
+      conversations: [
+        { conversationId: "wa:1", contactName: "Sofia", contactPhone: "+4915112345678" },
+      ],
+    },
+    probe.deps,
+  );
+  check(
+    "预演不写跟进、不建线索、不发站内信、不落库",
+    probe.store.customerActivities.length === 0 &&
+      probe.leads.length === 0 &&
+      probe.store.internalMessages.length === 0 &&
+      probe.store.persistCalls === 0,
+  );
 }
 
 /* ---------- 纯函数：寒暄判据与基础跟进 ---------- */
 
 check(
   "问候/收到/纯表情都算寒暄",
-  ["Hi", "hello!", "OK", "收到", "你好", "您好", "哈喽", "嗨", "👍", "  "].every((text) => isGreetingLike(text))
+  ["Hi", "hello!", "OK", "收到", "你好", "您好", "哈喽", "嗨", "👍", "  "].every((text) =>
+    isGreetingLike(text),
+  ),
 );
 check(
   "带信息的句子不算寒暄",
-  ["Could you send the CE certificate?", "Please quote 500 units", "我们的样品下周寄出", "OK 下周一再联系"].every((text) => !isGreetingLike(text))
+  [
+    "Could you send the CE certificate?",
+    "Please quote 500 units",
+    "我们的样品下周寄出",
+    "OK 下周一再联系",
+  ].every((text) => !isGreetingLike(text)),
 );
 check(
   "有业务内容才值得记录；全寒暄判假（落轻互动）",
-  hasRecordableContent([{ body: "We need CE documents" }]) && !hasRecordableContent([{ body: "Hi" }, { body: "👍" }])
+  hasRecordableContent([{ body: "We need CE documents" }]) &&
+    !hasRecordableContent([{ body: "Hi" }, { body: "👍" }]),
 );
 check(
   "轻互动句只报条数（没有编造空间）",
-  greetingTouchSummary([{ body: "Hi" }, { body: "你好" }]) === "当日仅寒暄类互动（2 条），无具体业务内容，保持联系中"
+  greetingTouchSummary([{ body: "Hi" }, { body: "你好" }]) ===
+    "当日仅寒暄类互动（2 条），无具体业务内容，保持联系中",
 );
-check("占位句是用户定死的口径", sanitizeSummary("客户问价格 5000 USD") === "客户提到商务条件，需人工确认。" && sanitizeSummary("客户询问样品进度") === "客户询问样品进度");
+check(
+  "占位句是用户定死的口径",
+  sanitizeSummary("客户问价格 5000 USD") === "客户提到商务条件，需人工确认。" &&
+    sanitizeSummary("客户询问样品进度") === "客户询问样品进度",
+);
 
 /* ---------- 纯函数：两段式的第一段（基础跟进） ---------- */
 
@@ -209,15 +295,18 @@ check("占位句是用户定死的口径", sanitizeSummary("客户问价格 5000
   const basic = basicFollowupSummary(conversation());
   check(
     "基础跟进是纯统计：条数/收发/最后互动/补全说明，不含原文",
-    basic.includes("当日互动 2 条（接收 1 · 发出 1）")
-      && basic.includes("最后互动 03:10")
-      && basic.includes(BASIC_PENDING_NOTE)
-      && !basic.includes("Please quote")
+    basic.includes("当日互动 2 条（接收 1 · 发出 1）") &&
+      basic.includes("最后互动 03:10") &&
+      basic.includes(BASIC_PENDING_NOTE) &&
+      !basic.includes("Please quote"),
   );
   check(
     "全寒暄的基础跟进退轻互动模板",
-    basicFollowupSummary(conversation({ messages: [{ direction: "inbound", occurredAt: `${RUN_DATE}T01:00:00.000Z`, body: "Hi" }] }))
-      === greetingTouchSummary([{ body: "Hi" }])
+    basicFollowupSummary(
+      conversation({
+        messages: [{ direction: "inbound", occurredAt: `${RUN_DATE}T01:00:00.000Z`, body: "Hi" }],
+      }),
+    ) === greetingTouchSummary([{ body: "Hi" }]),
   );
 }
 
@@ -228,16 +317,25 @@ check("占位句是用户定死的口径", sanitizeSummary("客户问价格 5000
     contactName: "Sofia",
     contactPhone: "+34612140788",
     day: RUN_DATE,
-    messages: [{ direction: "inbound", occurredAt: `${RUN_DATE}T03:05:00.000Z`, body: "Please quote 500 units" }]
+    messages: [
+      {
+        direction: "inbound",
+        occurredAt: `${RUN_DATE}T03:05:00.000Z`,
+        body: "Please quote 500 units",
+      },
+    ],
   });
-  check("对话内容真的进了提示词", prompt.includes("Please quote 500 units") && prompt.includes(RUN_DATE));
+  check(
+    "对话内容真的进了提示词",
+    prompt.includes("Please quote 500 units") && prompt.includes(RUN_DATE),
+  );
   check(
     "禁令逐条在位：不复述商务数字、寒暄算轻互动、不调工具、只出 JSON",
-    prompt.includes("NEVER repeat prices, discounts")
-      && prompt.includes("worthRecording")
-      && prompt.includes("lightweight touch")
-      && prompt.includes("Do not call any tool")
-      && prompt.includes("JSON")
+    prompt.includes("NEVER repeat prices, discounts") &&
+      prompt.includes("worthRecording") &&
+      prompt.includes("lightweight touch") &&
+      prompt.includes("Do not call any tool") &&
+      prompt.includes("JSON"),
   );
 }
 
@@ -249,14 +347,40 @@ async function behaviorTests() {
     const previous = getStore();
     const rig1 = rig({ customers: [{ id: "c_1", whatsapp: "+4915112345678" }] });
     try {
-      const result = await runWhatsappFollowupSync(USER, {
-        runId: "run_1", runDate: RUN_DATE, timezone: "Asia/Shanghai", conversations: [conversation()]
-      }, rig1.deps);
-      check("命中客户：写入一条跟进", result.outcomes[0]?.status === "written" && result.outcomes[0]?.kind === "customer", result.outcomes[0]);
-      check("响应零 AI 延迟：engine=cli、pending=true、refineQueued=1",
-        result.engine === "cli" && result.outcomes[0]?.pending === true && result.refineQueued === 1, result);
-      check("跟进正文是基础统计且 marker 打头", String(rig1.store.customerActivities[0]?.content || "").startsWith("[WhatsApp 自动同步 2026-10-15]") && String(rig1.store.customerActivities[0]?.content || "").includes("当日互动 2 条"));
-      check("站内信已发且带补全说明", result.notificationSent && rig1.store.internalMessages.length === 1 && String(rig1.store.internalMessages[0]?.content || "").includes("AI 进展总结后台补全中"));
+      const result = await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_1",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [conversation()],
+        },
+        rig1.deps,
+      );
+      check(
+        "命中客户：写入一条跟进",
+        result.outcomes[0]?.status === "written" && result.outcomes[0]?.kind === "customer",
+        result.outcomes[0],
+      );
+      check(
+        "响应零 AI 延迟：engine=cli、pending=true、refineQueued=1",
+        result.engine === "cli" &&
+          result.outcomes[0]?.pending === true &&
+          result.refineQueued === 1,
+        result,
+      );
+      check(
+        "跟进正文是基础统计且 marker 打头",
+        String(rig1.store.customerActivities[0]?.content || "").startsWith(
+          "[WhatsApp 自动同步 2026-10-15]",
+        ) && String(rig1.store.customerActivities[0]?.content || "").includes("当日互动 2 条"),
+      );
+      check(
+        "站内信已发且带补全说明",
+        result.notificationSent &&
+          rig1.store.internalMessages.length === 1 &&
+          String(rig1.store.internalMessages[0]?.content || "").includes("AI 进展总结后台补全中"),
+      );
     } finally {
       restoreStore(previous);
     }
@@ -267,15 +391,31 @@ async function behaviorTests() {
     const previous = getStore();
     const rig2 = rig({ customers: [{ id: "c_1", whatsapp: "+4915112345678" }] });
     try {
-      const result = await runWhatsappFollowupSync(USER, {
-        runId: "run_2", runDate: RUN_DATE, timezone: "Asia/Shanghai", conversations: [conversation()]
-      }, rig2.deps);
+      const result = await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_2",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [conversation()],
+        },
+        rig2.deps,
+      );
       const activityId = result.outcomes[0]?.activityId || "";
       await rig2.drainRefines();
-      check("补全后仍是同一条跟进", rig2.store.customerActivities.length === 1 && rig2.store.customerActivities[0]?.id === activityId);
+      check(
+        "补全后仍是同一条跟进",
+        rig2.store.customerActivities.length === 1 &&
+          rig2.store.customerActivities[0]?.id === activityId,
+      );
       const refined = String(rig2.store.customerActivities[0]?.content || "");
-      check("补全后的正文是 AI 摘要（marker 保留、基础说明被替换）",
-        refined.startsWith("[WhatsApp 自动同步 2026-10-15]") && refined.includes("客户询问样品进度") && !refined.includes(BASIC_PENDING_NOTE), refined);
+      check(
+        "补全后的正文是 AI 摘要（marker 保留、基础说明被替换）",
+        refined.startsWith("[WhatsApp 自动同步 2026-10-15]") &&
+          refined.includes("客户询问样品进度") &&
+          !refined.includes(BASIC_PENDING_NOTE),
+        refined,
+      );
     } finally {
       restoreStore(previous);
     }
@@ -286,13 +426,31 @@ async function behaviorTests() {
     const previous = getStore();
     const rig3 = rig({ customers: [{ id: "c_1", whatsapp: "+4915112345678" }] });
     try {
-      rig3.store.customerActivities.push({ id: "ca_prior", customerId: "c_1", content: "旧内容", createdAt: new Date().toISOString() });
-      const result = await runWhatsappFollowupSync(USER, {
-        runId: "run_3", runDate: RUN_DATE, timezone: "Asia/Shanghai",
-        conversations: [conversation({ priorActivityId: "ca_prior" })]
-      }, rig3.deps);
-      check("重跑走改写：不新增跟进", rig3.store.customerActivities.length === 1 && result.outcomes[0]?.activityId === "ca_prior", rig3.store.customerActivities.length);
-      check("改写后的正文是本轮基础统计", String(rig3.store.customerActivities[0]?.content || "").includes("当日互动 2 条"));
+      rig3.store.customerActivities.push({
+        id: "ca_prior",
+        customerId: "c_1",
+        content: "旧内容",
+        createdAt: new Date().toISOString(),
+      });
+      const result = await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_3",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [conversation({ priorActivityId: "ca_prior" })],
+        },
+        rig3.deps,
+      );
+      check(
+        "重跑走改写：不新增跟进",
+        rig3.store.customerActivities.length === 1 && result.outcomes[0]?.activityId === "ca_prior",
+        rig3.store.customerActivities.length,
+      );
+      check(
+        "改写后的正文是本轮基础统计",
+        String(rig3.store.customerActivities[0]?.content || "").includes("当日互动 2 条"),
+      );
     } finally {
       restoreStore(previous);
     }
@@ -302,14 +460,33 @@ async function behaviorTests() {
   {
     const previous = getStore();
     const rig4 = rig({
-      customers: [{ id: "c_1", whatsapp: "+4915112345678" }, { id: "c_2", whatsapp: "+4915112345678" }]
+      customers: [
+        { id: "c_1", whatsapp: "+4915112345678" },
+        { id: "c_2", whatsapp: "+4915112345678" },
+      ],
     });
     try {
-      const result = await runWhatsappFollowupSync(USER, {
-        runId: "run_4", runDate: RUN_DATE, timezone: "Asia/Shanghai", conversations: [conversation()]
-      }, rig4.deps);
-      check("多命中：跳过不写", result.outcomes[0]?.status === "skipped" && result.outcomes[0]?.ambiguousWith === 2, result.outcomes[0]);
-      check("多命中：没有写任何跟进或线索", rig4.store.customerActivities.length === 0 && rig4.leads.length === 0 && rig4.refineTasks.length === 0);
+      const result = await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_4",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [conversation()],
+        },
+        rig4.deps,
+      );
+      check(
+        "多命中：跳过不写",
+        result.outcomes[0]?.status === "skipped" && result.outcomes[0]?.ambiguousWith === 2,
+        result.outcomes[0],
+      );
+      check(
+        "多命中：没有写任何跟进或线索",
+        rig4.store.customerActivities.length === 0 &&
+          rig4.leads.length === 0 &&
+          rig4.refineTasks.length === 0,
+      );
     } finally {
       restoreStore(previous);
     }
@@ -320,17 +497,38 @@ async function behaviorTests() {
     const previous = getStore();
     const rig5 = rig({ withLeadStore: true });
     try {
-      const result = await runWhatsappFollowupSync(USER, {
-        runId: "run_5", runDate: RUN_DATE, timezone: "Asia/Shanghai", conversations: [conversation()]
-      }, rig5.deps);
-      check("未命中客户：建线索", result.outcomes[0]?.kind === "lead" && result.outcomes[0]?.status === "written", result.outcomes[0]);
+      const result = await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_5",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [conversation()],
+        },
+        rig5.deps,
+      );
+      check(
+        "未命中客户：建线索",
+        result.outcomes[0]?.kind === "lead" && result.outcomes[0]?.status === "written",
+        result.outcomes[0],
+      );
       check("线索 externalId 不带日期", rig5.leads[0]?.externalId === "whatsapp:+4915112345678");
-      check("线索正文带 marker 且是基础统计", String(rig5.leads[0]?.inquiryContent || "").startsWith("[WhatsApp 自动同步 2026-10-15]") && String(rig5.leads[0]?.inquiryContent || "").includes("当日互动 2 条"));
-      check("线索补全任务入队（kind=lead）", result.refineQueued === 1 && rig5.refineTasks[0]?.kind === "lead");
+      check(
+        "线索正文带 marker 且是基础统计",
+        String(rig5.leads[0]?.inquiryContent || "").startsWith("[WhatsApp 自动同步 2026-10-15]") &&
+          String(rig5.leads[0]?.inquiryContent || "").includes("当日互动 2 条"),
+      );
+      check(
+        "线索补全任务入队（kind=lead）",
+        result.refineQueued === 1 && rig5.refineTasks[0]?.kind === "lead",
+      );
       // 补全执行：改写 store.leads 里的 inquiryContent
       (rig5.store as any).leads.push({ id: "lead_1", inquiryContent: "旧" });
       await rig5.drainRefines();
-      check("线索补全后 inquiryContent 被 AI 摘要替换", String((rig5.store as any).leads[0]?.inquiryContent || "").includes("客户询问样品进度"));
+      check(
+        "线索补全后 inquiryContent 被 AI 摘要替换",
+        String((rig5.store as any).leads[0]?.inquiryContent || "").includes("客户询问样品进度"),
+      );
     } finally {
       restoreStore(previous);
     }
@@ -341,15 +539,34 @@ async function behaviorTests() {
     const previous = getStore();
     const rig6 = rig({ customers: [{ id: "c_1", whatsapp: "+4915112345678" }] });
     try {
-      const result = await runWhatsappFollowupSync(USER, {
-        runId: "run_6", runDate: RUN_DATE, timezone: "Asia/Shanghai",
-        conversations: [conversation({ messages: [
-          { direction: "inbound", occurredAt: `${RUN_DATE}T01:00:00.000Z`, body: "Hi" },
-          { direction: "inbound", occurredAt: `${RUN_DATE}T01:01:00.000Z`, body: "你好" }
-        ] })]
-      }, rig6.deps);
-      check("寒暄日落轻互动记录", result.outcomes[0]?.summary === "当日仅寒暄类互动（2 条），无具体业务内容，保持联系中", result.outcomes[0]);
-      check("轻互动不进补全队列", result.refineQueued === 0 && rig6.refineTasks.length === 0 && result.outcomes[0]?.pending === false);
+      const result = await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_6",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [
+            conversation({
+              messages: [
+                { direction: "inbound", occurredAt: `${RUN_DATE}T01:00:00.000Z`, body: "Hi" },
+                { direction: "inbound", occurredAt: `${RUN_DATE}T01:01:00.000Z`, body: "你好" },
+              ],
+            }),
+          ],
+        },
+        rig6.deps,
+      );
+      check(
+        "寒暄日落轻互动记录",
+        result.outcomes[0]?.summary === "当日仅寒暄类互动（2 条），无具体业务内容，保持联系中",
+        result.outcomes[0],
+      );
+      check(
+        "轻互动不进补全队列",
+        result.refineQueued === 0 &&
+          rig6.refineTasks.length === 0 &&
+          result.outcomes[0]?.pending === false,
+      );
     } finally {
       restoreStore(previous);
     }
@@ -358,14 +575,28 @@ async function behaviorTests() {
   // 7. CLI 判「无需记录」→ 保留基础内容（不进任何占位）。
   {
     const previous = getStore();
-    const rig7 = rig({ customers: [{ id: "c_1", whatsapp: "+4915112345678" }], cliRun: (async () => CLI_SKIP) as FollowupSyncDeps["cliRun"] });
+    const rig7 = rig({
+      customers: [{ id: "c_1", whatsapp: "+4915112345678" }],
+      cliRun: (async () => CLI_SKIP) as FollowupSyncDeps["cliRun"],
+    });
     try {
-      await runWhatsappFollowupSync(USER, {
-        runId: "run_7", runDate: RUN_DATE, timezone: "Asia/Shanghai", conversations: [conversation()]
-      }, rig7.deps);
+      await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_7",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [conversation()],
+        },
+        rig7.deps,
+      );
       await rig7.drainRefines();
       const content = String(rig7.store.customerActivities[0]?.content || "");
-      check("引擎判无需补全：基础统计内容原样保留", content.includes("当日互动 2 条") && content.includes(BASIC_PENDING_NOTE), content);
+      check(
+        "引擎判无需补全：基础统计内容原样保留",
+        content.includes("当日互动 2 条") && content.includes(BASIC_PENDING_NOTE),
+        content,
+      );
     } finally {
       restoreStore(previous);
     }
@@ -376,15 +607,30 @@ async function behaviorTests() {
     const previous = getStore();
     const rig8 = rig({
       customers: [{ id: "c_1", whatsapp: "+4915112345678" }],
-      cliRun: (async () => { throw new Error("本机 CLI 未登录"); }) as FollowupSyncDeps["cliRun"],
-      aiCall: (async () => '{"summary":"客户询问样品进度并确认收件地址","worthRecording":true}') as FollowupSyncDeps["aiCall"]
+      cliRun: (async () => {
+        throw new Error("本机 CLI 未登录");
+      }) as FollowupSyncDeps["cliRun"],
+      aiCall: (async () =>
+        '{"summary":"客户询问样品进度并确认收件地址","worthRecording":true}') as FollowupSyncDeps["aiCall"],
     });
     try {
-      await runWhatsappFollowupSync(USER, {
-        runId: "run_8", runDate: RUN_DATE, timezone: "Asia/Shanghai", conversations: [conversation()]
-      }, rig8.deps);
+      await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_8",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [conversation()],
+        },
+        rig8.deps,
+      );
       await rig8.drainRefines();
-      check("CLI 失败退模型：跟进被模型摘要补全", String(rig8.store.customerActivities[0]?.content || "").includes("客户询问样品进度并确认收件地址"));
+      check(
+        "CLI 失败退模型：跟进被模型摘要补全",
+        String(rig8.store.customerActivities[0]?.content || "").includes(
+          "客户询问样品进度并确认收件地址",
+        ),
+      );
     } finally {
       restoreStore(previous);
     }
@@ -395,14 +641,29 @@ async function behaviorTests() {
     const previous = getStore();
     const rig9 = rig({
       customers: [{ id: "c_1", whatsapp: "+4915112345678" }],
-      cliRun: (async () => { throw new Error("CLI 超时"); }) as FollowupSyncDeps["cliRun"],
-      aiCall: (async () => { throw new Error("外部模型 401"); }) as FollowupSyncDeps["aiCall"]
+      cliRun: (async () => {
+        throw new Error("CLI 超时");
+      }) as FollowupSyncDeps["cliRun"],
+      aiCall: (async () => {
+        throw new Error("外部模型 401");
+      }) as FollowupSyncDeps["aiCall"],
     });
     try {
-      const result = await runWhatsappFollowupSync(USER, {
-        runId: "run_9", runDate: RUN_DATE, timezone: "Asia/Shanghai", conversations: [conversation()]
-      }, rig9.deps);
-      check("同步响应本身成功（基础写入不受后台影响）", result.outcomes[0]?.status === "written" && result.failures.length === 0, result.failures);
+      const result = await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_9",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [conversation()],
+        },
+        rig9.deps,
+      );
+      check(
+        "同步响应本身成功（基础写入不受后台影响）",
+        result.outcomes[0]?.status === "written" && result.failures.length === 0,
+        result.failures,
+      );
       await rig9.drainRefines();
       const content = String(rig9.store.customerActivities[0]?.content || "");
       check("双引擎失败：基础统计内容原样保留", content.includes("当日互动 2 条"), content);
@@ -416,13 +677,31 @@ async function behaviorTests() {
     const previous = getStore();
     const rig10 = rig({ customers: [{ id: "c_1", whatsapp: "+4915112345678" }] });
     try {
-      await runWhatsappFollowupSync(USER, {
-        runId: "run_10", runDate: RUN_DATE, timezone: "Asia/Shanghai", conversations: [conversation()]
-      }, rig10.deps);
-      await runWhatsappFollowupSync(USER, {
-        runId: "run_11", runDate: RUN_DATE, timezone: "Asia/Shanghai", conversations: [conversation()]
-      }, rig10.deps);
-      check("同一天重跑：站内信只一条", rig10.store.internalMessages.length === 1, rig10.store.internalMessages.length);
+      await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_10",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [conversation()],
+        },
+        rig10.deps,
+      );
+      await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_11",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [conversation()],
+        },
+        rig10.deps,
+      );
+      check(
+        "同一天重跑：站内信只一条",
+        rig10.store.internalMessages.length === 1,
+        rig10.store.internalMessages.length,
+      );
     } finally {
       restoreStore(previous);
     }
@@ -433,10 +712,22 @@ async function behaviorTests() {
     const previous = getStore();
     const rig11 = rig();
     try {
-      const result = await runWhatsappFollowupSync(USER, {
-        runId: "run_12", runDate: RUN_DATE, timezone: "Asia/Shanghai", conversations: []
-      }, rig11.deps);
-      check("空批次：无明细、无站内信", result.outcomes.length === 0 && result.notificationSent === false && rig11.store.internalMessages.length === 0);
+      const result = await runWhatsappFollowupSync(
+        USER,
+        {
+          runId: "run_12",
+          runDate: RUN_DATE,
+          timezone: "Asia/Shanghai",
+          conversations: [],
+        },
+        rig11.deps,
+      );
+      check(
+        "空批次：无明细、无站内信",
+        result.outcomes.length === 0 &&
+          result.notificationSent === false &&
+          rig11.store.internalMessages.length === 0,
+      );
     } finally {
       restoreStore(previous);
     }

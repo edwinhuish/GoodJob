@@ -80,22 +80,22 @@ npm audit --omit=dev
 
 生产环境建议使用密钥管理系统或权限为 `0600` 的专用 EnvironmentFile。不要把生产值写入仓库、构建日志、命令历史或运维文档。
 
-| 变量 | 生产要求 | 说明 |
-| --- | --- | --- |
-| `NODE_ENV` | 必须为 `production` | 未设置时默认 development，不能省略 |
-| `HOST` | 建议反向代理后使用 `127.0.0.1`；容器内可按网络模型使用 `0.0.0.0` | 不要直接绑定公网并绕过访问网关 |
-| `PORT` | `1-65535`，默认 `3100` | 由反向代理或编排器转发 |
-| `WEB_ORIGIN` | 必须是唯一、完整的 HTTP(S) Origin | 当前只支持一个 Origin，不能填路径、查询或逗号列表 |
-| `DATABASE_CLIENT` | 必须为 `mysql` | 生产会拒绝 PGlite/PostgreSQL 运行模式 |
-| `DATABASE_URL` | 必需 | 必须与 CRM 指向同一个 MySQL 数据库，并通过 Secret 注入 |
-| `SESSION_MASTER_KEY` | 必需，Base64 编码的 32 字节随机值 | 加密 AuthState、AI Key 和 Meta Secret/Token；丢失后密文不可恢复 |
-| `SEED_DEMO` | 必须为 `false` | 生产启动会拒绝 `true` |
-| `ALLOW_DEMO_PROVIDER` | 必须为 `false` | 生产启动会拒绝 `true` |
-| `AUTO_MIGRATE` | 建议显式为 `false` | 生产默认关闭；迁移应由单独发布步骤执行 |
-| `ALLOW_PRIVATE_AI_ENDPOINTS` | 默认并建议为 `false` | 只有经过安全评审的内网模型才允许开启；同时限制网络出口 |
-| `BAILEYS_PROXY_URL` | 可选 | 只用于 Baileys WSS、媒体和版本请求；含认证信息时按 Secret 管理 |
-| `META_GRAPH_BASE_URL` | 省略或精确使用官方地址 | 生产拒绝非官方 Graph 地址 |
-| `PGLITE_PATH` | 生产不使用 | 仅本机开发有效，不能作为生产数据库 |
+| 变量                         | 生产要求                                                         | 说明                                                            |
+| ---------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| `NODE_ENV`                   | 必须为 `production`                                              | 未设置时默认 development，不能省略                              |
+| `HOST`                       | 建议反向代理后使用 `127.0.0.1`；容器内可按网络模型使用 `0.0.0.0` | 不要直接绑定公网并绕过访问网关                                  |
+| `PORT`                       | `1-65535`，默认 `3100`                                           | 由反向代理或编排器转发                                          |
+| `WEB_ORIGIN`                 | 必须是唯一、完整的 HTTP(S) Origin                                | 当前只支持一个 Origin，不能填路径、查询或逗号列表               |
+| `DATABASE_CLIENT`            | 必须为 `mysql`                                                   | 生产会拒绝 PGlite/PostgreSQL 运行模式                           |
+| `DATABASE_URL`               | 必需                                                             | 必须与 CRM 指向同一个 MySQL 数据库，并通过 Secret 注入          |
+| `SESSION_MASTER_KEY`         | 必需，Base64 编码的 32 字节随机值                                | 加密 AuthState、AI Key 和 Meta Secret/Token；丢失后密文不可恢复 |
+| `SEED_DEMO`                  | 必须为 `false`                                                   | 生产启动会拒绝 `true`                                           |
+| `ALLOW_DEMO_PROVIDER`        | 必须为 `false`                                                   | 生产启动会拒绝 `true`                                           |
+| `AUTO_MIGRATE`               | 建议显式为 `false`                                               | 生产默认关闭；迁移应由单独发布步骤执行                          |
+| `ALLOW_PRIVATE_AI_ENDPOINTS` | 默认并建议为 `false`                                             | 只有经过安全评审的内网模型才允许开启；同时限制网络出口          |
+| `BAILEYS_PROXY_URL`          | 可选                                                             | 只用于 Baileys WSS、媒体和版本请求；含认证信息时按 Secret 管理  |
+| `META_GRAPH_BASE_URL`        | 省略或精确使用官方地址                                           | 生产拒绝非官方 Graph 地址                                       |
+| `PGLITE_PATH`                | 生产不使用                                                       | 仅本机开发有效，不能作为生产数据库                              |
 
 AI Provider 和 Meta App/账号凭据通过控制台/API 写入 MySQL，并由 `SESSION_MASTER_KEY` 加密，不通过相应业务环境变量注入。
 
@@ -289,14 +289,14 @@ EnvironmentFile 及其目录应只允许服务账号和受控运维账号读取�
 
 ## 8. 网络与反向代理
 
-| 路径 | 暴露策略 | 说明 |
-| --- | --- | --- |
-| `/` | 私网/身份网关 | 控制台没有应用层登录 |
-| `/api/v1/*` | 私网/身份网关 | 包含账号、联系人、消息、AI 和配置管理接口 |
-| `/socket.io/*` | 私网/身份网关 + WebSocket | 当前全局广播，没有账号房间和 ACL |
-| `/api/health/live` | 仅监控网段 | 不检查数据库 |
-| `/api/health/ready` | 仅监控网段 | 执行数据库 `SELECT 1` |
-| `/api/webhooks/meta/*` | 可选择性公开 | 必须 HTTPS；应用执行 Verify Token 和 HMAC 签名校验 |
+| 路径                   | 暴露策略                  | 说明                                               |
+| ---------------------- | ------------------------- | -------------------------------------------------- |
+| `/`                    | 私网/身份网关             | 控制台没有应用层登录                               |
+| `/api/v1/*`            | 私网/身份网关             | 包含账号、联系人、消息、AI 和配置管理接口          |
+| `/socket.io/*`         | 私网/身份网关 + WebSocket | 当前全局广播，没有账号房间和 ACL                   |
+| `/api/health/live`     | 仅监控网段                | 不检查数据库                                       |
+| `/api/health/ready`    | 仅监控网段                | 执行数据库 `SELECT 1`                              |
+| `/api/webhooks/meta/*` | 可选择性公开              | 必须 HTTPS；应用执行 Verify Token 和 HMAC 签名校验 |
 
 反向代理应：
 
@@ -320,11 +320,11 @@ curl --fail --silent --show-error http://127.0.0.1:3100/api/health/live
 curl --fail --silent --show-error http://127.0.0.1:3100/api/health/ready
 ```
 
-| 端点 | 成功含义 | 不包含的保证 |
-| --- | --- | --- |
-| `/api/health/live` | Node.js 进程能够响应 | 不检查 MySQL、WhatsApp、Meta 或 AI |
-| `/api/health/ready` | 未进入关闭流程且 MySQL `SELECT 1` 成功 | 不保证任何渠道账号已连接 |
-| `/api/health` | 兼容旧调用的 readiness | 新部署应使用明确的 live/ready 路径 |
+| 端点                | 成功含义                               | 不包含的保证                       |
+| ------------------- | -------------------------------------- | ---------------------------------- |
+| `/api/health/live`  | Node.js 进程能够响应                   | 不检查 MySQL、WhatsApp、Meta 或 AI |
+| `/api/health/ready` | 未进入关闭流程且 MySQL `SELECT 1` 成功 | 不保证任何渠道账号已连接           |
+| `/api/health`       | 兼容旧调用的 readiness                 | 新部署应使用明确的 live/ready 路径 |
 
 健康响应包含数据库类型、活动 Provider 连接总数、Demo Provider 状态和时间戳。这些字段不包含账号级诊断，账号恢复必须通过受保护的诊断/API 和结构化日志检查。
 

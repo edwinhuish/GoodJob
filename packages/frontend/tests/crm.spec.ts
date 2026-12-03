@@ -3,7 +3,12 @@ import * as XLSX from "xlsx";
 import { readFile } from "node:fs/promises";
 import { PNG } from "pngjs";
 
-async function loginWithCredentials(page: import("@playwright/test").Page, email: string, password: string, expectedName: string) {
+async function loginWithCredentials(
+  page: import("@playwright/test").Page,
+  email: string,
+  password: string,
+  expectedName: string,
+) {
   await page.goto("/");
   await page.locator("#loginEmail").fill(email);
   await page.locator("#loginPassword").fill(password);
@@ -39,30 +44,33 @@ async function openView(page: import("@playwright/test").Page, view: string) {
 async function apiFromPage<T>(
   page: import("@playwright/test").Page,
   path: string,
-  init: { method?: string; body?: unknown } = {}
+  init: { method?: string; body?: unknown } = {},
 ) {
-  return page.evaluate(async ({ requestPath, requestInit }) => {
-    const method = requestInit.method || "GET";
-    const csrfToken = document.cookie
-      .split("; ")
-      .find((part) => part.startsWith("gj_csrf="))
-      ?.split("=")
-      .slice(1)
-      .join("=");
-    const response = await fetch(requestPath, {
-      method,
-      headers: {
-        "content-type": "application/json",
-        ...(!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()) && csrfToken
-          ? { "x-csrf-token": decodeURIComponent(csrfToken) }
-          : {})
-      },
-      body: requestInit.body === undefined ? undefined : JSON.stringify(requestInit.body)
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.message || `Request failed: ${response.status}`);
-    return result;
-  }, { requestPath: path, requestInit: init }) as Promise<T>;
+  return page.evaluate(
+    async ({ requestPath, requestInit }) => {
+      const method = requestInit.method || "GET";
+      const csrfToken = document.cookie
+        .split("; ")
+        .find((part) => part.startsWith("gj_csrf="))
+        ?.split("=")
+        .slice(1)
+        .join("=");
+      const response = await fetch(requestPath, {
+        method,
+        headers: {
+          "content-type": "application/json",
+          ...(!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()) && csrfToken
+            ? { "x-csrf-token": decodeURIComponent(csrfToken) }
+            : {}),
+        },
+        body: requestInit.body === undefined ? undefined : JSON.stringify(requestInit.body),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || `Request failed: ${response.status}`);
+      return result;
+    },
+    { requestPath: path, requestInit: init },
+  ) as Promise<T>;
 }
 
 async function mockFormalLeadFinderRun(
@@ -72,7 +80,7 @@ async function mockFormalLeadFinderRun(
     status: "running" | "succeeded" | "partial_success";
     failSecondLaunch?: boolean;
     superSearch?: boolean;
-  }
+  },
 ) {
   const now = new Date().toISOString();
   const campaignId = `campaign_ui_${input.suffix}`;
@@ -89,21 +97,28 @@ async function mockFormalLeadFinderRun(
     providerOutcomeCode: "rate_limited",
     retryable: true,
     retryAfterAt: new Date(Date.now() + 60_000).toISOString(),
-    occurredAt: now
+    occurredAt: now,
   };
-  const shards = [{
-    id: `shard_gleif_${input.suffix}`,
-    providerCode: "gleif",
-    status: running ? "running" : "succeeded",
-    createdAt: now,
-    updatedAt: now
-  }, ...(failedSource ? [{
-    id: `shard_wikidata_${input.suffix}`,
-    providerCode: "wikidata",
-    status: "failed",
-    createdAt: now,
-    updatedAt: now
-  }] : [])];
+  const shards = [
+    {
+      id: `shard_gleif_${input.suffix}`,
+      providerCode: "gleif",
+      status: running ? "running" : "succeeded",
+      createdAt: now,
+      updatedAt: now,
+    },
+    ...(failedSource
+      ? [
+          {
+            id: `shard_wikidata_${input.suffix}`,
+            providerCode: "wikidata",
+            status: "failed",
+            createdAt: now,
+            updatedAt: now,
+          },
+        ]
+      : []),
+  ];
   const detail = {
     run: {
       id: runId,
@@ -127,36 +142,44 @@ async function mockFormalLeadFinderRun(
             customerTypes: ["distributor"],
             applicationScenarios: ["工业项目"],
             exclusionRules: [],
-            sourceProviderIds: failedSource ? ["gleif", "wikidata"] : ["gleif"]
-          }
+            sourceProviderIds: failedSource ? ["gleif", "wikidata"] : ["gleif"],
+          },
         },
         resolvedQuery: {
           positiveKeywords: ["工业照明"],
           industryTerms: ["工业项目"],
           countries: ["德国"],
           customerTypes: ["distributor"],
-          exclusionKeywords: []
-        }
-      }
+          exclusionKeywords: [],
+        },
+      },
     },
     shards,
-    events: [{
-      id: `event_${input.suffix}`,
-      sequence: 1,
-      eventType: running ? "started" : "completed",
-      actorId: "system",
-      fromStatus: running ? "queued" : "running",
-      toStatus: input.status,
-      reason: running ? "执行器已接管来源任务" : "所有来源均已结算，结果和失败明细已归档",
-      createdAt: now
-    }],
+    events: [
+      {
+        id: `event_${input.suffix}`,
+        sequence: 1,
+        eventType: running ? "started" : "completed",
+        actorId: "system",
+        fromStatus: running ? "queued" : "running",
+        toStatus: input.status,
+        reason: running ? "执行器已接管来源任务" : "所有来源均已结算，结果和失败明细已归档",
+        createdAt: now,
+      },
+    ],
     diagnostics: {
-      phases: [{
-        id: "provider_execution",
-        name: "来源执行",
-        status: failedSource ? "partial" : running ? "running" : "succeeded",
-        result: failedSource ? "一个来源返回结果，一个来源失败" : running ? "正在等待来源返回" : "来源执行完成"
-      }],
+      phases: [
+        {
+          id: "provider_execution",
+          name: "来源执行",
+          status: failedSource ? "partial" : running ? "running" : "succeeded",
+          result: failedSource
+            ? "一个来源返回结果，一个来源失败"
+            : running
+              ? "正在等待来源返回"
+              : "来源执行完成",
+        },
+      ],
       sources: shards.map((shard) => ({
         shardId: shard.id,
         providerCode: shard.providerCode,
@@ -165,7 +188,7 @@ async function mockFormalLeadFinderRun(
         job: null,
         checkpoint: null,
         attempts: [],
-        requests: []
+        requests: [],
       })),
       cleaningReport: {
         summary: {
@@ -178,7 +201,7 @@ async function mockFormalLeadFinderRun(
           rejectedCount: 0,
           suppressedCount: 0,
           mergedCount: 1,
-          candidateCount: 1
+          candidateCount: 1,
         },
         stages: [],
         reasons: [],
@@ -189,22 +212,24 @@ async function mockFormalLeadFinderRun(
           duplicateCount: shard.status === "failed" ? 0 : 1,
           processedCount: shard.status === "failed" ? 0 : 2,
           rejectedCount: 0,
-          candidateCount: shard.status === "failed" ? 0 : 1
+          candidateCount: shard.status === "failed" ? 0 : 1,
         })),
-        records: [{
-          hitId: `hit_merged_${input.suffix}`,
-          providerCode: "gleif",
-          sourceRecordId: `LEI-${input.suffix}`,
-          sourceCompany: "Existing Lighting GmbH",
-          sourceCountry: "DE",
-          sourceDomain: "existing-lighting.example",
-          outcome: "merged",
-          reasonCode: "IDENTITY_ALREADY_EXISTS",
-          reason: "与已有企业身份一致，已归并到现有候选",
-          candidateId: `candidate_existing_${input.suffix}`,
-          candidateName: "Existing Lighting GmbH",
-          processedAt: now
-        }]
+        records: [
+          {
+            hitId: `hit_merged_${input.suffix}`,
+            providerCode: "gleif",
+            sourceRecordId: `LEI-${input.suffix}`,
+            sourceCompany: "Existing Lighting GmbH",
+            sourceCountry: "DE",
+            sourceDomain: "existing-lighting.example",
+            outcome: "merged",
+            reasonCode: "IDENTITY_ALREADY_EXISTS",
+            reason: "与已有企业身份一致，已归并到现有候选",
+            candidateId: `candidate_existing_${input.suffix}`,
+            candidateName: "Existing Lighting GmbH",
+            processedAt: now,
+          },
+        ],
       },
       summary: {
         rawHits: 3,
@@ -213,7 +238,7 @@ async function mockFormalLeadFinderRun(
         rejected: 0,
         succeededSources: 1,
         failedSources: failedSource ? 1 : 0,
-        candidateIds: []
+        candidateIds: [],
       },
       acceptance: {
         outcome: failedSource ? "partial_success" : running ? "running" : "success",
@@ -227,9 +252,9 @@ async function mockFormalLeadFinderRun(
         totalCost: 0,
         currency: "",
         stopReason: running ? "任务仍在执行" : "所有来源均已结算",
-        recommendedNextAction: "打开候选池继续企业身份与资格核验"
-      }
-    }
+        recommendedNextAction: "打开候选池继续企业身份与资格核验",
+      },
+    },
   };
   const mission = {
     id: `mission_ui_${input.suffix}`,
@@ -262,55 +287,59 @@ async function mockFormalLeadFinderRun(
     aiDiscoveryProviderIds: [],
     candidateIds: [],
     acceptance: detail.diagnostics.acceptance,
-    rounds: [{
-      id: `round_ui_${input.suffix}`,
-      missionId: `mission_ui_${input.suffix}`,
-      roundNo: 1,
-      runId,
-      queryPlanSnapshot: {
-        positiveKeywords: ["工业照明"],
-        synonyms: ["industrial lighting"],
-        industryTerms: ["工业项目"],
-        purchaseScenarioTerms: ["distribution"],
-        countries: ["德国"],
-        languages: ["de"],
-        customerTypes: ["distributor"]
-      },
-      plannerVersion: "rules-v1",
-      planningMode: "rules",
-      queryTheme: "baseline",
-      queryPlanFingerprint: `fingerprint_${input.suffix}`,
-      coverageGaps: [],
-      queryCells: [{
-        market: "德国",
-        language: "de",
-        customerType: "distributor",
+    rounds: [
+      {
+        id: `round_ui_${input.suffix}`,
+        missionId: `mission_ui_${input.suffix}`,
+        roundNo: 1,
+        runId,
+        queryPlanSnapshot: {
+          positiveKeywords: ["工业照明"],
+          synonyms: ["industrial lighting"],
+          industryTerms: ["工业项目"],
+          purchaseScenarioTerms: ["distribution"],
+          countries: ["德国"],
+          languages: ["de"],
+          customerTypes: ["distributor"],
+        },
+        plannerVersion: "rules-v1",
+        planningMode: "rules",
         queryTheme: "baseline",
-        providerId: "gleif",
-        queryText: "工业照明 distributor Germany",
-        fingerprint: `cell_${input.suffix}`,
-        status: "succeeded",
+        queryPlanFingerprint: `fingerprint_${input.suffix}`,
+        coverageGaps: [],
+        queryCells: [
+          {
+            market: "德国",
+            language: "de",
+            customerType: "distributor",
+            queryTheme: "baseline",
+            providerId: "gleif",
+            queryText: "工业照明 distributor Germany",
+            fingerprint: `cell_${input.suffix}`,
+            status: "succeeded",
+            rawCount: 3,
+            invalidCount: 0,
+            duplicateCount: 1,
+            candidateCount: 1,
+            completedAt: now,
+          },
+        ],
         rawCount: 3,
-        invalidCount: 0,
-        duplicateCount: 1,
+        uniqueCount: 1,
         candidateCount: 1,
-        completedAt: now
-      }],
-      rawCount: 3,
-      uniqueCount: 1,
-      candidateCount: 1,
-      reviewReadyCount: 0,
-      vqaCount: 0,
-      duplicateCount: 1,
-      filteredCount: 2,
-      pendingCount: 0,
-      duplicateRate: 0.33,
-      yieldRate: 0.33,
-      decision: "converged",
-      decisionReason: "覆盖矩阵已完成",
-      createdAt: now,
-      completedAt: now
-    }]
+        reviewReadyCount: 0,
+        vqaCount: 0,
+        duplicateCount: 1,
+        filteredCount: 2,
+        pendingCount: 0,
+        duplicateRate: 0.33,
+        yieldRate: 0.33,
+        decision: "converged",
+        decisionReason: "覆盖矩阵已完成",
+        createdAt: now,
+        completedAt: now,
+      },
+    ],
   };
 
   await page.route("**/api/prospect-campaigns**", async (route) => {
@@ -322,14 +351,22 @@ async function mockFormalLeadFinderRun(
         await route.fulfill({
           status: 503,
           contentType: "application/json",
-          body: JSON.stringify({ message: "服务暂时不可用，请稍后重试" })
+          body: JSON.stringify({ message: "服务暂时不可用，请稍后重试" }),
         });
         return;
       }
       await route.fulfill({
         status: 201,
         contentType: "application/json",
-        body: JSON.stringify({ campaign: { id: campaignId, name: `闭环搜客 ${input.suffix}`, status: "draft", currentVersion: 1, revision: 1 } })
+        body: JSON.stringify({
+          campaign: {
+            id: campaignId,
+            name: `闭环搜客 ${input.suffix}`,
+            status: "draft",
+            currentVersion: 1,
+            revision: 1,
+          },
+        }),
       });
       return;
     }
@@ -337,7 +374,18 @@ async function mockFormalLeadFinderRun(
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ strategies: [{ id: strategyId, campaignId, campaignVersion: 1, name: "默认策略", status: "draft", revision: 1 }] })
+        body: JSON.stringify({
+          strategies: [
+            {
+              id: strategyId,
+              campaignId,
+              campaignVersion: 1,
+              name: "默认策略",
+              status: "draft",
+              revision: 1,
+            },
+          ],
+        }),
       });
       return;
     }
@@ -345,7 +393,15 @@ async function mockFormalLeadFinderRun(
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ campaign: { id: campaignId, name: `闭环搜客 ${input.suffix}`, status: "active", currentVersion: 1, revision: 2 } })
+        body: JSON.stringify({
+          campaign: {
+            id: campaignId,
+            name: `闭环搜客 ${input.suffix}`,
+            status: "active",
+            currentVersion: 1,
+            revision: 2,
+          },
+        }),
       });
       return;
     }
@@ -359,7 +415,16 @@ async function mockFormalLeadFinderRun(
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ strategy: { id: strategyId, campaignId, campaignVersion: 1, name: "自动策略", status: "draft", revision: 2 } })
+        body: JSON.stringify({
+          strategy: {
+            id: strategyId,
+            campaignId,
+            campaignVersion: 1,
+            name: "自动策略",
+            status: "draft",
+            revision: 2,
+          },
+        }),
       });
       return;
     }
@@ -367,12 +432,25 @@ async function mockFormalLeadFinderRun(
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ strategy: { id: strategyId, campaignId, campaignVersion: 1, name: "自动策略", status: "approved", revision: 3 } })
+        body: JSON.stringify({
+          strategy: {
+            id: strategyId,
+            campaignId,
+            campaignVersion: 1,
+            name: "自动策略",
+            status: "approved",
+            revision: 3,
+          },
+        }),
       });
       return;
     }
     if (path === `/api/prospect-strategies/${strategyId}/runs` && request.method() === "POST") {
-      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(detail) });
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify(detail),
+      });
       return;
     }
     await route.fallback();
@@ -397,9 +475,9 @@ async function mockFormalLeadFinderRun(
               mapProviderCount: 0,
               aiDiscoveryProviderCount: 0,
               targetCandidateCount: 300,
-              maxDurationMinutes: 480
-            }
-          })
+              maxDurationMinutes: 480,
+            },
+          }),
         });
         return;
       }
@@ -407,7 +485,7 @@ async function mockFormalLeadFinderRun(
         await route.fulfill({
           status: 201,
           contentType: "application/json",
-          body: JSON.stringify({ mission, run: detail })
+          body: JSON.stringify({ mission, run: detail }),
         });
         return;
       }
@@ -420,27 +498,27 @@ async function mockFormalLeadFinderRun(
 function buildQuestionWorkbookBuffer() {
   const worksheet = XLSX.utils.json_to_sheet([
     {
-      "题干": "Excel导入定制产品：客户询价时第一步确认什么？",
-      "类目": "产品知识",
-      "选项A": "规格、数量、认证、交期和使用场景",
-      "选项B": "客户名片颜色",
-      "选项C": "包装偏好",
-      "正确答案": "A",
-      "解析": "产品报价必须先确认关键需求参数。",
-      "难度": "基础"
+      题干: "Excel导入定制产品：客户询价时第一步确认什么？",
+      类目: "产品知识",
+      选项A: "规格、数量、认证、交期和使用场景",
+      选项B: "客户名片颜色",
+      选项C: "包装偏好",
+      正确答案: "A",
+      解析: "产品报价必须先确认关键需求参数。",
+      难度: "基础",
     },
     {
-      "题干": "Excel导入防爆产品：需要优先确认什么？",
-      "类目": "产品知识",
-      "选项A": "防爆等级、认证体系和使用区域",
-      "选项B": "是否需要彩盒",
-      "选项C": "客户头像",
-      "选项D": "安装区域危险等级",
-      "正确答案": "A,D",
-      "解析": "防爆类产品必须确认认证和使用区域。",
-      "难度": "高阶",
-      "题型": "多选"
-    }
+      题干: "Excel导入防爆产品：需要优先确认什么？",
+      类目: "产品知识",
+      选项A: "防爆等级、认证体系和使用区域",
+      选项B: "是否需要彩盒",
+      选项C: "客户头像",
+      选项D: "安装区域危险等级",
+      正确答案: "A,D",
+      解析: "防爆类产品必须确认认证和使用区域。",
+      难度: "高阶",
+      题型: "多选",
+    },
   ]);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, "题库");
@@ -450,14 +528,14 @@ function buildQuestionWorkbookBuffer() {
 function buildCustomerWorkbookBuffer(company: string) {
   const worksheet = XLSX.utils.json_to_sheet([
     {
-      "公司名": company,
-      "国家": "德国",
-      "联系人": "Import Buyer",
-      "阶段": "询盘",
-      "预计金额": 23000,
-      "健康度": 74,
-      "下一提醒": "明天 11:00"
-    }
+      公司名: company,
+      国家: "德国",
+      联系人: "Import Buyer",
+      阶段: "询盘",
+      预计金额: 23000,
+      健康度: 74,
+      下一提醒: "明天 11:00",
+    },
   ]);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, "客户导入");
@@ -508,7 +586,10 @@ test.describe("GoodJob CRM prototype pages", () => {
     await openView(page, "customers");
     await expect(topSearch).not.toHaveClass(/is-hidden/);
     await expect(topContext).not.toHaveClass(/is-hidden/);
-    await expect(page.locator("#topSearchInput")).toHaveAttribute("placeholder", "搜索客户、联系人、国家或产品");
+    await expect(page.locator("#topSearchInput")).toHaveAttribute(
+      "placeholder",
+      "搜索客户、联系人、国家或产品",
+    );
     await expect(topPrimary).toContainText("新增客户");
     await expect(topImport).toBeVisible();
     await expect(topExport).toBeVisible();
@@ -537,7 +618,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#briefingAction")).toContainText("建议动作");
     await expect(page.locator("#briefingImpact")).toContainText("业务影响");
     const leadFunnel = page.locator("#dashboardLeadFunnel");
-    await expect(page.locator("#dashboard .section-title", { hasText: "线索漏斗" })).toContainText("进入、清洗与转化");
+    await expect(page.locator("#dashboard .section-title", { hasText: "线索漏斗" })).toContainText(
+      "进入、清洗与转化",
+    );
     await expect(leadFunnel.locator(".lead-funnel-stage-row")).toHaveCount(5);
     await expect(leadFunnel.locator("[data-lead-funnel-chart] svg")).toBeVisible();
     await expect(leadFunnel).toContainText("待清洗");
@@ -545,19 +628,22 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(leadFunnel.locator(".lead-funnel-filtered")).toContainText("无效 / 重复线索");
     await expect(leadFunnel.locator(".lead-funnel-summary")).toContainText("转商机率");
     const dashboardSummary = await apiFromPage<{
-      periods: Record<"today" | "week" | "month", {
-        expectedDeals: number;
-        expectedAmounts: Array<{ currency: string; amount: number }>;
-        highPriorityTodos: number;
-        newLeads: number;
-        briefing: {
-          title: string;
-          description: string;
-          basis: string;
-          action: string;
-          impact: string;
-        };
-      }>;
+      periods: Record<
+        "today" | "week" | "month",
+        {
+          expectedDeals: number;
+          expectedAmounts: Array<{ currency: string; amount: number }>;
+          highPriorityTodos: number;
+          newLeads: number;
+          briefing: {
+            title: string;
+            description: string;
+            basis: string;
+            action: string;
+            impact: string;
+          };
+        }
+      >;
       leadFunnel: {
         stages: Array<{ key: string; label: string; count: number; conversionRate: number }>;
         todayAdded: number;
@@ -568,25 +654,47 @@ test.describe("GoodJob CRM prototype pages", () => {
     await periodTabs.locator("[data-dashboard-period='month']").click();
     await expect(periodTabs.locator("[data-dashboard-period='month']")).toHaveClass(/active/);
     await expect(page.locator(".focus-metric").nth(2)).toContainText("本月预计成交金额");
-    await expect(page.locator(".focus-metric").nth(2)).toContainText(`${dashboardSummary.periods.month.expectedDeals} 个预计成交商机`);
+    await expect(page.locator(".focus-metric").nth(2)).toContainText(
+      `${dashboardSummary.periods.month.expectedDeals} 个预计成交商机`,
+    );
     await expect(page.locator(".focus-metric").nth(1)).toContainText(`本月高优先级待办`);
-    await expect(page.locator(".focus-metric").nth(1)).toContainText(`${dashboardSummary.periods.month.highPriorityTodos} 项`);
+    await expect(page.locator(".focus-metric").nth(1)).toContainText(
+      `${dashboardSummary.periods.month.highPriorityTodos} 项`,
+    );
     await expect(page.locator(".focus-metric").nth(3)).toContainText(`本月新增线索`);
-    await expect(page.locator(".focus-metric").nth(3)).toContainText(`${dashboardSummary.periods.month.newLeads} 条`);
-    await expect(page.locator(".focus-title h2")).toHaveText(dashboardSummary.periods.month.briefing.title);
-    await expect(page.locator(".focus-title p")).toHaveText(dashboardSummary.periods.month.briefing.description);
-    await expect(page.locator("#briefingBasis")).toHaveText(dashboardSummary.periods.month.briefing.basis);
-    await expect(page.locator("#briefingAction")).toHaveText(dashboardSummary.periods.month.briefing.action);
-    await expect(page.locator("#briefingImpact")).toHaveText(dashboardSummary.periods.month.briefing.impact);
-    const renderedStages = await leadFunnel.locator(".lead-funnel-stage-row").evaluateAll((rows) => rows.map((row) => ({
-      key: (row as HTMLElement).dataset.leadFunnelKey,
-      count: Number(row.getAttribute("aria-label")?.match(/\s(\d+)\s条/)?.[1] || 0)
-    })));
-    expect(renderedStages).toEqual(dashboardSummary.leadFunnel.stages.map((stage) => ({
-      key: stage.key,
-      count: stage.count
-    })));
-    await expect(leadFunnel.locator(".lead-funnel-filtered")).toContainText(String(dashboardSummary.leadFunnel.filteredOut));
+    await expect(page.locator(".focus-metric").nth(3)).toContainText(
+      `${dashboardSummary.periods.month.newLeads} 条`,
+    );
+    await expect(page.locator(".focus-title h2")).toHaveText(
+      dashboardSummary.periods.month.briefing.title,
+    );
+    await expect(page.locator(".focus-title p")).toHaveText(
+      dashboardSummary.periods.month.briefing.description,
+    );
+    await expect(page.locator("#briefingBasis")).toHaveText(
+      dashboardSummary.periods.month.briefing.basis,
+    );
+    await expect(page.locator("#briefingAction")).toHaveText(
+      dashboardSummary.periods.month.briefing.action,
+    );
+    await expect(page.locator("#briefingImpact")).toHaveText(
+      dashboardSummary.periods.month.briefing.impact,
+    );
+    const renderedStages = await leadFunnel.locator(".lead-funnel-stage-row").evaluateAll((rows) =>
+      rows.map((row) => ({
+        key: (row as HTMLElement).dataset.leadFunnelKey,
+        count: Number(row.getAttribute("aria-label")?.match(/\s(\d+)\s条/)?.[1] || 0),
+      })),
+    );
+    expect(renderedStages).toEqual(
+      dashboardSummary.leadFunnel.stages.map((stage) => ({
+        key: stage.key,
+        count: stage.count,
+      })),
+    );
+    await expect(leadFunnel.locator(".lead-funnel-filtered")).toContainText(
+      String(dashboardSummary.leadFunnel.filteredOut),
+    );
     await leadFunnel.locator("[data-lead-funnel-key='pending']").click();
     await expect(page.locator("#leads")).toHaveClass(/active/);
     await expect(page.locator("#leadStageChips .lead-chip.active")).toContainText("新线索");
@@ -609,7 +717,10 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#dashboard-gap-panel")).toHaveCount(0);
     await page.locator("#batchPriorityButton").click();
     await expect(page.locator(".toast").last()).toContainText(/已生成|无需重复生成/);
-    const todoInsight = page.locator("#dashboard .todo-score-card").filter({ hasText: "今日待办" }).locator("b");
+    const todoInsight = page
+      .locator("#dashboard .todo-score-card")
+      .filter({ hasText: "今日待办" })
+      .locator("b");
     const beforeTodoCount = Number(await todoInsight.textContent());
     const quickTitle = `快速新增待办-${runId}`;
 
@@ -645,27 +756,37 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#dashboard .todo-list")).toContainText(title);
     await expect(page.locator(".toast").last()).toContainText("待办已新增");
     await expect(todoInsight).toHaveText(String(beforeTodoCount + 2));
-    const cacheSize = await page.evaluate(() => localStorage.getItem("gj_dashboard_cache")?.length || 0);
+    const cacheSize = await page.evaluate(
+      () => localStorage.getItem("gj_dashboard_cache")?.length || 0,
+    );
     expect(cacheSize).toBeGreaterThan(20);
 
     const todoRow = page.locator("#dashboard .todo-row", { hasText: title }).first();
     await expect(todoRow.locator(".todo-more")).toBeVisible();
     await todoRow.locator(".todo-run").click();
-    await expect(page.locator("#dashboard .todo-row.in-progress", { hasText: title }).first()).toBeVisible();
+    await expect(
+      page.locator("#dashboard .todo-row.in-progress", { hasText: title }).first(),
+    ).toBeVisible();
     await expect(todoRow).toContainText("进行中");
     await expect(todoRow.locator(".subtask-bar.running")).toBeVisible();
     await expect(todoRow.locator(".todo-run")).toHaveAttribute("aria-label", "停止执行");
     await todoRow.locator(".todo-run").click();
-    await expect(page.locator("#dashboard .todo-row.in-progress", { hasText: title })).toHaveCount(0);
+    await expect(page.locator("#dashboard .todo-row.in-progress", { hasText: title })).toHaveCount(
+      0,
+    );
     await expect(page.locator(".toast").last()).toContainText("已停止执行");
     await todoRow.locator(".todo-run").click();
-    await expect(page.locator("#dashboard .todo-row.in-progress", { hasText: title }).first()).toBeVisible();
+    await expect(
+      page.locator("#dashboard .todo-row.in-progress", { hasText: title }).first(),
+    ).toBeVisible();
 
     await todoRow.locator(".todo-check").click();
     const doneRow = page.locator("#dashboard .todo-row.done", { hasText: title }).first();
     await expect(doneRow).toBeVisible();
     await expect(doneRow).not.toContainText("进行中");
-    await expect(page.locator("#dashboard .todo-row.in-progress", { hasText: title })).toHaveCount(0);
+    await expect(page.locator("#dashboard .todo-row.in-progress", { hasText: title })).toHaveCount(
+      0,
+    );
     await doneRow.locator(".todo-check").click();
     await expect(page.locator("#dashboard .todo-row.done", { hasText: title })).toHaveCount(0);
     await expect(page.locator(".toast").last()).toContainText("已撤回未完成");
@@ -680,10 +801,22 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#todoRelatedInput").fill("菜单编辑验证");
     await page.locator("#saveTodoButton").click();
     await expect(page.locator(".toast").last()).toContainText("待办已更新");
-    await expect(page.locator("#dashboard .todo-row", { hasText: title }).first()).toContainText(todayText);
-    await expect(page.locator("#dashboard .todo-row", { hasText: title }).first()).not.toContainText(/t_\\d{10,}/);
-    await page.locator("#dashboard .todo-row", { hasText: title }).first().locator(".todo-more").click();
-    await page.locator("#dashboard .todo-row", { hasText: title }).first().locator("[data-todo-action='delete']").click();
+    await expect(page.locator("#dashboard .todo-row", { hasText: title }).first()).toContainText(
+      todayText,
+    );
+    await expect(
+      page.locator("#dashboard .todo-row", { hasText: title }).first(),
+    ).not.toContainText(/t_\\d{10,}/);
+    await page
+      .locator("#dashboard .todo-row", { hasText: title })
+      .first()
+      .locator(".todo-more")
+      .click();
+    await page
+      .locator("#dashboard .todo-row", { hasText: title })
+      .first()
+      .locator("[data-todo-action='delete']")
+      .click();
     await expect(page.locator(".toast").last()).toContainText("待办已删除");
     await expect(page.locator("#dashboard .todo-row", { hasText: title })).toHaveCount(0);
     await quickRow.locator(".todo-more").click();
@@ -692,7 +825,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(todoInsight).toHaveText(String(beforeTodoCount));
   });
 
-  test("sales dashboard keeps personal scope and hides manager briefing controls", async ({ page }) => {
+  test("sales dashboard keeps personal scope and hides manager briefing controls", async ({
+    page,
+  }) => {
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await loginAsSales(page);
@@ -712,7 +847,8 @@ test.describe("GoodJob CRM prototype pages", () => {
       viewportWidth: document.documentElement.clientWidth,
       documentWidth: document.documentElement.scrollWidth,
       dashboardRight: document.querySelector("#dashboard")?.getBoundingClientRect().right || 0,
-      historyOpen: document.querySelector("#dashboard .todo-history")?.hasAttribute("open") || false
+      historyOpen:
+        document.querySelector("#dashboard .todo-history")?.hasAttribute("open") || false,
     }));
     expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewportWidth + 1);
     expect(layout.dashboardRight).toBeLessThanOrEqual(layout.viewportWidth + 1);
@@ -789,8 +925,17 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#plan-growth")).toContainText("英文话术与参数确认");
     await expect(page.locator("#knowledgeTemplateList")).toContainText("产品分类地图");
     await expect(page.locator("#executionTemplateList")).toContainText("第 1 天");
-    const templateTitle = (await page.locator("#knowledgeTemplateList [data-plan-template-id]").first().locator("b").textContent()) || "";
-    await page.locator("#knowledgeTemplateList [data-plan-template-id]").first().locator("[data-plan-template-add]").click();
+    const templateTitle =
+      (await page
+        .locator("#knowledgeTemplateList [data-plan-template-id]")
+        .first()
+        .locator("b")
+        .textContent()) || "";
+    await page
+      .locator("#knowledgeTemplateList [data-plan-template-id]")
+      .first()
+      .locator("[data-plan-template-add]")
+      .click();
     await expect(page.locator(".toast").last()).toContainText(/已加入计划任务|已在计划中/);
     await expect(page.locator(".plan-task-table")).toBeVisible();
 
@@ -811,10 +956,14 @@ test.describe("GoodJob CRM prototype pages", () => {
     const completedRow = page.locator(".plan-task-table tr", { hasText: taskTitle });
     await expect(completedRow).toContainText("客户");
     await completedRow.locator("[data-plan-complete]").click();
-    await page.locator("#planTaskCompleteResult").fill("客户确认关键参数，已发送新版报价，周五继续跟进。");
+    await page
+      .locator("#planTaskCompleteResult")
+      .fill("客户确认关键参数，已发送新版报价，周五继续跟进。");
     await page.locator("#confirmPlanTaskComplete").click();
     await expect(page.locator(".toast").last()).toContainText("任务已完成");
-    await expect(page.locator(".plan-task-table tr", { hasText: taskTitle })).toContainText("客户确认关键参数");
+    await expect(page.locator(".plan-task-table tr", { hasText: taskTitle })).toContainText(
+      "客户确认关键参数",
+    );
 
     const cancelTitle = `改期取消动作-${runId}`;
     await page.locator("#planTaskNewButton").click();
@@ -831,24 +980,33 @@ test.describe("GoodJob CRM prototype pages", () => {
     await cancelRow.locator("[data-plan-task-check]").check();
     await page.locator("#planTaskPushSelectedButton").click();
     await expect(page.locator(".toast").last()).toContainText("已推送 1 条计划任务到待办");
-    const pushedTodos = await apiFromPage<{ todos: Array<{ id: string; title: string }> }>(page, "/api/todos");
+    const pushedTodos = await apiFromPage<{ todos: Array<{ id: string; title: string }> }>(
+      page,
+      "/api/todos",
+    );
     const pushedTodo = pushedTodos.todos.find((todo) => todo.title === cancelTitle);
     expect(pushedTodo).toBeTruthy();
 
-    const memosBefore = await apiFromPage<{ memos: Array<{
-      id: string;
-      title: string;
-      category: string;
-      tags: string;
-      content: string;
-      pinned: boolean;
-      customerId: string;
-      dealId: string;
-    }> }>(page, "/api/memos");
+    const memosBefore = await apiFromPage<{
+      memos: Array<{
+        id: string;
+        title: string;
+        category: string;
+        tags: string;
+        content: string;
+        pinned: boolean;
+        customerId: string;
+        dealId: string;
+      }>;
+    }>(page, "/api/memos");
     const previousPlanMemo = memosBefore.memos.find((memo) => memo.title === "计划任务执行方案");
     await page.locator("#planMemoButton").click();
-    await expect(page.locator(".toast").last()).toContainText(/计划任务已写入备忘|计划任务备忘已更新/);
-    const memosAfter = await apiFromPage<{ memos: Array<{ id: string; title: string; content: string }> }>(page, "/api/memos");
+    await expect(page.locator(".toast").last()).toContainText(
+      /计划任务已写入备忘|计划任务备忘已更新/,
+    );
+    const memosAfter = await apiFromPage<{
+      memos: Array<{ id: string; title: string; content: string }>;
+    }>(page, "/api/memos");
     const planMemo = memosAfter.memos.find((memo) => memo.title === "计划任务执行方案");
     expect(planMemo?.content).toContain(cancelTitle);
 
@@ -857,10 +1015,15 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#planTaskRescheduleReason").fill("等待客户补充图纸");
     await page.locator("#confirmPlanTaskReschedule").click();
     await expect(page.locator(".toast").last()).toContainText("计划时间已调整");
-    await page.locator(".plan-task-table tr", { hasText: cancelTitle }).locator("[data-plan-cancel]").click();
+    await page
+      .locator(".plan-task-table tr", { hasText: cancelTitle })
+      .locator("[data-plan-cancel]")
+      .click();
     await page.locator("#planTaskCancelReason").fill("客户项目暂停，暂不继续推进");
     await page.locator("#confirmPlanTaskCancel").click();
-    await expect(page.locator(".plan-task-table tr", { hasText: cancelTitle })).toContainText("客户项目暂停");
+    await expect(page.locator(".plan-task-table tr", { hasText: cancelTitle })).toContainText(
+      "客户项目暂停",
+    );
 
     const downloadPromise = page.waitForEvent("download");
     await page.locator("#planExportButton").click();
@@ -877,7 +1040,7 @@ test.describe("GoodJob CRM prototype pages", () => {
         viewportWidth: window.innerWidth,
         documentWidth: document.documentElement.scrollWidth,
         taskListClientWidth: taskList?.clientWidth || 0,
-        taskListScrollWidth: taskList?.scrollWidth || 0
+        taskListScrollWidth: taskList?.scrollWidth || 0,
       };
     });
     expect(mobileLayout.documentWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth);
@@ -897,8 +1060,8 @@ test.describe("GoodJob CRM prototype pages", () => {
             content: previousPlanMemo.content,
             pinned: previousPlanMemo.pinned,
             customerId: previousPlanMemo.customerId,
-            dealId: previousPlanMemo.dealId
-          }
+            dealId: previousPlanMemo.dealId,
+          },
         });
       } else {
         await apiFromPage(page, `/api/memos/${planMemo.id}`, { method: "DELETE" });
@@ -909,7 +1072,7 @@ test.describe("GoodJob CRM prototype pages", () => {
     for (const title of [taskTitle, cancelTitle, templateTitle ? `训练：${templateTitle}` : ""]) {
       if (!title) continue;
       const row = page.locator(".plan-task-table tr", { hasText: title }).first();
-      if (!await row.count()) continue;
+      if (!(await row.count())) continue;
       page.once("dialog", (dialog) => dialog.accept());
       await row.locator("[data-plan-delete]").click();
       await expect(page.locator(".plan-task-table tr", { hasText: title })).toHaveCount(0);
@@ -931,7 +1094,11 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#saveTodoButton").click();
 
     await expect(page.locator("#dashboard .todo-list .todo-row").first()).toContainText(newer);
-    await page.locator("#dashboard .todo-row", { hasText: newer }).first().locator(".todo-check").click();
+    await page
+      .locator("#dashboard .todo-row", { hasText: newer })
+      .first()
+      .locator(".todo-check")
+      .click();
     await expect(page.locator("#dashboard .todo-list .todo-row").first()).toContainText(older);
   });
 
@@ -947,20 +1114,36 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#todoDueInput").fill(yesterdayText);
     await page.locator("#saveTodoButton").click();
 
-    await expect(page.locator("#dashboard .todo-list .todo-row", { hasText: title })).toHaveCount(0);
+    await expect(page.locator("#dashboard .todo-list .todo-row", { hasText: title })).toHaveCount(
+      0,
+    );
     await expect(page.locator("#dashboard .todo-history")).not.toHaveAttribute("open", "");
     await page.locator("#dashboard .todo-history-head").click();
     await expect(page.locator("#dashboard .todo-history")).toHaveAttribute("open", "");
     await expect(page.locator("#dashboard .todo-history-list")).toContainText(title);
-    await expect(page.locator("#dashboard .todo-history-row", { hasText: title })).toContainText("历史归档");
-    await expect(page.locator("#dashboard .todo-history-row", { hasText: title }).locator("[data-todo-restore]")).toBeVisible();
-    await expect(page.locator("#dashboard .todo-history-row", { hasText: title })).not.toContainText("资料/考试");
+    await expect(page.locator("#dashboard .todo-history-row", { hasText: title })).toContainText(
+      "历史归档",
+    );
+    await expect(
+      page
+        .locator("#dashboard .todo-history-row", { hasText: title })
+        .locator("[data-todo-restore]"),
+    ).toBeVisible();
+    await expect(
+      page.locator("#dashboard .todo-history-row", { hasText: title }),
+    ).not.toContainText("资料/考试");
     await expect(page.locator("#dashboard .todo-chip").last()).toContainText("历史清单");
     await expect(page.locator("#dashboard .todo-chip").last()).not.toContainText("资料/考试");
     await page.locator("#dashboard .todo-chip").last().click();
-    await expect(page.locator("#dashboard .todo-list .todo-row", { hasText: title })).toContainText("历史归档");
+    await expect(page.locator("#dashboard .todo-list .todo-row", { hasText: title })).toContainText(
+      "历史归档",
+    );
     await expect(page.locator("#todo-history-count")).toHaveText(/[1-9]\d* 条/);
-    await page.locator("#dashboard .todo-list .todo-row", { hasText: title }).first().locator("[data-todo-restore]").click();
+    await page
+      .locator("#dashboard .todo-list .todo-row", { hasText: title })
+      .first()
+      .locator("[data-todo-restore]")
+      .click();
     await expect(page.locator(".toast").last()).toContainText("已恢复到今日清单");
     await page.locator("#dashboard .todo-chip").first().click();
     const restoredRow = page.locator("#dashboard .todo-list .todo-row", { hasText: title }).first();
@@ -975,7 +1158,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     const deleteCompanyB = `批量客户B-${runId}`;
     await openView(page, "customers");
 
-    const wonCustomerRow = page.locator("#customers tbody tr", { hasText: "Evergreen GmbH" }).first();
+    const wonCustomerRow = page
+      .locator("#customers tbody tr", { hasText: "Evergreen GmbH" })
+      .first();
     await expect(wonCustomerRow.locator(".customer-value-cell")).toContainText("A");
     await expect(wonCustomerRow.locator(".customer-value-cell")).toContainText("已成交 1 次");
     await wonCustomerRow.locator("[data-open-customer-page]").click();
@@ -998,7 +1183,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#customerDetailPage [data-customer-page-back]").click();
     await expect(page.locator("#customers")).toHaveClass(/active/);
 
-    const activeCustomerRow = page.locator("#customers tbody tr", { hasText: "Nordic Tools AB" }).first();
+    const activeCustomerRow = page
+      .locator("#customers tbody tr", { hasText: "Nordic Tools AB" })
+      .first();
     await expect(activeCustomerRow.locator(".customer-name")).toHaveClass(/has-active-deal/);
     await activeCustomerRow.locator("td").nth(2).click();
     await expect(page.locator("#customerDrawer")).not.toHaveClass(/open/);
@@ -1051,11 +1238,17 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#customerFollowNext").fill("后天 10:30");
     await page.locator("#saveCustomerFollowButton").click();
     await expect(page.locator("#customer-detail")).toHaveClass(/active/);
-    await expect(page.locator("#customerDetailPage .customer-page-followups")).toContainText(followContent);
+    await expect(page.locator("#customerDetailPage .customer-page-followups")).toContainText(
+      followContent,
+    );
     await expect(page.locator("#customerDetailPage")).toContainText("后天 10:30");
     await page.reload();
     await openView(page, "customers");
-    await page.locator("#customers tbody tr", { hasText: companyEdited }).first().locator(".customer-name").click();
+    await page
+      .locator("#customers tbody tr", { hasText: companyEdited })
+      .first()
+      .locator(".customer-name")
+      .click();
     await expect(page.locator("#customerDrawer .timeline")).toContainText(followContent);
     await expect(page.locator("#customerDrawer")).toContainText("B · 重点");
     await expect(page.locator("#customerDrawer")).toContainText("66%");
@@ -1069,7 +1262,11 @@ test.describe("GoodJob CRM prototype pages", () => {
       await expect(page.locator("#customers tbody")).toContainText(name);
     }
     for (const name of [deleteCompanyA, deleteCompanyB]) {
-      await page.locator("#customers tbody tr", { hasText: name }).first().locator("[data-select-customer]").check();
+      await page
+        .locator("#customers tbody tr", { hasText: name })
+        .first()
+        .locator("[data-select-customer]")
+        .check();
     }
     await expect(page.locator("#customers .toolbar")).toContainText("已选 2 个客户");
     page.once("dialog", (dialog) => dialog.accept());
@@ -1079,12 +1276,16 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#customers tbody")).not.toContainText(deleteCompanyB);
   });
 
-  test("customer work queue is responsive and drawer does not block navigation", async ({ page }) => {
+  test("customer work queue is responsive and drawer does not block navigation", async ({
+    page,
+  }) => {
     await openView(page, "customers");
     await expect(page.locator("#customerSearchInput")).toBeVisible();
     await page.locator("#customerSearchInput").fill("Nordic Tools");
     await expect(page.locator("#customers tbody tr")).toHaveCount(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBeTruthy();
     await page.locator("#customers tbody tr").locator("td").nth(3).click();
     await expect(page.locator("#customerDrawer")).not.toHaveClass(/open/);
     await page.locator("#customers tbody tr").locator(".customer-name").click();
@@ -1103,11 +1304,15 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#customerDrawer")).toHaveClass(/open/);
     const drawerBox = await page.locator("#customerDrawer").boundingBox();
     expect(drawerBox?.width).toBeLessThanOrEqual(390);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBeTruthy();
     await page.locator("#customerDrawer [data-open-customer-page]").click();
     await expect(page.locator("#customer-detail")).toHaveClass(/active/);
     await expect(page.locator("#customerDetailPage .customer-page-summary")).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBeTruthy();
   });
 
   test("customer map renders, rotates and opens regional customers", async ({ page }) => {
@@ -1120,8 +1325,8 @@ test.describe("GoodJob CRM prototype pages", () => {
         stage: "询盘",
         amount: 12000,
         health: 76,
-        grade: "B"
-      }
+        grade: "B",
+      },
     });
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/is-authenticated/);
@@ -1131,7 +1336,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#customerListWorkspace")).toBeHidden();
     const canvas = page.locator("#customerGlobe canvas");
     await expect(canvas).toBeVisible({ timeout: 15_000 });
-    expect(await page.evaluate(async () => (await fetch("/assets/map/earth-blue-marble.jpg")).ok)).toBeTruthy();
+    expect(
+      await page.evaluate(async () => (await fetch("/assets/map/earth-blue-marble.jpg")).ok),
+    ).toBeTruthy();
     await expect(page.locator("#customerMapSummary")).toContainText("客户");
     await expect(page.locator('[data-map-market-country="中国"]')).toBeVisible();
     await expect(page.locator("#customerMapRegion")).not.toContainText("台湾");
@@ -1145,23 +1352,30 @@ test.describe("GoodJob CRM prototype pages", () => {
     const colors = new Set<string>();
     let changedPixels = 0;
     for (let index = 0; index < firstFrame.data.length; index += 64) {
-      colors.add(`${firstFrame.data[index]}:${firstFrame.data[index + 1]}:${firstFrame.data[index + 2]}`);
-      if (Math.abs(firstFrame.data[index] - secondFrame.data[index]) > 4
-        || Math.abs(firstFrame.data[index + 1] - secondFrame.data[index + 1]) > 4
-        || Math.abs(firstFrame.data[index + 2] - secondFrame.data[index + 2]) > 4) changedPixels += 1;
+      colors.add(
+        `${firstFrame.data[index]}:${firstFrame.data[index + 1]}:${firstFrame.data[index + 2]}`,
+      );
+      if (
+        Math.abs(firstFrame.data[index] - secondFrame.data[index]) > 4 ||
+        Math.abs(firstFrame.data[index + 1] - secondFrame.data[index + 1]) > 4 ||
+        Math.abs(firstFrame.data[index + 2] - secondFrame.data[index + 2]) > 4
+      )
+        changedPixels += 1;
     }
     expect(colors.size).toBeGreaterThan(25);
     expect(changedPixels).toBeGreaterThan(100);
 
     await page.locator('[data-map-market-country="中国"]').click();
     await expect(page.locator("#customerMapRegion")).toContainText("中国");
-    await expect(page.locator("#customerMapRegion")).toContainText(`Taiwan Region Customer ${runId}`);
+    await expect(page.locator("#customerMapRegion")).toContainText(
+      `Taiwan Region Customer ${runId}`,
+    );
     await expect(page.locator("#customerMapRegion")).not.toContainText("台湾");
     await page.locator("#customerMapRegion [data-customer-map-reset]").click();
     await page.locator('[data-map-market-country="德国"]').click();
     await expect(page.locator("#customerMapRegion")).toContainText("德国");
     await expect(page.locator("#customerMapRegion")).toContainText("Evergreen GmbH");
-    await page.locator('#customerMapRegion [data-map-customer-id]').first().click();
+    await page.locator("#customerMapRegion [data-map-customer-id]").first().click();
     await expect(page.locator("#customer-detail")).toHaveClass(/active/);
     await expect(page.locator("#customerDetailPage")).toContainText("Evergreen GmbH");
     await page.locator("#customerDetailPage [data-customer-page-back]").click();
@@ -1175,15 +1389,21 @@ test.describe("GoodJob CRM prototype pages", () => {
     const mobileFrame = PNG.sync.read(await canvas.screenshot());
     const mobileColors = new Set<string>();
     for (let index = 0; index < mobileFrame.data.length; index += 64) {
-      mobileColors.add(`${mobileFrame.data[index]}:${mobileFrame.data[index + 1]}:${mobileFrame.data[index + 2]}`);
+      mobileColors.add(
+        `${mobileFrame.data[index]}:${mobileFrame.data[index + 1]}:${mobileFrame.data[index + 2]}`,
+      );
     }
     expect(mobileColors.size).toBeGreaterThan(25);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBeTruthy();
   });
 
   test("AI background research works for leads and customers", async ({ page }) => {
     await openView(page, "leads");
-    const leadRow = page.locator("#leadsTableBody tr", { hasText: "Example Lighting GmbH" }).first();
+    const leadRow = page
+      .locator("#leadsTableBody tr", { hasText: "Example Lighting GmbH" })
+      .first();
     await leadRow.locator("[data-open-lead]").click();
     await expect(page.locator("#leadDrawer")).toHaveClass(/open/);
     await page.locator("#leadAiResearchButton").click();
@@ -1211,14 +1431,20 @@ test.describe("GoodJob CRM prototype pages", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator("#aiResearchPage .research-layout")).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBeTruthy();
     await page.locator("#aiResearchPage [data-research-back]").click();
     await expect(page.locator("#customer-detail")).toHaveClass(/active/);
   });
 
   test("development email studio checks configuration, drafts and sends", async ({ page }) => {
     await openView(page, "leads");
-    await page.locator("#leadsTableBody tr", { hasText: "Example Lighting GmbH" }).first().locator("[data-open-lead]").click();
+    await page
+      .locator("#leadsTableBody tr", { hasText: "Example Lighting GmbH" })
+      .first()
+      .locator("[data-open-lead]")
+      .click();
     await page.locator("#leadDevelopmentEmailButton").click();
     await expect(page.locator("#development-email")).toHaveClass(/active/);
     await expect(page.locator("#developmentEmailPage .mail-studio-editor")).toBeVisible();
@@ -1246,8 +1472,8 @@ test.describe("GoodJob CRM prototype pages", () => {
         smtpSecure: true,
         smtpUser: "admin.sender@example.com",
         smtpPassword: "test-app-password",
-        clearSmtpPassword: false
-      }
+        clearSmtpPassword: false,
+      },
     });
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/is-authenticated/);
@@ -1255,14 +1481,20 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#companyProfileName").fill("GoodJob Export Ltd.");
     await page.locator("#companyProfileWebsite").fill("https://goodjob.example.com");
     await page.locator("#companyProfileEmail").fill("sales@goodjob.example.com");
-    await page.locator("#companyProfileProducts").fill("industrial lighting and export sourcing solutions");
+    await page
+      .locator("#companyProfileProducts")
+      .fill("industrial lighting and export sourcing solutions");
     await page.locator("#companyProfilePhone").fill("+86 755 0000 0000");
     await page.locator("#companyProfileAddress").fill("Shenzhen, China");
     await page.locator("#companyProfileSaveButton").click();
     await expect(page.locator(".toast").last()).toContainText("公司资料已保存");
 
     await openView(page, "leads");
-    await page.locator("#leadsTableBody tr", { hasText: "Example Lighting GmbH" }).first().locator("[data-open-lead]").click();
+    await page
+      .locator("#leadsTableBody tr", { hasText: "Example Lighting GmbH" })
+      .first()
+      .locator("[data-open-lead]")
+      .click();
     await page.locator("#leadDevelopmentEmailButton").click();
     await expect(page.locator("#developmentEmailPage .mail-readiness.ready")).toHaveCount(2);
     await page.locator("#developmentEmailSubject").fill(`Cooperation proposal ${runId}`);
@@ -1272,7 +1504,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator(".toast").last()).toContainText("开发信已发送");
 
     await page.setViewportSize({ width: 390, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBeTruthy();
   });
 
   test("contacted deal can generate a quotation draft", async ({ page }) => {
@@ -1290,8 +1524,8 @@ test.describe("GoodJob CRM prototype pages", () => {
         currency: "USD",
         nextAction: "确认报价要求",
         nextActionAt,
-        expectedCloseAt: ""
-      }
+        expectedCloseAt: "",
+      },
     });
     await apiFromPage(page, `/api/deals/${created.deal.id}/stage`, {
       method: "PATCH",
@@ -1300,8 +1534,8 @@ test.describe("GoodJob CRM prototype pages", () => {
         result: "客户已确认产品、数量和报价要求",
         nextAction: "发送正式报价单",
         nextActionAt,
-        expectedCloseAt: ""
-      }
+        expectedCloseAt: "",
+      },
     });
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/is-authenticated/);
@@ -1316,7 +1550,9 @@ test.describe("GoodJob CRM prototype pages", () => {
 
     await card.getByRole("button", { name: "生成报价单" }).click();
     await expect(page.locator("#documents")).toHaveClass(/active/);
-    await expect(page.locator("#documentTypeTabs button[data-doc-type='QUOTATION']")).toHaveClass(/active/);
+    await expect(page.locator("#documentTypeTabs button[data-doc-type='QUOTATION']")).toHaveClass(
+      /active/,
+    );
     await expect(page.locator("#docBuyerInput")).toHaveValue("Nordic Tools AB");
     await expect(page.locator("#documentPreview")).toContainText("Quotation LED Light");
     await expect(page.locator(".toast").last()).toContainText("生成报价单草稿");
@@ -1331,9 +1567,15 @@ test.describe("GoodJob CRM prototype pages", () => {
       window.print = () => document.body.setAttribute("data-print-called", "true");
     });
     await openView(page, "customers");
-    await page.locator("#customers tbody tr", { hasText: "Nordic Tools AB" }).first().getByRole("button", { name: "编辑" }).click();
+    await page
+      .locator("#customers tbody tr", { hasText: "Nordic Tools AB" })
+      .first()
+      .getByRole("button", { name: "编辑" })
+      .click();
     await page.locator("#customerCompanyFullNameInput").fill(`Nordic Print Buyer ${runId}`);
-    await page.locator("#customerBillingAddressInput").fill("Automation Street 18, Stockholm, Sweden");
+    await page
+      .locator("#customerBillingAddressInput")
+      .fill("Automation Street 18, Stockholm, Sweden");
     await page.locator("#customerDocumentContactInput").fill("Emma / pi-print@example.com");
     await page.locator("#customerPortDischargeInput").fill("Stockholm");
     await page.locator("#customerIncotermInput").fill("FOB");
@@ -1349,14 +1591,28 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#dealCustomerOptions")).toContainText("Nordic Tools AB");
     await page.locator("#dealCustomerOptions [data-deal-customer-id]").first().click();
     await expect(page.locator("#dealCustomerInput")).toHaveValue("Nordic Tools AB");
-    await page.locator("#dealItemsList .deal-item-row").first().locator("[data-deal-item-product]").fill("自动化 LED 工程灯");
-    await page.locator("#dealItemsList .deal-item-row").first().locator("[data-deal-item-quantity]").fill("14");
-    await page.locator("#dealItemsList .deal-item-row").first().locator("[data-deal-item-price]").fill("2000");
+    await page
+      .locator("#dealItemsList .deal-item-row")
+      .first()
+      .locator("[data-deal-item-product]")
+      .fill("自动化 LED 工程灯");
+    await page
+      .locator("#dealItemsList .deal-item-row")
+      .first()
+      .locator("[data-deal-item-quantity]")
+      .fill("14");
+    await page
+      .locator("#dealItemsList .deal-item-row")
+      .first()
+      .locator("[data-deal-item-price]")
+      .fill("2000");
     await expect(page.locator("#dealAmountDisplay")).toHaveText("28,000.00");
     await page.locator("#saveDealButton").click();
 
     await expect(page.locator("#pipeline .pipeline-strip")).toContainText(dealTitle);
-    await expect(page.locator("#pipeline .deal", { hasText: dealTitle }).first()).toContainText("自动化 LED 工程灯");
+    await expect(page.locator("#pipeline .deal", { hasText: dealTitle }).first()).toContainText(
+      "自动化 LED 工程灯",
+    );
     const dealCard = () => page.locator("#pipeline .deal", { hasText: dealTitle }).first();
     await expect(dealCard().getByRole("button", { name: "记录进展" })).toBeVisible();
     await expect(dealCard().locator(".deal-more")).toHaveCount(0);
@@ -1366,9 +1622,21 @@ test.describe("GoodJob CRM prototype pages", () => {
     await dealCard().getByText(dealTitle, { exact: true }).click();
     await expect(page.locator("#dealDrawer")).toHaveClass(/open/);
     await page.locator("#drawerEditDealButton").click();
-    await page.locator("#dealItemsList .deal-item-row").first().locator("[data-deal-item-product]").fill("自动化 LED 工程灯");
-    await page.locator("#dealItemsList .deal-item-row").first().locator("[data-deal-item-quantity]").fill("16");
-    await page.locator("#dealItemsList .deal-item-row").first().locator("[data-deal-item-price]").fill("1800");
+    await page
+      .locator("#dealItemsList .deal-item-row")
+      .first()
+      .locator("[data-deal-item-product]")
+      .fill("自动化 LED 工程灯");
+    await page
+      .locator("#dealItemsList .deal-item-row")
+      .first()
+      .locator("[data-deal-item-quantity]")
+      .fill("16");
+    await page
+      .locator("#dealItemsList .deal-item-row")
+      .first()
+      .locator("[data-deal-item-price]")
+      .fill("1800");
     await page.locator("#dealNextActionInput").fill("确认修订报价");
     await expect(page.locator("#dealAmountDisplay")).toHaveText("28,800.00");
     await page.locator("#saveDealButton").click();
@@ -1386,8 +1654,11 @@ test.describe("GoodJob CRM prototype pages", () => {
 
     const advanceDeal = async (won = false) => {
       await dealCard().locator("[data-move-deal]").click();
-      await page.locator("#dealStageResultInput").fill(won ? "客户已确认订单、金额和付款条件" : "自动化阶段推进结果");
-      if (won) await page.locator("#dealWonReasonInput").fill("客户已确认 PI、金额、付款条件与订单日期");
+      await page
+        .locator("#dealStageResultInput")
+        .fill(won ? "客户已确认订单、金额和付款条件" : "自动化阶段推进结果");
+      if (won)
+        await page.locator("#dealWonReasonInput").fill("客户已确认 PI、金额、付款条件与订单日期");
       await page.locator("#confirmDealStageButton").click();
       await expect(page.locator(".toast").last()).toContainText("商机已推进到");
     };
@@ -1417,7 +1688,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await advanceDeal();
     await advanceDeal(true);
     await expect(page.locator("#pipeline .pipeline-strip")).not.toContainText(dealTitle);
-    await page.locator("#pipelineClosedPanel").evaluate((node: HTMLDetailsElement) => { node.open = true; });
+    await page.locator("#pipelineClosedPanel").evaluate((node: HTMLDetailsElement) => {
+      node.open = true;
+    });
     await expect(page.locator("#pipeline-archived-deals")).toContainText(dealTitle);
     await page.locator("#pipeline-archived-deals tr", { hasText: dealTitle }).click();
     await expect(page.locator("#dealDrawer")).toHaveClass(/open/);
@@ -1428,14 +1701,20 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#documentPreview")).toContainText("Commercial Invoice");
     await expect(page.locator("#documentPreview")).toContainText(`Nordic Print Buyer ${runId}`);
     await openView(page, "pipeline");
-    await page.locator("#pipelineClosedPanel").evaluate((node: HTMLDetailsElement) => { node.open = true; });
+    await page.locator("#pipelineClosedPanel").evaluate((node: HTMLDetailsElement) => {
+      node.open = true;
+    });
     await page.locator("#pipeline-archived-deals tr", { hasText: dealTitle }).click();
     await page.locator("#drawerArchiveDealButton").click();
     await expect(page.locator(".toast").last()).toContainText("成交商机已归档");
 
     await page.locator("#pipeline .page-head .btn.primary").click();
     await page.locator("#dealTitleInput").fill(blockedDeal);
-    await page.locator("#dealItemsList .deal-item-row").first().locator("[data-deal-item-product]").fill("待确认产品");
+    await page
+      .locator("#dealItemsList .deal-item-row")
+      .first()
+      .locator("[data-deal-item-product]")
+      .fill("待确认产品");
     await expect(page.locator("#dealCustomerInput")).toHaveValue("");
     await page.locator("#saveDealButton").click();
     await expect(page.locator(".toast").last()).toContainText("选择关联客户");
@@ -1446,9 +1725,21 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#dealTitleInput").fill(lostDeal);
     await page.locator("#dealCustomerInput").fill("Atlas");
     await page.locator("#dealCustomerOptions [data-deal-customer-id]").first().click();
-    await page.locator("#dealItemsList .deal-item-row").first().locator("[data-deal-item-product]").fill("丢单测试产品");
-    await page.locator("#dealItemsList .deal-item-row").first().locator("[data-deal-item-quantity]").fill("9");
-    await page.locator("#dealItemsList .deal-item-row").first().locator("[data-deal-item-price]").fill("1000");
+    await page
+      .locator("#dealItemsList .deal-item-row")
+      .first()
+      .locator("[data-deal-item-product]")
+      .fill("丢单测试产品");
+    await page
+      .locator("#dealItemsList .deal-item-row")
+      .first()
+      .locator("[data-deal-item-quantity]")
+      .fill("9");
+    await page
+      .locator("#dealItemsList .deal-item-row")
+      .first()
+      .locator("[data-deal-item-price]")
+      .fill("1000");
     await page.locator("#saveDealButton").click();
     await expect(page.locator("#pipeline .pipeline-strip")).toContainText(lostDeal);
     const lostCard = page.locator("#pipeline .deal", { hasText: lostDeal }).first();
@@ -1459,7 +1750,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#confirmDealLostButton").click();
     await expect(page.locator(".toast").last()).toContainText("商机已标记丢单");
     await expect(page.locator("#pipeline .pipeline-strip")).not.toContainText(lostDeal);
-    await page.locator("#pipelineClosedPanel").evaluate((node: HTMLDetailsElement) => { node.open = true; });
+    await page.locator("#pipelineClosedPanel").evaluate((node: HTMLDetailsElement) => {
+      node.open = true;
+    });
     await page.locator("#pipelineClosedSearch").fill(lostDeal);
     await page.locator("#pipelineClosedSearch").dispatchEvent("change");
     await expect(page.locator("#pipeline-archived-deals")).toContainText(lostDeal);
@@ -1473,15 +1766,18 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#pipelineStageTabs")).toBeVisible();
     await expect(page.locator("#pipeline .stage:visible")).toHaveCount(1);
     await page.locator("#pipelineStageTabs [data-pipeline-stage-tab='已报价']").click();
-    await expect(page.locator("#pipeline .stage:visible")).toHaveAttribute("data-pipeline-stage", "已报价");
+    await expect(page.locator("#pipeline .stage:visible")).toHaveAttribute(
+      "data-pipeline-stage",
+      "已报价",
+    );
     const card = page.locator("#pipeline .stage:visible .deal").first();
     await expect(card).toBeVisible();
     const primaryBox = await card.locator("[data-move-deal]").boundingBox();
     expect(primaryBox?.height).toBeGreaterThanOrEqual(44);
     await expect(card.getByRole("button", { name: "记录进展" })).toBeVisible();
-    const secondaryBoxes = await card.locator(".deal-secondary-actions .btn").evaluateAll((buttons) =>
-      buttons.map((button) => button.getBoundingClientRect().height)
-    );
+    const secondaryBoxes = await card
+      .locator(".deal-secondary-actions .btn")
+      .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
     expect(secondaryBoxes.every((height) => height >= 44)).toBeTruthy();
     await expect(card.getByRole("button", { name: "编辑商机" })).toHaveCount(0);
     await expect(card.getByRole("button", { name: "查看详情" })).toHaveCount(0);
@@ -1490,49 +1786,67 @@ test.describe("GoodJob CRM prototype pages", () => {
     const drawerBox = await page.locator("#dealDrawer").boundingBox();
     expect(drawerBox?.width).toBeLessThanOrEqual(391);
     await expect(page.locator("#dealDrawer")).toContainText("商机时间线");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBeTruthy();
   });
 
-  test("commission reconciliation explains amounts and keeps mobile records usable", async ({ page }) => {
+  test("commission reconciliation explains amounts and keeps mobile records usable", async ({
+    page,
+  }) => {
     await page.locator("#logoutButton").click();
     await loginAsAdmin(page);
     const month = "2099-11";
     const suffix = Date.now();
-    const product = await apiFromPage<{ product: { id: string } }>(page, "/api/commission/products", {
-      method: "POST",
-      body: { name: `E2E 提成产品 ${suffix}`, model: `E2E-${suffix}`, currency: "USD", defaultPrice: 1000, costPrice: 600 }
-    });
+    const product = await apiFromPage<{ product: { id: string } }>(
+      page,
+      "/api/commission/products",
+      {
+        method: "POST",
+        body: {
+          name: `E2E 提成产品 ${suffix}`,
+          model: `E2E-${suffix}`,
+          currency: "USD",
+          defaultPrice: 1000,
+          costPrice: 600,
+        },
+      },
+    );
     await apiFromPage(page, `/api/commission/products/${product.product.id}/rules`, {
       method: "POST",
-      body: { ruleType: "rate", rate: 0.03, effectiveFrom: month, remark: "E2E 3%" }
+      body: { ruleType: "rate", rate: 0.03, effectiveFrom: month, remark: "E2E 3%" },
     });
-    const record = await apiFromPage<{ record: { id: string } }>(page, "/api/commission/sales-records", {
-      method: "POST",
-      body: {
-        ownerId: "u_sales_shirley",
-        month,
-        customerName: `E2E 客户 ${suffix}`,
-        productId: product.product.id,
-        productName: `E2E 提成产品 ${suffix}`,
-        quantity: 2,
-        unitPrice: 1000,
-        currency: "USD",
-        exchangeRate: 7.2,
-        exchangeRateDate: `${month}-10`,
-        exchangeRateSource: "finance",
-        settlementCurrency: "CNY",
-        basisType: "receipt",
-        basisDate: `${month}-10`,
-        status: "confirmed"
-      }
-    });
+    const record = await apiFromPage<{ record: { id: string } }>(
+      page,
+      "/api/commission/sales-records",
+      {
+        method: "POST",
+        body: {
+          ownerId: "u_sales_shirley",
+          month,
+          customerName: `E2E 客户 ${suffix}`,
+          productId: product.product.id,
+          productName: `E2E 提成产品 ${suffix}`,
+          quantity: 2,
+          unitPrice: 1000,
+          currency: "USD",
+          exchangeRate: 7.2,
+          exchangeRateDate: `${month}-10`,
+          exchangeRateSource: "finance",
+          settlementCurrency: "CNY",
+          basisType: "receipt",
+          basisDate: `${month}-10`,
+          status: "confirmed",
+        },
+      },
+    );
     await apiFromPage(page, "/api/commission/calculations/recalculate", {
       method: "POST",
-      body: { month, ownerId: "u_sales_shirley" }
+      body: { month, ownerId: "u_sales_shirley" },
     });
     await openView(page, "commission");
     const monthRefresh = page.waitForResponse((response) =>
-      response.url().includes(`/api/commission/sales-records?month=${month}`)
+      response.url().includes(`/api/commission/sales-records?month=${month}`),
     );
     await page.locator("#commissionMonthInput").fill(month);
     await page.locator("#commissionMonthInput").press("Tab");
@@ -1540,10 +1854,16 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#commissionOwnerInput").selectOption("u_sales_shirley");
     await expect(page.locator("#commissionRecordRows")).toContainText(`E2E 客户 ${suffix}`);
     await expect(page.locator("#commissionRecordRows")).toContainText("CNY");
-    const commissionRow = page.locator(`#commissionRecordRows tr[data-commission-record-id="${record.record.id}"]`);
+    const commissionRow = page.locator(
+      `#commissionRecordRows tr[data-commission-record-id="${record.record.id}"]`,
+    );
     await expect(commissionRow).toContainText("CNY 432.00");
     await expect(commissionRow).toContainText("已计算");
-    await page.locator(`#commissionRecordRows tr[data-commission-record-id="${record.record.id}"] [data-view-commission-detail]`).click();
+    await page
+      .locator(
+        `#commissionRecordRows tr[data-commission-record-id="${record.record.id}"] [data-view-commission-detail]`,
+      )
+      .click();
     await expect(page.locator("#appModal")).toContainText("提成额");
     await expect(page.locator("#appModal")).toContainText("CNY 432.00");
     await expect(page.locator("#appModal")).toContainText("计算公式");
@@ -1553,46 +1873,60 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator("#commissionRecordCards")).toBeVisible();
     await expect(page.locator("#commissionRecordCards")).toContainText(`E2E 客户 ${suffix}`);
-    await expect(page.locator(`#commissionRecordCards [data-commission-record-id="${record.record.id}"]`)).toContainText("提成额");
-    await expect(page.locator(`#commissionRecordCards [data-commission-record-id="${record.record.id}"]`)).toContainText("CNY 432.00");
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    await expect(
+      page.locator(`#commissionRecordCards [data-commission-record-id="${record.record.id}"]`),
+    ).toContainText("提成额");
+    await expect(
+      page.locator(`#commissionRecordCards [data-commission-record-id="${record.record.id}"]`),
+    ).toContainText("CNY 432.00");
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
     expect(overflow).toBe(false);
   });
 
-  test("commission row confirmation explains missing fields and succeeds after correction", async ({ page }) => {
+  test("commission row confirmation explains missing fields and succeeds after correction", async ({
+    page,
+  }) => {
     await page.locator("#logoutButton").click();
     await loginAsAdmin(page);
     const month = "2099-12";
     const suffix = `${runId}-confirm`;
-    const record = await apiFromPage<{ record: { id: string } }>(page, "/api/commission/sales-records", {
-      method: "POST",
-      body: {
-        ownerId: "u_sales_shirley",
-        month,
-        customerName: `确认测试客户 ${suffix}`,
-        productName: `确认测试产品 ${suffix}`,
-        quantity: 1,
-        unitPrice: 500,
-        currency: "USD",
-        exchangeRate: 7.2,
-        exchangeRateDate: "",
-        exchangeRateSource: "pending",
-        settlementCurrency: "CNY",
-        basisType: "receipt",
-        basisDate: "",
-        status: "draft"
-      }
-    });
+    const record = await apiFromPage<{ record: { id: string } }>(
+      page,
+      "/api/commission/sales-records",
+      {
+        method: "POST",
+        body: {
+          ownerId: "u_sales_shirley",
+          month,
+          customerName: `确认测试客户 ${suffix}`,
+          productName: `确认测试产品 ${suffix}`,
+          quantity: 1,
+          unitPrice: 500,
+          currency: "USD",
+          exchangeRate: 7.2,
+          exchangeRateDate: "",
+          exchangeRateSource: "pending",
+          settlementCurrency: "CNY",
+          basisType: "receipt",
+          basisDate: "",
+          status: "draft",
+        },
+      },
+    );
 
     await openView(page, "commission");
     const monthRefresh = page.waitForResponse((response) =>
-      response.url().includes(`/api/commission/sales-records?month=${month}`)
+      response.url().includes(`/api/commission/sales-records?month=${month}`),
     );
     await page.locator("#commissionMonthInput").fill(month);
     await page.locator("#commissionMonthInput").press("Tab");
     await monthRefresh;
     await page.locator("#commissionOwnerInput").selectOption("u_sales_shirley");
-    const row = page.locator(`#commissionRecordRows tr[data-commission-record-id="${record.record.id}"]`);
+    const row = page.locator(
+      `#commissionRecordRows tr[data-commission-record-id="${record.record.id}"]`,
+    );
     await expect(row.locator("[data-confirm-commission-record]")).toHaveCount(0);
     const completeButton = row.locator("[data-complete-commission-record]");
     await expect(completeButton).toHaveText("补齐资料");
@@ -1618,81 +1952,102 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#logoutButton").click();
     await loginAsAdmin(page);
     const month = "2099-10";
-    const seedRecord = await apiFromPage<{ record: { id: string } }>(page, "/api/commission/sales-records", {
-      method: "POST",
-      body: {
-        ownerId: "u_sales_shirley",
-        month,
-        customerName: `锁定测试客户 ${runId}`,
-        productName: `锁定测试产品 ${runId}`,
-        quantity: 1,
-        unitPrice: 100,
-        currency: "CNY",
-        exchangeRate: 1,
-        exchangeRateDate: `${month}-10`,
-        exchangeRateSource: "finance",
-        settlementCurrency: "CNY",
-        basisType: "receipt",
-        basisDate: `${month}-10`,
-        status: "confirmed"
-      }
-    });
-    const recalculated = await apiFromPage<{ changedCalculations: Array<{ id: string }> }>(page, "/api/commission/calculations/recalculate", {
-      method: "POST",
-      body: { month, ownerId: "u_sales_shirley" }
-    });
+    const seedRecord = await apiFromPage<{ record: { id: string } }>(
+      page,
+      "/api/commission/sales-records",
+      {
+        method: "POST",
+        body: {
+          ownerId: "u_sales_shirley",
+          month,
+          customerName: `锁定测试客户 ${runId}`,
+          productName: `锁定测试产品 ${runId}`,
+          quantity: 1,
+          unitPrice: 100,
+          currency: "CNY",
+          exchangeRate: 1,
+          exchangeRateDate: `${month}-10`,
+          exchangeRateSource: "finance",
+          settlementCurrency: "CNY",
+          basisType: "receipt",
+          basisDate: `${month}-10`,
+          status: "confirmed",
+        },
+      },
+    );
+    const recalculated = await apiFromPage<{ changedCalculations: Array<{ id: string }> }>(
+      page,
+      "/api/commission/calculations/recalculate",
+      {
+        method: "POST",
+        body: { month, ownerId: "u_sales_shirley" },
+      },
+    );
     const calculationId = recalculated.changedCalculations[0].id;
-    await apiFromPage(page, `/api/commission/calculations/${calculationId}/review`, { method: "POST" });
-    await apiFromPage(page, `/api/commission/calculations/${calculationId}/lock`, { method: "POST" });
-    const lateRecord = await apiFromPage<{ record: { id: string } }>(page, "/api/commission/sales-records", {
+    await apiFromPage(page, `/api/commission/calculations/${calculationId}/review`, {
       method: "POST",
-      body: {
-        ownerId: "u_sales_shirley",
-        month,
-        customerName: `锁定后新增客户 ${runId}`,
-        productName: `锁定后新增产品 ${runId}`,
-        quantity: 1,
-        unitPrice: 200,
-        currency: "CNY",
-        exchangeRate: 1,
-        exchangeRateDate: `${month}-11`,
-        exchangeRateSource: "finance",
-        settlementCurrency: "CNY",
-        basisType: "receipt",
-        basisDate: `${month}-11`,
-        status: "draft"
-      }
     });
+    await apiFromPage(page, `/api/commission/calculations/${calculationId}/lock`, {
+      method: "POST",
+    });
+    const lateRecord = await apiFromPage<{ record: { id: string } }>(
+      page,
+      "/api/commission/sales-records",
+      {
+        method: "POST",
+        body: {
+          ownerId: "u_sales_shirley",
+          month,
+          customerName: `锁定后新增客户 ${runId}`,
+          productName: `锁定后新增产品 ${runId}`,
+          quantity: 1,
+          unitPrice: 200,
+          currency: "CNY",
+          exchangeRate: 1,
+          exchangeRateDate: `${month}-11`,
+          exchangeRateSource: "finance",
+          settlementCurrency: "CNY",
+          basisType: "receipt",
+          basisDate: `${month}-11`,
+          status: "draft",
+        },
+      },
+    );
 
     await openView(page, "commission");
     const monthRefresh = page.waitForResponse((response) =>
-      response.url().includes(`/api/commission/sales-records?month=${month}`)
+      response.url().includes(`/api/commission/sales-records?month=${month}`),
     );
     await page.locator("#commissionMonthInput").fill(month);
     await page.locator("#commissionMonthInput").press("Tab");
     await monthRefresh;
     await page.locator("#commissionOwnerInput").selectOption("u_sales_shirley");
-    const row = page.locator(`#commissionRecordRows tr[data-commission-record-id="${lateRecord.record.id}"]`);
+    const row = page.locator(
+      `#commissionRecordRows tr[data-commission-record-id="${lateRecord.record.id}"]`,
+    );
     await expect(row.locator("[data-edit-commission-record]")).toHaveCount(0);
     await expect(row.locator("[data-confirm-commission-record]")).toHaveCount(0);
     await expect(row.getByRole("button", { name: "本月已锁定" })).toBeDisabled();
 
-    const rejection = await page.evaluate(async ({ recordId }) => {
-      const csrfToken = document.cookie
-        .split("; ")
-        .find((part) => part.startsWith("gj_csrf="))
-        ?.split("=")
-        .slice(1)
-        .join("=");
-      const response = await fetch(`/api/commission/sales-records/${recordId}/confirm`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...(csrfToken ? { "x-csrf-token": decodeURIComponent(csrfToken) } : {})
-        }
-      });
-      return { status: response.status, body: await response.json() };
-    }, { recordId: lateRecord.record.id });
+    const rejection = await page.evaluate(
+      async ({ recordId }) => {
+        const csrfToken = document.cookie
+          .split("; ")
+          .find((part) => part.startsWith("gj_csrf="))
+          ?.split("=")
+          .slice(1)
+          .join("=");
+        const response = await fetch(`/api/commission/sales-records/${recordId}/confirm`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            ...(csrfToken ? { "x-csrf-token": decodeURIComponent(csrfToken) } : {}),
+          },
+        });
+        return { status: response.status, body: await response.json() };
+      },
+      { recordId: lateRecord.record.id },
+    );
     expect(rejection.status).toBe(400);
     expect(rejection.body.message).toContain("本月提成单已锁定");
     expect(seedRecord.record.id).toBeTruthy();
@@ -1701,20 +2056,24 @@ test.describe("GoodJob CRM prototype pages", () => {
   test("reminders and import export modules perform real actions", async ({ page }) => {
     const reminderTitle = `自动化提醒-${runId}`;
     const importedCustomer = `Excel导入客户-${runId}`;
-    const reminderCustomer = await apiFromPage<{ customer: { id: string } }>(page, "/api/customers", {
-      method: "POST",
-      body: {
-        company: `提醒规则客户-${runId}`,
-        country: "德国",
-        contact: "Test Buyer"
-      }
-    });
+    const reminderCustomer = await apiFromPage<{ customer: { id: string } }>(
+      page,
+      "/api/customers",
+      {
+        method: "POST",
+        body: {
+          company: `提醒规则客户-${runId}`,
+          country: "德国",
+          contact: "Test Buyer",
+        },
+      },
+    );
     await apiFromPage(page, `/api/customers/${reminderCustomer.customer.id}/activities`, {
       method: "POST",
       body: {
         type: "note",
-        content: "用于验证数据库提醒任务生成"
-      }
+        content: "用于验证数据库提醒任务生成",
+      },
     });
     await openView(page, "reminders");
     await page.locator("#reminders .page-head .btn.primary").click();
@@ -1725,15 +2084,27 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#reminderPriorityInput").selectOption("high");
     await page.locator("#saveReminderButton").click();
     await expect(page.locator("#reminders .task-list")).toContainText(reminderTitle);
-    await expect(page.locator("#reminders .task", { hasText: reminderTitle }).first()).toContainText("站内任务");
+    await expect(
+      page.locator("#reminders .task", { hasText: reminderTitle }).first(),
+    ).toContainText("站内任务");
     page.once("dialog", (dialog) => dialog.accept());
-    await page.locator("#reminders .task", { hasText: reminderTitle }).first().getByRole("button", { name: "手工运行" }).click();
+    await page
+      .locator("#reminders .task", { hasText: reminderTitle })
+      .first()
+      .getByRole("button", { name: "手工运行" })
+      .click();
     await expect(page.locator(".toast").last()).toContainText("手工运行完成");
-    await expect(page.locator("#reminders .task", { hasText: reminderTitle }).first()).toContainText("最近手工运行");
-    const generatedTodos = await apiFromPage<{ todos: Array<{ title: string; reminderRuleId?: string }> }>(page, "/api/todos");
+    await expect(
+      page.locator("#reminders .task", { hasText: reminderTitle }).first(),
+    ).toContainText("最近手工运行");
+    const generatedTodos = await apiFromPage<{
+      todos: Array<{ title: string; reminderRuleId?: string }>;
+    }>(page, "/api/todos");
     expect(generatedTodos.todos.some((todo) => todo.title.includes(reminderTitle))).toBe(true);
     await page.getByRole("tab", { name: "待执行提醒" }).click();
-    const reminderTask = page.locator("#reminders .reminder-task-card", { hasText: reminderTitle }).first();
+    const reminderTask = page
+      .locator("#reminders .reminder-task-card", { hasText: reminderTitle })
+      .first();
     await expect(reminderTask).toBeVisible();
     await reminderTask.getByRole("button", { name: "记录结果" }).click();
     await page.locator("#reminderResultNote").fill("客户已回复，等待确认数量");
@@ -1744,7 +2115,7 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#customerImportInput").setInputFiles({
       name: `customers-${runId}.xlsx`,
       mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      buffer: buildCustomerWorkbookBuffer(importedCustomer)
+      buffer: buildCustomerWorkbookBuffer(importedCustomer),
     });
     await expect(page.locator("#customerImportFileName")).toContainText(`customers-${runId}.xlsx`);
     await page.locator("#runCustomerImportButton").click();
@@ -1763,23 +2134,37 @@ test.describe("GoodJob CRM prototype pages", () => {
   test("reminders mobile view keeps the action queue readable and touchable", async ({ page }) => {
     const customer = await apiFromPage<{ customer: { id: string } }>(page, "/api/customers", {
       method: "POST",
-      body: { company: `移动提醒客户-${runId}`, country: "德国", contact: "Test Buyer" }
+      body: { company: `移动提醒客户-${runId}`, country: "德国", contact: "Test Buyer" },
     });
     await apiFromPage(page, `/api/customers/${customer.customer.id}/activities`, {
       method: "POST",
-      body: { type: "note", content: "用于验证数据库提醒任务生成" }
+      body: { type: "note", content: "用于验证数据库提醒任务生成" },
     });
     const rule = await apiFromPage<{ reminder: { id: string } }>(page, "/api/reminders", {
       method: "POST",
-      body: { title: `移动提醒-${runId}`, ruleType: "inactive_customer", targetStage: "已报价", days: 0, dueAt: "按触发日期生成", channel: "站内", priority: "high" }
+      body: {
+        title: `移动提醒-${runId}`,
+        ruleType: "inactive_customer",
+        targetStage: "已报价",
+        days: 0,
+        dueAt: "按触发日期生成",
+        channel: "站内",
+        priority: "high",
+      },
     });
-    const run = await apiFromPage<{ createdCount: number }>(page, `/api/reminders/${rule.reminder.id}/run`, { method: "POST" });
+    const run = await apiFromPage<{ createdCount: number }>(
+      page,
+      `/api/reminders/${rule.reminder.id}/run`,
+      { method: "POST" },
+    );
     expect(run.createdCount).toBeGreaterThan(0);
     await page.reload();
     await page.setViewportSize({ width: 390, height: 844 });
     await openView(page, "reminders");
     await expect(page.getByRole("tab", { name: "待执行提醒" })).toHaveClass(/active/);
-    const card = page.locator("#reminders .reminder-task-card", { hasText: `移动提醒-${runId}` }).first();
+    const card = page
+      .locator("#reminders .reminder-task-card", { hasText: `移动提醒-${runId}` })
+      .first();
     await expect(card).toBeVisible();
     const resultButton = card.getByRole("button", { name: "记录结果" });
     const snoozeButton = card.getByRole("button", { name: "延期" });
@@ -1795,7 +2180,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     });
     await expect(page.locator("#reminderSnoozeAt")).toHaveValue(expectedSnoozeAt);
     await page.getByRole("button", { name: "取消" }).click();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBeTruthy();
   });
 
   test("document studio creates PI/CI documents and exports PDF task", async ({ page }) => {
@@ -1807,7 +2194,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#documents .doc-studio")).toBeVisible();
     await page.locator("#documentTypeTabs button[data-doc-type='CI']").click();
     await page.locator("#newDocumentButton").click();
-    await expect(page.locator("#documentPreview")).toContainText(/Proforma Invoice|Commercial Invoice/);
+    await expect(page.locator("#documentPreview")).toContainText(
+      /Proforma Invoice|Commercial Invoice/,
+    );
 
     await page.locator("#docTitleInput").fill(docTitle);
     await page.locator("#docBuyerInput").fill(`发票客户-${runId}`);
@@ -1815,17 +2204,47 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#docSellerAddressInput").fill("Shanghai, China");
     await page.locator("#docPortDischargeInput").fill("Hamburg");
     await page.locator("#docTemplateInput").selectOption("classic");
-    await page.locator("#documentItemsEditor .doc-item-grid").first().locator("[data-doc-field='product']").fill("LED High Bay Light With Very Long Product Name For Wrapping Test");
-    await page.locator("#documentItemsEditor .doc-item-grid").first().locator("[data-doc-field='hsCode']").fill("940511");
-    await page.locator("#documentItemsEditor .doc-item-grid").first().locator("[data-doc-field='quantity']").fill("5");
-    await page.locator("#documentItemsEditor .doc-item-grid").first().locator("[data-doc-field='unitPrice']").fill("210");
+    await page
+      .locator("#documentItemsEditor .doc-item-grid")
+      .first()
+      .locator("[data-doc-field='product']")
+      .fill("LED High Bay Light With Very Long Product Name For Wrapping Test");
+    await page
+      .locator("#documentItemsEditor .doc-item-grid")
+      .first()
+      .locator("[data-doc-field='hsCode']")
+      .fill("940511");
+    await page
+      .locator("#documentItemsEditor .doc-item-grid")
+      .first()
+      .locator("[data-doc-field='quantity']")
+      .fill("5");
+    await page
+      .locator("#documentItemsEditor .doc-item-grid")
+      .first()
+      .locator("[data-doc-field='unitPrice']")
+      .fill("210");
     await page.locator("#addDocumentItemButton").click();
-    await page.locator("#documentItemsEditor .doc-item-grid").nth(1).locator("[data-doc-field='product']").fill("LED Linear Light");
-    await page.locator("#documentItemsEditor .doc-item-grid").nth(1).locator("[data-doc-field='quantity']").fill("8");
-    await page.locator("#documentItemsEditor .doc-item-grid").nth(1).locator("[data-doc-field='unitPrice']").fill("48");
+    await page
+      .locator("#documentItemsEditor .doc-item-grid")
+      .nth(1)
+      .locator("[data-doc-field='product']")
+      .fill("LED Linear Light");
+    await page
+      .locator("#documentItemsEditor .doc-item-grid")
+      .nth(1)
+      .locator("[data-doc-field='quantity']")
+      .fill("8");
+    await page
+      .locator("#documentItemsEditor .doc-item-grid")
+      .nth(1)
+      .locator("[data-doc-field='unitPrice']")
+      .fill("48");
 
     await expect(page.locator("#documentPreview")).toContainText("Commercial Invoice");
-    await expect(page.locator("#documentPreview")).toContainText("Automation Export Test Co., Ltd.");
+    await expect(page.locator("#documentPreview")).toContainText(
+      "Automation Export Test Co., Ltd.",
+    );
     await expect(page.locator("#documentPreview")).toContainText("LED High Bay Light");
     await expect(page.locator("#documentPreview")).toContainText("HS Code");
     const tableFitsPaper = await page.locator("#documentPreview").evaluate((paper) => {
@@ -1861,8 +2280,17 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#documentPreview")).toContainText(changedBuyer);
     await expect(page.locator("#docStatusBadge")).toContainText("已配置 · v2");
     await expect(page.locator("#documentList")).toContainText(`${docTitle} v2`);
-    const documentVersions = await apiFromPage<{ documents: Array<{ number: string; status: string; buyer: string }> }>(page, "/api/trade-documents");
-    expect(documentVersions.documents.some((document) => document.number === approvedNumber && document.status === "approved" && document.buyer !== changedBuyer)).toBe(true);
+    const documentVersions = await apiFromPage<{
+      documents: Array<{ number: string; status: string; buyer: string }>;
+    }>(page, "/api/trade-documents");
+    expect(
+      documentVersions.documents.some(
+        (document) =>
+          document.number === approvedNumber &&
+          document.status === "approved" &&
+          document.buyer !== changedBuyer,
+      ),
+    ).toBe(true);
     const pdfDownload = await pdfDownloadPromise;
     expect(pdfDownload.suggestedFilename()).toContain("-CI.pdf");
   });
@@ -1876,7 +2304,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     const layout = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       documentWidth: document.documentElement.scrollWidth,
-      workflowWidth: document.querySelector<HTMLElement>(".doc-workflow-bar")?.getBoundingClientRect().width || 0
+      workflowWidth:
+        document.querySelector<HTMLElement>(".doc-workflow-bar")?.getBoundingClientRect().width ||
+        0,
     }));
     expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewport + 1);
     expect(layout.workflowWidth).toBeLessThanOrEqual(layout.viewport - 24);
@@ -1889,10 +2319,14 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#docTitleInput").fill("Longtec PI template test");
     await page.locator("#docNumberInput").fill("PI-LONGTEC-001");
     await page.locator("#docBuyerInput").fill("Cal Tech Automation Pvt Ltd");
-    await page.locator("#docBuyerAddressInput").fill("#115, Koskolawatta Pitumpe, Padukka, Sri Lanka");
+    await page
+      .locator("#docBuyerAddressInput")
+      .fill("#115, Koskolawatta Pitumpe, Padukka, Sri Lanka");
     await page.locator("#docBuyerContactInput").fill("+94761564916");
     await page.locator("#docSellerInput").fill("HONG KONG NEW LONGTEC CO., LIMITED");
-    await page.locator("#docSellerAddressInput").fill("RM917B, BLK A, 9/F., NEW MANDARIN PLAZA, HONG KONG");
+    await page
+      .locator("#docSellerAddressInput")
+      .fill("RM917B, BLK A, 9/F., NEW MANDARIN PLAZA, HONG KONG");
     await page.locator("#docIncotermInput").selectOption("DAP");
     await page.locator("#docPaymentInput").fill("100% T/T in advance");
     await page.locator("#docNotesInput").fill("Buyer needs to assume poundage of bank.");
@@ -1904,13 +2338,13 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#docShippingCostInput").fill("60");
 
     const before = await page.evaluate(() => ({
-      buyer: (document.querySelector<HTMLInputElement>("#docBuyerInput"))?.value,
-      seller: (document.querySelector<HTMLInputElement>("#docSellerInput"))?.value,
-      product: (document.querySelector<HTMLInputElement>("[data-doc-field='product']"))?.value,
-      model: (document.querySelector<HTMLInputElement>("[data-doc-field='model']"))?.value,
-      quantity: (document.querySelector<HTMLInputElement>("[data-doc-field='quantity']"))?.value,
-      unitPrice: (document.querySelector<HTMLInputElement>("[data-doc-field='unitPrice']"))?.value,
-      shippingCost: (document.querySelector<HTMLInputElement>("#docShippingCostInput"))?.value
+      buyer: document.querySelector<HTMLInputElement>("#docBuyerInput")?.value,
+      seller: document.querySelector<HTMLInputElement>("#docSellerInput")?.value,
+      product: document.querySelector<HTMLInputElement>("[data-doc-field='product']")?.value,
+      model: document.querySelector<HTMLInputElement>("[data-doc-field='model']")?.value,
+      quantity: document.querySelector<HTMLInputElement>("[data-doc-field='quantity']")?.value,
+      unitPrice: document.querySelector<HTMLInputElement>("[data-doc-field='unitPrice']")?.value,
+      shippingCost: document.querySelector<HTMLInputElement>("#docShippingCostInput")?.value,
     }));
 
     await page.locator("#docTemplateInput").selectOption("longtec");
@@ -1922,9 +2356,14 @@ test.describe("GoodJob CRM prototype pages", () => {
 
     await page.locator("#docThemeInput").selectOption("emerald");
     await expect(page.locator("#docTemplateInput")).toHaveValue("longtec");
-    const accentColor = await page.locator("#documentPreview").evaluate((node) => getComputedStyle(node).getPropertyValue("--longtec-accent").trim());
+    const accentColor = await page
+      .locator("#documentPreview")
+      .evaluate((node) => getComputedStyle(node).getPropertyValue("--longtec-accent").trim());
     expect(accentColor).toBe("#059669");
-    await expect(page.locator(".longtec-pi-table th").first()).toHaveCSS("background-color", "rgb(236, 253, 245)");
+    await expect(page.locator(".longtec-pi-table th").first()).toHaveCSS(
+      "background-color",
+      "rgb(236, 253, 245)",
+    );
 
     await page.locator("#docLanguageInput").selectOption("ZH");
     await expect(page.locator("#documentPreview")).toContainText("买方");
@@ -1936,13 +2375,13 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#documentPreview")).toHaveClass(/classic/);
     await page.locator("#docTemplateInput").selectOption("longtec");
     const after = await page.evaluate(() => ({
-      buyer: (document.querySelector<HTMLInputElement>("#docBuyerInput"))?.value,
-      seller: (document.querySelector<HTMLInputElement>("#docSellerInput"))?.value,
-      product: (document.querySelector<HTMLInputElement>("[data-doc-field='product']"))?.value,
-      model: (document.querySelector<HTMLInputElement>("[data-doc-field='model']"))?.value,
-      quantity: (document.querySelector<HTMLInputElement>("[data-doc-field='quantity']"))?.value,
-      unitPrice: (document.querySelector<HTMLInputElement>("[data-doc-field='unitPrice']"))?.value,
-      shippingCost: (document.querySelector<HTMLInputElement>("#docShippingCostInput"))?.value
+      buyer: document.querySelector<HTMLInputElement>("#docBuyerInput")?.value,
+      seller: document.querySelector<HTMLInputElement>("#docSellerInput")?.value,
+      product: document.querySelector<HTMLInputElement>("[data-doc-field='product']")?.value,
+      model: document.querySelector<HTMLInputElement>("[data-doc-field='model']")?.value,
+      quantity: document.querySelector<HTMLInputElement>("[data-doc-field='quantity']")?.value,
+      unitPrice: document.querySelector<HTMLInputElement>("[data-doc-field='unitPrice']")?.value,
+      shippingCost: document.querySelector<HTMLInputElement>("#docShippingCostInput")?.value,
     }));
     expect(after).toEqual(before);
     await expect(page.locator("#documentPreview")).toContainText("Total payment");
@@ -1970,15 +2409,26 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#question-bank")).toHaveClass(/active/);
     await expect(page.locator("#question-bank h1")).toContainText("基础题库维护");
     await expect(page.locator("#question-bank .question-bank-import-row")).toBeVisible();
-    await expect(page.locator("#question-bank .question-bank-list-panel #questionImportInput")).toHaveCount(1);
-    await expect(page.locator("#question-bank .question-bank-editor-panel #questionImportInput")).toHaveCount(0);
+    await expect(
+      page.locator("#question-bank .question-bank-list-panel #questionImportInput"),
+    ).toHaveCount(1);
+    await expect(
+      page.locator("#question-bank .question-bank-editor-panel #questionImportInput"),
+    ).toHaveCount(0);
     await expect(page.locator("#question-bank .question-option-input")).toHaveCount(4);
-    await expect(page.locator("#question-bank .question-bank-editor-panel")).not.toContainText("选项 E");
-    await expect(page.locator("#question-bank .question-bank-editor-panel")).not.toContainText("选项 F");
+    await expect(page.locator("#question-bank .question-bank-editor-panel")).not.toContainText(
+      "选项 E",
+    );
+    await expect(page.locator("#question-bank .question-bank-editor-panel")).not.toContainText(
+      "选项 F",
+    );
     await page.locator("#newQuestionButton").click();
     await page.locator("#questionStemInput").fill(manualQuestion);
     await page.locator("#questionCategoryInput").selectOption("产品知识");
-    await page.locator(".question-option-input").nth(0).fill("A选项：确认规格、数量、认证、交期和使用场景");
+    await page
+      .locator(".question-option-input")
+      .nth(0)
+      .fill("A选项：确认规格、数量、认证、交期和使用场景");
     await page.locator(".question-option-input").nth(1).fill("B选项：只确认客户公司名称");
     await page.locator(".question-option-input").nth(2).fill("C选项：只确认包装颜色");
     await page.locator(".question-option-input").nth(3).fill("D选项：输出信号、供电和防护等级");
@@ -1992,12 +2442,15 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#questionImportInput").setInputFiles({
       name: `exam-bank-${runId}.xlsx`,
       mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      buffer: buildQuestionWorkbookBuffer()
+      buffer: buildQuestionWorkbookBuffer(),
     });
     await page.locator("#importQuestionButton").click();
     await expect(page.locator(".toast").last()).toContainText("题库导入成功：2 道题");
     await expect(page.locator("#questionBankList")).toContainText("Excel导入定制产品");
-    await page.locator("#questionBankList .question-bank-row", { hasText: "Excel导入定制产品" }).first().click();
+    await page
+      .locator("#questionBankList .question-bank-row", { hasText: "Excel导入定制产品" })
+      .first()
+      .click();
     await page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#deleteQuestionButton").click();
     await expect(page.locator(".toast").last()).toContainText("题目已删除");
@@ -2018,7 +2471,11 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#exam .exam-paper")).toContainText("多选");
 
     page.once("dialog", (dialog) => dialog.accept());
-    await page.locator("#exam .category-item", { hasText: examTitle }).first().getByRole("button", { name: "发布" }).click();
+    await page
+      .locator("#exam .category-item", { hasText: examTitle })
+      .first()
+      .getByRole("button", { name: "发布" })
+      .click();
     await expect(page.locator(".toast").last()).toContainText("考试已发布");
     await page.locator("#exam .page-head .btn", { hasText: "分类目考试维护" }).click();
     await page.locator("#categoryExamInput").selectOption("产品知识");
@@ -2026,11 +2483,19 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#createCategoryExamButton").click();
     await page.locator("#selectCategoryQuestionsButton").click();
     await page.locator("#saveExamButton").click();
-    await expect(page.locator("#exam .exam-sidebar .category-list")).toContainText(`产品知识专项-${runId}`);
+    await expect(page.locator("#exam .exam-sidebar .category-list")).toContainText(
+      `产品知识专项-${runId}`,
+    );
     page.once("dialog", (dialog) => dialog.accept());
-    await page.locator("#exam .category-item", { hasText: `产品知识专项-${runId}` }).first().getByRole("button", { name: "删除" }).click();
+    await page
+      .locator("#exam .category-item", { hasText: `产品知识专项-${runId}` })
+      .first()
+      .getByRole("button", { name: "删除" })
+      .click();
     await expect(page.locator(".toast").last()).toContainText("考试已删除");
-    await expect(page.locator("#exam .exam-sidebar .category-list")).not.toContainText(`产品知识专项-${runId}`);
+    await expect(page.locator("#exam .exam-sidebar .category-list")).not.toContainText(
+      `产品知识专项-${runId}`,
+    );
 
     const bulkExamTitles = [`批量删除A-${runId}`, `批量删除B-${runId}`];
     for (const title of bulkExamTitles) {
@@ -2042,7 +2507,11 @@ test.describe("GoodJob CRM prototype pages", () => {
       await expect(page.locator("#exam .exam-sidebar .category-list")).toContainText(title);
     }
     for (const title of bulkExamTitles) {
-      await page.locator("#exam .category-item", { hasText: title }).first().locator("[data-select-exam]").check();
+      await page
+        .locator("#exam .category-item", { hasText: title })
+        .first()
+        .locator("[data-select-exam]")
+        .check();
     }
     await expect(page.locator("#exam .exam-bulk-bar")).toContainText("已选 2 场");
     page.once("dialog", (dialog) => dialog.accept());
@@ -2057,12 +2526,19 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#dashboard-gap-panel")).toHaveCount(0);
 
     await openView(page, "exam");
-    await page.locator("#exam .category-item", { hasText: examTitle }).first().getByRole("button", { name: "考试" }).click();
+    await page
+      .locator("#exam .category-item", { hasText: examTitle })
+      .first()
+      .getByRole("button", { name: "考试" })
+      .click();
     await expect(page.locator("#appModal [data-question]").first()).toBeVisible();
     const questionCount = await page.locator("#appModal [data-question]").count();
     expect(questionCount).toBeGreaterThanOrEqual(1);
     for (let index = 0; index < questionCount; index += 1) {
-      const correctOptions = page.locator("#appModal [data-question]").nth(index).locator("[data-correct='true']");
+      const correctOptions = page
+        .locator("#appModal [data-question]")
+        .nth(index)
+        .locator("[data-correct='true']");
       const correctCount = await correctOptions.count();
       for (let optionIndex = 0; optionIndex < correctCount; optionIndex += 1) {
         await correctOptions.nth(optionIndex).click();
@@ -2097,19 +2573,38 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#saveAccountButton").click();
     await expect(page.locator("#settings tbody")).toContainText(accountName);
 
-    await page.locator("#settings tbody tr", { hasText: accountName }).first().getByRole("button", { name: "设密码" }).click();
+    await page
+      .locator("#settings tbody tr", { hasText: accountName })
+      .first()
+      .getByRole("button", { name: "设密码" })
+      .click();
     await page.locator("#accountNewPasswordInput").fill(`newpw${runId}`);
     await page.locator("#savePasswordButton").click();
     await expect(page.locator(".toast").last()).toContainText("密码已更新");
     await page.locator("#logoutButton").click();
-    await loginWithCredentials(page, `auto.account.${runId}@goodjob.com`, `newpw${runId}`, accountName);
+    await loginWithCredentials(
+      page,
+      `auto.account.${runId}@goodjob.com`,
+      `newpw${runId}`,
+      accountName,
+    );
     await expect(page.locator("#settings tbody")).not.toContainText("Super Admin");
     await page.locator("#logoutButton").click();
     await loginWithCredentials(page, "admin@goodjob.com", "goodjob123", "Admin");
     await openView(page, "settings");
-    await page.locator("#settings tbody tr", { hasText: accountName }).first().getByRole("button", { name: "停用" }).click();
-    await expect(page.locator("#settings tbody tr", { hasText: accountName }).first()).toContainText("停用");
-    await page.locator("#settings tbody tr", { hasText: accountName }).first().getByRole("button", { name: "删除" }).click();
+    await page
+      .locator("#settings tbody tr", { hasText: accountName })
+      .first()
+      .getByRole("button", { name: "停用" })
+      .click();
+    await expect(
+      page.locator("#settings tbody tr", { hasText: accountName }).first(),
+    ).toContainText("停用");
+    await page
+      .locator("#settings tbody tr", { hasText: accountName })
+      .first()
+      .getByRole("button", { name: "删除" })
+      .click();
     await expect(page.locator(".toast").last()).toContainText("账号已删除");
     await expect(page.locator("#settings tbody")).not.toContainText(accountName);
   });
@@ -2134,14 +2629,14 @@ test.describe("GoodJob CRM prototype pages", () => {
               wechat: "",
               phone: "+49 123 456",
               country: "德国",
-              city: "Hamburg"
+              city: "Hamburg",
             },
             ownerId: "u_sales_shirley",
             teamId: "europe",
             hasImage: true,
-            imageUrl: "/api/tools/ocr/jobs/current/image"
-          }
-        })
+            imageUrl: "/api/tools/ocr/jobs/current/image",
+          },
+        }),
       });
     });
 
@@ -2155,25 +2650,35 @@ test.describe("GoodJob CRM prototype pages", () => {
     await invalidChooser.setFiles({
       name: "not-an-image.txt",
       mimeType: "text/plain",
-      buffer: Buffer.from("not an image")
+      buffer: Buffer.from("not an image"),
     });
     await expect(page.locator(".toast").last()).toContainText("只支持 PNG、JPG 或 WebP");
 
-    const validPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+    const validPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    );
     const validChooserPromise = page.waitForEvent("filechooser");
     await page.locator("#ocrLoadButton").click();
     const validChooser = await validChooserPromise;
     await validChooser.setFiles({
       name: "business-card.png",
       mimeType: "image/png",
-      buffer: validPng
+      buffer: validPng,
     });
     await expect(page.locator("#ocrUploadBadge")).toContainText("名片已安全加载");
     await expect(page.locator("#ocrPreviewCard img")).toBeVisible();
-    await expect(page.locator("#business-card .field-card", { hasText: "公司名" }).locator("input[type='text']")).toHaveValue(company);
+    await expect(
+      page
+        .locator("#business-card .field-card", { hasText: "公司名" })
+        .locator("input[type='text']"),
+    ).toHaveValue(company);
     await expect(page.locator("#ocrConfidenceValue")).toHaveText("92%");
     const editedCompany = `OCR 客户-${runId}`;
-    await page.locator("#business-card .field-card", { hasText: "公司名" }).locator("input[type='text']").fill(editedCompany);
+    await page
+      .locator("#business-card .field-card", { hasText: "公司名" })
+      .locator("input[type='text']")
+      .fill(editedCompany);
     await page.locator("#ocrSyncButton").click();
 
     await expect(page.locator("#business-card .sync-row").nth(2)).toContainText("已同步");
@@ -2185,23 +2690,27 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#ocrPreviewCard")).toContainText("尚未加载名片");
   });
 
-  test("tools website reference registration stays blocked until authoritative identity resolution", async ({ page }) => {
+  test("tools website reference registration stays blocked until authoritative identity resolution", async ({
+    page,
+  }) => {
     await openView(page, "tools");
     const websiteCompany = `example-supplier-${runId}`;
     await page.locator("#websiteUrlInput").fill(`https://example.com/${websiteCompany}`);
-    const registrationRequest = page.waitForRequest((request) =>
-      request.url().includes("/api/tools/website-scrape/preview")
-      && request.method() === "POST"
+    const registrationRequest = page.waitForRequest(
+      (request) =>
+        request.url().includes("/api/tools/website-scrape/preview") && request.method() === "POST",
     );
     await page.locator("#websiteReferenceRegisterButton").click();
     const posted = (await registrationRequest).postDataJSON();
     expect(posted).toEqual({ urls: [`https://example.com/${websiteCompany}`] });
     await expect(page.locator(".toast").last()).toContainText("未访问企业网页");
     await expect(page.locator("#websiteOpportunityRows")).toContainText("链接登记");
-    const websiteRow = page.locator("#websiteOpportunityRows tr[data-website-opportunity-id]").first();
-    await expect(
-      websiteRow.locator("[data-website-field='website']")
-    ).toHaveValue(`https://example.com/${websiteCompany}`);
+    const websiteRow = page
+      .locator("#websiteOpportunityRows tr[data-website-opportunity-id]")
+      .first();
+    await expect(websiteRow.locator("[data-website-field='website']")).toHaveValue(
+      `https://example.com/${websiteCompany}`,
+    );
     const websiteCandidateId = await websiteRow.getAttribute("data-website-opportunity-id");
     expect(websiteCandidateId).toBeTruthy();
     const websiteContactInfo = `buyer.website.${runId}@example.com`;
@@ -2209,18 +2718,22 @@ test.describe("GoodJob CRM prototype pages", () => {
     await websiteRow.locator("[data-website-field='business']").fill("LED 工程灯 / 流量产品");
     await websiteRow.locator("[data-website-field='contact']").fill("Website Buyer");
     await websiteRow.locator("[data-website-field='contactInfo']").fill(websiteContactInfo);
-    await apiFromPage(page, `/api/prospect-list/${encodeURIComponent(websiteCandidateId!)}/details`, {
-      method: "PATCH",
-      body: {
-        company: `官网商机-${runId}`,
-        business: "LED 工程灯 / 流量产品",
-        country: await websiteRow.locator("[data-website-field='country']").inputValue(),
-        website: await websiteRow.locator("[data-website-field='website']").inputValue(),
-        contact: "Website Buyer",
-        contactInfo: websiteContactInfo,
-        description: await websiteRow.locator("[data-website-field='description']").inputValue()
-      }
-    });
+    await apiFromPage(
+      page,
+      `/api/prospect-list/${encodeURIComponent(websiteCandidateId!)}/details`,
+      {
+        method: "PATCH",
+        body: {
+          company: `官网商机-${runId}`,
+          business: "LED 工程灯 / 流量产品",
+          country: await websiteRow.locator("[data-website-field='country']").inputValue(),
+          website: await websiteRow.locator("[data-website-field='website']").inputValue(),
+          contact: "Website Buyer",
+          contactInfo: websiteContactInfo,
+          description: await websiteRow.locator("[data-website-field='description']").inputValue(),
+        },
+      },
+    );
     await page.locator("#websiteReferenceSyncButton").click();
     await expect(page.locator("#prospect-list")).toHaveClass(/active/);
     await expect(page.locator("#prospectDetail")).toContainText("尚未完成正式企业身份归一");
@@ -2234,7 +2747,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#prospectResolveIdentityButton")).toBeVisible();
   });
 
-  test("lead management handles structured sources, trash, restore and permanent deletion", async ({ page }) => {
+  test("lead management handles structured sources, trash, restore and permanent deletion", async ({
+    page,
+  }) => {
     const company = `线索工作区-${runId}`;
     const externalId = `ALI-RFQ-${runId}`;
     await openView(page, "leads");
@@ -2295,7 +2810,11 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#leadDeleteReason").fill("永久删除流程测试");
     await page.locator("#confirmLeadTrashButton").click();
     await page.locator("#leadTrashTab").click();
-    await page.locator("#leadsTableBody tr", { hasText: company }).first().locator(".lead-name").click();
+    await page
+      .locator("#leadsTableBody tr", { hasText: company })
+      .first()
+      .locator(".lead-name")
+      .click();
     await page.locator("#leadPermanentButton").click();
     await page.locator("#confirmLeadPermanentButton").click();
     await expect(page.locator(".toast").last()).toContainText("请输入“永久删除”");
@@ -2311,7 +2830,11 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator('#leadCreateForm [name="source"]').fill("e2e");
     await page.locator("#leadCreateForm").getByRole("button", { name: "保存线索" }).click();
     await expect(page.locator("#leadDrawer")).not.toHaveClass(/open/);
-    await page.locator("#leadsTableBody tr", { hasText: convertedCompany }).first().locator(".lead-name").click();
+    await page
+      .locator("#leadsTableBody tr", { hasText: convertedCompany })
+      .first()
+      .locator(".lead-name")
+      .click();
     await page.locator("#leadConvertButton").click();
     await page.locator('input[name="leadCustomerMode"][value="create"]').check();
     await page.locator("#confirmLeadConversionButton").click();
@@ -2333,10 +2856,21 @@ test.describe("GoodJob CRM prototype pages", () => {
         .filter((element) => {
           const style = getComputedStyle(element);
           const rect = element.getBoundingClientRect();
-          return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.right > window.innerWidth + 1;
+          return (
+            style.display !== "none" &&
+            style.visibility !== "hidden" &&
+            rect.width > 0 &&
+            rect.right > window.innerWidth + 1
+          );
         })
         .slice(0, 8)
-        .map((element) => ({ tag: element.tagName, id: element.id, className: element.className, right: Math.round(element.getBoundingClientRect().right), width: Math.round(element.getBoundingClientRect().width) }))
+        .map((element) => ({
+          tag: element.tagName,
+          id: element.id,
+          className: element.className,
+          right: Math.round(element.getBoundingClientRect().right),
+          width: Math.round(element.getBoundingClientRect().width),
+        })),
     }));
     expect(overflowAudit.fits, JSON.stringify(overflowAudit)).toBe(true);
     const mobileCard = page.locator("#leadMobileList .lead-mobile-card").first();
@@ -2384,7 +2918,7 @@ test.describe("GoodJob CRM prototype pages", () => {
       lastTestStatus: "passed",
       lastTestMessage: "",
       lastTestAt: "",
-      usage: ""
+      usage: "",
     };
     await page.route("**/api/lead-finder/providers", async (route) => {
       await route.fulfill({
@@ -2399,14 +2933,14 @@ test.describe("GoodJob CRM prototype pages", () => {
               tier: "ai",
               category: "ai",
               ready: false,
-              enabled: false
+              enabled: false,
             },
             {
               ...providerBase,
               id: "gleif",
               name: "GLEIF",
               ready: true,
-              enabled: false
+              enabled: false,
             },
             {
               ...providerBase,
@@ -2414,10 +2948,10 @@ test.describe("GoodJob CRM prototype pages", () => {
               name: "Wikidata",
               ready: true,
               enabled: true,
-              recommended: true
-            }
-          ]
-        })
+              recommended: true,
+            },
+          ],
+        }),
       });
     });
     await page.reload();
@@ -2462,33 +2996,35 @@ test.describe("GoodJob CRM prototype pages", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          providers: [{
-            id: "gleif",
-            name: "GLEIF",
-            tier: "free",
-            category: "company",
-            accessMode: "api",
-            requiresKey: false,
-            capabilities: ["company"],
-            docsUrl: "",
-            keyHint: "",
-            defaultBaseUrl: "",
-            costNote: "免费官方来源",
-            recommended: true,
-            hasApiKey: false,
-            ready: true,
-            enabled: true,
-            lastTestStatus: "passed",
-            lastTestMessage: "",
-            lastTestAt: "",
-            usage: ""
-          }]
-        })
+          providers: [
+            {
+              id: "gleif",
+              name: "GLEIF",
+              tier: "free",
+              category: "company",
+              accessMode: "api",
+              requiresKey: false,
+              capabilities: ["company"],
+              docsUrl: "",
+              keyHint: "",
+              defaultBaseUrl: "",
+              costNote: "免费官方来源",
+              recommended: true,
+              hasApiKey: false,
+              ready: true,
+              enabled: true,
+              lastTestStatus: "passed",
+              lastTestMessage: "",
+              lastTestAt: "",
+              usage: "",
+            },
+          ],
+        }),
       });
     });
     await mockFormalLeadFinderRun(page, {
       suffix: `cleaning_${runId}`,
-      status: "succeeded"
+      status: "succeeded",
     });
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/is-authenticated/);
@@ -2504,7 +3040,10 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(liveOverview).toContainText("已结束");
     await expect(liveOverview).toContainText("原始命中");
     await expect(liveOverview).toContainText("候选入池");
-    await expect(liveOverview.locator("[role='progressbar']")).toHaveAttribute("aria-valuenow", "100");
+    await expect(liveOverview.locator("[role='progressbar']")).toHaveAttribute(
+      "aria-valuenow",
+      "100",
+    );
     const jobCard = page.locator("#leadFinderJobList .lead-job-card").first();
     await expect(jobCard).toContainText("已结束");
     await expect(jobCard).toContainText("候选入池");
@@ -2516,46 +3055,60 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(jobCard).not.toContainText("部分完成");
     await page.locator("[data-lead-result-view='cleaning']").click();
     await expect(page.locator("#leadFinderCleaningView")).toBeVisible();
-    await expect(page.locator("#leadFinderCleaningView")).toContainText("最多展示 100 条管线处置记录");
-    await expect(page.locator("#leadFinderCleaningView")).toContainText("来源解析阶段的数据无效与页内重复仅提供汇总");
+    await expect(page.locator("#leadFinderCleaningView")).toContainText(
+      "最多展示 100 条管线处置记录",
+    );
+    await expect(page.locator("#leadFinderCleaningView")).toContainText(
+      "来源解析阶段的数据无效与页内重复仅提供汇总",
+    );
     await expect(page.locator("#leadFinderCleaningRows .lead-cleaning-row")).toHaveCount(1);
     await expect(page.locator("#leadFinderCleaningRows")).toContainText("已归并");
     await expect(page.locator("#leadFinderCleaningRows")).toContainText("Existing Lighting GmbH");
-    await expect(page.locator("#leadFinderCleaningRows")).toContainText("DE / existing-lighting.example");
-    await expect(page.locator("#leadFinderCleaningRows")).toContainText(`来源记录 LEI-cleaning_${runId}`);
+    await expect(page.locator("#leadFinderCleaningRows")).toContainText(
+      "DE / existing-lighting.example",
+    );
+    await expect(page.locator("#leadFinderCleaningRows")).toContainText(
+      `来源记录 LEI-cleaning_${runId}`,
+    );
   });
 
-  test("lead finder main console consumes live run events without opening details", async ({ page }) => {
+  test("lead finder main console consumes live run events without opening details", async ({
+    page,
+  }) => {
     await page.route("**/api/lead-finder/providers", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ providers: [{
-          id: "gleif",
-          name: "GLEIF",
-          tier: "free",
-          category: "company",
-          accessMode: "api",
-          requiresKey: false,
-          capabilities: ["company"],
-          docsUrl: "",
-          keyHint: "",
-          defaultBaseUrl: "",
-          costNote: "免费官方来源",
-          recommended: true,
-          hasApiKey: false,
-          ready: true,
-          enabled: true,
-          lastTestStatus: "passed",
-          lastTestMessage: "",
-          lastTestAt: "",
-          usage: ""
-        }] })
+        body: JSON.stringify({
+          providers: [
+            {
+              id: "gleif",
+              name: "GLEIF",
+              tier: "free",
+              category: "company",
+              accessMode: "api",
+              requiresKey: false,
+              capabilities: ["company"],
+              docsUrl: "",
+              keyHint: "",
+              defaultBaseUrl: "",
+              costNote: "免费官方来源",
+              recommended: true,
+              hasApiKey: false,
+              ready: true,
+              enabled: true,
+              lastTestStatus: "passed",
+              lastTestMessage: "",
+              lastTestAt: "",
+              usage: "",
+            },
+          ],
+        }),
       });
     });
     const mocked = await mockFormalLeadFinderRun(page, {
       suffix: `live_${runId}`,
-      status: "running"
+      status: "running",
     });
     let streamRequests = 0;
     await page.route("**/api/prospect-runs**", async (route) => {
@@ -2577,21 +3130,29 @@ test.describe("GoodJob CRM prototype pages", () => {
           metrics: { providerId: "gleif", rawCount: 12, acceptedCount: 4 },
           failureCode: "",
           retryable: false,
-          message: "GLEIF 已完成第一页，4 条候选正在入池"
+          message: "GLEIF 已完成第一页，4 条候选正在入池",
         };
         await route.fulfill({
           status: 200,
           contentType: "text/event-stream",
-          body: `id: ${event.id}\nevent: prospect\ndata: ${JSON.stringify(event)}\n\n`
+          body: `id: ${event.id}\nevent: prospect\ndata: ${JSON.stringify(event)}\n\n`,
         });
         return;
       }
       if (path === `/api/prospect-runs/${mocked.runId}` && request.method() === "GET") {
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(mocked.detail) });
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(mocked.detail),
+        });
         return;
       }
       if (path === "/api/prospect-runs" && request.method() === "GET") {
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ runs: [mocked.detail.run] }) });
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ runs: [mocked.detail.run] }),
+        });
         return;
       }
       await route.fallback();
@@ -2618,34 +3179,36 @@ test.describe("GoodJob CRM prototype pages", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          providers: [{
-            id: "gleif",
-            name: "GLEIF",
-            tier: "free",
-            category: "company",
-            accessMode: "api",
-            requiresKey: false,
-            capabilities: ["company"],
-            docsUrl: "",
-            keyHint: "",
-            defaultBaseUrl: "",
-            costNote: "免费官方来源",
-            recommended: true,
-            hasApiKey: false,
-            ready: true,
-            enabled: true,
-            lastTestStatus: "passed",
-            lastTestMessage: "",
-            lastTestAt: "",
-            usage: ""
-          }]
-        })
+          providers: [
+            {
+              id: "gleif",
+              name: "GLEIF",
+              tier: "free",
+              category: "company",
+              accessMode: "api",
+              requiresKey: false,
+              capabilities: ["company"],
+              docsUrl: "",
+              keyHint: "",
+              defaultBaseUrl: "",
+              costNote: "免费官方来源",
+              recommended: true,
+              hasApiKey: false,
+              ready: true,
+              enabled: true,
+              lastTestStatus: "passed",
+              lastTestMessage: "",
+              lastTestAt: "",
+              usage: "",
+            },
+          ],
+        }),
       });
     });
     await mockFormalLeadFinderRun(page, {
       suffix: `super_${runId}`,
       status: "succeeded",
-      superSearch: true
+      superSearch: true,
     });
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/is-authenticated/);
@@ -2675,25 +3238,27 @@ test.describe("GoodJob CRM prototype pages", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          opportunities: [{
-            id: `lf_long_source_${runId}`,
-            company: "Federal Lighting Distribution Group",
-            business: "LED lighting distribution and federal contract supply",
-            country: "United States",
-            website: "",
-            contact: "采购/合同部门",
-            contactInfo: "",
-            description: "长来源名称布局回归测试",
-            ownerId: "u_manager_alex",
-            teamId: "europe",
-            status: "preview",
-            createdAt: new Date().toISOString(),
-            parseMode: "rule",
-            source: "usaspending_awards",
-            sourceLabel: "USAspending 联邦采购官方公开数据来源",
-            sourceEvidence: []
-          }]
-        })
+          opportunities: [
+            {
+              id: `lf_long_source_${runId}`,
+              company: "Federal Lighting Distribution Group",
+              business: "LED lighting distribution and federal contract supply",
+              country: "United States",
+              website: "",
+              contact: "采购/合同部门",
+              contactInfo: "",
+              description: "长来源名称布局回归测试",
+              ownerId: "u_manager_alex",
+              teamId: "europe",
+              status: "preview",
+              createdAt: new Date().toISOString(),
+              parseMode: "rule",
+              source: "usaspending_awards",
+              sourceLabel: "USAspending 联邦采购官方公开数据来源",
+              sourceEvidence: [],
+            },
+          ],
+        }),
       });
     });
     await page.setViewportSize({ width: 1024, height: 800 });
@@ -2708,7 +3273,7 @@ test.describe("GoodJob CRM prototype pages", () => {
     const [sourceBox, businessBox, tagBox] = await Promise.all([
       sourceCell.boundingBox(),
       businessCell.boundingBox(),
-      sourceTag.boundingBox()
+      sourceTag.boundingBox(),
     ]);
 
     expect(sourceBox).not.toBeNull();
@@ -2721,7 +3286,7 @@ test.describe("GoodJob CRM prototype pages", () => {
       const candidateRow = wrap.querySelector("#leadFinderResultRows tr[data-lead-id]");
       return {
         hasHorizontalOverflow: wrap.scrollWidth > wrap.clientWidth,
-        rowHeight: candidateRow?.getBoundingClientRect().height || 0
+        rowHeight: candidateRow?.getBoundingClientRect().height || 0,
       };
     });
     expect(candidateLayout.hasHorizontalOverflow).toBeFalsy();
@@ -2748,19 +3313,19 @@ test.describe("GoodJob CRM prototype pages", () => {
       lastTestStatus: "passed",
       lastTestMessage: "",
       lastTestAt: "",
-      usage: ""
+      usage: "",
     }));
     await page.route("**/api/lead-finder/providers", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ providers })
+        body: JSON.stringify({ providers }),
       });
     });
     await mockFormalLeadFinderRun(page, {
       suffix: `source_failure_${runId}`,
       status: "partial_success",
-      failSecondLaunch: true
+      failSecondLaunch: true,
     });
     const pageErrors: string[] = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -2784,7 +3349,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(jobCard).toContainText("后可重试");
 
     await startButton.click();
-    await expect(page.locator(".toast").last()).toContainText("搜客任务失败：服务暂时不可用，请稍后重试");
+    await expect(page.locator(".toast").last()).toContainText(
+      "搜客任务失败：服务暂时不可用，请稍后重试",
+    );
     jobCard = page.locator("#leadFinderJobList .lead-job-card").first();
     await expect(jobCard).toContainText("已结束");
     await expect(startButton).toBeEnabled();
@@ -2797,65 +3364,94 @@ test.describe("GoodJob CRM prototype pages", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          opportunities: [{
-            id: `lf_sync_failure_${runId}`,
-            company: "Sync Failure GmbH",
-            business: "Industrial lighting",
-            country: "德国",
-            website: `https://sync-failure-${runId}.example`,
-            contact: "Verified Buyer",
-            contactInfo: `buyer-${runId}@example.test`,
-            description: "用于验证加入线索失败反馈",
-            ownerId: "u_manager_alex",
-            teamId: "europe",
-            status: "contactable",
-            createdAt: new Date().toISOString(),
-            verifiedAt: new Date().toISOString(),
-            statusChangedAt: new Date().toISOString(),
-            parseMode: "reference",
-            source: "website-reference",
-            sourceLabel: "官网链接登记",
-            sourceEvidence: [],
-            scorecard: {
-              version: "prospect-scorecard-v1",
-              generatedAt: new Date().toISOString(),
-              enterpriseConfidence: { score: 100, status: "verified", reasonCodes: [], evidenceRefs: [] },
-              icpMatch: { score: 90, status: "verified", reasonCodes: [], evidenceRefs: [] },
-              contactReadiness: { score: 100, status: "verified", reasonCodes: [], evidenceRefs: [] },
-              actionPriority: { score: 90, status: "verified", reasonCodes: [], evidenceRefs: [] },
-              vqa: { qualified: true, reasonCodes: [] }
-            }
-          }]
-        })
+          opportunities: [
+            {
+              id: `lf_sync_failure_${runId}`,
+              company: "Sync Failure GmbH",
+              business: "Industrial lighting",
+              country: "德国",
+              website: `https://sync-failure-${runId}.example`,
+              contact: "Verified Buyer",
+              contactInfo: `buyer-${runId}@example.test`,
+              description: "用于验证加入线索失败反馈",
+              ownerId: "u_manager_alex",
+              teamId: "europe",
+              status: "contactable",
+              createdAt: new Date().toISOString(),
+              verifiedAt: new Date().toISOString(),
+              statusChangedAt: new Date().toISOString(),
+              parseMode: "reference",
+              source: "website-reference",
+              sourceLabel: "官网链接登记",
+              sourceEvidence: [],
+              scorecard: {
+                version: "prospect-scorecard-v1",
+                generatedAt: new Date().toISOString(),
+                enterpriseConfidence: {
+                  score: 100,
+                  status: "verified",
+                  reasonCodes: [],
+                  evidenceRefs: [],
+                },
+                icpMatch: { score: 90, status: "verified", reasonCodes: [], evidenceRefs: [] },
+                contactReadiness: {
+                  score: 100,
+                  status: "verified",
+                  reasonCodes: [],
+                  evidenceRefs: [],
+                },
+                actionPriority: {
+                  score: 90,
+                  status: "verified",
+                  reasonCodes: [],
+                  evidenceRefs: [],
+                },
+                vqa: { qualified: true, reasonCodes: [] },
+              },
+            },
+          ],
+        }),
       });
     });
-    await page.route(`**/api/prospect-list/lf_sync_failure_${runId}/qualification`, async (route) => {
-      const now = new Date().toISOString();
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          qualification: {
-            candidateId: `lf_sync_failure_${runId}`,
-            prospectId: `prospect_sync_failure_${runId}`,
-            organizationId: `organization_sync_failure_${runId}`,
-            campaign: null,
-            blockers: [],
-            qualification: null,
-            approvedDecision: { id: `decision_${runId}`, channelId: `channel_${runId}`, status: "approved_contactable", approvedAt: now },
-            approvedChannel: { id: `channel_${runId}`, channelType: "email", value: `buyer-${runId}@example.test` },
-            stageCurrency: { company: true, icp: true, channel: true, contactability: true },
-            vqaQualified: true,
-            nextStep: "ready"
-          }
-        })
-      });
-    });
+    await page.route(
+      `**/api/prospect-list/lf_sync_failure_${runId}/qualification`,
+      async (route) => {
+        const now = new Date().toISOString();
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            qualification: {
+              candidateId: `lf_sync_failure_${runId}`,
+              prospectId: `prospect_sync_failure_${runId}`,
+              organizationId: `organization_sync_failure_${runId}`,
+              campaign: null,
+              blockers: [],
+              qualification: null,
+              approvedDecision: {
+                id: `decision_${runId}`,
+                channelId: `channel_${runId}`,
+                status: "approved_contactable",
+                approvedAt: now,
+              },
+              approvedChannel: {
+                id: `channel_${runId}`,
+                channelType: "email",
+                value: `buyer-${runId}@example.test`,
+              },
+              stageCurrency: { company: true, icp: true, channel: true, contactability: true },
+              vqaQualified: true,
+              nextStep: "ready",
+            },
+          }),
+        });
+      },
+    );
     await page.route("**/api/tools/website-scrape/sync-opportunities", async (route) => {
       await route.fulfill({
         status: 500,
         contentType: "application/json",
-        body: JSON.stringify({ message: "线索服务暂时不可用" })
+        body: JSON.stringify({ message: "线索服务暂时不可用" }),
       });
     });
     const pageErrors: string[] = [];
@@ -2897,13 +3493,13 @@ test.describe("GoodJob CRM prototype pages", () => {
       lastTestStatus: "passed",
       lastTestMessage: "此前连接通过",
       lastTestAt: "",
-      usage: ""
+      usage: "",
     };
     await page.route("**/api/lead-finder/providers", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ providers: [provider] })
+        body: JSON.stringify({ providers: [provider] }),
       });
     });
     await page.route("**/api/lead-finder/source-config/test", async (route) => {
@@ -2917,13 +3513,15 @@ test.describe("GoodJob CRM prototype pages", () => {
           errorCode: "PROVIDER_RATE_LIMITED",
           retryable: true,
           retryAfterAt: "2099-01-01T08:30:00.000Z",
-          providers: [{
-            ...provider,
-            lastTestStatus: "failed",
-            lastTestMessage: "连接异常：数据源当前限流，可稍后重试",
-            lastTestAt: new Date().toISOString()
-          }]
-        })
+          providers: [
+            {
+              ...provider,
+              lastTestStatus: "failed",
+              lastTestMessage: "连接异常：数据源当前限流，可稍后重试",
+              lastTestAt: new Date().toISOString(),
+            },
+          ],
+        }),
       });
     });
     await page.reload();
@@ -2938,12 +3536,18 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(testButton).toBeEnabled();
   });
 
-  test("lead finder page sends unresolved references into authoritative qualification", async ({ page }) => {
+  test("lead finder page sends unresolved references into authoritative qualification", async ({
+    page,
+  }) => {
     const company = `leadfinder-${runId}`;
-    await expect(page.locator(".nav button[data-view='dashboard'] + button[data-view='lead-finder']")).toBeVisible();
+    await expect(
+      page.locator(".nav button[data-view='dashboard'] + button[data-view='lead-finder']"),
+    ).toBeVisible();
     await openView(page, "lead-finder");
     await expect(page.locator("#lead-finder .page-head")).toContainText("搜客");
-    await expect(page.locator("#leadFinderSearchLinks a").first()).toContainText(/product supplier|OEM product/);
+    await expect(page.locator("#leadFinderSearchLinks a").first()).toContainText(
+      /product supplier|OEM product/,
+    );
     await expect(page.locator(".lead-advanced-settings")).toHaveAttribute("open", "");
     await expect(page.locator(".lead-queue-panel")).toBeVisible();
     await expect(page.locator(".lead-queue-panel")).toContainText("自动更新");
@@ -2977,7 +3581,7 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(jobCard).toContainText("example.org");
     await expect(page.locator("#leadFinderPendingCount")).not.toHaveText("0");
 
-    let firstRow = page.locator("#leadFinderResultRows tr[data-lead-id]").first();
+    const firstRow = page.locator("#leadFinderResultRows tr[data-lead-id]").first();
     await expect(firstRow.locator("[data-lead-select]")).toBeDisabled();
     const leadFinderContactInfo = `buyer.leadfinder.${runId}@example.com`;
     const leadFinderCandidateId = await firstRow.getAttribute("data-lead-id");
@@ -3011,9 +3615,12 @@ test.describe("GoodJob CRM prototype pages", () => {
     await apiFromPage(page, "/api/tools/website-scrape/preview", {
       method: "POST",
       body: {
-        urls: Array.from({ length: 12 }, (_, index) => `https://pagination-${runId}-${index + 1}.example.net`),
-        useAi: false
-      }
+        urls: Array.from(
+          { length: 12 },
+          (_, index) => `https://pagination-${runId}-${index + 1}.example.net`,
+        ),
+        useAi: false,
+      },
     });
     await page.reload();
     await openView(page, "lead-finder");
@@ -3024,11 +3631,15 @@ test.describe("GoodJob CRM prototype pages", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator("#leadFinderMobileRows")).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
     expect(overflow).toBeFalsy();
   });
 
-  test("prospect qualification UI closes the four-step loop and invalidates amended facts", async ({ page }) => {
+  test("prospect qualification UI closes the four-step loop and invalidates amended facts", async ({
+    page,
+  }) => {
     test.setTimeout(90_000);
     const candidateId = `qualification_ui_${runId}`;
     const now = new Date().toISOString();
@@ -3036,11 +3647,31 @@ test.describe("GoodJob CRM prototype pages", () => {
     const scorecard = (qualified: boolean) => ({
       version: "prospect-scorecard-v1",
       generatedAt: now,
-      enterpriseConfidence: { score: qualified ? 100 : 30, status: qualified ? "verified" : "unverified", reasonCodes: [], evidenceRefs: [] },
-      icpMatch: { score: qualified ? 90 : 0, status: qualified ? "verified" : "unverified", reasonCodes: [], evidenceRefs: [] },
-      contactReadiness: { score: qualified ? 100 : 0, status: qualified ? "verified" : "unverified", reasonCodes: [], evidenceRefs: [] },
-      actionPriority: { score: qualified ? 92 : 10, status: qualified ? "verified" : "partial", reasonCodes: [], evidenceRefs: [] },
-      vqa: { qualified, reasonCodes: qualified ? [] : ["CONTACTABILITY_GATE_NOT_PASSED"] }
+      enterpriseConfidence: {
+        score: qualified ? 100 : 30,
+        status: qualified ? "verified" : "unverified",
+        reasonCodes: [],
+        evidenceRefs: [],
+      },
+      icpMatch: {
+        score: qualified ? 90 : 0,
+        status: qualified ? "verified" : "unverified",
+        reasonCodes: [],
+        evidenceRefs: [],
+      },
+      contactReadiness: {
+        score: qualified ? 100 : 0,
+        status: qualified ? "verified" : "unverified",
+        reasonCodes: [],
+        evidenceRefs: [],
+      },
+      actionPriority: {
+        score: qualified ? 92 : 10,
+        status: qualified ? "verified" : "partial",
+        reasonCodes: [],
+        evidenceRefs: [],
+      },
+      vqa: { qualified, reasonCodes: qualified ? [] : ["CONTACTABILITY_GATE_NOT_PASSED"] },
     });
     const candidate = {
       id: candidateId,
@@ -3061,7 +3692,7 @@ test.describe("GoodJob CRM prototype pages", () => {
       sourceEvidence: [],
       tenantProspectId: `prospect_${runId}`,
       organizationId: `organization_${runId}`,
-      scorecard: scorecard(false)
+      scorecard: scorecard(false),
     };
     let stage = 0;
     let forcedCurrency: null | {
@@ -3072,47 +3703,67 @@ test.describe("GoodJob CRM prototype pages", () => {
       nextStep: string;
     } = null;
     const qualificationView = () => {
-      const companyVerification = stage >= 1 ? {
-        id: `company_snapshot_${runId}`,
-        status: "verified_active",
-        reviewStatus: "approved",
-        reasonCodes: [],
-        validUntil: future,
-        createdAt: now
-      } : null;
-      const assessment = stage >= 2 ? {
-        id: `assessment_${runId}`,
-        totalScore: 100,
-        result: "qualified",
-        reviewStatus: stage >= 3 ? "approved" : "pending_review",
-        hardGateReasonCodes: [],
-        createdAt: now
-      } : null;
-      const verification = stage >= 4 ? {
-        id: `verification_${runId}`,
-        channelId: `channel_${runId}`,
-        status: "verified",
-        providerCode: "human_official_source_review",
-        reasonCode: "public_channel_confirmed",
-        verifiedAt: now,
-        expiresAt: future,
-        createdAt: now
-      } : null;
-      const decision = stage >= 5 ? {
-        id: `decision_${runId}`,
-        channelId: `channel_${runId}`,
-        status: stage >= 6 ? "approved_contactable" : "eligible",
-        reasonCodes: [],
-        approvedAt: stage >= 6 ? now : "",
-        createdAt: now
-      } : null;
-      const normalNextSteps = ["verify_company", "assess_icp", "approve_icp", "verify_channel", "evaluate_contactability", "approve_contactability", "ready"];
+      const companyVerification =
+        stage >= 1
+          ? {
+              id: `company_snapshot_${runId}`,
+              status: "verified_active",
+              reviewStatus: "approved",
+              reasonCodes: [],
+              validUntil: future,
+              createdAt: now,
+            }
+          : null;
+      const assessment =
+        stage >= 2
+          ? {
+              id: `assessment_${runId}`,
+              totalScore: 100,
+              result: "qualified",
+              reviewStatus: stage >= 3 ? "approved" : "pending_review",
+              hardGateReasonCodes: [],
+              createdAt: now,
+            }
+          : null;
+      const verification =
+        stage >= 4
+          ? {
+              id: `verification_${runId}`,
+              channelId: `channel_${runId}`,
+              status: "verified",
+              providerCode: "human_official_source_review",
+              reasonCode: "public_channel_confirmed",
+              verifiedAt: now,
+              expiresAt: future,
+              createdAt: now,
+            }
+          : null;
+      const decision =
+        stage >= 5
+          ? {
+              id: `decision_${runId}`,
+              channelId: `channel_${runId}`,
+              status: stage >= 6 ? "approved_contactable" : "eligible",
+              reasonCodes: [],
+              approvedAt: stage >= 6 ? now : "",
+              createdAt: now,
+            }
+          : null;
+      const normalNextSteps = [
+        "verify_company",
+        "assess_icp",
+        "approve_icp",
+        "verify_channel",
+        "evaluate_contactability",
+        "approve_contactability",
+        "ready",
+      ];
       const currency = forcedCurrency || {
         company: true,
         icp: true,
         channel: true,
         contactability: true,
-        nextStep: normalNextSteps[stage]!
+        nextStep: normalNextSteps[stage]!,
       };
       return {
         candidateId,
@@ -3131,8 +3782,8 @@ test.describe("GoodJob CRM prototype pages", () => {
             applicationScenarios: ["industrial projects"],
             icpRules: ["qualified distributor"],
             exclusionRules: [],
-            sourceProviderIds: ["companies_house"]
-          }
+            sourceProviderIds: ["companies_house"],
+          },
         },
         blockers: [],
         qualification: {
@@ -3140,28 +3791,56 @@ test.describe("GoodJob CRM prototype pages", () => {
           companyVerification,
           icpPolicies: [],
           icpAssessments: assessment ? [assessment] : [],
-          contacts: verification ? [{ id: `contact_${runId}`, contactType: "department", name: "", department: "Sales", title: "" }] : [],
-          channels: verification ? [{ id: `channel_${runId}`, contactId: `contact_${runId}`, channelType: "email", value: candidate.contactInfo, sourceEvidenceId: `evidence_${runId}`, createdAt: now }] : [],
+          contacts: verification
+            ? [
+                {
+                  id: `contact_${runId}`,
+                  contactType: "department",
+                  name: "",
+                  department: "Sales",
+                  title: "",
+                },
+              ]
+            : [],
+          channels: verification
+            ? [
+                {
+                  id: `channel_${runId}`,
+                  contactId: `contact_${runId}`,
+                  channelType: "email",
+                  value: candidate.contactInfo,
+                  sourceEvidenceId: `evidence_${runId}`,
+                  createdAt: now,
+                },
+              ]
+            : [],
           contactVerifications: verification ? [verification] : [],
           suppressions: [],
-          contactabilityDecisions: decision ? [decision] : []
+          contactabilityDecisions: decision ? [decision] : [],
         },
         approvedDecision: stage >= 6 ? decision : null,
-        approvedChannel: stage >= 6 ? { id: `channel_${runId}`, channelType: "email", value: candidate.contactInfo } : null,
+        approvedChannel:
+          stage >= 6
+            ? { id: `channel_${runId}`, channelType: "email", value: candidate.contactInfo }
+            : null,
         scorecard: scorecard(stage >= 6 && !forcedCurrency),
         stageCurrency: {
           company: currency.company,
           icp: currency.icp,
           channel: currency.channel,
-          contactability: currency.contactability
+          contactability: currency.contactability,
         },
         vqaQualified: stage >= 6 && !forcedCurrency,
-        nextStep: currency.nextStep
+        nextStep: currency.nextStep,
       };
     };
     const qualificationOperations: string[] = [];
     await page.route("**/api/tools/website-opportunities", async (route) => {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ opportunities: [candidate] }) });
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ opportunities: [candidate] }),
+      });
     });
     await page.route(`**/api/prospect-list/${candidateId}/qualification**`, async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -3179,14 +3858,16 @@ test.describe("GoodJob CRM prototype pages", () => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ qualification: qualificationView(), opportunity: candidate })
+        body: JSON.stringify({ qualification: qualificationView(), opportunity: candidate }),
       });
     });
     await page.route(`**/api/prospect-list/${candidateId}/details`, async (route) => {
       const body = route.request().postDataJSON() as Record<string, string>;
-      const companyChanged = body.company !== candidate.company || body.website !== candidate.website;
+      const companyChanged =
+        body.company !== candidate.company || body.website !== candidate.website;
       const icpChanged = body.business !== candidate.business || body.country !== candidate.country;
-      const channelChanged = body.contact !== candidate.contact || body.contactInfo !== candidate.contactInfo;
+      const channelChanged =
+        body.contact !== candidate.contact || body.contactInfo !== candidate.contactInfo;
       candidate.company = body.company;
       candidate.website = body.website;
       candidate.business = body.business;
@@ -3195,11 +3876,29 @@ test.describe("GoodJob CRM prototype pages", () => {
       candidate.contactInfo = body.contactInfo;
       candidate.description = body.description;
       forcedCurrency = companyChanged
-        ? { company: false, icp: false, channel: false, contactability: false, nextStep: "verify_company" }
+        ? {
+            company: false,
+            icp: false,
+            channel: false,
+            contactability: false,
+            nextStep: "verify_company",
+          }
         : icpChanged
-          ? { company: true, icp: false, channel: true, contactability: false, nextStep: "assess_icp" }
+          ? {
+              company: true,
+              icp: false,
+              channel: true,
+              contactability: false,
+              nextStep: "assess_icp",
+            }
           : channelChanged
-            ? { company: true, icp: true, channel: false, contactability: false, nextStep: "verify_channel" }
+            ? {
+                company: true,
+                icp: true,
+                channel: false,
+                contactability: false,
+                nextStep: "verify_channel",
+              }
             : null;
       candidate.scorecard = scorecard(false);
       await route.fulfill({
@@ -3209,8 +3908,8 @@ test.describe("GoodJob CRM prototype pages", () => {
           opportunity: candidate,
           qualification: qualificationView(),
           qualificationInvalidated: Boolean(forcedCurrency),
-          changedFields: []
-        })
+          changedFields: [],
+        }),
       });
     });
 
@@ -3227,13 +3926,25 @@ test.describe("GoodJob CRM prototype pages", () => {
 
     await page.locator("#prospectVerifyCompanyButton").click();
     await page.locator("#prospectCompanyRegistration").fill("01234567");
-    await page.locator("#prospectCompanySource").fill("https://find-and-update.company-information.service.gov.uk/company/01234567");
+    await page
+      .locator("#prospectCompanySource")
+      .fill("https://find-and-update.company-information.service.gov.uk/company/01234567");
     await page.locator("#prospectCompanySubmit").click();
     await expect(page.locator("#prospectAssessIcpButton")).toBeEnabled();
 
     await page.locator("#prospectAssessIcpButton").click();
-    await page.locator("#prospectIcpEvidence").fill("Official product page confirms industrial lighting distribution");
-    for (const [id, value] of [["Product", "30"], ["Customer", "15"], ["Market", "10"], ["Authenticity", "15"], ["Purchase", "15"], ["Contact", "10"], ["Freshness", "5"]]) {
+    await page
+      .locator("#prospectIcpEvidence")
+      .fill("Official product page confirms industrial lighting distribution");
+    for (const [id, value] of [
+      ["Product", "30"],
+      ["Customer", "15"],
+      ["Market", "10"],
+      ["Authenticity", "15"],
+      ["Purchase", "15"],
+      ["Contact", "10"],
+      ["Freshness", "5"],
+    ]) {
       await page.locator(`#prospectIcp${id}`).fill(value);
     }
     await page.locator("#prospectIcpSubmit").click();
@@ -3252,13 +3963,17 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#prospectApproveContactabilityButton").click();
     await expect(page.locator("#prospectDetail")).toContainText("VQA 已通过");
     await expect(page.locator("#prospectDetailSyncButton")).toBeVisible();
-    expect(qualificationOperations.map((path) => path.replace(`/api/prospect-list/${candidateId}/qualification`, ""))).toEqual([
+    expect(
+      qualificationOperations.map((path) =>
+        path.replace(`/api/prospect-list/${candidateId}/qualification`, ""),
+      ),
+    ).toEqual([
       "/company",
       "/icp",
       `/icp/assessment_${runId}/approve`,
       "/channel",
       "/contactability/evaluate",
-      `/contactability/decision_${runId}/approve`
+      `/contactability/decision_${runId}/approve`,
     ]);
 
     await page.locator("#prospectEditBusiness").fill("Industrial automation distribution");
@@ -3287,23 +4002,42 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#prospectDetailSyncButton")).toHaveCount(0);
   });
 
-  test("prospect list filters and sorts by local joined time and uses a mobile detail surface", async ({ page }) => {
+  test("prospect list filters and sorts by local joined time and uses a mobile detail surface", async ({
+    page,
+  }) => {
     const localNoon = (dayOffset: number) => {
       const value = new Date();
       value.setHours(12, 0, 0, 0);
       value.setDate(value.getDate() + dayOffset);
       return value;
     };
-    const dateInput = (value: Date) => [
-      value.getFullYear(),
-      String(value.getMonth() + 1).padStart(2, "0"),
-      String(value.getDate()).padStart(2, "0")
-    ].join("-");
+    const dateInput = (value: Date) =>
+      [
+        value.getFullYear(),
+        String(value.getMonth() + 1).padStart(2, "0"),
+        String(value.getDate()).padStart(2, "0"),
+      ].join("-");
     const joinedFixtures = [
-      { id: `joined_today_${runId}`, company: "Today Joined GmbH", createdAt: localNoon(0).toISOString() },
-      { id: `joined_week_${runId}`, company: "Week Boundary GmbH", createdAt: localNoon(-6).toISOString() },
-      { id: `joined_month_${runId}`, company: "Month Window GmbH", createdAt: localNoon(-20).toISOString() },
-      { id: `joined_old_${runId}`, company: "Oldest Joined GmbH", createdAt: localNoon(-31).toISOString() }
+      {
+        id: `joined_today_${runId}`,
+        company: "Today Joined GmbH",
+        createdAt: localNoon(0).toISOString(),
+      },
+      {
+        id: `joined_week_${runId}`,
+        company: "Week Boundary GmbH",
+        createdAt: localNoon(-6).toISOString(),
+      },
+      {
+        id: `joined_month_${runId}`,
+        company: "Month Window GmbH",
+        createdAt: localNoon(-20).toISOString(),
+      },
+      {
+        id: `joined_old_${runId}`,
+        company: "Oldest Joined GmbH",
+        createdAt: localNoon(-31).toISOString(),
+      },
     ].map((item) => ({
       ...item,
       business: "Industrial distribution",
@@ -3318,13 +4052,13 @@ test.describe("GoodJob CRM prototype pages", () => {
       parseMode: "rule",
       source: "gleif",
       sourceLabel: "GLEIF",
-      sourceEvidence: []
+      sourceEvidence: [],
     }));
     await page.route("**/api/tools/website-opportunities", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ opportunities: joinedFixtures })
+        body: JSON.stringify({ opportunities: joinedFixtures }),
       });
     });
     await page.reload();
@@ -3332,7 +4066,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await openView(page, "prospect-list");
 
     await expect(page.locator("#prospectListRows .prospect-item")).toHaveCount(4);
-    await expect(page.locator("#prospectListRows .prospect-item").first()).toContainText("加入候选池");
+    await expect(page.locator("#prospectListRows .prospect-item").first()).toContainText(
+      "加入候选池",
+    );
     await page.locator("[data-prospect-date-filter='today']").click();
     await expect(page.locator("#prospectListRows .prospect-item")).toHaveCount(1);
     await expect(page.locator("#prospectListRows")).toContainText("Today Joined GmbH");
@@ -3348,7 +4084,9 @@ test.describe("GoodJob CRM prototype pages", () => {
 
     await page.locator("[data-prospect-date-filter='all']").click();
     await page.locator("#prospectSortSelect").selectOption("joined_asc");
-    await expect(page.locator("#prospectListRows .prospect-item").first()).toContainText("Oldest Joined GmbH");
+    await expect(page.locator("#prospectListRows .prospect-item").first()).toContainText(
+      "Oldest Joined GmbH",
+    );
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator("#prospectListRows [data-prospect-open]").first().click();
@@ -3357,11 +4095,16 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#prospectDetail")).toContainText("加入候选池");
     await page.locator("#prospectMobileDetailClose").click();
     await expect(page.locator("body")).not.toHaveClass(/prospect-mobile-detail-open/);
-    const dimensions = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth }));
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+    }));
     expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport + 1);
   });
 
-  test("prospect verification queue supports identity gating, pagination and recovery navigation", async ({ page }) => {
+  test("prospect verification queue supports identity gating, pagination and recovery navigation", async ({
+    page,
+  }) => {
     test.setTimeout(90_000);
     const prefix = `搜客清单自测-${runId}`;
     const previewResult = await apiFromPage<{ opportunities: Array<{ id: string }> }>(
@@ -3370,10 +4113,13 @@ test.describe("GoodJob CRM prototype pages", () => {
       {
         method: "POST",
         body: {
-          urls: Array.from({ length: 12 }, (_, index) => `https://prospect-${runId}-${index + 1}.example`),
-          useAi: false
-        }
-      }
+          urls: Array.from(
+            { length: 12 },
+            (_, index) => `https://prospect-${runId}-${index + 1}.example`,
+          ),
+          useAi: false,
+        },
+      },
     );
     expect(previewResult.opportunities).toHaveLength(12);
 
@@ -3387,8 +4133,8 @@ test.describe("GoodJob CRM prototype pages", () => {
           website: `https://prospect-${runId}-${index + 1}.example`,
           contact: "待核验采购联系人",
           contactInfo: "待维护",
-          description: "E2E 搜客清单核验流程"
-        }
+          description: "E2E 搜客清单核验流程",
+        },
       });
     }
 
@@ -3414,7 +4160,10 @@ test.describe("GoodJob CRM prototype pages", () => {
     const secondCompany = `${prefix}-02`;
     const excludedCompany = `${prefix}-03`;
     await page.locator("#prospectSearchInput").fill(excludedCompany);
-    await page.locator("#prospectListRows .prospect-item", { hasText: excludedCompany }).locator("[data-prospect-select]").check();
+    await page
+      .locator("#prospectListRows .prospect-item", { hasText: excludedCompany })
+      .locator("[data-prospect-select]")
+      .check();
     await page.locator("#prospectExcludeButton").click();
     await expect(page.locator("#modalTitle")).toHaveText("排除候选");
     await page.locator("#prospectExcludeReasonInput").fill("非目标行业，E2E 验证排除原因");
@@ -3422,14 +4171,20 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator(".toast").last()).toContainText("已排除所选候选");
     await page.locator("[data-prospect-filter='excluded']").click();
     await expect(page.locator("#prospectListRows")).toContainText(excludedCompany);
-    await page.locator("#prospectListRows .prospect-item", { hasText: excludedCompany }).locator("[data-prospect-open]").click();
+    await page
+      .locator("#prospectListRows .prospect-item", { hasText: excludedCompany })
+      .locator("[data-prospect-open]")
+      .click();
     await expect(page.locator("#prospectDetail")).toContainText("非目标行业，E2E 验证排除原因");
     await page.locator("#prospectRestoreButton").click();
     await expect(page.locator(".toast").last()).toContainText("已恢复为待核验");
 
     await page.locator("[data-prospect-filter='all']").click();
     await page.locator("#prospectSearchInput").fill(firstCompany);
-    await page.locator("#prospectListRows .prospect-item", { hasText: firstCompany }).locator("[data-prospect-open]").click();
+    await page
+      .locator("#prospectListRows .prospect-item", { hasText: firstCompany })
+      .locator("[data-prospect-open]")
+      .click();
     await expect(page.locator("#prospectDetail")).toContainText("待核验");
     await expect(page.locator("#prospectTodoButton")).toHaveCount(0);
     await expect(page.locator("#prospectDetailSyncButton")).toHaveCount(0);
@@ -3438,7 +4193,10 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#prospectSendMailButton").click();
     await expect(page.locator(".toast").last()).toContainText("请先完成 VQA，并批准邮件通道");
 
-    await page.locator("#prospectListRows .prospect-item", { hasText: firstCompany }).locator("[data-prospect-open]").click();
+    await page
+      .locator("#prospectListRows .prospect-item", { hasText: firstCompany })
+      .locator("[data-prospect-open]")
+      .click();
     await page.locator("#prospectEditContact").fill("Anna Buyer");
     await page.locator("#prospectEditContactInfo").fill(`anna.${runId}@example.com`);
     await page.locator("#prospectEditDescription").fill("已核验官网采购邮箱，可进行首轮开发");
@@ -3459,8 +4217,8 @@ test.describe("GoodJob CRM prototype pages", () => {
         website: `https://prospect-${runId}-2.example`,
         contact: "Mark Buyer",
         contactInfo: `mark.${runId}@example.com`,
-        description: "已核验第二联系人"
-      }
+        description: "已核验第二联系人",
+      },
     });
     await page.locator("#prospectRefreshButton").click();
     await page.locator("#prospectSearchInput").fill(prefix);
@@ -3471,7 +4229,8 @@ test.describe("GoodJob CRM prototype pages", () => {
     const mobileLayout = await page.evaluate(() => ({
       viewportWidth: document.documentElement.clientWidth,
       documentWidth: document.documentElement.scrollWidth,
-      listColumns: getComputedStyle(document.querySelector(".prospect-list-layout")!).gridTemplateColumns
+      listColumns: getComputedStyle(document.querySelector(".prospect-list-layout")!)
+        .gridTemplateColumns,
     }));
     expect(mobileLayout.documentWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth + 1);
     expect(mobileLayout.listColumns.split(" ")).toHaveLength(1);
@@ -3482,7 +4241,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("body")).toHaveClass(/prospect-mobile-detail-open/);
   });
 
-  test("controlled website probe streams every stage and ends with detailed outcome", async ({ page }) => {
+  test("controlled website probe streams every stage and ends with detailed outcome", async ({
+    page,
+  }) => {
     const candidateId = `probe_ui_${runId}`;
     const attemptId = `probe_attempt_${runId}`;
     const me = await apiFromPage<{ user: { id: string; teamId: string } }>(page, "/api/auth/me");
@@ -3504,13 +4265,33 @@ test.describe("GoodJob CRM prototype pages", () => {
       scorecard: {
         version: "prospect-scorecard-v1",
         generatedAt: now,
-        enterpriseConfidence: { score: 0, status: "unverified", reasonCodes: ["COMPANY_EVIDENCE_MISSING"], evidenceRefs: [] },
-        icpMatch: { score: 0, status: "unverified", reasonCodes: ["ICP_ASSESSMENT_MISSING"], evidenceRefs: [] },
-        contactReadiness: { score: 0, status: "unverified", reasonCodes: ["VERIFIED_CONTACT_CHANNEL_MISSING"], evidenceRefs: [] },
-        actionPriority: { score: 0, status: "partial", reasonCodes: ["PURCHASE_SIGNAL_MISSING"], evidenceRefs: [] },
-        vqa: { qualified: false, reasonCodes: ["RESOLVED_ORGANIZATION_MISSING"] }
+        enterpriseConfidence: {
+          score: 0,
+          status: "unverified",
+          reasonCodes: ["COMPANY_EVIDENCE_MISSING"],
+          evidenceRefs: [],
+        },
+        icpMatch: {
+          score: 0,
+          status: "unverified",
+          reasonCodes: ["ICP_ASSESSMENT_MISSING"],
+          evidenceRefs: [],
+        },
+        contactReadiness: {
+          score: 0,
+          status: "unverified",
+          reasonCodes: ["VERIFIED_CONTACT_CHANNEL_MISSING"],
+          evidenceRefs: [],
+        },
+        actionPriority: {
+          score: 0,
+          status: "partial",
+          reasonCodes: ["PURCHASE_SIGNAL_MISSING"],
+          evidenceRefs: [],
+        },
+        vqa: { qualified: false, reasonCodes: ["RESOLVED_ORGANIZATION_MISSING"] },
       },
-      websiteProbeAttempts: [] as Array<Record<string, unknown>>
+      websiteProbeAttempts: [] as Array<Record<string, unknown>>,
     };
     const event = (sequence: number, stage: string, message: string) => ({
       id: `event_${sequence}_${runId}`,
@@ -3519,7 +4300,7 @@ test.describe("GoodJob CRM prototype pages", () => {
       status: "completed",
       message,
       metrics: {},
-      createdAt: now
+      createdAt: now,
     });
     const queuedAttempt = {
       id: attemptId,
@@ -3541,7 +4322,7 @@ test.describe("GoodJob CRM prototype pages", () => {
       failureMessage: "",
       startedAt: "",
       completedAt: "",
-      createdAt: now
+      createdAt: now,
     };
     const streamedEvents = [
       event(2, "dns", "Public DNS check passed"),
@@ -3549,7 +4330,7 @@ test.describe("GoodJob CRM prototype pages", () => {
       event(4, "head", "Homepage status and content type check passed"),
       event(5, "body", "The homepage content sample was reviewed. Source text was not retained."),
       event(6, "evidence", "Public contact details or organization evidence was identified"),
-      event(7, "completed", "Website review completed")
+      event(7, "completed", "Website review completed"),
     ];
     const completedAttempt = {
       ...queuedAttempt,
@@ -3569,17 +4350,17 @@ test.describe("GoodJob CRM prototype pages", () => {
         publicContactEmail: "sales@probe-ui.example.com",
         sourceUrl: "https://probe-ui.example.com/",
         payloadHash: "probe-ui-hash",
-        observedAt: now
+        observedAt: now,
       },
       events: [queuedAttempt.events[0], ...streamedEvents],
       startedAt: now,
-      completedAt: now
+      completedAt: now,
     };
     await page.route("**/api/tools/website-opportunities", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ opportunities: [candidate] })
+        body: JSON.stringify({ opportunities: [candidate] }),
       });
     });
     await page.route(`**/api/prospect-list/${candidateId}/qualification`, async (route) => {
@@ -3599,10 +4380,10 @@ test.describe("GoodJob CRM prototype pages", () => {
             scorecard: candidate.scorecard,
             stageCurrency: { company: false, icp: false, channel: false, contactability: false },
             vqaQualified: false,
-            nextStep: "blocked"
+            nextStep: "blocked",
           },
-          opportunity: candidate
-        })
+          opportunity: candidate,
+        }),
       });
     });
     await page.route(`**/api/prospect-list/${candidateId}/website-probe`, async (route) => {
@@ -3610,26 +4391,39 @@ test.describe("GoodJob CRM prototype pages", () => {
       await route.fulfill({
         status: 202,
         contentType: "application/json",
-        body: JSON.stringify({ attempt: queuedAttempt, replayed: false, opportunity: candidate })
+        body: JSON.stringify({ attempt: queuedAttempt, replayed: false, opportunity: candidate }),
       });
     });
-    await page.route(`**/api/prospect-list/${candidateId}/website-probe/${attemptId}/events**`, async (route) => {
-      const body = `${streamedEvents.map((row) => `id: ${row.sequence}\nevent: probe_event\ndata: ${JSON.stringify(row)}\n\n`).join("")}event: done\ndata: ${JSON.stringify({ attemptId, status: "completed", outcome: "evidence_found", lastSequence: 7 })}\n\n`;
-      await route.fulfill({
-        status: 200,
-        headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache" },
-        body
-      });
-    });
-    await page.route(`**/api/prospect-list/${candidateId}/website-probe/${attemptId}`, async (route) => {
-      candidate.websiteProbeAttempts = [completedAttempt];
-      candidate.contactInfo = "sales@probe-ui.example.com";
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ attempt: completedAttempt, terminal: true, opportunity: candidate })
-      });
-    });
+    await page.route(
+      `**/api/prospect-list/${candidateId}/website-probe/${attemptId}/events**`,
+      async (route) => {
+        const body = `${streamedEvents.map((row) => `id: ${row.sequence}\nevent: probe_event\ndata: ${JSON.stringify(row)}\n\n`).join("")}event: done\ndata: ${JSON.stringify({ attemptId, status: "completed", outcome: "evidence_found", lastSequence: 7 })}\n\n`;
+        await route.fulfill({
+          status: 200,
+          headers: {
+            "content-type": "text/event-stream; charset=utf-8",
+            "cache-control": "no-cache",
+          },
+          body,
+        });
+      },
+    );
+    await page.route(
+      `**/api/prospect-list/${candidateId}/website-probe/${attemptId}`,
+      async (route) => {
+        candidate.websiteProbeAttempts = [completedAttempt];
+        candidate.contactInfo = "sales@probe-ui.example.com";
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            attempt: completedAttempt,
+            terminal: true,
+            opportunity: candidate,
+          }),
+        });
+      },
+    );
 
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/is-authenticated/);
@@ -3647,7 +4441,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator(".prospect-probe-panel")).toContainText("取得官网公开证据");
     await expect(page.locator(".prospect-probe-panel")).toContainText("Probe UI Company Limited");
     await expect(page.locator(".prospect-probe-panel")).toContainText("sales@probe-ui.example.com");
-    await expect(page.locator("#prospectEditContactInfo")).toHaveValue("sales@probe-ui.example.com");
+    await expect(page.locator("#prospectEditContactInfo")).toHaveValue(
+      "sales@probe-ui.example.com",
+    );
     await expect(page.locator(".prospect-probe-panel")).not.toContainText("部分完成");
   });
 
@@ -3676,7 +4472,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#ai-config")).toHaveClass(/active/);
   });
 
-  test("whatsapp workspace starts a customer conversation and records messages", async ({ page }) => {
+  test("whatsapp workspace starts a customer conversation and records messages", async ({
+    page,
+  }) => {
     const company = `WhatsApp Customer ${runId}`;
     await apiFromPage(page, "/api/customers", {
       method: "POST",
@@ -3687,8 +4485,8 @@ test.describe("GoodJob CRM prototype pages", () => {
         stage: "询盘",
         amount: 18000,
         health: 80,
-        grade: "A"
-      }
+        grade: "A",
+      },
     });
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/is-authenticated/);
@@ -3709,7 +4507,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#waDirection").selectOption("outbound");
     await page.locator("#waContentInput").fill("Thanks Alicia, the quotation is ready.");
     await page.locator("#waSendButton").click();
-    await expect(page.locator("#waMessages .wa-msg.out").last()).toContainText("Thanks Alicia, the quotation is ready.");
+    await expect(page.locator("#waMessages .wa-msg.out").last()).toContainText(
+      "Thanks Alicia, the quotation is ready.",
+    );
     await expect(page.locator("#waMessages .wa-msg.out").last()).toContainText("已记录");
     await expect(page.locator("#waThreadList")).toContainText(company);
 
@@ -3720,7 +4520,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await page.locator("#waInfoCloseButton").click();
     await page.locator("#waMobileBackButton").click();
     await expect(page.locator("#waThreadList")).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBeTruthy();
   });
 
   test("profile page binds outbound email and signature", async ({ page }) => {
@@ -3786,7 +4588,9 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#case-product")).toContainText("自动化工具套装");
     await page.locator("#casePublishButton").click();
     await expect(page.locator(".toast").last()).toContainText("成功案例已发布");
-    await expect(page.locator("#cases .case-card", { hasText: caseTitle }).first()).toContainText("已发布");
+    await expect(page.locator("#cases .case-card", { hasText: caseTitle }).first()).toContainText(
+      "已发布",
+    );
   });
 
   test("problem list can create and advance a solution workflow", async ({ page }) => {
@@ -3846,15 +4650,22 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#memoSaveState")).toContainText("已保存到服务器", { timeout: 5000 });
     await page.locator("#memos .memo-card", { hasText: switchMemoTitle }).first().click();
     await page.locator("#memos .memo-card", { hasText: memoTitle }).first().click();
-    await expect(page.locator("#memoContentEditor")).toHaveValue("自动保存验证：切换左侧备忘前保存当前正文。");
+    await expect(page.locator("#memoContentEditor")).toHaveValue(
+      "自动保存验证：切换左侧备忘前保存当前正文。",
+    );
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator("#memos .memo-detail")).toBeVisible();
     await expect(page.locator("#memos .memo-sidebar")).toBeHidden();
     const memoMobileLayout = await page.evaluate(() => ({
-      noHorizontalOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      noHorizontalOverflow:
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth,
       titleWidth: document.querySelector("#memo-detail-title")?.getBoundingClientRect().width || 0,
-      actionHeights: ["#memoSaveState", "#memoPinButton", "#memoArchiveButton", "#memoDeleteButton"]
-        .map((selector) => document.querySelector(selector)?.getBoundingClientRect().height || 0)
+      actionHeights: [
+        "#memoSaveState",
+        "#memoPinButton",
+        "#memoArchiveButton",
+        "#memoDeleteButton",
+      ].map((selector) => document.querySelector(selector)?.getBoundingClientRect().height || 0),
     }));
     expect(memoMobileLayout.noHorizontalOverflow).toBe(true);
     expect(memoMobileLayout.titleWidth).toBeGreaterThan(150);
@@ -3866,13 +4677,19 @@ test.describe("GoodJob CRM prototype pages", () => {
     await expect(page.locator("#memos .memo-detail")).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.locator("#memoPinButton").click();
-    await expect(page.locator("#memos .memo-card", { hasText: memoTitle }).first()).toContainText("置顶");
+    await expect(page.locator("#memos .memo-card", { hasText: memoTitle }).first()).toContainText(
+      "置顶",
+    );
     await page.locator("#memoArchiveButton").click();
-    await expect(page.locator("#memos .memo-card", { hasText: memoTitle }).first()).toContainText("归档");
+    await expect(page.locator("#memos .memo-card", { hasText: memoTitle }).first()).toContainText(
+      "归档",
+    );
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#memoDeleteButton").click();
     await expect(page.locator(".toast").last()).toContainText("已移至已删除");
-    await expect(page.locator("#memos .memo-card", { hasText: memoTitle }).first()).toContainText("已删除");
+    await expect(page.locator("#memos .memo-card", { hasText: memoTitle }).first()).toContainText(
+      "已删除",
+    );
     await page.locator("#memoArchiveButton").click();
     await expect(page.locator(".toast").last()).toContainText("恢复到归档");
     page.once("dialog", (dialog) => dialog.accept());
@@ -3901,27 +4718,29 @@ test.describe("GoodJob CRM prototype pages", () => {
         const loginResponse = await fetch("/api/auth/login", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email, password: "goodjob123" })
+          body: JSON.stringify({ email, password: "goodjob123" }),
         });
         const login = await loginResponse.json();
         const reportResponse = await fetch("/api/reports/executive", {
-          headers: { authorization: `Bearer ${login.token}` }
+          headers: { authorization: `Bearer ${login.token}` },
         });
         return reportResponse.json();
       };
       return {
         sales: await readReport("shirley@goodjob.com"),
-        admin: await readReport("admin@goodjob.com")
+        admin: await readReport("admin@goodjob.com"),
       };
     });
     expect(scopedReports.sales.scope.label).toBe("本人业务");
-    expect(scopedReports.sales.performance.every((row: { owner: string }) => row.owner === "Shirley")).toBe(true);
+    expect(
+      scopedReports.sales.performance.every((row: { owner: string }) => row.owner === "Shirley"),
+    ).toBe(true);
     expect(scopedReports.admin.scope.label).toBe("全公司业务");
     await page.evaluate(async () => {
       await fetch("/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: "alex@goodjob.com", password: "goodjob123" })
+        body: JSON.stringify({ email: "alex@goodjob.com", password: "goodjob123" }),
       });
     });
 
@@ -3956,10 +4775,14 @@ test.describe("GoodJob CRM prototype pages", () => {
     const mobileReportLayout = await page.evaluate(() => ({
       viewportWidth: document.documentElement.clientWidth,
       documentWidth: document.documentElement.scrollWidth,
-      performanceCards: getComputedStyle(document.querySelector("#reportPerformanceCards")!).display,
-      performanceTable: getComputedStyle(document.querySelector("#reportPerformanceTable")!).display
+      performanceCards: getComputedStyle(document.querySelector("#reportPerformanceCards")!)
+        .display,
+      performanceTable: getComputedStyle(document.querySelector("#reportPerformanceTable")!)
+        .display,
     }));
-    expect(mobileReportLayout.documentWidth).toBeLessThanOrEqual(mobileReportLayout.viewportWidth + 1);
+    expect(mobileReportLayout.documentWidth).toBeLessThanOrEqual(
+      mobileReportLayout.viewportWidth + 1,
+    );
     expect(mobileReportLayout.performanceCards).toBe("grid");
     expect(mobileReportLayout.performanceTable).toBe("none");
   });

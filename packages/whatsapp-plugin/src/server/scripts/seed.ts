@@ -10,4 +10,3 @@ await migrate(database);
 await seed(database, new Repository(database), config);
 await database.close();
 console.log("Database seed completed");
-

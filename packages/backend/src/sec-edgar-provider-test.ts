@@ -3,7 +3,7 @@ import {
   ProviderContractError,
   normalizeProviderPage,
   normalizeProviderQuery,
-  providerErrorFromUnknown
+  providerErrorFromUnknown,
 } from "./provider-contract.js";
 import { createDefaultProviderCatalog } from "./provider-catalog.js";
 import { createProviderHttpClient, setProviderHttpTestTransport } from "./provider-http-client.js";
@@ -17,12 +17,12 @@ const query = normalizeProviderQuery({
   industry: "technology",
   customerType: "",
   excludeKeywords: "Applied",
-  limit: 5
+  limit: 5,
 });
 
 function tools() {
   return {
-    http: createProviderHttpClient(SEC_EDGAR_PROVIDER.networkPolicy)
+    http: createProviderHttpClient(SEC_EDGAR_PROVIDER.networkPolicy),
   };
 }
 
@@ -31,17 +31,20 @@ let requestedInit: RequestInit | undefined;
 setProviderHttpTestTransport(async (url, init) => {
   requestedUrl = url;
   requestedInit = init;
-  return new Response(JSON.stringify({
-    "0": { cik_str: 320193, ticker: "AAPL", title: "Apple Inc." },
-    "1": { cik_str: 1090872, ticker: "A", title: "Agilent Technologies Inc." },
-    "2": { cik_str: 6951, ticker: "AMAT", title: "Applied Materials Inc." }
-  }), { status: 200 });
+  return new Response(
+    JSON.stringify({
+      "0": { cik_str: 320193, ticker: "AAPL", title: "Apple Inc." },
+      "1": { cik_str: 1090872, ticker: "A", title: "Agilent Technologies Inc." },
+      "2": { cik_str: 6951, ticker: "AMAT", title: "Applied Materials Inc." },
+    }),
+    { status: 200 },
+  );
 });
 
 const adapterPage = await SEC_EDGAR_PROVIDER.search!(
   { query, cursor: "" },
   { apiKey: "GoodJobCRM admin@example.com" },
-  tools()
+  tools(),
 );
 assert.equal(requestedUrl, "https://www.sec.gov/files/company_tickers.json");
 assert.equal(new Headers(requestedInit?.headers).get("user-agent"), "GoodJobCRM admin@example.com");
@@ -55,14 +58,16 @@ assert.match(adapterPage.records[0]?.sourceUrl || "", /CIK=0000320193/);
 setProviderHttpTestTransport(async (url, init) => {
   requestedUrl = url;
   requestedInit = init;
-  return new Response(JSON.stringify({
-    cik: "0000320193",
-    name: "Apple Inc.",
-    tickers: ["AAPL"],
-    exchanges: ["Nasdaq"],
-    sicDescription: "Electronic Computers",
-    stateOfIncorporation: "CA"
-  }));
+  return new Response(
+    JSON.stringify({
+      cik: "0000320193",
+      name: "Apple Inc.",
+      tickers: ["AAPL"],
+      exchanges: ["Nasdaq"],
+      sicDescription: "Electronic Computers",
+      stateOfIncorporation: "CA",
+    }),
+  );
 });
 const exactCikPage = await SEC_EDGAR_PROVIDER.search!(
   {
@@ -73,12 +78,12 @@ const exactCikPage = await SEC_EDGAR_PROVIDER.search!(
       industry: "",
       customerType: "",
       excludeKeywords: "",
-      limit: 5
+      limit: 5,
     }),
-    cursor: ""
+    cursor: "",
   },
   { apiKey: "GoodJobCRM admin@example.com" },
-  tools()
+  tools(),
 );
 assert.equal(requestedUrl, "https://data.sec.gov/submissions/CIK0000320193.json");
 assert.equal(new Headers(requestedInit?.headers).get("user-agent"), "GoodJobCRM admin@example.com");
@@ -97,22 +102,27 @@ const missingCikPage = await SEC_EDGAR_PROVIDER.search!(
       industry: "",
       customerType: "",
       excludeKeywords: "",
-      limit: 5
+      limit: 5,
     }),
-    cursor: ""
+    cursor: "",
   },
   { apiKey: "GoodJobCRM admin@example.com" },
-  tools()
+  tools(),
 );
 assert.equal(missingCikPage.records.length, 0);
 assert.match(missingCikPage.usage?.display || "", /未找到/);
 
-setProviderHttpTestTransport(async () => new Response(JSON.stringify({
-  cik: "0000789019",
-  name: "Wrong Registrant",
-  tickers: [],
-  exchanges: []
-})));
+setProviderHttpTestTransport(
+  async () =>
+    new Response(
+      JSON.stringify({
+        cik: "0000789019",
+        name: "Wrong Registrant",
+        tickers: [],
+        exchanges: [],
+      }),
+    ),
+);
 await assert.rejects(
   SEC_EDGAR_PROVIDER.search!(
     {
@@ -123,26 +133,27 @@ await assert.rejects(
         industry: "",
         customerType: "",
         excludeKeywords: "",
-        limit: 5
+        limit: 5,
       }),
-      cursor: ""
+      cursor: "",
     },
     { apiKey: "GoodJobCRM admin@example.com" },
-    tools()
+    tools(),
   ),
-  (error: unknown) => error instanceof ProviderContractError
-    && error.code === "PROVIDER_SCHEMA_CHANGED"
+  (error: unknown) =>
+    error instanceof ProviderContractError && error.code === "PROVIDER_SCHEMA_CHANGED",
 );
 
-const catalogItem = createDefaultProviderCatalog()
-  .find((item) => item.code === SEC_EDGAR_PROVIDER.id)!;
+const catalogItem = createDefaultProviderCatalog().find(
+  (item) => item.code === SEC_EDGAR_PROVIDER.id,
+)!;
 const normalizedPage = normalizeProviderPage({
   provider: SEC_EDGAR_PROVIDER,
   catalogPolicyVersion: catalogItem.version,
   sourceLevel: catalogItem.sourceLevel,
   allowedFields: catalogItem.allowedFields,
   retentionPolicy: catalogItem.retentionPolicy,
-  page: adapterPage
+  page: adapterPage,
 });
 assert.equal(normalizedPage.status, "success");
 assert.equal(normalizedPage.validCount, 1);
@@ -152,20 +163,17 @@ assert.equal(normalizedPage.records[0]?.sourceLevel, "identity");
 for (const credential of [
   { apiKey: "" },
   { apiKey: "anonymous-client" },
-  { apiKey: "GoodJobCRM admin@example.com", baseUrl: "https://www.sec.gov" }
+  { apiKey: "GoodJobCRM admin@example.com", baseUrl: "https://www.sec.gov" },
 ]) {
   await assert.rejects(
-    SEC_EDGAR_PROVIDER.search!(
-      { query, cursor: "" },
-      credential,
-      tools()
-    ),
+    SEC_EDGAR_PROVIDER.search!({ query, cursor: "" }, credential, tools()),
     (error: unknown) => {
       const normalized = providerErrorFromUnknown(error, "search");
-      return normalized.code === (credential.baseUrl
-        ? "PROVIDER_POLICY_BLOCKED"
-        : "PROVIDER_CONNECTION_INVALID");
-    }
+      return (
+        normalized.code ===
+        (credential.baseUrl ? "PROVIDER_POLICY_BLOCKED" : "PROVIDER_CONNECTION_INVALID")
+      );
+    },
   );
 }
 
@@ -183,30 +191,34 @@ const noKeywordPage = await SEC_EDGAR_PROVIDER.search!(
       industry: "",
       customerType: "",
       excludeKeywords: "",
-      limit: 5
+      limit: 5,
     }),
-    cursor: ""
+    cursor: "",
   },
   { apiKey: "GoodJobCRM admin@example.com" },
-  tools()
+  tools(),
 );
 assert.equal(transportCalls, 0);
 assert.equal(noKeywordPage.records.length, 0);
 assert.equal(noKeywordPage.usage?.requestCount, 0);
 
-setProviderHttpTestTransport(async () =>
-  new Response(JSON.stringify({
-    "0": { cik_str: "invalid", ticker: "AAPL", title: "Apple Inc." }
-  }), { status: 200 })
+setProviderHttpTestTransport(
+  async () =>
+    new Response(
+      JSON.stringify({
+        "0": { cik_str: "invalid", ticker: "AAPL", title: "Apple Inc." },
+      }),
+      { status: 200 },
+    ),
 );
 await assert.rejects(
   SEC_EDGAR_PROVIDER.search!(
     { query, cursor: "" },
     { apiKey: "GoodJobCRM admin@example.com" },
-    tools()
+    tools(),
   ),
-  (error: unknown) => error instanceof ProviderContractError
-    && error.code === "PROVIDER_SCHEMA_CHANGED"
+  (error: unknown) =>
+    error instanceof ProviderContractError && error.code === "PROVIDER_SCHEMA_CHANGED",
 );
 
 assert.equal(LEAD_PROVIDERS.includes(SEC_EDGAR_PROVIDER), true);

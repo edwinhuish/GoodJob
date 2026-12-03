@@ -4,20 +4,21 @@ import { getStore } from "./store.js";
 import {
   decryptMailCredential,
   encryptMailCredential,
-  isEncryptedMailCredential
+  isEncryptedMailCredential,
 } from "./credential-security.js";
 import { classifyInboundReply, InboundMailWatcher } from "./inbound-mail-watcher.js";
 import type { OutboundEmailLog } from "./types.js";
 
 const server = app.listen(0);
 const address = server.address();
-if (!address || typeof address === "string") throw new Error("Cannot start email delivery test server");
+if (!address || typeof address === "string")
+  throw new Error("Cannot start email delivery test server");
 const baseUrl = `http://127.0.0.1:${address.port}`;
 
 async function request(path: string, options: RequestInit = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
     ...options,
-    headers: { "content-type": "application/json", ...(options.headers || {}) }
+    headers: { "content-type": "application/json", ...(options.headers || {}) },
   });
   const json = await response.json();
   return { response, json };
@@ -41,7 +42,10 @@ try {
   assert.equal(isEncryptedMailCredential(encrypted), true);
   assert.equal(encrypted.includes("mail-app-password-123"), false);
   assert.equal(decryptMailCredential(credentialContext, encrypted), "mail-app-password-123");
-  assert.equal(decryptMailCredential(credentialContext, "legacy-plain-password"), "legacy-plain-password");
+  assert.equal(
+    decryptMailCredential(credentialContext, "legacy-plain-password"),
+    "legacy-plain-password",
+  );
 
   owner.outboundEmail = "shirley@example.test";
   owner.emailSenderName = "Shirley";
@@ -53,7 +57,7 @@ try {
 
   const login = await request("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email: owner.email, password: "goodjob123" })
+    body: JSON.stringify({ email: owner.email, password: "goodjob123" }),
   });
   assert.equal(login.response.ok, true);
   const token = String(login.json.token || "");
@@ -63,25 +67,33 @@ try {
     company: "Example Buyer",
     subject: "Industrial components",
     body: "This is a controlled idempotent development email test.",
-    requestId: "email-delivery-idempotency-test"
+    requestId: "email-delivery-idempotency-test",
   };
 
-  setOutboundEmailDispatchObserverForTest(() => { dispatchCount += 1; });
+  setOutboundEmailDispatchObserverForTest(() => {
+    dispatchCount += 1;
+  });
   const first = await request("/api/profile/send-development-email", {
-    method: "POST", headers, body: JSON.stringify(payload)
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
   });
   assert.equal(first.response.status, 200, JSON.stringify(first.json));
   assert.equal(first.json.sent.replayed, false);
 
   const replay = await request("/api/profile/send-development-email", {
-    method: "POST", headers, body: JSON.stringify(payload)
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
   });
   assert.equal(replay.response.status, 200, JSON.stringify(replay.json));
   assert.equal(replay.json.sent.replayed, true);
   assert.equal(dispatchCount, 1, "same requestId must cross SMTP boundary only once");
 
   const conflict = await request("/api/profile/send-development-email", {
-    method: "POST", headers, body: JSON.stringify({ ...payload, subject: "Changed subject" })
+    method: "POST",
+    headers,
+    body: JSON.stringify({ ...payload, subject: "Changed subject" }),
   });
   assert.equal(conflict.response.status, 409);
   assert.equal(conflict.json.errorCode, "OUTBOUND_EMAIL_IDEMPOTENCY_CONFLICT");
@@ -90,7 +102,7 @@ try {
   const throttled = await request("/api/profile/send-development-email", {
     method: "POST",
     headers,
-    body: JSON.stringify({ ...payload, requestId: "email-delivery-domain-throttle-test" })
+    body: JSON.stringify({ ...payload, requestId: "email-delivery-domain-throttle-test" }),
   });
   assert.equal(throttled.response.status, 400);
   assert.match(String(throttled.json.message || ""), /发信保护/u);
@@ -104,11 +116,15 @@ try {
   });
   const uncertainPayload = { ...payload, requestId: "email-delivery-uncertain-test" };
   const uncertain = await request("/api/profile/send-development-email", {
-    method: "POST", headers, body: JSON.stringify(uncertainPayload)
+    method: "POST",
+    headers,
+    body: JSON.stringify(uncertainPayload),
   });
   assert.equal(uncertain.response.status, 400);
   const uncertainReplay = await request("/api/profile/send-development-email", {
-    method: "POST", headers, body: JSON.stringify(uncertainPayload)
+    method: "POST",
+    headers,
+    body: JSON.stringify(uncertainPayload),
   });
   assert.equal(uncertainReplay.response.status, 409);
   assert.equal(uncertainReplay.json.errorCode, "OUTBOUND_EMAIL_DISPATCH_UNCERTAIN");
@@ -117,12 +133,18 @@ try {
   const sentLog = store.outboundEmailLogs.find((item) => item.requestId === payload.requestId);
   assert.ok(sentLog);
   assert.equal(sentLog.dispatchStatus, "sent");
-  assert.ok(store.prospectTouchpoints.some((item) =>
-    item.ownerId === owner.id && item.messageId === sentLog.messageId && item.eventType === "send"
-  ));
+  assert.ok(
+    store.prospectTouchpoints.some(
+      (item) =>
+        item.ownerId === owner.id &&
+        item.messageId === sentLog.messageId &&
+        item.eventType === "send",
+    ),
+  );
 
-  const foreignOwner = store.users.find((item) => item.id !== owner.id && item.teamId !== owner.teamId)
-    || store.users.find((item) => item.id !== owner.id);
+  const foreignOwner =
+    store.users.find((item) => item.id !== owner.id && item.teamId !== owner.teamId) ||
+    store.users.find((item) => item.id !== owner.id);
   assert.ok(foreignOwner);
   const foreignLog: OutboundEmailLog = {
     id: "oel_foreign_email_delivery_test",
@@ -136,18 +158,34 @@ try {
     source: "test",
     sentAt: new Date().toISOString(),
     dispatchStatus: "sent",
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   };
   store.outboundEmailLogs.unshift(foreignLog);
   const list = await request("/api/outbound-emails", { headers });
   assert.equal(list.response.status, 200);
-  assert.equal(list.json.logs.some((item: OutboundEmailLog) => item.id === foreignLog.id), false);
+  assert.equal(
+    list.json.logs.some((item: OutboundEmailLog) => item.id === foreignLog.id),
+    false,
+  );
 
-  const parsed = (subject: string, text: string) => ({ subject, text, headers: new Map() }) as never;
-  assert.equal(classifyInboundReply(parsed("Re: hello", "Thanks, I will review it.")), "auto_unknown");
-  assert.equal(classifyInboundReply(parsed("Re: hello", "Please contact my purchasing colleague.")), "referral");
-  assert.equal(classifyInboundReply(parsed("Re: hello", "We have no current demand, try next quarter.")), "no_current_demand");
-  assert.equal(classifyInboundReply(parsed("Quotation", "Please send your price list and MOQ.")), "clear_demand");
+  const parsed = (subject: string, text: string) =>
+    ({ subject, text, headers: new Map() }) as never;
+  assert.equal(
+    classifyInboundReply(parsed("Re: hello", "Thanks, I will review it.")),
+    "auto_unknown",
+  );
+  assert.equal(
+    classifyInboundReply(parsed("Re: hello", "Please contact my purchasing colleague.")),
+    "referral",
+  );
+  assert.equal(
+    classifyInboundReply(parsed("Re: hello", "We have no current demand, try next quarter.")),
+    "no_current_demand",
+  );
+  assert.equal(
+    classifyInboundReply(parsed("Quotation", "Please send your price list and MOQ.")),
+    "clear_demand",
+  );
 
   const ownedLead = store.leads.find((item) => item.ownerId === owner.id && !item.deletedAt);
   assert.ok(ownedLead);
@@ -165,7 +203,7 @@ try {
     payloadHash: "test",
     dispatchStatus: "sent",
     sentAt: new Date().toISOString(),
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   };
   store.outboundEmailLogs.unshift(replyLog);
   const watcher = new InboundMailWatcher(store);
@@ -178,21 +216,27 @@ try {
     "Subject: Re: Initial quotation",
     "Content-Type: text/plain; charset=utf-8",
     "",
-    "Please send your price list and MOQ."
+    "Please send your price list and MOQ.",
   ].join("\r\n");
   assert.equal(await watcher.applyMessage(owner, rawReply), "reply");
   assert.equal(await watcher.applyMessage(owner, rawReply), "duplicate");
-  assert.ok(store.prospectTouchpoints.some((item) =>
-    item.messageId === "outbound-reply-test@example.test"
-    && item.leadId === ownedLead.id
-    && item.replyClassification === "clear_demand"
-  ));
-  assert.ok(store.internalMessages.some((item) =>
-    item.recipientId === owner.id
-    && item.idempotencyKey === "email-return:reply-inbound-test@example.test"
-    && item.relatedType === "email_return"
-    && item.relatedId === replyLog.messageId
-  ));
+  assert.ok(
+    store.prospectTouchpoints.some(
+      (item) =>
+        item.messageId === "outbound-reply-test@example.test" &&
+        item.leadId === ownedLead.id &&
+        item.replyClassification === "clear_demand",
+    ),
+  );
+  assert.ok(
+    store.internalMessages.some(
+      (item) =>
+        item.recipientId === owner.id &&
+        item.idempotencyKey === "email-return:reply-inbound-test@example.test" &&
+        item.relatedType === "email_return" &&
+        item.relatedId === replyLog.messageId,
+    ),
+  );
 
   console.log("Email delivery security tests passed");
 } finally {

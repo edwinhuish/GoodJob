@@ -25,9 +25,12 @@ import path from "node:path";
  */
 export const IN_MEMORY_PGLITE = "memory://";
 
-export function inMemoryDatabasePaths(scratchDir: string): { pglitePath: string; mediaStoragePath: string } {
+export function inMemoryDatabasePaths(scratchDir: string): {
+  pglitePath: string;
+  mediaStoragePath: string;
+} {
   return {
     pglitePath: IN_MEMORY_PGLITE,
-    mediaStoragePath: path.join(process.cwd(), ".data", "test-media", path.basename(scratchDir))
+    mediaStoragePath: path.join(process.cwd(), ".data", "test-media", path.basename(scratchDir)),
   };
 }

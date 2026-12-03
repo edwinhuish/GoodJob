@@ -18,7 +18,7 @@ import type {
   OrderItem,
   OrderStatus,
   Shipment,
-  TradeDocument
+  TradeDocument,
 } from "./types.js";
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
@@ -29,7 +29,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   shipped: "已发货",
   delivered: "已签收",
   completed: "已完成",
-  cancelled: "已取消"
+  cancelled: "已取消",
 };
 
 /** 详情页状态条按这个顺序画；cancelled 是终态，不占段位。 */
@@ -40,7 +40,7 @@ export const ORDER_STATUS_FLOW: OrderStatus[] = [
   "ready_to_ship",
   "shipped",
   "delivered",
-  "completed"
+  "completed",
 ];
 
 export type OrderTone = "warn" | "info" | "accent" | "ok" | "done" | "muted";
@@ -54,7 +54,7 @@ export const ORDER_NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
   shipped: ["delivered", "cancelled"],
   delivered: ["completed", "cancelled"],
   completed: [],
-  cancelled: []
+  cancelled: [],
 };
 
 const TERMINAL: OrderStatus[] = ["completed", "cancelled"];
@@ -130,20 +130,19 @@ export interface EnsureOrderResult {
   created: boolean;
 }
 
-export function buildOrderItemsFromDeal(
-  orderId: string,
-  deal: Deal,
-  now: string
-): OrderItem[] {
-  const source = Array.isArray(deal.items) && deal.items.length
-    ? deal.items
-    : [{
-        id: `deal_item_${deal.id}`,
-        product: deal.product || deal.title,
-        model: "",
-        quantity: deal.quantity || 1,
-        unitPrice: deal.unitPrice || 0
-      }];
+export function buildOrderItemsFromDeal(orderId: string, deal: Deal, _now: string): OrderItem[] {
+  const source =
+    Array.isArray(deal.items) && deal.items.length
+      ? deal.items
+      : [
+          {
+            id: `deal_item_${deal.id}`,
+            product: deal.product || deal.title,
+            model: "",
+            quantity: deal.quantity || 1,
+            unitPrice: deal.unitPrice || 0,
+          },
+        ];
   return source.map((item, index) => {
     const qty = Number(item.quantity) || 0;
     const unitPrice = Number(item.unitPrice) || 0;
@@ -158,7 +157,7 @@ export function buildOrderItemsFromDeal(
       unitPrice,
       amount: lineAmount(qty, unitPrice),
       shippedQty: 0,
-      remark: ""
+      remark: "",
     } satisfies OrderItem;
   });
 }
@@ -178,9 +177,7 @@ export function ensureOrderForWonDeal(input: {
   const nowDate = input.now || new Date();
   const now = nowDate.toISOString();
 
-  const existing = store.orders.find(
-    (order) => order.dealId === deal.id && order.splitSeq === 1
-  );
+  const existing = store.orders.find((order) => order.dealId === deal.id && order.splitSeq === 1);
   if (existing) {
     const items = store.orderItems.filter((item) => item.orderId === existing.id);
     return { order: existing, items, created: false };
@@ -221,7 +218,7 @@ export function ensureOrderForWonDeal(input: {
     remark: "",
     createdBy: operatorId,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
 
   store.orders.push(order);
@@ -234,7 +231,7 @@ export function ensureOrderForWonDeal(input: {
     operatorId,
     refType: "deal",
     refId: deal.id,
-    createdAt: now
+    createdAt: now,
   });
   deal.orderId = order.id;
   return { order, items, created: true };
@@ -243,7 +240,9 @@ export function ensureOrderForWonDeal(input: {
 /* --------------------------- 发货 → 进度 --------------------------- */
 
 function normalizeText(value: string): string {
-  return String(value || "").trim().toLowerCase();
+  return String(value || "")
+    .trim()
+    .toLowerCase();
 }
 
 /**
@@ -252,7 +251,10 @@ function normalizeText(value: string): string {
  *
  * 明细匹配优先级：orderItemId > 品名 + 规格。匹配不上就跳过，不猜。
  */
-export function recalcShippedQty(store: CrmStore, orderId: string): {
+export function recalcShippedQty(
+  store: CrmStore,
+  orderId: string,
+): {
   items: OrderItem[];
   changed: boolean;
   allShipped: boolean;
@@ -261,7 +263,7 @@ export function recalcShippedQty(store: CrmStore, orderId: string): {
   if (!items.length) return { items, changed: false, allShipped: false };
 
   const shipments = store.shipments.filter(
-    (shipment) => shipment.orderId === orderId && shipment.status !== "draft"
+    (shipment) => shipment.orderId === orderId && shipment.status !== "draft",
   );
   const sums = new Map<string, number>();
   items.forEach((item) => sums.set(item.id, 0));
@@ -271,10 +273,13 @@ export function recalcShippedQty(store: CrmStore, orderId: string): {
       const byId = line.orderItemId
         ? items.find((item) => item.id === line.orderItemId)
         : undefined;
-      const fallback = byId || items.find(
-        (item) => normalizeText(item.product) === normalizeText(line.productName)
-          && (!line.model || normalizeText(item.spec) === normalizeText(line.model))
-      );
+      const fallback =
+        byId ||
+        items.find(
+          (item) =>
+            normalizeText(item.product) === normalizeText(line.productName) &&
+            (!line.model || normalizeText(item.spec) === normalizeText(line.model)),
+        );
       if (!fallback) continue;
       sums.set(fallback.id, (sums.get(fallback.id) || 0) + (Number(line.quantity) || 0));
     }
@@ -309,11 +314,15 @@ export function syncOrderFulfillment(input: {
   const now = (input.now || new Date()).toISOString();
   const { allShipped, changed } = recalcShippedQty(store, orderId);
   const hasShipment = store.shipments.some(
-    (shipment) => shipment.orderId === orderId && shipment.status !== "draft"
+    (shipment) => shipment.orderId === orderId && shipment.status !== "draft",
   );
 
   let nextStatus: OrderStatus | null = null;
-  if (allShipped && hasShipment && ["confirmed", "in_production", "ready_to_ship"].includes(order.status)) {
+  if (
+    allShipped &&
+    hasShipment &&
+    ["confirmed", "in_production", "ready_to_ship"].includes(order.status)
+  ) {
     nextStatus = "shipped";
   } else if (!allShipped && order.status === "shipped") {
     nextStatus = "ready_to_ship";
@@ -343,11 +352,12 @@ export function syncOrderFulfillment(input: {
     type: "shipment",
     fromStatus,
     toStatus: nextStatus,
-    content: nextStatus === "shipped"
-      ? "发货数量已覆盖全部明细，自动转为已发货"
-      : `发货单变更，状态回到${ORDER_STATUS_LABELS[nextStatus]}`,
+    content:
+      nextStatus === "shipped"
+        ? "发货数量已覆盖全部明细，自动转为已发货"
+        : `发货单变更，状态回到${ORDER_STATUS_LABELS[nextStatus]}`,
     operatorId,
-    createdAt: now
+    createdAt: now,
   };
   store.orderEvents.push(event);
   return { order, changed: true, event };
@@ -371,17 +381,17 @@ export function deriveOrder(
   order: Order,
   items: OrderItem[],
   documents: TradeDocument[],
-  today = new Date()
+  today = new Date(),
 ): OrderDerived {
   const qtyTotal = items.reduce((total, item) => total + (Number(item.qty) || 0), 0);
   const shippedQtyTotal = items.reduce(
     (total, item) => total + Math.min(Number(item.shippedQty) || 0, Number(item.qty) || 0),
-    0
+    0,
   );
   const shippingProgress = qtyTotal > 0 ? Math.min(1, shippedQtyTotal / qtyTotal) : 0;
 
   const docTypes = new Set(
-    documents.filter((doc) => doc.status !== "rejected").map((doc) => doc.type)
+    documents.filter((doc) => doc.status !== "rejected").map((doc) => doc.type),
   );
   const missingDocs: string[] = [];
   if (!docTypes.has("CI")) missingDocs.push("CI");
@@ -409,7 +419,7 @@ export function deriveOrder(
     docsReady,
     missingDocs,
     nextAction: nextActionFor(order, missingDocs),
-    daysToShip
+    daysToShip,
   };
 }
 
@@ -465,14 +475,22 @@ export function checkOrderTransition(input: {
     return { ok: false, status: 409, message: "终态订单不能再变更状态" };
   }
   if (toStatus === "shipped") {
-    return { ok: false, status: 400, message: "「已发货」由发货单回写，不能手工设置；请先创建发货单" };
+    return {
+      ok: false,
+      status: 400,
+      message: "「已发货」由发货单回写，不能手工设置；请先创建发货单",
+    };
   }
 
   const allowed = ORDER_NEXT_STATUS[order.status] || [];
   const adjacent = allowed.includes(toStatus);
   const backward = isBackwardTransition(order.status, toStatus);
   if (!adjacent && !backward) {
-    return { ok: false, status: 409, message: `不能从「${ORDER_STATUS_LABELS[order.status]}」直接变为「${ORDER_STATUS_LABELS[toStatus]}」` };
+    return {
+      ok: false,
+      status: 409,
+      message: `不能从「${ORDER_STATUS_LABELS[order.status]}」直接变为「${ORDER_STATUS_LABELS[toStatus]}」`,
+    };
   }
   if (backward && !reason.trim()) {
     return { ok: false, status: 400, message: "状态回退必须填写原因", needsOverride: true };
@@ -481,7 +499,13 @@ export function checkOrderTransition(input: {
     if (!reason.trim()) return { ok: false, status: 400, message: "取消订单必须填写原因" };
     if (["shipped", "delivered"].includes(order.status)) {
       if (!secondConfirm) {
-        return { ok: false, status: 409, message: "已发货订单取消需要二次确认", needsOverride: true, needsSecondConfirm: true };
+        return {
+          ok: false,
+          status: 409,
+          message: "已发货订单取消需要二次确认",
+          needsOverride: true,
+          needsSecondConfirm: true,
+        };
       }
       return { ok: true, needsOverride: true };
     }
@@ -498,10 +522,16 @@ export function checkOrderTransition(input: {
     return { ok: false, status: 400, message: "该订单未标记需要生产，无需进入生产中" };
   }
   if (toStatus === "completed") {
-    const types = new Set(documents.filter((doc) => doc.status !== "rejected").map((doc) => doc.type));
+    const types = new Set(
+      documents.filter((doc) => doc.status !== "rejected").map((doc) => doc.type),
+    );
     const missing = ["CI", "PL"].filter((type) => !types.has(type as TradeDocument["type"]));
     if (missing.length && !docsWaiver) {
-      return { ok: false, status: 422, message: `完成前需补齐 ${missing.join(" / ")}，或填写豁免原因` };
+      return {
+        ok: false,
+        status: 422,
+        message: `完成前需补齐 ${missing.join(" / ")}，或填写豁免原因`,
+      };
     }
     if (missing.length && docsWaiver && !reason.trim()) {
       return { ok: false, status: 400, message: "豁免单证必须填写原因" };
@@ -519,7 +549,7 @@ const ORDER_STAGE_TIMESTAMPS: Array<{
   { status: "confirmed", field: "confirmedAt" },
   { status: "shipped", field: "shippedAt" },
   { status: "delivered", field: "deliveredAt" },
-  { status: "completed", field: "completedAt" }
+  { status: "completed", field: "completedAt" },
 ];
 
 /**
@@ -541,5 +571,9 @@ export function clearForwardTimestamps(order: Order, toStatus: OrderStatus): voi
 export function orderShipments(store: Pick<CrmStore, "shipments">, orderId: string): Shipment[] {
   return store.shipments
     .filter((shipment) => shipment.orderId === orderId)
-    .sort((left, right) => String(right.shippedAt || right.updatedAt).localeCompare(String(left.shippedAt || left.updatedAt)));
+    .sort((left, right) =>
+      String(right.shippedAt || right.updatedAt).localeCompare(
+        String(left.shippedAt || left.updatedAt),
+      ),
+    );
 }

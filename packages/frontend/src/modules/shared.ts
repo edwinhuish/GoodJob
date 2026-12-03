@@ -5,25 +5,95 @@
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
 import {
-  type AgentConversation, type AgentGovernance, type AgentKnowledgeDocument, type AgentKnowledgeOverview,
-  type AgentMemory, type AgentMissionCheckpoint, type AgentRun, type AgentSkill, type AgentTriggerEvent,
-  type AgentTriggerRule, type AiModelConfig, type CaseStudy, type CollaborationUser, type CommissionCalculation,
-  type CommissionItem, type CommissionOwner, type CommissionProduct, type CommissionRule, type Competitor,
-  type Customer, type CustomerMaintenanceFindingsView, type CustomerMaintenancePreview, type CustomerMaintenanceWatch,
-  type DailyReport, type DailyReportComment, type DashboardPeriod, type DashboardSummary, type Deal, type DealEvent,
-  type DevelopmentEmailDraft, type DevelopmentEmailScenario, type DocumentAssetsResponse, type DocumentDefaultProfile,
-  type Exam, type ExamCandidate, type ExamQuestion, type ExamReport, type ExecutiveReport, type IamCapabilitySnapshot,
-  type ImportExportJob, type InternalMessage, type KnowledgeAsset, type Lead, type LeadActivity,
-  type LeadProviderStatus, type Memo, type MonthlySalesRecord, type OcrJob, type OrganizationIdentityConflictItem,
-  type OutreachSequence, type Peer, type PeerRelation, type PlanTask, type PlanTemplate, type ProblemItem,
-  type ProcurementContext, type Product, type ProspectAssignee, type ProspectPerformance,
-  type ProspectQualificationViewApi, type ProspectScheduleApiRecord, type ProspectStrategySuggestion,
-  type QuoteHistoryResponse, type Reminder, type Role, type SalesDistillation, type SalesDistillationSource,
-  type PackagingPlan, type PackagingPlanScope, type SalesPlaybookActivation, type SalesTrainingRun, type Shipment, type Supplier, type SupplierStatus, type Todo,
-  type TradeDocument, type User, type WebsiteOpportunity, type WecomMessage, type WhatsAppBinding,
-  type WhatsAppMessage, type WhatsAppModes, type WhatsAppThread
+  type AgentConversation,
+  type AgentGovernance,
+  type AgentKnowledgeDocument,
+  type AgentKnowledgeOverview,
+  type AgentMemory,
+  type AgentMissionCheckpoint,
+  type AgentRun,
+  type AgentSkill,
+  type AgentTriggerEvent,
+  type AgentTriggerRule,
+  type AiModelConfig,
+  type CaseStudy,
+  type CollaborationUser,
+  type CommissionCalculation,
+  type CommissionItem,
+  type CommissionOwner,
+  type CommissionProduct,
+  type CommissionRule,
+  type Competitor,
+  type Customer,
+  type CustomerMaintenanceFindingsView,
+  type CustomerMaintenancePreview,
+  type CustomerMaintenanceWatch,
+  type DailyReport,
+  type DailyReportComment,
+  type DashboardPeriod,
+  type DashboardSummary,
+  type Deal,
+  type DealEvent,
+  type DevelopmentEmailDraft,
+  type DevelopmentEmailScenario,
+  type DocumentAssetsResponse,
+  type DocumentDefaultProfile,
+  type Exam,
+  type ExamCandidate,
+  type ExamQuestion,
+  type ExamReport,
+  type ExecutiveReport,
+  type IamCapabilitySnapshot,
+  type ImportExportJob,
+  type InternalMessage,
+  type KnowledgeAsset,
+  type Lead,
+  type LeadActivity,
+  type LeadProviderStatus,
+  type Memo,
+  type MonthlySalesRecord,
+  type OcrJob,
+  type OrganizationIdentityConflictItem,
+  type OutreachSequence,
+  type Peer,
+  type PeerRelation,
+  type PlanTask,
+  type PlanTemplate,
+  type ProblemItem,
+  type ProcurementContext,
+  type Product,
+  type ProspectAssignee,
+  type ProspectPerformance,
+  type ProspectQualificationViewApi,
+  type ProspectScheduleApiRecord,
+  type ProspectStrategySuggestion,
+  type QuoteHistoryResponse,
+  type Reminder,
+  type Role,
+  type SalesDistillation,
+  type SalesDistillationSource,
+  type PackagingPlan,
+  type PackagingPlanScope,
+  type SalesPlaybookActivation,
+  type SalesTrainingRun,
+  type Shipment,
+  type Supplier,
+  type SupplierStatus,
+  type Todo,
+  type TradeDocument,
+  type User,
+  type WebsiteOpportunity,
+  type WecomMessage,
+  type WhatsAppBinding,
+  type WhatsAppMessage,
+  type WhatsAppModes,
+  type WhatsAppThread,
 } from "./models";
-import { ACQUISITION_BUYING_ROLE_LABELS, ACQUISITION_ROLE_LABELS, CONTACT_STAGE_LABELS } from "./models";
+import {
+  ACQUISITION_BUYING_ROLE_LABELS,
+  ACQUISITION_ROLE_LABELS,
+  CONTACT_STAGE_LABELS,
+} from "./models";
 import { type OutreachBatchView } from "./outreach";
 import { type LogEntry } from "./logs";
 
@@ -278,12 +348,13 @@ export interface LeadAiParsed {
   customerType: string;
   exclusions: string[];
 }
-let profileDevelopmentEmailRequestId = "";
-export const developmentEmailScenarioDrafts = new Map<DevelopmentEmailScenario, Pick<DevelopmentEmailDraft, "subject" | "body" | "engine"> & { aiGenerated: boolean }>();
+export const developmentEmailScenarioDrafts = new Map<
+  DevelopmentEmailScenario,
+  Pick<DevelopmentEmailDraft, "subject" | "body" | "engine"> & { aiGenerated: boolean }
+>();
 export const appliedAgentUiSteps = new Set<string>();
 export type PlatformTab = "overview" | "tenants" | "support" | "operators" | "health" | "audit";
-let ocrBatchId = "";
-export let ocrBatchJobs: OcrJob[] = [];
+export const ocrBatchJobs: OcrJob[] = [];
 
 export const viewLabels: Record<string, string> = {
   dashboard: "工作台",
@@ -353,47 +424,146 @@ export const viewLabels: Record<string, string> = {
   "permission-audit": "权限审计",
   "platform-operations": "平台运维",
   settings: "系统设置",
-  profile: "个人设置"
+  profile: "个人设置",
 };
 
-export const aiProviderPresets: Record<string, {
-  label: string;
-  protocol: AiModelConfig["protocol"];
-  baseUrl: string;
-  model: string;
-  name: string;
-}> = {
-  openai: { label: "OpenAI", protocol: "openai-compatible", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini", name: "OpenAI 业务模型" },
-  anthropic: { label: "Claude", protocol: "anthropic", baseUrl: "https://api.anthropic.com/v1", model: "claude-3-5-sonnet-latest", name: "Claude 长文本模型" },
-  gemini: { label: "Gemini", protocol: "gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-2.0-flash", name: "Gemini 国际化模型" },
-  deepseek: { label: "DeepSeek", protocol: "openai-compatible", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat", name: "DeepSeek 搜客解析模型" },
-  qwen: { label: "通义千问", protocol: "openai-compatible", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus", name: "通义千问业务模型" },
-  moonshot: { label: "Kimi", protocol: "openai-compatible", baseUrl: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k", name: "Kimi 业务模型" },
-  zhipu: { label: "智谱GLM", protocol: "openai-compatible", baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4-flash-250414", name: "智谱GLM免费版" },
-      siliconflow: { label: "硅基流动", protocol: "openai-compatible", baseUrl: "https://api.siliconflow.cn/v1", model: "deepseek-ai/DeepSeek-V3", name: "硅基流动免费额度" },
-  baidu: { label: "百度千帆", protocol: "openai-compatible", baseUrl: "https://qianfan.baidubce.com/v2", model: "ernie-4.0-turbo-8k", name: "百度千帆业务模型" },
-  volcengine: { label: "豆包", protocol: "openai-compatible", baseUrl: "https://ark.cn-beijing.volces.com/api/v3", model: "doubao-pro-32k", name: "豆包业务模型" },
-  mistral: { label: "Mistral", protocol: "openai-compatible", baseUrl: "https://api.mistral.ai/v1", model: "mistral-small-latest", name: "Mistral 业务模型" },
-  groq: { label: "Groq", protocol: "openai-compatible", baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.1-70b-versatile", name: "Groq 高速模型" },
-  openrouter: { label: "OpenRouter", protocol: "openai-compatible", baseUrl: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini", name: "OpenRouter 聚合模型" },
-  ollama: { label: "Ollama", protocol: "openai-compatible", baseUrl: "http://127.0.0.1:11434/v1", model: "qwen2.5:7b", name: "本地 Ollama 模型" },
+export const aiProviderPresets: Record<
+  string,
+  {
+    label: string;
+    protocol: AiModelConfig["protocol"];
+    baseUrl: string;
+    model: string;
+    name: string;
+  }
+> = {
+  openai: {
+    label: "OpenAI",
+    protocol: "openai-compatible",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4o-mini",
+    name: "OpenAI 业务模型",
+  },
+  anthropic: {
+    label: "Claude",
+    protocol: "anthropic",
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-3-5-sonnet-latest",
+    name: "Claude 长文本模型",
+  },
+  gemini: {
+    label: "Gemini",
+    protocol: "gemini",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    model: "gemini-2.0-flash",
+    name: "Gemini 国际化模型",
+  },
+  deepseek: {
+    label: "DeepSeek",
+    protocol: "openai-compatible",
+    baseUrl: "https://api.deepseek.com/v1",
+    model: "deepseek-chat",
+    name: "DeepSeek 搜客解析模型",
+  },
+  qwen: {
+    label: "通义千问",
+    protocol: "openai-compatible",
+    baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: "qwen-plus",
+    name: "通义千问业务模型",
+  },
+  moonshot: {
+    label: "Kimi",
+    protocol: "openai-compatible",
+    baseUrl: "https://api.moonshot.cn/v1",
+    model: "moonshot-v1-8k",
+    name: "Kimi 业务模型",
+  },
+  zhipu: {
+    label: "智谱GLM",
+    protocol: "openai-compatible",
+    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    model: "glm-4-flash-250414",
+    name: "智谱GLM免费版",
+  },
+  siliconflow: {
+    label: "硅基流动",
+    protocol: "openai-compatible",
+    baseUrl: "https://api.siliconflow.cn/v1",
+    model: "deepseek-ai/DeepSeek-V3",
+    name: "硅基流动免费额度",
+  },
+  baidu: {
+    label: "百度千帆",
+    protocol: "openai-compatible",
+    baseUrl: "https://qianfan.baidubce.com/v2",
+    model: "ernie-4.0-turbo-8k",
+    name: "百度千帆业务模型",
+  },
+  volcengine: {
+    label: "豆包",
+    protocol: "openai-compatible",
+    baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+    model: "doubao-pro-32k",
+    name: "豆包业务模型",
+  },
+  mistral: {
+    label: "Mistral",
+    protocol: "openai-compatible",
+    baseUrl: "https://api.mistral.ai/v1",
+    model: "mistral-small-latest",
+    name: "Mistral 业务模型",
+  },
+  groq: {
+    label: "Groq",
+    protocol: "openai-compatible",
+    baseUrl: "https://api.groq.com/openai/v1",
+    model: "llama-3.1-70b-versatile",
+    name: "Groq 高速模型",
+  },
+  openrouter: {
+    label: "OpenRouter",
+    protocol: "openai-compatible",
+    baseUrl: "https://openrouter.ai/api/v1",
+    model: "openai/gpt-4o-mini",
+    name: "OpenRouter 聚合模型",
+  },
+  ollama: {
+    label: "Ollama",
+    protocol: "openai-compatible",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    model: "qwen2.5:7b",
+    name: "本地 Ollama 模型",
+  },
   // Muse（Meta Model API）：OpenAI 兼容的 Chat Completions / Responses 端点。
   // 注意：Muse Code 订阅不能用于 API 调用，这条通道要单独开 Model API 的 API Key（按 token 计费）。
-  muse: { label: "Muse（Meta）", protocol: "openai-compatible", baseUrl: "https://api.meta.ai/v1", model: "muse-spark-1.3", name: "Muse Spark 业务模型" },
-  custom: { label: "自定义", protocol: "openai-compatible", baseUrl: "https://example.com/v1", model: "your-model-name", name: "自定义兼容模型" }
+  muse: {
+    label: "Muse（Meta）",
+    protocol: "openai-compatible",
+    baseUrl: "https://api.meta.ai/v1",
+    model: "muse-spark-1.3",
+    name: "Muse Spark 业务模型",
+  },
+  custom: {
+    label: "自定义",
+    protocol: "openai-compatible",
+    baseUrl: "https://example.com/v1",
+    model: "your-model-name",
+    name: "自定义兼容模型",
+  },
 };
 
 export const roleLabel: Record<Role, string> = {
   sales: "业务员",
   manager: "销售主管",
   admin: "管理员",
-  super_admin: "超级管理员"
+  super_admin: "超级管理员",
 };
 
 export const storage = {
   user: "gj_user",
   dashboardCache: "gj_dashboard_cache",
-  workspaceView: "gj_workspace_view"
+  workspaceView: "gj_workspace_view",
 };
 
 export function newAgentConversationId() {
@@ -401,7 +571,13 @@ export function newAgentConversationId() {
 }
 
 export function cookieValue(name: string) {
-  return document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1) || "";
+  return (
+    document.cookie
+      .split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${name}=`))
+      ?.slice(name.length + 1) || ""
+  );
 }
 
 export function qs<T extends Element>(selector: string, root: ParentNode = document): T | null {
@@ -418,7 +594,8 @@ export function setFieldValue(selector: string, value: string) {
 }
 
 export function money(value: number) {
-  if (Math.abs(value) >= 1000) return `$${Number((value / 1000).toFixed(value % 1000 === 0 ? 0 : 1))}k`;
+  if (Math.abs(value) >= 1000)
+    return `$${Number((value / 1000).toFixed(value % 1000 === 0 ? 0 : 1))}k`;
   return `$${Math.round(value)}`;
 }
 
@@ -499,7 +676,11 @@ function sortTodos(todos: Todo[]) {
       if (left.todo.done !== right.todo.done) return left.todo.done ? 1 : -1;
       const leftOrder = typeof left.todo.sortOrder === "number" ? left.todo.sortOrder : 0;
       const rightOrder = typeof right.todo.sortOrder === "number" ? right.todo.sortOrder : 0;
-      if (leftOrder || rightOrder) return leftOrder - rightOrder || todoCreatedTime(right.todo, right.index) - todoCreatedTime(left.todo, left.index);
+      if (leftOrder || rightOrder)
+        return (
+          leftOrder - rightOrder ||
+          todoCreatedTime(right.todo, right.index) - todoCreatedTime(left.todo, left.index)
+        );
       return todoCreatedTime(right.todo, right.index) - todoCreatedTime(left.todo, left.index);
     })
     .map((item) => item.todo);
@@ -523,14 +704,20 @@ export function todoTypeText(type: string) {
     knowledge: "资料维护",
     exam: "在线考试",
     ocr: "OCR 线索",
-    other: "其它"
+    other: "其它",
   };
   return map[type] || "其它";
 }
 
 export function escapeHtml(value: string | number | undefined) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => {
-    const map: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
+    const map: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;",
+    };
     return map[char];
   });
 }
@@ -540,14 +727,17 @@ type ExtractedContactList = NonNullable<WebsiteOpportunity["extractedContacts"]>
 
 /** 联系人排序：有业务位次的按位次，其次推荐/验证/发现，其余保持原顺序 */
 export function sortExtractedContacts(contacts: ExtractedContactList) {
-  const stageWeight = (stage?: string) => stage === "recommended" ? 0 : stage === "verified" ? 1 : stage === "discovered" ? 2 : 3;
+  const stageWeight = (stage?: string) =>
+    stage === "recommended" ? 0 : stage === "verified" ? 1 : stage === "discovered" ? 2 : 3;
   return contacts
     .map((contact, index) => ({ contact, index }))
-    .sort((left, right) =>
-      (left.contact.kind === "person" ? 0 : 1) - (right.contact.kind === "person" ? 0 : 1)
-      || stageWeight(left.contact.stage) - stageWeight(right.contact.stage)
-      || (left.contact.rank ?? 999) - (right.contact.rank ?? 999)
-      || left.index - right.index)
+    .sort(
+      (left, right) =>
+        (left.contact.kind === "person" ? 0 : 1) - (right.contact.kind === "person" ? 0 : 1) ||
+        stageWeight(left.contact.stage) - stageWeight(right.contact.stage) ||
+        (left.contact.rank ?? 999) - (right.contact.rank ?? 999) ||
+        left.index - right.index,
+    )
     .map((item) => item.contact);
 }
 
@@ -555,7 +745,9 @@ export function sortExtractedContacts(contacts: ExtractedContactList) {
 export function extractedContactRoles(contact: ExtractedContactList[number]) {
   const roles = contact.roles?.length
     ? contact.roles
-    : [(contact.reasonCodes || []).find((code) => code in ACQUISITION_ROLE_LABELS) || ""].filter(Boolean);
+    : [(contact.reasonCodes || []).find((code) => code in ACQUISITION_ROLE_LABELS) || ""].filter(
+        Boolean,
+      );
   return roles.filter((role) => role !== "other");
 }
 
@@ -563,20 +755,25 @@ export function extractedContactRoles(contact: ExtractedContactList[number]) {
 export function extractedContactTagsHtml(contact: ExtractedContactList[number]) {
   const tags: string[] = [];
   if (contact.stage) {
-    const tone = contact.stage === "recommended" ? "green" : contact.stage === "verified" ? "blue" : "gray";
+    const tone =
+      contact.stage === "recommended" ? "green" : contact.stage === "verified" ? "blue" : "gray";
     tags.push(badge(CONTACT_STAGE_LABELS[contact.stage] || contact.stage, tone));
   }
   const reasons = contact.engineReasons || [];
   if (reasons.includes("DUPLICATE_REVIEW_NEEDED")) tags.push(badge("疑似重复·待核查", "orange"));
   if (reasons.includes("CONTACT_REVIEW_NEEDED")) tags.push(badge("身份待核查", "orange"));
   if (reasons.includes("PHONE_FORMAT_REVIEW_NEEDED")) tags.push(badge("号码格式待核查", "orange"));
-  if (reasons.includes("PHONE_SHARED_SWITCHBOARD")) tags.push(`<span class="pe-tag">仅公司总机</span>`);
-  if (contact.department) tags.push(`<span class="pe-tag">部门 ${escapeHtml(contact.department)}</span>`);
+  if (reasons.includes("PHONE_SHARED_SWITCHBOARD"))
+    tags.push(`<span class="pe-tag">仅公司总机</span>`);
+  if (contact.department)
+    tags.push(`<span class="pe-tag">部门 ${escapeHtml(contact.department)}</span>`);
   for (const role of extractedContactRoles(contact)) {
     tags.push(`<span class="pe-tag">${escapeHtml(ACQUISITION_ROLE_LABELS[role] || role)}</span>`);
   }
   for (const role of contact.buyingRoles || []) {
-    tags.push(`<span class="pe-tag">${escapeHtml(ACQUISITION_BUYING_ROLE_LABELS[role] || role)}</span>`);
+    tags.push(
+      `<span class="pe-tag">${escapeHtml(ACQUISITION_BUYING_ROLE_LABELS[role] || role)}</span>`,
+    );
   }
   return tags.join(" ");
 }
@@ -586,14 +783,20 @@ export function extractedContactTagsHtml(contact: ExtractedContactList[number]) 
 type ContactChannel = NonNullable<ExtractedContactList[number]["channels"]>[number];
 
 export const CONTACT_CHANNEL_LABELS: Record<ContactChannel["channelType"], string> = {
-  email: "Email", phone: "Phone", whatsapp: "WhatsApp", linkedin: "LinkedIn", social: "Social"
+  email: "Email",
+  phone: "Phone",
+  whatsapp: "WhatsApp",
+  linkedin: "LinkedIn",
+  social: "Social",
 };
 
 /** WhatsApp 入口：只接受 E.164 数字（7–15 位），保留原始号码，绝不补国家码 */
 export function whatsappHref(value: string) {
   const raw = String(value || "").trim();
   if (/^[+]?\d{7,15}$/u.test(raw)) return `https://wa.me/${raw.replace(/^\+/u, "")}`;
-  const fromLink = raw.match(/(?:wa\.me\/|whatsapp\.com\/(?:send\/?\?phone=)?)(\+?\d{7,15})/iu)?.[1];
+  const fromLink = raw.match(
+    /(?:wa\.me\/|whatsapp\.com\/(?:send\/?\?phone=)?)(\+?\d{7,15})/iu,
+  )?.[1];
   return fromLink ? `https://wa.me/${fromLink.replace(/^\+/u, "")}` : "";
 }
 
@@ -606,14 +809,22 @@ export function contactChannelHref(channel: Pick<ContactChannel, "channelType" |
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value) ? `mailto:${value}` : "";
     case "phone": {
       const digits = value.replace(/\D/gu, "");
-      return digits.length >= 7 && digits.length <= 15 ? `tel:${value.replace(/[^\d+]/gu, "")}` : "";
+      return digits.length >= 7 && digits.length <= 15
+        ? `tel:${value.replace(/[^\d+]/gu, "")}`
+        : "";
     }
     case "whatsapp":
       return whatsappHref(value);
     case "linkedin":
-      return /^https?:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/(?:in|pub|company)\//iu.test(value) ? value : "";
+      return /^https?:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/(?:in|pub|company)\//iu.test(value)
+        ? value
+        : "";
     case "social":
-      return /^https?:\/\/(?:www\.)?(?:facebook\.com|instagram\.com|x\.com|twitter\.com|youtube\.com)\//iu.test(value) ? value : "";
+      return /^https?:\/\/(?:www\.)?(?:facebook\.com|instagram\.com|x\.com|twitter\.com|youtube\.com)\//iu.test(
+        value,
+      )
+        ? value
+        : "";
     default:
       return "";
   }
@@ -671,7 +882,9 @@ export async function copyContactChannel(value: string, feedback?: HTMLElement |
 /** 给联系人详情容器绑定复制按钮（事件委托，重渲染后无需重复绑定） */
 export function bindContactChannelCopy(root: HTMLElement | null) {
   root?.addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-copy-channel]");
+    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>(
+      "[data-copy-channel]",
+    );
     if (!button) return;
     event.preventDefault();
     event.stopPropagation();
@@ -679,7 +892,9 @@ export function bindContactChannelCopy(root: HTMLElement | null) {
     const index = button.dataset.copyChannel || "";
     const feedback = root.querySelector<HTMLElement>(`[data-copy-feedback="${CSS.escape(index)}"]`);
     void copyContactChannel(value, feedback);
-    window.setTimeout(() => { if (feedback) feedback.textContent = ""; }, 2200);
+    window.setTimeout(() => {
+      if (feedback) feedback.textContent = "";
+    }, 2200);
   });
 }
 
@@ -697,7 +912,7 @@ export function contactChannelsHtml(contact: ExtractedContactList[number]) {
       ...(contact.phones || []).map((value) => `电话 ${value}`),
       ...(contact.whatsapp || []).map((value) => `WhatsApp ${value}`),
       ...(contact.linkedin || []).map((value) => `LinkedIn ${value}`),
-      ...(contact.socialProfiles || []).map((value) => `Social ${value}`)
+      ...(contact.socialProfiles || []).map((value) => `Social ${value}`),
     ];
     if (!legacy.length) return `<div class="pe-channel-empty">无可逐条追溯的联系方式</div>`;
     return `<div class="pe-channel-row">
@@ -706,15 +921,16 @@ export function contactChannelsHtml(contact: ExtractedContactList[number]) {
       <div class="pe-channel-evidence is-muted">该记录保存于新增逐条渠道字段之前；如需追溯请重新核验来源。</div>
     </div>`;
   }
-  return channels.map((channel, index) => {
-    const href = contactChannelHref(channel);
-    const label = CONTACT_CHANNEL_LABELS[channel.channelType] || channel.channelType;
-    const valueHtml = href
-      ? `<a class="pe-channel-value" href="${escapeHtml(href)}" ${channel.channelType === "email" || channel.channelType === "phone" ? "" : 'target="_blank" rel="noopener noreferrer"'} data-channel-copy="${escapeHtml(channel.value)}">${escapeHtml(channel.value)}</a>`
-      : `<span class="pe-channel-value is-invalid" data-channel-copy="${escapeHtml(channel.value)}">${escapeHtml(channel.value)}</span>`;
-    const evidence = String(channel.evidenceQuote || "").trim();
-    const sourceUrl = String(channel.sourceUrl || "").trim();
-    return `<div class="pe-channel-row">
+  return channels
+    .map((channel, index) => {
+      const href = contactChannelHref(channel);
+      const label = CONTACT_CHANNEL_LABELS[channel.channelType] || channel.channelType;
+      const valueHtml = href
+        ? `<a class="pe-channel-value" href="${escapeHtml(href)}" ${channel.channelType === "email" || channel.channelType === "phone" ? "" : 'target="_blank" rel="noopener noreferrer"'} data-channel-copy="${escapeHtml(channel.value)}">${escapeHtml(channel.value)}</a>`
+        : `<span class="pe-channel-value is-invalid" data-channel-copy="${escapeHtml(channel.value)}">${escapeHtml(channel.value)}</span>`;
+      const evidence = String(channel.evidenceQuote || "").trim();
+      const sourceUrl = String(channel.sourceUrl || "").trim();
+      return `<div class="pe-channel-row">
       <div class="pe-channel-head">
         <span class="pe-channel-type">${escapeHtml(label)}</span>
         ${valueHtml}
@@ -728,7 +944,8 @@ export function contactChannelsHtml(contact: ExtractedContactList[number]) {
       ${evidence ? `<blockquote class="pe-channel-evidence">原文：${escapeHtml(evidence)}</blockquote>` : `<div class="pe-channel-evidence is-muted">该渠道无逐字证据</div>`}
       ${sourceUrl ? `<a class="pe-channel-source" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">查看该条来源</a>` : `<span class="pe-channel-source is-muted">无来源 URL</span>`}
     </div>`;
-  }).join("");
+    })
+    .join("");
 }
 
 /** D3：11 维评分明细，逐项展示名称/分数/是否验证/证据/理由，不改变 contactScore 算法 */
@@ -736,17 +953,26 @@ export function contactScoreDimensionsHtml(contact: ExtractedContactList[number]
   const dimensions = Array.isArray(contact.scoreDimensions) ? contact.scoreDimensions : [];
   if (!dimensions.length) return "";
   const labels: Record<string, string> = {
-    jobRelevance: "岗位相关性", titleInfluence: "职位影响力", purchasingAuthority: "采购决策权",
-    technicalInfluence: "技术影响力", productionInfluence: "生产影响力", businessRelevance: "业务相关性",
-    emailValidity: "邮箱有效性", sourceCredibility: "来源可信度"
+    jobRelevance: "岗位相关性",
+    titleInfluence: "职位影响力",
+    purchasingAuthority: "采购决策权",
+    technicalInfluence: "技术影响力",
+    productionInfluence: "生产影响力",
+    businessRelevance: "业务相关性",
+    emailValidity: "邮箱有效性",
+    sourceCredibility: "来源可信度",
   };
   return `<details class="pe-score-dimensions">
     <summary>评分明细（${dimensions.length} 维）${typeof contact.contactScore === "number" ? ` · 综合分 ${Math.round(contact.contactScore)}` : ""}</summary>
-    <div class="pe-score-dimension-list">${dimensions.map((dim) => `<div class="pe-score-dimension">
+    <div class="pe-score-dimension-list">${dimensions
+      .map(
+        (dim) => `<div class="pe-score-dimension">
       <div><b>${escapeHtml(labels[dim.key] || dim.key)}</b><span class="pe-score-value">${Math.round(dim.score)}</span>${dim.verified ? `<span class="badge green">已验证</span>` : dim.inferred ? `<span class="badge orange">推断</span>` : `<span class="badge gray">未验证</span>`}</div>
       <small>${escapeHtml(dim.evidence || "")}</small>
       <small>${escapeHtml(dim.reason || "")}</small>
-    </div>`).join("")}</div>
+    </div>`,
+      )
+      .join("")}</div>
   </details>`;
 }
 
@@ -760,14 +986,19 @@ export function extractedContactsSummary(contacts: ExtractedContactList) {
     : "";
   return {
     people: people.length,
-    text: [`共 ${people.length} 位联系人`, stageText, departments.length ? `覆盖 ${departments.join("、")}` : ""]
-      .filter(Boolean).join("；")
+    text: [
+      `共 ${people.length} 位联系人`,
+      stageText,
+      departments.length ? `覆盖 ${departments.join("、")}` : "",
+    ]
+      .filter(Boolean)
+      .join("；"),
   };
 }
 
 export function renderOtherContactsSection(
   contacts: NonNullable<WebsiteOpportunity["extractedContacts"]> | undefined,
-  heading: string
+  heading: string,
 ) {
   const list = sortExtractedContacts(contacts || []);
   if (!list.length) return "";
@@ -778,14 +1009,17 @@ export function renderOtherContactsSection(
         <div><h2>${heading}</h2><p>来自来源候选的只读联系人记录，${escapeHtml(summary.people ? summary.text : `共 ${list.length} 条`)}</p></div>
       </div>
       <div class="customer-contact-list">
-        ${list.map((contact) => {
-          const channels = [
-            ...(contact.emails || []).map((value) => `邮箱 ${value}`),
-            ...(contact.phones || []).map((value) => `电话 ${value}`),
-            ...(contact.whatsapp || []).map((value) => `WhatsApp ${value}`)
-          ];
-          const authority = contact.scoreDimensions?.find((item) => item.key === "purchasingAuthority");
-          return `
+        ${list
+          .map((contact) => {
+            const channels = [
+              ...(contact.emails || []).map((value) => `邮箱 ${value}`),
+              ...(contact.phones || []).map((value) => `电话 ${value}`),
+              ...(contact.whatsapp || []).map((value) => `WhatsApp ${value}`),
+            ];
+            const authority = contact.scoreDimensions?.find(
+              (item) => item.key === "purchasingAuthority",
+            );
+            return `
             <div class="customer-contact-row">
               <span>${escapeHtml(contact.name || "联系人")}</span>
               <b>${escapeHtml(contact.title || "职位待确认")}</b>
@@ -793,7 +1027,8 @@ export function renderOtherContactsSection(
               <small>${escapeHtml(channels.join(" · ") || "联系方式待补充")}</small>
               <small>${typeof (contact.contactScore ?? contact.confidence) === "number" ? `综合分 ${Math.round((contact.contactScore ?? contact.confidence)!)} · ` : ""}${authority ? `采购决策权 ${authority.score}（${authority.verified ? "有证据" : authority.inferred ? "推测" : "未验证"}）` : "评分待生成"}</small>
             </div>`;
-        }).join("")}
+          })
+          .join("")}
       </div>
     </section>`;
 }

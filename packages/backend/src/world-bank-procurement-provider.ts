@@ -1,9 +1,5 @@
 import { z } from "zod";
-import {
-  defineProvider,
-  providerHttpStatusError,
-  type RawLead
-} from "./provider-contract.js";
+import { defineProvider, providerHttpStatusError, type RawLead } from "./provider-contract.js";
 import {
   firstCountryInEnglish,
   freeProcurementUsage,
@@ -11,49 +7,53 @@ import {
   positiveCursor,
   procurementSchemaError,
   procurementSearchTerms,
-  textLimit
+  textLimit,
 } from "./procurement-provider-utils.js";
 
 const WORLD_BANK_HOST = "search.worldbank.org";
 const WORLD_BANK_BASE_URL = `https://${WORLD_BANK_HOST}`;
 const WORLD_BANK_PATH = "/api/v2/procnotices";
 
-const noticeSchema = z.object({
-  id: z.string().min(1),
-  notice_type: z.string().optional(),
-  noticedate: z.string().optional(),
-  notice_status: z.string().optional(),
-  submission_deadline_date: z.string().optional(),
-  project_ctry_name: z.string().optional(),
-  project_id: z.string().optional(),
-  project_name: z.string().optional(),
-  bid_reference_no: z.string().optional(),
-  bid_description: z.string().optional(),
-  procurement_method_name: z.string().optional(),
-  contact_address: z.string().optional(),
-  contact_ctry_name: z.string().optional(),
-  contact_email: z.string().optional(),
-  contact_name: z.string().optional(),
-  contact_organization: z.string().optional(),
-  contact_phone_no: z.string().optional()
-}).passthrough();
+const noticeSchema = z
+  .object({
+    id: z.string().min(1),
+    notice_type: z.string().optional(),
+    noticedate: z.string().optional(),
+    notice_status: z.string().optional(),
+    submission_deadline_date: z.string().optional(),
+    project_ctry_name: z.string().optional(),
+    project_id: z.string().optional(),
+    project_name: z.string().optional(),
+    bid_reference_no: z.string().optional(),
+    bid_description: z.string().optional(),
+    procurement_method_name: z.string().optional(),
+    contact_address: z.string().optional(),
+    contact_ctry_name: z.string().optional(),
+    contact_email: z.string().optional(),
+    contact_name: z.string().optional(),
+    contact_organization: z.string().optional(),
+    contact_phone_no: z.string().optional(),
+  })
+  .passthrough();
 
-const responseSchema = z.object({
-  total: z.union([z.string(), z.number()]).default(0),
-  procnotices: z.array(noticeSchema).default([])
-}).passthrough();
+const responseSchema = z
+  .object({
+    total: z.union([z.string(), z.number()]).default(0),
+    procnotices: z.array(noticeSchema).default([]),
+  })
+  .passthrough();
 
 function toLead(
   notice: z.infer<typeof noticeSchema>,
-  query: Parameters<typeof isExcludedProcurement>[1]
+  query: Parameters<typeof isExcludedProcurement>[1],
 ): RawLead | null {
   const business = textLimit(
     notice.bid_description || notice.project_name || "世界银行公开采购需求",
-    500
+    500,
   );
   const company = textLimit(
     notice.contact_organization || notice.project_name || "世界银行项目采购机构",
-    200
+    200,
   );
   if (!company || isExcludedProcurement(`${company} ${business}`, query)) return null;
   const deadline = notice.submission_deadline_date?.slice(0, 10) || "";
@@ -62,19 +62,15 @@ function toLead(
     business,
     notice.procurement_method_name ? `方式：${notice.procurement_method_name}` : "",
     notice.bid_reference_no ? `编号：${notice.bid_reference_no}` : "",
-    deadline ? `截止：${deadline}` : ""
-  ].filter(Boolean).join("；");
-  const contactInfo = textLimit(
-    notice.contact_email || notice.contact_phone_no || "",
-    255
-  );
+    deadline ? `截止：${deadline}` : "",
+  ]
+    .filter(Boolean)
+    .join("；");
+  const contactInfo = textLimit(notice.contact_email || notice.contact_phone_no || "", 255);
   return {
     company,
     officialWebsite: "",
-    country: textLimit(
-      notice.contact_ctry_name || notice.project_ctry_name || "",
-      100
-    ),
+    country: textLimit(notice.contact_ctry_name || notice.project_ctry_name || "", 100),
     business,
     contact: textLimit(notice.contact_name || "采购部门", 160),
     contactInfo,
@@ -90,8 +86,8 @@ function toLead(
       "business",
       "description",
       ...(notice.contact_name ? ["contact"] : []),
-      ...(contactInfo ? ["contactInfo"] : [])
-    ]
+      ...(contactInfo ? ["contactInfo"] : []),
+    ],
   };
 }
 
@@ -112,7 +108,7 @@ export const WORLD_BANK_PROCUREMENT_PROVIDER = defineProvider({
     allowedPathPrefixes: [WORLD_BANK_PATH],
     allowedMethods: ["GET"],
     maxResponseBytes: 8 * 1024 * 1024,
-    timeoutMs: 20_000
+    timeoutMs: 20_000,
   },
   async search({ query, cursor }, _cred, tools) {
     const terms = procurementSearchTerms(query);
@@ -122,7 +118,7 @@ export const WORLD_BANK_PROCUREMENT_PROVIDER = defineProvider({
         rawCount: 0,
         exhausted: true,
         warnings: ["世界银行采购公告需要产品或行业关键词，本次未调用接口"],
-        usage: { ...freeProcurementUsage("世界银行公开采购公告"), requestCount: 0 }
+        usage: { ...freeProcurementUsage("世界银行公开采购公告"), requestCount: 0 },
       };
     }
     const limit = Math.min(query.limit, 10);
@@ -136,7 +132,7 @@ export const WORLD_BANK_PROCUREMENT_PROVIDER = defineProvider({
     url.searchParams.set("qterm", qterm);
     const response = await tools.http.fetch(url.toString(), {
       method: "GET",
-      headers: { accept: "application/json" }
+      headers: { accept: "application/json" },
     });
     if (!response.ok) throw providerHttpStatusError(response, "World Bank Procurement");
     let data: z.infer<typeof responseSchema>;
@@ -150,9 +146,7 @@ export const WORLD_BANK_PROCUREMENT_PROVIDER = defineProvider({
       .filter((record): record is RawLead => Boolean(record));
     const total = Number(data.total) || 0;
     const nextOffset = offset + data.procnotices.length;
-    const hasNext = data.procnotices.length === limit
-      && nextOffset < total
-      && nextOffset < 10_000;
+    const hasNext = data.procnotices.length === limit && nextOffset < total && nextOffset < 10_000;
     return {
       records,
       rawCount: data.procnotices.length,
@@ -160,10 +154,10 @@ export const WORLD_BANK_PROCUREMENT_PROVIDER = defineProvider({
       nextCursor: hasNext ? String(nextOffset) : null,
       exhausted: !hasNext,
       warnings: [],
-      usage: freeProcurementUsage(`世界银行命中 ${total} 条公开采购公告`)
+      usage: freeProcurementUsage(`世界银行命中 ${total} 条公开采购公告`),
     };
   },
   async health() {
     return { ok: true, message: "世界银行采购公告公开接口，内置可用，无需配置" };
-  }
+  },
 });

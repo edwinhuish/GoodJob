@@ -4,7 +4,7 @@ import {
   crmTransportUnavailableReason,
   resolveCrmTransport,
   type CrmClientOptions,
-  type CrmTransport
+  type CrmTransport,
 } from "./crm-client.js";
 import type { ComposeMessage } from "./auto-chat-service.js";
 
@@ -102,8 +102,7 @@ export interface CrmRecommendationResponse {
 }
 
 export type CrmResourceAccess =
-  | { kind: "external"; url: string; shareCode: string }
-  | { kind: "inline"; content: string };
+  { kind: "external"; url: string; shareCode: string } | { kind: "inline"; content: string };
 
 export interface CrmRevealResponse {
   resource: { id: string; sourceType: ResourceSourceType; title: string; fileType: string };
@@ -133,7 +132,13 @@ export interface CrmResourceStatsResponse {
     sourceType: ResourceSourceType;
     resourceId: string;
     title: string;
-    counts: { exposed: number; revealed: number; accepted: number; dismissed: number; sent: number };
+    counts: {
+      exposed: number;
+      revealed: number;
+      accepted: number;
+      dismissed: number;
+      sent: number;
+    };
     adoptionRate: number;
     sendRate: number;
   }>;
@@ -226,11 +231,13 @@ export interface ResourceFeedbackItem {
 }
 
 /** 现场对话 → CRM 的 conversation 形状。inbound = 客户说，outbound = 我方说。 */
-export function toCrmConversation(messages: ComposeMessage[]): Array<{ role: "customer" | "agent"; text: string }> {
+export function toCrmConversation(
+  messages: ComposeMessage[],
+): Array<{ role: "customer" | "agent"; text: string }> {
   return messages
     .map((message) => ({
       role: message.direction === "inbound" ? ("customer" as const) : ("agent" as const),
-      text: String(message.body || "").trim()
+      text: String(message.body || "").trim(),
     }))
     .filter((message) => message.text.length > 0)
     .slice(-20);
@@ -253,65 +260,85 @@ export class ResourceHubClient {
 
   async list(
     userId: string,
-    options: { q?: string; sourceType?: ResourceSourceType | "all"; category?: string; fileType?: string; limit?: number } = {}
+    options: {
+      q?: string;
+      sourceType?: ResourceSourceType | "all";
+      category?: string;
+      fileType?: string;
+      limit?: number;
+    } = {},
   ) {
-    return crmRequestJson<{ resources: CrmResourceCandidate[]; total: number; retrievalMode: string; vectorEnabled: boolean }>(
-      this.transport,
-      userId,
-      RESOURCE_LIST_PATH,
-      {
-        method: "GET",
-        query: {
-          q: options.q,
-          sourceType: options.sourceType,
-          category: options.category,
-          fileType: options.fileType,
-          limit: options.limit,
-          // 插件面板的目录检索只给「点了能拿到东西」的资料（CRM 侧可达性闸，G5）。
-          // CRM 自己的治理视图不传这个参数，那里「待补链接」正是要展示的对象。
-          reachable: "1"
-        }
-      }
-    );
+    return crmRequestJson<{
+      resources: CrmResourceCandidate[];
+      total: number;
+      retrievalMode: string;
+      vectorEnabled: boolean;
+    }>(this.transport, userId, RESOURCE_LIST_PATH, {
+      method: "GET",
+      query: {
+        q: options.q,
+        sourceType: options.sourceType,
+        category: options.category,
+        fileType: options.fileType,
+        limit: options.limit,
+        // 插件面板的目录检索只给「点了能拿到东西」的资料（CRM 侧可达性闸，G5）。
+        // CRM 自己的治理视图不传这个参数，那里「待补链接」正是要展示的对象。
+        reachable: "1",
+      },
+    });
   }
 
-  async recommend(userId: string, input: RecommendResourceInput): Promise<CrmRecommendationResponse> {
-    if (!input.conversation.length) throw new CrmUnavailableError("没有可用的对话内容，无法推荐资料");
-    return crmRequestJson<CrmRecommendationResponse>(this.transport, userId, RESOURCE_RECOMMEND_PATH, {
-      method: "POST",
-      timeoutMs: input.timeoutMs,
-      body: {
-        conversation: input.conversation,
-        customerId: input.customerId ?? "",
-        conversationKey: input.conversationKey ?? "",
-        limit: input.limit ?? 6,
-        ...(input.sourceTypes?.length ? { sourceTypes: input.sourceTypes } : {}),
-        signal: input.signal ?? "manual",
-        ...(input.queryVector?.length ? { queryVector: input.queryVector } : {})
-      }
-    });
+  async recommend(
+    userId: string,
+    input: RecommendResourceInput,
+  ): Promise<CrmRecommendationResponse> {
+    if (!input.conversation.length)
+      throw new CrmUnavailableError("没有可用的对话内容，无法推荐资料");
+    return crmRequestJson<CrmRecommendationResponse>(
+      this.transport,
+      userId,
+      RESOURCE_RECOMMEND_PATH,
+      {
+        method: "POST",
+        timeoutMs: input.timeoutMs,
+        body: {
+          conversation: input.conversation,
+          customerId: input.customerId ?? "",
+          conversationKey: input.conversationKey ?? "",
+          limit: input.limit ?? 6,
+          ...(input.sourceTypes?.length ? { sourceTypes: input.sourceTypes } : {}),
+          signal: input.signal ?? "manual",
+          ...(input.queryVector?.length ? { queryVector: input.queryVector } : {}),
+        },
+      },
+    );
   }
 
   async reveal(
     userId: string,
     sourceType: ResourceSourceType | string,
     id: string,
-    body: { reason?: string; conversationKey?: string } = {}
+    body: { reason?: string; conversationKey?: string } = {},
   ): Promise<CrmRevealResponse> {
-    return crmRequestJson<CrmRevealResponse>(this.transport, userId, resourceRevealPath(sourceType, id), {
-      method: "POST",
-      body: { reason: body.reason ?? "", conversationKey: body.conversationKey ?? "" }
-    });
+    return crmRequestJson<CrmRevealResponse>(
+      this.transport,
+      userId,
+      resourceRevealPath(sourceType, id),
+      {
+        method: "POST",
+        body: { reason: body.reason ?? "", conversationKey: body.conversationKey ?? "" },
+      },
+    );
   }
 
   async feedback(
     userId: string,
     items: ResourceFeedbackItem[],
-    conversationKey = ""
+    conversationKey = "",
   ): Promise<CrmFeedbackResponse> {
     return crmRequestJson<CrmFeedbackResponse>(this.transport, userId, RESOURCE_FEEDBACK_PATH, {
       method: "POST",
-      body: { items, conversationKey }
+      body: { items, conversationKey },
     });
   }
 
@@ -319,7 +346,7 @@ export class ResourceHubClient {
   async stats(userId: string, days = 30): Promise<CrmResourceStatsResponse> {
     return crmRequestJson<CrmResourceStatsResponse>(this.transport, userId, RESOURCE_STATS_PATH, {
       method: "GET",
-      query: { days }
+      query: { days },
     });
   }
 
@@ -333,10 +360,13 @@ export class ResourceHubClient {
    *
    * `since` 传上次响应的 `revision.latestUpdatedAt` 即得增量。
    */
-  async catalog(userId: string, options: { since?: string; limit?: number } = {}): Promise<CrmResourceCatalog> {
+  async catalog(
+    userId: string,
+    options: { since?: string; limit?: number } = {},
+  ): Promise<CrmResourceCatalog> {
     return crmRequestJson<CrmResourceCatalog>(this.transport, userId, RESOURCE_CATALOG_PATH, {
       method: "GET",
-      query: { since: options.since, limit: options.limit }
+      query: { since: options.since, limit: options.limit },
     });
   }
 }

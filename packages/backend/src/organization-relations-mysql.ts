@@ -8,13 +8,10 @@ import {
   type RecordOrganizationAliasInput,
   type RecordOrganizationAliasResult,
   type RecordOrganizationRelationInput,
-  type RecordOrganizationRelationResult
+  type RecordOrganizationRelationResult,
 } from "./organization-relations.js";
 import type { CrmStore } from "./store.js";
-import type {
-  OrganizationAliasFact,
-  OrganizationRelationFact
-} from "./types.js";
+import type { OrganizationAliasFact, OrganizationRelationFact } from "./types.js";
 
 type QuerySource = Pick<mysql.Pool | mysql.PoolConnection, "query">;
 
@@ -31,11 +28,7 @@ function iso(value: unknown) {
   return date.toISOString();
 }
 
-async function rows<T>(
-  source: QuerySource,
-  sql: string,
-  values: unknown[] = []
-) {
+async function rows<T>(source: QuerySource, sql: string, values: unknown[] = []) {
   const [result] = await source.query(sql, values);
   return result as T[];
 }
@@ -146,7 +139,7 @@ export async function ensureOrganizationRelationSchema(pool: mysql.Pool) {
 
 export async function loadOrganizationRelationState(
   source: QuerySource,
-  teamId?: string
+  teamId?: string,
 ): Promise<OrganizationRelationState> {
   const where = teamId ? " WHERE team_id = ?" : "";
   const values = teamId ? [teamId] : [];
@@ -155,138 +148,119 @@ export async function loadOrganizationRelationState(
       source,
       `SELECT * FROM organization_alias_facts${where}
        ORDER BY team_id, observed_at, id`,
-      values
+      values,
     ),
     rows<Record<string, unknown>>(
       source,
       `SELECT * FROM organization_relation_facts${where}
        ORDER BY team_id, observed_at, id`,
-      values
-    )
+      values,
+    ),
   ]);
   return {
-    organizationAliasFacts: aliasRows.map((row) => verifyAlias({
-      id: String(row.id),
-      teamId: String(row.team_id),
-      organizationId: String(row.organization_id),
-      aliasType: String(row.alias_type) as OrganizationAliasFact["aliasType"],
-      aliasName: String(row.alias_name),
-      normalizedAlias: String(row.normalized_alias),
-      locale: String(row.locale),
-      jurisdiction: String(row.jurisdiction),
-      sourceLabel: String(row.source_label),
-      sourceReference: String(row.source_reference),
-      evidenceSummary: String(row.evidence_summary),
-      verificationStatus: String(
-        row.verification_status
-      ) as OrganizationAliasFact["verificationStatus"],
-      observedAt: iso(row.observed_at),
-      createdBy: String(row.created_by),
-      factKeyHash: String(row.fact_key_hash),
-      factHash: String(row.fact_hash),
-      createdAt: iso(row.created_at)
-    })),
-    organizationRelationFacts: relationRows.map((row) => verifyRelation({
-      id: String(row.id),
-      teamId: String(row.team_id),
-      sourceOrganizationId: String(row.source_organization_id),
-      targetOrganizationId: String(row.target_organization_id),
-      relationType: String(
-        row.relation_type
-      ) as OrganizationRelationFact["relationType"],
-      sourceLabel: String(row.source_label),
-      sourceReference: String(row.source_reference),
-      evidenceSummary: String(row.evidence_summary),
-      verificationStatus: String(
-        row.verification_status
-      ) as OrganizationRelationFact["verificationStatus"],
-      observedAt: iso(row.observed_at),
-      createdBy: String(row.created_by),
-      factKeyHash: String(row.fact_key_hash),
-      factHash: String(row.fact_hash),
-      createdAt: iso(row.created_at)
-    }))
+    organizationAliasFacts: aliasRows.map((row) =>
+      verifyAlias({
+        id: String(row.id),
+        teamId: String(row.team_id),
+        organizationId: String(row.organization_id),
+        aliasType: String(row.alias_type) as OrganizationAliasFact["aliasType"],
+        aliasName: String(row.alias_name),
+        normalizedAlias: String(row.normalized_alias),
+        locale: String(row.locale),
+        jurisdiction: String(row.jurisdiction),
+        sourceLabel: String(row.source_label),
+        sourceReference: String(row.source_reference),
+        evidenceSummary: String(row.evidence_summary),
+        verificationStatus: String(
+          row.verification_status,
+        ) as OrganizationAliasFact["verificationStatus"],
+        observedAt: iso(row.observed_at),
+        createdBy: String(row.created_by),
+        factKeyHash: String(row.fact_key_hash),
+        factHash: String(row.fact_hash),
+        createdAt: iso(row.created_at),
+      }),
+    ),
+    organizationRelationFacts: relationRows.map((row) =>
+      verifyRelation({
+        id: String(row.id),
+        teamId: String(row.team_id),
+        sourceOrganizationId: String(row.source_organization_id),
+        targetOrganizationId: String(row.target_organization_id),
+        relationType: String(row.relation_type) as OrganizationRelationFact["relationType"],
+        sourceLabel: String(row.source_label),
+        sourceReference: String(row.source_reference),
+        evidenceSummary: String(row.evidence_summary),
+        verificationStatus: String(
+          row.verification_status,
+        ) as OrganizationRelationFact["verificationStatus"],
+        observedAt: iso(row.observed_at),
+        createdBy: String(row.created_by),
+        factKeyHash: String(row.fact_key_hash),
+        factHash: String(row.fact_hash),
+        createdAt: iso(row.created_at),
+      }),
+    ),
   };
 }
 
-function replaceTeamState(
-  store: CrmStore,
-  teamId: string,
-  state: OrganizationRelationState
-) {
+function replaceTeamState(store: CrmStore, teamId: string, state: OrganizationRelationState) {
   store.organizationAliasFacts.splice(
     0,
     store.organizationAliasFacts.length,
     ...store.organizationAliasFacts.filter((item) => item.teamId !== teamId),
-    ...structuredClone(state.organizationAliasFacts)
+    ...structuredClone(state.organizationAliasFacts),
   );
   store.organizationRelationFacts.splice(
     0,
     store.organizationRelationFacts.length,
-    ...store.organizationRelationFacts.filter(
-      (item) => item.teamId !== teamId
-    ),
-    ...structuredClone(state.organizationRelationFacts)
+    ...store.organizationRelationFacts.filter((item) => item.teamId !== teamId),
+    ...structuredClone(state.organizationRelationFacts),
   );
 }
 
 export async function ensureOrganizationRelationTeamCache(
   pool: mysql.Pool,
   store: CrmStore,
-  teamId: string
+  teamId: string,
 ) {
-  replaceTeamState(
-    store,
-    teamId,
-    await loadOrganizationRelationState(pool, teamId)
-  );
+  replaceTeamState(store, teamId, await loadOrganizationRelationState(pool, teamId));
 }
 
 async function requirePersistedOrganization(
   connection: mysql.PoolConnection,
   teamId: string,
-  organizationId: string
+  organizationId: string,
 ) {
   const found = await rows<{ id: string }>(
     connection,
     `SELECT id FROM organizations
      WHERE id = ? AND team_id = ?
      FOR UPDATE`,
-    [organizationId, teamId]
+    [organizationId, teamId],
   );
   if (!found.length) {
-    throw new OrganizationRelationError(
-      "ORGANIZATION_NOT_FOUND",
-      "企业不存在或无权访问",
-      404
-    );
+    throw new OrganizationRelationError("ORGANIZATION_NOT_FOUND", "企业不存在或无权访问", 404);
   }
 }
 
 export async function recordOrganizationAliasMysql(
   pool: mysql.Pool,
   store: CrmStore,
-  input: RecordOrganizationAliasInput
+  input: RecordOrganizationAliasInput,
 ): Promise<RecordOrganizationAliasResult> {
   const connection = await pool.getConnection();
   let built: RecordOrganizationAliasResult | null = null;
   try {
     await connection.beginTransaction();
-    const persisted = await loadOrganizationRelationState(
-      connection,
-      input.user.teamId
-    );
+    const persisted = await loadOrganizationRelationState(connection, input.user.teamId);
     const transactionStore: CrmStore = {
       ...store,
       organizationAliasFacts: persisted.organizationAliasFacts,
-      organizationRelationFacts: persisted.organizationRelationFacts
+      organizationRelationFacts: persisted.organizationRelationFacts,
     };
     built = buildOrganizationAliasFact(transactionStore, input);
-    await requirePersistedOrganization(
-      connection,
-      input.user.teamId,
-      built.alias.organizationId
-    );
+    await requirePersistedOrganization(connection, input.user.teamId, built.alias.organizationId);
     if (!built.replayed) {
       const alias = built.alias;
       await connection.query(
@@ -313,8 +287,8 @@ export async function recordOrganizationAliasMysql(
           alias.createdBy,
           alias.factKeyHash,
           alias.factHash,
-          new Date(alias.createdAt)
-        ]
+          new Date(alias.createdAt),
+        ],
       );
     }
     await connection.commit();
@@ -328,7 +302,7 @@ export async function recordOrganizationAliasMysql(
   const state = await loadOrganizationRelationState(pool, input.user.teamId);
   replaceTeamState(store, input.user.teamId, state);
   const alias = state.organizationAliasFacts.find(
-    (item) => item.factKeyHash === built!.alias.factKeyHash
+    (item) => item.factKeyHash === built!.alias.factKeyHash,
   );
   if (!alias) throw new Error("企业别名提交后无法读取");
   return { alias, replayed: built.replayed };
@@ -337,31 +311,28 @@ export async function recordOrganizationAliasMysql(
 export async function recordOrganizationRelationMysql(
   pool: mysql.Pool,
   store: CrmStore,
-  input: RecordOrganizationRelationInput
+  input: RecordOrganizationRelationInput,
 ): Promise<RecordOrganizationRelationResult> {
   const connection = await pool.getConnection();
   let built: RecordOrganizationRelationResult | null = null;
   try {
     await connection.beginTransaction();
-    const persisted = await loadOrganizationRelationState(
-      connection,
-      input.user.teamId
-    );
+    const persisted = await loadOrganizationRelationState(connection, input.user.teamId);
     const transactionStore: CrmStore = {
       ...store,
       organizationAliasFacts: persisted.organizationAliasFacts,
-      organizationRelationFacts: persisted.organizationRelationFacts
+      organizationRelationFacts: persisted.organizationRelationFacts,
     };
     built = buildOrganizationRelationFact(transactionStore, input);
     await requirePersistedOrganization(
       connection,
       input.user.teamId,
-      built.relation.sourceOrganizationId
+      built.relation.sourceOrganizationId,
     );
     await requirePersistedOrganization(
       connection,
       input.user.teamId,
-      built.relation.targetOrganizationId
+      built.relation.targetOrganizationId,
     );
     if (!built.replayed) {
       const relation = built.relation;
@@ -386,8 +357,8 @@ export async function recordOrganizationRelationMysql(
           relation.createdBy,
           relation.factKeyHash,
           relation.factHash,
-          new Date(relation.createdAt)
-        ]
+          new Date(relation.createdAt),
+        ],
       );
     }
     await connection.commit();
@@ -401,7 +372,7 @@ export async function recordOrganizationRelationMysql(
   const state = await loadOrganizationRelationState(pool, input.user.teamId);
   replaceTeamState(store, input.user.teamId, state);
   const relation = state.organizationRelationFacts.find(
-    (item) => item.factKeyHash === built!.relation.factKeyHash
+    (item) => item.factKeyHash === built!.relation.factKeyHash,
   );
   if (!relation) throw new Error("企业关系提交后无法读取");
   return { relation, replayed: built.replayed };

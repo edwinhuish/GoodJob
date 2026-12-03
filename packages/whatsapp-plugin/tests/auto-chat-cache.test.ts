@@ -24,13 +24,17 @@ type CacheAccess = {
   composeCache: Map<string, unknown>;
 };
 
-function makeService(now = { value: 1_000_000 }): { service: AutoChatService; access: CacheAccess; now: { value: number } } {
+function makeService(now = { value: 1_000_000 }): {
+  service: AutoChatService;
+  access: CacheAccess;
+  now: { value: number };
+} {
   const service = new AutoChatService(
     null as never,
     null as never,
     null as never,
     undefined,
-    () => new Date(now.value)
+    () => new Date(now.value),
   );
   return { service, access: service as unknown as CacheAccess, now };
 }
@@ -39,7 +43,7 @@ const answer = (): ComposeResult => ({
   action: "reply",
   reply: "Thanks, we will check and come back to you.",
   blocked: false,
-  evidence: { sources: ["library"] }
+  evidence: { sources: ["library"] },
 });
 
 describe("成品缓存", () => {
@@ -63,7 +67,12 @@ describe("成品缓存", () => {
   it("只缓存能直接用的成品：skip / blocked 一律不写（否则改完设置会以为没生效）", () => {
     const { access } = makeService();
     access.writeComposeCache("skip", { action: "skip", reply: "", blocked: false, evidence: null });
-    access.writeComposeCache("blocked", { action: "reply", reply: "x", blocked: true, evidence: null });
+    access.writeComposeCache("blocked", {
+      action: "reply",
+      reply: "x",
+      blocked: true,
+      evidence: null,
+    });
     expect(access.readComposeCache("skip")).toBeNull();
     expect(access.readComposeCache("blocked")).toBeNull();
   });

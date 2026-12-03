@@ -33,38 +33,30 @@ export function isLeadSourceAutoSelected(provider: LeadSourceAvailability | unde
   if (!provider || !isLeadSourceExecutable(provider)) return false;
   if (provider.id === "ai_search") return true;
   const configuredApiSource = Boolean(
-    provider.hasApiKey
-      && provider.tier !== "free"
-      && provider.category !== "email"
-      && (
-        provider.category === "web"
-        || provider.category === "company"
-        || provider.capabilities?.some((item) =>
-          ["web", "maps", "company", "procurement", "business_signal"].includes(item)
-        )
-      )
+    provider.hasApiKey &&
+    provider.tier !== "free" &&
+    provider.category !== "email" &&
+    (provider.category === "web" ||
+      provider.category === "company" ||
+      provider.capabilities?.some((item) =>
+        ["web", "maps", "company", "procurement", "business_signal"].includes(item),
+      )),
   );
   if (configuredApiSource) return true;
   // 内置免费源保留给用户主动选择，避免默认结果质量和稳定性不可控。
-  return Boolean(
-    provider.recommended
-      && provider.tier !== "free"
-      && provider.tier !== "byok_free"
-  );
+  return Boolean(provider.recommended && provider.tier !== "free" && provider.tier !== "byok_free");
 }
 
 export function resolveLeadSearchSources(
   providers: LeadSourceAvailability[],
   selectedIds: string[],
-  selectionTouched: boolean
+  selectionTouched: boolean,
 ): LeadSourceResolution {
   if (!selectionTouched) {
     return {
-      sources: providers
-        .filter(isLeadSourceAutoSelected)
-        .map((provider) => provider.id),
+      sources: providers.filter(isLeadSourceAutoSelected).map((provider) => provider.id),
       blocked: [],
-      requiresSelection: false
+      requiresSelection: false,
     };
   }
 
@@ -93,6 +85,6 @@ export function resolveLeadSearchSources(
   return {
     sources: blocked.length ? [] : sources,
     blocked,
-    requiresSelection: false
+    requiresSelection: false,
   };
 }

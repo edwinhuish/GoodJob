@@ -12,7 +12,9 @@ function parseEnv(path) {
     if (!trimmed || trimmed.startsWith("#") || !trimmed.includes("=")) continue;
     const index = trimmed.indexOf("=");
     result[trimmed.slice(0, index).trim()] = trimmed
-      .slice(index + 1).trim().replace(/^["']|["']$/gu, "");
+      .slice(index + 1)
+      .trim()
+      .replace(/^["']|["']$/gu, "");
   }
   return result;
 }
@@ -20,7 +22,7 @@ function parseEnv(path) {
 const results = [];
 for (const [profile, file] of [
   ["personal", ".env.personal.local"],
-  ["development", ".env.development.local"]
+  ["development", ".env.development.local"],
 ]) {
   const path = resolve(projectRoot, file);
   if (!existsSync(path)) {
@@ -43,17 +45,16 @@ for (const [profile, file] of [
       database: summary.databaseName,
       tables: Number(summary.tableCount),
       users: Number(summary.userCount),
-      seedDevelopmentData: env.CRM_SEED_DEVELOPMENT_DATA === "true"
+      seedDevelopmentData: env.CRM_SEED_DEVELOPMENT_DATA === "true",
     });
   } catch (error) {
     results.push({
       profile,
       ok: false,
-      error: error instanceof Error ? error.message : "连接失败"
+      error: error instanceof Error ? error.message : "连接失败",
     });
   }
 }
 
 console.log(JSON.stringify({ ok: results.every((item) => item.ok), profiles: results }, null, 2));
 if (results.some((item) => !item.ok)) process.exitCode = 1;
-

@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { configureOutboundProxy, isProxiedHost, outboundProxyInit } from "../src/server/outbound-proxy";
+import {
+  configureOutboundProxy,
+  isProxiedHost,
+  outboundProxyInit,
+} from "../src/server/outbound-proxy";
 
 describe("Meta outbound proxy routing", () => {
   afterEach(() => {
@@ -12,7 +16,7 @@ describe("Meta outbound proxy routing", () => {
       "https://GRAPH.FACEBOOK.COM/v21.0/",
       "https://lookaside.fbsbx.com/whatsapp_business/attachments/",
       "https://scontent.xx.fbcdn.net/v/t1.0-9/photo.jpg",
-      "https://mmg.whatsapp.net/mms/media"
+      "https://mmg.whatsapp.net/mms/media",
     ]) {
       expect(isProxiedHost(url)).toBe(true);
     }
@@ -22,7 +26,7 @@ describe("Meta outbound proxy routing", () => {
       "http://localhost:3100/api/health",
       "https://api.example.test/v1/chat/completions",
       "https://notfacebook.com/v21.0/",
-      "not a url"
+      "not a url",
     ]) {
       expect(isProxiedHost(url)).toBe(false);
     }

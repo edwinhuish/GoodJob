@@ -51,10 +51,17 @@ let poolRef: Pool | null = null;
  * 于是抽出一层仓储接口，由 sqlite-store 注入「内存数组 + 快照持久化」实现。
  */
 export interface ProductCertificateStore {
-  list(filter: { productId?: string; productIds?: string[]; teamId?: string }): ProductCertificateRecord[];
+  list(filter: {
+    productId?: string;
+    productIds?: string[];
+    teamId?: string;
+  }): ProductCertificateRecord[];
   find(id: string): ProductCertificateRecord | null;
   create(record: ProductCertificateRecord): ProductCertificateRecord;
-  update(id: string, patch: Partial<Omit<ProductCertificateInput, "productId" | "createdBy" | "teamId">>): ProductCertificateRecord | null;
+  update(
+    id: string,
+    patch: Partial<Omit<ProductCertificateInput, "productId" | "createdBy" | "teamId">>,
+  ): ProductCertificateRecord | null;
   remove(id: string): boolean;
   removeForProduct(productId: string): number;
 }
@@ -97,7 +104,9 @@ function isoOf(value: unknown): string {
 }
 
 function dateOnly(value: string): string {
-  const trimmed = String(value || "").trim().slice(0, 20);
+  const trimmed = String(value || "")
+    .trim()
+    .slice(0, 20);
   return trimmed;
 }
 
@@ -116,12 +125,16 @@ function toRecord(row: Record<string, unknown>): ProductCertificateRecord {
     createdBy: String(row.created_by || ""),
     teamId: String(row.team_id || ""),
     createdAt: isoOf(row.created_at),
-    updatedAt: isoOf(row.updated_at)
+    updatedAt: isoOf(row.updated_at),
   };
 }
 
 /** 列出（可限定产品 / 团队）的证书，按到期日升序（无到期日排后） */
-export async function listProductCertificates(filter: { productId?: string; productIds?: string[]; teamId?: string }): Promise<ProductCertificateRecord[]> {
+export async function listProductCertificates(filter: {
+  productId?: string;
+  productIds?: string[];
+  teamId?: string;
+}): Promise<ProductCertificateRecord[]> {
   if (!poolRef) return memoryRepository ? sortByExpiry(memoryRepository.list(filter)) : [];
   const where: string[] = [];
   const params: unknown[] = [];
@@ -159,8 +172,13 @@ export type CertificateExpiryState = "valid" | "soon" | "expired" | "unknown";
  * 由到期日算状态。到期日按自然日理解：当天仍算有效，次日才过期。
  * expires_at 是 VARCHAR 里的 'YYYY-MM-DD'，解析不出就回 unknown（不瞎报警）。
  */
-export function certificateExpiryState(expiresAt: string, now = new Date()): { state: CertificateExpiryState; daysLeft: number | null } {
-  const raw = String(expiresAt || "").trim().slice(0, 10);
+export function certificateExpiryState(
+  expiresAt: string,
+  now = new Date(),
+): { state: CertificateExpiryState; daysLeft: number | null } {
+  const raw = String(expiresAt || "")
+    .trim()
+    .slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { state: "unknown", daysLeft: null };
   const expiry = new Date(`${raw}T23:59:59`);
   if (Number.isNaN(expiry.getTime())) return { state: "unknown", daysLeft: null };
@@ -171,7 +189,10 @@ export function certificateExpiryState(expiresAt: string, now = new Date()): { s
 }
 
 /** 给证书记录附加到期状态，供前端直接着色，避免前后端各算一套阈值。 */
-export function withCertificateExpiry<T extends { expiresAt: string }>(records: T[], now = new Date()) {
+export function withCertificateExpiry<T extends { expiresAt: string }>(
+  records: T[],
+  now = new Date(),
+) {
   return records.map((record) => ({ ...record, ...certificateExpiryState(record.expiresAt, now) }));
 }
 
@@ -182,7 +203,10 @@ export async function findProductCertificate(id: string): Promise<ProductCertifi
   return row ? toRecord(row) : null;
 }
 
-export async function createProductCertificate(input: ProductCertificateInput, id?: string): Promise<ProductCertificateRecord> {
+export async function createProductCertificate(
+  input: ProductCertificateInput,
+  id?: string,
+): Promise<ProductCertificateRecord> {
   id = id || `pcert_${input.productId}_${Date.now()}_${randomUUID().slice(0, 8)}`;
   if (!poolRef) {
     if (!memoryRepository) throw new Error("产品证书仓库未初始化");
@@ -201,7 +225,7 @@ export async function createProductCertificate(input: ProductCertificateInput, i
       createdBy: input.createdBy || "",
       teamId: input.teamId || "",
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
     });
   }
   await poolRef.query(
@@ -220,15 +244,18 @@ export async function createProductCertificate(input: ProductCertificateInput, i
       (input.fileId || "").slice(0, 64),
       (input.note || "").slice(0, 1000),
       input.createdBy || "",
-      input.teamId || ""
-    ]
+      input.teamId || "",
+    ],
   );
   const created = await findProductCertificate(id);
   if (!created) throw new Error("产品证书写入失败");
   return created;
 }
 
-export async function updateProductCertificate(id: string, patch: Partial<Omit<ProductCertificateInput, "productId" | "createdBy" | "teamId">>): Promise<ProductCertificateRecord | null> {
+export async function updateProductCertificate(
+  id: string,
+  patch: Partial<Omit<ProductCertificateInput, "productId" | "createdBy" | "teamId">>,
+): Promise<ProductCertificateRecord | null> {
   if (!poolRef) {
     if (!memoryRepository) throw new Error("产品证书仓库未初始化");
     return memoryRepository.update(id, patch);
@@ -241,7 +268,7 @@ export async function updateProductCertificate(id: string, patch: Partial<Omit<P
     issuedAt: "issued_at",
     expiresAt: "expires_at",
     fileId: "file_id",
-    note: "note"
+    note: "note",
   };
   const sets: string[] = [];
   const params: unknown[] = [];
@@ -267,6 +294,8 @@ export async function removeProductCertificate(id: string): Promise<boolean> {
 /** 产品删除时清空其证书（附件引用由调用方一并清理） */
 export async function removeProductCertificatesForProduct(productId: string): Promise<number> {
   if (!poolRef) return memoryRepository ? memoryRepository.removeForProduct(productId) : 0;
-  const [result] = await poolRef.query("DELETE FROM product_certificates WHERE product_id = ?", [productId]);
+  const [result] = await poolRef.query("DELETE FROM product_certificates WHERE product_id = ?", [
+    productId,
+  ]);
   return Number((result as { affectedRows?: number }).affectedRows || 0);
 }

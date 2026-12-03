@@ -6,7 +6,7 @@ import {
   type KbTrainingCandidate,
   type KbTrainingProgress,
   type KbTrainingRun,
-  type KbTrainingStats
+  type KbTrainingStats,
 } from "./kb-training-repository.js";
 import {
   buildKbPrompt,
@@ -14,7 +14,7 @@ import {
   KB_SEGMENTS_PER_CALL,
   parseKbOutput,
   segmentDocuments,
-  type KbSourceItem
+  type KbSourceItem,
 } from "./kb-training-prompt.js";
 
 // ---------------------------------------------------------------------------
@@ -32,7 +32,9 @@ import {
 
 /** CRM 侧统一开关。默认开；出问题时关掉即回到「没有这批功能」的状态，不需要回滚代码。 */
 export function isKbTrainingEnabled(): boolean {
-  const raw = String(process.env.KB_TRAINING_ENABLED ?? "").trim().toLowerCase();
+  const raw = String(process.env.KB_TRAINING_ENABLED ?? "")
+    .trim()
+    .toLowerCase();
   if (!raw) return true;
   return !["0", "false", "off", "no"].includes(raw);
 }
@@ -76,7 +78,10 @@ export interface KbCollectedSources {
  * 文件中心只存链接与元数据（实测 description 多为空），所以单独选资料**不足以**训练 ——
  * 这一点必须让用户看见，而不是训出一堆从标题臆造出来的垃圾。
  */
-export function collectSourceItems(spec: KbTrainingSourceSpec, assets: Map<string, KbAssetRef>): KbCollectedSources {
+export function collectSourceItems(
+  spec: KbTrainingSourceSpec,
+  assets: Map<string, KbAssetRef>,
+): KbCollectedSources {
   const items: KbSourceItem[] = [];
   const warnings: string[] = [];
   const errors: string[] = [];
@@ -110,26 +115,40 @@ export function collectSourceItems(spec: KbTrainingSourceSpec, assets: Map<strin
       withoutProvenance += 1;
       continue;
     }
-    const note = String(raw.note ?? "").trim().slice(0, 200);
+    const note = String(raw.note ?? "")
+      .trim()
+      .slice(0, 200);
     items.push({ title, body, assetId, version, ...(note ? { note } : {}) });
   }
 
   for (const id of spec.files?.assetIds ?? []) {
     const asset = assets.get(id);
-    if (!asset) { warnings.push(`资料 ${id} 不存在，已跳过`); continue; }
+    if (!asset) {
+      warnings.push(`资料 ${id} 不存在，已跳过`);
+      continue;
+    }
     const description = asset.description.trim();
     if (!description) {
       // 这是**关键提示**：用户以为「选了资料」就等于「把资料内容喂进去了」，其实没有。
-      warnings.push(`《${asset.title}》没有正文（文件中心只存链接与说明），请把资料内容粘贴到下方文本框中`);
+      warnings.push(
+        `《${asset.title}》没有正文（文件中心只存链接与说明），请把资料内容粘贴到下方文本框中`,
+      );
       continue;
     }
-    items.push({ title: asset.title, body: description, assetId: asset.id, version: asset.version });
+    items.push({
+      title: asset.title,
+      body: description,
+      assetId: asset.id,
+      version: asset.version,
+    });
   }
 
   if (!items.length) {
-    errors.push(withoutProvenance
-      ? `有 ${withoutProvenance} 段正文没有出处：请为每份资料填一个标题，或关联一条文件中心资料（否则这条知识回头查不到来源）`
-      : "没有任何可用正文。文件中心只保存资料链接与说明，不含正文 —— 请在训练框里粘贴资料内容（或先在文件中心把资料说明补上）");
+    errors.push(
+      withoutProvenance
+        ? `有 ${withoutProvenance} 段正文没有出处：请为每份资料填一个标题，或关联一条文件中心资料（否则这条知识回头查不到来源）`
+        : "没有任何可用正文。文件中心只保存资料链接与说明，不含正文 —— 请在训练框里粘贴资料内容（或先在文件中心把资料说明补上）",
+    );
   }
   return { items, warnings, errors };
 }
@@ -140,7 +159,10 @@ export interface KbTrainingDeps {
   /** CRM 已配置且启用的模型：CLI 失败时的降级档。没有就只能如实失败。 */
   aiConfig?: AiModelConfig;
   /** 测试注入点：默认走本机 CLI（runCliSummary）。 */
-  runCli?: (prompt: string, options?: { timeoutMs?: number; teamId?: string }) => Promise<{ text: string; model: string }>;
+  runCli?: (
+    prompt: string,
+    options?: { timeoutMs?: number; teamId?: string },
+  ) => Promise<{ text: string; model: string }>;
   /** 测试注入点：默认走 callAiModel。 */
   callAi?: (config: AiModelConfig, prompt: string) => Promise<string>;
 }
@@ -167,10 +189,12 @@ export async function startKbTraining(options: {
     teamId: options.actor.teamId,
     ownerId: options.actor.id,
     kbId: options.kbId,
-    sourcesJson: JSON.stringify(options.spec)
+    sourcesJson: JSON.stringify(options.spec),
   });
   // fire-and-forget：失败也只会落在批次的 error_message 上，不影响这次 HTTP 响应。
-  void executeKbTrainingRun(run.id, options.actor, options.spec, options.deps).catch(() => undefined);
+  void executeKbTrainingRun(run.id, options.actor, options.spec, options.deps).catch(
+    () => undefined,
+  );
   return run;
 }
 
@@ -182,11 +206,18 @@ export async function executeKbTrainingRun(
   runId: string,
   actor: KbTrainingActor,
   spec: KbTrainingSourceSpec,
-  deps: KbTrainingDeps
+  deps: KbTrainingDeps,
 ): Promise<void> {
   const repository = getKbTrainingRepository();
   if (!repository) return;
-  const stats: KbTrainingStats = { segments: 0, candidates: 0, duplicates: 0, skipped: 0, cliCalls: 0, invented: 0 };
+  const stats: KbTrainingStats = {
+    segments: 0,
+    candidates: 0,
+    duplicates: 0,
+    skipped: 0,
+    cliCalls: 0,
+    invented: 0,
+  };
   const warnings: string[] = [];
   let engine: "cli" | "ai" | "none" = "none";
   let model = "";
@@ -194,8 +225,13 @@ export async function executeKbTrainingRun(
 
   const startedAt = new Date().toISOString();
   const progress: KbTrainingProgress = {
-    totalSegments: 0, processedSegments: 0, batches: 0, batchesDone: 0,
-    stage: "collecting", startedAt, updatedAt: startedAt
+    totalSegments: 0,
+    processedSegments: 0,
+    batches: 0,
+    batchesDone: 0,
+    stage: "collecting",
+    startedAt,
+    updatedAt: startedAt,
   };
   /**
    * 写进度**失败不中断训练**：进度是给人看的辅助信息，
@@ -206,14 +242,17 @@ export async function executeKbTrainingRun(
     await repository.saveRunProgress(runId, progress).catch(() => undefined);
   };
 
-  const finish = async (status: "succeeded" | "partial" | "failed" | "cancelled", errorMessage: string): Promise<void> => {
+  const finish = async (
+    status: "succeeded" | "partial" | "failed" | "cancelled",
+    errorMessage: string,
+  ): Promise<void> => {
     await saveProgress({ stage: "done" });
     await repository.finishRun(runId, {
       status,
       engine,
       model,
       stats,
-      errorMessage: [errorMessage, ...warnings].filter(Boolean).join("；").slice(0, 1_000)
+      errorMessage: [errorMessage, ...warnings].filter(Boolean).join("；").slice(0, 1_000),
     });
   };
 
@@ -230,7 +269,9 @@ export async function executeKbTrainingRun(
     const usable = segments.slice(0, KB_MAX_SEGMENTS_PER_RUN);
     // 截断要**说出来**：静默截断会让人以为「整份资料都训过了」。
     if (truncated || segments.length > usable.length) {
-      warnings.push(`资料过长，本次只处理前 ${usable.length} 段（共 ${Math.max(segments.length, usable.length)} 段）`);
+      warnings.push(
+        `资料过长，本次只处理前 ${usable.length} 段（共 ${Math.max(segments.length, usable.length)} 段）`,
+      );
     }
     if (truncated) warnings.push(`单份资料最多切 ${KB_MAX_SEGMENTS} 段，超出部分已忽略`);
     stats.segments = usable.length;
@@ -241,13 +282,20 @@ export async function executeKbTrainingRun(
     // 进度在**开始提炼前**就写一次：否则前 20 段（一次 CLI 调用，可能 1~2 分钟）
     // 界面一直停在「已提交但没有任何数字」，和卡死没有区别。
     const totalBatches = Math.ceil(usable.length / KB_SEGMENTS_PER_CALL);
-    await saveProgress({ totalSegments: usable.length, batches: totalBatches, stage: "extracting" });
+    await saveProgress({
+      totalSegments: usable.length,
+      batches: totalBatches,
+      stage: "extracting",
+    });
 
     let batchFailed = "";
     for (let offset = 0; offset < usable.length; offset += KB_SEGMENTS_PER_CALL) {
       // 取消是「不开始下一批」，不是强行掐断飞行中的调用：掐断只会留下半截解析结果。
       if (await repository.isRunCancelRequested(runId).catch(() => false)) {
-        await finish("cancelled", `已按请求取消：已入池 ${stats.candidates} 条保留在候选池，可继续确认或发布`);
+        await finish(
+          "cancelled",
+          `已按请求取消：已入池 ${stats.candidates} 条保留在候选池，可继续确认或发布`,
+        );
         return;
       }
       const batch = usable.slice(offset, offset + KB_SEGMENTS_PER_CALL);
@@ -260,10 +308,17 @@ export async function executeKbTrainingRun(
         raw = await runAi(deps, prompt);
       } else {
         try {
-          const cli = await (deps.runCli ?? runCliSummary)(prompt, { timeoutMs: KB_CLI_TIMEOUT_MS, teamId: actor.teamId });
+          const cli = await (deps.runCli ?? runCliSummary)(prompt, {
+            timeoutMs: KB_CLI_TIMEOUT_MS,
+            teamId: actor.teamId,
+          });
           stats.cliCalls += 1;
           raw = cli.text;
-          if (!chosen) { chosen = "cli"; engine = "cli"; model = cli.model; }
+          if (!chosen) {
+            chosen = "cli";
+            engine = "cli";
+            model = cli.model;
+          }
         } catch (error) {
           const cliReason = error instanceof Error ? error.message : "本机 CLI 调用失败";
           if (!deps.aiConfig) {
@@ -284,7 +339,10 @@ export async function executeKbTrainingRun(
         // 整批不可读：这批段一条都没产出，如实计入 skipped（不是"成功 0 条"）。
         stats.skipped += batch.length;
         batchFailed = parsed.error;
-        await saveProgress({ processedSegments: offset + batch.length, batchesDone: progress.batchesDone + 1 });
+        await saveProgress({
+          processedSegments: offset + batch.length,
+          batchesDone: progress.batchesDone + 1,
+        });
         continue;
       }
       stats.skipped += parsed.discarded;
@@ -292,10 +350,16 @@ export async function executeKbTrainingRun(
 
       for (const item of parsed.items) {
         const segment = batch[item.segmentOrdinal - 1];
-        if (!segment) { stats.skipped += 1; continue; }
+        if (!segment) {
+          stats.skipped += 1;
+          continue;
+        }
         // 「无出处不入池」：回指不到资料段落的候选一律丢。这是语料质量的最后一道闸。
         const hasProvenance = Boolean(segment.assetId || segment.title.trim());
-        if (!hasProvenance) { stats.skipped += 1; continue; }
+        if (!hasProvenance) {
+          stats.skipped += 1;
+          continue;
+        }
         const inserted = await repository.insertCandidate({
           runId,
           teamId: actor.teamId,
@@ -313,19 +377,22 @@ export async function executeKbTrainingRun(
             title: segment.title,
             version: segment.version || undefined,
             note: segment.note || undefined,
-            anchor: segment.anchor
+            anchor: segment.anchor,
           },
           rationale: item.rationale || `来自《${segment.title}》${segment.anchor}`,
           gapFlag: false,
           fingerprint: item.fingerprint,
           // 人工确认是闸门：**一律 pending**，不替人放行（预勾选只影响界面默认勾选）。
-          status: "pending"
+          status: "pending",
         });
         if (inserted.duplicate) stats.duplicates += 1;
         else stats.candidates += 1;
       }
       // 每批结束后落一次进度：这是用户唯一能看到的「还在往前走」的证据。
-      await saveProgress({ processedSegments: offset + batch.length, batchesDone: progress.batchesDone + 1 });
+      await saveProgress({
+        processedSegments: offset + batch.length,
+        batchesDone: progress.batchesDone + 1,
+      });
     }
 
     // 最后一批期间点的「停止」：循环已经走完，没有下一批可以被跳过。
@@ -333,10 +400,15 @@ export async function executeKbTrainingRun(
     // 也不该假装什么都没做 —— 事实是全部段落都提炼完了。如实写清楚停了以后发生了什么。
     const cancelledAtEnd = await repository.isRunCancelRequested(runId).catch(() => false);
     if (cancelledAtEnd) {
-      await finish("cancelled", [
-        batchFailed ? `部分批次输出无法解析（${batchFailed}）` : "",
-        `已按请求停止：停止时最后一批已经跑完，${stats.segments} 段全部提炼完成，已入池 ${stats.candidates} 条`
-      ].filter(Boolean).join("；"));
+      await finish(
+        "cancelled",
+        [
+          batchFailed ? `部分批次输出无法解析（${batchFailed}）` : "",
+          `已按请求停止：停止时最后一批已经跑完，${stats.segments} 段全部提炼完成，已入池 ${stats.candidates} 条`,
+        ]
+          .filter(Boolean)
+          .join("；"),
+      );
       return;
     }
     if (batchFailed && !stats.candidates) {
@@ -350,7 +422,9 @@ export async function executeKbTrainingRun(
     await finish("succeeded", "");
   } catch (error) {
     // 兜底：任何未预期异常都要落成 failed，绝不让批次永远停在 running。
-    await finish("failed", error instanceof Error ? error.message : "训练过程出现未知错误").catch(() => undefined);
+    await finish("failed", error instanceof Error ? error.message : "训练过程出现未知错误").catch(
+      () => undefined,
+    );
   }
 }
 
@@ -384,7 +458,10 @@ export interface KbPublishOutcome {
 export async function publishKbCandidates(options: {
   actor: KbTrainingActor;
   ids: string[];
-  publishToPlugin: (candidate: KbTrainingCandidate, context: { kbId: string }) => Promise<{ entryId: string; existing: boolean }>;
+  publishToPlugin: (
+    candidate: KbTrainingCandidate,
+    context: { kbId: string },
+  ) => Promise<{ entryId: string; existing: boolean }>;
 }): Promise<KbPublishOutcome> {
   const repository = getKbTrainingRepository();
   if (!repository) throw new Error("知识库训练模块未初始化（数据库未挂载）");
@@ -395,11 +472,20 @@ export async function publishKbCandidates(options: {
     if (!found.has(id)) outcome.failed.push({ id, reason: "候选不存在或不属于当前团队" });
   }
   // 逐条带上归属知识库：插件据此知道「这条语料能被哪些账号出稿时读到」。
-  const kbByRun = await repository.mapRunKnowledgeBaseIds(options.actor.teamId, targets.map((candidate) => candidate.runId));
+  const kbByRun = await repository.mapRunKnowledgeBaseIds(
+    options.actor.teamId,
+    targets.map((candidate) => candidate.runId),
+  );
 
   for (const candidate of targets) {
-    if (!candidate.sourceRef || !(candidate.sourceRef.assetId || String(candidate.sourceRef.title || "").trim())) {
-      outcome.failed.push({ id: candidate.id, reason: "无出处不可发布（找不到这条知识的来源段落）" });
+    if (
+      !candidate.sourceRef ||
+      !(candidate.sourceRef.assetId || String(candidate.sourceRef.title || "").trim())
+    ) {
+      outcome.failed.push({
+        id: candidate.id,
+        reason: "无出处不可发布（找不到这条知识的来源段落）",
+      });
       continue;
     }
     if (candidate.status === "rejected") {
@@ -414,15 +500,22 @@ export async function publishKbCandidates(options: {
       continue;
     }
     try {
-      const result = await options.publishToPlugin(candidate, { kbId: kbByRun.get(candidate.runId) || "" });
-      await repository.markCandidatePublished(candidate.id, options.actor.teamId, result.entryId, options.actor.id);
+      const result = await options.publishToPlugin(candidate, {
+        kbId: kbByRun.get(candidate.runId) || "",
+      });
+      await repository.markCandidatePublished(
+        candidate.id,
+        options.actor.teamId,
+        result.entryId,
+        options.actor.id,
+      );
       if (result.existing) outcome.existing.push({ id: candidate.id, entryId: result.entryId });
       else outcome.published.push({ id: candidate.id, entryId: result.entryId });
     } catch (error) {
       // 单条失败不污染整批：其余继续，失败原因逐条回给界面。
       outcome.failed.push({
         id: candidate.id,
-        reason: error instanceof Error ? error.message : "发布失败"
+        reason: error instanceof Error ? error.message : "发布失败",
       });
     }
   }

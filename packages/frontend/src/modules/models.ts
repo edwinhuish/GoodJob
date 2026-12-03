@@ -19,14 +19,14 @@ export const ACQUISITION_BUYING_ROLE_LABELS: Record<string, string> = {
   purchaser: "采购执行",
   influencer: "影响者",
   technical_evaluator: "技术评估",
-  end_user: "使用方"
+  end_user: "使用方",
 };
 
 /** 联系人阶段：发现 → 验证 → 推荐 */
 export const CONTACT_STAGE_LABELS: Record<string, string> = {
   discovered: "已发现",
   verified: "已验证",
-  recommended: "推荐"
+  recommended: "推荐",
 };
 
 export const ACQUISITION_ROLE_LABELS: Record<string, string> = {
@@ -37,7 +37,7 @@ export const ACQUISITION_ROLE_LABELS: Record<string, string> = {
   production: "生产",
   operations: "运营",
   commercial: "商务",
-  other: "其他"
+  other: "其他",
 };
 
 export interface User {
@@ -92,8 +92,10 @@ export interface TodayExchangeRates {
   fetchedAt: string;
 }
 
-export type AccessControlPage = "members" | "organization" | "roles" | "ui" | "authorization" | "audit";
-export type AccessControlScope = "none" | "self" | "org_unit" | "org_subtree" | "tenant" | "public_pool" | "platform";
+export type AccessControlPage =
+  "members" | "organization" | "roles" | "ui" | "authorization" | "audit";
+export type AccessControlScope =
+  "none" | "self" | "org_unit" | "org_subtree" | "tenant" | "public_pool" | "platform";
 
 export interface AccessControlOverview {
   foundation: {
@@ -157,7 +159,13 @@ export interface AccessControlOverview {
     organizationUnitId: string;
     organizationUnitName: string;
     roleIds?: string[];
-    temporaryGrants?: Array<{ id: string; permissionCode: string; scopeMode: AccessControlScope; validUntil: string; reason: string }>;
+    temporaryGrants?: Array<{
+      id: string;
+      permissionCode: string;
+      scopeMode: AccessControlScope;
+      validUntil: string;
+      reason: string;
+    }>;
   }>;
 }
 
@@ -178,7 +186,10 @@ export interface IamCapabilitySnapshot {
   membershipId: string;
   revision: string;
   source: "iam" | "legacy_compatibility" | "platform";
-  permissions: Record<string, Array<"self" | "org_unit" | "org_subtree" | "tenant" | "public_pool">>;
+  permissions: Record<
+    string,
+    Array<"self" | "org_unit" | "org_subtree" | "tenant" | "public_pool">
+  >;
   roleNames: string[];
   generatedAt: string;
 }
@@ -211,7 +222,13 @@ export interface PlatformSupportRequest {
   reviewNote: string;
   createdAt: string;
   expiresAt: string;
-  session: null | { id: string; status: "active" | "expired" | "terminated"; accessCount: number; startedAt: string; expiresAt: string };
+  session: null | {
+    id: string;
+    status: "active" | "expired" | "terminated";
+    accessCount: number;
+    startedAt: string;
+    expiresAt: string;
+  };
 }
 
 export interface PlatformOperator {
@@ -259,13 +276,15 @@ export interface ApprovalWorkflow {
   edges?: ApprovalWorkflowEdge[];
 }
 
-export type ApprovalWorkflowNodeType = "start" | "approval" | "condition" | "cc" | "automation" | "end";
+export type ApprovalWorkflowNodeType =
+  "start" | "approval" | "condition" | "cc" | "automation" | "end";
 export interface ApprovalWorkflowNode {
   id: string;
   type: ApprovalWorkflowNodeType;
   name: string;
   position: { x: number; y: number };
-  approverStrategy: "specific_member" | "role_in_tenant" | "requester_manager" | "permission_holder";
+  approverStrategy:
+    "specific_member" | "role_in_tenant" | "requester_manager" | "permission_holder";
   approverConfig: Record<string, unknown>;
   approvalMode: "single" | "all" | "any";
   config: Record<string, unknown>;
@@ -277,7 +296,20 @@ export interface ApprovalWorkflowEdge {
   target: string;
   label: string;
   priority: number;
-  condition?: { field: string; operator: "equals" | "not_equals" | "greater_than" | "greater_or_equal" | "less_than" | "less_or_equal" | "contains" | "in" | "exists"; value?: unknown };
+  condition?: {
+    field: string;
+    operator:
+      | "equals"
+      | "not_equals"
+      | "greater_than"
+      | "greater_or_equal"
+      | "less_than"
+      | "less_or_equal"
+      | "contains"
+      | "in"
+      | "exists";
+    value?: unknown;
+  };
 }
 
 export interface ApprovalInstance {
@@ -371,11 +403,7 @@ export interface Customer {
   ownershipVersion?: number;
 }
 
-export type CustomerIntelligenceFieldKey =
-  | "company"
-  | "country"
-  | "contact"
-  | "documentContact";
+export type CustomerIntelligenceFieldKey = "company" | "country" | "contact" | "documentContact";
 
 interface CustomerIntelligenceField {
   key: CustomerIntelligenceFieldKey;
@@ -409,15 +437,39 @@ export interface BackgroundResearch {
   score: number;
   verdict: string;
   summary: string;
-  facts: Array<{ label: string; value: string; group?: string; sourceUrl?: string; sourceTitle?: string }>;
+  facts: Array<{
+    label: string;
+    value: string;
+    group?: string;
+    sourceUrl?: string;
+    sourceTitle?: string;
+  }>;
   opportunities: string[];
   talkTracks?: string[];
   risks: Array<{ level: "high" | "medium" | "low"; title: string; detail: string }>;
   contacts: Array<{ channel: string; value: string }>;
   /** 关键人：公开页面上具名的人（姓名、岗位、邮箱、出处） */
-  keyPeople?: Array<{ name: string; title: string; email: string; phone: string; sourceUrl: string }>;
-  sources: Array<{ title: string; url: string; observedAt: string; detail?: string; authority?: string }>;
-  sourceChecks?: Array<{ providerId: string; providerName: string; status: "matched" | "empty" | "failed" | "skipped"; matchCount: number; message: string }>;
+  keyPeople?: Array<{
+    name: string;
+    title: string;
+    email: string;
+    phone: string;
+    sourceUrl: string;
+  }>;
+  sources: Array<{
+    title: string;
+    url: string;
+    observedAt: string;
+    detail?: string;
+    authority?: string;
+  }>;
+  sourceChecks?: Array<{
+    providerId: string;
+    providerName: string;
+    status: "matched" | "empty" | "failed" | "skipped";
+    matchCount: number;
+    message: string;
+  }>;
   nextAction: string;
   engine: string;
   scoreReason?: string;
@@ -459,7 +511,18 @@ export interface SalesDistillation {
   sampleCount?: number;
 }
 
-export type SalesTrainingStatus = "queued" | "collecting" | "cleaning" | "labeling" | "training" | "evaluating" | "awaiting_review" | "published" | "paused" | "failed" | "cancelled";
+export type SalesTrainingStatus =
+  | "queued"
+  | "collecting"
+  | "cleaning"
+  | "labeling"
+  | "training"
+  | "evaluating"
+  | "awaiting_review"
+  | "published"
+  | "paused"
+  | "failed"
+  | "cancelled";
 export type SalesTrainingMaturity = "observation" | "trial" | "production" | "stable";
 export type SalesTrainingSampleLabel = "positive" | "negative" | "neutral";
 export interface SalesTrainingRun {
@@ -477,14 +540,54 @@ export interface SalesTrainingRun {
   currentAction: string;
   maturity: SalesTrainingMaturity;
   metrics: SalesDistillationMetrics;
-  sampleStats: { source: number; valid: number; rejected: number; positive: number; negative: number; neutral: number; holdout: number };
-  samples: Array<{ id: string; entityType: "customer" | "lead" | "deal"; entityId: string; title: string; market: string; stage: string; outcome: string; label: SalesTrainingSampleLabel; included: boolean; activityCount: number; todoCount: number; evidenceIds: string[]; summary: string; managerNote: string }>;
-  rounds: Array<{ id: string; index: number; name: string; status: "pending" | "running" | "completed" | "failed"; summary: string; startedAt: string; completedAt: string }>;
+  sampleStats: {
+    source: number;
+    valid: number;
+    rejected: number;
+    positive: number;
+    negative: number;
+    neutral: number;
+    holdout: number;
+  };
+  samples: Array<{
+    id: string;
+    entityType: "customer" | "lead" | "deal";
+    entityId: string;
+    title: string;
+    market: string;
+    stage: string;
+    outcome: string;
+    label: SalesTrainingSampleLabel;
+    included: boolean;
+    activityCount: number;
+    todoCount: number;
+    evidenceIds: string[];
+    summary: string;
+    managerNote: string;
+  }>;
+  rounds: Array<{
+    id: string;
+    index: number;
+    name: string;
+    status: "pending" | "running" | "completed" | "failed";
+    summary: string;
+    startedAt: string;
+    completedAt: string;
+  }>;
   events: Array<{ id: string; stage: SalesTrainingStatus; message: string; createdAt: string }>;
   patterns: string[];
   playbook: Array<{ stage: string; action: string; evidence: string }>;
   coachingActions: string[];
-  evaluation: { coverage: number; balance: number; traceability: number; strategy: number; safety: number; overall: number; passed: boolean; blockers: string[] };
+  evaluation: {
+    coverage: number;
+    balance: number;
+    traceability: number;
+    strategy: number;
+    safety: number;
+    overall: number;
+    passed: boolean;
+    blockers: string[];
+  };
   modelLabel: string;
   candidateDistillationId: string;
   error: string;
@@ -624,7 +727,8 @@ export interface DevelopmentEmailDraft {
   engine: string;
 }
 
-export type DevelopmentEmailScenario = "first_touch" | "daily_contact" | "holiday_greeting" | "new_product" | "custom_goal";
+export type DevelopmentEmailScenario =
+  "first_touch" | "daily_contact" | "holiday_greeting" | "new_product" | "custom_goal";
 
 export interface DevelopmentEmailReadiness {
   personalReady: boolean;
@@ -812,7 +916,11 @@ export interface Reminder {
   /** 是否在待办中心生成待办（表单里的「生成待办中心任务」勾选项）。不勾 = 只匹配统计，不产生待办。 */
   generateTodo?: boolean;
   /** 最近一次运行「为什么没生成」的原因聚合（后端 lastSkipReasons），用于在卡片上直接说明跳过原因。 */
-  lastSkipReasons?: Array<{ reason: "generate-disabled" | "active-todo" | "cooldown"; count: number; customers?: string[] }>;
+  lastSkipReasons?: Array<{
+    reason: "generate-disabled" | "active-todo" | "cooldown";
+    count: number;
+    customers?: string[];
+  }>;
   priority?: "high" | "medium" | "normal";
   enabled?: boolean;
   generatedCount?: number;
@@ -1046,7 +1154,8 @@ export interface TradeDocument {
   importAnalysisId?: string;
   importSourceFileName?: string;
   importSourceSha256?: string;
-  type: "PI" | "CI" | "PO" | "CUSTOMS" | "PL" | "CONTRACT" | "QUOTATION" | "COO" | "SHIPPING" | "MARKS";
+  type:
+    "PI" | "CI" | "PO" | "CUSTOMS" | "PL" | "CONTRACT" | "QUOTATION" | "COO" | "SHIPPING" | "MARKS";
   title: string;
   number: string;
   issueDate: string;
@@ -1071,7 +1180,18 @@ export interface TradeDocument {
   bankInfo: string;
   notes: string;
   language: "EN" | "ES" | "RU" | "AR" | "ZH";
-  templateStyle: "executive" | "classic" | "compact" | "indigo" | "emerald" | "rose" | "slate" | "amber" | "longtec" | "custom-b" | "custom-c";
+  templateStyle:
+    | "executive"
+    | "classic"
+    | "compact"
+    | "indigo"
+    | "emerald"
+    | "rose"
+    | "slate"
+    | "amber"
+    | "longtec"
+    | "custom-b"
+    | "custom-c";
   /** 定制C（湛蓝制式）补充字段：参考件比标准单据多出来的格子，统一放一个 JSON。 */
   templateData?: TradeDocumentTemplateData;
   status: "draft" | "ready" | "pending_approval" | "approved" | "rejected" | "exported";
@@ -1127,10 +1247,30 @@ export interface DocumentAssetPlacement {
 export type DocumentLogoPlacements = Record<string, DocumentAssetPlacement>;
 
 /** 卖方公司 Logo 调节器里可单独记一套位置与大小的模板（第一个是默认打开的页签） */
-export const DOCUMENT_LOGO_TEMPLATE_SLOTS: Array<{ key: string; label: string; hint: string; excel?: boolean }> = [
-  { key: "custom-b:PI", label: "定制B · PI", hint: "定制B 的 PI 版式：Logo 在右上角，位移以右上角为原点", excel: false },
-  { key: "custom-b:PO", label: "定制B · PO", hint: "定制B 的 PO 版式：Logo 在左上角，位移以左上角为原点", excel: false },
-  { key: "", label: "通用（Excel 导出）", hint: "九宫格锚点 + 位移/缩放，作用于 Excel 模板导出", excel: true }
+export const DOCUMENT_LOGO_TEMPLATE_SLOTS: Array<{
+  key: string;
+  label: string;
+  hint: string;
+  excel?: boolean;
+}> = [
+  {
+    key: "custom-b:PI",
+    label: "定制B · PI",
+    hint: "定制B 的 PI 版式：Logo 在右上角，位移以右上角为原点",
+    excel: false,
+  },
+  {
+    key: "custom-b:PO",
+    label: "定制B · PO",
+    hint: "定制B 的 PO 版式：Logo 在左上角，位移以左上角为原点",
+    excel: false,
+  },
+  {
+    key: "",
+    label: "通用（Excel 导出）",
+    hint: "九宫格锚点 + 位移/缩放，作用于 Excel 模板导出",
+    excel: true,
+  },
 ];
 
 export function documentLogoPlacementKey(templateStyle: string | undefined, documentType: string) {
@@ -1459,7 +1599,13 @@ export interface KnowledgeAsset {
   createdAt?: string;
   updatedAt?: string;
   /** 反向索引：这份资料被哪些订单引用（服务端按订单可见性过滤）。 */
-  linkedOrders?: Array<{ id: string; orderNo: string; companyOrderNo?: string; status: string; kind: string }>;
+  linkedOrders?: Array<{
+    id: string;
+    orderNo: string;
+    companyOrderNo?: string;
+    status: string;
+    kind: string;
+  }>;
   linkedOrderCount?: number;
 }
 
@@ -1550,7 +1696,14 @@ export interface ExamReport {
   retakeAttempts: number;
   averageScore: number;
   questionCount: number;
-  categoryRows: Array<{ examId: string; title: string; category: string; participants: number; passRate: number; avgScore: number }>;
+  categoryRows: Array<{
+    examId: string;
+    title: string;
+    category: string;
+    participants: number;
+    passRate: number;
+    avgScore: number;
+  }>;
   difficultyRows: Array<{ difficulty: string; label: string; count: number; ratio: number }>;
   latestAttempts: ExamAttempt[];
 }
@@ -1621,7 +1774,18 @@ export interface InternalMessage {
   type: "system" | "manual";
   subject: string;
   content: string;
-  relatedType: "daily_report" | "message" | "lead" | "email_return" | "quote_history" | "integration_approval" | "integration_call" | "integration_connection" | "integration_event" | "integration_connector" | "";
+  relatedType:
+    | "daily_report"
+    | "message"
+    | "lead"
+    | "email_return"
+    | "quote_history"
+    | "integration_approval"
+    | "integration_call"
+    | "integration_connection"
+    | "integration_event"
+    | "integration_connector"
+    | "";
   relatedId: string;
   readAt: string;
   createdAt: string;
@@ -1770,7 +1934,17 @@ export interface ProspectStrategySuggestion {
   createdAt: string;
 }
 
-export type WebsiteProbeStage = "queued" | "dns" | "robots" | "head" | "body" | "contact_page" | "ai_extract" | "evidence" | "completed" | "failed";
+export type WebsiteProbeStage =
+  | "queued"
+  | "dns"
+  | "robots"
+  | "head"
+  | "body"
+  | "contact_page"
+  | "ai_extract"
+  | "evidence"
+  | "completed"
+  | "failed";
 
 export interface WebsiteProbeEvent {
   id: string;
@@ -1789,9 +1963,22 @@ export interface WebsiteProbeAttempt {
   sourceUrl: string;
   purpose: "company_evidence_enrichment";
   accessMode: "controlled_probe";
-  policyVersion: "website-probe-policy-v1" | "website-probe-policy-v2" | "website-probe-policy-v3" | "website-probe-policy-v4-foreign-only";
+  policyVersion:
+    | "website-probe-policy-v1"
+    | "website-probe-policy-v2"
+    | "website-probe-policy-v3"
+    | "website-probe-policy-v4-foreign-only";
   status: "queued" | "running" | "completed" | "failed";
-  outcome: "pending" | "evidence_found" | "no_evidence" | "robots_denied" | "unreachable" | "policy_blocked" | "rate_limited" | "circuit_open" | "interrupted";
+  outcome:
+    | "pending"
+    | "evidence_found"
+    | "no_evidence"
+    | "robots_denied"
+    | "unreachable"
+    | "policy_blocked"
+    | "rate_limited"
+    | "circuit_open"
+    | "interrupted";
   robotsDecision: "pending" | "allowed" | "denied" | "unavailable";
   httpStatus: number;
   responseBytes: number;
@@ -1819,7 +2006,8 @@ export interface WebsiteProbeAttempt {
   createdAt: string;
 }
 
-export type ProspectIdentityAuthorityProvider = "gleif" | "companies_house" | "sec_edgar" | "fr_company_search";
+export type ProspectIdentityAuthorityProvider =
+  "gleif" | "companies_house" | "sec_edgar" | "fr_company_search";
 
 interface ProspectIdentityBootstrapEvent {
   id: string;
@@ -1940,7 +2128,12 @@ export interface WebsiteOpportunity {
   }>;
   searchReport?: {
     summary: string;
-    sourceAuthenticity: "official_confirmed" | "multi_source_supported" | "single_source_supported" | "weak" | "unknown";
+    sourceAuthenticity:
+      | "official_confirmed"
+      | "multi_source_supported"
+      | "single_source_supported"
+      | "weak"
+      | "unknown";
     verifiedFields: string[];
     checkedSources: Array<{
       url: string;
@@ -2008,12 +2201,19 @@ export interface WebsiteOpportunity {
     runId: string;
     providerId: string;
     status: "completed" | "failed";
-    outcome: "source_provided" | "discovered" | "not_found" | "provider_unavailable" | "provider_failed";
+    outcome:
+      "source_provided" | "discovered" | "not_found" | "provider_unavailable" | "provider_failed";
     selectedWebsite: string;
     reasonCode: string;
     reason: string;
     candidates: Array<{ website: string; title: string; score: number; reasons: string[] }>;
-    events: Array<{ id: string; stage: string; status: string; message: string; createdAt: string }>;
+    events: Array<{
+      id: string;
+      stage: string;
+      status: string;
+      message: string;
+      createdAt: string;
+    }>;
     createdAt: string;
     completedAt: string;
   }>;
@@ -2040,7 +2240,13 @@ export interface WebsiteOpportunity {
     }>;
     source: string;
     sourceLabel?: string;
-    sourceKind?: "source_record" | "contact_provider" | "web_search" | "official_website" | "local_runner" | "manual";
+    sourceKind?:
+      | "source_record"
+      | "contact_provider"
+      | "web_search"
+      | "official_website"
+      | "local_runner"
+      | "manual";
     confidence?: number;
     verificationStatus?: "verified" | "source_confirmed" | "syntax_valid" | "unverified";
     observedAt?: string;
@@ -2081,9 +2287,23 @@ export interface WebsiteOpportunity {
       id: string;
       sourceId: string;
       sourceLabel: string;
-      sourceKind: "source_record" | "contact_provider" | "web_search" | "official_website" | "local_runner" | "manual";
+      sourceKind:
+        | "source_record"
+        | "contact_provider"
+        | "web_search"
+        | "official_website"
+        | "local_runner"
+        | "manual";
       status: "queued" | "running" | "completed" | "failed" | "blocked" | "skipped";
-      outcome: "pending" | "contact_found" | "no_contact" | "not_needed" | "not_configured" | "policy_blocked" | "timed_out" | "provider_failed";
+      outcome:
+        | "pending"
+        | "contact_found"
+        | "no_contact"
+        | "not_needed"
+        | "not_configured"
+        | "policy_blocked"
+        | "timed_out"
+        | "provider_failed";
       contactCount: number;
       message: string;
       errorCode?: string;
@@ -2150,18 +2370,80 @@ export interface ProspectQualificationViewApi {
   };
   blockers: string[];
   qualification: null | {
-    evidence: Array<{ id: string; field: string; sourceType: string; providerCode: string; sourceRef: string; observedAt: string; expiresAt: string }>;
-    companyVerification: null | { id: string; status: string; reviewStatus: string; reasonCodes: string[]; validUntil: string; createdAt: string };
+    evidence: Array<{
+      id: string;
+      field: string;
+      sourceType: string;
+      providerCode: string;
+      sourceRef: string;
+      observedAt: string;
+      expiresAt: string;
+    }>;
+    companyVerification: null | {
+      id: string;
+      status: string;
+      reviewStatus: string;
+      reasonCodes: string[];
+      validUntil: string;
+      createdAt: string;
+    };
     icpPolicies: Array<{ id: string; campaignId: string; campaignVersion: number }>;
-    icpAssessments: Array<{ id: string; totalScore: number; result: string; reviewStatus: string; hardGateReasonCodes: string[]; createdAt: string }>;
-    contacts: Array<{ id: string; contactType: string; name: string; department: string; title: string }>;
-    channels: Array<{ id: string; contactId: string; channelType: "email" | "phone" | "whatsapp" | "website_form"; value: string; sourceEvidenceId: string; createdAt: string }>;
-    contactVerifications: Array<{ id: string; channelId: string; status: string; providerCode: string; reasonCode: string; verifiedAt: string; expiresAt: string; createdAt: string }>;
-    suppressions: Array<{ id: string; scope: string; action: string; reasonCode: string; effectiveAt: string; expiresAt: string }>;
-    contactabilityDecisions: Array<{ id: string; channelId: string; status: string; reasonCodes: string[]; approvedAt: string; createdAt: string }>;
+    icpAssessments: Array<{
+      id: string;
+      totalScore: number;
+      result: string;
+      reviewStatus: string;
+      hardGateReasonCodes: string[];
+      createdAt: string;
+    }>;
+    contacts: Array<{
+      id: string;
+      contactType: string;
+      name: string;
+      department: string;
+      title: string;
+    }>;
+    channels: Array<{
+      id: string;
+      contactId: string;
+      channelType: "email" | "phone" | "whatsapp" | "website_form";
+      value: string;
+      sourceEvidenceId: string;
+      createdAt: string;
+    }>;
+    contactVerifications: Array<{
+      id: string;
+      channelId: string;
+      status: string;
+      providerCode: string;
+      reasonCode: string;
+      verifiedAt: string;
+      expiresAt: string;
+      createdAt: string;
+    }>;
+    suppressions: Array<{
+      id: string;
+      scope: string;
+      action: string;
+      reasonCode: string;
+      effectiveAt: string;
+      expiresAt: string;
+    }>;
+    contactabilityDecisions: Array<{
+      id: string;
+      channelId: string;
+      status: string;
+      reasonCodes: string[];
+      approvedAt: string;
+      createdAt: string;
+    }>;
   };
   approvedDecision: null | { id: string; channelId: string; status: string; approvedAt: string };
-  approvedChannel: null | { id: string; channelType: "email" | "phone" | "whatsapp" | "website_form"; value: string };
+  approvedChannel: null | {
+    id: string;
+    channelType: "email" | "phone" | "whatsapp" | "website_form";
+    value: string;
+  };
   scorecard?: WebsiteOpportunity["scorecard"];
   stageCurrency: {
     company: boolean;
@@ -2170,7 +2452,16 @@ export interface ProspectQualificationViewApi {
     contactability: boolean;
   };
   vqaQualified: boolean;
-  nextStep: "resolve_identity" | "resolve_campaign" | "verify_company" | "assess_icp" | "approve_icp" | "verify_channel" | "evaluate_contactability" | "approve_contactability" | "ready";
+  nextStep:
+    | "resolve_identity"
+    | "resolve_campaign"
+    | "verify_company"
+    | "assess_icp"
+    | "approve_icp"
+    | "verify_channel"
+    | "evaluate_contactability"
+    | "approve_contactability"
+    | "ready";
 }
 
 export interface ProspectScoreComponentApi {
@@ -2182,10 +2473,7 @@ export interface ProspectScoreComponentApi {
 
 export interface OrganizationIdentityConflictItem {
   id: string;
-  conflictType:
-    | "identifier_split"
-    | "identifier_slot_conflict"
-    | "binding_conflict";
+  conflictType: "identifier_split" | "identifier_slot_conflict" | "binding_conflict";
   createdAt: string;
   effectiveStatus: "open" | "resolved";
   revision: number;
@@ -2241,7 +2529,8 @@ export interface LeadFinderJob {
   id: string;
   title: string;
   subtitle: string;
-  status: "ready" | "running" | "done" | "partial" | "failed" | "needs_input" | "paused" | "cancelled";
+  status:
+    "ready" | "running" | "done" | "partial" | "failed" | "needs_input" | "paused" | "cancelled";
   resultCount: number;
   channelCount: number;
   elapsedText: string;
@@ -2480,23 +2769,6 @@ export interface ProspectLiveEventApiRecord {
   message: string;
 }
 
-interface ProspectCampaignApiRecord {
-  id: string;
-  name: string;
-  status: "draft" | "active" | "paused" | "completed" | "archived";
-  currentVersion: number;
-  revision: number;
-}
-
-interface ProspectStrategyApiRecord {
-  id: string;
-  campaignId: string;
-  campaignVersion: number;
-  name: string;
-  status: "draft" | "approved" | "disabled";
-  revision: number;
-}
-
 export type ProspectRunApiStatus =
   | "queued"
   | "running"
@@ -2555,7 +2827,16 @@ export interface ProspectRunShardApiRecord {
 export interface ProspectRunEventApiRecord {
   id: string;
   sequence: number;
-  eventType: "created" | "started" | "pause_requested" | "paused" | "resumed" | "cancel_requested" | "cancelled" | "completed" | "failed";
+  eventType:
+    | "created"
+    | "started"
+    | "pause_requested"
+    | "paused"
+    | "resumed"
+    | "cancel_requested"
+    | "cancelled"
+    | "completed"
+    | "failed";
   actorId: string;
   fromStatus: ProspectRunApiStatus | "";
   toStatus: ProspectRunApiStatus;
@@ -2604,7 +2885,15 @@ export interface ProspectRunDetailApiResponse {
       requests: Array<Record<string, unknown>>;
     }>;
     cleaningReport: ProspectRunCleaningReport;
-    summary: { rawHits: number; pages: number; accepted: number; rejected: number; succeededSources: number; failedSources: number; candidateIds: string[] };
+    summary: {
+      rawHits: number;
+      pages: number;
+      accepted: number;
+      rejected: number;
+      succeededSources: number;
+      failedSources: number;
+      candidateIds: string[];
+    };
     acceptance: ProspectAcceptanceApi;
   };
 }
@@ -2640,7 +2929,8 @@ interface ProspectSuperSearchRoundApi {
     providerId: string;
     queryText: string;
     fingerprint: string;
-    status: "planned" | "succeeded" | "succeeded_empty" | "partial_success" | "failed" | "cancelled";
+    status:
+      "planned" | "succeeded" | "succeeded_empty" | "partial_success" | "failed" | "cancelled";
     rawCount?: number;
     invalidCount?: number;
     duplicateCount?: number;
@@ -2758,7 +3048,8 @@ export interface ProspectSuperSearchMissionApi {
   campaignId: string;
   strategyId: string;
   ownerId: string;
-  status: "queued" | "running" | "paused" | "cancelled" | "succeeded" | "partial_success" | "failed";
+  status:
+    "queued" | "running" | "paused" | "cancelled" | "succeeded" | "partial_success" | "failed";
   targetCandidateCount: number;
   maxDurationMinutes: number;
   depth: "balanced" | "deep" | "extreme";
@@ -3113,14 +3404,14 @@ export interface Supplier {
 export const SUPPLIER_STATUS_META: Record<SupplierStatus, { label: string; tone: string }> = {
   active: { label: "合作中", tone: "green" },
   evaluating: { label: "考察中", tone: "amber" },
-  paused: { label: "已停用", tone: "gray" }
+  paused: { label: "已停用", tone: "gray" },
 };
 
 export const SUPPLIER_GRADE_LABEL: Record<SupplierGrade, string> = {
   A: "A · 核心供应",
   B: "B · 重点供应",
   C: "C · 常规供应",
-  D: "D · 备选"
+  D: "D · 备选",
 };
 
 export const SUPPLIER_STATUS_VALUES: SupplierStatus[] = ["active", "evaluating", "paused"];
@@ -3171,11 +3462,13 @@ export interface PackagingPlan {
 
 export const PACKAGING_SCOPE_META: Record<PackagingPlanScope, { label: string; tone: string }> = {
   general: { label: "通用方案", tone: "blue" },
-  product: { label: "物料方案", tone: "green" }
+  product: { label: "物料方案", tone: "green" },
 };
 
 /** 单箱体积（m³）：与后端 packagingItemVolumeCbm 必须同口径 */
-export function packagingItemVolumeCbm(item: Pick<PackagingPlanItem, "lengthCm" | "widthCm" | "heightCm">) {
+export function packagingItemVolumeCbm(
+  item: Pick<PackagingPlanItem, "lengthCm" | "widthCm" | "heightCm">,
+) {
   const length = Number(item.lengthCm) || 0;
   const width = Number(item.widthCm) || 0;
   const height = Number(item.heightCm) || 0;
@@ -3188,9 +3481,14 @@ export function packagingPlanSummary(plan: Pick<PackagingPlan, "items">) {
   const items = plan.items || [];
   return {
     packages: items.length,
-    netWeightKg: Math.round(items.reduce((sum, item) => sum + (Number(item.netWeightKg) || 0), 0) * 1000) / 1000,
-    grossWeightKg: Math.round(items.reduce((sum, item) => sum + (Number(item.grossWeightKg) || 0), 0) * 1000) / 1000,
-    volumeCbm: Math.round(items.reduce((sum, item) => sum + packagingItemVolumeCbm(item), 0) * 1000) / 1000
+    netWeightKg:
+      Math.round(items.reduce((sum, item) => sum + (Number(item.netWeightKg) || 0), 0) * 1000) /
+      1000,
+    grossWeightKg:
+      Math.round(items.reduce((sum, item) => sum + (Number(item.grossWeightKg) || 0), 0) * 1000) /
+      1000,
+    volumeCbm:
+      Math.round(items.reduce((sum, item) => sum + packagingItemVolumeCbm(item), 0) * 1000) / 1000,
   };
 }
 
@@ -3217,23 +3515,26 @@ export interface DashboardSummary {
     todos: string;
   };
   updatedAt: string;
-  periods: Record<DashboardPeriod, {
-    label: string;
-    start: string;
-    end: string;
-    expectedDeals: number;
-    expectedAmounts: Array<{ currency: string; amount: number }>;
-    pendingTodos: number;
-    highPriorityTodos: number;
-    newLeads: number;
-    briefing: {
-      title: string;
-      description: string;
-      basis: string;
-      action: string;
-      impact: string;
-    };
-  }>;
+  periods: Record<
+    DashboardPeriod,
+    {
+      label: string;
+      start: string;
+      end: string;
+      expectedDeals: number;
+      expectedAmounts: Array<{ currency: string; amount: number }>;
+      pendingTodos: number;
+      highPriorityTodos: number;
+      newLeads: number;
+      briefing: {
+        title: string;
+        description: string;
+        basis: string;
+        action: string;
+        impact: string;
+      };
+    }
+  >;
   briefing: {
     title: string;
     description: string;
@@ -3270,7 +3571,14 @@ export interface DashboardSummary {
     filteredOut: number;
     dealConversionRate: number;
   };
-  pipelineHealth: Array<{ stage: string; count: number; amount: number; riskCount: number; width: number; tone: string }>;
+  pipelineHealth: Array<{
+    stage: string;
+    count: number;
+    amount: number;
+    riskCount: number;
+    width: number;
+    tone: string;
+  }>;
   todoInsights: {
     total: number;
     overdue: number;
@@ -3281,7 +3589,17 @@ export interface DashboardSummary {
     historyCount: number;
     historyAmount: number;
   };
-  priorityTasks: Array<{ id: string; customerId: string; title: string; subtitle: string; score: number; reason: string; action: string; tone: string; badge: string }>;
+  priorityTasks: Array<{
+    id: string;
+    customerId: string;
+    title: string;
+    subtitle: string;
+    score: number;
+    reason: string;
+    action: string;
+    tone: string;
+    badge: string;
+  }>;
 }
 
 export interface Lead {
@@ -3363,7 +3681,8 @@ export interface LeadActivity {
 }
 
 export type AgentRisk = "read" | "draft" | "write" | "external";
-export type AgentStepStatus = "ready" | "needs_confirmation" | "queued" | "running" | "done" | "failed" | "skipped";
+export type AgentStepStatus =
+  "ready" | "needs_confirmation" | "queued" | "running" | "done" | "failed" | "skipped";
 export interface AgentStep {
   id: string;
   key: string;
@@ -3384,16 +3703,42 @@ export interface AgentRun {
   teamId: string;
   goal: string;
   goalSpec?: {
-    primaryAction: "navigate" | "read" | "analyze" | "create" | "update" | "record" | "search" | "draft" | "export" | "send" | "manage" | "unknown";
+    primaryAction:
+      | "navigate"
+      | "read"
+      | "analyze"
+      | "create"
+      | "update"
+      | "record"
+      | "search"
+      | "draft"
+      | "export"
+      | "send"
+      | "manage"
+      | "unknown";
     primaryDomain: string;
     subject: string;
-    objectives: Array<{ id: string; action: string; domain: string; description: string; completionCriteria: string[] }>;
+    objectives: Array<{
+      id: string;
+      action: string;
+      domain: string;
+      description: string;
+      completionCriteria: string[];
+    }>;
     constraints: string[];
     completionCriteria: string[];
     compiledBy: "rules" | "model+rules";
   };
   summary: string;
-  status: "planning" | "awaiting_confirmation" | "running" | "paused" | "waiting_user" | "completed" | "failed" | "cancelled";
+  status:
+    | "planning"
+    | "awaiting_confirmation"
+    | "running"
+    | "paused"
+    | "waiting_user"
+    | "completed"
+    | "failed"
+    | "cancelled";
   iteration: number;
   maxIterations: number;
   progress: number;
@@ -3403,7 +3748,12 @@ export interface AgentRun {
   updatedAt: string;
   expiresAt: string;
   steps: AgentStep[];
-  events: Array<{ id: string; type: "plan" | "step" | "approval" | "result" | "error" | "assistant"; message: string; createdAt: string }>;
+  events: Array<{
+    id: string;
+    type: "plan" | "step" | "approval" | "result" | "error" | "assistant";
+    message: string;
+    createdAt: string;
+  }>;
 }
 
 export interface AgentPlanningProgress {
@@ -3453,7 +3803,8 @@ export interface AgentMemory {
 }
 
 export type AgentKnowledgeStatus = "draft" | "review" | "published" | "archived";
-export type AgentKnowledgeKind = "system" | "module" | "workflow" | "policy" | "field" | "playbook" | "failure_case";
+export type AgentKnowledgeKind =
+  "system" | "module" | "workflow" | "policy" | "field" | "playbook" | "failure_case";
 export interface AgentKnowledgeDocument {
   id: string;
   ownerId: string;
@@ -3551,12 +3902,33 @@ export interface AgentTuningInspection {
       destructiveConfirmationRequired: boolean;
     };
   };
-  skills: Array<{ id: string; name: string; version: string; score: number; reasons: string[]; toolRefs: string[] }>;
-  knowledge: Array<{ id: string; title: string; module: string; version: string; score: number; reasons: string[] }>;
+  skills: Array<{
+    id: string;
+    name: string;
+    version: string;
+    score: number;
+    reasons: string[];
+    toolRefs: string[];
+  }>;
+  knowledge: Array<{
+    id: string;
+    title: string;
+    module: string;
+    version: string;
+    score: number;
+    reasons: string[];
+  }>;
   toolRefs: string[];
 }
 
-export type AgentTriggerEventType = "lead_overdue" | "customer_reply" | "stalled_deal" | "next_action_due" | "health_decline" | "communication_unread" | "prospect_completed";
+export type AgentTriggerEventType =
+  | "lead_overdue"
+  | "customer_reply"
+  | "stalled_deal"
+  | "next_action_due"
+  | "health_decline"
+  | "communication_unread"
+  | "prospect_completed";
 export interface AgentTriggerRule {
   id: string;
   name: string;
@@ -3581,11 +3953,40 @@ export interface AgentTriggerEvent {
   createdAt: string;
 }
 export interface AgentGovernance {
-  last24Hours: { calls: number; successes: number; failures: number; fallbackCalls: number; successRate: number; averageLatencyMs: number; totalTokens: number; estimatedCostUsd: number };
+  last24Hours: {
+    calls: number;
+    successes: number;
+    failures: number;
+    fallbackCalls: number;
+    successRate: number;
+    averageLatencyMs: number;
+    totalTokens: number;
+    estimatedCostUsd: number;
+  };
   budgets: { dailyUsd: number; missionUsd: number };
   routes: { planning: string; evaluation: string; fallbackEnabled: boolean };
-  recentCalls: Array<{ id: string; purpose: "planning" | "evaluation"; provider: string; model: string; routeIndex: number; success: boolean; inputTokens: number; outputTokens: number; estimatedCostUsd: number; latencyMs: number; error: string; createdAt: string }>;
-  evaluations: Array<{ id: string; version: string; passed: number; total: number; results: Array<{ id: string; name: string; passed: boolean; detail: string }>; createdAt: string }>;
+  recentCalls: Array<{
+    id: string;
+    purpose: "planning" | "evaluation";
+    provider: string;
+    model: string;
+    routeIndex: number;
+    success: boolean;
+    inputTokens: number;
+    outputTokens: number;
+    estimatedCostUsd: number;
+    latencyMs: number;
+    error: string;
+    createdAt: string;
+  }>;
+  evaluations: Array<{
+    id: string;
+    version: string;
+    passed: number;
+    total: number;
+    results: Array<{ id: string; name: string; passed: boolean; detail: string }>;
+    createdAt: string;
+  }>;
 }
 
 interface OutreachSequenceStep {
@@ -3687,7 +4088,14 @@ export interface CustomerMaintenanceWatch {
 }
 
 export interface AgentUiAction {
-  type: "navigate" | "open_customer" | "open_lead" | "open_development_email" | "open_communication" | "open_research" | "refresh";
+  type:
+    | "navigate"
+    | "open_customer"
+    | "open_lead"
+    | "open_development_email"
+    | "open_communication"
+    | "open_research"
+    | "refresh";
   view?: string;
   customerId?: string;
   leadId?: string;

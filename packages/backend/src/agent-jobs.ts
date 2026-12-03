@@ -9,12 +9,10 @@ export const PROSPECT_RUN_ORCHESTRATE_JOB_TYPE = "prospect.orchestrate";
 export const PROSPECT_RUN_PROVIDER_FETCH_JOB_TYPE = "prospect.provider.fetch";
 const PROSPECT_RUN_BRIDGE_JOB_TYPES = new Set([
   PROSPECT_RUN_ORCHESTRATE_JOB_TYPE,
-  PROSPECT_RUN_PROVIDER_FETCH_JOB_TYPE
+  PROSPECT_RUN_PROVIDER_FETCH_JOB_TYPE,
 ]);
 
-export function isProspectRunBridgeJob(
-  job: Pick<AgentJob, "jobType">
-) {
+export function isProspectRunBridgeJob(job: Pick<AgentJob, "jobType">) {
   return PROSPECT_RUN_BRIDGE_JOB_TYPES.has(job.jobType);
 }
 
@@ -25,12 +23,14 @@ function assertGenericAgentJob(job: Pick<AgentJob, "jobType">) {
 }
 
 function idempotencySecret() {
-  return process.env.AGENT_JOB_ENCRYPTION_KEY
-    || process.env.PROVIDER_CREDENTIAL_KEY
-    || process.env.JWT_SECRET
-    || process.env.DATABASE_URL
-    || process.env.MYSQL_URL
-    || "goodjob-agent-job-idempotency-development";
+  return (
+    process.env.AGENT_JOB_ENCRYPTION_KEY ||
+    process.env.PROVIDER_CREDENTIAL_KEY ||
+    process.env.JWT_SECRET ||
+    process.env.DATABASE_URL ||
+    process.env.MYSQL_URL ||
+    "goodjob-agent-job-idempotency-development"
+  );
 }
 
 function idempotencyDigest(value: string) {
@@ -52,7 +52,7 @@ function safeFailureMessage(errorCode: string) {
     PROVIDER_POLICY_BLOCKED: "当前任务不符合来源使用策略，已停止执行",
     BUDGET_LIMIT_REACHED: "当前团队预算已达到上限",
     EXECUTION_INTERRUPTED: "服务重启前任务未完成，请手动重试",
-    CANCELLED_BY_USER: "任务已由用户取消"
+    CANCELLED_BY_USER: "任务已由用户取消",
   };
   return messages[errorCode] || "任务执行失败，请稍后重试或联系管理员";
 }
@@ -74,7 +74,7 @@ export interface EnqueueAgentJobInput {
 
 export function findAgentJobByIdempotency(
   store: CrmStore,
-  input: Pick<EnqueueAgentJobInput, "teamId" | "jobType" | "idempotencyKey">
+  input: Pick<EnqueueAgentJobInput, "teamId" | "jobType" | "idempotencyKey">,
 ) {
   const teamId = input.teamId.trim();
   const jobType = input.jobType.trim();
@@ -82,36 +82,30 @@ export function findAgentJobByIdempotency(
   if (!teamId || !jobType || !idempotencyKey) return undefined;
   if (PROSPECT_RUN_BRIDGE_JOB_TYPES.has(jobType)) return undefined;
   const digest = idempotencyDigest(idempotencyKey);
-  const primary = store.agentJobs.find((item) =>
-    item.teamId === teamId
-    && item.jobType === jobType
-    && item.idempotencyKey === digest
+  const primary = store.agentJobs.find(
+    (item) => item.teamId === teamId && item.jobType === jobType && item.idempotencyKey === digest,
   );
   if (primary) return primary;
-  const alias = store.agentJobIdempotencyAliases.find((item) =>
-    item.teamId === teamId
-    && item.jobType === jobType
-    && item.idempotencyKey === digest
+  const alias = store.agentJobIdempotencyAliases.find(
+    (item) => item.teamId === teamId && item.jobType === jobType && item.idempotencyKey === digest,
   );
   if (!alias) return undefined;
-  return store.agentJobs.find((item) =>
-    item.id === alias.jobId
-    && item.teamId === teamId
-    && item.jobType === jobType
+  return store.agentJobs.find(
+    (item) => item.id === alias.jobId && item.teamId === teamId && item.jobType === jobType,
   );
 }
 
 export function attachAgentJobIdempotencyAlias(
   store: CrmStore,
   job: AgentJob,
-  rawIdempotencyKey: string
+  rawIdempotencyKey: string,
 ) {
   assertGenericAgentJob(job);
-  if (!store.agentJobs.some((item) =>
-    item.id === job.id
-    && item.teamId === job.teamId
-    && item.jobType === job.jobType
-  )) {
+  if (
+    !store.agentJobs.some(
+      (item) => item.id === job.id && item.teamId === job.teamId && item.jobType === job.jobType,
+    )
+  ) {
     throw new Error("幂等别名目标任务不存在");
   }
   const idempotencyKey = rawIdempotencyKey.trim();
@@ -120,19 +114,17 @@ export function attachAgentJobIdempotencyAlias(
   if (job.idempotencyKey === digest) {
     return { alias: null, duplicate: true };
   }
-  const primary = store.agentJobs.find((item) =>
-    item.teamId === job.teamId
-    && item.jobType === job.jobType
-    && item.idempotencyKey === digest
+  const primary = store.agentJobs.find(
+    (item) =>
+      item.teamId === job.teamId && item.jobType === job.jobType && item.idempotencyKey === digest,
   );
   if (primary) {
     if (primary.id === job.id) return { alias: null, duplicate: true };
     throw new Error("该幂等键已绑定其他任务");
   }
-  const existing = store.agentJobIdempotencyAliases.find((item) =>
-    item.teamId === job.teamId
-    && item.jobType === job.jobType
-    && item.idempotencyKey === digest
+  const existing = store.agentJobIdempotencyAliases.find(
+    (item) =>
+      item.teamId === job.teamId && item.jobType === job.jobType && item.idempotencyKey === digest,
   );
   if (existing) {
     if (existing.jobId === job.id) return { alias: existing, duplicate: true };
@@ -144,7 +136,7 @@ export function attachAgentJobIdempotencyAlias(
     teamId: job.teamId,
     jobType: job.jobType,
     idempotencyKey: digest,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   };
   store.agentJobIdempotencyAliases.unshift(alias);
   return { alias, duplicate: false };
@@ -170,7 +162,7 @@ export function enqueueAgentJob(store: CrmStore, input: EnqueueAgentJobInput) {
   const existing = findAgentJobByIdempotency(store, {
     teamId,
     jobType,
-    idempotencyKey
+    idempotencyKey,
   });
   if (existing) return { job: existing, duplicate: true };
 
@@ -201,7 +193,7 @@ export function enqueueAgentJob(store: CrmStore, input: EnqueueAgentJobInput) {
     traceId: (input.traceId || `trace_${randomUUID()}`).trim().slice(0, 100),
     startedAt: "",
     finishedAt: "",
-    createdAt
+    createdAt,
   };
   store.agentJobs.unshift(job);
   return { job, duplicate: false };
@@ -210,9 +202,7 @@ export function enqueueAgentJob(store: CrmStore, input: EnqueueAgentJobInput) {
 export interface RegisterProspectRunBridgeJobInput {
   teamId: string;
   ownerId: string;
-  jobType:
-    | typeof PROSPECT_RUN_ORCHESTRATE_JOB_TYPE
-    | typeof PROSPECT_RUN_PROVIDER_FETCH_JOB_TYPE;
+  jobType: typeof PROSPECT_RUN_ORCHESTRATE_JOB_TYPE | typeof PROSPECT_RUN_PROVIDER_FETCH_JOB_TYPE;
   aggregateId: string;
   parentJobId: string;
   priority: number;
@@ -224,27 +214,25 @@ export interface RegisterProspectRunBridgeJobInput {
 
 export function registerProspectRunBridgeJob(
   store: CrmStore,
-  input: RegisterProspectRunBridgeJobInput
+  input: RegisterProspectRunBridgeJobInput,
 ) {
-  const owner = store.users.find((item) =>
-    item.id === input.ownerId
-    && item.teamId === input.teamId
-    && item.status === "active"
+  const owner = store.users.find(
+    (item) => item.id === input.ownerId && item.teamId === input.teamId && item.status === "active",
   );
   if (!owner) throw new Error("搜索运行桥接任务负责人无效");
   if (!PROSPECT_RUN_BRIDGE_JOB_TYPES.has(input.jobType)) {
     throw new Error("搜索运行桥接任务类型无效");
   }
-  if (input.jobType === PROSPECT_RUN_ORCHESTRATE_JOB_TYPE
-    && input.parentJobId) {
+  if (input.jobType === PROSPECT_RUN_ORCHESTRATE_JOB_TYPE && input.parentJobId) {
     throw new Error("搜索运行父桥接任务不能引用父任务");
   }
   if (input.jobType === PROSPECT_RUN_PROVIDER_FETCH_JOB_TYPE) {
-    const parent = store.agentJobs.find((item) =>
-      item.id === input.parentJobId
-      && item.teamId === input.teamId
-      && item.ownerId === input.ownerId
-      && item.jobType === PROSPECT_RUN_ORCHESTRATE_JOB_TYPE
+    const parent = store.agentJobs.find(
+      (item) =>
+        item.id === input.parentJobId &&
+        item.teamId === input.teamId &&
+        item.ownerId === input.ownerId &&
+        item.jobType === PROSPECT_RUN_ORCHESTRATE_JOB_TYPE,
     );
     if (!parent) throw new Error("搜索运行子桥接任务缺少同域父任务");
   }
@@ -256,7 +244,7 @@ export function registerProspectRunBridgeJob(
     id,
     teamId: input.teamId,
     ownerId: input.ownerId,
-    jobType: input.jobType
+    jobType: input.jobType,
   };
   const job: AgentJob = {
     ...context,
@@ -277,7 +265,7 @@ export function registerProspectRunBridgeJob(
     traceId: `trace_${randomUUID()}`,
     startedAt: "",
     finishedAt: "",
-    createdAt: input.createdAt
+    createdAt: input.createdAt,
   };
   store.agentJobs.push(job);
   return job;
@@ -366,8 +354,8 @@ export function recoverInterruptedAgentJobs(store: CrmStore, jobType: string) {
     throw new Error("搜索运行桥接任务不能通过通用恢复入口处理");
   }
   const now = new Date().toISOString();
-  const recovered = store.agentJobs.filter((job) =>
-    job.jobType === jobType && job.status === "running"
+  const recovered = store.agentJobs.filter(
+    (job) => job.jobType === jobType && job.status === "running",
   );
   recovered.forEach((job) => {
     job.status = "failed";
@@ -400,7 +388,7 @@ export function publicAgentJob(job: AgentJob) {
     traceId: job.traceId,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
-    createdAt: job.createdAt
+    createdAt: job.createdAt,
   };
 }
 

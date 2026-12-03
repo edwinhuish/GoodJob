@@ -9,7 +9,7 @@ import type {
   OutreachStageKey,
   ProspectReplyClassification,
   ProspectTouchpoint,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 
 // ---------------------------------------------------------------------------
@@ -48,7 +48,7 @@ const STAGE_META: Record<OutreachJourneyStageKey, OutreachJourneyStageMeta> = {
     description: "还没有给这家客户发过开发信。",
     nextStepLabel: "发送首封开发信",
     canSend: true,
-    blockReason: ""
+    blockReason: "",
   },
   first_touch_sent: {
     key: "first_touch_sent",
@@ -57,7 +57,7 @@ const STAGE_META: Record<OutreachJourneyStageKey, OutreachJourneyStageMeta> = {
     description: "首封开发信已投出，正在等待客户回复。",
     nextStepLabel: "发送第 2 封（补充价值与案例）",
     canSend: true,
-    blockReason: ""
+    blockReason: "",
   },
   following_up: {
     key: "following_up",
@@ -66,7 +66,7 @@ const STAGE_META: Record<OutreachJourneyStageKey, OutreachJourneyStageMeta> = {
     description: "已发出 2 封及以上，客户仍未回复。",
     nextStepLabel: "发送下一封跟进（收尾式提醒）",
     canSend: true,
-    blockReason: ""
+    blockReason: "",
   },
   replied_interested: {
     key: "replied_interested",
@@ -75,7 +75,7 @@ const STAGE_META: Record<OutreachJourneyStageKey, OutreachJourneyStageMeta> = {
     description: "客户已回信，属于可继续推进的信号。",
     nextStepLabel: "发送回复跟进信（承接需求）",
     canSend: true,
-    blockReason: ""
+    blockReason: "",
   },
   replied_negative: {
     key: "replied_negative",
@@ -84,7 +84,7 @@ const STAGE_META: Record<OutreachJourneyStageKey, OutreachJourneyStageMeta> = {
     description: "客户明确拒绝或要求退订，系统已停止向其发送。",
     nextStepLabel: "不再发送",
     canSend: false,
-    blockReason: "客户已明确拒绝或要求退订，任何继续发送都会违反外发合规约束。"
+    blockReason: "客户已明确拒绝或要求退订，任何继续发送都会违反外发合规约束。",
   },
   bounced: {
     key: "bounced",
@@ -93,7 +93,7 @@ const STAGE_META: Record<OutreachJourneyStageKey, OutreachJourneyStageMeta> = {
     description: "收件地址无效导致退信，需要先补充有效联系方式。",
     nextStepLabel: "先补充有效联系方式",
     canSend: false,
-    blockReason: "上一次投递被退回，同一个地址再发还会失败；请先在客户资料里补一个有效邮箱。"
+    blockReason: "上一次投递被退回，同一个地址再发还会失败；请先在客户资料里补一个有效邮箱。",
   },
   converted: {
     key: "converted",
@@ -102,8 +102,8 @@ const STAGE_META: Record<OutreachJourneyStageKey, OutreachJourneyStageMeta> = {
     description: "这家客户已经回流到正式线索或客户档案，后续按正式业务流程跟进。",
     nextStepLabel: "在线索 / 客户流程中跟进",
     canSend: true,
-    blockReason: ""
-  }
+    blockReason: "",
+  },
 };
 
 export function outreachJourneyStageMeta(key: OutreachJourneyStageKey) {
@@ -118,7 +118,7 @@ const REPLY_LABELS: Record<ProspectReplyClassification, string> = {
   rejected: "明确拒绝",
   unsubscribed: "要求退订",
   bounced: "联系方式退信",
-  auto_unknown: "自动回复 / 待判断"
+  auto_unknown: "自动回复 / 待判断",
 };
 
 const NEGATIVE_CLASSIFICATIONS: ProspectReplyClassification[] = ["rejected", "unsubscribed"];
@@ -158,17 +158,21 @@ function ownerNameOf(store: CrmStore, ownerId: string) {
 }
 
 function emailFromCandidate(candidate: WebsiteOpportunity) {
-  const direct = (candidate.contactInfo || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu)?.[0];
-  return direct
-    || (candidate.extractedContacts || []).flatMap((item) => item.emails || [])[0]
-    || candidate.lastDevelopmentEmailTo
-    || "";
+  const direct = (candidate.contactInfo || "").match(
+    /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu,
+  )?.[0];
+  return (
+    direct ||
+    (candidate.extractedContacts || []).flatMap((item) => item.emails || [])[0] ||
+    candidate.lastDevelopmentEmailTo ||
+    ""
+  );
 }
 
 export function resolveOutreachJourneyEntity(
   store: CrmStore,
   entityType: OutreachJourneyEntityType,
-  entityId: string
+  entityId: string,
 ): OutreachJourneyEntity | undefined {
   const id = (entityId || "").trim();
   if (!id) return undefined;
@@ -181,17 +185,22 @@ export function resolveOutreachJourneyEntity(
     customer = store.customers.find((item) => item.id === id);
     if (!customer) return undefined;
     lead = store.leads.find((item) => item.convertedCustomerId === customer!.id && !item.deletedAt);
-    if (lead?.externalId) candidate = store.websiteOpportunities.find((item) => item.id === lead!.externalId);
+    if (lead?.externalId)
+      candidate = store.websiteOpportunities.find((item) => item.id === lead!.externalId);
   } else if (entityType === "lead") {
     lead = store.leads.find((item) => item.id === id && !item.deletedAt);
     if (!lead) return undefined;
-    if (lead.convertedCustomerId) customer = store.customers.find((item) => item.id === lead!.convertedCustomerId);
-    if (lead.externalId) candidate = store.websiteOpportunities.find((item) => item.id === lead!.externalId);
+    if (lead.convertedCustomerId)
+      customer = store.customers.find((item) => item.id === lead!.convertedCustomerId);
+    if (lead.externalId)
+      candidate = store.websiteOpportunities.find((item) => item.id === lead!.externalId);
   } else {
     candidate = store.websiteOpportunities.find((item) => item.id === id);
     if (!candidate) return undefined;
-    if (candidate.leadId) lead = store.leads.find((item) => item.id === candidate!.leadId && !item.deletedAt);
-    if (candidate.customerId) customer = store.customers.find((item) => item.id === candidate!.customerId);
+    if (candidate.leadId)
+      lead = store.leads.find((item) => item.id === candidate!.leadId && !item.deletedAt);
+    if (candidate.customerId)
+      customer = store.customers.find((item) => item.id === candidate!.customerId);
     if (!customer && lead?.convertedCustomerId) {
       customer = store.customers.find((item) => item.id === lead!.convertedCustomerId);
     }
@@ -219,7 +228,7 @@ export function resolveOutreachJourneyEntity(
     convertedToCustomer: Boolean(customer),
     suppressed: Boolean(suppressedReason),
     suppressedReason,
-    nextFollowAt: candidate?.nextFollowAt || lead?.nextFollowAt || customer?.nextReminder || ""
+    nextFollowAt: candidate?.nextFollowAt || lead?.nextFollowAt || customer?.nextReminder || "",
   };
 }
 
@@ -278,7 +287,7 @@ const SOURCE_LABELS: Record<string, string> = {
   agent_send: "AI Agent 发送",
   lead_send: "线索单发",
   outreach_plan: "自动发送方案",
-  journey_stage_send: "开发信档案 · 按阶段发送"
+  journey_stage_send: "开发信档案 · 按阶段发送",
 };
 
 export function outreachSourceLabel(source: string) {
@@ -310,12 +319,13 @@ function journeyScope(entity: OutreachJourneyEntity): JourneyScope {
   return {
     candidateIds: new Set([entity.candidateId].filter(Boolean)),
     leadIds: new Set([entity.leadId].filter(Boolean)),
-    customerIds: new Set([entity.customerId].filter(Boolean))
+    customerIds: new Set([entity.customerId].filter(Boolean)),
   };
 }
 
 function touchpointInScope(touchpoint: ProspectTouchpoint, scope: JourneyScope) {
-  if (touchpoint.prospectCandidateId && scope.candidateIds.has(touchpoint.prospectCandidateId)) return true;
+  if (touchpoint.prospectCandidateId && scope.candidateIds.has(touchpoint.prospectCandidateId))
+    return true;
   if (touchpoint.leadId && scope.leadIds.has(touchpoint.leadId)) return true;
   if (touchpoint.customerId && scope.customerIds.has(touchpoint.customerId)) return true;
   return false;
@@ -332,10 +342,11 @@ function logInScope(log: OutboundEmailLog, scope: JourneyScope) {
 function batchLabelsFor(store: CrmStore, scope: JourneyScope) {
   const labels = new Map<string, string>();
   const matchItem = (item: { candidateId: string; leadId?: string }) =>
-    (item.candidateId && scope.candidateIds.has(item.candidateId))
-    || Boolean(item.leadId && scope.leadIds.has(item.leadId));
+    (item.candidateId && scope.candidateIds.has(item.candidateId)) ||
+    Boolean(item.leadId && scope.leadIds.has(item.leadId));
   for (const batch of store.prospectOutreachBatches) {
-    if (batch.items.some(matchItem)) labels.set(batch.id, `手动批次 · ${batch.createdAt.slice(0, 16).replace("T", " ")}`);
+    if (batch.items.some(matchItem))
+      labels.set(batch.id, `手动批次 · ${batch.createdAt.slice(0, 16).replace("T", " ")}`);
   }
   for (const plan of store.prospectOutreachPlans) {
     if (plan.items.some(matchItem)) labels.set(plan.id, `自动方案 · ${plan.name}`);
@@ -346,7 +357,7 @@ function batchLabelsFor(store: CrmStore, scope: JourneyScope) {
 function collectOutreachEmails(
   store: CrmStore,
   scope: JourneyScope,
-  batchLabels: Map<string, string>
+  batchLabels: Map<string, string>,
 ): OutreachJourneyEmail[] {
   const indexByMessageId = new Map<string, OutreachJourneyEmail>();
   const indexByFallback = new Map<string, OutreachJourneyEmail>();
@@ -381,7 +392,7 @@ function collectOutreachEmails(
       lastOpenedAt: existing.lastOpenedAt || incoming.lastOpenedAt,
       lastClickedAt: existing.lastClickedAt || incoming.lastClickedAt,
       repliedAt: existing.repliedAt || incoming.repliedAt,
-      bouncedAt: existing.bouncedAt || incoming.bouncedAt
+      bouncedAt: existing.bouncedAt || incoming.bouncedAt,
     });
   };
 
@@ -438,7 +449,7 @@ function collectOutreachEmails(
       lastOpenedAt: log.lastOpenedAt || "",
       lastClickedAt: log.lastClickedAt || "",
       repliedAt: log.repliedAt || "",
-      bouncedAt: log.bouncedAt || ""
+      bouncedAt: log.bouncedAt || "",
     });
   }
 
@@ -467,7 +478,7 @@ function collectOutreachEmails(
       lastOpenedAt: "",
       lastClickedAt: "",
       repliedAt: "",
-      bouncedAt: ""
+      bouncedAt: "",
     });
   }
 
@@ -478,11 +489,13 @@ function collectOutreachEmails(
       for (const step of item.steps) {
         if (step.status !== "sent" || !step.sentAt) continue;
         if (!item.recipient) continue;
-        const target = list.find((email) =>
-          !email.batchId
-          && email.recipient
-          && email.recipient.toLowerCase() === item.recipient.toLowerCase()
-          && Math.abs(new Date(email.sentAt).getTime() - new Date(step.sentAt).getTime()) < 6 * 3600_000
+        const target = list.find(
+          (email) =>
+            !email.batchId &&
+            email.recipient &&
+            email.recipient.toLowerCase() === item.recipient.toLowerCase() &&
+            Math.abs(new Date(email.sentAt).getTime() - new Date(step.sentAt).getTime()) <
+              6 * 3600_000,
         );
         if (!target) continue;
         target.batchId = batch.id;
@@ -499,11 +512,13 @@ function collectOutreachEmails(
       for (const step of item.steps) {
         if (step.status !== "sent" || !step.sentAt) continue;
         if (!item.recipient) continue;
-        const target = list.find((email) =>
-          !email.batchId
-          && email.recipient
-          && email.recipient.toLowerCase() === item.recipient.toLowerCase()
-          && Math.abs(new Date(email.sentAt).getTime() - new Date(step.sentAt).getTime()) < 6 * 3600_000
+        const target = list.find(
+          (email) =>
+            !email.batchId &&
+            email.recipient &&
+            email.recipient.toLowerCase() === item.recipient.toLowerCase() &&
+            Math.abs(new Date(email.sentAt).getTime() - new Date(step.sentAt).getTime()) <
+              6 * 3600_000,
         );
         if (!target) continue;
         target.batchId = plan.id;
@@ -530,9 +545,12 @@ function collectReplies(store: CrmStore, scope: JourneyScope): OutreachJourneyRe
   return store.prospectTouchpoints
     .filter((touchpoint) => touchpointInScope(touchpoint, scope))
     .filter((touchpoint) => touchpoint.direction === "inbound")
-    .filter((touchpoint) => touchpoint.eventType === "reply"
-      || touchpoint.eventType === "bounce"
-      || Boolean(touchpoint.replyClassification))
+    .filter(
+      (touchpoint) =>
+        touchpoint.eventType === "reply" ||
+        touchpoint.eventType === "bounce" ||
+        Boolean(touchpoint.replyClassification),
+    )
     .map((touchpoint) => ({
       id: touchpoint.id,
       occurredAt: touchpoint.occurredAt,
@@ -542,7 +560,7 @@ function collectReplies(store: CrmStore, scope: JourneyScope): OutreachJourneyRe
       subject: touchpoint.subject,
       content: touchpoint.content,
       contactValue: touchpoint.contactValue,
-      messageId: normalizeMessageId(touchpoint.messageId)
+      messageId: normalizeMessageId(touchpoint.messageId),
     }))
     .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
 }
@@ -565,7 +583,7 @@ export interface OutreachJourneyStageSnapshot {
 function deriveStage(
   entity: OutreachJourneyEntity,
   emails: OutreachJourneyEmail[],
-  replies: OutreachJourneyReply[]
+  replies: OutreachJourneyReply[],
 ): OutreachJourneyStageSnapshot {
   const outboundCount = emails.length;
   const lastSentAt = emails.at(-1)?.sentAt || "";
@@ -576,7 +594,9 @@ function deriveStage(
   let key: OutreachJourneyStageKey;
   if (lastReply?.eventType === "bounce" || lastReplyClassification === "bounced") {
     key = "bounced";
-  } else if (NEGATIVE_CLASSIFICATIONS.includes(lastReplyClassification as ProspectReplyClassification)) {
+  } else if (
+    NEGATIVE_CLASSIFICATIONS.includes(lastReplyClassification as ProspectReplyClassification)
+  ) {
     key = "replied_negative";
   } else if (lastReply) {
     key = "replied_interested";
@@ -609,7 +629,7 @@ function deriveStage(
     lastSentAt,
     lastReplyAt,
     lastReplyClassification,
-    lastReplyLabel: outreachReplyLabel(lastReplyClassification as ProspectReplyClassification)
+    lastReplyLabel: outreachReplyLabel(lastReplyClassification as ProspectReplyClassification),
   };
 }
 
@@ -695,11 +715,12 @@ function rowToRecord(row: BackgroundResearchRow): BackgroundResearchRecord {
     summary: row.summary || "",
     engine: row.engine,
     crmOnly: Boolean(row.crm_only),
-    payloadJson: typeof row.payload_json === "string"
-      ? row.payload_json
-      : JSON.stringify(row.payload_json || null),
+    payloadJson:
+      typeof row.payload_json === "string"
+        ? row.payload_json
+        : JSON.stringify(row.payload_json || null),
     createdAt: toIso(row.created_at),
-    createdBy: row.created_by
+    createdBy: row.created_by,
   };
 }
 
@@ -731,8 +752,8 @@ export class MysqlBackgroundResearchRepository {
         record.engine.slice(0, 200),
         record.crmOnly ? 1 : 0,
         record.payloadJson,
-        record.createdBy
-      ]
+        record.createdBy,
+      ],
     );
     return id;
   }
@@ -742,7 +763,7 @@ export class MysqlBackgroundResearchRepository {
       `SELECT * FROM background_research_records
         WHERE team_id = ? AND entity_type = ? AND entity_id = ?
         ORDER BY created_at DESC LIMIT ?`,
-      [teamId, entityType, entityId, Math.max(1, Math.min(100, limit))]
+      [teamId, entityType, entityId, Math.max(1, Math.min(100, limit))],
     );
     return rows.map(rowToRecord);
   }
@@ -827,7 +848,7 @@ export interface OutreachJourneyResearchLink {
 
 function summarizeResearch(
   record: BackgroundResearchRecord,
-  nameOf: (id: string) => string
+  nameOf: (id: string) => string,
 ): OutreachJourneyResearchSummary {
   return {
     id: record.id,
@@ -838,7 +859,7 @@ function summarizeResearch(
     crmOnly: record.crmOnly,
     createdAt: record.createdAt,
     createdBy: record.createdBy,
-    createdByName: nameOf(record.createdBy)
+    createdByName: nameOf(record.createdBy),
   };
 }
 
@@ -851,16 +872,20 @@ function researchPayloadForLink(record: BackgroundResearchRecord) {
     payload = {};
   }
   const facts = Array.isArray(payload.facts)
-    ? payload.facts.flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const raw = item as Record<string, unknown>;
-      const label = typeof raw.label === "string" ? raw.label : "";
-      const value = typeof raw.value === "string" ? raw.value : "";
-      return label || value ? [{ label, value }] : [];
-    }).slice(0, 18)
+    ? payload.facts
+        .flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const raw = item as Record<string, unknown>;
+          const label = typeof raw.label === "string" ? raw.label : "";
+          const value = typeof raw.value === "string" ? raw.value : "";
+          return label || value ? [{ label, value }] : [];
+        })
+        .slice(0, 18)
     : [];
   const opportunities = Array.isArray(payload.opportunities)
-    ? payload.opportunities.filter((item): item is string => typeof item === "string" && Boolean(item.trim())).slice(0, 4)
+    ? payload.opportunities
+        .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+        .slice(0, 4)
     : [];
   return { facts, opportunities };
 }
@@ -873,7 +898,7 @@ function researchPayloadForLink(record: BackgroundResearchRecord) {
  */
 export function buildOutreachResearchLinks(
   emails: OutreachJourneyEmail[],
-  records: BackgroundResearchRecord[]
+  records: BackgroundResearchRecord[],
 ): OutreachJourneyResearchLink[] {
   const asc = [...records].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return emails.map((email) => {
@@ -900,7 +925,7 @@ export function buildOutreachResearchLinks(
         researchAgeDays: null,
         angles: [],
         factsCount: 0,
-        verified: false
+        verified: false,
       };
     }
     const { facts, opportunities } = researchPayloadForLink(source);
@@ -908,12 +933,13 @@ export function buildOutreachResearchLinks(
     const angles = developmentEmailAngles(
       facts.map((fact) => `${fact.label} ${fact.value}`).join(" "),
       opportunities.join(" "),
-      source.summary
+      source.summary,
     );
-    const haystack = `${email.subject || ""}\n${email.body || email.bodyPreview || ""}`.toLowerCase();
+    const haystack =
+      `${email.subject || ""}\n${email.body || email.bodyPreview || ""}`.toLowerCase();
     const marked = angles.map((angle) => ({
       ...angle,
-      used: Boolean(angle.keyword) && haystack.includes(angle.keyword.toLowerCase())
+      used: Boolean(angle.keyword) && haystack.includes(angle.keyword.toLowerCase()),
     }));
     const ageMs = new Date(email.sentAt).getTime() - new Date(source.createdAt).getTime();
     return {
@@ -930,7 +956,7 @@ export function buildOutreachResearchLinks(
       researchAgeDays: Number.isFinite(ageMs) ? Math.max(0, Math.floor(ageMs / 86_400_000)) : null,
       angles: marked,
       factsCount: facts.length,
-      verified: marked.some((angle) => angle.used)
+      verified: marked.some((angle) => angle.used),
     };
   });
 }
@@ -939,7 +965,7 @@ export async function buildOutreachJourney(
   store: CrmStore,
   entityType: OutreachJourneyEntityType,
   entityId: string,
-  options: { researchLimit?: number } = {}
+  options: { researchLimit?: number } = {},
 ): Promise<OutreachJourneyView | undefined> {
   const entity = resolveOutreachJourneyEntity(store, entityType, entityId);
   if (!entity) return undefined;
@@ -958,7 +984,9 @@ export async function buildOutreachJourney(
   if (repository) {
     const collected: BackgroundResearchRecord[] = [];
     for (const key of researchKeys) {
-      collected.push(...await repository.list(entity.teamId, key.type, key.id, options.researchLimit || 10));
+      collected.push(
+        ...(await repository.list(entity.teamId, key.type, key.id, options.researchLimit || 10)),
+      );
     }
     researchRecords = collected
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -972,7 +1000,7 @@ export async function buildOutreachJourney(
       at: email.sentAt,
       title: `第 ${email.index} 封已发出 · ${email.subject || "（无主题）"}`,
       detail: `${email.sourceLabel}${email.batchName ? ` · ${email.batchName}` : ""} → ${email.recipient || "（未记录收件人）"}`,
-      tone: "green"
+      tone: "green",
     });
     if (email.openCount) {
       timeline.push({
@@ -980,7 +1008,7 @@ export async function buildOutreachJourney(
         at: email.lastOpenedAt || email.sentAt,
         title: `客户打开了第 ${email.index} 封（累计 ${email.openCount} 次）`,
         detail: email.subject,
-        tone: "blue"
+        tone: "blue",
       });
     }
     if (email.clickCount) {
@@ -989,13 +1017,15 @@ export async function buildOutreachJourney(
         at: email.lastClickedAt || email.sentAt,
         title: `客户点击了第 ${email.index} 封里的链接（累计 ${email.clickCount} 次）`,
         detail: email.subject,
-        tone: "blue"
+        tone: "blue",
       });
     }
   }
   for (const reply of replies) {
     const isBounce = reply.eventType === "bounce" || reply.classification === "bounced";
-    const isNegative = NEGATIVE_CLASSIFICATIONS.includes(reply.classification as ProspectReplyClassification);
+    const isNegative = NEGATIVE_CLASSIFICATIONS.includes(
+      reply.classification as ProspectReplyClassification,
+    );
     timeline.push({
       kind: isBounce ? "bounce" : isNegative ? "reject" : "reply",
       at: reply.occurredAt,
@@ -1003,7 +1033,7 @@ export async function buildOutreachJourney(
         ? "投递退信：收件地址无效"
         : `客户回复${reply.classificationLabel ? ` · ${reply.classificationLabel}` : ""}`,
       detail: textPreview(reply.content, 220) || reply.subject || "（无正文摘要）",
-      tone: isBounce || isNegative ? "red" : "green"
+      tone: isBounce || isNegative ? "red" : "green",
     });
   }
   for (const record of researchRecords) {
@@ -1012,7 +1042,7 @@ export async function buildOutreachJourney(
       at: record.createdAt,
       title: `AI 背调（评分 ${record.score} · ${textPreview(record.verdict, 40) || "未给结论"}）`,
       detail: textPreview(record.summary, 200) || record.engine,
-      tone: "blue"
+      tone: "blue",
     });
   }
   if (entity.convertedToLead || entity.convertedToCustomer) {
@@ -1021,8 +1051,13 @@ export async function buildOutreachJourney(
       kind: "convert",
       at: convertedAt,
       title: entity.convertedToCustomer ? "已回流为客户档案" : "已回流为正式线索",
-      detail: [entity.leadId ? `线索 ${entity.leadId}` : "", entity.customerId ? `客户 ${entity.customerId}` : ""].filter(Boolean).join(" · "),
-      tone: "blue"
+      detail: [
+        entity.leadId ? `线索 ${entity.leadId}` : "",
+        entity.customerId ? `客户 ${entity.customerId}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      tone: "blue",
     });
   }
   timeline.sort((a, b) => b.at.localeCompare(a.at));
@@ -1042,23 +1077,32 @@ export async function buildOutreachJourney(
         coverage: {
           total: emails.length,
           linked: links.filter((link) => link.linked).length,
-          verified: links.filter((link) => link.verified).length
-        }
+          verified: links.filter((link) => link.verified).length,
+        },
       };
     })(),
     batches: [...batchLabels.entries()].map(([id, label]) => ({ id, label })),
     stats: {
       outboundCount: emails.length,
-      replyCount: replies.filter((reply) => reply.eventType !== "bounce" && reply.classification !== "bounced").length,
+      replyCount: replies.filter(
+        (reply) => reply.eventType !== "bounce" && reply.classification !== "bounced",
+      ).length,
       openCount: emails.reduce((sum, email) => sum + (email.openCount || 0), 0),
       clickCount: emails.reduce((sum, email) => sum + (email.clickCount || 0), 0),
-      bounceCount: replies.filter((reply) => reply.eventType === "bounce" || reply.classification === "bounced").length,
+      bounceCount: replies.filter(
+        (reply) => reply.eventType === "bounce" || reply.classification === "bounced",
+      ).length,
       firstSentAt: emails.at(0)?.sentAt || "",
       lastSentAt: emails.at(-1)?.sentAt || "",
       /** 最近一次被打开的时刻（各封的最后打开时间取最大）；一次没打开为空 */
-      lastOpenedAt: emails.map((email) => email.lastOpenedAt || "").filter(Boolean).sort().at(-1) || "",
-      lastEventAt: timeline.at(0)?.at || ""
-    }
+      lastOpenedAt:
+        emails
+          .map((email) => email.lastOpenedAt || "")
+          .filter(Boolean)
+          .sort()
+          .at(-1) || "",
+      lastEventAt: timeline.at(0)?.at || "",
+    },
   };
 }
 
@@ -1111,7 +1155,7 @@ export interface OutreachJourneyOverview {
  */
 export async function listOutreachJourneyOverview(
   store: CrmStore,
-  options: { ownerId?: string; teamId?: string } = {}
+  options: { ownerId?: string; teamId?: string } = {},
 ): Promise<OutreachJourneyOverview> {
   const ownerFilter = options.ownerId || "";
   const seen = new Set<string>();
@@ -1132,7 +1176,11 @@ export async function listOutreachJourneyOverview(
   }
   for (const log of store.outboundEmailLogs) {
     if (ownerFilter && log.ownerId !== ownerFilter) continue;
-    if (log.entityType === "customer" || log.entityType === "lead" || log.entityType === "prospect_candidate") {
+    if (
+      log.entityType === "customer" ||
+      log.entityType === "lead" ||
+      log.entityType === "prospect_candidate"
+    ) {
       push(log.entityType, log.entityId);
     }
   }
@@ -1149,9 +1197,10 @@ export async function listOutreachJourneyOverview(
     const replies = collectReplies(store, scope);
     const stage = deriveStage(entity, emails, replies);
     const researchRepository = getBackgroundResearchRepository();
-    const research = researchRepository && entity.customerId
-      ? (await researchRepository.list(entity.teamId, "customer", entity.customerId, 1))[0]
-      : undefined;
+    const research =
+      researchRepository && entity.customerId
+        ? (await researchRepository.list(entity.teamId, "customer", entity.customerId, 1))[0]
+        : undefined;
     items.push({
       entityType: entity.entityType,
       entityId: entity.entityId,
@@ -1169,14 +1218,20 @@ export async function listOutreachJourneyOverview(
       replyCount: stage.key === "replied_interested" || stage.key === "replied_negative" ? 1 : 0,
       lastReplyAt: stage.lastReplyAt,
       lastReplyLabel: stage.lastReplyLabel,
-      bounceCount: replies.filter((reply) => reply.eventType === "bounce" || reply.classification === "bounced").length,
+      bounceCount: replies.filter(
+        (reply) => reply.eventType === "bounce" || reply.classification === "bounced",
+      ).length,
       openCount: emails.reduce((sum, email) => sum + (email.openCount || 0), 0),
       clickCount: emails.reduce((sum, email) => sum + (email.clickCount || 0), 0),
       converted: entity.convertedToCustomer || entity.convertedToLead,
-      convertedTo: entity.convertedToCustomer ? "客户档案" : entity.convertedToLead ? "正式线索" : "",
+      convertedTo: entity.convertedToCustomer
+        ? "客户档案"
+        : entity.convertedToLead
+          ? "正式线索"
+          : "",
       nextFollowAt: entity.nextFollowAt,
       researchScore: research ? research.score : null,
-      researchAt: research ? research.createdAt : ""
+      researchAt: research ? research.createdAt : "",
     });
   }
 
@@ -1190,10 +1245,12 @@ export async function listOutreachJourneyOverview(
     summary: {
       total: items.length,
       byStage,
-      replied: items.filter((item) => item.stageKey === "replied_interested" || item.stageKey === "replied_negative").length,
+      replied: items.filter(
+        (item) => item.stageKey === "replied_interested" || item.stageKey === "replied_negative",
+      ).length,
       converted: items.filter((item) => item.converted).length,
-      bounced: items.filter((item) => item.stageKey === "bounced").length
-    }
+      bounced: items.filter((item) => item.stageKey === "bounced").length,
+    },
   };
 }
 
@@ -1214,7 +1271,19 @@ export interface OutreachJourneyDraft {
 }
 
 /** 联系人字段常见占位值：不能拿它当称呼，否则会写出「Hi 待维护」 */
-const PLACEHOLDER_CONTACTS = new Set(["待维护", "未维护", "待补充", "未知", "无", "-", "—", "n/a", "na", "todo", "tbd"]);
+const PLACEHOLDER_CONTACTS = new Set([
+  "待维护",
+  "未维护",
+  "待补充",
+  "未知",
+  "无",
+  "-",
+  "—",
+  "n/a",
+  "na",
+  "todo",
+  "tbd",
+]);
 
 function defaultContactName(entity: OutreachJourneyEntity) {
   const name = (entity.contact || "").trim();
@@ -1225,7 +1294,7 @@ function defaultContactName(entity: OutreachJourneyEntity) {
 export function buildOutreachJourneyDraft(
   entity: OutreachJourneyEntity,
   stage: OutreachJourneyStageSnapshot,
-  emails: OutreachJourneyEmail[]
+  emails: OutreachJourneyEmail[],
 ): OutreachJourneyDraft {
   const name = defaultContactName(entity);
   const company = entity.company || "your company";
@@ -1235,14 +1304,12 @@ export function buildOutreachJourneyDraft(
   const stepIndex = sentCount + 1;
   const lastSubject = emails.at(-1)?.subject || "";
 
-  const footer = [
-    "",
-    "Best regards,",
-    "{{sender}}"
-  ].join("\n");
+  const footer = ["", "Best regards,", "{{sender}}"].join("\n");
 
   if (stage.key === "replied_interested") {
-    const replyHint = emails.length ? `Thanks again for getting back to us about "${lastSubject}".` : "Thanks for getting back to us.";
+    const replyHint = emails.length
+      ? `Thanks again for getting back to us about "${lastSubject}".`
+      : "Thanks for getting back to us.";
     return {
       stageKey: stage.key,
       stepIndex,
@@ -1256,12 +1323,12 @@ export function buildOutreachJourneyDraft(
         "  · MOQ, lead time and packaging options",
         "  · reference customers in your region",
         "Could you share the specification or target price you are working with? Then I will come back with a concrete quotation.",
-        footer
+        footer,
       ].join("\n"),
       tips: [
         "客户已回复，这封信的目标是「把兴趣转成明确需求」，不要重新做一遍公司介绍。",
-        "如果客户在回信里提了具体问题，先逐条回答，再补充上面的信息。"
-      ]
+        "如果客户在回信里提了具体问题，先逐条回答，再补充上面的信息。",
+      ],
     };
   }
 
@@ -1277,11 +1344,11 @@ export function buildOutreachJourneyDraft(
         "If you still want an outreach-format email, treat this as a soft check-in:",
         "  · confirm the current requirement is still valid",
         "  · confirm who the decision maker is",
-        footer
+        footer,
       ].join("\n"),
       tips: [
-        "这家客户已经回流到正式线索/客户，建议直接在线索或客户流程里跟进，不要再用开发信节奏打扰。"
-      ]
+        "这家客户已经回流到正式线索/客户，建议直接在线索或客户流程里跟进，不要再用开发信节奏打扰。",
+      ],
     };
   }
 
@@ -1299,12 +1366,12 @@ export function buildOutreachJourneyDraft(
         "  · flexible MOQ for a first trial order",
         "  · export documentation handled end to end",
         "Would it make sense to send you our catalogue and a price indication for your reference?",
-        footer
+        footer,
       ].join("\n"),
       tips: [
         "首触信不要堆参数，只做「我是谁 + 我能解决什么 + 一个轻量提问」。",
-        "确认收件人是采购决策人；如果是 info@ 这类通用邮箱，回复率会明显偏低。"
-      ]
+        "确认收件人是采购决策人；如果是 info@ 这类通用邮箱，回复率会明显偏低。",
+      ],
     };
   }
 
@@ -1322,12 +1389,12 @@ export function buildOutreachJourneyDraft(
         "  · we support OEM / ODM and private label",
         "  · sample order can be arranged before any bulk commitment",
         "If this is not the right time, just let me know and I will follow up later.",
-        footer
+        footer,
       ].join("\n"),
       tips: [
         "第 2 封要给「新信息」（案例 / 资质 / 样品政策），只重复第一封等于白发。",
-        "结尾留一个体面的退出选项，可以降低被标记为垃圾邮件的概率。"
-      ]
+        "结尾留一个体面的退出选项，可以降低被标记为垃圾邮件的概率。",
+      ],
     };
   }
 
@@ -1341,11 +1408,11 @@ export function buildOutreachJourneyDraft(
       "I have written a couple of times without hearing back, so I will keep this one short.",
       "If sourcing this product is on your roadmap, I am happy to send a quotation.",
       "If not, tell me and I will close your file — no hard feelings.",
-      footer
+      footer,
     ].join("\n"),
     tips: [
       "这一封是收尾信：明确「再没回音就归档」，避免长期无效投递。",
-      "发出后仍无回复，建议把这家客户标记为暂停跟进，把额度让给更有意向的客户。"
-    ]
+      "发出后仍无回复，建议把这家客户标记为暂停跟进，把额度让给更有意向的客户。",
+    ],
   };
 }

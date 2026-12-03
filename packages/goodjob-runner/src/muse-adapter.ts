@@ -11,7 +11,6 @@ import type { ClaimedTask, TaskEventInput } from "./types.js";
 const execFileAsync = promisify(execFile);
 
 const MAX_RESULT_BYTES = 200_000;
-const MAX_EVENT_OUTPUT = 700;
 /** 超过这个字节数的提示词一律走 --prompt-file：命令行参数在 macOS/Linux 上都有 ARG_MAX 上限 */
 const MAX_INLINE_PROMPT_BYTES = 64 * 1024;
 
@@ -89,9 +88,10 @@ export function parseMuseCliProfile(prompt: string): { prompt: string; profile: 
   if (start >= 0 && end > start) {
     try {
       const parsed = JSON.parse(header.slice(start, end + 1)) as unknown;
-      const model = parsed && typeof parsed === "object" && !Array.isArray(parsed)
-        ? String((parsed as Record<string, unknown>).model || "").trim()
-        : "";
+      const model =
+        parsed && typeof parsed === "object" && !Array.isArray(parsed)
+          ? String((parsed as Record<string, unknown>).model || "").trim()
+          : "";
       if (MUSE_MODEL_PATTERN.test(model)) profile.model = model;
     } catch {
       // 标记损坏：按没有标记处理，正文照常执行
@@ -118,7 +118,7 @@ export function resolveMuseBinary(configured = process.env.GOODJOB_MUSE_BIN || "
   const candidates = [
     join(homedir(), ".local", "bin", "muse"),
     "/opt/homebrew/bin/muse",
-    "/usr/local/bin/muse"
+    "/usr/local/bin/muse",
   ];
   for (const candidate of candidates) {
     if (existsSync(candidate)) return candidate;
@@ -133,11 +133,20 @@ export function resolveMuseBinary(configured = process.env.GOODJOB_MUSE_BIN || "
  * - PATH 补上安装脚本默认目录，避免 Runner 以 launchd 启动时 PATH 太瘦找不到 muse。
  */
 export function museProcessEnvironment(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
-  const path = String(process.env.PATH || "").split(delimiter).filter(Boolean);
+  const path = String(process.env.PATH || "")
+    .split(delimiter)
+    .filter(Boolean);
   const withLocalBin = [...new Set([join(homedir(), ".local", "bin"), ...path])].join(delimiter);
   const proxy = String(process.env.GOODJOB_MUSE_PROXY || "").trim();
   const proxyEnv: Record<string, string> = proxy
-    ? { HTTP_PROXY: proxy, HTTPS_PROXY: proxy, ALL_PROXY: proxy, http_proxy: proxy, https_proxy: proxy, all_proxy: proxy }
+    ? {
+        HTTP_PROXY: proxy,
+        HTTPS_PROXY: proxy,
+        ALL_PROXY: proxy,
+        http_proxy: proxy,
+        https_proxy: proxy,
+        all_proxy: proxy,
+      }
     : {};
   return {
     ...process.env,
@@ -145,7 +154,7 @@ export function museProcessEnvironment(extra: Record<string, string> = {}): Node
     ...extra,
     PATH: withLocalBin,
     NO_COLOR: "1",
-    MUSE_CONTRIBUTOR_MODE: process.env.MUSE_CONTRIBUTOR_MODE ?? "0"
+    MUSE_CONTRIBUTOR_MODE: process.env.MUSE_CONTRIBUTOR_MODE ?? "0",
   };
 }
 
@@ -155,11 +164,12 @@ const MUSE_FLAG_TTL_MS = 30 * 60_000;
 
 export async function detectMuseExecFlags(binary = resolveMuseBinary(), ttlMs = MUSE_FLAG_TTL_MS) {
   const now = Date.now();
-  if (museFlagCache && museFlagCache.binary === binary && now - museFlagCache.at < ttlMs) return museFlagCache.flags;
+  if (museFlagCache && museFlagCache.binary === binary && now - museFlagCache.at < ttlMs)
+    return museFlagCache.flags;
   try {
     const { stdout, stderr } = await execFileAsync(binary, ["exec", "--help"], {
       timeout: 15_000,
-      env: museProcessEnvironment()
+      env: museProcessEnvironment(),
     });
     const flags = parseMuseExecFlags(`${stdout}${stderr}`);
     museFlagCache = { binary, flags, at: now };
@@ -190,7 +200,8 @@ export function buildMuseExecArgs(input: MuseExecArgsInput): string[] {
   if (flags.has("--disable-approval")) args.push("--disable-approval");
   else if (flags.has("--approval-mode")) args.push("--approval-mode", "never");
   // 调研类任务要出网（搜客户官网、招标公告）；写文件类任务不需要，保持默认 proxy-only
-  if (input.executionMode === "read_only" && flags.has("--sandbox-network")) args.push("--sandbox-network", "unrestricted");
+  if (input.executionMode === "read_only" && flags.has("--sandbox-network"))
+    args.push("--sandbox-network", "unrestricted");
   if (profile.model && flags.has("--model")) args.push("--model", profile.model);
   if (input.promptFile && flags.has("--prompt-file")) {
     args.push("--prompt-file", input.promptFile);
@@ -209,15 +220,22 @@ function redact(value: string) {
 }
 
 function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function clipped(value: unknown, maximum = 800) {
-  return String(value ?? "").replace(/\r\n?/gu, "\n").trim().slice(0, maximum);
+  return String(value ?? "")
+    .replace(/\r\n?/gu, "\n")
+    .trim()
+    .slice(0, maximum);
 }
 
 function oneLine(value: unknown, maximum = 500) {
-  return clipped(value, maximum * 2).replace(/\s+/gu, " ").slice(0, maximum);
+  return clipped(value, maximum * 2)
+    .replace(/\s+/gu, " ")
+    .slice(0, maximum);
 }
 
 /** 事件里可能承载「助手最终文本」的字段形态（官方 schema 未公开，按已知 agents 惯例宽容匹配） */
@@ -256,39 +274,65 @@ export function parseMuseEvent(line: string): MuseEventSummary {
   }
   const type = String(payload.type || payload.event || payload.kind || "");
   const item = record(payload.item);
-  const sessionId = String(payload.session_id || payload.sessionId || record(payload.session).id || "");
+  const sessionId = String(
+    payload.session_id || payload.sessionId || record(payload.session).id || "",
+  );
 
   // 轮次用量（文档提到 `run.usage` 行）
   if (/^(run\.)?usage$/iu.test(type) || payload.usage) {
     const usage = record(payload.usage || payload);
     const input = Number(usage.input_tokens ?? usage.inputTokens ?? 0);
     const output = Number(usage.output_tokens ?? usage.outputTokens ?? 0);
-    const tokens = input || output ? ` · 输入 ${input.toLocaleString("zh-CN")} / 输出 ${output.toLocaleString("zh-CN")} tokens` : "";
+    const tokens =
+      input || output
+        ? ` · 输入 ${input.toLocaleString("zh-CN")} / 输出 ${output.toLocaleString("zh-CN")} tokens`
+        : "";
     return {
       sessionId,
       usage,
-      event: { eventType: "progress", message: `本轮处理完成${tokens}`, payload: { stage: "usage", status: "completed", usage } }
+      event: {
+        eventType: "progress",
+        message: `本轮处理完成${tokens}`,
+        payload: { stage: "usage", status: "completed", usage },
+      },
     };
   }
 
   // 显式失败
   if (/error|fail/iu.test(type)) {
-    const message = clipped(payload.message || record(payload.error).message || payload.error || "Muse 返回错误", 2000);
-    return { sessionId, failed: message, event: { eventType: "error", message, payload: { stage: "system", status: "failed" } } };
+    const message = clipped(
+      payload.message || record(payload.error).message || payload.error || "Muse 返回错误",
+      2000,
+    );
+    return {
+      sessionId,
+      failed: message,
+      event: { eventType: "error", message, payload: { stage: "system", status: "failed" } },
+    };
   }
 
   // 工具调用 / 命令执行 / 联网搜索 / 文件修改：尽量给出人能读的进度
   const toolName = String(item.tool || item.name || payload.tool || payload.name || "");
-  const target = oneLine(item.title || record(item.arguments).query || record(item.arguments).command || item.command || payload.query || "");
-  if (/tool.*(start|call|begin)/iu.test(type) || (item.type === "tool_call" && /start/iu.test(type))) {
+  const target = oneLine(
+    item.title ||
+      record(item.arguments).query ||
+      record(item.arguments).command ||
+      item.command ||
+      payload.query ||
+      "",
+  );
+  if (
+    /tool.*(start|call|begin)/iu.test(type) ||
+    (item.type === "tool_call" && /start/iu.test(type))
+  ) {
     const isWeb = /web|search|browse|http|fetch|浏览器|搜索/iu.test(`${toolName} ${target}`);
     return {
       sessionId,
       event: {
         eventType: "progress",
         message: `正在${isWeb ? "联网检索" : "调用工具"}：${oneLine(toolName || "工具", 120)}${target ? ` · ${target}` : ""}`,
-        payload: { stage: isWeb ? "search" : "tool", status: "running", tool: toolName }
-      }
+        payload: { stage: isWeb ? "search" : "tool", status: "running", tool: toolName },
+      },
     };
   }
   if (/command.*(start|exec)/iu.test(type) || item.type === "command_execution") {
@@ -297,22 +341,29 @@ export function parseMuseEvent(line: string): MuseEventSummary {
       event: {
         eventType: "progress",
         message: `正在执行：${oneLine(item.command || payload.command || "本地命令")}`,
-        payload: { stage: "command", status: "running" }
-      }
+        payload: { stage: "command", status: "running" },
+      },
     };
   }
 
   // 助手文本：全量 / 增量两种形态
-  const deltaText = typeof record(payload.delta).text === "string" ? String(record(payload.delta).text) : "";
+  const deltaText =
+    typeof record(payload.delta).text === "string" ? String(record(payload.delta).text) : "";
   if (deltaText && /delta|chunk|partial/iu.test(type)) return { sessionId, delta: deltaText };
 
-  const assistantTypes = /assistant|message|agent_message|completion|final|result|response/iu.test(type);
+  const assistantTypes = /assistant|message|agent_message|completion|final|result|response/iu.test(
+    type,
+  );
   const text = textOf(payload) || textOf(item);
   if (assistantTypes && text.trim()) {
     return {
       sessionId,
       text,
-      event: { eventType: "output", message: text.slice(0, 8000), payload: { stage: "message", status: "completed" } }
+      event: {
+        eventType: "output",
+        message: text.slice(0, 8000),
+        payload: { stage: "message", status: "completed" },
+      },
     };
   }
 
@@ -320,7 +371,14 @@ export function parseMuseEvent(line: string): MuseEventSummary {
   if (/reasoning|thinking/iu.test(type)) {
     const summary = clipped(payload.summary || item.summary || text, 1200);
     return summary
-      ? { sessionId, event: { eventType: "progress", message: summary, payload: { stage: "analysis", status: "completed" } } }
+      ? {
+          sessionId,
+          event: {
+            eventType: "progress",
+            message: summary,
+            payload: { stage: "analysis", status: "completed" },
+          },
+        }
       : { sessionId };
   }
 
@@ -328,12 +386,19 @@ export function parseMuseEvent(line: string): MuseEventSummary {
   return {
     sessionId,
     event: progress
-      ? { eventType: "progress", message: oneLine(progress, 300), payload: { stage: "system", status: "running" } }
-      : undefined
+      ? {
+          eventType: "progress",
+          message: oneLine(progress, 300),
+          payload: { stage: "system", status: "running" },
+        }
+      : undefined,
   };
 }
 
-export async function executeMuseTask(task: ClaimedTask, options: MuseExecutionOptions): Promise<MuseExecutionResult> {
+export async function executeMuseTask(
+  task: ClaimedTask,
+  options: MuseExecutionOptions,
+): Promise<MuseExecutionResult> {
   if (task.adapter !== "muse") throw new Error("Runner 只允许执行 Muse 适配器任务");
   const workspace = await realpath(task.workspace);
   const allowed = await Promise.all(options.allowedWorkspaces.map((item) => realpath(item)));
@@ -341,7 +406,7 @@ export async function executeMuseTask(task: ClaimedTask, options: MuseExecutionO
 
   const binary = options.museBinary || resolveMuseBinary();
   const { prompt: taskBody, profile } = parseMuseCliProfile(task.prompt);
-  const flags = options.knownFlags || await detectMuseExecFlags(binary);
+  const flags = options.knownFlags || (await detectMuseExecFlags(binary));
 
   // 长提示词走临时文件：lfind / 背调的提示词动辄几十 KB，塞进 argv 有 ARG_MAX 风险
   const promptTooLong = Buffer.byteLength(taskBody, "utf8") > MAX_INLINE_PROMPT_BYTES;
@@ -359,14 +424,14 @@ export async function executeMuseTask(task: ClaimedTask, options: MuseExecutionO
     flags,
     executionMode: task.executionMode,
     promptFile: usePromptFile ? promptFile : undefined,
-    prompt: usePromptFile ? undefined : taskBody
+    prompt: usePromptFile ? undefined : taskBody,
   });
 
   const child = spawn(binary, args, {
     cwd: workspace,
     shell: false,
     stdio: ["ignore", "pipe", "pipe"],
-    env: museProcessEnvironment()
+    env: museProcessEnvironment(),
   });
 
   let finalText = "";
@@ -378,7 +443,9 @@ export async function executeMuseTask(task: ClaimedTask, options: MuseExecutionO
   let sawUsage = false;
   let eventQueue = Promise.resolve();
   const send = (event: TaskEventInput) => {
-    eventQueue = eventQueue.then(() => options.onEvent({ ...event, message: redact(event.message) })).catch(() => undefined);
+    eventQueue = eventQueue
+      .then(() => options.onEvent({ ...event, message: redact(event.message) }))
+      .catch(() => undefined);
   };
   const append = (current: string, value: string) => {
     const next = `${current}${value}`;
@@ -399,29 +466,46 @@ export async function executeMuseTask(task: ClaimedTask, options: MuseExecutionO
     if (summary.usage) sawUsage = true;
     if (summary.event) send(summary.event);
   });
-  child.stderr.on("data", (chunk: Buffer) => { stderr = append(stderr, chunk.toString("utf8")); });
+  child.stderr.on("data", (chunk: Buffer) => {
+    stderr = append(stderr, chunk.toString("utf8"));
+  });
 
   let timedOut = false;
   let cancelled = options.signal.aborted;
   const kill = () => {
     if (child.exitCode !== null) return;
     child.kill("SIGTERM");
-    const force = setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, 3_000);
+    const force = setTimeout(() => {
+      if (child.exitCode === null) child.kill("SIGKILL");
+    }, 3_000);
     force.unref();
   };
-  const stop = () => { cancelled = true; kill(); };
+  const stop = () => {
+    cancelled = true;
+    kill();
+  };
   options.signal.addEventListener("abort", stop, { once: true });
   if (options.signal.aborted) stop();
-  const timeout = setTimeout(() => { timedOut = true; kill(); }, Math.max(30, task.timeoutSeconds) * 1000);
+  const timeout = setTimeout(
+    () => {
+      timedOut = true;
+      kill();
+    },
+    Math.max(30, task.timeoutSeconds) * 1000,
+  );
   timeout.unref();
 
   send({
     eventType: "status",
     message: `Muse Code 执行档位：${profile.model || "跟随 Muse 账号默认"}${task.executionMode === "read_only" ? " · 只读" : " · 可写"}`,
-    payload: { stage: "profile", status: "running" }
+    payload: { stage: "profile", status: "running" },
   });
 
-  const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }>((resolve) => {
+  const exit = await new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+    error?: Error;
+  }>((resolve) => {
     child.once("error", (error) => resolve({ code: null, signal: null, error }));
     child.once("close", (code, signal) => resolve({ code, signal }));
   });
@@ -433,19 +517,21 @@ export async function executeMuseTask(task: ClaimedTask, options: MuseExecutionO
 
   const text = (finalText || streamedText || (exit.code === 0 ? fallbackOutput.trim() : "")).trim();
   const resultText = redact(text);
-  const exitHint = exit.code === 2
-    ? "Muse CLI 参数错误（--version / --help 自查）"
-    : exit.code === 130 || exit.code === 143
-      ? "Muse 进程被信号终止"
-      : `Muse CLI 退出码：${exit.code ?? exit.signal ?? "unknown"}`;
-  const authHint = /unauthorized|authentication|401|login|not signed in|api key/iu.test(stderr) && !sawUsage
-    ? "（像是没登录或 key 失效：在 Runner 那台机器执行 muse auth set 或 muse login）"
-    : "";
+  const exitHint =
+    exit.code === 2
+      ? "Muse CLI 参数错误（--version / --help 自查）"
+      : exit.code === 130 || exit.code === 143
+        ? "Muse 进程被信号终止"
+        : `Muse CLI 退出码：${exit.code ?? exit.signal ?? "unknown"}`;
+  const authHint =
+    /unauthorized|authentication|401|login|not signed in|api key/iu.test(stderr) && !sawUsage
+      ? "（像是没登录或 key 失效：在 Runner 那台机器执行 muse auth set 或 muse login）"
+      : "";
   const errorMessage = redact(
     timedOut
       ? `Muse 执行超过 ${task.timeoutSeconds} 秒，已停止`
-      : exit.error?.message
-        || (exit.code === 0 ? "" : `${oneLine(stderr || exitHint, 1200)}${authHint}`)
+      : exit.error?.message ||
+          (exit.code === 0 ? "" : `${oneLine(stderr || exitHint, 1200)}${authHint}`),
   );
 
   return {
@@ -453,6 +539,6 @@ export async function executeMuseTask(task: ClaimedTask, options: MuseExecutionO
     resultText,
     errorMessage,
     outputTruncated,
-    codexThreadId: sessionId
+    codexThreadId: sessionId,
   };
 }

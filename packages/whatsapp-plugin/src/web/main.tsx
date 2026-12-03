@@ -11,8 +11,8 @@ installHostTheme();
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 3_000, retry: 1 },
-    mutations: { retry: 0 }
-  }
+    mutations: { retry: 0 },
+  },
 });
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
@@ -20,6 +20,5 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <App />
     </QueryClientProvider>
-  </React.StrictMode>
+  </React.StrictMode>,
 );
-

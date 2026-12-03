@@ -1,16 +1,11 @@
-export type DatabaseProfile =
-  | "personal"
-  | "development"
-  | "test"
-  | "production";
+export type DatabaseProfile = "personal" | "development" | "test" | "production";
 
 export interface DatabaseProfileInfo {
   profile: DatabaseProfile;
   database: string;
 }
 
-const TEST_DATABASE_PATTERN =
-  /^goodjob_[a-z0-9_]*_test_[a-z0-9]+$/u;
+const TEST_DATABASE_PATTERN = /^goodjob_[a-z0-9_]*_test_[a-z0-9]+$/u;
 
 function configuredDatabaseUrl(env: NodeJS.ProcessEnv) {
   return String(env.DATABASE_URL || env.MYSQL_URL || "").trim();
@@ -32,14 +27,13 @@ function databaseName(rawUrl: string) {
 
 export function assertDatabaseProfile(
   env: NodeJS.ProcessEnv = process.env,
-  rawUrl = configuredDatabaseUrl(env)
+  rawUrl = configuredDatabaseUrl(env),
 ): DatabaseProfileInfo {
   if (!rawUrl) throw new Error("MySQL 模式必须配置 DATABASE_URL 或 MYSQL_URL");
   const profile = String(env.APP_DATABASE_PROFILE || "").trim() as DatabaseProfile;
   if (!["personal", "development", "test", "production"].includes(profile)) {
     throw new Error(
-      "MySQL 模式必须显式配置 APP_DATABASE_PROFILE="
-      + "personal、development、test 或 production"
+      "MySQL 模式必须显式配置 APP_DATABASE_PROFILE=" + "personal、development、test 或 production",
     );
   }
   const database = databaseName(rawUrl);
@@ -54,10 +48,7 @@ export function assertDatabaseProfile(
   if (profile === "test" && !TEST_DATABASE_PATTERN.test(database)) {
     throw new Error("测试档位只能连接带随机后缀的 goodjob_*_test_* 临时库");
   }
-  if (profile === "production" && [
-    "goodjob_crm_personal",
-    "goodjob_crm_dev"
-  ].includes(database)) {
+  if (profile === "production" && ["goodjob_crm_personal", "goodjob_crm_dev"].includes(database)) {
     throw new Error("生产档位不能连接个人库或开发库");
   }
   if (["personal", "production"].includes(profile) && seedEnabled) {
@@ -71,4 +62,3 @@ export function assertDatabaseProfile(
   }
   return { profile, database };
 }
-

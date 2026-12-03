@@ -32,7 +32,7 @@ const owner: User = {
   teamId,
   avatar: "PB",
   status: "active",
-  authVersion: 1
+  authVersion: 1,
 };
 store.users.push(owner);
 
@@ -54,7 +54,7 @@ for (let index = 0; index < 300; index += 1) {
     email: `buyer${index}@customer-${index}.example.com`,
     website: `https://www.customer-${index}.example.com`,
     billingAddress: "Bangkok",
-    defaultPortDischarge: "Laem Chabang"
+    defaultPortDischarge: "Laem Chabang",
   } as unknown as Customer);
 
   store.leads.push({
@@ -71,7 +71,7 @@ for (let index = 0; index < 300; index += 1) {
     ownerId,
     teamId,
     status: "new",
-    sourceUrl: `https://lead-${index}.example.com/contact`
+    sourceUrl: `https://lead-${index}.example.com/contact`,
   } as unknown as Lead);
 
   store.websiteOpportunities.push({
@@ -84,7 +84,7 @@ for (let index = 0; index < 300; index += 1) {
     contactInfo: `sales${index}@candidate-${index}.example.com`,
     description: "",
     ownerId,
-    teamId
+    teamId,
   } as unknown as WebsiteOpportunity);
 }
 
@@ -95,7 +95,7 @@ const prompt = lfindPrompt({
   industry: "food",
   customerType: "*",
   excludeKeywords: "",
-  limit: 10
+  limit: 10,
 } as never);
 
 assert.ok(prompt.startsWith("Use $lfind."), "提示词丢了开头的技能指令");
@@ -111,7 +111,7 @@ for (const forbidden of [
   "Candidate International Trading",
   "customer-0.example.com",
   "lead-0.example.com",
-  "candidate-0.example.com"
+  "candidate-0.example.com",
 ]) {
   assert.ok(!prompt.includes(forbidden), `提示词仍然引用了查重名录：${forbidden}`);
 }
@@ -119,11 +119,11 @@ for (const forbidden of [
 // 2) 长度与库内数据量无关，且远低于 Runner 上限
 assert.ok(
   prompt.length < 6_000,
-  `获客提示词 ${prompt.length} 字符，说明还在按数据量拼名录（预期 < 6000）`
+  `获客提示词 ${prompt.length} 字符，说明还在按数据量拼名录（预期 < 6000）`,
 );
 assert.ok(
   prompt.length < LOCAL_RUNNER_PROMPT_MAX_CHARS,
-  `获客提示词 ${prompt.length} 字符，仍超过 Runner 上限 ${LOCAL_RUNNER_PROMPT_MAX_CHARS}`
+  `获客提示词 ${prompt.length} 字符，仍超过 Runner 上限 ${LOCAL_RUNNER_PROMPT_MAX_CHARS}`,
 );
 
 // 3) 必须把去重责任明确交给下游，否则模型会自行猜着跳过
@@ -138,4 +138,6 @@ assert.equal(lfindTargetCount(1), 2, "limit 1 至少放大到 2");
 assert.ok(prompt.includes("aim for 16 accepted candidates"), "提示词里的目标数量没有放大");
 assert.ok(prompt.includes('"limit": 16'), "搜索请求 JSON 的 limit 没有放大");
 
-console.log(`lead-finder-prompt-test passed (prompt ${prompt.length} chars, cap ${LOCAL_RUNNER_PROMPT_MAX_CHARS})`);
+console.log(
+  `lead-finder-prompt-test passed (prompt ${prompt.length} chars, cap ${LOCAL_RUNNER_PROMPT_MAX_CHARS})`,
+);

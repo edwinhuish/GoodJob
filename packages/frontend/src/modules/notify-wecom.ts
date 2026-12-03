@@ -61,8 +61,16 @@ const RULE_OPTIONS: Array<{ key: keyof WecomRules; label: string; hint: string }
   { key: "emailClicked", label: "开发信里的链接被点击", hint: "点了正文里的网址" },
   { key: "emailReplied", label: "客户回信", hint: "对方真的回了邮件（最该盯的）" },
   { key: "leadAds", label: "广告表单新线索", hint: "Facebook / 社交表单进了新线索" },
-  { key: "outreachRound", label: "自动流本轮已发完", hint: "四步跑完、信真的发出去后推一条，不等总结邮件" },
-  { key: "outreachSummary", label: "开发信发送总结已生成", hint: "一轮开发信发完，按发件邮箱各生成一份 Excel 并寄回该邮箱" }
+  {
+    key: "outreachRound",
+    label: "自动流本轮已发完",
+    hint: "四步跑完、信真的发出去后推一条，不等总结邮件",
+  },
+  {
+    key: "outreachSummary",
+    label: "开发信发送总结已生成",
+    hint: "一轮开发信发完，按发件邮箱各生成一份 Excel 并寄回该邮箱",
+  },
 ];
 
 const EVENT_LABELS: Record<string, string> = {
@@ -71,7 +79,7 @@ const EVENT_LABELS: Record<string, string> = {
   "email.replied": "客户回信",
   "lead.ads": "广告表单线索",
   "outreach.round": "自动流本轮已发完",
-  "outreach.summary": "发送总结已生成"
+  "outreach.summary": "发送总结已生成",
 };
 
 let wecomLoading = false;
@@ -95,7 +103,14 @@ function recipientsToText(list: string[]) {
 }
 
 function textToRecipients(value: string) {
-  return [...new Set(value.split(/[\s,，;；]+/u).map((item) => item.trim()).filter(Boolean))];
+  return [
+    ...new Set(
+      value
+        .split(/[\s,，;；]+/u)
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 function setStatusBadge(settings: WecomSettingsView) {
@@ -129,11 +144,13 @@ function syncModeFields() {
 function renderRules(rules: WecomRules) {
   const host = qs<HTMLElement>("#wecomPushRules");
   if (!host) return;
-  host.innerHTML = RULE_OPTIONS.map((option) => `
+  host.innerHTML = RULE_OPTIONS.map(
+    (option) => `
     <label class="wecom-push-rule">
       <input type="checkbox" data-wecom-rule="${option.key}" ${rules[option.key] ? "checked" : ""}>
       <span><b>${escapeHtml(option.label)}</b><small>${escapeHtml(option.hint)}</small></span>
-    </label>`).join("");
+    </label>`,
+  ).join("");
 }
 
 function renderLog(entries: WecomLogEntry[]) {
@@ -143,14 +160,19 @@ function renderLog(entries: WecomLogEntry[]) {
     body.innerHTML = `<tr><td colspan="5" class="wecom-push-empty">还没有推送记录。配置好以后，开发信被打开或客户回信时会立刻出现在这里。</td></tr>`;
     return;
   }
-  body.innerHTML = entries.slice(0, 30).map((entry) => `
+  body.innerHTML = entries
+    .slice(0, 30)
+    .map(
+      (entry) => `
     <tr>
       <td>${escapeHtml(formatTime(entry.at))}</td>
       <td>${escapeHtml(EVENT_LABELS[entry.event] || entry.title || entry.event)}</td>
       <td>${escapeHtml(entry.recipients || "—")}</td>
       <td>${statusBadge(entry.status)}</td>
       <td class="wecom-push-log-message">${escapeHtml(entry.message || "—")}</td>
-    </tr>`).join("");
+    </tr>`,
+    )
+    .join("");
 }
 
 function fillForm(payload: WecomPushPayload) {
@@ -216,7 +238,7 @@ function collectPayload() {
     ...(robotWebhook ? { robotWebhook } : {}),
     sendToOwner: Boolean(qs<HTMLInputElement>("#wecomPushSendToOwner")?.checked),
     recipients: textToRecipients(qs<HTMLTextAreaElement>("#wecomPushRecipients")?.value || ""),
-    rules
+    rules,
   };
 }
 
@@ -228,7 +250,8 @@ export async function loadWecomPushSettings(options: { silent?: boolean } = {}) 
     const payload = await api<WecomPushPayload>("/api/notify/wecom");
     fillForm(payload);
   } catch (error) {
-    if (!options.silent) toast(error instanceof Error ? error.message : "企业微信推送配置加载失败", "error");
+    if (!options.silent)
+      toast(error instanceof Error ? error.message : "企业微信推送配置加载失败", "error");
   } finally {
     wecomLoading = false;
   }
@@ -239,7 +262,10 @@ async function save(button: HTMLButtonElement | null) {
   try {
     setButtonPending(button, true, "保存推送配置", "保存中…");
     await api("/api/notify/wecom", { method: "PUT", body: JSON.stringify(payload) });
-    toast(payload.enabled ? "企业微信推送已保存并启用" : "企业微信推送配置已保存（未启用）", "success");
+    toast(
+      payload.enabled ? "企业微信推送已保存并启用" : "企业微信推送配置已保存（未启用）",
+      "success",
+    );
     await loadWecomPushSettings({ silent: true });
   } catch (error) {
     toast(error instanceof Error ? error.message : "保存失败", "error");
@@ -251,10 +277,12 @@ async function save(button: HTMLButtonElement | null) {
 async function sendTest(button: HTMLButtonElement | null) {
   try {
     setButtonPending(button, true, "发送测试消息", "发送中…");
-    const result = await api<{ ok: boolean; delivered: string[]; failed: Array<{ recipient: string; reason: string }>; message: string }>(
-      "/api/notify/wecom/test",
-      { method: "POST", body: JSON.stringify({}) }
-    );
+    const result = await api<{
+      ok: boolean;
+      delivered: string[];
+      failed: Array<{ recipient: string; reason: string }>;
+      message: string;
+    }>("/api/notify/wecom/test", { method: "POST", body: JSON.stringify({}) });
     if (result.ok) toast(`测试消息已送达：${(result.delivered || []).join("、")}`, "success");
     else toast(result.message || "测试消息没有送达", "error");
     await loadWecomPushSettings({ silent: true });

@@ -13,7 +13,7 @@ import { productCertificates as productCertificateSeeds } from "./data.js";
 import {
   setProductCertificatePool,
   setProductCertificateStore,
-  type ProductCertificateRecord
+  type ProductCertificateRecord,
 } from "./product-certificates.js";
 
 /** 快照里只存「数组/对象」类的业务集合，函数与运行时服务天然跳过。 */
@@ -87,7 +87,7 @@ const SNAPSHOT_KEYS = [
   "commissionItems",
   "commissionExports",
   // 证书不挂在 memoryStore 上（独立模块级仓库），单独用这个 key 存快照
-  "productCertificates"
+  "productCertificates",
 ] as const;
 
 type SnapshotKey = (typeof SNAPSHOT_KEYS)[number];
@@ -117,7 +117,10 @@ export function createSqliteStore(options: CreateSqliteStoreOptions = {}): CrmSt
   )`);
 
   const readSnapshots = new Map<string, unknown>();
-  for (const row of db.prepare("SELECT key, value FROM snapshots").all() as Array<{ key: string; value: string }>) {
+  for (const row of db.prepare("SELECT key, value FROM snapshots").all() as Array<{
+    key: string;
+    value: string;
+  }>) {
     try {
       readSnapshots.set(row.key, JSON.parse(row.value));
     } catch {
@@ -137,7 +140,7 @@ export function createSqliteStore(options: CreateSqliteStoreOptions = {}): CrmSt
     orderEvents: [],
     orderFiles: [],
     shipments: [],
-    logs: []
+    logs: [],
   } as CrmStore;
 
   // 从快照回填：memoryStore 上已有的集合照常覆盖；没有的（如可选项）也一并带上
@@ -172,7 +175,7 @@ export function createSqliteStore(options: CreateSqliteStoreOptions = {}): CrmSt
     if (value === undefined) return;
     const payload = JSON.stringify(value, (_k, v) => (typeof v === "function" ? undefined : v));
     db.prepare(
-      "INSERT INTO snapshots (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
+      "INSERT INTO snapshots (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     ).run(key, payload, new Date().toISOString());
   }
 
@@ -221,7 +224,10 @@ export function createSqliteStore(options: CreateSqliteStoreOptions = {}): CrmSt
       const next: ProductCertificateRecord = { ...current, updatedAt: new Date().toISOString() };
       for (const [key, value] of Object.entries(patch)) {
         if (value === undefined) continue;
-        (next as unknown as Record<string, unknown>)[key] = String(value).slice(0, key === "note" ? 1000 : 400);
+        (next as unknown as Record<string, unknown>)[key] = String(value).slice(
+          0,
+          key === "note" ? 1000 : 400,
+        );
       }
       certificateRecords[index] = next;
       persistCertificates();
@@ -244,7 +250,7 @@ export function createSqliteStore(options: CreateSqliteStoreOptions = {}): CrmSt
       }
       if (removed) persistCertificates();
       return removed;
-    }
+    },
   });
 
   store.persist = async () => {

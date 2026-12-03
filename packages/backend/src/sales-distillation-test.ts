@@ -7,7 +7,7 @@ import {
   pauseSalesPlaybook,
   publishSalesDistillation,
   recordSalesPlaybookUsage,
-  salesPlaybookActionForStage
+  salesPlaybookActionForStage,
 } from "./sales-distillation.js";
 import {
   advanceSalesTrainingRun,
@@ -15,16 +15,21 @@ import {
   createSalesTrainingRun,
   publishSalesTrainingRun,
   retrainSalesTrainingRun,
-  updateSalesTrainingSample
+  updateSalesTrainingSample,
 } from "./sales-training.js";
-import { createCustomerMaintenanceWatch, runCustomerMaintenanceWatch } from "./customer-maintenance.js";
+import {
+  createCustomerMaintenanceWatch,
+  runCustomerMaintenanceWatch,
+} from "./customer-maintenance.js";
 import { memoryStore, type CrmStore } from "./store.js";
 
 function isolatedStore() {
-  const store = Object.fromEntries(Object.entries(memoryStore).map(([key, value]) => [
-    key,
-    Array.isArray(value) ? structuredClone(value) : value
-  ])) as unknown as CrmStore;
+  const store = Object.fromEntries(
+    Object.entries(memoryStore).map(([key, value]) => [
+      key,
+      Array.isArray(value) ? structuredClone(value) : value,
+    ]),
+  ) as unknown as CrmStore;
   store.salesDistillations = [];
   store.salesPlaybookActivations = [];
   store.salesTrainingRuns = [];
@@ -42,9 +47,36 @@ async function main() {
   const trainingCustomer = store.customers.find((item) => item.ownerId === sales.id)!;
   const dealTemplate = store.deals[0]!;
   store.deals.push(
-    { ...structuredClone(dealTemplate), id: "d_training_won", customerId: trainingCustomer.id, ownerId: sales.id, teamId: sales.teamId, title: "训练成交样本", stage: "成交", archivedAt: undefined },
-    { ...structuredClone(dealTemplate), id: "d_training_lost", customerId: trainingCustomer.id, ownerId: sales.id, teamId: sales.teamId, title: "训练丢单样本", stage: "丢单", archivedAt: undefined },
-    { ...structuredClone(dealTemplate), id: "d_training_active", customerId: trainingCustomer.id, ownerId: sales.id, teamId: sales.teamId, title: "训练推进样本", stage: "已报价", archivedAt: undefined }
+    {
+      ...structuredClone(dealTemplate),
+      id: "d_training_won",
+      customerId: trainingCustomer.id,
+      ownerId: sales.id,
+      teamId: sales.teamId,
+      title: "训练成交样本",
+      stage: "成交",
+      archivedAt: undefined,
+    },
+    {
+      ...structuredClone(dealTemplate),
+      id: "d_training_lost",
+      customerId: trainingCustomer.id,
+      ownerId: sales.id,
+      teamId: sales.teamId,
+      title: "训练丢单样本",
+      stage: "丢单",
+      archivedAt: undefined,
+    },
+    {
+      ...structuredClone(dealTemplate),
+      id: "d_training_active",
+      customerId: trainingCustomer.id,
+      ownerId: sales.id,
+      teamId: sales.teamId,
+      title: "训练推进样本",
+      stage: "已报价",
+      archivedAt: undefined,
+    },
   );
 
   const training = await createSalesTrainingRun(store, manager, sales.id, 90);
@@ -56,7 +88,10 @@ async function main() {
   assert.ok(training.events.length >= 6);
   assert.ok(training.evaluation.overall > 0);
   const reviewedSample = training.samples[0]!;
-  await updateSalesTrainingSample(store, manager, training.id, reviewedSample.id, { managerNote: "主管已核对证据链", included: true });
+  await updateSalesTrainingSample(store, manager, training.id, reviewedSample.id, {
+    managerNote: "主管已核对证据链",
+    included: true,
+  });
   assert.equal(reviewedSample.managerNote, "主管已核对证据链");
   assert.equal(training.evaluation.passed, true);
   const publishedTraining = await publishSalesTrainingRun(store, manager, training.id);
@@ -93,12 +128,34 @@ async function main() {
   assert.equal(firstActivation.status, "paused");
   assert.equal(activeSalesPlaybookContext(store, sales)?.distillation.id, second.id);
 
-  const watch = await createCustomerMaintenanceWatch(store, sales, {
-    name: "打法应用测试",
-    rules: { intervalHours: 24, inactivityDays: 1, healthBelow: 100, includeOverdueReminder: true, includeMissingNextAction: true, grades: ["A", "B", "C", "D"], maxTodosPerRun: 3 }
-  }, "mission_playbook_test", "step_playbook_test");
-  const maintenance = await runCustomerMaintenanceWatch(store, watch, new Date("2026-07-19T08:00:00.000Z"));
-  assert.ok(maintenance.findings.some((item) => item.playbookActivationId === secondActivation.id && item.playbookAction));
+  const watch = await createCustomerMaintenanceWatch(
+    store,
+    sales,
+    {
+      name: "打法应用测试",
+      rules: {
+        intervalHours: 24,
+        inactivityDays: 1,
+        healthBelow: 100,
+        includeOverdueReminder: true,
+        includeMissingNextAction: true,
+        grades: ["A", "B", "C", "D"],
+        maxTodosPerRun: 3,
+      },
+    },
+    "mission_playbook_test",
+    "step_playbook_test",
+  );
+  const maintenance = await runCustomerMaintenanceWatch(
+    store,
+    watch,
+    new Date("2026-07-19T08:00:00.000Z"),
+  );
+  assert.ok(
+    maintenance.findings.some(
+      (item) => item.playbookActivationId === secondActivation.id && item.playbookAction,
+    ),
+  );
   assert.ok(maintenance.created.some((item) => item.related.includes("打法：")));
   assert.ok(secondActivation.taskCount >= 1);
 
@@ -106,19 +163,25 @@ async function main() {
   assert.equal(activeSalesPlaybookContext(store, sales), null);
   await assert.rejects(pauseSalesPlaybook(store, otherSales, secondActivation.id), /不存在/u);
 
-  console.log(JSON.stringify({
-    ok: true,
-    publishBeforeActivation: true,
-    oneActivePlaybook: true,
-    agentContextAvailable: true,
-    maintenanceUsesPlaybook: true,
-    usageMeasured: true,
-    ownerIsolation: true
-    , trainingPipeline: true
-    , sampleReview: true
-    , versionedPublish: true
-    , pauseResumeCancelTraining: true
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        publishBeforeActivation: true,
+        oneActivePlaybook: true,
+        agentContextAvailable: true,
+        maintenanceUsesPlaybook: true,
+        usageMeasured: true,
+        ownerIsolation: true,
+        trainingPipeline: true,
+        sampleReview: true,
+        versionedPublish: true,
+        pauseResumeCancelTraining: true,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 void main();

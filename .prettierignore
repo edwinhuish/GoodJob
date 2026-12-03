@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/dist-server
+**/.build
+**/coverage
+**/test-results
+**/playwright-report
+**/.data
+**/storage
+**/resources
+**/skills
+pnpm-lock.yaml
+dist-packages

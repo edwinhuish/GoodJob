@@ -8,13 +8,16 @@ import type { AgentActor, AgentPlanContext } from "./ai-agent.js";
 import { compileAgentGoalSpec, goalSpecSearchText } from "./agent-goal.js";
 import { canSeeOwner, hasIamPermission } from "./auth.js";
 import type { CrmStore } from "./store.js";
-import type {
-  AgentKnowledgeDocument,
-  AgentKnowledgeKind,
-  AgentKnowledgeScope,
-  AgentKnowledgeStatus,
-} from "./types.js";
-const kindSchema = z.enum(["system", "module", "workflow", "policy", "field", "playbook", "failure_case"]);
+import type { AgentKnowledgeDocument, AgentKnowledgeKind, AgentKnowledgeStatus } from "./types.js";
+const kindSchema = z.enum([
+  "system",
+  "module",
+  "workflow",
+  "policy",
+  "field",
+  "playbook",
+  "failure_case",
+]);
 const systemFileSchema = z.object({
   id: z.string().trim().min(4).max(160),
   kind: kindSchema,
@@ -27,7 +30,7 @@ const systemFileSchema = z.object({
   toolRefs: z.array(z.string().trim().min(2).max(120)).max(40).default([]),
   successCriteria: z.array(z.string().trim().min(2).max(300)).max(20).default([]),
   failureCases: z.array(z.string().trim().min(2).max(300)).max(20).default([]),
-  version: z.string().trim().min(1).max(40)
+  version: z.string().trim().min(1).max(40),
 });
 
 const managedInputSchema = z.object({
@@ -43,7 +46,7 @@ const managedInputSchema = z.object({
   successCriteria: z.array(z.string().trim().min(2).max(300)).max(20).default([]),
   failureCases: z.array(z.string().trim().min(2).max(300)).max(20).default([]),
   sourceType: z.enum(["manual", "agent_feedback"]).default("manual"),
-  sourceId: z.string().trim().max(160).default("")
+  sourceId: z.string().trim().max(160).default(""),
 });
 
 type SystemKnowledgeState = {
@@ -65,7 +68,7 @@ function knowledgeDirectories() {
   const moduleDir = dirname(fileURLToPath(import.meta.url));
   const candidates = [
     process.env.AGENT_KNOWLEDGE_DIR || "",
-    path.resolve(moduleDir, "../resources/agent-knowledge")
+    path.resolve(moduleDir, "../resources/agent-knowledge"),
   ];
   return [...new Set(candidates.filter(Boolean))];
 }
@@ -76,7 +79,8 @@ function fallbackSystemDocument(): AgentKnowledgeDocument {
     id: "system.contract.fallback",
     module: "agent",
     title: "Agent 安全执行边界",
-    content: "Agent 只能使用 GoodJob CRM 提供的工具和当前用户权限。不得猜测接口、业务对象或执行结果；只读要求禁止写入和发送。"
+    content:
+      "Agent 只能使用 GoodJob CRM 提供的工具和当前用户权限。不得猜测接口、业务对象或执行结果；只读要求禁止写入和发送。",
   };
   return {
     ...semantic,
@@ -103,18 +107,25 @@ function fallbackSystemDocument(): AgentKnowledgeDocument {
     usageCount: 0,
     lastUsedAt: "",
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
 }
 
 export function reloadSystemAgentKnowledge() {
-  const directory = knowledgeDirectories().find((candidate) => existsSync(candidate) && statSync(candidate).isDirectory()) || "";
+  const directory =
+    knowledgeDirectories().find(
+      (candidate) => existsSync(candidate) && statSync(candidate).isDirectory(),
+    ) || "";
   const documents: AgentKnowledgeDocument[] = [];
   const errors: string[] = [];
   if (directory) {
-    for (const fileName of readdirSync(directory).filter((item) => item.endsWith(".json")).sort()) {
+    for (const fileName of readdirSync(directory)
+      .filter((item) => item.endsWith(".json"))
+      .sort()) {
       try {
-        const parsed = systemFileSchema.parse(JSON.parse(readFileSync(path.join(directory, fileName), "utf8")));
+        const parsed = systemFileSchema.parse(
+          JSON.parse(readFileSync(path.join(directory, fileName), "utf8")),
+        );
         const modifiedAt = statSync(path.join(directory, fileName)).mtime.toISOString();
         documents.push({
           ...parsed,
@@ -133,7 +144,7 @@ export function reloadSystemAgentKnowledge() {
           usageCount: 0,
           lastUsedAt: "",
           createdAt: modifiedAt,
-          updatedAt: modifiedAt
+          updatedAt: modifiedAt,
         });
       } catch (error) {
         errors.push(`${fileName}: ${error instanceof Error ? error.message : "知识格式错误"}`);
@@ -159,22 +170,49 @@ function sameTeam(actor: AgentActor, teamId: string) {
   return actor.teamId === teamId;
 }
 
-function canSeeManaged(actor: AgentActor, document: AgentKnowledgeDocument, includeUnpublished: boolean) {
+function canSeeManaged(
+  actor: AgentActor,
+  document: AgentKnowledgeDocument,
+  includeUnpublished: boolean,
+) {
   if (!sameTeam(actor, document.teamId)) return false;
-  if (!document.permissionCodes.some((permissionCode) => hasIamPermission(actor, permissionCode))) return false;
+  if (!document.permissionCodes.some((permissionCode) => hasIamPermission(actor, permissionCode)))
+    return false;
   if (document.status === "published") return true;
-  return includeUnpublished && (document.ownerId === actor.id || (canManageTeam(actor) && canSeeOwner(actor, document.ownerId, document.teamId)));
+  return (
+    includeUnpublished &&
+    (document.ownerId === actor.id ||
+      (canManageTeam(actor) && canSeeOwner(actor, document.ownerId, document.teamId)))
+  );
 }
 
 function canEditManaged(actor: AgentActor, document: AgentKnowledgeDocument) {
-  return document.sourceType !== "system_file"
-    && sameTeam(actor, document.teamId)
-    && (document.ownerId === actor.id || (canManageTeam(actor) && canSeeOwner(actor, document.ownerId, document.teamId)));
+  return (
+    document.sourceType !== "system_file" &&
+    sameTeam(actor, document.teamId) &&
+    (document.ownerId === actor.id ||
+      (canManageTeam(actor) && canSeeOwner(actor, document.ownerId, document.teamId)))
+  );
 }
 
-function semanticDocument(document: Pick<AgentKnowledgeDocument,
-  "kind" | "scope" | "module" | "title" | "summary" | "content" | "keywords" | "permissionCodes" |
-  "toolRefs" | "successCriteria" | "failureCases" | "sourceType" | "sourceId">) {
+function semanticDocument(
+  document: Pick<
+    AgentKnowledgeDocument,
+    | "kind"
+    | "scope"
+    | "module"
+    | "title"
+    | "summary"
+    | "content"
+    | "keywords"
+    | "permissionCodes"
+    | "toolRefs"
+    | "successCriteria"
+    | "failureCases"
+    | "sourceType"
+    | "sourceId"
+  >,
+) {
   return document;
 }
 
@@ -189,7 +227,7 @@ function distillationDocuments(store: CrmStore, actor: AgentActor): AgentKnowled
       const content = [
         ...item.patterns,
         ...item.playbook.map((entry) => `${entry.stage}：${entry.action}；依据：${entry.evidence}`),
-        ...item.coachingActions.map((entry) => `训练动作：${entry}`)
+        ...item.coachingActions.map((entry) => `训练动作：${entry}`),
       ].join("\n");
       const publishedAt = item.publishedAt || item.createdAt;
       return {
@@ -220,22 +258,30 @@ function distillationDocuments(store: CrmStore, actor: AgentActor): AgentKnowled
         usageCount: 0,
         lastUsedAt: "",
         createdAt: item.createdAt,
-        updatedAt: publishedAt
+        updatedAt: publishedAt,
       };
     });
 }
 
-export function listAgentKnowledgeDocuments(store: CrmStore, actor: AgentActor, options: {
-  status?: AgentKnowledgeStatus | "all";
-  kind?: AgentKnowledgeKind | "all";
-  module?: string;
-  query?: string;
-  includeSystem?: boolean;
-} = {}) {
-  const query = String(options.query || "").trim().toLowerCase();
+export function listAgentKnowledgeDocuments(
+  store: CrmStore,
+  actor: AgentActor,
+  options: {
+    status?: AgentKnowledgeStatus | "all";
+    kind?: AgentKnowledgeKind | "all";
+    module?: string;
+    query?: string;
+    includeSystem?: boolean;
+  } = {},
+) {
+  const query = String(options.query || "")
+    .trim()
+    .toLowerCase();
   const includeSystem = options.includeSystem !== false;
   const systemDocuments = includeSystem
-    ? systemAgentKnowledge().documents.filter((item) => item.permissionCodes.some((permissionCode) => hasIamPermission(actor, permissionCode)))
+    ? systemAgentKnowledge().documents.filter((item) =>
+        item.permissionCodes.some((permissionCode) => hasIamPermission(actor, permissionCode)),
+      )
     : [];
   const managed = store.agentKnowledgeDocuments.filter((item) => canSeeManaged(actor, item, true));
   const derived = distillationDocuments(store, actor);
@@ -243,14 +289,27 @@ export function listAgentKnowledgeDocuments(store: CrmStore, actor: AgentActor, 
     .filter((item) => !options.status || options.status === "all" || item.status === options.status)
     .filter((item) => !options.kind || options.kind === "all" || item.kind === options.kind)
     .filter((item) => !options.module || item.module === options.module)
-    .filter((item) => !query || `${item.title} ${item.summary} ${item.content} ${item.keywords.join(" ")}`.toLowerCase().includes(query))
+    .filter(
+      (item) =>
+        !query ||
+        `${item.title} ${item.summary} ${item.content} ${item.keywords.join(" ")}`
+          .toLowerCase()
+          .includes(query),
+    )
     .sort((left, right) => {
       const trust = { system: 3, reviewed: 2, candidate: 1 };
-      return trust[right.trustLevel] - trust[left.trustLevel] || right.updatedAt.localeCompare(left.updatedAt);
+      return (
+        trust[right.trustLevel] - trust[left.trustLevel] ||
+        right.updatedAt.localeCompare(left.updatedAt)
+      );
     });
 }
 
-export async function createAgentKnowledgeDraft(store: CrmStore, actor: AgentActor, input: unknown) {
+export async function createAgentKnowledgeDraft(
+  store: CrmStore,
+  actor: AgentActor,
+  input: unknown,
+) {
   const parsed = managedInputSchema.parse(input);
   const now = new Date().toISOString();
   const document: AgentKnowledgeDocument = {
@@ -269,7 +328,7 @@ export async function createAgentKnowledgeDraft(store: CrmStore, actor: AgentAct
     usageCount: 0,
     lastUsedAt: "",
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
   updateChecksum(document);
   store.agentKnowledgeDocuments.unshift(document);
@@ -277,7 +336,12 @@ export async function createAgentKnowledgeDraft(store: CrmStore, actor: AgentAct
   return document;
 }
 
-export async function updateAgentKnowledgeDraft(store: CrmStore, actor: AgentActor, id: string, input: unknown) {
+export async function updateAgentKnowledgeDraft(
+  store: CrmStore,
+  actor: AgentActor,
+  id: string,
+  input: unknown,
+) {
   const document = store.agentKnowledgeDocuments.find((item) => item.id === id);
   if (!document || !canEditManaged(actor, document)) throw new Error("知识不存在或无权编辑");
   const parsed = managedInputSchema.partial().parse(input);
@@ -294,7 +358,12 @@ export async function updateAgentKnowledgeDraft(store: CrmStore, actor: AgentAct
   return document;
 }
 
-export async function setAgentKnowledgeStatus(store: CrmStore, actor: AgentActor, id: string, action: "submit" | "publish" | "archive") {
+export async function setAgentKnowledgeStatus(
+  store: CrmStore,
+  actor: AgentActor,
+  id: string,
+  action: "submit" | "publish" | "archive",
+) {
   const document = store.agentKnowledgeDocuments.find((item) => item.id === id);
   if (!document || !canEditManaged(actor, document)) throw new Error("知识不存在或无权操作");
   const now = new Date().toISOString();
@@ -323,7 +392,8 @@ function knowledgeTerms(value: string) {
   const normalized = value.toLowerCase();
   const terms = new Set(normalized.match(/[a-z0-9][a-z0-9_.-]+|[\p{Script=Han}]{2,}/gu) || []);
   for (const group of normalized.match(/[\p{Script=Han}]{2,}/gu) || []) {
-    for (let index = 0; index < group.length - 1; index += 1) terms.add(group.slice(index, index + 2));
+    for (let index = 0; index < group.length - 1; index += 1)
+      terms.add(group.slice(index, index + 2));
   }
   return terms;
 }
@@ -339,7 +409,7 @@ function activeModule(value: string) {
     "development-email": "development-email",
     whatsapp: "whatsapp",
     "ai-research": "ai-research",
-    "ai-agent": "agent"
+    "ai-agent": "agent",
   };
   return aliases[value] || value;
 }
@@ -357,79 +427,109 @@ function goalDomainModule(query: string, activeView = "") {
     research: "ai-research",
     maintenance: "customers",
     "sales-training": "sales-distillation",
-    knowledge: "knowledge"
+    knowledge: "knowledge",
   };
   return {
     spec,
     moduleName: activeModule(activeView) || aliases[spec.primaryDomain] || "",
-    expandedQuery: goalSpecSearchText(spec)
+    expandedQuery: goalSpecSearchText(spec),
   };
 }
 
-export function retrieveAgentKnowledge(store: CrmStore, actor: AgentActor, query: string, options: {
-  activeView?: string;
-  limit?: number;
-  trackUsage?: boolean;
-} = {}) {
+export function retrieveAgentKnowledge(
+  store: CrmStore,
+  actor: AgentActor,
+  query: string,
+  options: {
+    activeView?: string;
+    limit?: number;
+    trackUsage?: boolean;
+  } = {},
+) {
   const semantic = goalDomainModule(query, String(options.activeView || ""));
   const queryTerms = knowledgeTerms(semantic.expandedQuery);
   const moduleName = semantic.moduleName;
   const documents = [
-    ...systemAgentKnowledge().documents.filter((item) => item.permissionCodes.some((permissionCode) => hasIamPermission(actor, permissionCode))),
-    ...store.agentKnowledgeDocuments.filter((item) => canSeeManaged(actor, item, false) && item.status === "published"),
-    ...distillationDocuments(store, actor)
+    ...systemAgentKnowledge().documents.filter((item) =>
+      item.permissionCodes.some((permissionCode) => hasIamPermission(actor, permissionCode)),
+    ),
+    ...store.agentKnowledgeDocuments.filter(
+      (item) => canSeeManaged(actor, item, false) && item.status === "published",
+    ),
+    ...distillationDocuments(store, actor),
   ];
-  const documentTerms = new Map(documents.map((document) => [document.id, knowledgeTerms([
-    document.module,
-    document.title,
-    document.summary,
-    document.content,
-    ...document.keywords,
-    ...document.toolRefs,
-    ...document.successCriteria,
-    ...document.failureCases
-  ].join(" "))]));
+  const documentTerms = new Map(
+    documents.map((document) => [
+      document.id,
+      knowledgeTerms(
+        [
+          document.module,
+          document.title,
+          document.summary,
+          document.content,
+          ...document.keywords,
+          ...document.toolRefs,
+          ...document.successCriteria,
+          ...document.failureCases,
+        ].join(" "),
+      ),
+    ]),
+  );
   const documentFrequency = new Map<string, number>();
   for (const terms of documentTerms.values()) {
     for (const term of terms) documentFrequency.set(term, (documentFrequency.get(term) || 0) + 1);
   }
-  const idf = (term: string) => Math.log((documents.length + 1) / ((documentFrequency.get(term) || 0) + 1)) + 1;
+  const idf = (term: string) =>
+    Math.log((documents.length + 1) / ((documentFrequency.get(term) || 0) + 1)) + 1;
   const normalizedQuery = query.normalize("NFKC").trim().toLowerCase();
-  const hits = documents.map((document) => {
-    const titleTerms = knowledgeTerms(`${document.title} ${document.keywords.join(" ")}`);
-    const bodyTerms = knowledgeTerms(`${document.summary} ${document.content} ${document.successCriteria.join(" ")} ${document.failureCases.join(" ")}`);
-    const titleHits = [...queryTerms].filter((term) => titleTerms.has(term));
-    const bodyHits = [...queryTerms].filter((term) => bodyTerms.has(term));
-    const reasons: string[] = [];
-    let score = titleHits.reduce((sum, term) => sum + idf(term) * 6, 0)
-      + bodyHits.reduce((sum, term) => sum + idf(term) * 2.5, 0);
-    if (titleHits.length) reasons.push(`标题/关键词加权命中 ${titleHits.length}`);
-    if (bodyHits.length) reasons.push(`正文加权命中 ${bodyHits.length}`);
-    const searchable = `${document.title} ${document.summary} ${document.content}`.normalize("NFKC").toLowerCase();
-    if (normalizedQuery.length >= 3 && searchable.includes(normalizedQuery)) {
-      score += 14;
-      reasons.push("完整短语匹配");
-    }
-    if (moduleName && document.module === moduleName) {
-      score += 16;
-      reasons.push(options.activeView ? "当前模块匹配" : `目标域匹配 ${semantic.spec.primaryDomain}`);
-    }
-    if (document.toolRefs.some((tool) => semantic.expandedQuery.includes(tool.split(".")[0] || ""))) {
-      score += 3;
-      reasons.push("工具域匹配");
-    }
-    if (document.trustLevel === "system") {
-      score += 3;
-      reasons.push("系统可信知识");
-    }
-    if (document.trustLevel === "reviewed") {
-      score += 2;
-      reasons.push("已审核知识");
-    }
-    return { document, score, reasons };
-  })
+  const hits = documents
+    .map((document) => {
+      const titleTerms = knowledgeTerms(`${document.title} ${document.keywords.join(" ")}`);
+      const bodyTerms = knowledgeTerms(
+        `${document.summary} ${document.content} ${document.successCriteria.join(" ")} ${document.failureCases.join(" ")}`,
+      );
+      const titleHits = [...queryTerms].filter((term) => titleTerms.has(term));
+      const bodyHits = [...queryTerms].filter((term) => bodyTerms.has(term));
+      const reasons: string[] = [];
+      let score =
+        titleHits.reduce((sum, term) => sum + idf(term) * 6, 0) +
+        bodyHits.reduce((sum, term) => sum + idf(term) * 2.5, 0);
+      if (titleHits.length) reasons.push(`标题/关键词加权命中 ${titleHits.length}`);
+      if (bodyHits.length) reasons.push(`正文加权命中 ${bodyHits.length}`);
+      const searchable = `${document.title} ${document.summary} ${document.content}`
+        .normalize("NFKC")
+        .toLowerCase();
+      if (normalizedQuery.length >= 3 && searchable.includes(normalizedQuery)) {
+        score += 14;
+        reasons.push("完整短语匹配");
+      }
+      if (moduleName && document.module === moduleName) {
+        score += 16;
+        reasons.push(
+          options.activeView ? "当前模块匹配" : `目标域匹配 ${semantic.spec.primaryDomain}`,
+        );
+      }
+      if (
+        document.toolRefs.some((tool) => semantic.expandedQuery.includes(tool.split(".")[0] || ""))
+      ) {
+        score += 3;
+        reasons.push("工具域匹配");
+      }
+      if (document.trustLevel === "system") {
+        score += 3;
+        reasons.push("系统可信知识");
+      }
+      if (document.trustLevel === "reviewed") {
+        score += 2;
+        reasons.push("已审核知识");
+      }
+      return { document, score, reasons };
+    })
     .filter((hit) => hit.score > 2 || queryTerms.size === 0)
-    .sort((left, right) => right.score - left.score || right.document.updatedAt.localeCompare(left.document.updatedAt))
+    .sort(
+      (left, right) =>
+        right.score - left.score || right.document.updatedAt.localeCompare(left.document.updatedAt),
+    )
     .slice(0, Math.max(1, Math.min(12, options.limit || 8)));
   if (options.trackUsage !== false) {
     const now = new Date().toISOString();
@@ -443,14 +543,28 @@ export function retrieveAgentKnowledge(store: CrmStore, actor: AgentActor, query
   return hits;
 }
 
-export function compileAgentKnowledgeEnvelope(store: CrmStore, actor: AgentActor, goal: string, context: AgentPlanContext = {}) {
-  const hits = retrieveAgentKnowledge(store, actor, goal, { activeView: context.activeView, limit: 8 });
+export function compileAgentKnowledgeEnvelope(
+  store: CrmStore,
+  actor: AgentActor,
+  goal: string,
+  context: AgentPlanContext = {},
+) {
+  const hits = retrieveAgentKnowledge(store, actor, goal, {
+    activeView: context.activeView,
+    limit: 8,
+  });
   return {
     protocol: "goodjob-agent-context/v1",
-    knowledgeVersion: hashKnowledge(hits.map((hit) => [hit.document.id, hit.document.version, hit.document.checksum])).slice(0, 16),
+    knowledgeVersion: hashKnowledge(
+      hits.map((hit) => [hit.document.id, hit.document.version, hit.document.checksum]),
+    ).slice(0, 16),
     retrievalMode: "structured+weighted-lexical+semantic-expansion",
     vectorEnabled: false,
-    page: { activeView: context.activeView || "", selectedCustomerId: context.selectedCustomerId || "", selectedLeadId: context.selectedLeadId || "" },
+    page: {
+      activeView: context.activeView || "",
+      selectedCustomerId: context.selectedCustomerId || "",
+      selectedLeadId: context.selectedLeadId || "",
+    },
     knowledge: hits.map((hit) => ({
       id: hit.document.id,
       version: hit.document.version,
@@ -464,16 +578,22 @@ export function compileAgentKnowledgeEnvelope(store: CrmStore, actor: AgentActor
       successCriteria: hit.document.successCriteria,
       failureCases: hit.document.failureCases,
       source: { type: hit.document.sourceType, id: hit.document.sourceId },
-      score: hit.score
-    }))
+      score: hit.score,
+    })),
   };
 }
 
 export function agentKnowledgeOverview(store: CrmStore, actor: AgentActor) {
   const state = systemAgentKnowledge();
-  const visibleManaged = store.agentKnowledgeDocuments.filter((item) => canSeeManaged(actor, item, true));
+  const visibleManaged = store.agentKnowledgeDocuments.filter((item) =>
+    canSeeManaged(actor, item, true),
+  );
   const publishedDistillations = distillationDocuments(store, actor);
-  const modules = [...new Set([...state.documents, ...visibleManaged, ...publishedDistillations].map((item) => item.module))].sort();
+  const modules = [
+    ...new Set(
+      [...state.documents, ...visibleManaged, ...publishedDistillations].map((item) => item.module),
+    ),
+  ].sort();
   return {
     systemCount: state.documents.length,
     managedCount: visibleManaged.length,
@@ -486,6 +606,6 @@ export function agentKnowledgeOverview(store: CrmStore, actor: AgentActor) {
     errors: state.errors,
     retrievalMode: "结构化 + 加权词法 + 语义扩展",
     vectorEnabled: false,
-    canPublish: canManageTeam(actor)
+    canPublish: canManageTeam(actor),
   };
 }

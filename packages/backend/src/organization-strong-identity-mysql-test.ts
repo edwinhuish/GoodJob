@@ -1,11 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  createCipheriv,
-  createHmac,
-  hkdfSync,
-  randomBytes,
-  randomUUID
-} from "node:crypto";
+import { createCipheriv, createHmac, hkdfSync, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import mysql from "mysql2/promise";
 import type { RowDataPacket } from "mysql2/promise";
@@ -13,47 +7,37 @@ import { canonicalJsonStringify } from "./canonical-json.js";
 import {
   ORGANIZATION_STRONG_IDENTITY_CONTRACT,
   OrganizationStrongIdentityError,
-  resolveOrganizationStrongIdentity
+  resolveOrganizationStrongIdentity,
 } from "./organization-strong-identity.js";
 import type {
   OrganizationIdentityAuthorityProfile,
   OrganizationIdentityClaimInput,
-  ResolveOrganizationStrongIdentityPersistedInput
+  ResolveOrganizationStrongIdentityPersistedInput,
 } from "./organization-strong-identity.js";
 import {
   ensureOrganizationIdentitySchema,
   loadOrganizationIdentityState,
-  resolveOrganizationStrongIdentityMysql
+  resolveOrganizationStrongIdentityMysql,
 } from "./organization-strong-identity-mysql.js";
-import {
-  ensureProspectCoverageSchema
-} from "./prospect-coverage-memory-mysql.js";
+import { ensureProspectCoverageSchema } from "./prospect-coverage-memory-mysql.js";
 import {
   PROSPECT_SOURCE_RAW_SCHEMA_VERSION,
   appendProspectSourceRawBatch,
-  prospectProviderRawArtifactHash
+  prospectProviderRawArtifactHash,
 } from "./prospect-source-raw.js";
-import type {
-  ProspectProviderSourceRecordInput
-} from "./prospect-source-raw.js";
+import type { ProspectProviderSourceRecordInput } from "./prospect-source-raw.js";
 import { createMysqlStore } from "./mysql-store.js";
 import { getStore } from "./store.js";
 import type { CrmStore } from "./store.js";
 import type { ProspectSourceRawRecord } from "./types.js";
 
-const masterSecret =
-  "organization-identity-mysql-master-secret-v1-".repeat(2);
-const rawEnvelopeSecret =
-  "organization-identity-mysql-raw-envelope-v1-".repeat(2);
-const rawIdentitySecret =
-  "organization-identity-mysql-raw-id-v1-".repeat(2);
+const masterSecret = "organization-identity-mysql-master-secret-v1-".repeat(2);
+const rawEnvelopeSecret = "organization-identity-mysql-raw-envelope-v1-".repeat(2);
+const rawIdentitySecret = "organization-identity-mysql-raw-id-v1-".repeat(2);
 const persistenceSchemaVersion = "organization-identity-mysql-v1";
 const fieldEnvelopeVersion = "organization-identity-field-v1";
 const fieldKeyVersion = "v1";
-const identityHkdfSalt = Buffer.from(
-  "goodjob-organization-identity-v1",
-  "utf8"
-);
+const identityHkdfSalt = Buffer.from("goodjob-organization-identity-v1", "utf8");
 const identityTables = [
   "organization_identity_contract_metadata",
   "organization_identity_team_guards",
@@ -68,26 +52,22 @@ const identityTables = [
   "organization_identity_resolution_identifiers",
   "organization_identity_resolution_bindings",
   "organization_identity_conflict_organizations",
-  "organization_identity_conflict_keys"
+  "organization_identity_conflict_keys",
 ] as const;
-const identityFactTables = identityTables.filter((table) =>
-  ![
-    "organization_identity_contract_metadata",
-    "organization_identity_team_guards",
-    "organization_identity_authority_profiles"
-  ].includes(table)
+const identityFactTables = identityTables.filter(
+  (table) =>
+    ![
+      "organization_identity_contract_metadata",
+      "organization_identity_team_guards",
+      "organization_identity_authority_profiles",
+    ].includes(table),
 );
-const protectedBusinessArrays = [
-  "leads",
-  "customers",
-  "deals",
-  "websiteOpportunities"
-] as const;
+const protectedBusinessArrays = ["leads", "customers", "deals", "websiteOpportunities"] as const;
 const coverageTables = [
   "prospect_coverage_events",
   "tenant_prospects",
   "prospect_coverage_team_guards",
-  "prospect_coverage_contract_metadata"
+  "prospect_coverage_contract_metadata",
 ] as const;
 
 type RawFixture = {
@@ -104,7 +84,7 @@ function connectionOptions(databaseUrl: URL) {
     host: databaseUrl.hostname,
     port: Number(databaseUrl.port || 3306),
     user: decodeURIComponent(databaseUrl.username),
-    password: decodeURIComponent(databaseUrl.password)
+    password: decodeURIComponent(databaseUrl.password),
   };
 }
 
@@ -119,19 +99,19 @@ function canonical(value: unknown) {
 }
 
 function identityTestKey(info: string) {
-  return Buffer.from(hkdfSync(
-    "sha256",
-    Buffer.from(masterSecret, "utf8"),
-    identityHkdfSalt,
-    Buffer.from(info, "utf8"),
-    32
-  ));
+  return Buffer.from(
+    hkdfSync(
+      "sha256",
+      Buffer.from(masterSecret, "utf8"),
+      identityHkdfSalt,
+      Buffer.from(info, "utf8"),
+      32,
+    ),
+  );
 }
 
 function testHmac(key: Buffer | string, value: unknown) {
-  return createHmac("sha256", key)
-    .update(canonical(value))
-    .digest("hex");
+  return createHmac("sha256", key).update(canonical(value)).digest("hex");
 }
 
 function testFieldAad(input: {
@@ -155,31 +135,23 @@ function testFieldAad(input: {
     parentId: input.parentId || "",
     field: input.field,
     role: input.role || "",
-    ordinal: input.ordinal || 0
+    ordinal: input.ordinal || 0,
   };
 }
 
-function encryptTestField(
-  value: string,
-  key: Buffer,
-  aad: ReturnType<typeof testFieldAad>
-) {
+function encryptTestField(value: string, key: Buffer, aad: ReturnType<typeof testFieldAad>) {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   cipher.setAAD(Buffer.from(canonical(aad), "utf8"));
-  const ciphertext = Buffer.concat([
-    cipher.update(value, "utf8"),
-    cipher.final()
-  ]);
+  const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
   const envelope = canonical({
     ciphertext: ciphertext.toString("base64url"),
     iv: iv.toString("base64url"),
     keyVersion: fieldKeyVersion,
     tag: cipher.getAuthTag().toString("base64url"),
-    version: fieldEnvelopeVersion
+    version: fieldEnvelopeVersion,
   });
-  return `${fieldEnvelopeVersion}.${Buffer.from(envelope, "utf8")
-    .toString("base64url")}`;
+  return `${fieldEnvelopeVersion}.${Buffer.from(envelope, "utf8").toString("base64url")}`;
 }
 
 function mysqlDuplicateError(
@@ -189,14 +161,14 @@ function mysqlDuplicateError(
     errno: number;
     sqlState: string;
     sqlMessage: string;
-  }> = {}
+  }> = {},
 ) {
   return Object.assign(new Error("synthetic mysql duplicate"), {
     code: "ER_DUP_ENTRY",
     errno: 1062,
     sqlState: "23000",
     sqlMessage: `Duplicate entry 'sensitive-value' for key '${key}'`,
-    ...overrides
+    ...overrides,
   });
 }
 
@@ -211,11 +183,11 @@ function namedDuplicateRacePool(
     key: string;
     duplicate?: ReturnType<typeof mysqlDuplicateError>;
     afterRollback(): Promise<void>;
-  }
+  },
 ) {
   const state = {
     duplicateInjected: false,
-    winnerCommitted: false
+    winnerCommitted: false,
   };
   const pool = instrumentPool(base, {
     connection: {
@@ -232,8 +204,8 @@ function namedDuplicateRacePool(
           await options.afterRollback();
           state.winnerCommitted = true;
         }
-      }
-    }
+      },
+    },
   });
   return { pool, state };
 }
@@ -241,12 +213,12 @@ function namedDuplicateRacePool(
 async function rewriteIdentifierNormalizedValue(
   connection: mysql.Connection,
   identifierId: string,
-  normalizedValue: string
+  normalizedValue: string,
 ) {
   const [rows] = await connection.query<Array<RowDataPacket>>(
     `SELECT * FROM organization_accepted_identifiers
      WHERE id = ?`,
-    [identifierId]
+    [identifierId],
   );
   assert.equal(rows.length, 1);
   const row = rows[0]!;
@@ -268,12 +240,12 @@ async function rewriteIdentifierNormalizedValue(
     authorityProfileCode: String(row.authority_profile_code),
     authorityProfileVersion: String(row.authority_profile_version),
     status: "active",
-    createdAt
+    createdAt,
   };
   const identifierHash = testHmac(integrityKey.toString("base64url"), {
     contract: ORGANIZATION_STRONG_IDENTITY_CONTRACT,
     fact: "accepted_identifier",
-    ...acceptedIdentifier
+    ...acceptedIdentifier,
   });
   const base = {
     id: acceptedIdentifier.id,
@@ -292,8 +264,8 @@ async function rewriteIdentifierNormalizedValue(
         rowId: acceptedIdentifier.id,
         parentId: acceptedIdentifier.organizationId,
         field: "normalized_value",
-        role: acceptedIdentifier.kind
-      })
+        role: acceptedIdentifier.kind,
+      }),
     ),
     normalized_value_hash: acceptedIdentifier.normalizedValueHash,
     source_claim_id: acceptedIdentifier.sourceClaimId,
@@ -303,23 +275,18 @@ async function rewriteIdentifierNormalizedValue(
     authority_profile_version: acceptedIdentifier.authorityProfileVersion,
     status: acceptedIdentifier.status,
     identifier_hash: identifierHash,
-    created_at: createdAt
+    created_at: createdAt,
   };
   const rowMac = testHmac(integrityKey, {
     contract: persistenceSchemaVersion,
     table: "organization_accepted_identifiers",
-    row: base
+    row: base,
   });
   await connection.query(
     `UPDATE organization_accepted_identifiers
      SET normalized_value_encrypted = ?,identifier_hash = ?,row_mac = ?
      WHERE id = ?`,
-    [
-      base.normalized_value_encrypted,
-      base.identifier_hash,
-      rowMac,
-      identifierId
-    ]
+    [base.normalized_value_encrypted, base.identifier_hash, rowMac, identifierId],
   );
 }
 
@@ -337,7 +304,7 @@ function authorityProfile(): OrganizationIdentityAuthorityProfile {
         jurisdictions: ["GLOBAL"],
         entityTypes: ["legal_entity"],
         normalizerVersions: ["claim-norm-v1"],
-        validatorVersions: ["claim-validator-v1"]
+        validatorVersions: ["claim-validator-v1"],
       },
       {
         kind: "registration_number",
@@ -345,7 +312,7 @@ function authorityProfile(): OrganizationIdentityAuthorityProfile {
         jurisdictions: ["DE", "FR"],
         entityTypes: ["legal_entity"],
         normalizerVersions: ["claim-norm-v1"],
-        validatorVersions: ["claim-validator-v1"]
+        validatorVersions: ["claim-validator-v1"],
       },
       {
         kind: "registration_number",
@@ -353,7 +320,7 @@ function authorityProfile(): OrganizationIdentityAuthorityProfile {
         jurisdictions: ["DE"],
         entityTypes: ["legal_entity"],
         normalizerVersions: ["claim-norm-v1"],
-        validatorVersions: ["claim-validator-v1"]
+        validatorVersions: ["claim-validator-v1"],
       },
       {
         kind: "vat",
@@ -361,9 +328,9 @@ function authorityProfile(): OrganizationIdentityAuthorityProfile {
         jurisdictions: ["DE"],
         entityTypes: ["legal_entity"],
         normalizerVersions: ["claim-norm-v1"],
-        validatorVersions: ["claim-validator-v1"]
-      }
-    ]
+        validatorVersions: ["claim-validator-v1"],
+      },
+    ],
   };
 }
 
@@ -371,32 +338,29 @@ function baseClaim(
   claim: Omit<
     OrganizationIdentityClaimInput,
     "normalizerVersion" | "validatorVersion" | "observedAt"
-  >
+  >,
 ): OrganizationIdentityClaimInput {
   return {
     ...claim,
     normalizerVersion: "claim-norm-v1",
     validatorVersion: "claim-validator-v1",
-    observedAt: "2026-07-14T02:00:00.000Z"
+    observedAt: "2026-07-14T02:00:00.000Z",
   };
 }
 
-function lei(
-  value: string,
-  subjectRef = "company"
-): OrganizationIdentityClaimInput {
+function lei(value: string, subjectRef = "company"): OrganizationIdentityClaimInput {
   return baseClaim({
     kind: "lei",
     value,
     entityType: "legal_entity",
-    subjectRef
+    subjectRef,
   });
 }
 
 function registration(
   value: string,
   scheme = "registry-a",
-  subjectRef = "company"
+  subjectRef = "company",
 ): OrganizationIdentityClaimInput {
   return baseClaim({
     kind: "registration_number",
@@ -405,7 +369,7 @@ function registration(
     scheme,
     jurisdiction: "DE",
     entityType: "legal_entity",
-    subjectRef
+    subjectRef,
   });
 }
 
@@ -415,7 +379,7 @@ function legalName(value: string): OrganizationIdentityClaimInput {
     value,
     jurisdiction: "DE",
     entityType: "legal_entity",
-    subjectRef: "company"
+    subjectRef: "company",
   });
 }
 
@@ -424,26 +388,22 @@ function officialDomain(value: string): OrganizationIdentityClaimInput {
     kind: "official_domain",
     value,
     entityType: "legal_entity",
-    subjectRef: "company"
+    subjectRef: "company",
   });
 }
 
-function createRawFixture(
-  teamId: string,
-  ownerId: string,
-  payload: unknown = {}
-): RawFixture {
+function createRawFixture(teamId: string, ownerId: string, payload: unknown = {}): RawFixture {
   rawSequence += 1;
   const suffix = String(rawSequence).padStart(4, "0");
-  const fetchedAt = new Date(
-    Date.UTC(2026, 6, 14, 2, 0, rawSequence)
-  ).toISOString();
-  const sourceRecords: ProspectProviderSourceRecordInput[] = [{
-    providerRecordId: `identity-mysql-record-${suffix}`,
-    sourceUrl: `https://identity.example.test/mysql/${suffix}`,
-    fetchedAt,
-    payload
-  }];
+  const fetchedAt = new Date(Date.UTC(2026, 6, 14, 2, 0, rawSequence)).toISOString();
+  const sourceRecords: ProspectProviderSourceRecordInput[] = [
+    {
+      providerRecordId: `identity-mysql-record-${suffix}`,
+      sourceUrl: `https://identity.example.test/mysql/${suffix}`,
+      fetchedAt,
+      payload,
+    },
+  ];
   const baseStore = getStore();
   const generatorStore: CrmStore = {
     ...baseStore,
@@ -456,7 +416,7 @@ function createRawFixture(
     },
     async readBarrier() {
       // Fixture generation is synchronous.
-    }
+    },
   };
   const result = appendProspectSourceRawBatch(generatorStore, {
     teamId,
@@ -473,31 +433,26 @@ function createRawFixture(
     adapterVersion: "identity-mysql-adapter-v1",
     responseSchemaVersion: PROSPECT_SOURCE_RAW_SCHEMA_VERSION,
     responseHash: rawSequence.toString(16).padStart(64, "0"),
-    settlementHash: (rawSequence + 10_000)
-      .toString(16)
-      .padStart(64, "0"),
+    settlementHash: (rawSequence + 10_000).toString(16).padStart(64, "0"),
     rawArtifactHash: prospectProviderRawArtifactHash(sourceRecords),
     sourceRecords,
     policy: {
       licensePolicy: "identity-mysql-public-api",
       retentionPolicy: "identity-mysql-30-days",
-      retentionDays: 30
+      retentionDays: 30,
     },
     envelopeSecret: rawEnvelopeSecret,
     identitySecret: rawIdentitySecret,
-    createdAt: fetchedAt
+    createdAt: fetchedAt,
   });
   return {
     teamId,
     ownerId,
-    record: result.records[0]!
+    record: result.records[0]!,
   };
 }
 
-async function insertRawRecord(
-  connection: mysql.Connection,
-  fixture: RawFixture
-) {
+async function insertRawRecord(connection: mysql.Connection, fixture: RawFixture) {
   const record = fixture.record;
   await connection.query(
     `INSERT INTO prospect_source_raw_records (
@@ -520,15 +475,15 @@ async function insertRawRecord(
       record.envelopeHash,
       new Date(record.firstObservedAt),
       record.recordHash,
-      new Date(record.createdAt)
-    ]
+      new Date(record.createdAt),
+    ],
   );
 }
 
 function persistedInput(
   raw: RawFixture,
   claims: OrganizationIdentityClaimInput[],
-  overrides: Partial<ResolveOrganizationStrongIdentityPersistedInput> = {}
+  overrides: Partial<ResolveOrganizationStrongIdentityPersistedInput> = {},
 ): ResolveOrganizationStrongIdentityPersistedInput {
   resolutionSequence += 1;
   return {
@@ -538,13 +493,11 @@ function persistedInput(
     resolverVersion: ORGANIZATION_STRONG_IDENTITY_CONTRACT,
     parserVersion: "identity-parser-v1",
     normalizerVersion: "identity-normalizer-v1",
-    resolvedAt: new Date(
-      Date.UTC(2026, 6, 14, 3, 0, resolutionSequence)
-    ).toISOString(),
+    resolvedAt: new Date(Date.UTC(2026, 6, 14, 3, 0, resolutionSequence)).toISOString(),
     authorityProfileCode: "identity-authority-test",
     authorityProfileVersion: "v1",
     claims,
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -552,27 +505,22 @@ async function resolvePersisted(
   store: CrmStore,
   raw: RawFixture,
   claims: OrganizationIdentityClaimInput[],
-  overrides: Partial<ResolveOrganizationStrongIdentityPersistedInput> = {}
+  overrides: Partial<ResolveOrganizationStrongIdentityPersistedInput> = {},
 ) {
   assert.ok(store.resolveOrganizationStrongIdentity);
-  return store.resolveOrganizationStrongIdentity(
-    persistedInput(raw, claims, overrides)
-  );
+  return store.resolveOrganizationStrongIdentity(persistedInput(raw, claims, overrides));
 }
 
-function isIdentityError(
-  code: OrganizationStrongIdentityError["code"]
-) {
+function isIdentityError(code: OrganizationStrongIdentityError["code"]) {
   return (error: unknown) =>
-    error instanceof OrganizationStrongIdentityError
-    && error.code === code;
+    error instanceof OrganizationStrongIdentityError && error.code === code;
 }
 
 async function identityFactCount(connection: mysql.Connection) {
   let count = 0;
   for (const table of identityFactTables) {
     const [rows] = await connection.query<Array<RowDataPacket>>(
-      `SELECT COUNT(*) AS count FROM \`${table}\``
+      `SELECT COUNT(*) AS count FROM \`${table}\``,
     );
     count += Number(rows[0]?.count || 0);
   }
@@ -580,47 +528,32 @@ async function identityFactCount(connection: mysql.Connection) {
 }
 
 function snapshotBusinessArrays(store: CrmStore) {
-  return Object.fromEntries(protectedBusinessArrays.map((name) => [
-    name,
-    structuredClone(store[name])
-  ]));
+  return Object.fromEntries(
+    protectedBusinessArrays.map((name) => [name, structuredClone(store[name])]),
+  );
 }
 
 function snapshotTeamIdentity(store: CrmStore, teamId: string) {
   return {
-    organizations: structuredClone(
-      store.organizations.filter((item) => item.teamId === teamId)
-    ),
+    organizations: structuredClone(store.organizations.filter((item) => item.teamId === teamId)),
     claims: structuredClone(
-      store.organizationIdentityClaims.filter(
-        (item) => item.teamId === teamId
-      )
+      store.organizationIdentityClaims.filter((item) => item.teamId === teamId),
     ),
     identifiers: structuredClone(
-      store.organizationAcceptedIdentifiers.filter(
-        (item) => item.teamId === teamId
-      )
+      store.organizationAcceptedIdentifiers.filter((item) => item.teamId === teamId),
     ),
     resolutions: structuredClone(
-      store.organizationIdentityResolutions.filter(
-        (item) => item.teamId === teamId
-      )
+      store.organizationIdentityResolutions.filter((item) => item.teamId === teamId),
     ),
     bindings: structuredClone(
-      store.organizationSourceBindings.filter(
-        (item) => item.teamId === teamId
-      )
+      store.organizationSourceBindings.filter((item) => item.teamId === teamId),
     ),
     conflicts: structuredClone(
-      store.organizationIdentityConflicts.filter(
-        (item) => item.teamId === teamId
-      )
+      store.organizationIdentityConflicts.filter((item) => item.teamId === teamId),
     ),
     events: structuredClone(
-      store.organizationIdentityEvents.filter(
-        (item) => item.teamId === teamId
-      )
-    )
+      store.organizationIdentityEvents.filter((item) => item.teamId === teamId),
+    ),
   };
 }
 
@@ -632,31 +565,22 @@ async function databaseIdentityFactSnapshot(connection: mysql.Connection) {
   return databaseTableSnapshot(connection, identityFactTables);
 }
 
-async function databaseTableSnapshot(
-  connection: mysql.Connection,
-  tables: readonly string[]
-) {
+async function databaseTableSnapshot(connection: mysql.Connection, tables: readonly string[]) {
   const snapshot: Record<string, string> = {};
   for (const table of tables) {
-    const [rows] = await connection.query<Array<RowDataPacket>>(
-      `SELECT * FROM \`${table}\``
-    );
-    snapshot[table] = JSON.stringify(
-      rows.map((row) => JSON.stringify(row)).sort()
-    );
+    const [rows] = await connection.query<Array<RowDataPacket>>(`SELECT * FROM \`${table}\``);
+    snapshot[table] = JSON.stringify(rows.map((row) => JSON.stringify(row)).sort());
   }
   return snapshot;
 }
 
-async function assertColdStartRejected(
-  code: OrganizationStrongIdentityError["code"]
-) {
+async function assertColdStartRejected(code: OrganizationStrongIdentityError["code"]) {
   await assert.rejects(createMysqlStore(), isIdentityError(code));
 }
 
 async function assertSchemaMutationRejected(
   mutate: () => Promise<void>,
-  restore: () => Promise<void>
+  restore: () => Promise<void>,
 ) {
   await mutate();
   try {
@@ -682,10 +606,7 @@ async function dropIdentitySchema(connection: mysql.Connection) {
 
 type ConnectionHooks = {
   beforeQuery?(sql: string): void;
-  query?(
-    sql: string,
-    proceed: () => Promise<unknown>
-  ): Promise<unknown>;
+  query?(sql: string, proceed: () => Promise<unknown>): Promise<unknown>;
   commit?(proceed: () => Promise<void>): Promise<void>;
   rollback?(proceed: () => Promise<void>): Promise<void>;
   destroy?(): void;
@@ -709,31 +630,27 @@ function instrumentPool(base: mysql.Pool, hooks: PoolHooks): mysql.Pool {
                 return (...args: unknown[]) => {
                   const sql = String(args[0] || "");
                   hooks.connection?.beforeQuery?.(sql);
-                  const operation = Reflect.get(
-                    connectionTarget,
-                    connectionProperty
-                  ) as (...values: unknown[]) => unknown;
-                  const proceed = () => Promise.resolve(
-                    Reflect.apply(operation, connectionTarget, args)
-                  );
-                  return hooks.connection?.query
-                    ? hooks.connection.query(sql, proceed)
-                    : proceed();
+                  const operation = Reflect.get(connectionTarget, connectionProperty) as (
+                    ...values: unknown[]
+                  ) => unknown;
+                  const proceed = () =>
+                    Promise.resolve(Reflect.apply(operation, connectionTarget, args));
+                  return hooks.connection?.query ? hooks.connection.query(sql, proceed) : proceed();
                 };
               }
               if (connectionProperty === "commit" && hooks.connection?.commit) {
-                return () => hooks.connection!.commit!(async () => {
-                  await connectionTarget.commit();
-                });
+                return () =>
+                  hooks.connection!.commit!(async () => {
+                    await connectionTarget.commit();
+                  });
               }
-              if (connectionProperty === "rollback"
-                && hooks.connection?.rollback) {
-                return () => hooks.connection!.rollback!(async () => {
-                  await connectionTarget.rollback();
-                });
+              if (connectionProperty === "rollback" && hooks.connection?.rollback) {
+                return () =>
+                  hooks.connection!.rollback!(async () => {
+                    await connectionTarget.rollback();
+                  });
               }
-              if (connectionProperty === "destroy"
-                && hooks.connection?.destroy) {
+              if (connectionProperty === "destroy" && hooks.connection?.destroy) {
                 return () => {
                   try {
                     hooks.connection!.destroy!();
@@ -742,49 +659,41 @@ function instrumentPool(base: mysql.Pool, hooks: PoolHooks): mysql.Pool {
                   }
                 };
               }
-              if (connectionProperty === "release"
-                && hooks.connection?.release) {
+              if (connectionProperty === "release" && hooks.connection?.release) {
                 return () => {
                   hooks.connection!.release!();
                   connectionTarget.release();
                 };
               }
               const value = Reflect.get(connectionTarget, connectionProperty);
-              return typeof value === "function"
-                ? value.bind(connectionTarget)
-                : value;
-            }
+              return typeof value === "function" ? value.bind(connectionTarget) : value;
+            },
           });
         };
       }
       if (property === "query") {
         return (...args: unknown[]) => {
           hooks.beforeQuery?.(String(args[0] || ""));
-          const operation = Reflect.get(target, property) as
-            (...values: unknown[]) => unknown;
+          const operation = Reflect.get(target, property) as (...values: unknown[]) => unknown;
           return Reflect.apply(operation, target, args);
         };
       }
       const value = Reflect.get(target, property);
       return typeof value === "function" ? value.bind(target) : value;
-    }
+    },
   });
 }
 
 async function main() {
   const adminConnectionUrl = process.env.MYSQL_TEST_ADMIN_URL;
-  const applicationUrl = process.env.MYSQL_TEST_APP_URL
-    || adminConnectionUrl;
+  const applicationUrl = process.env.MYSQL_TEST_APP_URL || adminConnectionUrl;
   if (!applicationUrl || !adminConnectionUrl) {
-    throw new Error(
-      "Organization Identity MySQL test requires MYSQL_TEST_ADMIN_URL"
-    );
+    throw new Error("Organization Identity MySQL test requires MYSQL_TEST_ADMIN_URL");
   }
 
   const adminUrl = new URL(adminConnectionUrl);
   const appUrl = new URL(applicationUrl);
-  const databaseName =
-    `goodjob_identity_test_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+  const databaseName = `goodjob_identity_test_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
   const admin = await mysql.createConnection(connectionOptions(adminUrl));
   let databaseCreated = false;
   let grantedAccount = "";
@@ -794,12 +703,12 @@ async function main() {
   try {
     await admin.query(
       `CREATE DATABASE \`${databaseName}\`
-       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
     );
     databaseCreated = true;
     const appProbe = await mysql.createConnection(connectionOptions(appUrl));
     const [accountRows] = await appProbe.query<Array<RowDataPacket>>(
-      "SELECT CURRENT_USER() AS account"
+      "SELECT CURRENT_USER() AS account",
     );
     await appProbe.end();
     grantedAccount = String(accountRows[0]?.account || "");
@@ -810,9 +719,9 @@ async function main() {
     const accountUser = grantedAccount.slice(0, separator);
     const accountHost = grantedAccount.slice(separator + 1);
     await admin.query(
-      `GRANT ALL PRIVILEGES ON \`${databaseName}\`.* TO ${
-        sqlString(accountUser)
-      }@${sqlString(accountHost)}`
+      `GRANT ALL PRIVILEGES ON \`${databaseName}\`.* TO ${sqlString(
+        accountUser,
+      )}@${sqlString(accountHost)}`,
     );
     const testUrl = new URL(applicationUrl);
     testUrl.pathname = `/${databaseName}`;
@@ -825,24 +734,21 @@ async function main() {
     const schemaConnection = await mysql.createConnection({
       ...connectionOptions(testUrl),
       database: databaseName,
-      multipleStatements: true
+      multipleStatements: true,
     });
     try {
-      const schemaSql = await readFile(
-        new URL("../schema.mysql.sql", import.meta.url),
-        "utf8"
-      );
+      const schemaSql = await readFile(new URL("../schema.mysql.sql", import.meta.url), "utf8");
       await schemaConnection.query(schemaSql);
     } finally {
       await schemaConnection.end();
     }
     const database = await mysql.createConnection({
       ...connectionOptions(testUrl),
-      database: databaseName
+      database: databaseName,
     });
     const pool = mysql.createPool({
       uri: testUrl.toString(),
-      connectionLimit: 4
+      connectionLimit: 4,
     });
 
     stage = "validate deployment schema";
@@ -853,34 +759,34 @@ async function main() {
        WHERE table_schema = ?
          AND table_name IN (${identityTables.map(() => "?").join(",")})
        ORDER BY table_name`,
-      [databaseName, ...identityTables]
+      [databaseName, ...identityTables],
     );
     assert.deepEqual(
       tableRows.map((row) => String(row.tableName)),
-      [...identityTables].sort()
+      [...identityTables].sort(),
     );
     const expectedUniqueIndexes = new Map<string, string>([
       ["organizations:uk_oi_organization_team_id", "team_id,id"],
       [
         "organization_identity_resolutions:uk_oi_resolution_processing",
-        "team_id,owner_id,processing_key_hash"
+        "team_id,owner_id,processing_key_hash",
       ],
       [
         "organization_identity_claims:uk_oi_claim_resolution_ordinal",
-        "team_id,owner_id,resolution_id,ordinal"
+        "team_id,owner_id,resolution_id,ordinal",
       ],
       [
         "organization_accepted_identifiers:uk_oi_identifier_lookup",
-        "team_id,kind,scheme,jurisdiction,normalized_value_hash"
+        "team_id,kind,scheme,jurisdiction,normalized_value_hash",
       ],
       [
         "organization_source_bindings:uk_oi_binding_active_raw",
-        "team_id,owner_id,raw_record_id,status"
+        "team_id,owner_id,raw_record_id,status",
       ],
       [
         "organization_identity_events:uk_oi_event_resolution_sequence",
-        "team_id,owner_id,resolution_id,sequence_no"
-      ]
+        "team_id,owner_id,resolution_id,sequence_no",
+      ],
     ]);
     const [indexRows] = await database.query<Array<RowDataPacket>>(
       `SELECT table_name AS tableName,index_name AS indexName,
@@ -890,13 +796,11 @@ async function main() {
        WHERE table_schema = ?
          AND table_name IN (${identityTables.map(() => "?").join(",")})
        GROUP BY table_name,index_name`,
-      [databaseName, ...identityTables]
+      [databaseName, ...identityTables],
     );
     for (const [key, columns] of expectedUniqueIndexes) {
       const [table, index] = key.split(":");
-      const row = indexRows.find((item) =>
-        item.tableName === table && item.indexName === index
-      );
+      const row = indexRows.find((item) => item.tableName === table && item.indexName === index);
       assert.ok(row, `Missing identity index ${index}`);
       assert.equal(Number(row.nonUnique), 0);
       assert.equal(String(row.columnsList), columns);
@@ -920,22 +824,20 @@ async function main() {
       "fk_oi_resolution_binding_binding",
       "fk_oi_conflict_organization_conflict",
       "fk_oi_conflict_organization_organization",
-      "fk_oi_conflict_key_conflict"
+      "fk_oi_conflict_key_conflict",
     ];
     const [foreignKeyRows] = await database.query<Array<RowDataPacket>>(
       `SELECT constraint_name AS constraintName,
          update_rule AS updateRule,delete_rule AS deleteRule
        FROM information_schema.referential_constraints
        WHERE constraint_schema = ?
-         AND constraint_name IN (${
-           expectedForeignKeys.map(() => "?").join(",")
-         })`,
-      [databaseName, ...expectedForeignKeys]
+         AND constraint_name IN (${expectedForeignKeys.map(() => "?").join(",")})`,
+      [databaseName, ...expectedForeignKeys],
     );
     assert.equal(foreignKeyRows.length, expectedForeignKeys.length);
-    assert.ok(foreignKeyRows.every((row) =>
-      row.updateRule === "RESTRICT" && row.deleteRule === "RESTRICT"
-    ));
+    assert.ok(
+      foreignKeyRows.every((row) => row.updateRule === "RESTRICT" && row.deleteRule === "RESTRICT"),
+    );
     const expectedChecks = [
       "chk_oi_metadata_singleton",
       "chk_oi_metadata_status",
@@ -956,70 +858,54 @@ async function main() {
       "chk_oi_conflict_organization_ordinal",
       "chk_oi_conflict_organization_role",
       "chk_oi_conflict_key_ordinal",
-      "chk_oi_conflict_key_type"
+      "chk_oi_conflict_key_type",
     ];
     const [checkRows] = await database.query<Array<RowDataPacket>>(
       `SELECT constraint_name AS constraintName
        FROM information_schema.table_constraints
        WHERE constraint_schema = ?
          AND constraint_type = 'CHECK'
-         AND constraint_name IN (${
-           expectedChecks.map(() => "?").join(",")
-         })`,
-      [databaseName, ...expectedChecks]
+         AND constraint_name IN (${expectedChecks.map(() => "?").join(",")})`,
+      [databaseName, ...expectedChecks],
     );
     assert.deepEqual(
       checkRows.map((row) => String(row.constraintName)).sort(),
-      expectedChecks.sort()
+      expectedChecks.sort(),
     );
-    const [guardDefinitionRows] =
-      await database.query<Array<RowDataPacket>>(
-        "SHOW CREATE TABLE organization_identity_team_guards"
-      );
-    const guardDefinition = String(
-      guardDefinitionRows[0]?.["Create Table"] || ""
+    const [guardDefinitionRows] = await database.query<Array<RowDataPacket>>(
+      "SHOW CREATE TABLE organization_identity_team_guards",
     );
+    const guardDefinition = String(guardDefinitionRows[0]?.["Create Table"] || "");
     assert.ok(guardDefinition);
 
     stage = "partial exact empty schema completes";
     await dropIdentitySchema(database);
     await database.query(guardDefinition);
-    const [partialEmptyBeforeRows] =
-      await database.query<Array<RowDataPacket>>(
-        "SHOW CREATE TABLE organization_identity_team_guards"
-      );
-    const partialEmptyBefore = String(
-      partialEmptyBeforeRows[0]?.["Create Table"] || ""
+    const [partialEmptyBeforeRows] = await database.query<Array<RowDataPacket>>(
+      "SHOW CREATE TABLE organization_identity_team_guards",
     );
+    const partialEmptyBefore = String(partialEmptyBeforeRows[0]?.["Create Table"] || "");
     await ensureOrganizationIdentitySchema(pool);
-    const [partialEmptyAfterRows] =
-      await database.query<Array<RowDataPacket>>(
-        "SHOW CREATE TABLE organization_identity_team_guards"
-      );
-    assert.equal(
-      String(partialEmptyAfterRows[0]?.["Create Table"] || ""),
-      partialEmptyBefore
+    const [partialEmptyAfterRows] = await database.query<Array<RowDataPacket>>(
+      "SHOW CREATE TABLE organization_identity_team_guards",
     );
-    const [completedPartialRows] =
-      await database.query<Array<RowDataPacket>>(
-        `SELECT table_name AS tableName
+    assert.equal(String(partialEmptyAfterRows[0]?.["Create Table"] || ""), partialEmptyBefore);
+    const [completedPartialRows] = await database.query<Array<RowDataPacket>>(
+      `SELECT table_name AS tableName
          FROM information_schema.tables
          WHERE table_schema = ?
-           AND table_name IN (${
-             identityTables.map(() => "?").join(",")
-           })
+           AND table_name IN (${identityTables.map(() => "?").join(",")})
          ORDER BY table_name`,
-        [databaseName, ...identityTables]
-      );
+      [databaseName, ...identityTables],
+    );
     assert.deepEqual(
       completedPartialRows.map((row) => String(row.tableName)),
-      [...identityTables].sort()
+      [...identityTables].sort(),
     );
-    const [completedGuardRows] =
-      await database.query<Array<RowDataPacket>>(
-        `SELECT COUNT(*) AS count
-         FROM organization_identity_team_guards`
-      );
+    const [completedGuardRows] = await database.query<Array<RowDataPacket>>(
+      `SELECT COUNT(*) AS count
+         FROM organization_identity_team_guards`,
+    );
     assert.equal(Number(completedGuardRows[0]?.count || 0), 0);
 
     stage = "partial exact schema with state rejects";
@@ -1028,41 +914,37 @@ async function main() {
     await database.query(
       `INSERT INTO organization_identity_team_guards (
          team_id,guard_version,updated_at
-       ) VALUES ('identity-partial-state',1,UTC_TIMESTAMP(3))`
+       ) VALUES ('identity-partial-state',1,UTC_TIMESTAMP(3))`,
     );
     await assert.rejects(
       ensureOrganizationIdentitySchema(pool),
-      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION")
+      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION"),
     );
-    const [rejectedPartialRows] =
-      await database.query<Array<RowDataPacket>>(
-        `SELECT table_name AS tableName
+    const [rejectedPartialRows] = await database.query<Array<RowDataPacket>>(
+      `SELECT table_name AS tableName
          FROM information_schema.tables
          WHERE table_schema = ?
-           AND table_name IN (${
-             identityTables.map(() => "?").join(",")
-           })`,
-        [databaseName, ...identityTables]
-      );
+           AND table_name IN (${identityTables.map(() => "?").join(",")})`,
+      [databaseName, ...identityTables],
+    );
     assert.deepEqual(
       rejectedPartialRows.map((row) => String(row.tableName)),
-      ["organization_identity_team_guards"]
+      ["organization_identity_team_guards"],
     );
-    const [preservedGuardRows] =
-      await database.query<Array<RowDataPacket>>(
-        `SELECT team_id AS teamId,guard_version AS guardVersion
-         FROM organization_identity_team_guards`
-      );
+    const [preservedGuardRows] = await database.query<Array<RowDataPacket>>(
+      `SELECT team_id AS teamId,guard_version AS guardVersion
+         FROM organization_identity_team_guards`,
+    );
     assert.deepEqual(
       preservedGuardRows.map((row) => ({
         teamId: String(row.teamId),
-        guardVersion: Number(row.guardVersion)
+        guardVersion: Number(row.guardVersion),
       })),
-      [{ teamId: "identity-partial-state", guardVersion: 1 }]
+      [{ teamId: "identity-partial-state", guardVersion: 1 }],
     );
     await database.query(
       `DELETE FROM organization_identity_team_guards
-       WHERE team_id = 'identity-partial-state'`
+       WHERE team_id = 'identity-partial-state'`,
     );
     await ensureOrganizationIdentitySchema(pool);
 
@@ -1070,16 +952,16 @@ async function main() {
     await dropIdentitySchema(database);
     await database.query(
       `ALTER TABLE prospect_source_raw_hits
-       DROP FOREIGN KEY fk_ps_raw_hit_record`
+       DROP FOREIGN KEY fk_ps_raw_hit_record`,
     );
     await database.query(
       `ALTER TABLE prospect_source_raw_records
-       DROP INDEX uk_ps_raw_record_team_owner_id`
+       DROP INDEX uk_ps_raw_record_team_owner_id`,
     );
     await database.query(
       `CREATE TABLE organizations (
          id VARCHAR(91) PRIMARY KEY
-       )`
+       )`,
     );
     await assertColdStartRejected("IDENTITY_DATA_INTEGRITY_VIOLATION");
     const [partialTableRows] = await database.query<Array<RowDataPacket>>(
@@ -1087,11 +969,11 @@ async function main() {
        FROM information_schema.tables
        WHERE table_schema = ?
          AND table_name IN (${identityTables.map(() => "?").join(",")})`,
-      [databaseName, ...identityTables]
+      [databaseName, ...identityTables],
     );
     assert.deepEqual(
       partialTableRows.map((row) => String(row.tableName)),
-      ["organizations"]
+      ["organizations"],
     );
     const [rawOwnerIndexRows] = await database.query<Array<RowDataPacket>>(
       `SELECT column_name AS columnName,non_unique AS nonUnique
@@ -1100,15 +982,13 @@ async function main() {
          AND table_name = 'prospect_source_raw_records'
          AND index_name = 'uk_ps_raw_record_team_owner_id'
        ORDER BY seq_in_index`,
-      [databaseName]
+      [databaseName],
     );
     assert.deepEqual(
       rawOwnerIndexRows.map((row) => String(row.columnName)),
-      ["team_id", "owner_id", "id"]
+      ["team_id", "owner_id", "id"],
     );
-    assert.ok(rawOwnerIndexRows.every(
-      (row) => Number(row.nonUnique) === 0
-    ));
+    assert.ok(rawOwnerIndexRows.every((row) => Number(row.nonUnique) === 0));
     await database.query("DROP TABLE organizations");
     await ensureOrganizationIdentitySchema(pool);
     await ensureProspectCoverageSchema(pool);
@@ -1118,29 +998,25 @@ async function main() {
       async () => {
         await database.query(
           `ALTER TABLE prospect_source_raw_records
-           MODIFY provider_code VARCHAR(81) NOT NULL`
+           MODIFY provider_code VARCHAR(81) NOT NULL`,
         );
       },
       async () => {
         await database.query(
           `ALTER TABLE prospect_source_raw_records
-           MODIFY provider_code VARCHAR(80) NOT NULL`
+           MODIFY provider_code VARCHAR(80) NOT NULL`,
         );
-      }
+      },
     );
 
     stage = "identity storage engine drift rejection";
     await assertSchemaMutationRejected(
       async () => {
-        await database.query(
-          `ALTER TABLE organization_identity_team_guards ENGINE=MyISAM`
-        );
+        await database.query(`ALTER TABLE organization_identity_team_guards ENGINE=MyISAM`);
       },
       async () => {
-        await database.query(
-          `ALTER TABLE organization_identity_team_guards ENGINE=InnoDB`
-        );
-      }
+        await database.query(`ALTER TABLE organization_identity_team_guards ENGINE=InnoDB`);
+      },
     );
 
     stage = "identity column drift rejection";
@@ -1148,15 +1024,15 @@ async function main() {
       async () => {
         await database.query(
           `ALTER TABLE organization_identity_team_guards
-           MODIFY guard_version INT NOT NULL`
+           MODIFY guard_version INT NOT NULL`,
         );
       },
       async () => {
         await database.query(
           `ALTER TABLE organization_identity_team_guards
-           MODIFY guard_version BIGINT NOT NULL`
+           MODIFY guard_version BIGINT NOT NULL`,
         );
-      }
+      },
     );
 
     stage = "identity check drift rejection";
@@ -1164,16 +1040,16 @@ async function main() {
       async () => {
         await database.query(
           `ALTER TABLE organization_identity_team_guards
-           DROP CHECK chk_oi_team_guard_version`
+           DROP CHECK chk_oi_team_guard_version`,
         );
       },
       async () => {
         await database.query(
           `ALTER TABLE organization_identity_team_guards
            ADD CONSTRAINT chk_oi_team_guard_version
-           CHECK (guard_version >= 1)`
+           CHECK (guard_version >= 1)`,
         );
-      }
+      },
     );
 
     stage = "identity foreign key scope drift rejection";
@@ -1181,33 +1057,33 @@ async function main() {
       async () => {
         await database.query(
           `ALTER TABLE organization_identity_claims
-           DROP FOREIGN KEY fk_oi_claim_resolution`
+           DROP FOREIGN KEY fk_oi_claim_resolution`,
         );
         await database.query(
           `ALTER TABLE organization_identity_claims
            ADD CONSTRAINT fk_oi_claim_resolution
            FOREIGN KEY (resolution_id)
            REFERENCES organization_identity_resolutions(id)
-           ON UPDATE RESTRICT ON DELETE RESTRICT`
+           ON UPDATE RESTRICT ON DELETE RESTRICT`,
         );
       },
       async () => {
         await database.query(
           `ALTER TABLE organization_identity_claims
-           DROP FOREIGN KEY fk_oi_claim_resolution`
+           DROP FOREIGN KEY fk_oi_claim_resolution`,
         );
         await database.query(
           `ALTER TABLE organization_identity_claims
-           DROP INDEX fk_oi_claim_resolution`
+           DROP INDEX fk_oi_claim_resolution`,
         );
         await database.query(
           `ALTER TABLE organization_identity_claims
            ADD CONSTRAINT fk_oi_claim_resolution
            FOREIGN KEY (team_id,owner_id,resolution_id)
            REFERENCES organization_identity_resolutions(team_id,owner_id,id)
-           ON UPDATE RESTRICT ON DELETE RESTRICT`
+           ON UPDATE RESTRICT ON DELETE RESTRICT`,
         );
-      }
+      },
     );
 
     stage = "identity index order drift rejection";
@@ -1216,30 +1092,30 @@ async function main() {
         await database.query(
           `ALTER TABLE organization_identity_events
            DROP INDEX uk_oi_event_team_owner_id,
-           ADD UNIQUE KEY uk_oi_event_team_owner_id(owner_id,team_id,id)`
+           ADD UNIQUE KEY uk_oi_event_team_owner_id(owner_id,team_id,id)`,
         );
       },
       async () => {
         await database.query(
           `ALTER TABLE organization_identity_events
            DROP INDEX uk_oi_event_team_owner_id,
-           ADD UNIQUE KEY uk_oi_event_team_owner_id(team_id,owner_id,id)`
+           ADD UNIQUE KEY uk_oi_event_team_owner_id(team_id,owner_id,id)`,
         );
-      }
+      },
     );
 
     stage = "team guard without metadata rejection";
     await database.query(
       `INSERT INTO organization_identity_team_guards (
          team_id,guard_version,updated_at
-       ) VALUES ('identity-orphan-guard',1,UTC_TIMESTAMP(3))`
+       ) VALUES ('identity-orphan-guard',1,UTC_TIMESTAMP(3))`,
     );
     try {
       await assertColdStartRejected("IDENTITY_DATA_INTEGRITY_VIOLATION");
     } finally {
       await database.query(
         `DELETE FROM organization_identity_team_guards
-         WHERE team_id = 'identity-orphan-guard'`
+         WHERE team_id = 'identity-orphan-guard'`,
       );
     }
 
@@ -1250,7 +1126,7 @@ async function main() {
          profile_mac,created_at,row_mac
        ) VALUES (?,?,?,REPEAT('a',64),REPEAT('b',64),
          UTC_TIMESTAMP(3),REPEAT('c',64))`,
-      ["identity-orphan-profile", "v1", "{}"]
+      ["identity-orphan-profile", "v1", "{}"],
     );
     try {
       await assertColdStartRejected("IDENTITY_DATA_INTEGRITY_VIOLATION");
@@ -1258,7 +1134,7 @@ async function main() {
       await database.query(
         `DELETE FROM organization_identity_authority_profiles
          WHERE profile_code = 'identity-orphan-profile'
-           AND profile_version = 'v1'`
+           AND profile_version = 'v1'`,
       );
     }
 
@@ -1279,12 +1155,12 @@ async function main() {
         },
         release() {
           acquisitionConnectionReleased = true;
-        }
-      }
+        },
+      },
     });
     await assert.rejects(
       ensureOrganizationIdentitySchema(acquisitionFailurePool),
-      /forced schema lock acquisition response loss/
+      /forced schema lock acquisition response loss/,
     );
     assert.equal(acquisitionConnectionDestroyed, true);
     assert.equal(acquisitionConnectionReleased, false);
@@ -1305,12 +1181,12 @@ async function main() {
         },
         release() {
           schemaConnectionReleased = true;
-        }
-      }
+        },
+      },
     });
     await assert.rejects(
       ensureOrganizationIdentitySchema(releaseFailurePool),
-      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION")
+      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION"),
     );
     assert.equal(schemaConnectionDestroyed, true);
     assert.equal(schemaConnectionReleased, false);
@@ -1332,12 +1208,12 @@ async function main() {
           },
           release() {
             uncertainConnectionReleased = true;
-          }
-        }
+          },
+        },
       });
       await assert.rejects(
         ensureOrganizationIdentitySchema(uncertainReleasePool),
-        isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION")
+        isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION"),
       );
       assert.equal(uncertainConnectionDestroyed, true);
       assert.equal(uncertainConnectionReleased, false);
@@ -1349,25 +1225,26 @@ async function main() {
     assert.equal(await identityFactCount(database), 0);
     for (const table of identityTables) {
       const [emptyRows] = await database.query<Array<RowDataPacket>>(
-        `SELECT COUNT(*) AS count FROM \`${table}\``
+        `SELECT COUNT(*) AS count FROM \`${table}\``,
       );
       assert.equal(
         Number(emptyRows[0]?.count || 0),
         0,
-        `Expected empty identity table before first DML: ${table}`
+        `Expected empty identity table before first DML: ${table}`,
       );
     }
 
     stage = "synchronous resolver rejection and zero writes";
     const syncRaw = createRawFixture("identity-sync-team", "owner-a");
     assert.throws(
-      () => resolveOrganizationStrongIdentity(primaryStore, {
-        ...persistedInput(syncRaw, [registration("SYNC-100")]),
-        envelopeSecret: rawEnvelopeSecret,
-        identitySecret: masterSecret,
-        authorityProfile: authorityProfile()
-      }),
-      isIdentityError("IDENTITY_MYSQL_TRANSACTION_REQUIRED")
+      () =>
+        resolveOrganizationStrongIdentity(primaryStore, {
+          ...persistedInput(syncRaw, [registration("SYNC-100")]),
+          envelopeSecret: rawEnvelopeSecret,
+          identitySecret: masterSecret,
+          authorityProfile: authorityProfile(),
+        }),
+      isIdentityError("IDENTITY_MYSQL_TRANSACTION_REQUIRED"),
     );
     assert.equal(await identityFactCount(database), 0);
 
@@ -1380,7 +1257,7 @@ async function main() {
     await insertRawRecord(database, weakRaw);
     const weakResult = await resolvePersisted(primaryStore, weakRaw, [
       legalName("Association Facts GmbH"),
-      officialDomain("association.example.test")
+      officialDomain("association.example.test"),
     ]);
     assert.equal(weakResult.resolution.result, "insufficient_identity");
     assert.equal(weakResult.createdOrganization, null);
@@ -1389,56 +1266,32 @@ async function main() {
     stage = "new entity and cold restart";
     const sharedRawA = createRawFixture("identity-shared-team", "owner-a");
     await insertRawRecord(database, sharedRawA);
-    const sharedClaims = [
-      legalName("Shared Lighting GmbH"),
-      lei("5493001KJTIIGC8Y1R12")
-    ];
-    const first = await resolvePersisted(
-      primaryStore,
-      sharedRawA,
-      sharedClaims
-    );
+    const sharedClaims = [legalName("Shared Lighting GmbH"), lei("5493001KJTIIGC8Y1R12")];
+    const first = await resolvePersisted(primaryStore, sharedRawA, sharedClaims);
     assert.equal(first.resolution.result, "new_entity");
     assert.ok(first.createdOrganization);
     assert.equal(first.createdIdentifiers.length, 1);
-    const firstTeamSnapshot = snapshotTeamIdentity(
-      primaryStore,
-      sharedRawA.teamId
-    );
+    const firstTeamSnapshot = snapshotTeamIdentity(primaryStore, sharedRawA.teamId);
     const coldStore = await createMysqlStore();
-    assert.deepEqual(
-      snapshotTeamIdentity(coldStore, sharedRawA.teamId),
-      firstTeamSnapshot
-    );
+    assert.deepEqual(snapshotTeamIdentity(coldStore, sharedRawA.teamId), firstTeamSnapshot);
 
     stage = "runtime metadata deletion fails closed";
     const [metadataRows] = await database.query<Array<RowDataPacket>>(
       `SELECT * FROM organization_identity_contract_metadata
-       WHERE id = 1`
+       WHERE id = 1`,
     );
     assert.equal(metadataRows.length, 1);
     const metadataRow = metadataRows[0]!;
-    await database.query(
-      "DELETE FROM organization_identity_contract_metadata WHERE id = 1"
-    );
-    const missingMetadataRaw = createRawFixture(
-      "identity-metadata-missing-team",
-      "owner-a"
-    );
+    await database.query("DELETE FROM organization_identity_contract_metadata WHERE id = 1");
+    const missingMetadataRaw = createRawFixture("identity-metadata-missing-team", "owner-a");
     await insertRawRecord(database, missingMetadataRaw);
-    const missingMetadataSnapshot =
-      await databaseIdentitySnapshot(database);
+    const missingMetadataSnapshot = await databaseIdentitySnapshot(database);
     try {
       await assert.rejects(
-        resolvePersisted(coldStore, missingMetadataRaw, [
-          registration("METADATA-MISSING-100")
-        ]),
-        isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION")
+        resolvePersisted(coldStore, missingMetadataRaw, [registration("METADATA-MISSING-100")]),
+        isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION"),
       );
-      assert.deepEqual(
-        await databaseIdentitySnapshot(database),
-        missingMetadataSnapshot
-      );
+      assert.deepEqual(await databaseIdentitySnapshot(database), missingMetadataSnapshot);
     } finally {
       await database.query(
         `INSERT INTO organization_identity_contract_metadata (
@@ -1462,8 +1315,8 @@ async function main() {
           metadataRow.raw_key_fingerprint,
           metadataRow.status,
           metadataRow.created_at,
-          metadataRow.metadata_mac
-        ]
+          metadataRow.metadata_mac,
+        ],
       );
     }
 
@@ -1471,119 +1324,95 @@ async function main() {
     const replay = await resolvePersisted(coldStore, sharedRawA, [
       lei("5493001KJTIIGC8Y1R12"),
       legalName("Shared Lighting GmbH"),
-      lei("5493001KJTIIGC8Y1R12")
+      lei("5493001KJTIIGC8Y1R12"),
     ]);
     assert.equal(replay.idempotent, true);
     const factsBeforeReplayConflict = await databaseIdentitySnapshot(database);
     await assert.rejects(
       resolvePersisted(coldStore, sharedRawA, [
         ...sharedClaims,
-        legalName("Changed Parser Output GmbH")
+        legalName("Changed Parser Output GmbH"),
       ]),
-      isIdentityError("IDENTITY_CLAIM_REPLAY_CONFLICT")
+      isIdentityError("IDENTITY_CLAIM_REPLAY_CONFLICT"),
     );
-    assert.deepEqual(
-      await databaseIdentitySnapshot(database),
-      factsBeforeReplayConflict
-    );
+    assert.deepEqual(await databaseIdentitySnapshot(database), factsBeforeReplayConflict);
 
     stage = "same team cross owner shared organization";
     const sharedRawB = createRawFixture("identity-shared-team", "owner-b");
     await insertRawRecord(database, sharedRawB);
     const secondOwner = await resolvePersisted(coldStore, sharedRawB, [
       legalName("Shared Lighting GmbH"),
-      lei("5493001KJTIIGC8Y1R12")
+      lei("5493001KJTIIGC8Y1R12"),
     ]);
     assert.equal(secondOwner.resolution.result, "exact_match");
+    assert.equal(secondOwner.resolution.organizationId, first.resolution.organizationId);
+    assert.ok(secondOwner.claims.every((claim) => claim.ownerId === "owner-b"));
     assert.equal(
-      secondOwner.resolution.organizationId,
-      first.resolution.organizationId
-    );
-    assert.ok(secondOwner.claims.every((claim) =>
-      claim.ownerId === "owner-b"
-    ));
-    assert.equal(
-      coldStore.organizations.filter(
-        (item) => item.teamId === "identity-shared-team"
-      ).length,
-      1
+      coldStore.organizations.filter((item) => item.teamId === "identity-shared-team").length,
+      1,
     );
     await assert.rejects(
-      resolvePersisted(
-        coldStore,
-        { ...sharedRawA, ownerId: "owner-b" },
-        [lei("5493001KJTIIGC8Y1R12")]
-      ),
-      isIdentityError("IDENTITY_INVALID")
+      resolvePersisted(coldStore, { ...sharedRawA, ownerId: "owner-b" }, [
+        lei("5493001KJTIIGC8Y1R12"),
+      ]),
+      isIdentityError("IDENTITY_INVALID"),
     );
 
     stage = "cross team isolation";
     const crossTeamRaw = createRawFixture("identity-cross-team", "owner-a");
     await insertRawRecord(database, crossTeamRaw);
     const crossTeam = await resolvePersisted(coldStore, crossTeamRaw, [
-      lei("5493001KJTIIGC8Y1R12")
+      lei("5493001KJTIIGC8Y1R12"),
     ]);
     assert.equal(crossTeam.resolution.result, "new_entity");
-    assert.notEqual(
-      crossTeam.resolution.organizationId,
-      first.resolution.organizationId
-    );
+    assert.notEqual(crossTeam.resolution.organizationId, first.resolution.organizationId);
 
     stage = "parser version binding reuse";
     const parserRaw = createRawFixture("identity-parser-team", "owner-a");
     await insertRawRecord(database, parserRaw);
-    const parserFirst = await resolvePersisted(coldStore, parserRaw, [
-      registration("PARSER-100")
-    ]);
-    const parserSecond = await resolvePersisted(coldStore, parserRaw, [
-      registration("PARSER-100")
-    ], {
-      parserVersion: "identity-parser-v2"
-    });
+    const parserFirst = await resolvePersisted(coldStore, parserRaw, [registration("PARSER-100")]);
+    const parserSecond = await resolvePersisted(
+      coldStore,
+      parserRaw,
+      [registration("PARSER-100")],
+      {
+        parserVersion: "identity-parser-v2",
+      },
+    );
     assert.equal(parserSecond.resolution.result, "exact_match");
     assert.equal(parserSecond.binding?.id, parserFirst.binding?.id);
     assert.equal(
       coldStore.organizationSourceBindings.filter(
-        (item) => item.rawRecordId === parserRaw.record.id
+        (item) => item.rawRecordId === parserRaw.record.id,
       ).length,
-      1
+      1,
     );
 
     stage = "binding conflict without partial structural writes";
-    const bindingSourceRaw = createRawFixture(
-      "identity-binding-team",
-      "owner-source"
-    );
-    const bindingTargetRaw = createRawFixture(
-      "identity-binding-team",
-      "owner-target"
-    );
+    const bindingSourceRaw = createRawFixture("identity-binding-team", "owner-source");
+    const bindingTargetRaw = createRawFixture("identity-binding-team", "owner-target");
     await insertRawRecord(database, bindingSourceRaw);
     await insertRawRecord(database, bindingTargetRaw);
-    const bindingSource = await resolvePersisted(
-      coldStore,
-      bindingSourceRaw,
-      [registration("BINDING-SOURCE-100")]
-    );
-    const bindingTarget = await resolvePersisted(
-      coldStore,
-      bindingTargetRaw,
-      [registration("BINDING-TARGET-200")]
-    );
+    const bindingSource = await resolvePersisted(coldStore, bindingSourceRaw, [
+      registration("BINDING-SOURCE-100"),
+    ]);
+    const bindingTarget = await resolvePersisted(coldStore, bindingTargetRaw, [
+      registration("BINDING-TARGET-200"),
+    ]);
     const bindingStructuralTables = [
       "organizations",
       "organization_accepted_identifiers",
-      "organization_source_bindings"
+      "organization_source_bindings",
     ] as const;
     const bindingStructuralDatabaseBefore = await databaseTableSnapshot(
       database,
-      bindingStructuralTables
+      bindingStructuralTables,
     );
     const bindingConflict = await resolvePersisted(
       coldStore,
       bindingSourceRaw,
       [registration("BINDING-TARGET-200")],
-      { parserVersion: "identity-parser-v2" }
+      { parserVersion: "identity-parser-v2" },
     );
     assert.equal(bindingConflict.resolution.result, "conflict");
     assert.equal(bindingConflict.conflict?.conflictType, "binding_conflict");
@@ -1592,28 +1421,27 @@ async function main() {
     assert.equal(bindingConflict.binding, null);
     assert.notEqual(
       bindingSource.resolution.organizationId,
-      bindingTarget.resolution.organizationId
+      bindingTarget.resolution.organizationId,
     );
     assert.deepEqual(
       await databaseTableSnapshot(database, bindingStructuralTables),
-      bindingStructuralDatabaseBefore
+      bindingStructuralDatabaseBefore,
     );
     const bindingConflictColdStore = await createMysqlStore();
-    assert.ok(bindingConflictColdStore.organizationIdentityConflicts.some(
-      (item) => item.id === bindingConflict.conflict?.id
-    ));
+    assert.ok(
+      bindingConflictColdStore.organizationIdentityConflicts.some(
+        (item) => item.id === bindingConflict.conflict?.id,
+      ),
+    );
     const bindingConflictReplay = await resolvePersisted(
       bindingConflictColdStore,
       bindingSourceRaw,
       [registration("BINDING-TARGET-200")],
-      { parserVersion: "identity-parser-v2" }
+      { parserVersion: "identity-parser-v2" },
     );
     assert.equal(bindingConflictReplay.idempotent, true);
     assert.equal(bindingConflictReplay.binding, null);
-    assert.deepEqual(
-      bindingConflictReplay.resolution,
-      bindingConflict.resolution
-    );
+    assert.deepEqual(bindingConflictReplay.resolution, bindingConflict.resolution);
     assert.deepEqual(bindingConflictReplay.conflict, bindingConflict.conflict);
 
     stage = "identifier split conflict without partial structural writes";
@@ -1623,51 +1451,46 @@ async function main() {
     await insertRawRecord(database, splitRawA);
     await insertRawRecord(database, splitRawB);
     await insertRawRecord(database, splitRawC);
-    await resolvePersisted(coldStore, splitRawA, [
-      lei("529900T8BM49AURSDO55")
-    ]);
-    await resolvePersisted(coldStore, splitRawB, [
-      registration("SPLIT-200")
-    ]);
-    const splitStructuralBefore = await databaseTableSnapshot(
-      database,
-      bindingStructuralTables
-    );
+    await resolvePersisted(coldStore, splitRawA, [lei("529900T8BM49AURSDO55")]);
+    await resolvePersisted(coldStore, splitRawB, [registration("SPLIT-200")]);
+    const splitStructuralBefore = await databaseTableSnapshot(database, bindingStructuralTables);
     const splitConflict = await resolvePersisted(coldStore, splitRawC, [
       lei("529900T8BM49AURSDO55"),
-      registration("SPLIT-200")
+      registration("SPLIT-200"),
     ]);
     assert.equal(splitConflict.resolution.result, "conflict");
     assert.equal(splitConflict.conflict?.conflictType, "identifier_split");
     assert.deepEqual(
       await databaseTableSnapshot(database, bindingStructuralTables),
-      splitStructuralBefore
+      splitStructuralBefore,
     );
     const splitConflictColdStore = await createMysqlStore();
-    assert.ok(splitConflictColdStore.organizationIdentityConflicts.some(
-      (item) => item.id === splitConflict.conflict?.id
-    ));
+    assert.ok(
+      splitConflictColdStore.organizationIdentityConflicts.some(
+        (item) => item.id === splitConflict.conflict?.id,
+      ),
+    );
 
     stage = "authority profile drift rejection";
     const [profileRows] = await database.query<Array<RowDataPacket>>(
       `SELECT canonical_json AS canonicalJson
        FROM organization_identity_authority_profiles
        WHERE profile_code = ? AND profile_version = ?`,
-      ["identity-authority-test", "v1"]
+      ["identity-authority-test", "v1"],
     );
     const canonicalProfile = String(profileRows[0]?.canonicalJson || "");
     await database.query(
       `UPDATE organization_identity_authority_profiles
        SET canonical_json = CONCAT(canonical_json, ' ')
        WHERE profile_code = ? AND profile_version = ?`,
-      ["identity-authority-test", "v1"]
+      ["identity-authority-test", "v1"],
     );
     await assertColdStartRejected("IDENTITY_CONFIGURATION_INVALID");
     await database.query(
       `UPDATE organization_identity_authority_profiles
        SET canonical_json = ?
        WHERE profile_code = ? AND profile_version = ?`,
-      [canonicalProfile, "identity-authority-test", "v1"]
+      [canonicalProfile, "identity-authority-test", "v1"],
     );
 
     stage = "missing and wrong secrets";
@@ -1687,32 +1510,32 @@ async function main() {
     stage = "ciphertext tamper rejection";
     const [organizationRows] = await database.query<Array<RowDataPacket>>(
       `SELECT id,legal_name_encrypted AS encrypted,row_mac AS rowMac
-       FROM organizations ORDER BY created_at,id LIMIT 1`
+       FROM organizations ORDER BY created_at,id LIMIT 1`,
     );
     const tamperOrganizationId = String(organizationRows[0]?.id || "");
     const encryptedName = String(organizationRows[0]?.encrypted || "");
     const organizationRowMac = String(organizationRows[0]?.rowMac || "");
-    await database.query(
-      "UPDATE organizations SET legal_name_encrypted = ? WHERE id = ?",
-      [`${encryptedName}A`, tamperOrganizationId]
-    );
+    await database.query("UPDATE organizations SET legal_name_encrypted = ? WHERE id = ?", [
+      `${encryptedName}A`,
+      tamperOrganizationId,
+    ]);
     await assertColdStartRejected("IDENTITY_DATA_INTEGRITY_VIOLATION");
     await database.query(
       `UPDATE organizations
        SET legal_name_encrypted = ?,row_mac = ? WHERE id = ?`,
-      [encryptedName, organizationRowMac, tamperOrganizationId]
+      [encryptedName, organizationRowMac, tamperOrganizationId],
     );
 
     stage = "row mac tamper rejection";
-    await database.query(
-      "UPDATE organizations SET row_mac = ? WHERE id = ?",
-      ["f".repeat(64), tamperOrganizationId]
-    );
+    await database.query("UPDATE organizations SET row_mac = ? WHERE id = ?", [
+      "f".repeat(64),
+      tamperOrganizationId,
+    ]);
     await assertColdStartRejected("IDENTITY_DATA_INTEGRITY_VIOLATION");
-    await database.query(
-      "UPDATE organizations SET row_mac = ? WHERE id = ?",
-      [organizationRowMac, tamperOrganizationId]
-    );
+    await database.query("UPDATE organizations SET row_mac = ? WHERE id = ?", [
+      organizationRowMac,
+      tamperOrganizationId,
+    ]);
 
     stage = "relation tamper rejection";
     const [relationRows] = await database.query<Array<RowDataPacket>>(
@@ -1720,24 +1543,16 @@ async function main() {
          resolution_id AS resolutionId,ordinal,relation_role AS role,
          row_mac AS rowMac
        FROM organization_identity_resolution_identifiers
-       ORDER BY resolution_id,ordinal LIMIT 1`
+       ORDER BY resolution_id,ordinal LIMIT 1`,
     );
     const relation = relationRows[0]!;
-    const changedRole = relation.role === "accepted_new"
-      ? "accepted_existing"
-      : "accepted_new";
+    const changedRole = relation.role === "accepted_new" ? "accepted_existing" : "accepted_new";
     await database.query(
       `UPDATE organization_identity_resolution_identifiers
        SET relation_role = ?
        WHERE team_id = ? AND owner_id = ?
          AND resolution_id = ? AND ordinal = ?`,
-      [
-        changedRole,
-        relation.teamId,
-        relation.ownerId,
-        relation.resolutionId,
-        relation.ordinal
-      ]
+      [changedRole, relation.teamId, relation.ownerId, relation.resolutionId, relation.ordinal],
     );
     await assertColdStartRejected("IDENTITY_DATA_INTEGRITY_VIOLATION");
     await database.query(
@@ -1751,59 +1566,48 @@ async function main() {
         relation.teamId,
         relation.ownerId,
         relation.resolutionId,
-        relation.ordinal
-      ]
+        relation.ordinal,
+      ],
     );
 
     stage = "event chain tamper rejection";
     const [eventRows] = await database.query<Array<RowDataPacket>>(
       `SELECT id,event_hash AS eventHash,row_mac AS rowMac
        FROM organization_identity_events
-       ORDER BY created_at,id LIMIT 1`
+       ORDER BY created_at,id LIMIT 1`,
     );
     const event = eventRows[0]!;
-    await database.query(
-      "UPDATE organization_identity_events SET event_hash = ? WHERE id = ?",
-      ["e".repeat(64), event.id]
-    );
+    await database.query("UPDATE organization_identity_events SET event_hash = ? WHERE id = ?", [
+      "e".repeat(64),
+      event.id,
+    ]);
     await assertColdStartRejected("IDENTITY_DATA_INTEGRITY_VIOLATION");
     await database.query(
       `UPDATE organization_identity_events
        SET event_hash = ?,row_mac = ? WHERE id = ?`,
-      [event.eventHash, event.rowMac, event.id]
+      [event.eventHash, event.rowMac, event.id],
     );
 
     stage = "two stale stores serialize same team identity";
-    const concurrentRawA = createRawFixture(
-      "identity-concurrent-team",
-      "owner-a"
-    );
-    const concurrentRawB = createRawFixture(
-      "identity-concurrent-team",
-      "owner-b"
-    );
+    const concurrentRawA = createRawFixture("identity-concurrent-team", "owner-a");
+    const concurrentRawB = createRawFixture("identity-concurrent-team", "owner-b");
     await insertRawRecord(database, concurrentRawA);
     await insertRawRecord(database, concurrentRawB);
     const staleStoreA = await createMysqlStore();
     const staleStoreB = await createMysqlStore();
     const concurrentResults = await Promise.all([
-      resolvePersisted(staleStoreA, concurrentRawA, [
-        lei("213800D1EI4B9WTWWD28")
-      ]),
-      resolvePersisted(staleStoreB, concurrentRawB, [
-        lei("213800D1EI4B9WTWWD28")
-      ])
+      resolvePersisted(staleStoreA, concurrentRawA, [lei("213800D1EI4B9WTWWD28")]),
+      resolvePersisted(staleStoreB, concurrentRawB, [lei("213800D1EI4B9WTWWD28")]),
     ]);
-    assert.deepEqual(
-      concurrentResults.map((item) => item.resolution.result).sort(),
-      ["exact_match", "new_entity"]
-    );
+    assert.deepEqual(concurrentResults.map((item) => item.resolution.result).sort(), [
+      "exact_match",
+      "new_entity",
+    ]);
     const concurrentColdStore = await createMysqlStore();
     assert.equal(
-      concurrentColdStore.organizations.filter(
-        (item) => item.teamId === "identity-concurrent-team"
-      ).length,
-      1
+      concurrentColdStore.organizations.filter((item) => item.teamId === "identity-concurrent-team")
+        .length,
+      1,
     );
 
     stage = "deadlock retry and retry ceiling";
@@ -1811,10 +1615,7 @@ async function main() {
     await insertRawRecord(database, retryRaw);
     let retryFailures = 0;
     let retryInputMutated = false;
-    const retryInput = persistedInput(
-      retryRaw,
-      [registration("RETRY-100")]
-    );
+    const retryInput = persistedInput(retryRaw, [registration("RETRY-100")]);
     const retryPool = instrumentPool(pool, {
       connection: {
         beforeQuery(sql) {
@@ -1822,40 +1623,29 @@ async function main() {
             retryFailures += 1;
             if (!retryInputMutated) {
               retryInput.claims[0]!.value = "RETRY-MUTATED-100";
-              retryInput.claims[0]!.normalizedValue =
-                "RETRY-MUTATED-100";
+              retryInput.claims[0]!.normalizedValue = "RETRY-MUTATED-100";
               retryInputMutated = true;
             }
             throw Object.assign(new Error("forced deadlock"), {
               code: "ER_LOCK_DEADLOCK",
-              errno: 1213
+              errno: 1213,
             });
           }
-        }
-      }
+        },
+      },
     });
     const retryResult = await resolveOrganizationStrongIdentityMysql(
       retryPool,
       concurrentColdStore,
-      retryInput
+      retryInput,
     );
     assert.equal(retryFailures, 2);
     assert.equal(retryInputMutated, true);
     assert.equal(retryResult.resolution.result, "new_entity");
-    const retryState = await loadOrganizationIdentityState(
-      pool,
-      undefined,
-      retryRaw.teamId
-    );
-    assert.equal(
-      retryState.organizationAcceptedIdentifiers[0]?.normalizedValue,
-      "RETRY-100"
-    );
+    const retryState = await loadOrganizationIdentityState(pool, undefined, retryRaw.teamId);
+    assert.equal(retryState.organizationAcceptedIdentifiers[0]?.normalizedValue, "RETRY-100");
 
-    const retryCeilingRaw = createRawFixture(
-      "identity-retry-ceiling-team",
-      "owner-a"
-    );
+    const retryCeilingRaw = createRawFixture("identity-retry-ceiling-team", "owner-a");
     await insertRawRecord(database, retryCeilingRaw);
     let ceilingFailures = 0;
     const ceilingPool = instrumentPool(pool, {
@@ -1865,27 +1655,24 @@ async function main() {
             ceilingFailures += 1;
             throw Object.assign(new Error("forced lock timeout"), {
               code: "ER_LOCK_WAIT_TIMEOUT",
-              errno: 1205
+              errno: 1205,
             });
           }
-        }
-      }
+        },
+      },
     });
     await assert.rejects(
       resolveOrganizationStrongIdentityMysql(
         ceilingPool,
         concurrentColdStore,
-        persistedInput(retryCeilingRaw, [registration("RETRY-CEILING-100")])
+        persistedInput(retryCeilingRaw, [registration("RETRY-CEILING-100")]),
       ),
-      isIdentityError("IDENTITY_CONCURRENCY_RETRY_EXHAUSTED")
+      isIdentityError("IDENTITY_CONCURRENCY_RETRY_EXHAUSTED"),
     );
     assert.equal(ceilingFailures, 3);
 
     stage = "decision closure stays team scoped and selection bound";
-    const closureRaw = createRawFixture(
-      "identity-decision-closure-team",
-      "owner-a"
-    );
+    const closureRaw = createRawFixture("identity-decision-closure-team", "owner-a");
     await insertRawRecord(database, closureRaw);
     const decisionFactSelects = new Map<string, string[]>();
     let decisionWriteCommitted = false;
@@ -1895,12 +1682,12 @@ async function main() {
           const normalizedSql = sql.replace(/\s+/g, " ").trim();
           if (!decisionWriteCommitted) {
             const table = identityFactTables.find((candidate) =>
-              normalizedSql.startsWith(`SELECT * FROM ${candidate} `)
+              normalizedSql.startsWith(`SELECT * FROM ${candidate} `),
             );
             if (table) {
               decisionFactSelects.set(table, [
                 ...(decisionFactSelects.get(table) || []),
-                normalizedSql
+                normalizedSql,
               ]);
             }
           }
@@ -1909,25 +1696,20 @@ async function main() {
         async commit(proceed) {
           await proceed();
           decisionWriteCommitted = true;
-        }
-      }
+        },
+      },
     });
     const closureResult = await resolveOrganizationStrongIdentityMysql(
       closurePool,
       concurrentColdStore,
-      persistedInput(closureRaw, [registration("CLOSURE-100")])
+      persistedInput(closureRaw, [registration("CLOSURE-100")]),
     );
     assert.equal(closureResult.resolution.result, "new_entity");
-    assert.deepEqual(
-      [...decisionFactSelects.keys()].sort(),
-      [...identityFactTables].sort()
-    );
+    assert.deepEqual([...decisionFactSelects.keys()].sort(), [...identityFactTables].sort());
     for (const queries of decisionFactSelects.values()) {
       assert.equal(
-        queries.every((sql) =>
-          sql.includes(" WHERE team_id = ? AND ")
-        ),
-        true
+        queries.every((sql) => sql.includes(" WHERE team_id = ? AND ")),
+        true,
       );
     }
 
@@ -1936,15 +1718,15 @@ async function main() {
     stage = "named duplicate processing key replay";
     const processingReplayRaw = createRawFixture(
       "identity-duplicate-processing-replay-team",
-      "owner-a"
+      "owner-a",
     );
     await insertRawRecord(database, processingReplayRaw);
-    const processingReplayInput = persistedInput(
-      processingReplayRaw,
-      [registration("DUPLICATE-PROCESSING-REPLAY-100")]
-    );
-    let processingReplayWinnerSnapshot:
-      Awaited<ReturnType<typeof databaseIdentityFactSnapshot>> | null = null;
+    const processingReplayInput = persistedInput(processingReplayRaw, [
+      registration("DUPLICATE-PROCESSING-REPLAY-100"),
+    ]);
+    let processingReplayWinnerSnapshot: Awaited<
+      ReturnType<typeof databaseIdentityFactSnapshot>
+    > | null = null;
     const processingReplayRace = namedDuplicateRacePool(pool, {
       table: "organization_identity_resolutions",
       key: "organization_identity_resolutions.uk_oi_resolution_processing",
@@ -1952,44 +1734,39 @@ async function main() {
         const winner = await resolveOrganizationStrongIdentityMysql(
           pool,
           namedDuplicateStore,
-          processingReplayInput
+          processingReplayInput,
         );
         assert.equal(winner.resolution.result, "new_entity");
-        processingReplayWinnerSnapshot =
-          await databaseIdentityFactSnapshot(database);
-      }
+        processingReplayWinnerSnapshot = await databaseIdentityFactSnapshot(database);
+      },
     });
-    const processingReplayResult =
-      await resolveOrganizationStrongIdentityMysql(
-        processingReplayRace.pool,
-        namedDuplicateStore,
-        processingReplayInput
-      );
+    const processingReplayResult = await resolveOrganizationStrongIdentityMysql(
+      processingReplayRace.pool,
+      namedDuplicateStore,
+      processingReplayInput,
+    );
     assert.equal(processingReplayRace.state.duplicateInjected, true);
     assert.equal(processingReplayRace.state.winnerCommitted, true);
     assert.equal(processingReplayResult.idempotent, true);
     assert.ok(processingReplayWinnerSnapshot);
-    assert.deepEqual(
-      await databaseIdentityFactSnapshot(database),
-      processingReplayWinnerSnapshot
-    );
+    assert.deepEqual(await databaseIdentityFactSnapshot(database), processingReplayWinnerSnapshot);
 
     stage = "named duplicate processing key changed claim conflict";
     const processingConflictRaw = createRawFixture(
       "identity-duplicate-processing-conflict-team",
-      "owner-a"
+      "owner-a",
     );
     await insertRawRecord(database, processingConflictRaw);
-    const processingConflictWinnerInput = persistedInput(
-      processingConflictRaw,
-      [registration("DUPLICATE-PROCESSING-WINNER-100")]
-    );
+    const processingConflictWinnerInput = persistedInput(processingConflictRaw, [
+      registration("DUPLICATE-PROCESSING-WINNER-100"),
+    ]);
     const processingConflictLoserInput = {
       ...processingConflictWinnerInput,
-      claims: [registration("DUPLICATE-PROCESSING-LOSER-200")]
+      claims: [registration("DUPLICATE-PROCESSING-LOSER-200")],
     };
-    let processingConflictWinnerSnapshot:
-      Awaited<ReturnType<typeof databaseIdentityFactSnapshot>> | null = null;
+    let processingConflictWinnerSnapshot: Awaited<
+      ReturnType<typeof databaseIdentityFactSnapshot>
+    > | null = null;
     const processingConflictRace = namedDuplicateRacePool(pool, {
       table: "organization_identity_resolutions",
       key: "uk_oi_resolution_processing",
@@ -1997,49 +1774,46 @@ async function main() {
         await resolveOrganizationStrongIdentityMysql(
           pool,
           namedDuplicateStore,
-          processingConflictWinnerInput
+          processingConflictWinnerInput,
         );
-        processingConflictWinnerSnapshot =
-          await databaseIdentityFactSnapshot(database);
-      }
+        processingConflictWinnerSnapshot = await databaseIdentityFactSnapshot(database);
+      },
     });
     await assert.rejects(
       resolveOrganizationStrongIdentityMysql(
         processingConflictRace.pool,
         namedDuplicateStore,
-        processingConflictLoserInput
+        processingConflictLoserInput,
       ),
-      isIdentityError("IDENTITY_CLAIM_REPLAY_CONFLICT")
+      isIdentityError("IDENTITY_CLAIM_REPLAY_CONFLICT"),
     );
     assert.equal(processingConflictRace.state.duplicateInjected, true);
     assert.equal(processingConflictRace.state.winnerCommitted, true);
     assert.ok(processingConflictWinnerSnapshot);
     assert.deepEqual(
       await databaseIdentityFactSnapshot(database),
-      processingConflictWinnerSnapshot
+      processingConflictWinnerSnapshot,
     );
 
     stage = "named duplicate identifier exact match and owner isolation";
     const identifierExactLoserRaw = createRawFixture(
       "identity-duplicate-identifier-exact-team",
-      "owner-loser"
+      "owner-loser",
     );
     const identifierExactWinnerRaw = createRawFixture(
       "identity-duplicate-identifier-exact-team",
-      "owner-winner"
+      "owner-winner",
     );
     await insertRawRecord(database, identifierExactLoserRaw);
     await insertRawRecord(database, identifierExactWinnerRaw);
-    const identifierExactClaims = [
-      registration("DUPLICATE-IDENTIFIER-EXACT-100")
-    ];
+    const identifierExactClaims = [registration("DUPLICATE-IDENTIFIER-EXACT-100")];
     const identifierExactLoserInput = persistedInput(
       identifierExactLoserRaw,
-      identifierExactClaims
+      identifierExactClaims,
     );
     const identifierExactWinnerInput = persistedInput(
       identifierExactWinnerRaw,
-      identifierExactClaims
+      identifierExactClaims,
     );
     let identifierExactWinnerOrganizationId = "";
     const identifierExactRace = namedDuplicateRacePool(pool, {
@@ -2049,62 +1823,61 @@ async function main() {
         const winner = await resolveOrganizationStrongIdentityMysql(
           pool,
           namedDuplicateStore,
-          identifierExactWinnerInput
+          identifierExactWinnerInput,
         );
-        identifierExactWinnerOrganizationId =
-          winner.resolution.organizationId;
-      }
+        identifierExactWinnerOrganizationId = winner.resolution.organizationId;
+      },
     });
-    const identifierExactResult =
-      await resolveOrganizationStrongIdentityMysql(
-        identifierExactRace.pool,
-        namedDuplicateStore,
-        identifierExactLoserInput
-      );
+    const identifierExactResult = await resolveOrganizationStrongIdentityMysql(
+      identifierExactRace.pool,
+      namedDuplicateStore,
+      identifierExactLoserInput,
+    );
     assert.equal(identifierExactRace.state.duplicateInjected, true);
     assert.equal(identifierExactRace.state.winnerCommitted, true);
     assert.equal(identifierExactResult.resolution.result, "exact_match");
     assert.equal(
       identifierExactResult.resolution.organizationId,
-      identifierExactWinnerOrganizationId
+      identifierExactWinnerOrganizationId,
     );
     assert.equal(identifierExactResult.createdOrganization, null);
     assert.equal(identifierExactResult.createdIdentifiers.length, 0);
-    assert.ok(identifierExactResult.claims.every((item) =>
-      item.ownerId === identifierExactLoserRaw.ownerId
-    ));
-    assert.ok(identifierExactResult.events.every((item) =>
-      item.ownerId === identifierExactLoserRaw.ownerId
-    ));
-    assert.equal(
-      identifierExactResult.binding?.ownerId,
-      identifierExactLoserRaw.ownerId
+    assert.ok(
+      identifierExactResult.claims.every(
+        (item) => item.ownerId === identifierExactLoserRaw.ownerId,
+      ),
     );
+    assert.ok(
+      identifierExactResult.events.every(
+        (item) => item.ownerId === identifierExactLoserRaw.ownerId,
+      ),
+    );
+    assert.equal(identifierExactResult.binding?.ownerId, identifierExactLoserRaw.ownerId);
     assert.equal(
-      namedDuplicateStore.organizations.filter((item) =>
-        item.teamId === identifierExactLoserRaw.teamId
+      namedDuplicateStore.organizations.filter(
+        (item) => item.teamId === identifierExactLoserRaw.teamId,
       ).length,
-      1
+      1,
     );
     assert.equal(
       namedDuplicateStore.organizationIdentityResolutions.filter(
-        (item) => item.teamId === identifierExactLoserRaw.teamId
+        (item) => item.teamId === identifierExactLoserRaw.teamId,
       ).length,
-      2
+      2,
     );
 
     stage = "named duplicate identifier binding conflict";
     const identifierBindingRaw = createRawFixture(
       "identity-duplicate-identifier-binding-team",
-      "owner-binding"
+      "owner-binding",
     );
     const identifierBindingTargetRaw = createRawFixture(
       "identity-duplicate-identifier-binding-team",
-      "owner-target"
+      "owner-target",
     );
     const identifierBindingWinnerRaw = createRawFixture(
       "identity-duplicate-identifier-binding-team",
-      "owner-winner"
+      "owner-winner",
     );
     await insertRawRecord(database, identifierBindingRaw);
     await insertRawRecord(database, identifierBindingTargetRaw);
@@ -2112,31 +1885,29 @@ async function main() {
     const identifierBindingSeed = await resolvePersisted(
       namedDuplicateStore,
       identifierBindingRaw,
-      [lei("529900T8BM49AURSDO55")]
+      [lei("529900T8BM49AURSDO55")],
     );
     const identifierBindingTarget = await resolvePersisted(
       namedDuplicateStore,
       identifierBindingTargetRaw,
-      [lei("213800D1EI4B9WTWWD28")]
+      [lei("213800D1EI4B9WTWWD28")],
     );
     assert.notEqual(
       identifierBindingSeed.resolution.organizationId,
-      identifierBindingTarget.resolution.organizationId
+      identifierBindingTarget.resolution.organizationId,
     );
     const identifierBindingLoserInput = persistedInput(
       identifierBindingRaw,
       [registration("DUPLICATE-IDENTIFIER-BINDING-B-200")],
-      { parserVersion: "identity-parser-v2" }
+      { parserVersion: "identity-parser-v2" },
     );
-    const identifierBindingWinnerInput = persistedInput(
-      identifierBindingWinnerRaw,
-      [
-        lei("213800D1EI4B9WTWWD28"),
-        registration("DUPLICATE-IDENTIFIER-BINDING-B-200")
-      ]
-    );
-    let identifierBindingStructuralAfterWinner:
-      Awaited<ReturnType<typeof databaseTableSnapshot>> | null = null;
+    const identifierBindingWinnerInput = persistedInput(identifierBindingWinnerRaw, [
+      lei("213800D1EI4B9WTWWD28"),
+      registration("DUPLICATE-IDENTIFIER-BINDING-B-200"),
+    ]);
+    let identifierBindingStructuralAfterWinner: Awaited<
+      ReturnType<typeof databaseTableSnapshot>
+    > | null = null;
     const identifierBindingRace = namedDuplicateRacePool(pool, {
       table: "organization_accepted_identifiers",
       key: "organization_accepted_identifiers.uk_oi_identifier_lookup",
@@ -2144,61 +1915,55 @@ async function main() {
         const winner = await resolveOrganizationStrongIdentityMysql(
           pool,
           namedDuplicateStore,
-          identifierBindingWinnerInput
+          identifierBindingWinnerInput,
         );
         assert.equal(winner.resolution.result, "exact_match");
-        identifierBindingStructuralAfterWinner =
-          await databaseTableSnapshot(database, bindingStructuralTables);
-      }
+        identifierBindingStructuralAfterWinner = await databaseTableSnapshot(
+          database,
+          bindingStructuralTables,
+        );
+      },
     });
-    const identifierBindingConflict =
-      await resolveOrganizationStrongIdentityMysql(
-        identifierBindingRace.pool,
-        namedDuplicateStore,
-        identifierBindingLoserInput
-      );
+    const identifierBindingConflict = await resolveOrganizationStrongIdentityMysql(
+      identifierBindingRace.pool,
+      namedDuplicateStore,
+      identifierBindingLoserInput,
+    );
     assert.equal(identifierBindingRace.state.duplicateInjected, true);
     assert.equal(identifierBindingRace.state.winnerCommitted, true);
-    assert.equal(
-      identifierBindingConflict.resolution.result,
-      "conflict"
-    );
-    assert.equal(
-      identifierBindingConflict.conflict?.conflictType,
-      "binding_conflict"
-    );
+    assert.equal(identifierBindingConflict.resolution.result, "conflict");
+    assert.equal(identifierBindingConflict.conflict?.conflictType, "binding_conflict");
     assert.equal(identifierBindingConflict.binding, null);
     assert.equal(identifierBindingConflict.createdIdentifiers.length, 0);
     assert.ok(identifierBindingStructuralAfterWinner);
     assert.deepEqual(
       await databaseTableSnapshot(database, bindingStructuralTables),
-      identifierBindingStructuralAfterWinner
+      identifierBindingStructuralAfterWinner,
     );
 
     stage = "named duplicate identifier hash collision";
     const identifierCollisionLoserRaw = createRawFixture(
       "identity-duplicate-identifier-collision-team",
-      "owner-loser"
+      "owner-loser",
     );
     const identifierCollisionWinnerRaw = createRawFixture(
       "identity-duplicate-identifier-collision-team",
-      "owner-winner"
+      "owner-winner",
     );
     await insertRawRecord(database, identifierCollisionLoserRaw);
     await insertRawRecord(database, identifierCollisionWinnerRaw);
-    const identifierCollisionClaims = [
-      registration("DUPLICATE-IDENTIFIER-COLLISION-100")
-    ];
+    const identifierCollisionClaims = [registration("DUPLICATE-IDENTIFIER-COLLISION-100")];
     const identifierCollisionLoserInput = persistedInput(
       identifierCollisionLoserRaw,
-      identifierCollisionClaims
+      identifierCollisionClaims,
     );
     const identifierCollisionWinnerInput = persistedInput(
       identifierCollisionWinnerRaw,
-      identifierCollisionClaims
+      identifierCollisionClaims,
     );
-    let identifierCollisionWinnerSnapshot:
-      Awaited<ReturnType<typeof databaseIdentityFactSnapshot>> | null = null;
+    let identifierCollisionWinnerSnapshot: Awaited<
+      ReturnType<typeof databaseIdentityFactSnapshot>
+    > | null = null;
     const identifierCollisionRace = namedDuplicateRacePool(pool, {
       table: "organization_accepted_identifiers",
       key: "uk_oi_identifier_lookup",
@@ -2206,133 +1971,124 @@ async function main() {
         const winner = await resolveOrganizationStrongIdentityMysql(
           pool,
           namedDuplicateStore,
-          identifierCollisionWinnerInput
+          identifierCollisionWinnerInput,
         );
         assert.equal(winner.createdIdentifiers.length, 1);
         await rewriteIdentifierNormalizedValue(
           database,
           winner.createdIdentifiers[0]!.id,
-          "DIFFERENT-FULL-VALUE"
+          "DIFFERENT-FULL-VALUE",
         );
-        identifierCollisionWinnerSnapshot =
-          await databaseIdentityFactSnapshot(database);
-      }
+        identifierCollisionWinnerSnapshot = await databaseIdentityFactSnapshot(database);
+      },
     });
     await assert.rejects(
       resolveOrganizationStrongIdentityMysql(
         identifierCollisionRace.pool,
         namedDuplicateStore,
-        identifierCollisionLoserInput
+        identifierCollisionLoserInput,
       ),
-      isIdentityError("IDENTITY_IDENTIFIER_HASH_COLLISION")
+      isIdentityError("IDENTITY_IDENTIFIER_HASH_COLLISION"),
     );
     assert.equal(identifierCollisionRace.state.duplicateInjected, true);
     assert.equal(identifierCollisionRace.state.winnerCommitted, true);
     assert.ok(identifierCollisionWinnerSnapshot);
     assert.deepEqual(
       await databaseIdentityFactSnapshot(database),
-      identifierCollisionWinnerSnapshot
+      identifierCollisionWinnerSnapshot,
     );
 
     stage = "named duplicate active binding reuse";
     const bindingReuseSeedRaw = createRawFixture(
       "identity-duplicate-binding-reuse-team",
-      "owner-seed"
+      "owner-seed",
     );
     const bindingReuseRaw = createRawFixture(
       "identity-duplicate-binding-reuse-team",
-      "owner-binding"
+      "owner-binding",
     );
     await insertRawRecord(database, bindingReuseSeedRaw);
     await insertRawRecord(database, bindingReuseRaw);
-    await resolvePersisted(
-      namedDuplicateStore,
-      bindingReuseSeedRaw,
-      [registration("DUPLICATE-BINDING-REUSE-100")]
-    );
-    const bindingReuseLoserInput = persistedInput(
-      bindingReuseRaw,
-      [registration("DUPLICATE-BINDING-REUSE-100")]
-    );
+    await resolvePersisted(namedDuplicateStore, bindingReuseSeedRaw, [
+      registration("DUPLICATE-BINDING-REUSE-100"),
+    ]);
+    const bindingReuseLoserInput = persistedInput(bindingReuseRaw, [
+      registration("DUPLICATE-BINDING-REUSE-100"),
+    ]);
     const bindingReuseWinnerInput = persistedInput(
       bindingReuseRaw,
       [registration("DUPLICATE-BINDING-REUSE-100")],
-      { parserVersion: "identity-parser-v2" }
+      { parserVersion: "identity-parser-v2" },
     );
     let bindingReuseWinnerBindingId = "";
-    let bindingReuseStructuralAfterWinner:
-      Awaited<ReturnType<typeof databaseTableSnapshot>> | null = null;
+    let bindingReuseStructuralAfterWinner: Awaited<
+      ReturnType<typeof databaseTableSnapshot>
+    > | null = null;
     const bindingReuseRace = namedDuplicateRacePool(pool, {
       table: "organization_source_bindings",
-      key: `${databaseName}.organization_source_bindings`
-        + ".uk_oi_binding_active_raw",
+      key: `${databaseName}.organization_source_bindings` + ".uk_oi_binding_active_raw",
       async afterRollback() {
         const winner = await resolveOrganizationStrongIdentityMysql(
           pool,
           namedDuplicateStore,
-          bindingReuseWinnerInput
+          bindingReuseWinnerInput,
         );
         bindingReuseWinnerBindingId = winner.binding?.id || "";
-        bindingReuseStructuralAfterWinner =
-          await databaseTableSnapshot(database, bindingStructuralTables);
-      }
+        bindingReuseStructuralAfterWinner = await databaseTableSnapshot(
+          database,
+          bindingStructuralTables,
+        );
+      },
     });
     const bindingReuseResult = await resolveOrganizationStrongIdentityMysql(
       bindingReuseRace.pool,
       namedDuplicateStore,
-      bindingReuseLoserInput
+      bindingReuseLoserInput,
     );
     assert.equal(bindingReuseRace.state.duplicateInjected, true);
     assert.equal(bindingReuseRace.state.winnerCommitted, true);
     assert.equal(bindingReuseResult.resolution.result, "exact_match");
-    assert.equal(
-      bindingReuseResult.resolution.bindingRelationRole,
-      "reused_existing"
-    );
+    assert.equal(bindingReuseResult.resolution.bindingRelationRole, "reused_existing");
     assert.equal(bindingReuseResult.binding?.id, bindingReuseWinnerBindingId);
     assert.ok(bindingReuseStructuralAfterWinner);
     assert.deepEqual(
       await databaseTableSnapshot(database, bindingStructuralTables),
-      bindingReuseStructuralAfterWinner
+      bindingReuseStructuralAfterWinner,
     );
 
     stage = "named duplicate active binding conflict";
     const bindingConflictSeedARaw = createRawFixture(
       "identity-duplicate-binding-conflict-team",
-      "owner-seed-a"
+      "owner-seed-a",
     );
     const bindingConflictSeedBRaw = createRawFixture(
       "identity-duplicate-binding-conflict-team",
-      "owner-seed-b"
+      "owner-seed-b",
     );
     const bindingConflictRaceRaw = createRawFixture(
       "identity-duplicate-binding-conflict-team",
-      "owner-binding"
+      "owner-binding",
     );
     await insertRawRecord(database, bindingConflictSeedARaw);
     await insertRawRecord(database, bindingConflictSeedBRaw);
     await insertRawRecord(database, bindingConflictRaceRaw);
-    await resolvePersisted(
-      namedDuplicateStore,
-      bindingConflictSeedARaw,
-      [registration("DUPLICATE-BINDING-CONFLICT-A-100")]
-    );
-    await resolvePersisted(
-      namedDuplicateStore,
-      bindingConflictSeedBRaw,
-      [registration("DUPLICATE-BINDING-CONFLICT-B-200")]
-    );
-    const bindingConflictLoserInput = persistedInput(
-      bindingConflictRaceRaw,
-      [registration("DUPLICATE-BINDING-CONFLICT-A-100")]
-    );
+    await resolvePersisted(namedDuplicateStore, bindingConflictSeedARaw, [
+      registration("DUPLICATE-BINDING-CONFLICT-A-100"),
+    ]);
+    await resolvePersisted(namedDuplicateStore, bindingConflictSeedBRaw, [
+      registration("DUPLICATE-BINDING-CONFLICT-B-200"),
+    ]);
+    const bindingConflictLoserInput = persistedInput(bindingConflictRaceRaw, [
+      registration("DUPLICATE-BINDING-CONFLICT-A-100"),
+    ]);
     const bindingConflictWinnerInput = persistedInput(
       bindingConflictRaceRaw,
       [registration("DUPLICATE-BINDING-CONFLICT-B-200")],
-      { parserVersion: "identity-parser-v2" }
+      { parserVersion: "identity-parser-v2" },
     );
-    let bindingConflictStructuralAfterWinner:
-      Awaited<ReturnType<typeof databaseTableSnapshot>> | null = null;
+    let bindingConflictStructuralAfterWinner: Awaited<
+      ReturnType<typeof databaseTableSnapshot>
+    > | null = null;
     const bindingConflictRace = namedDuplicateRacePool(pool, {
       table: "organization_source_bindings",
       key: "organization_source_bindings.uk_oi_binding_active_raw",
@@ -2340,30 +2096,28 @@ async function main() {
         await resolveOrganizationStrongIdentityMysql(
           pool,
           namedDuplicateStore,
-          bindingConflictWinnerInput
+          bindingConflictWinnerInput,
         );
-        bindingConflictStructuralAfterWinner =
-          await databaseTableSnapshot(database, bindingStructuralTables);
-      }
+        bindingConflictStructuralAfterWinner = await databaseTableSnapshot(
+          database,
+          bindingStructuralTables,
+        );
+      },
     });
-    const namedBindingConflict =
-      await resolveOrganizationStrongIdentityMysql(
-        bindingConflictRace.pool,
-        namedDuplicateStore,
-        bindingConflictLoserInput
-      );
+    const namedBindingConflict = await resolveOrganizationStrongIdentityMysql(
+      bindingConflictRace.pool,
+      namedDuplicateStore,
+      bindingConflictLoserInput,
+    );
     assert.equal(bindingConflictRace.state.duplicateInjected, true);
     assert.equal(bindingConflictRace.state.winnerCommitted, true);
     assert.equal(namedBindingConflict.resolution.result, "conflict");
-    assert.equal(
-      namedBindingConflict.conflict?.conflictType,
-      "binding_conflict"
-    );
+    assert.equal(namedBindingConflict.conflict?.conflictType, "binding_conflict");
     assert.equal(namedBindingConflict.binding, null);
     assert.ok(bindingConflictStructuralAfterWinner);
     assert.deepEqual(
       await databaseTableSnapshot(database, bindingStructuralTables),
-      bindingConflictStructuralAfterWinner
+      bindingConflictStructuralAfterWinner,
     );
 
     stage = "named duplicate fail closed matrix";
@@ -2372,48 +2126,45 @@ async function main() {
         label: "claim ordinal",
         table: "organization_identity_claims",
         duplicate: mysqlDuplicateError(
-          "organization_identity_claims.uk_oi_claim_resolution_ordinal"
-        )
+          "organization_identity_claims.uk_oi_claim_resolution_ordinal",
+        ),
       },
       {
         label: "event ordinal",
         table: "organization_identity_events",
         duplicate: mysqlDuplicateError(
-          "organization_identity_events.uk_oi_event_resolution_sequence"
-        )
+          "organization_identity_events.uk_oi_event_resolution_sequence",
+        ),
       },
       {
         label: "relation ordinal",
         table: "organization_identity_resolution_identifiers",
-        duplicate: mysqlDuplicateError("PRIMARY")
+        duplicate: mysqlDuplicateError("PRIMARY"),
       },
       {
         label: "primary",
         table: "organizations",
-        duplicate: mysqlDuplicateError("PRIMARY")
+        duplicate: mysqlDuplicateError("PRIMARY"),
       },
       {
         label: "unknown constraint",
         table: "organization_identity_resolutions",
-        duplicate: mysqlDuplicateError("uk_oi_resolution_unknown")
+        duplicate: mysqlDuplicateError("uk_oi_resolution_unknown"),
       },
       {
         label: "malformed message",
         table: "organization_identity_resolutions",
         duplicate: mysqlDuplicateError("uk_oi_resolution_processing", {
-          sqlMessage:
-            "Duplicate entry 'sensitive-value' "
-            + "for key 'uk_oi_resolution_processing"
-        })
+          sqlMessage: "Duplicate entry 'sensitive-value' " + "for key 'uk_oi_resolution_processing",
+        }),
       },
       {
         label: "nonstandard message prefix",
         table: "organization_identity_resolutions",
         duplicate: mysqlDuplicateError("uk_oi_resolution_processing", {
           sqlMessage:
-            "Synthetic duplicate 'sensitive-value' "
-            + "for key 'uk_oi_resolution_processing'"
-        })
+            "Synthetic duplicate 'sensitive-value' " + "for key 'uk_oi_resolution_processing'",
+        }),
       },
       {
         label: "plain object",
@@ -2423,66 +2174,59 @@ async function main() {
           errno: 1062,
           sqlState: "23000",
           sqlMessage:
-            "Duplicate entry 'sensitive-value' "
-            + "for key 'uk_oi_resolution_processing'"
-        }
+            "Duplicate entry 'sensitive-value' " + "for key 'uk_oi_resolution_processing'",
+        },
       },
       {
         label: "wrong case",
         table: "organization_identity_resolutions",
-        duplicate: mysqlDuplicateError("UK_OI_RESOLUTION_PROCESSING")
+        duplicate: mysqlDuplicateError("UK_OI_RESOLUTION_PROCESSING"),
       },
       {
         label: "table mismatch",
         table: "organization_identity_resolutions",
-        duplicate: mysqlDuplicateError(
-          "organization_accepted_identifiers.uk_oi_identifier_lookup"
-        )
+        duplicate: mysqlDuplicateError("organization_accepted_identifiers.uk_oi_identifier_lookup"),
       },
       {
         label: "control character",
         table: "organization_identity_resolutions",
         duplicate: mysqlDuplicateError("uk_oi_resolution_processing", {
           sqlMessage:
-            "Duplicate entry 'sensitive-value'\n"
-            + "for key 'uk_oi_resolution_processing'"
-        })
+            "Duplicate entry 'sensitive-value'\n" + "for key 'uk_oi_resolution_processing'",
+        }),
       },
       {
         label: "missing sql state",
         table: "organization_identity_resolutions",
         duplicate: mysqlDuplicateError("uk_oi_resolution_processing", {
-          sqlState: ""
-        })
+          sqlState: "",
+        }),
       },
       {
         label: "wrong errno",
         table: "organization_identity_resolutions",
         duplicate: mysqlDuplicateError("uk_oi_resolution_processing", {
-          errno: 9999
-        })
+          errno: 9999,
+        }),
       },
       {
         label: "string errno",
         table: "organization_identity_resolutions",
         duplicate: mysqlDuplicateError("uk_oi_resolution_processing", {
-          errno: "1062" as unknown as number
-        })
+          errno: "1062" as unknown as number,
+        }),
       },
       {
         label: "wrong code",
         table: "organization_identity_resolutions",
         duplicate: mysqlDuplicateError("uk_oi_resolution_processing", {
-          code: "ER_OTHER"
-        })
-      }
+          code: "ER_OTHER",
+        }),
+      },
     ] as const;
     for (const [index, item] of failClosedCases.entries()) {
       stage = `named duplicate fail closed ${item.label}`;
-      const raw = createRawFixture(
-        `identity-duplicate-fail-closed-${index}`,
-        "owner-a"
-      );
+      const raw = createRawFixture(`identity-duplicate-fail-closed-${index}`, "owner-a");
       await insertRawRecord(database, raw);
       const before = await databaseIdentityFactSnapshot(database);
       let injected = false;
@@ -2494,55 +2238,52 @@ async function main() {
               throw item.duplicate;
             }
             return proceed();
-          }
-        }
+          },
+        },
       });
       await assert.rejects(
         resolveOrganizationStrongIdentityMysql(
           failClosedPool,
           namedDuplicateStore,
-          persistedInput(raw, [
-            registration(`DUPLICATE-FAIL-CLOSED-${index}`)
-          ])
+          persistedInput(raw, [registration(`DUPLICATE-FAIL-CLOSED-${index}`)]),
         ),
         (error: unknown) => {
-          if (!(error instanceof OrganizationStrongIdentityError)
-            || error.code !== "IDENTITY_DATA_INTEGRITY_VIOLATION") {
+          if (
+            !(error instanceof OrganizationStrongIdentityError) ||
+            error.code !== "IDENTITY_DATA_INTEGRITY_VIOLATION"
+          ) {
             return false;
           }
           assert.equal(error.message.includes("sensitive-value"), false);
           assert.equal(error.message.includes(item.table), false);
           assert.equal(error.message.includes("uk_oi_"), false);
           return true;
-        }
+        },
       );
       assert.equal(injected, true);
-      assert.deepEqual(
-        await databaseIdentityFactSnapshot(database),
-        before
-      );
+      assert.deepEqual(await databaseIdentityFactSnapshot(database), before);
     }
 
     stage = "named duplicate rollback failure destroys connection";
     const rollbackFailureRaw = createRawFixture(
       "identity-duplicate-rollback-failure-team",
-      "owner-a"
+      "owner-a",
     );
     await insertRawRecord(database, rollbackFailureRaw);
-    const rollbackFailureBefore =
-      await databaseIdentityFactSnapshot(database);
+    const rollbackFailureBefore = await databaseIdentityFactSnapshot(database);
     let rollbackDuplicateInjected = false;
     let rollbackConnectionDestroyed = false;
     let rollbackConnectionReleased = false;
     const rollbackFailurePool = instrumentPool(pool, {
       connection: {
         query(sql, proceed) {
-          if (!rollbackDuplicateInjected
-            && isInsertInto(sql, "organization_identity_resolutions")) {
+          if (
+            !rollbackDuplicateInjected &&
+            isInsertInto(sql, "organization_identity_resolutions")
+          ) {
             rollbackDuplicateInjected = true;
             throw mysqlDuplicateError(
-              "organization_identity_resolutions"
-              + ".uk_oi_resolution_processing"
+              "organization_identity_resolutions" + ".uk_oi_resolution_processing",
             );
           }
           return proceed();
@@ -2556,76 +2297,66 @@ async function main() {
         },
         release() {
           rollbackConnectionReleased = true;
-        }
-      }
+        },
+      },
     });
     await assert.rejects(
       resolveOrganizationStrongIdentityMysql(
         rollbackFailurePool,
         namedDuplicateStore,
-        persistedInput(rollbackFailureRaw, [
-          registration("DUPLICATE-ROLLBACK-FAILURE-100")
-        ])
+        persistedInput(rollbackFailureRaw, [registration("DUPLICATE-ROLLBACK-FAILURE-100")]),
       ),
-      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION")
+      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION"),
     );
     assert.equal(rollbackDuplicateInjected, true);
     assert.equal(rollbackConnectionDestroyed, true);
     assert.equal(rollbackConnectionReleased, false);
-    assert.deepEqual(
-      await databaseIdentityFactSnapshot(database),
-      rollbackFailureBefore
-    );
+    assert.deepEqual(await databaseIdentityFactSnapshot(database), rollbackFailureBefore);
 
     stage = "named duplicate recovery second duplicate fails closed";
     const secondDuplicateLoserRaw = createRawFixture(
       "identity-duplicate-second-team",
-      "owner-loser"
+      "owner-loser",
     );
     const secondDuplicateWinnerRaw = createRawFixture(
       "identity-duplicate-second-team",
-      "owner-winner"
+      "owner-winner",
     );
     await insertRawRecord(database, secondDuplicateLoserRaw);
     await insertRawRecord(database, secondDuplicateWinnerRaw);
-    const secondDuplicateClaims = [
-      registration("DUPLICATE-SECOND-100")
-    ];
+    const secondDuplicateClaims = [registration("DUPLICATE-SECOND-100")];
     const secondDuplicateLoserInput = persistedInput(
       secondDuplicateLoserRaw,
-      secondDuplicateClaims
+      secondDuplicateClaims,
     );
     const secondDuplicateWinnerInput = persistedInput(
       secondDuplicateWinnerRaw,
-      secondDuplicateClaims
+      secondDuplicateClaims,
     );
     let firstDuplicateInjected = false;
     let secondDuplicateInjected = false;
     let secondDuplicateWinnerCommitted = false;
-    let secondDuplicateWinnerSnapshot:
-      Awaited<ReturnType<typeof databaseIdentityFactSnapshot>> | null = null;
+    let secondDuplicateWinnerSnapshot: Awaited<
+      ReturnType<typeof databaseIdentityFactSnapshot>
+    > | null = null;
     const secondDuplicatePool = instrumentPool(pool, {
       connection: {
         query(sql, proceed) {
-          if (!firstDuplicateInjected
-            && isInsertInto(
-              sql,
-              "organization_accepted_identifiers"
-            )) {
+          if (!firstDuplicateInjected && isInsertInto(sql, "organization_accepted_identifiers")) {
             firstDuplicateInjected = true;
             throw mysqlDuplicateError(
-              "organization_accepted_identifiers"
-              + ".uk_oi_identifier_lookup"
+              "organization_accepted_identifiers" + ".uk_oi_identifier_lookup",
             );
           }
-          if (firstDuplicateInjected
-            && secondDuplicateWinnerCommitted
-            && !secondDuplicateInjected
-            && isInsertInto(sql, "organization_identity_resolutions")) {
+          if (
+            firstDuplicateInjected &&
+            secondDuplicateWinnerCommitted &&
+            !secondDuplicateInjected &&
+            isInsertInto(sql, "organization_identity_resolutions")
+          ) {
             secondDuplicateInjected = true;
             throw mysqlDuplicateError(
-              "organization_identity_resolutions"
-              + ".uk_oi_resolution_processing"
+              "organization_identity_resolutions" + ".uk_oi_resolution_processing",
             );
           }
           return proceed();
@@ -2636,53 +2367,47 @@ async function main() {
             await resolveOrganizationStrongIdentityMysql(
               pool,
               namedDuplicateStore,
-              secondDuplicateWinnerInput
+              secondDuplicateWinnerInput,
             );
-            secondDuplicateWinnerSnapshot =
-              await databaseIdentityFactSnapshot(database);
+            secondDuplicateWinnerSnapshot = await databaseIdentityFactSnapshot(database);
             secondDuplicateWinnerCommitted = true;
           }
-        }
-      }
+        },
+      },
     });
     await assert.rejects(
       resolveOrganizationStrongIdentityMysql(
         secondDuplicatePool,
         namedDuplicateStore,
-        secondDuplicateLoserInput
+        secondDuplicateLoserInput,
       ),
-      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION")
+      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION"),
     );
     assert.equal(firstDuplicateInjected, true);
     assert.equal(secondDuplicateInjected, true);
     assert.equal(secondDuplicateWinnerCommitted, true);
     assert.ok(secondDuplicateWinnerSnapshot);
-    assert.deepEqual(
-      await databaseIdentityFactSnapshot(database),
-      secondDuplicateWinnerSnapshot
-    );
+    assert.deepEqual(await databaseIdentityFactSnapshot(database), secondDuplicateWinnerSnapshot);
 
     stage = "named duplicate recovery rollback failure destroys connection";
     const recoveryRollbackLoserRaw = createRawFixture(
       "identity-duplicate-recovery-rollback-team",
-      "owner-loser"
+      "owner-loser",
     );
     const recoveryRollbackWinnerRaw = createRawFixture(
       "identity-duplicate-recovery-rollback-team",
-      "owner-winner"
+      "owner-winner",
     );
     await insertRawRecord(database, recoveryRollbackLoserRaw);
     await insertRawRecord(database, recoveryRollbackWinnerRaw);
-    const recoveryRollbackClaims = [
-      registration("DUPLICATE-RECOVERY-ROLLBACK-100")
-    ];
+    const recoveryRollbackClaims = [registration("DUPLICATE-RECOVERY-ROLLBACK-100")];
     const recoveryRollbackLoserInput = persistedInput(
       recoveryRollbackLoserRaw,
-      recoveryRollbackClaims
+      recoveryRollbackClaims,
     );
     const recoveryRollbackWinnerInput = persistedInput(
       recoveryRollbackWinnerRaw,
-      recoveryRollbackClaims
+      recoveryRollbackClaims,
     );
     let recoveryRollbackFirstDuplicate = false;
     let recoveryRollbackSecondDuplicate = false;
@@ -2690,29 +2415,29 @@ async function main() {
     let recoveryRollbackCalls = 0;
     let recoveryRollbackDestroyCalls = 0;
     let recoveryRollbackReleaseCalls = 0;
-    let recoveryRollbackWinnerSnapshot:
-      Awaited<ReturnType<typeof databaseIdentityFactSnapshot>> | null = null;
+    let recoveryRollbackWinnerSnapshot: Awaited<
+      ReturnType<typeof databaseIdentityFactSnapshot>
+    > | null = null;
     const recoveryRollbackPool = instrumentPool(pool, {
       connection: {
         query(sql, proceed) {
-          if (!recoveryRollbackFirstDuplicate
-            && isInsertInto(
-              sql,
-              "organization_accepted_identifiers"
-            )) {
+          if (
+            !recoveryRollbackFirstDuplicate &&
+            isInsertInto(sql, "organization_accepted_identifiers")
+          ) {
             recoveryRollbackFirstDuplicate = true;
             throw mysqlDuplicateError(
-              "organization_accepted_identifiers"
-              + ".uk_oi_identifier_lookup"
+              "organization_accepted_identifiers" + ".uk_oi_identifier_lookup",
             );
           }
-          if (recoveryRollbackWinnerCommitted
-            && !recoveryRollbackSecondDuplicate
-            && isInsertInto(sql, "organization_identity_resolutions")) {
+          if (
+            recoveryRollbackWinnerCommitted &&
+            !recoveryRollbackSecondDuplicate &&
+            isInsertInto(sql, "organization_identity_resolutions")
+          ) {
             recoveryRollbackSecondDuplicate = true;
             throw mysqlDuplicateError(
-              "organization_identity_resolutions"
-              + ".uk_oi_resolution_processing"
+              "organization_identity_resolutions" + ".uk_oi_resolution_processing",
             );
           }
           return proceed();
@@ -2724,10 +2449,9 @@ async function main() {
             await resolveOrganizationStrongIdentityMysql(
               pool,
               namedDuplicateStore,
-              recoveryRollbackWinnerInput
+              recoveryRollbackWinnerInput,
             );
-            recoveryRollbackWinnerSnapshot =
-              await databaseIdentityFactSnapshot(database);
+            recoveryRollbackWinnerSnapshot = await databaseIdentityFactSnapshot(database);
             recoveryRollbackWinnerCommitted = true;
             return;
           }
@@ -2739,16 +2463,16 @@ async function main() {
         },
         release() {
           recoveryRollbackReleaseCalls += 1;
-        }
-      }
+        },
+      },
     });
     await assert.rejects(
       resolveOrganizationStrongIdentityMysql(
         recoveryRollbackPool,
         namedDuplicateStore,
-        recoveryRollbackLoserInput
+        recoveryRollbackLoserInput,
       ),
-      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION")
+      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION"),
     );
     assert.equal(recoveryRollbackFirstDuplicate, true);
     assert.equal(recoveryRollbackSecondDuplicate, true);
@@ -2757,137 +2481,115 @@ async function main() {
     assert.equal(recoveryRollbackDestroyCalls, 1);
     assert.equal(recoveryRollbackReleaseCalls, 1);
     assert.ok(recoveryRollbackWinnerSnapshot);
-    assert.deepEqual(
-      await databaseIdentityFactSnapshot(database),
-      recoveryRollbackWinnerSnapshot
-    );
+    assert.deepEqual(await databaseIdentityFactSnapshot(database), recoveryRollbackWinnerSnapshot);
 
     stage = "named duplicate recovery database error is redacted";
     const recoveryRedactionLoserRaw = createRawFixture(
       "identity-duplicate-recovery-redaction-team",
-      "owner-loser"
+      "owner-loser",
     );
     const recoveryRedactionWinnerRaw = createRawFixture(
       "identity-duplicate-recovery-redaction-team",
-      "owner-winner"
+      "owner-winner",
     );
     await insertRawRecord(database, recoveryRedactionLoserRaw);
     await insertRawRecord(database, recoveryRedactionWinnerRaw);
-    const recoveryRedactionClaims = [
-      registration("DUPLICATE-RECOVERY-REDACTION-100")
-    ];
+    const recoveryRedactionClaims = [registration("DUPLICATE-RECOVERY-REDACTION-100")];
     const recoveryRedactionLoserInput = persistedInput(
       recoveryRedactionLoserRaw,
-      recoveryRedactionClaims
+      recoveryRedactionClaims,
     );
     const recoveryRedactionWinnerInput = persistedInput(
       recoveryRedactionWinnerRaw,
-      recoveryRedactionClaims
+      recoveryRedactionClaims,
     );
     let recoveryRedactionDuplicateInjected = false;
     let recoveryRedactionWinnerCommitted = false;
     let recoveryRedactionDatabaseErrorInjected = false;
-    let recoveryRedactionWinnerSnapshot:
-      Awaited<ReturnType<typeof databaseIdentityFactSnapshot>> | null = null;
+    let recoveryRedactionWinnerSnapshot: Awaited<
+      ReturnType<typeof databaseIdentityFactSnapshot>
+    > | null = null;
     const recoveryRedactionPool = instrumentPool(pool, {
       connection: {
         query(sql, proceed) {
-          if (!recoveryRedactionDuplicateInjected
-            && isInsertInto(
-              sql,
-              "organization_accepted_identifiers"
-            )) {
+          if (
+            !recoveryRedactionDuplicateInjected &&
+            isInsertInto(sql, "organization_accepted_identifiers")
+          ) {
             recoveryRedactionDuplicateInjected = true;
             throw mysqlDuplicateError(
-              "organization_accepted_identifiers"
-              + ".uk_oi_identifier_lookup"
+              "organization_accepted_identifiers" + ".uk_oi_identifier_lookup",
             );
           }
-          if (recoveryRedactionWinnerCommitted
-            && !recoveryRedactionDatabaseErrorInjected
-            && isInsertInto(sql, "organization_identity_resolutions")) {
+          if (
+            recoveryRedactionWinnerCommitted &&
+            !recoveryRedactionDatabaseErrorInjected &&
+            isInsertInto(sql, "organization_identity_resolutions")
+          ) {
             recoveryRedactionDatabaseErrorInjected = true;
-            throw Object.assign(
-              new Error("sensitive-value organization_identity_resolutions"),
-              {
-                code: "ER_BAD_FIELD_ERROR",
-                errno: 1054,
-                sql: "INSERT INTO secret_table VALUES ('sensitive-value')",
-                sqlMessage:
-                  "Unknown column 'private_column' in 'secret_table'"
-              }
-            );
+            throw Object.assign(new Error("sensitive-value organization_identity_resolutions"), {
+              code: "ER_BAD_FIELD_ERROR",
+              errno: 1054,
+              sql: "INSERT INTO secret_table VALUES ('sensitive-value')",
+              sqlMessage: "Unknown column 'private_column' in 'secret_table'",
+            });
           }
           return proceed();
         },
         async rollback(proceed) {
           await proceed();
-          if (recoveryRedactionDuplicateInjected
-            && !recoveryRedactionWinnerCommitted) {
+          if (recoveryRedactionDuplicateInjected && !recoveryRedactionWinnerCommitted) {
             await resolveOrganizationStrongIdentityMysql(
               pool,
               namedDuplicateStore,
-              recoveryRedactionWinnerInput
+              recoveryRedactionWinnerInput,
             );
-            recoveryRedactionWinnerSnapshot =
-              await databaseIdentityFactSnapshot(database);
+            recoveryRedactionWinnerSnapshot = await databaseIdentityFactSnapshot(database);
             recoveryRedactionWinnerCommitted = true;
           }
-        }
-      }
+        },
+      },
     });
     await assert.rejects(
       resolveOrganizationStrongIdentityMysql(
         recoveryRedactionPool,
         namedDuplicateStore,
-        recoveryRedactionLoserInput
+        recoveryRedactionLoserInput,
       ),
       (error: unknown) => {
-        if (!(error instanceof OrganizationStrongIdentityError)
-          || error.code !== "IDENTITY_DATA_INTEGRITY_VIOLATION") {
+        if (
+          !(error instanceof OrganizationStrongIdentityError) ||
+          error.code !== "IDENTITY_DATA_INTEGRITY_VIOLATION"
+        ) {
           return false;
         }
         assert.equal(error.message.includes("sensitive-value"), false);
-        assert.equal(
-          error.message.includes("organization_identity_resolutions"),
-          false
-        );
+        assert.equal(error.message.includes("organization_identity_resolutions"), false);
         assert.equal(error.message.includes("secret_table"), false);
         assert.equal(error.message.includes("private_column"), false);
         return true;
-      }
+      },
     );
     assert.equal(recoveryRedactionDuplicateInjected, true);
     assert.equal(recoveryRedactionWinnerCommitted, true);
     assert.equal(recoveryRedactionDatabaseErrorInjected, true);
     assert.ok(recoveryRedactionWinnerSnapshot);
-    assert.deepEqual(
-      await databaseIdentityFactSnapshot(database),
-      recoveryRedactionWinnerSnapshot
-    );
+    assert.deepEqual(await databaseIdentityFactSnapshot(database), recoveryRedactionWinnerSnapshot);
 
     stage = "named duplicate recovery commit response loss converges";
     const recoveryCommitLoserRaw = createRawFixture(
       "identity-duplicate-recovery-commit-team",
-      "owner-loser"
+      "owner-loser",
     );
     const recoveryCommitWinnerRaw = createRawFixture(
       "identity-duplicate-recovery-commit-team",
-      "owner-winner"
+      "owner-winner",
     );
     await insertRawRecord(database, recoveryCommitLoserRaw);
     await insertRawRecord(database, recoveryCommitWinnerRaw);
-    const recoveryCommitClaims = [
-      registration("DUPLICATE-RECOVERY-COMMIT-100")
-    ];
-    const recoveryCommitLoserInput = persistedInput(
-      recoveryCommitLoserRaw,
-      recoveryCommitClaims
-    );
-    const recoveryCommitWinnerInput = persistedInput(
-      recoveryCommitWinnerRaw,
-      recoveryCommitClaims
-    );
+    const recoveryCommitClaims = [registration("DUPLICATE-RECOVERY-COMMIT-100")];
+    const recoveryCommitLoserInput = persistedInput(recoveryCommitLoserRaw, recoveryCommitClaims);
+    const recoveryCommitWinnerInput = persistedInput(recoveryCommitWinnerRaw, recoveryCommitClaims);
     let recoveryCommitDuplicateInjected = false;
     let recoveryCommitWinnerCommitted = false;
     let recoveryCommitResponseLost = false;
@@ -2895,27 +2597,24 @@ async function main() {
     const recoveryCommitPool = instrumentPool(pool, {
       connection: {
         query(sql, proceed) {
-          if (!recoveryCommitDuplicateInjected
-            && isInsertInto(
-              sql,
-              "organization_accepted_identifiers"
-            )) {
+          if (
+            !recoveryCommitDuplicateInjected &&
+            isInsertInto(sql, "organization_accepted_identifiers")
+          ) {
             recoveryCommitDuplicateInjected = true;
             throw mysqlDuplicateError(
-              "organization_accepted_identifiers"
-              + ".uk_oi_identifier_lookup"
+              "organization_accepted_identifiers" + ".uk_oi_identifier_lookup",
             );
           }
           return proceed();
         },
         async rollback(proceed) {
           await proceed();
-          if (recoveryCommitDuplicateInjected
-            && !recoveryCommitWinnerCommitted) {
+          if (recoveryCommitDuplicateInjected && !recoveryCommitWinnerCommitted) {
             await resolveOrganizationStrongIdentityMysql(
               pool,
               namedDuplicateStore,
-              recoveryCommitWinnerInput
+              recoveryCommitWinnerInput,
             );
             recoveryCommitWinnerCommitted = true;
           }
@@ -2929,19 +2628,15 @@ async function main() {
         },
         destroy() {
           recoveryCommitDestroyCalls += 1;
-        }
-      }
+        },
+      },
     });
-    const recoveryCommitResult =
-      await resolveOrganizationStrongIdentityMysql(
-        recoveryCommitPool,
-        namedDuplicateStore,
-        recoveryCommitLoserInput
-      );
-    assert.equal(
-      recoveryCommitResult.resolution.result,
-      "exact_match"
+    const recoveryCommitResult = await resolveOrganizationStrongIdentityMysql(
+      recoveryCommitPool,
+      namedDuplicateStore,
+      recoveryCommitLoserInput,
     );
+    assert.equal(recoveryCommitResult.resolution.result, "exact_match");
     assert.equal(recoveryCommitResult.idempotent, true);
     assert.equal(recoveryCommitDuplicateInjected, true);
     assert.equal(recoveryCommitWinnerCommitted, true);
@@ -2950,7 +2645,7 @@ async function main() {
     const recoveryCommitState = await loadOrganizationIdentityState(
       pool,
       undefined,
-      recoveryCommitLoserRaw.teamId
+      recoveryCommitLoserRaw.teamId,
     );
     assert.equal(recoveryCommitState.organizations.length, 1);
     assert.equal(recoveryCommitState.organizationIdentityResolutions.length, 2);
@@ -2958,25 +2653,17 @@ async function main() {
     stage = "named duplicate recovery absent commit retries frozen command";
     const recoveryAbsentLoserRaw = createRawFixture(
       "identity-duplicate-recovery-absent-team",
-      "owner-loser"
+      "owner-loser",
     );
     const recoveryAbsentWinnerRaw = createRawFixture(
       "identity-duplicate-recovery-absent-team",
-      "owner-winner"
+      "owner-winner",
     );
     await insertRawRecord(database, recoveryAbsentLoserRaw);
     await insertRawRecord(database, recoveryAbsentWinnerRaw);
-    const recoveryAbsentClaims = [
-      registration("DUPLICATE-RECOVERY-ABSENT-100")
-    ];
-    const recoveryAbsentLoserInput = persistedInput(
-      recoveryAbsentLoserRaw,
-      recoveryAbsentClaims
-    );
-    const recoveryAbsentWinnerInput = persistedInput(
-      recoveryAbsentWinnerRaw,
-      recoveryAbsentClaims
-    );
+    const recoveryAbsentClaims = [registration("DUPLICATE-RECOVERY-ABSENT-100")];
+    const recoveryAbsentLoserInput = persistedInput(recoveryAbsentLoserRaw, recoveryAbsentClaims);
+    const recoveryAbsentWinnerInput = persistedInput(recoveryAbsentWinnerRaw, recoveryAbsentClaims);
     let recoveryAbsentDuplicateInjected = false;
     let recoveryAbsentWinnerCommitted = false;
     let recoveryAbsentCommitFailed = false;
@@ -2985,27 +2672,24 @@ async function main() {
     const recoveryAbsentPool = instrumentPool(pool, {
       connection: {
         query(sql, proceed) {
-          if (!recoveryAbsentDuplicateInjected
-            && isInsertInto(
-              sql,
-              "organization_accepted_identifiers"
-            )) {
+          if (
+            !recoveryAbsentDuplicateInjected &&
+            isInsertInto(sql, "organization_accepted_identifiers")
+          ) {
             recoveryAbsentDuplicateInjected = true;
             throw mysqlDuplicateError(
-              "organization_accepted_identifiers"
-              + ".uk_oi_identifier_lookup"
+              "organization_accepted_identifiers" + ".uk_oi_identifier_lookup",
             );
           }
           return proceed();
         },
         async rollback(proceed) {
           await proceed();
-          if (recoveryAbsentDuplicateInjected
-            && !recoveryAbsentWinnerCommitted) {
+          if (recoveryAbsentDuplicateInjected && !recoveryAbsentWinnerCommitted) {
             await resolveOrganizationStrongIdentityMysql(
               pool,
               namedDuplicateStore,
-              recoveryAbsentWinnerInput
+              recoveryAbsentWinnerInput,
             );
             recoveryAbsentWinnerCommitted = true;
           }
@@ -3014,27 +2698,23 @@ async function main() {
           recoveryAbsentCommitCalls += 1;
           if (!recoveryAbsentCommitFailed) {
             recoveryAbsentCommitFailed = true;
-            recoveryAbsentLoserInput.claims[0]!.value =
-              "DUPLICATE-RECOVERY-ABSENT-MUTATED-100";
+            recoveryAbsentLoserInput.claims[0]!.value = "DUPLICATE-RECOVERY-ABSENT-MUTATED-100";
             recoveryAbsentLoserInput.claims[0]!.normalizedValue =
               "DUPLICATE-RECOVERY-ABSENT-MUTATED-100";
-            throw new Error(
-              "forced named duplicate recovery commit before persistence"
-            );
+            throw new Error("forced named duplicate recovery commit before persistence");
           }
           await proceed();
         },
         destroy() {
           recoveryAbsentDestroyCalls += 1;
-        }
-      }
+        },
+      },
     });
-    const recoveryAbsentResult =
-      await resolveOrganizationStrongIdentityMysql(
-        recoveryAbsentPool,
-        namedDuplicateStore,
-        recoveryAbsentLoserInput
-      );
+    const recoveryAbsentResult = await resolveOrganizationStrongIdentityMysql(
+      recoveryAbsentPool,
+      namedDuplicateStore,
+      recoveryAbsentLoserInput,
+    );
     assert.equal(recoveryAbsentResult.resolution.result, "exact_match");
     assert.equal(recoveryAbsentResult.idempotent, false);
     assert.equal(recoveryAbsentDuplicateInjected, true);
@@ -3045,48 +2725,44 @@ async function main() {
     const recoveryAbsentState = await loadOrganizationIdentityState(
       pool,
       undefined,
-      recoveryAbsentLoserRaw.teamId
+      recoveryAbsentLoserRaw.teamId,
     );
     assert.equal(recoveryAbsentState.organizations.length, 1);
     assert.equal(
       recoveryAbsentState.organizationAcceptedIdentifiers[0]?.normalizedValue,
-      "DUPLICATE-RECOVERY-ABSENT-100"
+      "DUPLICATE-RECOVERY-ABSENT-100",
     );
+    assert.equal(recoveryAbsentState.organizationIdentityResolutions.length, 2);
     assert.equal(
-      recoveryAbsentState.organizationIdentityResolutions.length,
-      2
-    );
-    assert.equal(
-      recoveryAbsentState.organizationIdentityResolutions.filter((item) =>
-        item.rawRecordId === recoveryAbsentLoserRaw.record.id
+      recoveryAbsentState.organizationIdentityResolutions.filter(
+        (item) => item.rawRecordId === recoveryAbsentLoserRaw.record.id,
       ).length,
-      1
+      1,
     );
 
     stage = "named duplicate cross team non leakage";
     const crossTeamDuplicateLoserRaw = createRawFixture(
       "identity-duplicate-isolated-loser-team",
-      "owner-a"
+      "owner-a",
     );
     const crossTeamDuplicateWinnerRaw = createRawFixture(
       "identity-duplicate-isolated-winner-team",
-      "owner-a"
+      "owner-a",
     );
     await insertRawRecord(database, crossTeamDuplicateLoserRaw);
     await insertRawRecord(database, crossTeamDuplicateWinnerRaw);
-    const crossTeamDuplicateClaims = [
-      registration("DUPLICATE-CROSS-TEAM-100")
-    ];
+    const crossTeamDuplicateClaims = [registration("DUPLICATE-CROSS-TEAM-100")];
     const crossTeamDuplicateLoserInput = persistedInput(
       crossTeamDuplicateLoserRaw,
-      crossTeamDuplicateClaims
+      crossTeamDuplicateClaims,
     );
     const crossTeamDuplicateWinnerInput = persistedInput(
       crossTeamDuplicateWinnerRaw,
-      crossTeamDuplicateClaims
+      crossTeamDuplicateClaims,
     );
-    let crossTeamDuplicateWinnerSnapshot:
-      Awaited<ReturnType<typeof databaseIdentityFactSnapshot>> | null = null;
+    let crossTeamDuplicateWinnerSnapshot: Awaited<
+      ReturnType<typeof databaseIdentityFactSnapshot>
+    > | null = null;
     const crossTeamDuplicateRace = namedDuplicateRacePool(pool, {
       table: "organization_accepted_identifiers",
       key: "organization_accepted_identifiers.uk_oi_identifier_lookup",
@@ -3094,50 +2770,43 @@ async function main() {
         await resolveOrganizationStrongIdentityMysql(
           pool,
           namedDuplicateStore,
-          crossTeamDuplicateWinnerInput
+          crossTeamDuplicateWinnerInput,
         );
-        crossTeamDuplicateWinnerSnapshot =
-          await databaseIdentityFactSnapshot(database);
-      }
+        crossTeamDuplicateWinnerSnapshot = await databaseIdentityFactSnapshot(database);
+      },
     });
     await assert.rejects(
       resolveOrganizationStrongIdentityMysql(
         crossTeamDuplicateRace.pool,
         namedDuplicateStore,
-        crossTeamDuplicateLoserInput
+        crossTeamDuplicateLoserInput,
       ),
-      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION")
+      isIdentityError("IDENTITY_DATA_INTEGRITY_VIOLATION"),
     );
     assert.equal(crossTeamDuplicateRace.state.duplicateInjected, true);
     assert.equal(crossTeamDuplicateRace.state.winnerCommitted, true);
     assert.ok(crossTeamDuplicateWinnerSnapshot);
     assert.deepEqual(
       await databaseIdentityFactSnapshot(database),
-      crossTeamDuplicateWinnerSnapshot
+      crossTeamDuplicateWinnerSnapshot,
     );
     assert.equal(
-      namedDuplicateStore.organizations.some((item) =>
-        item.teamId === crossTeamDuplicateLoserRaw.teamId
+      namedDuplicateStore.organizations.some(
+        (item) => item.teamId === crossTeamDuplicateLoserRaw.teamId,
       ),
-      false
+      false,
     );
     assert.equal(
-      namedDuplicateStore.organizations.some((item) =>
-        item.teamId === crossTeamDuplicateWinnerRaw.teamId
+      namedDuplicateStore.organizations.some(
+        (item) => item.teamId === crossTeamDuplicateWinnerRaw.teamId,
       ),
-      true
+      true,
     );
 
     stage = "unknown commit before persistence retries frozen command";
-    const absentCommitRaw = createRawFixture(
-      "identity-absent-commit-team",
-      "owner-a"
-    );
+    const absentCommitRaw = createRawFixture("identity-absent-commit-team", "owner-a");
     await insertRawRecord(database, absentCommitRaw);
-    const absentCommitInput = persistedInput(
-      absentCommitRaw,
-      [registration("ABSENT-COMMIT-100")]
-    );
+    const absentCommitInput = persistedInput(absentCommitRaw, [registration("ABSENT-COMMIT-100")]);
     let absentCommitFaultInjected = false;
     let absentCommitDestroyCalls = 0;
     const absentCommitPool = instrumentPool(pool, {
@@ -3145,25 +2814,22 @@ async function main() {
         async commit(proceed) {
           if (!absentCommitFaultInjected) {
             absentCommitFaultInjected = true;
-            absentCommitInput.claims[0]!.value =
-              "ABSENT-COMMIT-MUTATED-100";
-            absentCommitInput.claims[0]!.normalizedValue =
-              "ABSENT-COMMIT-MUTATED-100";
+            absentCommitInput.claims[0]!.value = "ABSENT-COMMIT-MUTATED-100";
+            absentCommitInput.claims[0]!.normalizedValue = "ABSENT-COMMIT-MUTATED-100";
             throw new Error("forced commit failure before persistence");
           }
           await proceed();
         },
         destroy() {
           absentCommitDestroyCalls += 1;
-        }
-      }
+        },
+      },
     });
-    const absentCommitResult =
-      await resolveOrganizationStrongIdentityMysql(
-        absentCommitPool,
-        concurrentColdStore,
-        absentCommitInput
-      );
+    const absentCommitResult = await resolveOrganizationStrongIdentityMysql(
+      absentCommitPool,
+      concurrentColdStore,
+      absentCommitInput,
+    );
     assert.equal(absentCommitFaultInjected, true);
     assert.equal(absentCommitDestroyCalls, 1);
     assert.equal(absentCommitResult.idempotent, false);
@@ -3171,27 +2837,20 @@ async function main() {
     const absentCommitState = await loadOrganizationIdentityState(
       pool,
       undefined,
-      absentCommitRaw.teamId
+      absentCommitRaw.teamId,
     );
     assert.equal(
       absentCommitState.organizationAcceptedIdentifiers[0]?.normalizedValue,
-      "ABSENT-COMMIT-100"
+      "ABSENT-COMMIT-100",
     );
-    assert.equal(
-      absentCommitState.organizationIdentityResolutions.length,
-      1
-    );
+    assert.equal(absentCommitState.organizationIdentityResolutions.length, 1);
 
     stage = "unknown commit after persistence recovers frozen command";
-    const unknownCommitRaw = createRawFixture(
-      "identity-unknown-commit-team",
-      "owner-a"
-    );
+    const unknownCommitRaw = createRawFixture("identity-unknown-commit-team", "owner-a");
     await insertRawRecord(database, unknownCommitRaw);
-    const unknownCommitInput = persistedInput(
-      unknownCommitRaw,
-      [registration("UNKNOWN-COMMIT-100")]
-    );
+    const unknownCommitInput = persistedInput(unknownCommitRaw, [
+      registration("UNKNOWN-COMMIT-100"),
+    ]);
     let commitFaultInjected = false;
     let unknownCommitDestroyCalls = 0;
     const unknownCommitPool = instrumentPool(pool, {
@@ -3200,22 +2859,20 @@ async function main() {
           await proceed();
           if (!commitFaultInjected) {
             commitFaultInjected = true;
-            unknownCommitInput.claims[0]!.value =
-              "UNKNOWN-COMMIT-MUTATED-100";
-            unknownCommitInput.claims[0]!.normalizedValue =
-              "UNKNOWN-COMMIT-MUTATED-100";
+            unknownCommitInput.claims[0]!.value = "UNKNOWN-COMMIT-MUTATED-100";
+            unknownCommitInput.claims[0]!.normalizedValue = "UNKNOWN-COMMIT-MUTATED-100";
             throw new Error("forced unknown commit outcome");
           }
         },
         destroy() {
           unknownCommitDestroyCalls += 1;
-        }
-      }
+        },
+      },
     });
     const recovered = await resolveOrganizationStrongIdentityMysql(
       unknownCommitPool,
       concurrentColdStore,
-      unknownCommitInput
+      unknownCommitInput,
     );
     assert.equal(commitFaultInjected, true);
     assert.equal(unknownCommitDestroyCalls, 1);
@@ -3224,22 +2881,16 @@ async function main() {
     const recoveredState = await loadOrganizationIdentityState(
       pool,
       undefined,
-      unknownCommitRaw.teamId
+      unknownCommitRaw.teamId,
     );
     assert.equal(
       recoveredState.organizationAcceptedIdentifiers[0]?.normalizedValue,
-      "UNKNOWN-COMMIT-100"
+      "UNKNOWN-COMMIT-100",
     );
 
     stage = "guard version rejects stale cache refresh";
-    const cacheVersionRawA = createRawFixture(
-      "identity-cache-version-team",
-      "owner-a"
-    );
-    const cacheVersionRawB = createRawFixture(
-      "identity-cache-version-team",
-      "owner-b"
-    );
+    const cacheVersionRawA = createRawFixture("identity-cache-version-team", "owner-a");
+    const cacheVersionRawB = createRawFixture("identity-cache-version-team", "owner-b");
     await insertRawRecord(database, cacheVersionRawA);
     await insertRawRecord(database, cacheVersionRawB);
     const cacheVersionStore = await createMysqlStore();
@@ -3254,54 +2905,42 @@ async function main() {
             const newer = await resolveOrganizationStrongIdentityMysql(
               pool,
               cacheVersionStore,
-              persistedInput(
-                cacheVersionRawB,
-                [registration("CACHE-VERSION-B-100")]
-              )
+              persistedInput(cacheVersionRawB, [registration("CACHE-VERSION-B-100")]),
             );
             assert.equal(newer.resolution.result, "new_entity");
             newerRefreshCompleted = true;
           }
-        }
-      }
+        },
+      },
     });
     const older = await resolveOrganizationStrongIdentityMysql(
       cacheVersionPool,
       cacheVersionStore,
-      persistedInput(
-        cacheVersionRawA,
-        [registration("CACHE-VERSION-A-100")]
-      )
+      persistedInput(cacheVersionRawA, [registration("CACHE-VERSION-A-100")]),
     );
     assert.equal(older.resolution.result, "new_entity");
     assert.equal(newerRefreshCompleted, true);
     assert.equal(
-      cacheVersionStore.organizations.filter(
-        (item) => item.teamId === cacheVersionRawA.teamId
-      ).length,
-      2
+      cacheVersionStore.organizations.filter((item) => item.teamId === cacheVersionRawA.teamId)
+        .length,
+      2,
     );
     assert.equal(
       cacheVersionStore.organizationIdentityResolutions.filter(
-        (item) => item.teamId === cacheVersionRawA.teamId
+        (item) => item.teamId === cacheVersionRawA.teamId,
       ).length,
-      2
+      2,
     );
 
     stage = "cache refresh transient failure retries before success";
-    const refreshRaw = createRawFixture(
-      "identity-refresh-failure-team",
-      "owner-a"
-    );
+    const refreshRaw = createRawFixture("identity-refresh-failure-team", "owner-a");
     await insertRawRecord(database, refreshRaw);
     let committed = false;
     let refreshFaultInjected = false;
     const refreshFailurePool = instrumentPool(pool, {
       connection: {
         beforeQuery(sql) {
-          if (committed
-            && !refreshFaultInjected
-            && sql.includes("prospect_source_raw_records")) {
+          if (committed && !refreshFaultInjected && sql.includes("prospect_source_raw_records")) {
             refreshFaultInjected = true;
             throw new Error("forced cache refresh failure");
           }
@@ -3309,62 +2948,50 @@ async function main() {
         async commit(proceed) {
           await proceed();
           committed = true;
-        }
-      }
+        },
+      },
     });
     const refreshResult = await resolveOrganizationStrongIdentityMysql(
       refreshFailurePool,
       concurrentColdStore,
-      persistedInput(refreshRaw, [registration("REFRESH-100")])
+      persistedInput(refreshRaw, [registration("REFRESH-100")]),
     );
     assert.equal(refreshResult.resolution.result, "new_entity");
     assert.equal(refreshFaultInjected, true);
     assert.equal(
-      concurrentColdStore.organizations.some(
-        (item) => item.teamId === refreshRaw.teamId
-      ),
-      true
+      concurrentColdStore.organizations.some((item) => item.teamId === refreshRaw.teamId),
+      true,
     );
     assert.equal(
       concurrentColdStore.organizationIdentityResolutions.filter(
-        (item) => item.teamId === refreshRaw.teamId
+        (item) => item.teamId === refreshRaw.teamId,
       ).length,
-      1
+      1,
     );
 
     stage = "cache unavailable preserves snapshot and idempotent retry";
     const persistentRefreshStore = await createMysqlStore();
-    const persistentRefreshRawA = createRawFixture(
-      "identity-refresh-persistent-team",
-      "owner-a"
-    );
-    const persistentRefreshRawB = createRawFixture(
-      "identity-refresh-persistent-team",
-      "owner-b"
-    );
+    const persistentRefreshRawA = createRawFixture("identity-refresh-persistent-team", "owner-a");
+    const persistentRefreshRawB = createRawFixture("identity-refresh-persistent-team", "owner-b");
     await insertRawRecord(database, persistentRefreshRawA);
     await insertRawRecord(database, persistentRefreshRawB);
     await resolveOrganizationStrongIdentityMysql(
       pool,
       persistentRefreshStore,
-      persistedInput(
-        persistentRefreshRawA,
-        [registration("REFRESH-PERSISTENT-100")]
-      )
+      persistedInput(persistentRefreshRawA, [registration("REFRESH-PERSISTENT-100")]),
     );
     assert.equal(
       persistentRefreshStore.organizations.filter(
-        (item) => item.teamId === persistentRefreshRawA.teamId
+        (item) => item.teamId === persistentRefreshRawA.teamId,
       ).length,
-      1
+      1,
     );
     let persistentRefreshCommitted = false;
     let persistentRefreshFailures = 0;
     const persistentRefreshPool = instrumentPool(pool, {
       connection: {
         beforeQuery(sql) {
-          if (persistentRefreshCommitted
-            && sql.includes("prospect_source_raw_records")) {
+          if (persistentRefreshCommitted && sql.includes("prospect_source_raw_records")) {
             persistentRefreshFailures += 1;
             throw new Error("forced persistent cache refresh failure");
           }
@@ -3372,62 +2999,53 @@ async function main() {
         async commit(proceed) {
           await proceed();
           persistentRefreshCommitted = true;
-        }
-      }
+        },
+      },
     });
-    const persistentRefreshInput = persistedInput(
-      persistentRefreshRawB,
-      [registration("REFRESH-PERSISTENT-200")]
-    );
+    const persistentRefreshInput = persistedInput(persistentRefreshRawB, [
+      registration("REFRESH-PERSISTENT-200"),
+    ]);
     await assert.rejects(
       resolveOrganizationStrongIdentityMysql(
         persistentRefreshPool,
         persistentRefreshStore,
-        persistentRefreshInput
+        persistentRefreshInput,
       ),
-      isIdentityError("IDENTITY_CACHE_UNAVAILABLE")
+      isIdentityError("IDENTITY_CACHE_UNAVAILABLE"),
     );
     assert.equal(persistentRefreshFailures, 2);
     assert.equal(
       persistentRefreshStore.organizations.filter(
-        (item) => item.teamId === persistentRefreshRawA.teamId
+        (item) => item.teamId === persistentRefreshRawA.teamId,
       ).length,
-      1
+      1,
     );
     const persistentDatabaseState = await loadOrganizationIdentityState(
       pool,
       undefined,
-      persistentRefreshRawA.teamId
+      persistentRefreshRawA.teamId,
     );
     assert.equal(persistentDatabaseState.organizations.length, 2);
     assert.deepEqual(
-      new Set(
-        persistentDatabaseState.organizationIdentityClaims.map(
-          (item) => item.ownerId
-        )
-      ),
-      new Set(["owner-a", "owner-b"])
+      new Set(persistentDatabaseState.organizationIdentityClaims.map((item) => item.ownerId)),
+      new Set(["owner-a", "owner-b"]),
     );
-    const persistentRefreshRetry =
-      await resolveOrganizationStrongIdentityMysql(
-        pool,
-        persistentRefreshStore,
-        persistentRefreshInput
-      );
+    const persistentRefreshRetry = await resolveOrganizationStrongIdentityMysql(
+      pool,
+      persistentRefreshStore,
+      persistentRefreshInput,
+    );
     assert.equal(persistentRefreshRetry.idempotent, true);
     assert.equal(
       persistentRefreshStore.organizations.filter(
-        (item) => item.teamId === persistentRefreshRawA.teamId
+        (item) => item.teamId === persistentRefreshRawA.teamId,
       ).length,
-      2
+      2,
     );
     assert.equal(
-      (await loadOrganizationIdentityState(
-        pool,
-        undefined,
-        persistentRefreshRawA.teamId
-      )).organizations.length,
-      2
+      (await loadOrganizationIdentityState(pool, undefined, persistentRefreshRawA.teamId))
+        .organizations.length,
+      2,
     );
 
     stage = "persistAll identity zero write";
@@ -3441,22 +3059,16 @@ async function main() {
     persistStore.organizationIdentityConflicts.splice(0);
     persistStore.organizationIdentityEvents.splice(0);
     await persistStore.persist();
-    assert.deepEqual(
-      await databaseIdentitySnapshot(database),
-      identityBeforePersist
-    );
+    assert.deepEqual(await databaseIdentitySnapshot(database), identityBeforePersist);
 
     stage = "business arrays remain unchanged";
-    assert.deepEqual(
-      snapshotBusinessArrays(primaryStore),
-      businessBefore
-    );
+    assert.deepEqual(snapshotBusinessArrays(primaryStore), businessBefore);
 
     await database.end();
     await pool.end();
     console.log(
-      "Organization Identity MySQL schema, persistence, isolation, "
-      + "replay, conflict, tamper, retry and cache tests passed"
+      "Organization Identity MySQL schema, persistence, isolation, " +
+        "replay, conflict, tamper, retry and cache tests passed",
     );
     exitCode = 0;
   } catch (error) {
@@ -3468,11 +3080,13 @@ async function main() {
         const separator = grantedAccount.lastIndexOf("@");
         const accountUser = grantedAccount.slice(0, separator);
         const accountHost = grantedAccount.slice(separator + 1);
-        await admin.query(
-          `REVOKE ALL PRIVILEGES ON \`${databaseName}\`.* FROM ${
-            sqlString(accountUser)
-          }@${sqlString(accountHost)}`
-        ).catch(() => undefined);
+        await admin
+          .query(
+            `REVOKE ALL PRIVILEGES ON \`${databaseName}\`.* FROM ${sqlString(
+              accountUser,
+            )}@${sqlString(accountHost)}`,
+          )
+          .catch(() => undefined);
       }
       await admin.query(`DROP DATABASE IF EXISTS \`${databaseName}\``);
     }

@@ -14,12 +14,11 @@ const SIGNATURE_LENGTH = 32;
 
 export const TRANSPARENT_GIF = Buffer.from(
   "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
-  "base64"
+  "base64",
 );
 
 export function emailTrackingSecret() {
-  const configured =
-    process.env.EMAIL_TRACKING_SECRET?.trim() || process.env.JWT_SECRET?.trim();
+  const configured = process.env.EMAIL_TRACKING_SECRET?.trim() || process.env.JWT_SECRET?.trim();
   if (configured && configured.length >= 16) return configured;
   if (process.env.NODE_ENV === "production") {
     throw new Error("生产环境必须配置至少 16 个字符的 EMAIL_TRACKING_SECRET 或 JWT_SECRET");
@@ -48,7 +47,11 @@ export function emailTrackingStatus() {
   return {
     enabled: Boolean(base),
     baseUrl: base,
-    source: runtimeBaseUrl ? "app_settings" : process.env.EMAIL_TRACKING_BASE_URL?.trim() ? "env" : "none"
+    source: runtimeBaseUrl
+      ? "app_settings"
+      : process.env.EMAIL_TRACKING_BASE_URL?.trim()
+        ? "env"
+        : "none",
   };
 }
 
@@ -165,7 +168,11 @@ const URL_PATTERN = /https?:\/\/[^\s<>"')\]]+/g;
  * trackingOptional=true（邮件中心手工写信）时：即使没开追踪也返回 HTML 版式，
  * 保证「撰写框里看到的」与「收件人收到的」字体版式一致（只是没有链接改写和像素）。
  */
-export function buildTrackedEmailHtml(body: string, messageId: string, options?: { trackingOptional?: boolean }) {
+export function buildTrackedEmailHtml(
+  body: string,
+  messageId: string,
+  options?: { trackingOptional?: boolean },
+) {
   const trackingOptional = options?.trackingOptional === true;
   if (!isEmailTrackingEnabled() && !trackingOptional) return null;
   const trackingOn = isEmailTrackingEnabled();
@@ -193,7 +200,7 @@ export function buildTrackedEmailHtml(body: string, messageId: string, options?:
   return {
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#16223b;"><div>${html}</div>${pixelTag}</body></html>`,
     linkCount,
-    hasPixel: Boolean(pixel)
+    hasPixel: Boolean(pixel),
   };
 }
 
@@ -202,7 +209,11 @@ export function buildTrackedEmailHtml(body: string, messageId: string, options?:
  * 与 buildTrackedEmailHtml 的差别只在输入是 HTML 片段而非纯文本。
  * 传入前调用方负责做基础消毒（去 script/iframe/on* 属性）。
  */
-export function buildTrackedHtmlBody(fragmentHtml: string, messageId: string, options?: { trackingOptional?: boolean }) {
+export function buildTrackedHtmlBody(
+  fragmentHtml: string,
+  messageId: string,
+  options?: { trackingOptional?: boolean },
+) {
   const trackingOptional = options?.trackingOptional === true;
   if (!isEmailTrackingEnabled() && !trackingOptional) return null;
   const trackingOn = isEmailTrackingEnabled();
@@ -223,7 +234,7 @@ export function buildTrackedHtmlBody(fragmentHtml: string, messageId: string, op
   return {
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#16223b;"><div>${html}</div>${pixelTag}</body></html>`,
     linkCount,
-    hasPixel: Boolean(pixel)
+    hasPixel: Boolean(pixel),
   };
 }
 
@@ -248,7 +259,10 @@ export interface InlineImageAttachment {
  * Gmail / Outlook 会吞 data URI 图片，只有 multipart/related 的 CID 内嵌图才能在对方邮箱显示。
  * 上限默认 10 张，超出原样保留（由外层总量守门兜底）。
  */
-export function extractInlineDataImages(html: string, options?: { cidPrefix?: string; maxImages?: number }) {
+export function extractInlineDataImages(
+  html: string,
+  options?: { cidPrefix?: string; maxImages?: number },
+) {
   const images: InlineImageAttachment[] = [];
   const max = Math.max(1, options?.maxImages ?? 10);
   const prefix = (options?.cidPrefix || `mcimg-${Date.now().toString(36)}`).replace(/[^\w.-]/g, "");
@@ -267,7 +281,7 @@ export function extractInlineDataImages(html: string, options?: { cidPrefix?: st
       filename: `inline-${images.length + 1}.${cleanExt === "jpeg" ? "jpg" : cleanExt}`,
       content: Buffer.from(base64, "base64"),
       contentType: `image/${cleanExt}`,
-      cid
+      cid,
     });
     return tag.replace(match[0], ` src="cid:${cid}"`);
   });

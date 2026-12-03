@@ -23,7 +23,10 @@ export function renderProfile(user = state.user) {
   const mailReady = Boolean(user.outboundEmail);
   if (avatar) avatar.textContent = user.avatar;
   if (name) name.textContent = user.name;
-  const effectiveRoleName = state.iamCapabilities?.roleNames.join(" / ") || user.iamRoleNames?.join(" / ") || roleLabel[user.role];
+  const effectiveRoleName =
+    state.iamCapabilities?.roleNames.join(" / ") ||
+    user.iamRoleNames?.join(" / ") ||
+    roleLabel[user.role];
   if (role) role.textContent = `${effectiveRoleName} · ${roleScopeText(user)}`;
   qs<HTMLElement>("#profileStatusBadge")!.textContent = "账号正常";
   qs<HTMLElement>("#profileTeamBadge")!.textContent = teamText;
@@ -32,12 +35,24 @@ export function renderProfile(user = state.user) {
     emailBadge.className = `badge ${mailReady ? "green" : "amber"}`;
     emailBadge.textContent = mailReady ? "发件邮箱已绑定" : "发件邮箱待绑定";
   }
-  const allScopes = Object.values(state.iamCapabilities?.permissions || user.iamPermissions || {}).flat();
-  qs<HTMLElement>("#profileScopeMetric")!.textContent = user.iamSource === "platform" || state.iamCapabilities?.source === "platform"
-    ? "平台运维"
-    : allScopes.includes("tenant") ? "公司范围" : allScopes.includes("org_subtree") || allScopes.includes("org_unit") ? "组织范围" : "本人业务";
+  const allScopes = Object.values(
+    state.iamCapabilities?.permissions || user.iamPermissions || {},
+  ).flat();
+  qs<HTMLElement>("#profileScopeMetric")!.textContent =
+    user.iamSource === "platform" || state.iamCapabilities?.source === "platform"
+      ? "平台运维"
+      : allScopes.includes("tenant")
+        ? "公司范围"
+        : allScopes.includes("org_subtree") || allScopes.includes("org_unit")
+          ? "组织范围"
+          : "本人业务";
   qs<HTMLElement>("#profileRoleMetric")!.textContent = effectiveRoleName;
-  qs<HTMLElement>("#profileMailMetric")!.textContent = mailReady && user.smtpHost && user.hasSmtpPassword ? "可真实发信" : mailReady ? "待配SMTP" : "未绑定";
+  qs<HTMLElement>("#profileMailMetric")!.textContent =
+    mailReady && user.smtpHost && user.hasSmtpPassword
+      ? "可真实发信"
+      : mailReady
+        ? "待配SMTP"
+        : "未绑定";
   qs<HTMLElement>("#profileLoginEmailText")!.textContent = user.email;
   qs<HTMLElement>("#profileIdText")!.textContent = user.id;
   qs<HTMLElement>("#profileScopeText")!.textContent = roleScopeText(user);
@@ -52,10 +67,20 @@ export function renderProfile(user = state.user) {
   setFieldValue("#profileTestEmailTo", "");
   const smtpSecure = qs<HTMLSelectElement>("#profileSmtpSecure");
   if (smtpSecure) smtpSecure.value = String(user.smtpSecure ?? true);
-  if (status) status.innerHTML = user.outboundEmail ? `${badge("已绑定", "green")} ${escapeHtml(user.outboundEmail)}` : `${badge("未绑定", "amber")} 请先绑定发件邮箱`;
-  if (signatureStatus) signatureStatus.innerHTML = user.emailSignature?.trim() ? `${badge("已设置", "green")} ${escapeHtml((user.emailSignature.split("\n")[0] || "签名已维护").slice(0, 36))}` : badge("待完善", "amber");
+  if (status)
+    status.innerHTML = user.outboundEmail
+      ? `${badge("已绑定", "green")} ${escapeHtml(user.outboundEmail)}`
+      : `${badge("未绑定", "amber")} 请先绑定发件邮箱`;
+  if (signatureStatus)
+    signatureStatus.innerHTML = user.emailSignature?.trim()
+      ? `${badge("已设置", "green")} ${escapeHtml((user.emailSignature.split("\n")[0] || "签名已维护").slice(0, 36))}`
+      : badge("待完善", "amber");
   const smtpStatus = qs<HTMLElement>("#profileSmtpStatus");
-  if (smtpStatus) smtpStatus.innerHTML = user.smtpHost && user.smtpUser && user.hasSmtpPassword ? `${badge("已配置", "green")} ${escapeHtml(user.smtpHost)}` : `${badge("未完整", "amber")} 填写SMTP后才能真实发信`;
+  if (smtpStatus)
+    smtpStatus.innerHTML =
+      user.smtpHost && user.smtpUser && user.hasSmtpPassword
+        ? `${badge("已配置", "green")} ${escapeHtml(user.smtpHost)}`
+        : `${badge("未完整", "amber")} 填写SMTP后才能真实发信`;
   const imapEnabled = qs<HTMLInputElement>("#profileImapEnabled");
   if (imapEnabled) imapEnabled.checked = Boolean(user.inboundSyncEnabled);
   setFieldValue("#profileImapHost", user.imapHost || "");
@@ -145,8 +170,15 @@ export async function saveEmailTrackingConfig(button?: HTMLButtonElement | null)
   }
   setButtonPending(button ?? null, true, "保存", "保存中");
   try {
-    const { config } = await api<{ config: EmailTrackingConfigView }>("/api/email-tracking/config", { method: "PUT", body: JSON.stringify({ baseUrl }) });
-    toast(config.enabled ? "已读追踪已开启：之后发出的开发信会带回打开/点击信号" : "已读追踪已关闭：信件按纯文本发送");
+    const { config } = await api<{ config: EmailTrackingConfigView }>(
+      "/api/email-tracking/config",
+      { method: "PUT", body: JSON.stringify({ baseUrl }) },
+    );
+    toast(
+      config.enabled
+        ? "已读追踪已开启：之后发出的开发信会带回打开/点击信号"
+        : "已读追踪已关闭：信件按纯文本发送",
+    );
     await loadEmailTrackingConfig();
   } catch (error) {
     toast(error instanceof Error ? error.message : "保存已读追踪配置失败", "error");
@@ -178,16 +210,25 @@ function renderSenderMailboxList() {
     list.innerHTML = `<div class="mailbox-pool-empty">还没有登记发件邮箱。主发件邮箱始终可用；登记 2 个以上并启用后，方案即可按「每 N 封」轮换发送。</div>`;
     return;
   }
-  list.innerHTML = senderMailboxes.map((mailbox, index) => {
-    const status = !mailbox.enabled ? `<span class="badge gray">已停用</span>`
-      : mailbox.hasSmtpPassword ? `<span class="badge green">可用</span>`
-      : `<span class="badge amber">缺授权码</span>`;
-    const primary = mailbox.email === (state.user?.outboundEmail || "") ? `<span class="badge" style="background:#eef4fc;border-color:#d5e3f6;color:#1f5fa8">同主邮箱</span>` : "";
-    const dkim = mailbox.dkimDomain && mailbox.dkimSelector ? `<span class="badge" style="background:#f0fdf4;border-color:#bbf7d0;color:#15803d">DKIM ${escapeHtml(mailbox.dkimSelector)}.${escapeHtml(mailbox.dkimDomain)}</span>` : "";
-    const signature = mailbox.signature?.trim()
-      ? `<span class="badge" style="background:#eef4fc;border-color:#d5e3f6;color:#1f5fa8" title="${escapeHtml(mailbox.signature)}">专属尾缀</span>`
-      : `<span class="badge gray" title="沿用「邮件签名」里的账号级签名">通用尾缀</span>`;
-    return `<div class="mailbox-pool-row${mailbox.enabled ? "" : " is-off"}" style="--mb-i:${index}">
+  list.innerHTML = senderMailboxes
+    .map((mailbox, index) => {
+      const status = !mailbox.enabled
+        ? `<span class="badge gray">已停用</span>`
+        : mailbox.hasSmtpPassword
+          ? `<span class="badge green">可用</span>`
+          : `<span class="badge amber">缺授权码</span>`;
+      const primary =
+        mailbox.email === (state.user?.outboundEmail || "")
+          ? `<span class="badge" style="background:#eef4fc;border-color:#d5e3f6;color:#1f5fa8">同主邮箱</span>`
+          : "";
+      const dkim =
+        mailbox.dkimDomain && mailbox.dkimSelector
+          ? `<span class="badge" style="background:#f0fdf4;border-color:#bbf7d0;color:#15803d">DKIM ${escapeHtml(mailbox.dkimSelector)}.${escapeHtml(mailbox.dkimDomain)}</span>`
+          : "";
+      const signature = mailbox.signature?.trim()
+        ? `<span class="badge" style="background:#eef4fc;border-color:#d5e3f6;color:#1f5fa8" title="${escapeHtml(mailbox.signature)}">专属尾缀</span>`
+        : `<span class="badge gray" title="沿用「邮件签名」里的账号级签名">通用尾缀</span>`;
+      return `<div class="mailbox-pool-row${mailbox.enabled ? "" : " is-off"}" style="--mb-i:${index}">
       <div class="mailbox-pool-main">
         <b>${escapeHtml(mailbox.label || mailbox.email)}${primary}</b>
         <small>${escapeHtml(mailbox.email)} · ${escapeHtml(mailbox.smtpHost)}:${mailbox.smtpPort} ${mailbox.smtpSecure ? "SSL" : "STARTTLS"}${mailbox.fromName ? ` · 发件人 ${escapeHtml(mailbox.fromName)}` : ""} · 日限额 ${mailbox.dailyLimit || 50}</small>
@@ -196,18 +237,31 @@ function renderSenderMailboxList() {
       </div>
       <div class="mailbox-pool-side">${status}</div>
       <div class="mailbox-pool-actions">
-        <button class="btn tiny" data-mailbox-test="${escapeHtml(mailbox.id)}" ${mailbox.hasSmtpPassword ? "" : "disabled title=\"缺授权码，先编辑补全\""}>测试</button>
+        <button class="btn tiny" data-mailbox-test="${escapeHtml(mailbox.id)}" ${mailbox.hasSmtpPassword ? "" : 'disabled title="缺授权码，先编辑补全"'}>测试</button>
         <button class="btn tiny" data-mailbox-edit="${escapeHtml(mailbox.id)}">编辑</button>
         <button class="btn tiny danger subtle" data-mailbox-remove="${escapeHtml(mailbox.id)}">删除</button>
       </div>
     </div>`;
-  }).join("");
-  qsa<HTMLButtonElement>("[data-mailbox-test]", list).forEach((button) => button.addEventListener("click", () => void testSenderMailbox(button.dataset.mailboxTest || "", button)));
-  qsa<HTMLButtonElement>("[data-mailbox-edit]", list).forEach((button) => button.addEventListener("click", () => {
-    const mailbox = senderMailboxes.find((row) => row.id === button.dataset.mailboxEdit);
-    if (mailbox) openSenderMailboxModal(mailbox);
-  }));
-  qsa<HTMLButtonElement>("[data-mailbox-remove]", list).forEach((button) => button.addEventListener("click", () => void removeSenderMailbox(button.dataset.mailboxRemove || "")));
+    })
+    .join("");
+  qsa<HTMLButtonElement>("[data-mailbox-test]", list).forEach((button) =>
+    button.addEventListener(
+      "click",
+      () => void testSenderMailbox(button.dataset.mailboxTest || "", button),
+    ),
+  );
+  qsa<HTMLButtonElement>("[data-mailbox-edit]", list).forEach((button) =>
+    button.addEventListener("click", () => {
+      const mailbox = senderMailboxes.find((row) => row.id === button.dataset.mailboxEdit);
+      if (mailbox) openSenderMailboxModal(mailbox);
+    }),
+  );
+  qsa<HTMLButtonElement>("[data-mailbox-remove]", list).forEach((button) =>
+    button.addEventListener(
+      "click",
+      () => void removeSenderMailbox(button.dataset.mailboxRemove || ""),
+    ),
+  );
 }
 
 export function openSenderMailboxModal(mailbox?: SenderMailboxView) {
@@ -236,7 +290,10 @@ export function openSenderMailboxModal(mailbox?: SenderMailboxView) {
   openModal(title, body, foot, { closeOnBackdrop: false });
   qs<HTMLElement>("#appModal .modal")?.classList.add("sender-mailbox-modal");
   qsa("[data-modal-close]").forEach((node) => node.addEventListener("click", closeModal));
-  qs<HTMLButtonElement>("#smbSaveButton")?.addEventListener("click", (event) => void saveSenderMailboxModal(event.currentTarget as HTMLButtonElement, mailbox?.id));
+  qs<HTMLButtonElement>("#smbSaveButton")?.addEventListener(
+    "click",
+    (event) => void saveSenderMailboxModal(event.currentTarget as HTMLButtonElement, mailbox?.id),
+  );
 }
 
 async function saveSenderMailboxModal(button?: HTMLButtonElement, id?: string) {
@@ -256,9 +313,11 @@ async function saveSenderMailboxModal(button?: HTMLButtonElement, id?: string) {
     dkimDomain: qs<HTMLInputElement>("#smbDkimDomain")?.value.trim() || "",
     dkimSelector: qs<HTMLInputElement>("#smbDkimSelector")?.value.trim() || "",
     // 私钥只在填写时提交：不传 = 编辑时保留原私钥（后端 undefined 语义）
-    ...(qs<HTMLTextAreaElement>("#smbDkimPrivateKey")?.value ? { dkimPrivateKey: qs<HTMLTextAreaElement>("#smbDkimPrivateKey")!.value } : {}),
+    ...(qs<HTMLTextAreaElement>("#smbDkimPrivateKey")?.value
+      ? { dkimPrivateKey: qs<HTMLTextAreaElement>("#smbDkimPrivateKey")!.value }
+      : {}),
     dailyLimit: Number(qs<HTMLInputElement>("#smbDailyLimit")?.value || 50),
-    enabled: qs<HTMLInputElement>("#smbEnabled")?.checked ?? true
+    enabled: qs<HTMLInputElement>("#smbEnabled")?.checked ?? true,
   };
   if (!payload.email || !payload.smtpHost || !payload.smtpUser || (!id && !payload.smtpPassword)) {
     toast("带 * 的字段都要填写（编辑时授权码可留空保留）", "error");
@@ -271,7 +330,7 @@ async function saveSenderMailboxModal(button?: HTMLButtonElement, id?: string) {
   try {
     await api(id ? `/api/sender-mailboxes/${encodeURIComponent(id)}` : "/api/sender-mailboxes", {
       method: id ? "PUT" : "POST",
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     });
     closeModal();
     toast(id ? "发件邮箱已更新" : "发件邮箱已登记", "success");
@@ -291,8 +350,16 @@ async function testSenderMailbox(id: string, button?: HTMLButtonElement) {
     button.textContent = "发送中";
   }
   try {
-    const result = await api<{ to: string; simulated?: boolean }>(`/api/sender-mailboxes/${encodeURIComponent(id)}/test`, { method: "POST", body: "{}" });
-    toast(result.simulated ? "测试邮件已生成（测试环境未外发）" : `测试邮件已发送到 ${result.to}，请查收`, "success");
+    const result = await api<{ to: string; simulated?: boolean }>(
+      `/api/sender-mailboxes/${encodeURIComponent(id)}/test`,
+      { method: "POST", body: "{}" },
+    );
+    toast(
+      result.simulated
+        ? "测试邮件已生成（测试环境未外发）"
+        : `测试邮件已发送到 ${result.to}，请查收`,
+      "success",
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "测试失败", "error");
   } finally {
@@ -310,7 +377,7 @@ async function removeSenderMailbox(id: string) {
     message: "删除后轮换序列里不再使用这个邮箱，正在运行的方案会自动跳过它。",
     consequences: ["该邮箱从发件邮箱池移除", "已发出的邮件与台账记录不受影响"],
     confirmLabel: "删除",
-    tone: "danger"
+    tone: "danger",
   });
   if (!ok) return;
   try {
@@ -322,41 +389,17 @@ async function removeSenderMailbox(id: string) {
   }
 }
 
-function collectDevelopmentEmailDraft() {
-  const sender = qs<HTMLInputElement>("#profileSenderName")?.value.trim() || state.user?.name || "GoodJob Sales";
-  const from = qs<HTMLInputElement>("#profileOutboundEmail")?.value.trim() || state.user?.outboundEmail || "";
-  const signature = qs<HTMLTextAreaElement>("#profileEmailSignature")?.value.trim() || "";
-  return {
-    to: qs<HTMLInputElement>("#devEmailTo")?.value.trim() || "",
-    company: qs<HTMLInputElement>("#devEmailCompany")?.value.trim() || "",
-    subject: qs<HTMLInputElement>("#devEmailSubject")?.value.trim() || "",
-    body: qs<HTMLTextAreaElement>("#devEmailBody")?.value.trim() || "",
-    sender,
-    from,
-    signature
-  };
-}
-
-function renderDevelopmentEmailPreview() {
-  const draft = collectDevelopmentEmailDraft();
-  const preview = qs<HTMLElement>("#devEmailPreview");
-  if (!preview) return;
-  preview.textContent = [
-    `From: ${draft.sender}${draft.from ? ` <${draft.from}>` : " <未绑定>"}`,
-    `To: ${draft.to || "未填写"}`,
-    `Subject: ${draft.subject || "未填写"}`,
-    "",
-    draft.body || "填写内容后可预览开发信。"
-  ].join("\n");
-}
-
 export function updateStoredUser(user: User) {
   state.user = user;
   localStorage.setItem(storage.user, JSON.stringify(user));
   applyAuthedUser(user);
 }
 
-export async function saveProfileEmailBinding(button?: HTMLButtonElement, clearSmtpPassword = false, clearImapPassword = false) {
+export async function saveProfileEmailBinding(
+  button?: HTMLButtonElement,
+  clearSmtpPassword = false,
+  clearImapPassword = false,
+) {
   const outboundEmail = qs<HTMLInputElement>("#profileOutboundEmail")?.value.trim() || "";
   const emailSenderName = qs<HTMLInputElement>("#profileSenderName")?.value.trim() || "";
   const emailSignature = qs<HTMLTextAreaElement>("#profileEmailSignature")?.value.trim() || "";
@@ -371,9 +414,15 @@ export async function saveProfileEmailBinding(button?: HTMLButtonElement, clearS
   const imapSecure = qs<HTMLSelectElement>("#profileImapSecure")?.value !== "false";
   const imapUser = qs<HTMLInputElement>("#profileImapUser")?.value.trim() || "";
   const imapPassword = qs<HTMLInputElement>("#profileImapPassword")?.value || "";
-  const dkimDomain = clearSmtpPassword ? "" : qs<HTMLInputElement>("#profileDkimDomain")?.value.trim() || "";
-  const dkimSelector = clearSmtpPassword ? "" : qs<HTMLInputElement>("#profileDkimSelector")?.value.trim() || "";
-  const dkimPrivateKey = clearSmtpPassword ? "" : qs<HTMLTextAreaElement>("#profileDkimPrivateKey")?.value || "";
+  const dkimDomain = clearSmtpPassword
+    ? ""
+    : qs<HTMLInputElement>("#profileDkimDomain")?.value.trim() || "";
+  const dkimSelector = clearSmtpPassword
+    ? ""
+    : qs<HTMLInputElement>("#profileDkimSelector")?.value.trim() || "";
+  const dkimPrivateKey = clearSmtpPassword
+    ? ""
+    : qs<HTMLTextAreaElement>("#profileDkimPrivateKey")?.value || "";
   const idleText = clearSmtpPassword ? "清空邮箱绑定" : "保存个人资料";
   if (button) {
     button.disabled = true;
@@ -382,7 +431,28 @@ export async function saveProfileEmailBinding(button?: HTMLButtonElement, clearS
   try {
     const result = await api<{ user: User }>("/api/profile/email-binding", {
       method: "PATCH",
-      body: JSON.stringify({ outboundEmail, emailSenderName, emailSignature, smtpHost, smtpPort, smtpSecure, smtpUser, smtpPassword, clearSmtpPassword, imapHost, imapPort, imapSecure, imapUser, imapPassword, clearImapPassword, dkimDomain, dkimSelector, dkimPrivateKey, clearDkimPrivateKey: Boolean(clearSmtpPassword), inboundSyncEnabled })
+      body: JSON.stringify({
+        outboundEmail,
+        emailSenderName,
+        emailSignature,
+        smtpHost,
+        smtpPort,
+        smtpSecure,
+        smtpUser,
+        smtpPassword,
+        clearSmtpPassword,
+        imapHost,
+        imapPort,
+        imapSecure,
+        imapUser,
+        imapPassword,
+        clearImapPassword,
+        dkimDomain,
+        dkimSelector,
+        dkimPrivateKey,
+        clearDkimPrivateKey: Boolean(clearSmtpPassword),
+        inboundSyncEnabled,
+      }),
     });
     updateStoredUser(result.user);
     if (clearImapPassword && !clearSmtpPassword) toast("IMAP 密码已清除");
@@ -417,9 +487,11 @@ export async function changeProfilePassword(button?: HTMLButtonElement) {
   try {
     await api<{ requiresRelogin: boolean; message: string }>("/api/profile/password", {
       method: "PATCH",
-      body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
+      body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
     });
-    ["#profileCurrentPassword", "#profileNewPassword", "#profileConfirmPassword"].forEach((selector) => setFieldValue(selector, ""));
+    ["#profileCurrentPassword", "#profileNewPassword", "#profileConfirmPassword"].forEach(
+      (selector) => setFieldValue(selector, ""),
+    );
     setFieldValue("#loginPassword", "");
     localStorage.removeItem(storage.user);
     state.user = null;
@@ -434,12 +506,19 @@ export async function changeProfilePassword(button?: HTMLButtonElement) {
 }
 
 export async function clearProfileEmailBinding(button?: HTMLButtonElement) {
-  if (!await confirmAction({
-    title: "清空发件邮箱绑定",
-    message: "将清除当前账号的发件邮箱配置。",
-    consequences: ["SMTP 主机、账号和授权码会被清空", "发件人名称与邮件签名会被清空", "重新配置前无法从 CRM 发信"],
-    confirmLabel: "清空绑定"
-  })) return;
+  if (
+    !(await confirmAction({
+      title: "清空发件邮箱绑定",
+      message: "将清除当前账号的发件邮箱配置。",
+      consequences: [
+        "SMTP 主机、账号和授权码会被清空",
+        "发件人名称与邮件签名会被清空",
+        "重新配置前无法从 CRM 发信",
+      ],
+      confirmLabel: "清空绑定",
+    }))
+  )
+    return;
   setFieldValue("#profileOutboundEmail", "");
   setFieldValue("#profileSenderName", "");
   setFieldValue("#profileEmailSignature", "");
@@ -452,12 +531,15 @@ export async function clearProfileEmailBinding(button?: HTMLButtonElement) {
 }
 
 export async function clearProfileImapPassword(button?: HTMLButtonElement) {
-  if (!await confirmAction({
-    title: "清除 IMAP 授权码",
-    message: "将清除当前账号保存的收信授权码。",
-    consequences: ["收信监听将在下次同步时停止", "重新填写有效授权码后才会恢复"],
-    confirmLabel: "清除授权码"
-  })) return;
+  if (
+    !(await confirmAction({
+      title: "清除 IMAP 授权码",
+      message: "将清除当前账号保存的收信授权码。",
+      consequences: ["收信监听将在下次同步时停止", "重新填写有效授权码后才会恢复"],
+      confirmLabel: "清除授权码",
+    }))
+  )
+    return;
   setFieldValue("#profileImapPassword", "");
   await saveProfileEmailBinding(button, false, true);
 }
@@ -469,11 +551,18 @@ export async function sendProfileTestEmail(button?: HTMLButtonElement) {
     button.textContent = "发送中";
   }
   try {
-    const result = await api<{ ok: boolean; simulated: boolean; messageId?: string; to?: string }>("/api/profile/test-email", {
-      method: "POST",
-      body: JSON.stringify({ to })
-    });
-    toast(result.simulated ? "测试邮件已生成（测试环境未外发）" : "测试邮件已发送，请检查发件邮箱收件箱");
+    const result = await api<{ ok: boolean; simulated: boolean; messageId?: string; to?: string }>(
+      "/api/profile/test-email",
+      {
+        method: "POST",
+        body: JSON.stringify({ to }),
+      },
+    );
+    toast(
+      result.simulated
+        ? "测试邮件已生成（测试环境未外发）"
+        : "测试邮件已发送，请检查发件邮箱收件箱",
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "测试邮件发送失败", "error");
   } finally {
@@ -499,24 +588,30 @@ export async function testProfileImap(button?: HTMLButtonElement) {
 export async function checkProfileEmailDomain(button?: HTMLButtonElement) {
   if (button) setButtonPending(button, true, "域名检测", "检测中");
   try {
-    const result = await api<{ authentication: {
-      domain: string;
-      ready: boolean;
-      spf: { ok: boolean };
-      dmarc: { ok: boolean };
-      dkim: { ok: boolean; selector: string; definitive: boolean };
-    } }>("/api/profile/email-domain-authentication");
+    const result = await api<{
+      authentication: {
+        domain: string;
+        ready: boolean;
+        spf: { ok: boolean };
+        dmarc: { ok: boolean };
+        dkim: { ok: boolean; selector: string; definitive: boolean };
+      };
+    }>("/api/profile/email-domain-authentication");
     const auth = result.authentication;
     const line = (label: string, ok: boolean, detail = "") =>
       `<div class="profile-info-row"><span>${escapeHtml(label)}</span><b>${badge(ok ? "通过" : "待配置", ok ? "green" : "amber")} ${escapeHtml(detail)}</b></div>`;
-    openModal(`发件域名检测 · ${auth.domain}`, `
+    openModal(
+      `发件域名检测 · ${auth.domain}`,
+      `
       <div class="profile-info-list">
         ${line("SPF", auth.spf.ok)}
         ${line("DMARC", auth.dmarc.ok)}
         ${line("DKIM", auth.dkim.ok, auth.dkim.selector ? `selector: ${auth.dkim.selector}` : auth.dkim.definitive ? "指定 selector 未发现" : "请向邮箱服务商确认 selector")}
       </div>
       <div class="form-hint" style="margin-top:12px">检测通过可显著降低进入垃圾邮件的风险，但不能保证送达；DKIM selector 由邮箱服务商提供。</div>
-    `, `<button class="btn primary" data-modal-close>关闭</button>`);
+    `,
+      `<button class="btn primary" data-modal-close>关闭</button>`,
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "域名检测失败", "error");
   } finally {

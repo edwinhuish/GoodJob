@@ -46,7 +46,11 @@ export interface DuplicateQueryOptions {
 
 /** 归一化「公司名 + 国家」重复判定键：去首尾空格、压平空白、统一小写 */
 export function entityDuplicateKey(company: string, country: string) {
-  const normalize = (value: string) => String(value ?? "").trim().replace(/\s+/gu, " ").toLocaleLowerCase("en-US");
+  const normalize = (value: string) =>
+    String(value ?? "")
+      .trim()
+      .replace(/\s+/gu, " ")
+      .toLocaleLowerCase("en-US");
   return `${normalize(company)}|${normalize(country)}`;
 }
 
@@ -59,7 +63,7 @@ function toMatch(type: DuplicateEntityType, item: DuplicateCandidate): Duplicate
     stage: item.stage || "",
     status: item.status || item.lifecycleStatus || "",
     ownerId: item.ownerId,
-    createdAt: item.createdAt || ""
+    createdAt: item.createdAt || "",
   };
 }
 
@@ -75,7 +79,7 @@ export function ownedDuplicates(
   ownerId: string,
   company: string,
   country: string,
-  options: DuplicateQueryOptions = {}
+  options: DuplicateQueryOptions = {},
 ): DuplicateMatch[] {
   const normalizedCompany = String(company ?? "").trim();
   if (!normalizedCompany || !ownerId) return [];
@@ -108,7 +112,7 @@ export function findOwnedDuplicate(
   ownerId: string,
   company: string,
   country: string,
-  options: DuplicateQueryOptions = {}
+  options: DuplicateQueryOptions = {},
 ): DuplicateMatch | undefined {
   return ownedDuplicates(source, ownerId, company, country, options)[0];
 }

@@ -9,37 +9,34 @@ import {
   publicAgentJob,
   recoverInterruptedAgentJobs,
   retryAgentJob,
-  startAgentJob
+  startAgentJob,
 } from "./agent-jobs.js";
 import { publicUser, signToken } from "./auth.js";
 import {
   activateProspectCampaign,
   createProspectCampaign,
   prospectCampaignEtag,
-  transitionProspectCampaign
+  transitionProspectCampaign,
 } from "./prospect-campaigns.js";
 import { getProvider } from "./lead-providers.js";
 import {
   approveProspectStrategy,
   prospectStrategyEtag,
-  updateProspectStrategy
+  updateProspectStrategy,
 } from "./prospect-strategies.js";
 import {
   createProspectRun,
   prospectRunDiagnostics,
   ProspectRunRequestError,
   transitionProspectRun,
-  validateProspectRunSecurity
+  validateProspectRunSecurity,
 } from "./prospect-runs.js";
 import {
   validateAllProspectRunQueueBridges,
-  validateProspectRunQueueBridge
+  validateProspectRunQueueBridge,
 } from "./prospect-run-queue-bridge.js";
 import { app } from "./server.js";
-import {
-  getStore,
-  type PersistedStoreMutation
-} from "./store.js";
+import { getStore, type PersistedStoreMutation } from "./store.js";
 import { createOpenApiDocument } from "./swagger.js";
 import type { Role, User } from "./types.js";
 
@@ -53,7 +50,7 @@ function testUser(id: string, teamId: string, role: Role): User {
     teamId,
     avatar: id.slice(0, 2).toUpperCase(),
     status: "active",
-    authVersion: 1
+    authVersion: 1,
   };
 }
 
@@ -62,9 +59,7 @@ let prospectExecutionMutationCalls = 0;
 
 function installSerializedRunMutationHarness() {
   let tail: Promise<unknown> = Promise.resolve();
-  const persistSerializedMutation = <T>(
-    mutation: () => PersistedStoreMutation<T>
-  ) => {
+  const persistSerializedMutation = <T>(mutation: () => PersistedStoreMutation<T>) => {
     const current = tail.then(async () => {
       const applied = mutation();
       try {
@@ -75,18 +70,14 @@ function installSerializedRunMutationHarness() {
             run.teamId,
             run.createdBy,
             run.operationCode,
-            run.idempotencyKeyHash
+            run.idempotencyKeyHash,
           ].join("\u001f");
           if (idempotencyScopes.has(idempotencyScope)) {
             throw new Error("test duplicate run idempotency scope");
           }
           idempotencyScopes.add(idempotencyScope);
           if (run.status === "queued" || run.status === "paused") {
-            const activeScope = [
-              run.teamId,
-              run.ownerId,
-              run.queryFingerprint
-            ].join("\u001f");
+            const activeScope = [run.teamId, run.ownerId, run.queryFingerprint].join("\u001f");
             if (activeScopes.has(activeScope)) {
               throw new Error("test duplicate active run scope");
             }
@@ -104,9 +95,7 @@ function installSerializedRunMutationHarness() {
     return current;
   };
   store.persistMutation = persistSerializedMutation;
-  store.persistProspectExecutionMutation = <T>(
-    mutation: () => PersistedStoreMutation<T>
-  ) => {
+  store.persistProspectExecutionMutation = <T>(mutation: () => PersistedStoreMutation<T>) => {
     prospectExecutionMutationCalls += 1;
     return persistSerializedMutation(mutation);
   };
@@ -129,7 +118,7 @@ const original = {
   persist: store.persist,
   persistMutation: store.persistMutation,
   persistProspectExecutionMutation: store.persistProspectExecutionMutation,
-  reloadProspectRuns: store.reloadProspectRuns
+  reloadProspectRuns: store.reloadProspectRuns,
 };
 
 const salesA = testUser("run_sales_a", "run_team_a", "sales");
@@ -152,8 +141,10 @@ store.prospectRunQueueParentBindings.splice(0);
 store.prospectRunQueueChildBindings.splice(0);
 
 const tokens = Object.fromEntries(
-  [salesA, salesA2, managerA, managerB, superAdmin]
-    .map((user) => [user.id, signToken(publicUser(user))])
+  [salesA, salesA2, managerA, managerB, superAdmin].map((user) => [
+    user.id,
+    signToken(publicUser(user)),
+  ]),
 );
 const server = app.listen(0);
 const address = server.address();
@@ -180,11 +171,11 @@ async function request(input: {
   const response = await fetch(`${baseUrl}${input.path}`, {
     method: input.method || "GET",
     headers,
-    body: input.body === undefined ? undefined : JSON.stringify(input.body)
+    body: input.body === undefined ? undefined : JSON.stringify(input.body),
   });
   return {
     response,
-    json: await response.json().catch(() => ({}))
+    json: await response.json().catch(() => ({})),
   };
 }
 
@@ -196,26 +187,22 @@ const fullSnapshot = {
   applicationScenarios: ["Warehouse project"],
   icpRules: ["Has an industrial lighting catalog"],
   exclusionRules: ["Consumer only"],
-  sourceProviderIds: ["gleif"]
+  sourceProviderIds: ["gleif"],
 };
 
-async function createReadyCampaign(input: {
-  actor: User;
-  ownerId?: string;
-  name: string;
-}) {
+async function createReadyCampaign(input: { actor: User; ownerId?: string; name: string }) {
   const created = await createProspectCampaign({
     store,
     user: publicUser(input.actor),
     body: {
       name: input.name,
       ownerId: input.ownerId,
-      snapshot: fullSnapshot
+      snapshot: fullSnapshot,
     },
-    requestId: `${input.name}-campaign-create`
+    requestId: `${input.name}-campaign-create`,
   });
   const strategy = store.prospectStrategies.find(
-    (item) => item.campaignId === created.campaign.id
+    (item) => item.campaignId === created.campaign.id,
   )!;
   await updateProspectStrategy({
     store,
@@ -223,36 +210,36 @@ async function createReadyCampaign(input: {
     strategyId: strategy.id,
     ifMatch: prospectStrategyEtag(strategy),
     body: {
-      providerPlan: [{
-        providerId: "gleif",
-        priority: 10,
-        pageLimit: 2,
-        resultLimit: 50,
-        budgetLimit: null,
-        currency: ""
-      }]
+      providerPlan: [
+        {
+          providerId: "gleif",
+          priority: 10,
+          pageLimit: 2,
+          resultLimit: 50,
+          budgetLimit: null,
+          currency: "",
+        },
+      ],
     },
-    requestId: `${input.name}-strategy-update`
+    requestId: `${input.name}-strategy-update`,
   });
   await approveProspectStrategy({
     store,
     user: publicUser(input.actor),
     strategyId: strategy.id,
     ifMatch: prospectStrategyEtag(strategy),
-    requestId: `${input.name}-strategy-approve`
+    requestId: `${input.name}-strategy-approve`,
   });
   await activateProspectCampaign({
     store,
     user: publicUser(input.actor),
     campaignId: created.campaign.id,
     ifMatch: prospectCampaignEtag(created.campaign),
-    requestId: `${input.name}-campaign-activate`
+    requestId: `${input.name}-campaign-activate`,
   });
   return {
-    campaign: store.prospectCampaigns.find(
-      (item) => item.id === created.campaign.id
-    )!,
-    strategy
+    campaign: store.prospectCampaigns.find((item) => item.id === created.campaign.id)!,
+    strategy,
   };
 }
 
@@ -271,12 +258,12 @@ try {
     user: publicUser(salesA),
     body: {
       name: "Unready Run Campaign",
-      snapshot: fullSnapshot
+      snapshot: fullSnapshot,
     },
-    requestId: "unready-run-campaign"
+    requestId: "unready-run-campaign",
   });
   const unreadyStrategy = store.prospectStrategies.find(
-    (item) => item.campaignId === unready.campaign.id
+    (item) => item.campaignId === unready.campaign.id,
   )!;
   const unreadyResult = await request({
     path: `/api/prospect-strategies/${unreadyStrategy.id}/runs`,
@@ -284,14 +271,12 @@ try {
     user: salesA,
     ifMatch: prospectStrategyEtag(unreadyStrategy),
     idempotencyKey: "run-unready-key-001",
-    body: {}
+    body: {},
   });
   assert.equal(unreadyResult.response.status, 422);
   assert.equal(unreadyResult.json.errorCode, "RUN_NOT_READY");
   const unreadyCodes = new Set(
-    (unreadyResult.json.issues as Array<{ code: string }>).map(
-      (issue) => issue.code
-    )
+    (unreadyResult.json.issues as Array<{ code: string }>).map((issue) => issue.code),
   );
   assert.ok(unreadyCodes.has("CAMPAIGN_NOT_ACTIVE"));
   assert.ok(unreadyCodes.has("STRATEGY_NOT_APPROVED"));
@@ -299,7 +284,7 @@ try {
 
   const main = await createReadyCampaign({
     actor: salesA,
-    name: "Main Run Campaign"
+    name: "Main Run Campaign",
   });
   const strategyEtag = prospectStrategyEtag(main.strategy);
   const campaignEtag = prospectCampaignEtag(main.campaign);
@@ -312,7 +297,7 @@ try {
 
   const superList = await request({
     path: "/api/prospect-runs",
-    user: superAdmin
+    user: superAdmin,
   });
   assert.equal(superList.response.status, 403);
   assert.equal(superList.json.permissionCode, "prospect.read");
@@ -323,7 +308,7 @@ try {
     user: salesA2,
     ifMatch: strategyEtag,
     idempotencyKey: "run-hidden-owner-001",
-    body: {}
+    body: {},
   });
   assert.equal(otherSalesCreate.response.status, 404);
 
@@ -333,7 +318,7 @@ try {
     user: managerB,
     ifMatch: strategyEtag,
     idempotencyKey: "run-cross-team-001",
-    body: {}
+    body: {},
   });
   assert.equal(crossTeamCreate.response.status, 404);
   assert.deepEqual(crossTeamCreate.json, otherSalesCreate.json);
@@ -343,7 +328,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: strategyEtag,
-    body: {}
+    body: {},
   });
   assert.equal(missingKey.response.status, 400);
   assert.equal(missingKey.json.errorCode, "IDEMPOTENCY_KEY_REQUIRED");
@@ -353,7 +338,7 @@ try {
     method: "POST",
     user: salesA,
     idempotencyKey: "run-missing-etag-001",
-    body: {}
+    body: {},
   });
   assert.equal(missingIfMatch.response.status, 428);
   assert.equal(missingIfMatch.json.errorCode, "PRECONDITION_REQUIRED");
@@ -364,7 +349,7 @@ try {
     user: salesA,
     ifMatch: strategyEtag,
     idempotencyKey: createKey,
-    body: createBody
+    body: createBody,
   });
   assert.equal(created.response.status, 201);
   assert.equal(created.response.headers.get("idempotency-replayed"), "false");
@@ -392,12 +377,8 @@ try {
   const createRunEtag = created.response.headers.get("etag")!;
   const parentBinding = store.prospectRunQueueParentBindings[0]!;
   const childBinding = store.prospectRunQueueChildBindings[0]!;
-  const parentJob = store.agentJobs.find(
-    (item) => item.id === parentBinding.jobId
-  )!;
-  const childJob = store.agentJobs.find(
-    (item) => item.id === childBinding.jobId
-  )!;
+  const parentJob = store.agentJobs.find((item) => item.id === parentBinding.jobId)!;
+  const childJob = store.agentJobs.find((item) => item.id === childBinding.jobId)!;
   assert.equal(parentJob.jobType, "prospect.orchestrate");
   assert.equal(parentJob.parentJobId, "");
   assert.equal(parentJob.maxAttempts, 1);
@@ -410,27 +391,19 @@ try {
   assert.equal(parentJob.ownerId, salesA.id);
   assert.equal(childJob.teamId, salesA.teamId);
   assert.equal(childJob.ownerId, salesA.id);
-  const parentPayload = decryptAgentJobPayload(
-    parentJob,
-    "input",
-    parentJob.inputJsonEncrypted
-  );
-  const childPayload = decryptAgentJobPayload(
-    childJob,
-    "input",
-    childJob.inputJsonEncrypted
-  );
+  const parentPayload = decryptAgentJobPayload(parentJob, "input", parentJob.inputJsonEncrypted);
+  const childPayload = decryptAgentJobPayload(childJob, "input", childJob.inputJsonEncrypted);
   assert.deepEqual(Object.keys(parentPayload).sort(), [
     "bridgeVersion",
     "executionSnapshotHash",
-    "runId"
+    "runId",
   ]);
   assert.deepEqual(Object.keys(childPayload).sort(), [
     "bridgeVersion",
     "executionSnapshotHash",
     "providerCode",
     "runId",
-    "shardId"
+    "shardId",
   ]);
   assert.equal(parentPayload.runId, runId);
   assert.equal(childPayload.runId, runId);
@@ -460,14 +433,14 @@ try {
     errorMessage: "来源连接超时",
     retryable: true,
     retryAfterAt: "2026-07-22T12:00:00.000Z",
-    usageJson: "{\"secret\":\"not-exposed\"}",
+    usageJson: '{"secret":"not-exposed"}',
     costKind: "unknown",
     costAmount: null,
     currency: "USD",
     startedAt: "2026-07-22T11:59:00.000Z",
     finishedAt: "2026-07-22T11:59:30.000Z",
     createdAt: "2026-07-22T11:59:00.000Z",
-    version: 1
+    version: 1,
   });
   const failedDiagnostics = prospectRunDiagnostics(store, createdRun);
   const failure = failedDiagnostics.sources[0]?.failure;
@@ -477,7 +450,7 @@ try {
   assert.equal(failedDiagnostics.sources[0]?.attempts.length, 1);
   assert.equal(JSON.stringify(failedDiagnostics).includes("not-exposed"), false);
   const diagnosticsShard = store.prospectRunShards.find(
-    (item) => item.id === created.json.shards[0].id
+    (item) => item.id === created.json.shards[0].id,
   )!;
   diagnosticsShard.providerCode = "ai_search";
   diagnosticsShard.status = "failed";
@@ -485,7 +458,7 @@ try {
   childJob.errorCode = "PROVIDER_INTERNAL_ERROR";
   childJob.errorMessage = "数据源适配器执行异常，请检查配置或适配器";
   const diagnosticsAttempt = store.prospectExecutionAttempts.find(
-    (item) => item.id === "pea_diagnostics_failure"
+    (item) => item.id === "pea_diagnostics_failure",
   )!;
   diagnosticsAttempt.providerCode = "ai_search";
   diagnosticsAttempt.errorCode = "PROVIDER_INTERNAL_ERROR";
@@ -516,7 +489,7 @@ try {
     completionReason: "NON_RETRYABLE_FAILURE",
     version: 1,
     createdAt: "2026-07-22T12:00:00.000Z",
-    updatedAt: "2026-07-22T12:00:00.000Z"
+    updatedAt: "2026-07-22T12:00:00.000Z",
   });
   store.prospectProviderRequestLedgers.push({
     id: "pprl_legacy_ai_failure",
@@ -567,7 +540,7 @@ try {
     settledAt: "2026-07-22T12:00:01.000Z",
     cancelledLateAt: "",
     updatedAt: "2026-07-22T12:00:01.000Z",
-    version: 1
+    version: 1,
   });
   const legacyAiDiagnostics = prospectRunDiagnostics(store, createdRun).sources[0]!;
   assert.equal(legacyAiDiagnostics.failure?.errorCode, "PROVIDER_INTERNAL_ERROR");
@@ -579,10 +552,10 @@ try {
   assert.equal(legacyAiDiagnostics.requests[0]?.errorCode, "PROVIDER_INTERNAL_ERROR");
   assert.equal(legacyAiDiagnostics.requests[0]?.providerOutcomeCode, "PROVIDER_INTERNAL_ERROR");
   store.prospectExecutionCheckpoints = store.prospectExecutionCheckpoints.filter(
-    (item) => item.id !== "pec_legacy_ai_failure"
+    (item) => item.id !== "pec_legacy_ai_failure",
   );
   store.prospectProviderRequestLedgers = store.prospectProviderRequestLedgers.filter(
-    (item) => item.id !== "pprl_legacy_ai_failure"
+    (item) => item.id !== "pprl_legacy_ai_failure",
   );
   diagnosticsShard.providerCode = "gleif";
   diagnosticsShard.status = "queued";
@@ -603,7 +576,7 @@ try {
     sourceCountry: "DE",
     sourceDomain: "rejected-industrial.example",
     processedAt: "2026-07-22T12:01:00.000Z",
-    updatedAt: "2026-07-22T12:01:00.000Z"
+    updatedAt: "2026-07-22T12:01:00.000Z",
   });
   const cleaningDiagnostics = prospectRunDiagnostics(store, createdRun).cleaningReport;
   assert.equal(cleaningDiagnostics.stages.length, 5);
@@ -616,65 +589,58 @@ try {
   assert.equal(cleaningDiagnostics.records[0]?.sourceCompany, "Rejected Industrial GmbH");
   assert.equal(cleaningDiagnostics.records[0]?.sourceCountry, "DE");
   assert.equal(cleaningDiagnostics.records[0]?.sourceDomain, "rejected-industrial.example");
-  store.prospectCandidateProcessingStates = store.prospectCandidateProcessingStates.filter((item) =>
-    item.hitId !== "psrh_diagnostics_rejected"
+  store.prospectCandidateProcessingStates = store.prospectCandidateProcessingStates.filter(
+    (item) => item.hitId !== "psrh_diagnostics_rejected",
   );
-  store.prospectExecutionAttempts = store.prospectExecutionAttempts.filter((item) => item.id !== "pea_diagnostics_failure");
+  store.prospectExecutionAttempts = store.prospectExecutionAttempts.filter(
+    (item) => item.id !== "pea_diagnostics_failure",
+  );
   assert.doesNotThrow(() => validateAllProspectRunQueueBridges(store));
   assert.throws(() => startAgentJob(parentJob), /通用任务入口/);
-  assert.throws(
-    () => completeAgentJob(parentJob),
-    /通用任务入口/
-  );
-  assert.throws(
-    () => failAgentJob(parentJob, "PROVIDER_TIMEOUT"),
-    /通用任务入口/
-  );
+  assert.throws(() => completeAgentJob(parentJob), /通用任务入口/);
+  assert.throws(() => failAgentJob(parentJob, "PROVIDER_TIMEOUT"), /通用任务入口/);
   assert.throws(() => retryAgentJob(parentJob), /通用任务入口/);
   assert.throws(() => cancelAgentJob(parentJob), /通用任务入口/);
   assert.throws(() => publicAgentJob(parentJob), /通用任务入口/);
   assert.throws(
-    () => attachAgentJobIdempotencyAlias(
-      store,
-      parentJob,
-      "forbidden-bridge-alias"
-    ),
-    /通用任务入口/
+    () => attachAgentJobIdempotencyAlias(store, parentJob, "forbidden-bridge-alias"),
+    /通用任务入口/,
   );
+  assert.throws(() => recoverInterruptedAgentJobs(store, "prospect.orchestrate"), /通用恢复入口/);
   assert.throws(
-    () => recoverInterruptedAgentJobs(store, "prospect.orchestrate"),
-    /通用恢复入口/
+    () =>
+      enqueueAgentJob(store, {
+        teamId: salesA.teamId,
+        ownerId: salesA.id,
+        jobType: "prospect.provider.fetch",
+        aggregateType: "test",
+        aggregateId: runId,
+        idempotencyKey: "forbidden-bridge-enqueue",
+      }),
+    /仅允许由搜索运行桥接器创建/,
   );
-  assert.throws(() => enqueueAgentJob(store, {
-    teamId: salesA.teamId,
-    ownerId: salesA.id,
-    jobType: "prospect.provider.fetch",
-    aggregateType: "test",
-    aggregateId: runId,
-    idempotencyKey: "forbidden-bridge-enqueue"
-  }), /仅允许由搜索运行桥接器创建/);
 
   const hiddenBridgeList = await request({
     path: `/api/prospect-agent-jobs?aggregateId=${runId}`,
-    user: salesA
+    user: salesA,
   });
   assert.equal(hiddenBridgeList.response.status, 200);
   assert.equal(hiddenBridgeList.json.total, 0);
   const hiddenBridgeDetail = await request({
     path: `/api/prospect-agent-jobs/${parentJob.id}`,
-    user: salesA
+    user: salesA,
   });
   assert.equal(hiddenBridgeDetail.response.status, 404);
   const hiddenBridgeRetry = await request({
     path: `/api/prospect-agent-jobs/${childJob.id}/retry`,
     method: "POST",
-    user: salesA
+    user: salesA,
   });
   assert.equal(hiddenBridgeRetry.response.status, 404);
   const hiddenBridgeCancel = await request({
     path: `/api/prospect-agent-jobs/${childJob.id}/cancel`,
     method: "POST",
-    user: salesA
+    user: salesA,
   });
   assert.equal(hiddenBridgeCancel.response.status, 404);
 
@@ -687,7 +653,7 @@ try {
     "queueBridgeVersion",
     "queryFingerprint",
     "baseUrl",
-    "apiKey"
+    "apiKey",
   ]) {
     assert.equal(publicPayload.includes(forbidden), false);
   }
@@ -698,7 +664,7 @@ try {
     user: salesA,
     ifMatch: strategyEtag,
     idempotencyKey: createKey,
-    body: { reason: "不同请求" }
+    body: { reason: "不同请求" },
   });
   assert.equal(changedReplay.response.status, 409);
   assert.equal(changedReplay.json.errorCode, "IDEMPOTENCY_KEY_CONFLICT");
@@ -709,7 +675,7 @@ try {
     user: salesA,
     ifMatch: strategyEtag,
     idempotencyKey: createKey,
-    body: createBody
+    body: createBody,
   });
   assert.equal(exactReplay.response.status, 200);
   assert.equal(exactReplay.response.headers.get("idempotency-replayed"), "true");
@@ -727,20 +693,17 @@ try {
     user: salesA,
     ifMatch: strategyEtag,
     idempotencyKey: createKey,
-    body: createBody
+    body: createBody,
   });
   assert.equal(integrityBlockedReplay.response.status, 409);
-  assert.equal(
-    integrityBlockedReplay.json.errorCode,
-    "RUN_QUEUE_BRIDGE_INTEGRITY_INVALID"
-  );
+  assert.equal(integrityBlockedReplay.json.errorCode, "RUN_QUEUE_BRIDGE_INTEGRITY_INVALID");
   parentJob.idempotencyKey = originalParentIdempotencyKey;
 
   const originalTraceId = parentJob.traceId;
   parentJob.traceId = "trace_x";
   assert.throws(
     () => validateProspectRunQueueBridge(store, store.prospectSearchRuns[0]!),
-    /任务字段完整性校验失败/
+    /任务字段完整性校验失败/,
   );
   parentJob.traceId = originalTraceId;
 
@@ -748,13 +711,10 @@ try {
   childJob.inputJsonEncrypted = `${originalChildPayload.slice(0, -1)}${originalChildPayload.endsWith("x") ? "y" : "x"}`;
   const payloadTamperDetail = await request({
     path: `/api/prospect-runs/${runId}`,
-    user: salesA
+    user: salesA,
   });
   assert.equal(payloadTamperDetail.response.status, 409);
-  assert.equal(
-    payloadTamperDetail.json.errorCode,
-    "RUN_QUEUE_BRIDGE_INTEGRITY_INVALID"
-  );
+  assert.equal(payloadTamperDetail.json.errorCode, "RUN_QUEUE_BRIDGE_INTEGRITY_INVALID");
   childJob.inputJsonEncrypted = originalChildPayload;
 
   childJob.status = "running";
@@ -763,13 +723,10 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: createRunEtag,
-    body: {}
+    body: {},
   });
   assert.equal(integrityBlockedPause.response.status, 409);
-  assert.equal(
-    integrityBlockedPause.json.errorCode,
-    "RUN_QUEUE_BRIDGE_INTEGRITY_INVALID"
-  );
+  assert.equal(integrityBlockedPause.json.errorCode, "RUN_QUEUE_BRIDGE_INTEGRITY_INVALID");
   assert.equal(store.prospectSearchRuns[0]?.status, "queued");
   assert.equal(store.prospectRunEvents.length, 1);
   childJob.status = "queued";
@@ -779,7 +736,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: createRunEtag,
-    body: { reason: "人工暂停" }
+    body: { reason: "人工暂停" },
   });
   assert.equal(paused.response.status, 200);
   assert.equal(paused.json.run.status, "paused");
@@ -793,21 +750,18 @@ try {
     user: salesA,
     ifMatch: strategyEtag,
     idempotencyKey: createKey,
-    body: createBody
+    body: createBody,
   });
   assert.equal(replayAfterPause.response.status, 200);
   assert.equal(replayAfterPause.json.run.status, "paused");
-  assert.equal(
-    replayAfterPause.response.headers.get("etag"),
-    paused.response.headers.get("etag")
-  );
+  assert.equal(replayAfterPause.response.headers.get("etag"), paused.response.headers.get("etag"));
 
   const staleResume = await request({
     path: `/api/prospect-runs/${runId}/resume`,
     method: "POST",
     user: salesA,
     ifMatch: createRunEtag,
-    body: {}
+    body: {},
   });
   assert.equal(staleResume.response.status, 412);
 
@@ -816,7 +770,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: paused.response.headers.get("etag")!,
-    body: {}
+    body: {},
   });
   assert.equal(resumed.response.status, 200);
   assert.equal(resumed.json.run.status, "queued");
@@ -826,7 +780,7 @@ try {
     method: "PATCH",
     user: managerA,
     ifMatch: campaignEtag,
-    body: { ownerId: salesA2.id }
+    body: { ownerId: salesA2.id },
   });
   assert.equal(transferBlocked.response.status, 409);
   assert.equal(transferBlocked.json.errorCode, "CAMPAIGN_ACTIVE_RUNS");
@@ -838,8 +792,8 @@ try {
     ifMatch: campaignEtag,
     body: {
       snapshot: { markets: ["France"] },
-      changeSummary: "活动运行期间变更市场"
-    }
+      changeSummary: "活动运行期间变更市场",
+    },
   });
   assert.equal(versionBlocked.response.status, 409);
   assert.equal(versionBlocked.json.errorCode, "CAMPAIGN_ACTIVE_RUNS");
@@ -849,7 +803,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: strategyEtag,
-    body: {}
+    body: {},
   });
   assert.equal(disableBlocked.response.status, 409);
   assert.equal(disableBlocked.json.errorCode, "STRATEGY_ACTIVE_RUNS");
@@ -859,7 +813,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: campaignEtag,
-    body: {}
+    body: {},
   });
   assert.equal(completeBlocked.response.status, 409);
   assert.equal(completeBlocked.json.errorCode, "CAMPAIGN_ACTIVE_RUNS");
@@ -870,13 +824,10 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: campaignEtag,
-    body: { reason: "分片状态异常时禁止暂停项目" }
+    body: { reason: "分片状态异常时禁止暂停项目" },
   });
   assert.equal(shardStateBlockedCampaignPause.response.status, 409);
-  assert.equal(
-    shardStateBlockedCampaignPause.json.errorCode,
-    "RUN_QUEUE_BRIDGE_INTEGRITY_INVALID"
-  );
+  assert.equal(shardStateBlockedCampaignPause.json.errorCode, "RUN_QUEUE_BRIDGE_INTEGRITY_INVALID");
   store.prospectRunShards[0]!.status = "queued";
 
   const campaignPaused = await request({
@@ -884,12 +835,12 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: campaignEtag,
-    body: { reason: "暂停项目复核目标市场" }
+    body: { reason: "暂停项目复核目标市场" },
   });
   assert.equal(campaignPaused.response.status, 200);
   assert.equal(store.prospectSearchRuns[0]?.status, "paused");
   assert.equal(store.prospectRunShards[0]?.status, "paused");
-  assert.equal(store.prospectRunEvents.at(-1)?.requestId.length! > 0, true);
+  assert.equal((store.prospectRunEvents.at(-1)?.requestId.length ?? 0) > 0, true);
   const campaignPauseRunEvent = store.prospectRunEvents.at(-1)!;
   const campaignPauseEvent = store.prospectCampaignEvents.at(-1)!;
   assert.equal(campaignPauseRunEvent.requestId, campaignPauseEvent.requestId);
@@ -899,21 +850,21 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: campaignPaused.response.headers.get("etag")!,
-    body: {}
+    body: {},
   });
   assert.equal(reactivated.response.status, 200);
   assert.equal(store.prospectSearchRuns[0]?.status, "paused");
 
   const runAfterCampaignPause = await request({
     path: `/api/prospect-runs/${runId}`,
-    user: salesA
+    user: salesA,
   });
   const resumedAfterActivation = await request({
     path: `/api/prospect-runs/${runId}/resume`,
     method: "POST",
     user: salesA,
     ifMatch: runAfterCampaignPause.response.headers.get("etag")!,
-    body: {}
+    body: {},
   });
   assert.equal(resumedAfterActivation.response.status, 200);
   assert.equal(resumedAfterActivation.json.run.status, "queued");
@@ -923,7 +874,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: resumedAfterActivation.response.headers.get("etag")!,
-    body: { reason: "结束控制平面验证" }
+    body: { reason: "结束控制平面验证" },
   });
   assert.equal(cancelled.response.status, 200);
   assert.equal(cancelled.json.run.status, "cancelled");
@@ -932,7 +883,7 @@ try {
   assert.equal(childJob.status, "cancelled");
   assert.deepEqual(
     cancelled.json.events.map((event: { sequence: number }) => event.sequence),
-    [1, 2, 3, 4, 5, 6]
+    [1, 2, 3, 4, 5, 6],
   );
 
   const terminalCancel = await request({
@@ -940,7 +891,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: cancelled.response.headers.get("etag")!,
-    body: {}
+    body: {},
   });
   assert.equal(terminalCancel.response.status, 409);
   assert.equal(terminalCancel.json.errorCode, "RUN_STATE_INVALID");
@@ -950,20 +901,20 @@ try {
     method: "PATCH",
     user: managerA,
     ifMatch: reactivated.response.headers.get("etag")!,
-    body: { ownerId: salesA2.id, reason: "转交后续项目" }
+    body: { ownerId: salesA2.id, reason: "转交后续项目" },
   });
   assert.equal(transferred.response.status, 200);
   assert.equal(store.prospectSearchRuns[0]?.ownerId, salesA.id);
 
   const oldOwnerHistory = await request({
     path: `/api/prospect-runs/${runId}`,
-    user: salesA
+    user: salesA,
   });
   assert.equal(oldOwnerHistory.response.status, 404);
 
   const newOwnerHistory = await request({
     path: `/api/prospect-runs/${runId}`,
-    user: salesA2
+    user: salesA2,
   });
   assert.equal(newOwnerHistory.response.status, 200);
   assert.equal(newOwnerHistory.json.run.ownerId, salesA.id);
@@ -974,7 +925,7 @@ try {
     user: salesA,
     ifMatch: strategyEtag,
     idempotencyKey: createKey,
-    body: createBody
+    body: createBody,
   });
   assert.equal(oldOwnerReplay.response.status, 404);
 
@@ -985,7 +936,7 @@ try {
     user: salesA2,
     ifMatch: currentStrategyEtag,
     idempotencyKey: "run-create-new-owner-001",
-    body: {}
+    body: {},
   });
   assert.equal(secondRun.response.status, 201);
   assert.equal(secondRun.json.run.ownerId, salesA2.id);
@@ -993,7 +944,7 @@ try {
 
   const firstPage = await request({
     path: "/api/prospect-runs?limit=1",
-    user: salesA2
+    user: salesA2,
   });
   assert.equal(firstPage.response.status, 200);
   assert.equal(firstPage.json.total, 2);
@@ -1002,10 +953,8 @@ try {
   assert.ok(firstPage.json.nextCursor);
 
   const secondPage = await request({
-    path: `/api/prospect-runs?limit=1&cursor=${encodeURIComponent(
-      firstPage.json.nextCursor
-    )}`,
-    user: salesA2
+    path: `/api/prospect-runs?limit=1&cursor=${encodeURIComponent(firstPage.json.nextCursor)}`,
+    user: salesA2,
   });
   assert.equal(secondPage.response.status, 200);
   assert.equal(secondPage.json.pageCount, 1);
@@ -1013,33 +962,29 @@ try {
 
   const tamperedCursor = `${firstPage.json.nextCursor.slice(0, -1)}x`;
   const tampered = await request({
-    path: `/api/prospect-runs?limit=1&cursor=${encodeURIComponent(
-      tamperedCursor
-    )}`,
-    user: salesA2
+    path: `/api/prospect-runs?limit=1&cursor=${encodeURIComponent(tamperedCursor)}`,
+    user: salesA2,
   });
   assert.equal(tampered.response.status, 400);
   assert.equal(tampered.json.errorCode, "RUN_CURSOR_INVALID");
 
   const otherScopeCursor = await request({
-    path: `/api/prospect-runs?limit=1&cursor=${encodeURIComponent(
-      firstPage.json.nextCursor
-    )}`,
-    user: managerA
+    path: `/api/prospect-runs?limit=1&cursor=${encodeURIComponent(firstPage.json.nextCursor)}`,
+    user: managerA,
   });
   assert.equal(otherScopeCursor.response.status, 400);
   assert.equal(otherScopeCursor.json.errorCode, "RUN_CURSOR_INVALID");
 
   const crossTeamList = await request({
     path: "/api/prospect-runs",
-    user: managerB
+    user: managerB,
   });
   assert.equal(crossTeamList.response.status, 200);
   assert.equal(crossTeamList.json.total, 0);
 
   const salesDuplicate = await createReadyCampaign({
     actor: salesA,
-    name: "Same Fingerprint Sales Campaign"
+    name: "Same Fingerprint Sales Campaign",
   });
   const salesDuplicateRun = await request({
     path: `/api/prospect-strategies/${salesDuplicate.strategy.id}/runs`,
@@ -1047,7 +992,7 @@ try {
     user: salesA,
     ifMatch: prospectStrategyEtag(salesDuplicate.strategy),
     idempotencyKey: "run-sales-no-side-channel-001",
-    body: {}
+    body: {},
   });
   assert.equal(salesDuplicateRun.response.status, 201);
   assert.equal(salesDuplicateRun.json.teamDuplicateAssociation, null);
@@ -1057,7 +1002,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: salesDuplicateRun.response.headers.get("etag")!,
-    body: {}
+    body: {},
   });
   assert.equal(cancelledSalesDuplicate.response.status, 200);
 
@@ -1067,18 +1012,15 @@ try {
     user: managerA,
     ifMatch: prospectStrategyEtag(salesDuplicate.strategy),
     idempotencyKey: "run-manager-team-association-001",
-    body: {}
+    body: {},
   });
   assert.equal(managerDuplicateRun.response.status, 201);
   assert.equal(managerDuplicateRun.json.teamDuplicateAssociation.exists, true);
-  assert.equal(
-    managerDuplicateRun.json.teamDuplicateAssociation.runId,
-    secondRunId
-  );
+  assert.equal(managerDuplicateRun.json.teamDuplicateAssociation.runId, secondRunId);
 
   const crossTeam = await createReadyCampaign({
     actor: managerB,
-    name: "Cross Team Same Fingerprint"
+    name: "Cross Team Same Fingerprint",
   });
   const crossTeamRun = await request({
     path: `/api/prospect-strategies/${crossTeam.strategy.id}/runs`,
@@ -1086,7 +1028,7 @@ try {
     user: managerB,
     ifMatch: prospectStrategyEtag(crossTeam.strategy),
     idempotencyKey: "run-cross-team-no-association-001",
-    body: {}
+    body: {},
   });
   assert.equal(crossTeamRun.response.status, 201);
   assert.equal(crossTeamRun.json.teamDuplicateAssociation, null);
@@ -1096,17 +1038,16 @@ try {
     method: "POST",
     user: managerB,
     ifMatch: crossTeamRun.response.headers.get("etag")!,
-    body: {}
+    body: {},
   });
   assert.equal(cancelledCrossTeam.response.status, 200);
 
   installSerializedRunMutationHarness();
-  const executionMutationCallsBeforeCreate =
-    prospectExecutionMutationCalls;
+  const executionMutationCallsBeforeCreate = prospectExecutionMutationCalls;
 
   const sameStoreCampaign = await createReadyCampaign({
     actor: managerB,
-    name: "Same Store Concurrent Run"
+    name: "Same Store Concurrent Run",
   });
   const sameStoreKey = "run-same-store-concurrent-001";
   const sameStoreRequests = await Promise.all([
@@ -1117,7 +1058,7 @@ try {
       ifMatch: prospectStrategyEtag(sameStoreCampaign.strategy),
       idempotencyKey: sameStoreKey,
       body: { reason: "同实例并发幂等创建" },
-      requestId: "run-same-store-concurrent-a"
+      requestId: "run-same-store-concurrent-a",
     }),
     createProspectRun({
       store,
@@ -1126,23 +1067,18 @@ try {
       ifMatch: prospectStrategyEtag(sameStoreCampaign.strategy),
       idempotencyKey: sameStoreKey,
       body: { reason: "同实例并发幂等创建" },
-      requestId: "run-same-store-concurrent-b"
-    })
+      requestId: "run-same-store-concurrent-b",
+    }),
   ]);
-  const sameStoreCreated = sameStoreRequests.find(
-    (item) => !item.idempotencyReplayed
-  )!;
-  const sameStoreReplayed = sameStoreRequests.find(
-    (item) => item.idempotencyReplayed
-  )!;
+  const sameStoreCreated = sameStoreRequests.find((item) => !item.idempotencyReplayed)!;
+  const sameStoreReplayed = sameStoreRequests.find((item) => item.idempotencyReplayed)!;
   assert.ok(sameStoreCreated);
   assert.ok(sameStoreReplayed);
   assert.equal(sameStoreCreated.run.id, sameStoreReplayed.run.id);
   assert.equal(
-    store.prospectSearchRuns.filter(
-      (item) => item.campaignId === sameStoreCampaign.campaign.id
-    ).length,
-    1
+    store.prospectSearchRuns.filter((item) => item.campaignId === sameStoreCampaign.campaign.id)
+      .length,
+    1,
   );
   await transitionProspectRun({
     store,
@@ -1151,7 +1087,7 @@ try {
     ifMatch: `"${sameStoreCreated.run.id}:${sameStoreCreated.run.revision}"`,
     action: "cancel",
     body: { reason: "结束同实例幂等验证" },
-    requestId: "run-same-store-cancel"
+    requestId: "run-same-store-cancel",
   });
 
   const differentKeyResults = await Promise.allSettled([
@@ -1162,7 +1098,7 @@ try {
       ifMatch: prospectStrategyEtag(sameStoreCampaign.strategy),
       idempotencyKey: "run-same-store-active-a",
       body: { reason: "同指纹异键并发 A" },
-      requestId: "run-same-store-active-a"
+      requestId: "run-same-store-active-a",
     }),
     createProspectRun({
       store,
@@ -1171,39 +1107,33 @@ try {
       ifMatch: prospectStrategyEtag(sameStoreCampaign.strategy),
       idempotencyKey: "run-same-store-active-b",
       body: { reason: "同指纹异键并发 B" },
-      requestId: "run-same-store-active-b"
-    })
+      requestId: "run-same-store-active-b",
+    }),
   ]);
   const differentKeyCreated = differentKeyResults.find(
-    (item): item is PromiseFulfilledResult<
-      Awaited<ReturnType<typeof createProspectRun>>
-    > => item.status === "fulfilled"
+    (item): item is PromiseFulfilledResult<Awaited<ReturnType<typeof createProspectRun>>> =>
+      item.status === "fulfilled",
   );
   const differentKeyRejected = differentKeyResults.find(
-    (item): item is PromiseRejectedResult => item.status === "rejected"
+    (item): item is PromiseRejectedResult => item.status === "rejected",
   );
   assert.ok(differentKeyCreated);
   assert.ok(differentKeyRejected);
-  assert.equal(
-    differentKeyRejected.reason instanceof ProspectRunRequestError,
-    true
-  );
+  assert.equal(differentKeyRejected.reason instanceof ProspectRunRequestError, true);
   assert.equal(differentKeyRejected.reason.code, "ACTIVE_RUN_EXISTS");
   await transitionProspectRun({
     store,
     user: publicUser(managerB),
     runId: differentKeyCreated.value.run.id,
-    ifMatch: `"${differentKeyCreated.value.run.id}:${
-      differentKeyCreated.value.run.revision
-    }"`,
+    ifMatch: `"${differentKeyCreated.value.run.id}:${differentKeyCreated.value.run.revision}"`,
     action: "cancel",
     body: { reason: "结束同指纹并发验证" },
-    requestId: "run-same-store-active-cancel"
+    requestId: "run-same-store-active-cancel",
   });
 
   const pauseRaceCampaign = await createReadyCampaign({
     actor: managerB,
-    name: "Campaign Pause Create Race"
+    name: "Campaign Pause Create Race",
   });
   const pauseCreateResults = await Promise.allSettled([
     transitionProspectCampaign({
@@ -1213,7 +1143,7 @@ try {
       ifMatch: prospectCampaignEtag(pauseRaceCampaign.campaign),
       targetStatus: "paused",
       reason: "并发暂停项目",
-      requestId: "run-pause-create-race-pause"
+      requestId: "run-pause-create-race-pause",
     }),
     createProspectRun({
       store,
@@ -1222,34 +1152,27 @@ try {
       ifMatch: prospectStrategyEtag(pauseRaceCampaign.strategy),
       idempotencyKey: "run-pause-create-race-001",
       body: { reason: "与项目暂停交错创建" },
-      requestId: "run-pause-create-race-create"
-    })
+      requestId: "run-pause-create-race-create",
+    }),
   ]);
   assert.equal(pauseCreateResults[0]?.status, "fulfilled");
   assert.equal(pauseCreateResults[1]?.status, "rejected");
-  const pauseCreateError = (
-    pauseCreateResults[1] as PromiseRejectedResult
-  ).reason;
+  const pauseCreateError = (pauseCreateResults[1] as PromiseRejectedResult).reason;
   assert.equal(pauseCreateError instanceof ProspectRunRequestError, true);
   assert.equal(pauseCreateError.code, "RUN_NOT_READY");
   assert.equal(
     (pauseCreateError.details.issues as Array<{ code: string }>).some(
-      (item) => item.code === "CAMPAIGN_NOT_ACTIVE"
+      (item) => item.code === "CAMPAIGN_NOT_ACTIVE",
     ),
-    true
+    true,
   );
   assert.equal(
-    store.prospectSearchRuns.some(
-      (item) => item.campaignId === pauseRaceCampaign.campaign.id
-    ),
-    false
+    store.prospectSearchRuns.some((item) => item.campaignId === pauseRaceCampaign.campaign.id),
+    false,
   );
-  assert.ok(
-    prospectExecutionMutationCalls > executionMutationCallsBeforeCreate
-  );
+  assert.ok(prospectExecutionMutationCalls > executionMutationCallsBeforeCreate);
   store.persistMutation = original.persistMutation;
-  store.persistProspectExecutionMutation =
-    original.persistProspectExecutionMutation;
+  store.persistProspectExecutionMutation = original.persistProspectExecutionMutation;
 
   const lengthsBeforeRollback = {
     runs: store.prospectSearchRuns.length,
@@ -1258,7 +1181,7 @@ try {
     jobs: store.agentJobs.length,
     aliases: store.agentJobIdempotencyAliases.length,
     parentBindings: store.prospectRunQueueParentBindings.length,
-    childBindings: store.prospectRunQueueChildBindings.length
+    childBindings: store.prospectRunQueueChildBindings.length,
   };
   store.persistMutation = undefined;
   store.persistProspectExecutionMutation = undefined;
@@ -1273,81 +1196,75 @@ try {
       ifMatch: prospectStrategyEtag(crossTeam.strategy),
       idempotencyKey: "run-rollback-check-001",
       body: {},
-      requestId: "run-rollback-check"
+      requestId: "run-rollback-check",
     }),
-    /forced persistence failure/
+    /forced persistence failure/,
   );
-  assert.deepEqual({
-    runs: store.prospectSearchRuns.length,
-    shards: store.prospectRunShards.length,
-    events: store.prospectRunEvents.length,
-    jobs: store.agentJobs.length,
-    aliases: store.agentJobIdempotencyAliases.length,
-    parentBindings: store.prospectRunQueueParentBindings.length,
-    childBindings: store.prospectRunQueueChildBindings.length
-  }, lengthsBeforeRollback);
+  assert.deepEqual(
+    {
+      runs: store.prospectSearchRuns.length,
+      shards: store.prospectRunShards.length,
+      events: store.prospectRunEvents.length,
+      jobs: store.agentJobs.length,
+      aliases: store.agentJobIdempotencyAliases.length,
+      parentBindings: store.prospectRunQueueParentBindings.length,
+      childBindings: store.prospectRunQueueChildBindings.length,
+    },
+    lengthsBeforeRollback,
+  );
   store.persist = original.persist;
   store.persistMutation = original.persistMutation;
-  store.persistProspectExecutionMutation =
-    original.persistProspectExecutionMutation;
+  store.persistProspectExecutionMutation = original.persistProspectExecutionMutation;
 
   const document = createOpenApiDocument(app) as {
-    paths: Record<string, Record<string, {
-      description?: string;
-      parameters?: Array<{ name: string; in: string; required?: boolean }>;
-      responses?: Record<string, unknown>;
-    }>>;
+    paths: Record<
+      string,
+      Record<
+        string,
+        {
+          description?: string;
+          parameters?: Array<{ name: string; in: string; required?: boolean }>;
+          responses?: Record<string, unknown>;
+        }
+      >
+    >;
   };
-  const createRunDoc =
-    document.paths["/api/prospect-strategies/{id}/runs"]?.post;
+  const createRunDoc = document.paths["/api/prospect-strategies/{id}/runs"]?.post;
   assert.ok(createRunDoc);
   assert.match(createRunDoc.description || "", /control_plane_only_v1/);
-  assert.ok(createRunDoc.parameters?.some(
-    (item) => item.name === "If-Match" && item.required
-  ));
-  assert.ok(createRunDoc.parameters?.some(
-    (item) => item.name === "Idempotency-Key" && item.required
-  ));
+  assert.ok(createRunDoc.parameters?.some((item) => item.name === "If-Match" && item.required));
+  assert.ok(
+    createRunDoc.parameters?.some((item) => item.name === "Idempotency-Key" && item.required),
+  );
   assert.ok(createRunDoc.responses?.["201"]);
   assert.ok(createRunDoc.responses?.["422"]);
   const runListDoc = document.paths["/api/prospect-runs"]?.get;
   assert.ok(runListDoc?.parameters?.some((item) => item.name === "cursor"));
-  assert.equal(
-    JSON.stringify(document).includes("prospect.orchestrate"),
-    false
-  );
-  assert.equal(
-    JSON.stringify(document).includes("prospect.provider.fetch"),
-    false
-  );
+  assert.equal(JSON.stringify(document).includes("prospect.orchestrate"), false);
+  assert.equal(JSON.stringify(document).includes("prospect.provider.fetch"), false);
 
   const legacyRun = {
     ...structuredClone(store.prospectSearchRuns[0]!),
     id: "pr_00000000-0000-4000-8000-000000000001",
-    queueBridgeVersion: null
+    queueBridgeVersion: null,
   };
   store.prospectSearchRuns.push(legacyRun);
-  assert.deepEqual(
-    validateProspectRunQueueBridge(store, legacyRun),
-    { parentJob: null, childJobs: [] }
+  assert.deepEqual(validateProspectRunQueueBridge(store, legacyRun), {
+    parentJob: null,
+    childJobs: [],
+  });
+  assert.equal(
+    store.prospectRunQueueParentBindings.some((item) => item.runId === legacyRun.id),
+    false,
   );
   assert.equal(
-    store.prospectRunQueueParentBindings.some(
-      (item) => item.runId === legacyRun.id
-    ),
-    false
-  );
-  assert.equal(
-    store.prospectRunQueueChildBindings.some(
-      (item) => item.runId === legacyRun.id
-    ),
-    false
+    store.prospectRunQueueChildBindings.some((item) => item.runId === legacyRun.id),
+    false,
   );
   store.prospectSearchRuns.pop();
 
   const previousNodeEnv = process.env.NODE_ENV;
-  const previousIdempotencySecret =
-    process.env.PROSPECT_RUN_IDEMPOTENCY_SECRET;
+  const previousIdempotencySecret = process.env.PROSPECT_RUN_IDEMPOTENCY_SECRET;
   const previousCursorSecret = process.env.PROSPECT_RUN_CURSOR_SECRET;
   process.env.NODE_ENV = "production";
   delete process.env.PROSPECT_RUN_IDEMPOTENCY_SECRET;
@@ -1374,14 +1291,26 @@ try {
 } finally {
   gleif.search = originalGleifSearch;
   await new Promise<void>((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
+    server.close((error) => (error ? reject(error) : resolve()));
   });
   store.users.splice(0, store.users.length, ...original.users);
   store.prospectCampaigns.splice(0, store.prospectCampaigns.length, ...original.campaigns);
-  store.prospectCampaignVersions.splice(0, store.prospectCampaignVersions.length, ...original.versions);
-  store.prospectCampaignEvents.splice(0, store.prospectCampaignEvents.length, ...original.campaignEvents);
+  store.prospectCampaignVersions.splice(
+    0,
+    store.prospectCampaignVersions.length,
+    ...original.versions,
+  );
+  store.prospectCampaignEvents.splice(
+    0,
+    store.prospectCampaignEvents.length,
+    ...original.campaignEvents,
+  );
   store.prospectStrategies.splice(0, store.prospectStrategies.length, ...original.strategies);
-  store.prospectStrategyEvents.splice(0, store.prospectStrategyEvents.length, ...original.strategyEvents);
+  store.prospectStrategyEvents.splice(
+    0,
+    store.prospectStrategyEvents.length,
+    ...original.strategyEvents,
+  );
   store.prospectSearchRuns.splice(0, store.prospectSearchRuns.length, ...original.runs);
   store.prospectRunShards.splice(0, store.prospectRunShards.length, ...original.shards);
   store.prospectRunEvents.splice(0, store.prospectRunEvents.length, ...original.runEvents);
@@ -1389,21 +1318,20 @@ try {
   store.agentJobIdempotencyAliases.splice(
     0,
     store.agentJobIdempotencyAliases.length,
-    ...original.jobAliases
+    ...original.jobAliases,
   );
   store.prospectRunQueueParentBindings.splice(
     0,
     store.prospectRunQueueParentBindings.length,
-    ...original.parentBindings
+    ...original.parentBindings,
   );
   store.prospectRunQueueChildBindings.splice(
     0,
     store.prospectRunQueueChildBindings.length,
-    ...original.childBindings
+    ...original.childBindings,
   );
   store.persist = original.persist;
   store.persistMutation = original.persistMutation;
-  store.persistProspectExecutionMutation =
-    original.persistProspectExecutionMutation;
+  store.persistProspectExecutionMutation = original.persistProspectExecutionMutation;
   store.reloadProspectRuns = original.reloadProspectRuns;
 }

@@ -23,32 +23,34 @@ import "node:events"; // 保持模块加载顺序与拆分前一致
 import { resolveTxt } from "node:dns/promises";
 import "./auth.js"; // 保持模块加载顺序与拆分前一致
 import { CERT_EXPIRY_SOON_DAYS } from "./product-certificates.js";
-import { canSeeOwner, hasIamPermission, isPlatformIdentity, publicUser, requireAuth, signToken, userExpired, validateAuthSecurity } from "./auth.js";
+import {
+  canSeeOwner,
+  hasIamPermission,
+  isPlatformIdentity,
+  publicUser,
+  requireAuth,
+  signToken,
+  userExpired,
+  validateAuthSecurity,
+} from "./auth.js";
 import "./access-control-overview.js"; // 保持模块加载顺序与拆分前一致
 import "./ai-http-security.js"; // 保持模块加载顺序与拆分前一致
-import {
-  recognizeBusinessCard,
-  type BusinessCardRecognition
-} from "./business-card-ocr.js";
+import { recognizeBusinessCard, type BusinessCardRecognition } from "./business-card-ocr.js";
 import "./trade-document-ocr.js"; // 保持模块加载顺序与拆分前一致
 import { type TradeDocumentOcrProviderConfig } from "./trade-document-ocr.js";
 import "./tracking-provider.js"; // 保持模块加载顺序与拆分前一致
-import {
-  callAiModel,
-  callAiModelWithWebSearch,
-  extractJsonObject
-} from "./ai-model-runtime.js";
+import { callAiModel, callAiModelWithWebSearch, extractJsonObject } from "./ai-model-runtime.js";
 import "./customer-intake-parse.js"; // 保持模块加载顺序与拆分前一致
 import "./whatsapp-followup-sync.js"; // 保持模块加载顺序与拆分前一致
 import "./office-document-text.js"; // 保持模块加载顺序与拆分前一致
 import {
   aiLeadFinderReadiness,
   aiWebSearchPolicy,
-  webSearchFailureSuggestion
+  webSearchFailureSuggestion,
 } from "./ai-web-search-policy.js";
 import {
   extractWebsitePublicContactsWithAi,
-  type WebsiteContactAiExtractor
+  type WebsiteContactAiExtractor,
 } from "./website-contact-ai.js";
 import "./ai-search-provider.js"; // 保持模块加载顺序与拆分前一致
 import { aiSearchTimeoutMs } from "./ai-search-provider.js";
@@ -62,7 +64,12 @@ import { AgentBackgroundRunner, type AgentExecutionRuntime, createAgentPlan } fr
 import "./agent-memory.js"; // 保持模块加载顺序与拆分前一致
 import "./agent-knowledge.js"; // 保持模块加载顺序与拆分前一致
 import "./resource-hub.js"; // 保持模块加载顺序与拆分前一致
-import { getResourceHubRepository, knowledgeAssetTeamId, RESOURCE_RETENTION_DAYS, type ResourceEventInput } from "./resource-hub.js";
+import {
+  getResourceHubRepository,
+  knowledgeAssetTeamId,
+  RESOURCE_RETENTION_DAYS,
+  type ResourceEventInput,
+} from "./resource-hub.js";
 import "./knowledge-governance.js"; // 保持模块加载顺序与拆分前一致
 import "./agent-triggers.js"; // 保持模块加载顺序与拆分前一致
 import { AgentTriggerRunner } from "./agent-triggers.js";
@@ -72,7 +79,7 @@ import {
   agentApiOperationContract,
   assertAgentCompletionEvidence,
   assertAgentOperationInput,
-  type AgentOperationContract
+  type AgentOperationContract,
 } from "./agent-api-contracts.js";
 import "./sales-distillation.js"; // 保持模块加载顺序与拆分前一致
 import "./sales-training.js"; // 保持模块加载顺序与拆分前一致
@@ -81,33 +88,88 @@ import {
   OutreachSequenceRunner,
   controlOutreachSequence,
   createOutreachSequence,
-  listOutreachSequences
+  listOutreachSequences,
 } from "./outreach-sequences.js";
 import "./prospect-outreach-batch.js"; // 保持模块加载顺序与拆分前一致
-import { type OutreachWritingRuntime, type OutreachWritingTarget, ProspectOutreachBatchRunner, type ProspectOutreachBatchRuntime, toBatchSteps, writingTargetForItem } from "./prospect-outreach-batch.js";
+import {
+  type OutreachWritingRuntime,
+  type OutreachWritingTarget,
+  ProspectOutreachBatchRunner,
+  type ProspectOutreachBatchRuntime,
+  toBatchSteps,
+  writingTargetForItem,
+} from "./prospect-outreach-batch.js";
 import "./prospect-outreach-plan.js"; // 保持模块加载顺序与拆分前一致
 import { ProspectOutreachPlanRunner } from "./prospect-outreach-plan.js";
 import "./outreach-journey.js"; // 保持模块加载顺序与拆分前一致
-import { buildOutreachJourney, getBackgroundResearchRepository, type OutreachJourneyEntityType } from "./outreach-journey.js";
+import {
+  buildOutreachJourney,
+  getBackgroundResearchRepository,
+  type OutreachJourneyEntityType,
+} from "./outreach-journey.js";
 import "./development-email-skill.js"; // 保持模块加载顺序与拆分前一致
-import { assembleDevelopmentEmailBrief, buildDevelopmentEmailFallback, buildDevelopmentEmailPrompt, checkDevelopmentEmailDraft, type DevelopmentEmailBrief, developmentEmailSignature, ensureDevelopmentEmailSignature, finalizePersonalization } from "./development-email-skill.js";
+import {
+  assembleDevelopmentEmailBrief,
+  buildDevelopmentEmailFallback,
+  buildDevelopmentEmailPrompt,
+  checkDevelopmentEmailDraft,
+  type DevelopmentEmailBrief,
+  developmentEmailSignature,
+  ensureDevelopmentEmailSignature,
+  finalizePersonalization,
+} from "./development-email-skill.js";
 import {
   buildStageAwareSequence,
   OUTREACH_SEQUENCE_DEFAULT_STEPS,
   type OutreachWritingRecipient,
   type OutreachWritingResearch,
-  type OutreachWritingSender
+  type OutreachWritingSender,
 } from "./outreach-email-sequencer.js";
 import "./ai-engine-settings.js"; // 保持模块加载顺序与拆分前一致
-import { aiEngineAdapterLabel, clampAiEngineTimeout, engineCliProfile, readTeamAiEngineSettings, RESEARCH_ENGINE_SOURCES, resolveEngineSource } from "./ai-engine-settings.js";
+import {
+  aiEngineAdapterLabel,
+  clampAiEngineTimeout,
+  engineCliProfile,
+  readTeamAiEngineSettings,
+  RESEARCH_ENGINE_SOURCES,
+  resolveEngineSource,
+} from "./ai-engine-settings.js";
 import "./ai-engine-prompts.js"; // 保持模块加载顺序与拆分前一致
-import { acquisitionExtractedContacts, acquisitionFindingContactKey, acquisitionPrimaryContact, applyResearchEnginePatch, buildEmailCliPrompt, buildResearchCliPrompt, type EngineAcquisitionCompany, extractAcquisitionFindings, extractEngineJson, normalizeAcquisitionCompanies, normalizeEmailPatch, normalizeKeyPeople, normalizeTenderReport, type ResearchKeyPerson, type TenderDailyReport } from "./ai-engine-prompts.js";
+import {
+  acquisitionExtractedContacts,
+  acquisitionFindingContactKey,
+  acquisitionPrimaryContact,
+  applyResearchEnginePatch,
+  buildEmailCliPrompt,
+  buildResearchCliPrompt,
+  type EngineAcquisitionCompany,
+  extractAcquisitionFindings,
+  extractEngineJson,
+  normalizeAcquisitionCompanies,
+  normalizeEmailPatch,
+  normalizeKeyPeople,
+  normalizeTenderReport,
+  type ResearchKeyPerson,
+  type TenderDailyReport,
+} from "./ai-engine-prompts.js";
 import { getAiEngineJobRepository, type AiEngineJob } from "./ai-engine-jobs.js";
 import "./ai-engine-service.js"; // 保持模块加载顺序与拆分前一致
-import { cliTaskDone, engineInlineWaitMilliseconds, EngineUnavailableError, enqueueEngineCliTask, pickEngineRunner, readEngineCliTask, waitForEngineCliTask } from "./ai-engine-service.js";
+import {
+  cliTaskDone,
+  engineInlineWaitMilliseconds,
+  EngineUnavailableError,
+  enqueueEngineCliTask,
+  pickEngineRunner,
+  readEngineCliTask,
+  waitForEngineCliTask,
+} from "./ai-engine-service.js";
 import { archiveMessageToSentFolder } from "./sent-folder-archive.js";
 import "./sender-mailbox.js"; // 保持模块加载顺序与拆分前一致
-import { getSenderMailboxRepository, pickSenderMailbox, senderMailboxOverrides } from "./sender-mailbox.js";
+import {
+  getSenderMailboxRepository,
+  pickSenderMailbox,
+  senderMailboxOverrides,
+} from "./sender-mailbox.js";
 import { emitCrmEvent } from "./crm-events.js";
 import {
   buildOutreachSummaryEmail,
@@ -118,7 +180,7 @@ import {
   summaryFileName,
   writeOutreachSummaryState,
   type OutreachSummaryDelivery,
-  type SummaryEntityDetail
+  type SummaryEntityDetail,
 } from "./outreach-send-summary.js";
 import "./supplier-repository.js"; // 保持模块加载顺序与拆分前一致
 import { getSupplierRepository } from "./supplier-repository.js";
@@ -134,11 +196,29 @@ import "./file-share.js"; // 保持模块加载顺序与拆分前一致
 import "./file-bundle.js"; // 保持模块加载顺序与拆分前一致
 import "./cli-ai.js"; // 保持模块加载顺序与拆分前一致
 import type { BackgroundResearchRecord } from "./outreach-journey.js";
-import { type OutboundEmailLog, type OutreachSequence, type OutreachSequenceStepSnapshot, type OutreachStageKey, type ProspectOutreachBatch, type ProspectOutreachBatchItem, type ProspectOutreachBatchPolicy, type ProspectOutreachPlan } from "./types.js";
+import {
+  type OutboundEmailLog,
+  type OutreachSequence,
+  type OutreachSequenceStepSnapshot,
+  type OutreachStageKey,
+  type ProspectOutreachBatch,
+  type ProspectOutreachBatchItem,
+  type ProspectOutreachBatchPolicy,
+  type ProspectOutreachPlan,
+} from "./types.js";
 import "./customer-maintenance.js"; // 保持模块加载顺序与拆分前一致
-import { controlCustomerMaintenanceWatch, createCustomerMaintenanceWatch, CustomerMaintenanceRunner, listCustomerMaintenanceWatches, previewCustomerMaintenance } from "./customer-maintenance.js";
+import {
+  controlCustomerMaintenanceWatch,
+  createCustomerMaintenanceWatch,
+  CustomerMaintenanceRunner,
+  listCustomerMaintenanceWatches,
+  previewCustomerMaintenance,
+} from "./customer-maintenance.js";
 import "./credential-security.js"; // 保持模块加载顺序与拆分前一致
-import { decryptProviderConfiguration, validateProviderCredentialSecurity } from "./credential-security.js";
+import {
+  decryptProviderConfiguration,
+  validateProviderCredentialSecurity,
+} from "./credential-security.js";
 import "./market-analysis-runs.js"; // 保持模块加载顺序与拆分前一致
 import { createMysqlStore } from "./mysql-store.js";
 import { createSqliteStore } from "./sqlite-store.js";
@@ -157,7 +237,7 @@ import {
   getIntegrationControlPlaneService,
   getIntegrationRepository,
   getLocalRunnerService,
-  setIntegrationControlPlaneService
+  setIntegrationControlPlaneService,
 } from "./integrations/integration-runtime.js";
 import "./integrations/integration-credential-vault.js"; // 保持模块加载顺序与拆分前一致
 import "./wecom-command-gateway.js"; // 保持模块加载顺序与拆分前一致
@@ -165,27 +245,57 @@ import "./mysql-data-import.js"; // 保持模块加载顺序与拆分前一致
 import "./database-backup.js"; // 保持模块加载顺序与拆分前一致
 import { getStore, setStore, type CrmStore } from "./store.js";
 import "./lead-providers.js"; // 保持模块加载顺序与拆分前一致
-import { defaultSearchProviderIdsFor, LEAD_PROVIDERS, type LeadProvider, providerMeta } from "./lead-providers.js";
+import {
+  defaultSearchProviderIdsFor,
+  LEAD_PROVIDERS,
+  type LeadProvider,
+  providerMeta,
+} from "./lead-providers.js";
 import "./trade-providers.js"; // 保持模块加载顺序与拆分前一致
 import "./provider-contract.js"; // 保持模块加载顺序与拆分前一致
-import { ProviderContractError, providerErrorFromUnknown, type ProviderRecord } from "./provider-contract.js";
+import {
+  ProviderContractError,
+  providerErrorFromUnknown,
+  type ProviderRecord,
+} from "./provider-contract.js";
 import "./provider-http-client.js"; // 保持模块加载顺序与拆分前一致
 import "./provider-request-logging.js"; // 保持模块加载顺序与拆分前一致
 import "./lead-finder-launch.js"; // 保持模块加载顺序与拆分前一致
 import "./provider-runtime.js"; // 保持模块加载顺序与拆分前一致
-import { createProviderExecutionContext, executeProviderEnrich, providerRequiresKey } from "./provider-runtime.js";
+import {
+  createProviderExecutionContext,
+  executeProviderEnrich,
+  providerRequiresKey,
+} from "./provider-runtime.js";
 import { ProspectScheduler } from "./prospect-scheduler.js";
 import "./prospect-super-search.js"; // 保持模块加载顺序与拆分前一致
 import { ProspectSuperSearchError, ProspectSuperSearchRunner } from "./prospect-super-search.js";
 import { ProspectWorkerService } from "./prospect-worker-service.js";
 import "./prospect-contact-enrichment.js"; // 保持模块加载顺序与拆分前一致
 import { finalizeCompanyContacts } from "./contact-engine.js";
-import { contactChannelsFromText, contactEnrichmentSource, createContactEnrichmentAttempt, mergeProspectContactEvidence, mergeWebsiteProbeCandidateProgress, providerContactEvidence, refreshContactEnrichmentAttempt, sourceRecordContactEvidence } from "./prospect-contact-enrichment.js";
+import {
+  contactChannelsFromText,
+  contactEnrichmentSource,
+  createContactEnrichmentAttempt,
+  mergeProspectContactEvidence,
+  mergeWebsiteProbeCandidateProgress,
+  providerContactEvidence,
+  refreshContactEnrichmentAttempt,
+  sourceRecordContactEvidence,
+} from "./prospect-contact-enrichment.js";
 import { discoverProspectWebsite } from "./prospect-website-discovery.js";
 import { loadLocalEnv } from "./runtime-env.js";
 import "./swagger.js"; // 保持模块加载顺序与拆分前一致
 import { createOpenApiDocument } from "./swagger.js";
-import { agentApiRequestSchema, assertAgentApiToolRisk, classifyAgentApiRequest, deniedAgentApiReason, normalizeAgentApiPath, redactAgentApiData, routeTemplateMatches } from "./agent-api-policy.js";
+import {
+  agentApiRequestSchema,
+  assertAgentApiToolRisk,
+  classifyAgentApiRequest,
+  deniedAgentApiReason,
+  normalizeAgentApiPath,
+  redactAgentApiData,
+  routeTemplateMatches,
+} from "./agent-api-policy.js";
 import { requestAgentInternalApi } from "./agent-internal-http.js";
 import { resolveBackendHost } from "./server-network.js";
 import "./website-lead-ingress-settings.js"; // 保持模块加载顺序与拆分前一致
@@ -195,44 +305,82 @@ import { validateTradeObservationCursorSecurity } from "./trade-observation-list
 import "./market-opportunity-list.js"; // 保持模块加载顺序与拆分前一致
 import { validateMarketOpportunityCursorSecurity } from "./market-opportunity-list.js";
 import "./prospect-campaigns.js"; // 保持模块加载顺序与拆分前一致
-import { activateProspectCampaign, createProspectCampaign, getProspectCampaign, prospectCampaignEtag, ProspectCampaignRequestError } from "./prospect-campaigns.js";
+import {
+  activateProspectCampaign,
+  createProspectCampaign,
+  getProspectCampaign,
+  prospectCampaignEtag,
+  ProspectCampaignRequestError,
+} from "./prospect-campaigns.js";
 import "./prospect-lead-conversion.js"; // 保持模块加载顺序与拆分前一致
-import { PROSPECT_LEAD_SOURCE_CHANNEL, ProspectLeadConversionError } from "./prospect-lead-conversion.js";
+import {
+  PROSPECT_LEAD_SOURCE_CHANNEL,
+  ProspectLeadConversionError,
+} from "./prospect-lead-conversion.js";
 import "./prospect-customer-conversion.js"; // 保持模块加载顺序与拆分前一致
 import "./customer-intelligence.js"; // 保持模块加载顺序与拆分前一致
 import { generateCustomerIntelligenceSuggestion } from "./customer-intelligence.js";
 import "./customer-public-pool.js"; // 保持模块加载顺序与拆分前一致
 import { isPublicCustomer } from "./customer-public-pool.js";
-import {
-  ProspectCoverageMemoryError
-} from "./prospect-coverage-memory.js";
+import { ProspectCoverageMemoryError } from "./prospect-coverage-memory.js";
 import "./prospect-candidate-actions.js"; // 保持模块加载顺序与拆分前一致
 import "./prospect-qualification-workflow.js"; // 保持模块加载顺序与拆分前一致
 import { ProspectQualificationWorkflowError } from "./prospect-qualification-workflow.js";
 import "./prospect-qualification.js"; // 保持模块加载顺序与拆分前一致
 import { ProspectQualificationError } from "./prospect-qualification.js";
 import "./prospect-outreach-eligibility.js"; // 保持模块加载顺序与拆分前一致
-import { assertCrmOutreachEligible, assertProspectEmailOutreachEligible, ProspectOutreachEligibilityError } from "./prospect-outreach-eligibility.js";
+import {
+  assertCrmOutreachEligible,
+  assertProspectEmailOutreachEligible,
+  ProspectOutreachEligibilityError,
+} from "./prospect-outreach-eligibility.js";
 import "./prospect-outreach.js"; // 保持模块加载顺序与拆分前一致
 import { migrateProspectFollowUpTodos, recordProspectTouchpoint } from "./prospect-outreach.js";
 import "./email-tracking.js"; // 保持模块加载顺序与拆分前一致
-import { buildOutboundMessageId, buildTrackedEmailHtml, buildTrackedHtmlBody, normalizeMessageIdValue, setEmailTrackingRuntimeBaseUrl, validateEmailTrackingSecurity } from "./email-tracking.js";
+import {
+  buildOutboundMessageId,
+  buildTrackedEmailHtml,
+  buildTrackedHtmlBody,
+  normalizeMessageIdValue,
+  setEmailTrackingRuntimeBaseUrl,
+  validateEmailTrackingSecurity,
+} from "./email-tracking.js";
 import "./app-settings.js"; // 保持模块加载顺序与拆分前一致
 import { EMAIL_TRACKING_BASE_URL_KEY, getAppSetting } from "./app-settings.js";
 import { loadDeploySecrets } from "./deploy-config.js";
 import { InboundMailWatcher } from "./inbound-mail-watcher.js";
 import { recordCrmEmailTouchpoint } from "./email-touchpoints.js";
 import "./website-probe.js"; // 保持模块加载顺序与拆分前一致
-import { expireStaleWebsiteProbeAttempts, queueWebsiteProbe, WebsiteProbeError } from "./website-probe.js";
+import {
+  expireStaleWebsiteProbeAttempts,
+  queueWebsiteProbe,
+  WebsiteProbeError,
+} from "./website-probe.js";
 import "./prospect-identity-bootstrap.js"; // 保持模块加载顺序与拆分前一致
 import "./customs-export.js"; // 保持模块加载顺序与拆分前一致
 import "./procurement-signals.js"; // 保持模块加载顺序与拆分前一致
-import { linkProcurementContextToCustomer, linkProcurementContextToLead, recommendationReasonText } from "./procurement-signals.js";
+import {
+  linkProcurementContextToCustomer,
+  linkProcurementContextToLead,
+  recommendationReasonText,
+} from "./procurement-signals.js";
 import "./prospect-outcome-feedback.js"; // 保持模块加载顺序与拆分前一致
 import "./prospect-strategies.js"; // 保持模块加载顺序与拆分前一致
-import { approveProspectStrategy, listProspectStrategies, prospectStrategyEtag, ProspectStrategyRequestError, updateProspectStrategy } from "./prospect-strategies.js";
+import {
+  approveProspectStrategy,
+  listProspectStrategies,
+  prospectStrategyEtag,
+  ProspectStrategyRequestError,
+  updateProspectStrategy,
+} from "./prospect-strategies.js";
 import "./prospect-runs.js"; // 保持模块加载顺序与拆分前一致
-import { createProspectRun, getProspectRun, prospectRunEtag, ProspectRunRequestError, validateProspectRunSecurity } from "./prospect-runs.js";
+import {
+  createProspectRun,
+  getProspectRun,
+  prospectRunEtag,
+  ProspectRunRequestError,
+  validateProspectRunSecurity,
+} from "./prospect-runs.js";
 import "./prospect-schedules.js"; // 保持模块加载顺序与拆分前一致
 import { ProspectScheduleRequestError } from "./prospect-schedules.js";
 import "./organization-identity-conflict-review.js"; // 保持模块加载顺序与拆分前一致
@@ -242,7 +390,24 @@ import "./prospect-verification.js"; // 保持模块加载顺序与拆分前一�
 import { withProspectVerificationReport } from "./prospect-verification.js";
 import { refreshProspectScorecard } from "./prospect-scorecard.js";
 import "./types.js"; // 保持模块加载顺序与拆分前一致
-import { type AiModelConfig, type Customer, type Deal, type DealEvent, type Exam, type ExamAttempt, type ExamQuestion, type ExtractedWebsiteContact, type Lead, type LeadSourceEvent, type ProviderConnection, type ProviderEvidenceSnapshot, type Reminder, type SessionUser, type Todo, type WebsiteOpportunity } from "./types.js";
+import {
+  type AiModelConfig,
+  type Customer,
+  type Deal,
+  type DealEvent,
+  type Exam,
+  type ExamAttempt,
+  type ExamQuestion,
+  type ExtractedWebsiteContact,
+  type Lead,
+  type LeadSourceEvent,
+  type ProviderConnection,
+  type ProviderEvidenceSnapshot,
+  type Reminder,
+  type SessionUser,
+  type Todo,
+  type WebsiteOpportunity,
+} from "./types.js";
 import { type CompanyProfile, type TeamSystemSettings } from "./types.js";
 import { type Order } from "./types.js";
 import "./order-service.js"; // 保持模块加载顺序与拆分前一致
@@ -262,35 +427,48 @@ const communicationTarget = process.env.COMMUNICATION_API_ORIGIN?.trim() || "htt
 const communicationProxy = httpProxy.createProxyServer({
   target: communicationTarget,
   changeOrigin: false,
-  ws: true
+  ws: true,
 });
 communicationProxy.on("error", (error, _request, response) => {
   console.error(`Communication proxy failed: ${error.message}`);
   if (response && "writeHead" in response && !response.headersSent) {
     response.writeHead(502, { "content-type": "application/json; charset=utf-8" });
   }
-  if (response && "end" in response) response.end(JSON.stringify({ message: "Communication 服务暂不可用" }));
+  if (response && "end" in response)
+    response.end(JSON.stringify({ message: "Communication 服务暂不可用" }));
 });
 
-export async function synchronizeWhatsAppFollowup(todo: Todo, user: SessionUser, status: "pending" | "completed"): Promise<void> {
+export async function synchronizeWhatsAppFollowup(
+  todo: Todo,
+  user: SessionUser,
+  status: "pending" | "completed",
+): Promise<void> {
   const match = todo.triggerKey?.match(/^whatsapp-insight:[^:]+:([^:]+)$/u);
   if (!match) return;
   try {
-    const response = await fetch(`${communicationTarget}/api/v1/followups/${encodeURIComponent(match[1])}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json", authorization: `Bearer ${signToken(user)}` },
-      body: JSON.stringify({ status }),
-      signal: AbortSignal.timeout(5_000)
-    });
+    const response = await fetch(
+      `${communicationTarget}/api/v1/followups/${encodeURIComponent(match[1])}`,
+      {
+        method: "PATCH",
+        headers: { "content-type": "application/json", authorization: `Bearer ${signToken(user)}` },
+        body: JSON.stringify({ status }),
+        signal: AbortSignal.timeout(5_000),
+      },
+    );
     if (!response.ok && response.status !== 404) {
-      console.error("[communication-followup-sync]", { event: "followup_sync_failed", todoId: todo.id, status, httpStatus: response.status });
+      console.error("[communication-followup-sync]", {
+        event: "followup_sync_failed",
+        todoId: todo.id,
+        status,
+        httpStatus: response.status,
+      });
     }
   } catch (error) {
     console.error("[communication-followup-sync]", {
       event: "followup_sync_failed",
       todoId: todo.id,
       status,
-      error: error instanceof Error ? error.message : "unknown error"
+      error: error instanceof Error ? error.message : "unknown error",
     });
   }
 }
@@ -301,21 +479,22 @@ export async function synchronizeProspectQueue() {
   } catch (error) {
     console.error("[prospect-queue]", {
       event: "coordination_sync_failed",
-      code: typeof error === "object"
-        && error !== null
-        && "code" in error
-        ? String(error.code || "UNCLASSIFIED")
-        : "UNCLASSIFIED"
+      code:
+        typeof error === "object" && error !== null && "code" in error
+          ? String(error.code || "UNCLASSIFIED")
+          : "UNCLASSIFIED",
     });
   }
 }
 
 app.disable("x-powered-by");
 app.set("trust proxy", process.env.TRUST_PROXY_HOPS === "1" ? 1 : "loopback");
-const allowedOrigins = new Set((process.env.CORS_ORIGINS || "")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean));
+const allowedOrigins = new Set(
+  (process.env.CORS_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
 /**
  * 浏览器扩展的来源必须单独认。
  *
@@ -337,10 +516,12 @@ function originAllowed(origin?: string) {
   // 本机网页来源：http://127.0.0.1|localhost:<port>
   return /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin);
 }
-app.use(helmet({
-  contentSecurityPolicy: false,
-  crossOriginEmbedderPolicy: false
-}));
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+  }),
+);
 app.use((req, res, next) => {
   if (!originAllowed(req.headers.origin)) {
     res.status(403).json({ message: "不允许的请求来源" });
@@ -348,12 +529,14 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(cors({
-  credentials: true,
-  origin(origin, callback) {
-    callback(null, originAllowed(origin));
-  }
-}));
+app.use(
+  cors({
+    credentials: true,
+    origin(origin, callback) {
+      callback(null, originAllowed(origin));
+    },
+  }),
+);
 app.use("/whatsapp-plugin/api", (req, res) => {
   req.url = `/api${req.url}`;
   communicationProxy.web(req, res);
@@ -367,22 +550,32 @@ const MAIL_CENTER_UPLOAD_PATHS = new Set(["/api/mail-center/send", "/api/mail-ce
 const jsonBodyOptions = {
   verify(req: Request, _res: Response, buffer: Buffer) {
     if (String(req.url || "").startsWith("/api/integrations/webhooks/")) {
-      (req as typeof req & { integrationRawBody?: Buffer }).integrationRawBody = Buffer.from(buffer);
+      (req as typeof req & { integrationRawBody?: Buffer }).integrationRawBody =
+        Buffer.from(buffer);
     }
     // Meta Webhook 签名是对原始请求体算的，解析成 JSON 之后就验不了了
     if (String(req.url || "").startsWith("/api/social/meta/webhook/")) {
       (req as typeof req & { socialRawBody?: Buffer }).socialRawBody = Buffer.from(buffer);
     }
     if (String(req.url || "").split("?")[0] === "/api/website-leads") {
-      (req as typeof req & { websiteLeadRawBody?: Buffer }).websiteLeadRawBody = Buffer.from(buffer);
+      (req as typeof req & { websiteLeadRawBody?: Buffer }).websiteLeadRawBody =
+        Buffer.from(buffer);
     }
-  }
+  },
 };
-const defaultJsonParser = express.json({ ...jsonBodyOptions, limit: process.env.JSON_BODY_LIMIT || "3mb" });
+const defaultJsonParser = express.json({
+  ...jsonBodyOptions,
+  limit: process.env.JSON_BODY_LIMIT || "3mb",
+});
 // 12MB 附件按 base64 约 16MB，加上正文与 JSON 结构留到 20MB；服务端 12MB 解码后总量守门仍在路由里兜底。
-const mailCenterJsonParser = express.json({ ...jsonBodyOptions, limit: process.env.MAIL_CENTER_BODY_LIMIT || "20mb" });
+const mailCenterJsonParser = express.json({
+  ...jsonBodyOptions,
+  limit: process.env.MAIL_CENTER_BODY_LIMIT || "20mb",
+});
 app.use((req, res, next) => {
-  const path = String(req.url || "").split("?")[0].replace(/\/+$/u, "");
+  const path = String(req.url || "")
+    .split("?")[0]
+    .replace(/\/+$/u, "");
   const parser = MAIL_CENTER_UPLOAD_PATHS.has(path) ? mailCenterJsonParser : defaultJsonParser;
   parser(req, res, next);
 });
@@ -394,7 +587,7 @@ export const loginLimiter = rateLimit({
   standardHeaders: "draft-7",
   legacyHeaders: false,
   skipSuccessfulRequests: true,
-  message: { message: "登录尝试过于频繁，请稍后再试" }
+  message: { message: "登录尝试过于频繁，请稍后再试" },
 });
 
 const apiLimiter = rateLimit({
@@ -402,7 +595,7 @@ const apiLimiter = rateLimit({
   limit: ["test", "e2e"].includes(process.env.NODE_ENV || "") ? 100_000 : 600,
   standardHeaders: "draft-7",
   legacyHeaders: false,
-  message: { message: "请求过于频繁，请稍后再试" }
+  message: { message: "请求过于频繁，请稍后再试" },
 });
 app.use("/api", apiLimiter);
 
@@ -413,7 +606,7 @@ export const websiteLeadLimiter = rateLimit({
   limit: process.env.NODE_ENV === "test" ? 10_000 : 120,
   standardHeaders: "draft-7",
   legacyHeaders: false,
-  message: { message: "网站询盘请求过于频繁" }
+  message: { message: "网站询盘请求过于频繁" },
 });
 app.use("/api/integrations", integrationHttpRouter);
 
@@ -434,7 +627,8 @@ function iamBusinessPermission(req: Request) {
     if (pathName.includes("/bulk-delete")) return "packaging.delete";
     if (method === "GET") return "packaging.read";
     if (method === "DELETE") return "packaging.delete";
-    if (method === "POST" && /^\/api\/packaging-plans\/?$/u.test(pathName)) return "packaging.create";
+    if (method === "POST" && /^\/api\/packaging-plans\/?$/u.test(pathName))
+      return "packaging.create";
     return "packaging.update";
   }
   if (pathName.startsWith("/api/suppliers")) {
@@ -463,9 +657,17 @@ function iamBusinessPermission(req: Request) {
   return "";
 }
 
-export async function enforceIamTenantPermission(req: Request, res: Response, next: NextFunction, permissionCode: string) {
+export async function enforceIamTenantPermission(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+  permissionCode: string,
+) {
   if (isPlatformIdentity(req.user)) {
-    res.status(403).json({ message: "平台运维身份不能直接访问公司业务数据，请使用租户支持流程", permissionCode });
+    res.status(403).json({
+      message: "平台运维身份不能直接访问公司业务数据，请使用租户支持流程",
+      permissionCode,
+    });
     return;
   }
   if (!hasIamPermission(req.user, permissionCode)) {
@@ -475,7 +677,7 @@ export async function enforceIamTenantPermission(req: Request, res: Response, ne
   if (getStore().resolveIamDataScope) {
     req.user!.iamDataScope = {
       permissionCode,
-      ...await getStore().resolveIamDataScope!(req.user!, permissionCode)
+      ...(await getStore().resolveIamDataScope!(req.user!, permissionCode)),
     };
   } else {
     const scopes = req.user!.iamPermissions?.[permissionCode] || [];
@@ -484,183 +686,516 @@ export async function enforceIamTenantPermission(req: Request, res: Response, ne
       permissionCode,
       tenantWide: scopes.includes("tenant"),
       ownerIds: organizationWide
-        ? getStore().users.filter((user) => user.teamId === req.user!.teamId && user.status === "active").map((user) => user.id)
-        : scopes.includes("self") ? [req.user!.id] : []
+        ? getStore()
+            .users.filter((user) => user.teamId === req.user!.teamId && user.status === "active")
+            .map((user) => user.id)
+        : scopes.includes("self")
+          ? [req.user!.id]
+          : [],
     };
   }
   res.setHeader("X-Authorization-Source", "iam");
   next();
 }
 
-app.use(["/api/customers", "/api/leads", "/api/deals", "/api/suppliers"], requireAuth, asyncRoute(async (req, res, next) => {
-  const permissionCode = iamBusinessPermission(req);
-  if (!permissionCode) { next(); return; }
-  await enforceIamTenantPermission(req, res, next, permissionCode);
-}));
+app.use(
+  ["/api/customers", "/api/leads", "/api/deals", "/api/suppliers"],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const permissionCode = iamBusinessPermission(req);
+    if (!permissionCode) {
+      next();
+      return;
+    }
+    await enforceIamTenantPermission(req, res, next, permissionCode);
+  }),
+);
 
-app.use("/api/ai-background-research", requireAuth, asyncRoute(async (req, res, next) => {
-  const entityType = z.enum(["lead", "customer", "prospect"]).safeParse(req.body?.entityType);
-  if (!entityType.success) { next(); return; }
-  await enforceIamTenantPermission(
-    req,
-    res,
-    next,
-    entityType.data === "lead" ? "lead.read" : entityType.data === "customer" ? "customer.read" : "prospect.read"
-  );
-}));
+app.use(
+  "/api/ai-background-research",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const entityType = z.enum(["lead", "customer", "prospect"]).safeParse(req.body?.entityType);
+    if (!entityType.success) {
+      next();
+      return;
+    }
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      entityType.data === "lead"
+        ? "lead.read"
+        : entityType.data === "customer"
+          ? "customer.read"
+          : "prospect.read",
+    );
+  }),
+);
 
-app.use("/api/daily-reports", requireAuth, asyncRoute(async (req, res, next) => {
-  const permission = req.path.includes("/comments") ? "daily_report.comment" : req.method === "GET" ? "daily_report.read" : "daily_report.create";
-  await enforceIamTenantPermission(req, res, next, permission);
-}));
-app.use("/api/reports", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.path.includes("export") ? "report.export" : "report.read");
-}));
-app.use("/api/dashboard", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, "workspace.dashboard.read");
-}));
+app.use(
+  "/api/daily-reports",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const permission = req.path.includes("/comments")
+      ? "daily_report.comment"
+      : req.method === "GET"
+        ? "daily_report.read"
+        : "daily_report.create";
+    await enforceIamTenantPermission(req, res, next, permission);
+  }),
+);
+app.use(
+  "/api/reports",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.path.includes("export") ? "report.export" : "report.read",
+    );
+  }),
+);
+app.use(
+  "/api/dashboard",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(req, res, next, "workspace.dashboard.read");
+  }),
+);
 // 注意：/api/peers（同行管理）必须挂在这道闸门里。它的读接口用 canSeeOwner 过滤，
 // 而 canSeeOwner 在 iamPermissions 存在、iamDataScope 缺失时会一律判 false（见 auth.ts）。
 // iamDataScope 只由 enforceIamTenantPermission 填充，漏挂闸门 = 保存成功但列表永远为空。
-app.use(["/api/problems", "/api/competitors", "/api/case-studies", "/api/memos", "/api/plan-tasks", "/api/plan-templates", "/api/peers"], requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "workspace.dashboard.read" : "workspace.dashboard.manage");
-}));
-app.use(["/api/trade-documents", "/api/trade-document-imports", "/api/trade-document-templates", "/api/trade-document-recognition-templates", "/api/document-assets", "/api/document-defaults", "/api/quote-history"], requireAuth, asyncRoute(async (req, res, next) => {
-  const previewOnly = req.method === "POST" && req.path.endsWith("/preview-xlsx");
-  const managingAssets = req.originalUrl.startsWith("/api/document-assets") && req.method !== "GET";
-  const managingDefaults = req.originalUrl.startsWith("/api/document-defaults") && req.method !== "GET";
-  const uploadingProductImage = req.originalUrl.startsWith("/api/document-assets/upload") && req.body?.kind === "product";
-  await enforceIamTenantPermission(req, res, next, uploadingProductImage ? "product.manage" : managingAssets || managingDefaults ? "system.settings.manage" : req.method === "GET" || previewOnly ? "document.read" : "document.manage");
-}));
-app.use(["/api/tools/products", "/api/tools/product-categories"], requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "product.read" : "product.manage");
-}));
+app.use(
+  [
+    "/api/problems",
+    "/api/competitors",
+    "/api/case-studies",
+    "/api/memos",
+    "/api/plan-tasks",
+    "/api/plan-templates",
+    "/api/peers",
+  ],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "workspace.dashboard.read" : "workspace.dashboard.manage",
+    );
+  }),
+);
+app.use(
+  [
+    "/api/trade-documents",
+    "/api/trade-document-imports",
+    "/api/trade-document-templates",
+    "/api/trade-document-recognition-templates",
+    "/api/document-assets",
+    "/api/document-defaults",
+    "/api/quote-history",
+  ],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const previewOnly = req.method === "POST" && req.path.endsWith("/preview-xlsx");
+    const managingAssets =
+      req.originalUrl.startsWith("/api/document-assets") && req.method !== "GET";
+    const managingDefaults =
+      req.originalUrl.startsWith("/api/document-defaults") && req.method !== "GET";
+    const uploadingProductImage =
+      req.originalUrl.startsWith("/api/document-assets/upload") && req.body?.kind === "product";
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      uploadingProductImage
+        ? "product.manage"
+        : managingAssets || managingDefaults
+          ? "system.settings.manage"
+          : req.method === "GET" || previewOnly
+            ? "document.read"
+            : "document.manage",
+    );
+  }),
+);
+app.use(
+  ["/api/tools/products", "/api/tools/product-categories"],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "product.read" : "product.manage",
+    );
+  }),
+);
 // 财务票据/流水同样依赖 canSeeOwner 过滤，必须挂闸门填充 iamDataScope。
-app.use("/api/tools/finance", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "finance.read" : "finance.manage");
-}));
-app.use("/api/reminders", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "reminder.read" : "reminder.manage");
-}));
-app.use("/api/commission", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "commission.read" : "commission.manage");
-}));
-app.use("/api/internal-messages", requireAuth, asyncRoute(async (req, res, next) => {
-  const isReadAction = req.method === "GET" || req.path === "/read-all" || req.path.endsWith("/read");
-  const permission = isReadAction ? "message.read" : "message.send";
-  await enforceIamTenantPermission(req, res, next, permission);
-}));
-app.use("/api/accounts", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "member.read" : "member.manage");
-}));
-app.use(["/api/prospect-list", "/api/prospect-runs", "/api/prospect-super-search", "/api/prospect-schedules", "/api/prospect-campaigns", "/api/prospect-strategies"], requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "prospect.read" : "prospect.execute");
-}));
-app.use(["/api/prospect-agent-jobs", "/api/prospects", "/api/prospect-performance", "/api/prospect-strategy-suggestions"], requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, ["GET", "HEAD"].includes(req.method) ? "prospect.read" : "prospect.execute");
-}));
-app.use("/api/lead-finder", requireAuth, asyncRoute(async (req, res, next) => {
-  const readOnly = req.method === "GET" || req.path === "/parse-goal";
-  await enforceIamTenantPermission(req, res, next, readOnly ? "prospect.read" : "prospect.execute");
-}));
-app.use(["/api/tools/website-scrape", "/api/tools/website-opportunities", "/api/organization-relations", "/api/organization-identity-conflicts"], requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "prospect.read" : "prospect.execute");
-}));
-app.use(["/api/whatsapp", "/api/wecom"], requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "communication.read" : "communication.send");
-}));
-app.use(["/api/development-email", "/api/outbound-emails"], requireAuth, asyncRoute(async (req, res, next) => {
-  const readOnly = req.method === "GET" || req.path.endsWith("/draft");
-  await enforceIamTenantPermission(req, res, next, readOnly ? "communication.read" : "communication.send");
-}));
+app.use(
+  "/api/tools/finance",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "finance.read" : "finance.manage",
+    );
+  }),
+);
+app.use(
+  "/api/reminders",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "reminder.read" : "reminder.manage",
+    );
+  }),
+);
+app.use(
+  "/api/commission",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "commission.read" : "commission.manage",
+    );
+  }),
+);
+app.use(
+  "/api/internal-messages",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const isReadAction =
+      req.method === "GET" || req.path === "/read-all" || req.path.endsWith("/read");
+    const permission = isReadAction ? "message.read" : "message.send";
+    await enforceIamTenantPermission(req, res, next, permission);
+  }),
+);
+app.use(
+  "/api/accounts",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "member.read" : "member.manage",
+    );
+  }),
+);
+app.use(
+  [
+    "/api/prospect-list",
+    "/api/prospect-runs",
+    "/api/prospect-super-search",
+    "/api/prospect-schedules",
+    "/api/prospect-campaigns",
+    "/api/prospect-strategies",
+  ],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "prospect.read" : "prospect.execute",
+    );
+  }),
+);
+app.use(
+  [
+    "/api/prospect-agent-jobs",
+    "/api/prospects",
+    "/api/prospect-performance",
+    "/api/prospect-strategy-suggestions",
+  ],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      ["GET", "HEAD"].includes(req.method) ? "prospect.read" : "prospect.execute",
+    );
+  }),
+);
+app.use(
+  "/api/lead-finder",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const readOnly = req.method === "GET" || req.path === "/parse-goal";
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      readOnly ? "prospect.read" : "prospect.execute",
+    );
+  }),
+);
+app.use(
+  [
+    "/api/tools/website-scrape",
+    "/api/tools/website-opportunities",
+    "/api/organization-relations",
+    "/api/organization-identity-conflicts",
+  ],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "prospect.read" : "prospect.execute",
+    );
+  }),
+);
+app.use(
+  ["/api/whatsapp", "/api/wecom"],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "communication.read" : "communication.send",
+    );
+  }),
+);
+app.use(
+  ["/api/development-email", "/api/outbound-emails"],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const readOnly = req.method === "GET" || req.path.endsWith("/draft");
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      readOnly ? "communication.read" : "communication.send",
+    );
+  }),
+);
 // ⚠️ 邮件中心必须挂在这道闸上：canSeeOwner 在 IAM 账号下若无 iamDataScope 会直接返回 false
 // （auth.ts:321-322），而 iamDataScope 只由 enforceIamTenantPermission 填充。漏了这道闸，
 // 客户速查永远 total 0、旅程/单客户一律 404「客户不存在或无权访问」，且不报任何错误。
-app.use("/api/mail-center", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "communication.read" : "communication.send");
-}));
-app.use([
-  "/api/profile/send-development-email",
-  "/api/profile/test-email",
-  "/api/profile/inbound-mail/sync",
-  "/api/profile/inbound-mail/test",
-  /^\/api\/leads\/[^/]+\/send-email$/u,
-  /^\/api\/prospect-list\/[^/]+\/send-development-email$/u
-], requireAuth, asyncRoute(async (req, res, next) => {
-  const readOnly = req.path.includes("/inbound-mail/");
-  await enforceIamTenantPermission(req, res, next, readOnly ? "communication.read" : "communication.send");
-}));
-app.use("/api/agent", requireAuth, asyncRoute(async (req, res, next) => {
-  if (req.path.includes("sales-training") || req.path.includes("sales-distillation")) {
-    const personalPlaybookAction = req.path.endsWith("/activate") || req.path.includes("/activations/");
-    await enforceIamTenantPermission(req, res, next, req.method === "GET" || personalPlaybookAction ? "training.read" : "training.manage");
-    return;
-  }
-  const manage = req.method !== "GET" && (req.path.includes("knowledge") || req.path.includes("triggers") || req.path.includes("governance"));
-  await enforceIamTenantPermission(req, res, next, manage ? "agent.manage" : "agent.use");
-}));
-app.use(["/api/knowledge", "/api/exams", "/api/exam-questions", "/api/exam-attempts"], requireAuth, asyncRoute(async (req, res, next) => {
-  const knowledgeAssetSelfService = req.originalUrl.startsWith("/api/knowledge/assets")
-    && !req.path.endsWith("/publish")
-    && !req.path.endsWith("/archive")
-    && !req.path.endsWith("/batch");
-  const readLikeAction = req.method === "GET"
-    || knowledgeAssetSelfService
-    || req.path.endsWith("/submit")
-    || req.path.endsWith("/detail")
-    || req.path.endsWith("/start")
-    || req.originalUrl.startsWith("/api/exam-attempts/");
-  await enforceIamTenantPermission(req, res, next, readLikeAction ? "training.read" : "training.manage");
-}));
+app.use(
+  "/api/mail-center",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "communication.read" : "communication.send",
+    );
+  }),
+);
+app.use(
+  [
+    "/api/profile/send-development-email",
+    "/api/profile/test-email",
+    "/api/profile/inbound-mail/sync",
+    "/api/profile/inbound-mail/test",
+    /^\/api\/leads\/[^/]+\/send-email$/u,
+    /^\/api\/prospect-list\/[^/]+\/send-development-email$/u,
+  ],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const readOnly = req.path.includes("/inbound-mail/");
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      readOnly ? "communication.read" : "communication.send",
+    );
+  }),
+);
+app.use(
+  "/api/agent",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    if (req.path.includes("sales-training") || req.path.includes("sales-distillation")) {
+      const personalPlaybookAction =
+        req.path.endsWith("/activate") || req.path.includes("/activations/");
+      await enforceIamTenantPermission(
+        req,
+        res,
+        next,
+        req.method === "GET" || personalPlaybookAction ? "training.read" : "training.manage",
+      );
+      return;
+    }
+    const manage =
+      req.method !== "GET" &&
+      (req.path.includes("knowledge") ||
+        req.path.includes("triggers") ||
+        req.path.includes("governance"));
+    await enforceIamTenantPermission(req, res, next, manage ? "agent.manage" : "agent.use");
+  }),
+);
+app.use(
+  ["/api/knowledge", "/api/exams", "/api/exam-questions", "/api/exam-attempts"],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const knowledgeAssetSelfService =
+      req.originalUrl.startsWith("/api/knowledge/assets") &&
+      !req.path.endsWith("/publish") &&
+      !req.path.endsWith("/archive") &&
+      !req.path.endsWith("/batch");
+    const readLikeAction =
+      req.method === "GET" ||
+      knowledgeAssetSelfService ||
+      req.path.endsWith("/submit") ||
+      req.path.endsWith("/detail") ||
+      req.path.endsWith("/start") ||
+      req.originalUrl.startsWith("/api/exam-attempts/");
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      readLikeAction ? "training.read" : "training.manage",
+    );
+  }),
+);
 /**
  * 知识库训练工作台：读用 training.read、写用 training.manage。
  * 与文件中心同权限位 —— 训练库的上游就是文件中心，权限口径不该分叉。
  */
-app.use("/api/kb", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "training.read" : "training.manage");
-}));
-app.use("/api/products", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "product.read" : "product.manage");
-}));
-app.use("/api/shipments", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "shipment.read" : "shipment.manage");
-}));
-app.use("/api/orders", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "order.read" : "order.manage");
-}));
+app.use(
+  "/api/kb",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "training.read" : "training.manage",
+    );
+  }),
+);
+app.use(
+  "/api/products",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "product.read" : "product.manage",
+    );
+  }),
+);
+app.use(
+  "/api/shipments",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "shipment.read" : "shipment.manage",
+    );
+  }),
+);
+app.use(
+  "/api/orders",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "order.read" : "order.manage",
+    );
+  }),
+);
 // 文件存储层：读用 training.read（业务员默认有），写用 document.manage。
 // 必须走 enforceIamTenantPermission —— 它会填充 iamDataScope，而 canSeeOwner 在 IAM 账号下
 // 只认 iamDataScope（漏了这道闸，所有文件的可见性判定会一律 false 且不报错）。
-app.use("/api/files", requireAuth, asyncRoute(async (req, res, next) => {
-  const readLike = req.method === "GET" || req.method === "HEAD";
-  await enforceIamTenantPermission(req, res, next, readLike ? "training.read" : "document.manage");
-}));
-app.use("/api/storage", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "training.read" : "system.settings.manage");
-}));
-app.use("/api/import-export", requireAuth, asyncRoute(async (req, res, next) => {
-  const permission = req.path.includes("/customers/import") ? "customer.create"
-    : req.path.includes("/customers/export") ? "customer.export"
-      : req.method === "GET" ? "report.read" : "report.export";
-  await enforceIamTenantPermission(req, res, next, permission);
-}));
-app.use("/api/customs-documents", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, "deal.quote.create");
-}));
-app.use("/api/tools/ocr", requireAuth, asyncRoute(async (req, res, next) => {
-  await enforceIamTenantPermission(req, res, next, req.method === "GET" ? "document.read" : "document.manage");
-}));
-app.use(["/api/v1/approval-workflows", "/api/v1/approval-instances", "/api/v1/approval-tasks"], requireAuth, asyncRoute(async (req, res, next) => {
-  const pathName = req.originalUrl.split("?")[0];
-  const permission = pathName.startsWith("/api/v1/approval-workflows")
-    ? (req.method === "GET" || pathName.endsWith("/resolve") ? "approval.read" : "approval.workflow.manage")
-    : pathName.startsWith("/api/v1/approval-tasks") && req.method !== "GET"
-      ? "approval.task.act"
-      : "approval.read";
-  await enforceIamTenantPermission(req, res, next, permission);
-}));
+app.use(
+  "/api/files",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const readLike = req.method === "GET" || req.method === "HEAD";
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      readLike ? "training.read" : "document.manage",
+    );
+  }),
+);
+app.use(
+  "/api/storage",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "training.read" : "system.settings.manage",
+    );
+  }),
+);
+app.use(
+  "/api/import-export",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const permission = req.path.includes("/customers/import")
+      ? "customer.create"
+      : req.path.includes("/customers/export")
+        ? "customer.export"
+        : req.method === "GET"
+          ? "report.read"
+          : "report.export";
+    await enforceIamTenantPermission(req, res, next, permission);
+  }),
+);
+app.use(
+  "/api/customs-documents",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(req, res, next, "deal.quote.create");
+  }),
+);
+app.use(
+  "/api/tools/ocr",
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    await enforceIamTenantPermission(
+      req,
+      res,
+      next,
+      req.method === "GET" ? "document.read" : "document.manage",
+    );
+  }),
+);
+app.use(
+  ["/api/v1/approval-workflows", "/api/v1/approval-instances", "/api/v1/approval-tasks"],
+  requireAuth,
+  asyncRoute(async (req, res, next) => {
+    const pathName = req.originalUrl.split("?")[0];
+    const permission = pathName.startsWith("/api/v1/approval-workflows")
+      ? req.method === "GET" || pathName.endsWith("/resolve")
+        ? "approval.read"
+        : "approval.workflow.manage"
+      : pathName.startsWith("/api/v1/approval-tasks") && req.method !== "GET"
+        ? "approval.task.act"
+        : "approval.read";
+    await enforceIamTenantPermission(req, res, next, permission);
+  }),
+);
 
-export function asyncRoute(handler: (req: Request, res: Response, next: NextFunction) => Promise<void>) {
+export function asyncRoute(
+  handler: (req: Request, res: Response, next: NextFunction) => Promise<void>,
+) {
   return (req: Request, res: Response, next: NextFunction) => {
     handler(req, res, next).catch(next);
   };
@@ -669,12 +1204,10 @@ export function asyncRoute(handler: (req: Request, res: Response, next: NextFunc
 export async function persistCandidateChanges(
   store: CrmStore,
   candidates: WebsiteOpportunity[],
-  persistOtherState = true
+  persistOtherState = true,
 ) {
   const scoredAt = new Date().toISOString();
-  candidates.forEach((candidate) =>
-    refreshProspectScorecard(store, candidate, scoredAt)
-  );
+  candidates.forEach((candidate) => refreshProspectScorecard(store, candidate, scoredAt));
   const candidateIds = [...new Set(candidates.map((item) => item.id))];
   if (store.persistProspectCandidates) {
     if (candidateIds.length) {
@@ -691,86 +1224,84 @@ export function requestCorrelationId(req: Request) {
   return provided ? provided.slice(0, 100) : randomUUID();
 }
 
-export function sendProspectCampaignError(
-  res: Response,
-  error: unknown
-) {
-  if (!(error instanceof ProspectCampaignRequestError)
-    && !(error instanceof ProspectStrategyRequestError)
-    && !(error instanceof ProspectRunRequestError)
-    && !(error instanceof ProspectScheduleRequestError)
-    && !(error instanceof ProspectSuperSearchError)) return false;
+export function sendProspectCampaignError(res: Response, error: unknown) {
+  if (
+    !(error instanceof ProspectCampaignRequestError) &&
+    !(error instanceof ProspectStrategyRequestError) &&
+    !(error instanceof ProspectRunRequestError) &&
+    !(error instanceof ProspectScheduleRequestError) &&
+    !(error instanceof ProspectSuperSearchError)
+  )
+    return false;
   res.status(error.status).json({
     message: error.message,
     errorCode: error.code,
-    ...error.details
+    ...error.details,
   });
   return true;
 }
 
-export function sendProspectLeadConversionError(
-  res: Response,
-  error: unknown
-) {
+export function sendProspectLeadConversionError(res: Response, error: unknown) {
   if (error instanceof ProspectLeadConversionError) {
     res.status(error.status).json({
       message: error.message,
-      errorCode: error.code
+      errorCode: error.code,
     });
     return true;
   }
   if (!(error instanceof ProspectCoverageMemoryError)) return false;
-  const status = error.code === "PROSPECT_COVERAGE_INVALID"
-    ? 400
-    : [
-        "PROSPECT_COVERAGE_CONCURRENCY_RETRY_EXHAUSTED",
-        "PROSPECT_COVERAGE_CACHE_UNAVAILABLE",
-        "PROSPECT_COVERAGE_COMMIT_OUTCOME_UNKNOWN"
-      ].includes(error.code)
-      ? 503
+  const status =
+    error.code === "PROSPECT_COVERAGE_INVALID"
+      ? 400
       : [
-          "PROSPECT_COVERAGE_NOT_ELIGIBLE",
-          "PROSPECT_COVERAGE_REPLAY_CONFLICT",
-          "PROSPECT_COVERAGE_TEAM_BUSY"
-        ].includes(error.code)
-        ? 409
-        : 500;
+            "PROSPECT_COVERAGE_CONCURRENCY_RETRY_EXHAUSTED",
+            "PROSPECT_COVERAGE_CACHE_UNAVAILABLE",
+            "PROSPECT_COVERAGE_COMMIT_OUTCOME_UNKNOWN",
+          ].includes(error.code)
+        ? 503
+        : [
+              "PROSPECT_COVERAGE_NOT_ELIGIBLE",
+              "PROSPECT_COVERAGE_REPLAY_CONFLICT",
+              "PROSPECT_COVERAGE_TEAM_BUSY",
+            ].includes(error.code)
+          ? 409
+          : 500;
   res.status(status).json({
     message: error.message,
-    errorCode: error.code
+    errorCode: error.code,
   });
   return true;
 }
 
-export function sendProspectQualificationError(
-  res: Response,
-  error: unknown
-) {
-  if (error instanceof ProspectQualificationWorkflowError
-    || error instanceof ProspectOutreachEligibilityError) {
+export function sendProspectQualificationError(res: Response, error: unknown) {
+  if (
+    error instanceof ProspectQualificationWorkflowError ||
+    error instanceof ProspectOutreachEligibilityError
+  ) {
     res.status(error.status).json({
       message: error.message,
-      errorCode: error.code
+      errorCode: error.code,
     });
     return true;
   }
   if (!(error instanceof ProspectQualificationError)) return false;
-  const status = error.code.endsWith("_NOT_FOUND") ? 404
-    : error.code.includes("STALE")
-      || error.code.includes("CONFLICT")
-      || error.code.includes("TRANSITION")
+  const status = error.code.endsWith("_NOT_FOUND")
+    ? 404
+    : error.code.includes("STALE") ||
+        error.code.includes("CONFLICT") ||
+        error.code.includes("TRANSITION")
       ? 409
       : 400;
   res.status(status).json({
     message: error.message,
-    errorCode: error.code
+    errorCode: error.code,
   });
   return true;
 }
 
 export function setProspectRunEtag(
   res: Response,
-  payload: { run: { id: string; revision: number } }
+  payload: { run: { id: string; revision: number } },
 ) {
   res.setHeader("ETag", prospectRunEtag(payload.run));
   res.setHeader("Cache-Control", "no-store");
@@ -796,9 +1327,13 @@ export function createInternalNotification(input: {
   idempotencyKey?: string;
 }) {
   if (input.senderId === input.recipientId) return null;
-  if (input.idempotencyKey && getStore().internalMessages.some((item) =>
-    item.recipientId === input.recipientId && item.idempotencyKey === input.idempotencyKey
-  )) {
+  if (
+    input.idempotencyKey &&
+    getStore().internalMessages.some(
+      (item) =>
+        item.recipientId === input.recipientId && item.idempotencyKey === input.idempotencyKey,
+    )
+  ) {
     return null;
   }
   const now = new Date().toISOString();
@@ -811,36 +1346,41 @@ export function createInternalNotification(input: {
     type: "system" as const,
     subject: input.subject,
     content: input.content,
-    relatedType: input.relatedType || "" as const,
+    relatedType: input.relatedType || ("" as const),
     relatedId: input.relatedId || "",
     idempotencyKey: input.idempotencyKey,
     readAt: "",
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
   getStore().internalMessages.unshift(message);
   return message;
 }
 
-export function notifyNewLead(lead: Pick<Lead, "id" | "company" | "contact" | "source" | "ownerId" | "teamId">) {
+export function notifyNewLead(
+  lead: Pick<Lead, "id" | "company" | "contact" | "source" | "ownerId" | "teamId">,
+) {
   const store = getStore();
-  const recipients = store.users.filter((user) =>
-    user.status === "active"
-    && user.teamId === lead.teamId
-    && (user.id === lead.ownerId || user.role === "manager" || user.role === "admin")
+  const recipients = store.users.filter(
+    (user) =>
+      user.status === "active" &&
+      user.teamId === lead.teamId &&
+      (user.id === lead.ownerId || user.role === "manager" || user.role === "admin"),
   );
   const content = `${lead.company || "新线索"}${lead.contact ? ` · ${lead.contact}` : ""} 已进入线索管理${lead.source ? `，来源：${lead.source}` : ""}。`;
   return recipients
-    .map((recipient) => createInternalNotification({
-      senderId: "system",
-      recipientId: recipient.id,
-      teamId: recipient.teamId,
-      subject: "新线索提醒",
-      content,
-      relatedType: "lead",
-      relatedId: lead.id,
-      idempotencyKey: `lead-notification:${lead.id}:${recipient.id}`
-    }))
+    .map((recipient) =>
+      createInternalNotification({
+        senderId: "system",
+        recipientId: recipient.id,
+        teamId: recipient.teamId,
+        subject: "新线索提醒",
+        content,
+        relatedType: "lead",
+        relatedId: lead.id,
+        idempotencyKey: `lead-notification:${lead.id}:${recipient.id}`,
+      }),
+    )
     .filter((message): message is NonNullable<typeof message> => Boolean(message));
 }
 
@@ -848,7 +1388,10 @@ export function canManageTraining(user?: SessionUser) {
   return hasIamPermission(user, "training.manage");
 }
 
-export function canSeeKnowledgeAsset(user: SessionUser, asset: ReturnType<typeof getStore>["knowledgeAssets"][number]) {
+export function canSeeKnowledgeAsset(
+  user: SessionUser,
+  asset: ReturnType<typeof getStore>["knowledgeAssets"][number],
+) {
   const teamId = knowledgeAssetTeamId(getStore(), asset);
   if (teamId !== user.teamId || isPlatformIdentity(user)) return false;
   if (asset.status === "published") return true;
@@ -865,20 +1408,21 @@ export function normalizeKnowledgeSource(rawUrl: string) {
   if (parsed.protocol !== "https:") throw new Error("资料链接必须使用 HTTPS");
   if (parsed.username || parsed.password) throw new Error("资料链接不能包含账号或密码");
   const hostname = parsed.hostname.toLowerCase().replace(/\.$/u, "");
-  const blockedHost = hostname === "localhost"
-    || hostname.endsWith(".localhost")
-    || hostname === "0.0.0.0"
-    || hostname === "::1"
-    || /^127\./u.test(hostname)
-    || /^10\./u.test(hostname)
-    || /^192\.168\./u.test(hostname)
-    || /^169\.254\./u.test(hostname)
-    || /^172\.(?:1[6-9]|2\d|3[01])\./u.test(hostname);
+  const blockedHost =
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname === "0.0.0.0" ||
+    hostname === "::1" ||
+    /^127\./u.test(hostname) ||
+    /^10\./u.test(hostname) ||
+    /^192\.168\./u.test(hostname) ||
+    /^169\.254\./u.test(hostname) ||
+    /^172\.(?:1[6-9]|2\d|3[01])\./u.test(hostname);
   if (!hostname || blockedHost) throw new Error("资料链接不能指向本机或内网地址");
   const isBaidu = hostname === "pan.baidu.com" || hostname === "yun.baidu.com";
   return {
     sourceUrl: parsed.toString(),
-    sourceType: isBaidu ? "baidu_share" as const : "external_url" as const
+    sourceType: isBaidu ? ("baidu_share" as const) : ("external_url" as const),
   };
 }
 
@@ -921,7 +1465,8 @@ export function canAccessExam(user: SessionUser, exam: Exam) {
   if (canManageTraining(user)) return true;
   if (exam.status !== "published") return false;
   const assignments = getStore().examAssignments.filter((item) => item.examId === exam.id);
-  if (assignments.length) return assignments.some((item) => item.userId === user.id && item.teamId === user.teamId);
+  if (assignments.length)
+    return assignments.some((item) => item.userId === user.id && item.teamId === user.teamId);
   if (user.iamPermissions) return hasIamPermission(user, "training.read");
   return exam.targetRole === "all" || exam.targetRole === user.role;
 }
@@ -933,7 +1478,7 @@ export function canUseExamQuestion(user: SessionUser, question: ExamQuestion) {
 type BusinessCardRecognizer = (
   dataUrl: string,
   mime: "image/png" | "image/jpeg" | "image/webp",
-  config: AiModelConfig
+  config: AiModelConfig,
 ) => Promise<BusinessCardRecognition>;
 
 export let businessCardRecognizer: BusinessCardRecognizer = recognizeBusinessCard;
@@ -951,11 +1496,11 @@ type OutboundEmailDispatchObservation = {
   subject: string;
 };
 
-let outboundEmailDispatchObserver:
-  ((event: OutboundEmailDispatchObservation) => void) | null = null;
+let outboundEmailDispatchObserver: ((event: OutboundEmailDispatchObservation) => void) | null =
+  null;
 
 export function setOutboundEmailDispatchObserverForTest(
-  observer: ((event: OutboundEmailDispatchObservation) => void) | null
+  observer: ((event: OutboundEmailDispatchObservation) => void) | null,
 ) {
   if (process.env.NODE_ENV !== "test") {
     throw new Error("邮件派发观察器只能在测试环境使用");
@@ -970,36 +1515,57 @@ function validateOutboundEmailConfiguration(user: ReturnType<typeof getStore>["u
   const smtpPort = Number(user.smtpPort || 465);
   const smtpSecure = user.smtpSecure ?? true;
   if (smtpPort === 587 && smtpSecure) {
-    throw new Error("SMTP配置不匹配：端口 587 通常应选择 STARTTLS/普通；如果要使用 SSL/TLS，请把端口改为 465。");
+    throw new Error(
+      "SMTP配置不匹配：端口 587 通常应选择 STARTTLS/普通；如果要使用 SSL/TLS，请把端口改为 465。",
+    );
   }
   if (smtpPort === 465 && !smtpSecure) {
-    throw new Error("SMTP配置不匹配：端口 465 通常应选择 SSL/TLS；如果要使用 STARTTLS/普通，请把端口改为 587。");
+    throw new Error(
+      "SMTP配置不匹配：端口 465 通常应选择 SSL/TLS；如果要使用 STARTTLS/普通，请把端口改为 587。",
+    );
   }
   return { smtpPort, smtpSecure };
 }
 
-export async function sendOutboundEmail(user: ReturnType<typeof getStore>["users"][number], payload: { to: string; cc?: string; bcc?: string; subject: string; body: string; html?: string; attachments?: Array<{ filename: string; content: Buffer; contentType?: string; cid?: string }>; messageId?: string; inReplyTo?: string; references?: string; appendOptOut?: boolean; htmlAlways?: boolean }) {
+export async function sendOutboundEmail(
+  user: ReturnType<typeof getStore>["users"][number],
+  payload: {
+    to: string;
+    cc?: string;
+    bcc?: string;
+    subject: string;
+    body: string;
+    html?: string;
+    attachments?: Array<{ filename: string; content: Buffer; contentType?: string; cid?: string }>;
+    messageId?: string;
+    inReplyTo?: string;
+    references?: string;
+    appendOptOut?: boolean;
+    htmlAlways?: boolean;
+  },
+) {
   outboundEmailDispatchObserver?.({
     userId: user.id,
     to: payload.to,
-    subject: payload.subject
+    subject: payload.subject,
   });
   const { smtpPort, smtpSecure } = validateOutboundEmailConfiguration(user);
   const streamTransport = ["test", "e2e"].includes(process.env.NODE_ENV || "");
   const transport = streamTransport
     ? nodemailer.createTransport({ streamTransport: true, newline: "unix", buffer: true })
     : nodemailer.createTransport({
-      host: user.smtpHost,
-      port: smtpPort,
-      secure: smtpSecure,
-      auth: {
-        user: user.smtpUser,
-        pass: user.smtpPassword
-      }
-    });
+        host: user.smtpHost,
+        port: smtpPort,
+        secure: smtpSecure,
+        auth: {
+          user: user.smtpUser,
+          pass: user.smtpPassword,
+        },
+      });
   const messageId = payload.messageId || buildOutboundMessageId();
   // 退订提示是「营销群发」的合规尾缀；邮件中心手工写信走 appendOptOut:false，别给客户添堵。
-  const appendOptOut = payload.appendOptOut !== false && process.env.OUTBOUND_EMAIL_APPEND_OPTOUT !== "false";
+  const appendOptOut =
+    payload.appendOptOut !== false && process.env.OUTBOUND_EMAIL_APPEND_OPTOUT !== "false";
   const optOutBody = appendOptOut
     ? `${payload.body.trim()}\n\nIf you prefer not to receive further emails, reply with "unsubscribe".`
     : payload.body;
@@ -1007,8 +1573,12 @@ export async function sendOutboundEmail(user: ReturnType<typeof getStore>["users
   // 群发管线维持原样（开了追踪才有 HTML），避免影响投递习惯。
   // 富文本正文（payload.html）走 buildTrackedHtmlBody：同样的链接改写 + 像素 + 版式包装。
   const tracked = payload.html
-    ? buildTrackedHtmlBody(payload.html, messageId, { trackingOptional: payload.htmlAlways === true })
-    : buildTrackedEmailHtml(optOutBody, messageId, { trackingOptional: payload.htmlAlways === true });
+    ? buildTrackedHtmlBody(payload.html, messageId, {
+        trackingOptional: payload.htmlAlways === true,
+      })
+    : buildTrackedEmailHtml(optOutBody, messageId, {
+        trackingOptional: payload.htmlAlways === true,
+      });
   const mailOptions = {
     messageId,
     from: `"${user.emailSenderName || user.name}" <${user.outboundEmail}>`,
@@ -1023,18 +1593,20 @@ export async function sendOutboundEmail(user: ReturnType<typeof getStore>["users
     ...(payload.references ? { references: payload.references } : {}),
     ...(payload.attachments?.length ? { attachments: payload.attachments } : {}),
     headers: {
-      "List-Unsubscribe": `<mailto:${user.outboundEmail}?subject=unsubscribe>`
+      "List-Unsubscribe": `<mailto:${user.outboundEmail}?subject=unsubscribe>`,
     },
     // DKIM 签名（可选）：在编译阶段由 nodemailer 生成 DKIM-Signature 头，
     // streamTransport 编译出的原文与最终投递的 raw 逐字节一致，签名随之生效。
-    ...(user.dkimDomain && user.dkimSelector && user.dkimPrivateKey ? {
-      dkim: {
-        domainName: user.dkimDomain,
-        keySelector: user.dkimSelector,
-        privateKey: user.dkimPrivateKey
-      }
-    } : {}),
-    ...(tracked ? { html: tracked.html } : {})
+    ...(user.dkimDomain && user.dkimSelector && user.dkimPrivateKey
+      ? {
+          dkim: {
+            domainName: user.dkimDomain,
+            keySelector: user.dkimSelector,
+            privateKey: user.dkimPrivateKey,
+          },
+        }
+      : {}),
+    ...(tracked ? { html: tracked.html } : {}),
   };
   /**
    * 自己编译原始 MIME 再投递，有两个原因：
@@ -1042,14 +1614,15 @@ export async function sendOutboundEmail(user: ReturnType<typeof getStore>["users
    * 2) 保证「投出去的」与「留在已发送里的」是逐字节同一封。
    * （用内存流 transport 编译：这是 nodemailer 的公开 API，不必去碰它的内部子路径。）
    */
-  const raw = streamTransport
-    ? null
-    : await compileOutboundRawMessage(mailOptions);
+  const raw = streamTransport ? null : await compileOutboundRawMessage(mailOptions);
   const info = raw
     ? await transport.sendMail({
-      envelope: { from: user.outboundEmail, to: [payload.to, payload.cc, payload.bcc].filter(Boolean).join(",") },
-      raw
-    })
+        envelope: {
+          from: user.outboundEmail,
+          to: [payload.to, payload.cc, payload.bcc].filter(Boolean).join(","),
+        },
+        raw,
+      })
     : await transport.sendMail(mailOptions);
   /**
    * 把副本写进发件账号的「已发送」。
@@ -1060,7 +1633,9 @@ export async function sendOutboundEmail(user: ReturnType<typeof getStore>["users
   if (raw) {
     const archive = await archiveMessageToSentFolder(user, raw, { date: new Date() });
     if (!archive.ok && !archive.skipped) {
-      console.warn(`[outbound-email] 归档到已发送失败（不影响本次发送）：${archive.error || "未知原因"}`);
+      console.warn(
+        `[outbound-email] 归档到已发送失败（不影响本次发送）：${archive.error || "未知原因"}`,
+      );
     }
   }
   // 必须回我们自己写进邮件头的 messageId：raw 模式下 nodemailer 会按 transport 名另造一个
@@ -1070,7 +1645,11 @@ export async function sendOutboundEmail(user: ReturnType<typeof getStore>["users
 
 /** 用内存流 transport 把一封邮件编译成原始 MIME（不产生任何网络请求）。 */
 async function compileOutboundRawMessage(mailOptions: nodemailer.SendMailOptions) {
-  const compiler = nodemailer.createTransport({ streamTransport: true, newline: "unix", buffer: true });
+  const compiler = nodemailer.createTransport({
+    streamTransport: true,
+    newline: "unix",
+    buffer: true,
+  });
   const compiled = await compiler.sendMail(mailOptions);
   if (!Buffer.isBuffer(compiled.message)) throw new Error("编译邮件原文失败");
   return compiled.message;
@@ -1095,7 +1674,7 @@ export function recordOutboundEmailLog(
     dispatchError?: string;
     senderEmail?: string;
     sentAt: string;
-  }
+  },
 ) {
   const messageId = normalizeMessageIdValue(String(input.messageId || ""));
   if (!messageId) return undefined;
@@ -1121,7 +1700,7 @@ export function recordOutboundEmailLog(
     sentAt: input.sentAt,
     openCount: 0,
     clickCount: 0,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   };
   store.outboundEmailLogs.unshift(log);
   if (store.outboundEmailLogs.length > 20000) {
@@ -1135,7 +1714,9 @@ function positiveEnvironmentNumber(name: string, fallback: number) {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 }
 
-export async function emailDomainAuthentication(user: ReturnType<typeof getStore>["users"][number]) {
+export async function emailDomainAuthentication(
+  user: ReturnType<typeof getStore>["users"][number],
+) {
   const domain = (user.outboundEmail || "").trim().toLowerCase().split("@")[1] || "";
   if (!domain) throw new Error("请先填写有效的发件邮箱");
   const txt = async (name: string) => {
@@ -1146,19 +1727,21 @@ export async function emailDomainAuthentication(user: ReturnType<typeof getStore
     }
   };
   const configuredSelectors = (process.env.EMAIL_DKIM_SELECTORS || "")
-    .split(",").map((item) => item.trim()).filter(Boolean);
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
   const selectors = configuredSelectors.length
     ? configuredSelectors
     : ["default", "selector1", "selector2", "google", "s1", "mail"];
   const [rootRecords, dmarcRecords, ...dkimRecords] = await Promise.all([
     txt(domain),
     txt(`_dmarc.${domain}`),
-    ...selectors.map((selector) => txt(`${selector}._domainkey.${domain}`))
+    ...selectors.map((selector) => txt(`${selector}._domainkey.${domain}`)),
   ]);
   const spfRecord = rootRecords.find((record) => /^v=spf1\b/i.test(record)) || "";
   const dmarcRecord = dmarcRecords.find((record) => /^v=dmarc1\b/i.test(record)) || "";
   const dkimIndex = dkimRecords.findIndex((records) =>
-    records.some((record) => /^v=dkim1\b/i.test(record) || /\bp=/i.test(record))
+    records.some((record) => /^v=dkim1\b/i.test(record) || /\bp=/i.test(record)),
   );
   return {
     domain,
@@ -1169,55 +1752,68 @@ export async function emailDomainAuthentication(user: ReturnType<typeof getStore
       ok: dkimIndex >= 0,
       selector: dkimIndex >= 0 ? selectors[dkimIndex] : "",
       checkedSelectors: selectors,
-      definitive: configuredSelectors.length > 0
-    }
+      definitive: configuredSelectors.length > 0,
+    },
   };
 }
 
 function assertOutboundEmailRiskPolicy(
   store: ReturnType<typeof getStore>,
   user: ReturnType<typeof getStore>["users"][number],
-  recipient: string
+  recipient: string,
 ) {
   const now = Date.now();
-  const sentLogs = store.outboundEmailLogs.filter((item) =>
-    item.ownerId === user.id
-    && (item.dispatchStatus || "sent") === "sent"
+  const sentLogs = store.outboundEmailLogs.filter(
+    (item) => item.ownerId === user.id && (item.dispatchStatus || "sent") === "sent",
   );
   const dailyLimit = positiveEnvironmentNumber(
     "OUTBOUND_EMAIL_DAILY_LIMIT",
-    ["test", "e2e"].includes(process.env.NODE_ENV || "") ? 10_000 : 50
+    ["test", "e2e"].includes(process.env.NODE_ENV || "") ? 10_000 : 50,
   );
   const dayStart = new Date();
   dayStart.setHours(0, 0, 0, 0);
-  if (sentLogs.filter((item) => new Date(item.sentAt).getTime() >= dayStart.getTime()).length >= dailyLimit) {
+  if (
+    sentLogs.filter((item) => new Date(item.sentAt).getTime() >= dayStart.getTime()).length >=
+    dailyLimit
+  ) {
     throw new Error(`发信保护：今天已达到每邮箱 ${dailyLimit} 封上限`);
   }
   const domain = recipient.trim().toLowerCase().split("@")[1] || "";
   const domainWindowMinutes = positiveEnvironmentNumber("OUTBOUND_EMAIL_DOMAIN_WINDOW_MINUTES", 10);
   const domainLimit = positiveEnvironmentNumber("OUTBOUND_EMAIL_DOMAIN_WINDOW_LIMIT", 5);
   const domainSince = now - domainWindowMinutes * 60_000;
-  const domainCount = sentLogs.filter((item) =>
-    item.to.toLowerCase().endsWith(`@${domain}`)
-    && new Date(item.sentAt).getTime() >= domainSince
+  const domainCount = sentLogs.filter(
+    (item) =>
+      item.to.toLowerCase().endsWith(`@${domain}`) &&
+      new Date(item.sentAt).getTime() >= domainSince,
   ).length;
   if (domain && domainCount >= domainLimit) {
-    throw new Error(`发信保护：同一收件域名 ${domainWindowMinutes} 分钟内最多发送 ${domainLimit} 封`);
+    throw new Error(
+      `发信保护：同一收件域名 ${domainWindowMinutes} 分钟内最多发送 ${domainLimit} 封`,
+    );
   }
   const bounceWindowDays = positiveEnvironmentNumber("OUTBOUND_EMAIL_BOUNCE_WINDOW_DAYS", 7);
-  const recent = sentLogs.filter((item) => new Date(item.sentAt).getTime() >= now - bounceWindowDays * 86_400_000);
+  const recent = sentLogs.filter(
+    (item) => new Date(item.sentAt).getTime() >= now - bounceWindowDays * 86_400_000,
+  );
   const minSample = positiveEnvironmentNumber("OUTBOUND_EMAIL_BOUNCE_MIN_SAMPLE", 20);
   const maxBouncePercent = positiveEnvironmentNumber("OUTBOUND_EMAIL_MAX_BOUNCE_PERCENT", 10);
   if (recent.length >= minSample) {
-    const bouncePercent = recent.filter((item) => item.bouncedAt).length * 100 / recent.length;
+    const bouncePercent = (recent.filter((item) => item.bouncedAt).length * 100) / recent.length;
     if (bouncePercent >= maxBouncePercent) {
-      throw new Error(`发信保护：近 ${bounceWindowDays} 天退信率 ${bouncePercent.toFixed(1)}%，已暂停外发`);
+      throw new Error(
+        `发信保护：近 ${bounceWindowDays} 天退信率 ${bouncePercent.toFixed(1)}%，已暂停外发`,
+      );
     }
   }
 }
 
 class OutboundEmailDispatchError extends Error {
-  constructor(message: string, readonly errorCode: string, readonly statusCode = 409) {
+  constructor(
+    message: string,
+    readonly errorCode: string,
+    readonly statusCode = 409,
+  ) {
     super(message);
   }
 }
@@ -1236,38 +1832,55 @@ export async function dispatchOutboundEmail(
     sequenceId?: string;
     executionId?: string;
     messageId?: string;
-  }
+  },
 ) {
   validateOutboundEmailConfiguration(user);
   const requestId = input.requestId.trim();
-  if (!requestId) throw new OutboundEmailDispatchError("缺少发信请求编号", "OUTBOUND_EMAIL_REQUEST_ID_REQUIRED", 400);
-  const payloadHash = createHash("sha256").update(JSON.stringify({
-    entityType: input.entityType,
-    entityId: input.entityId,
-    to: input.to.trim().toLowerCase(),
-    subject: input.subject,
-    body: input.body
-  })).digest("hex");
-  const existing = store.outboundEmailLogs.find((item) =>
-    item.ownerId === user.id && item.requestId === requestId
+  if (!requestId)
+    throw new OutboundEmailDispatchError(
+      "缺少发信请求编号",
+      "OUTBOUND_EMAIL_REQUEST_ID_REQUIRED",
+      400,
+    );
+  const payloadHash = createHash("sha256")
+    .update(
+      JSON.stringify({
+        entityType: input.entityType,
+        entityId: input.entityId,
+        to: input.to.trim().toLowerCase(),
+        subject: input.subject,
+        body: input.body,
+      }),
+    )
+    .digest("hex");
+  const existing = store.outboundEmailLogs.find(
+    (item) => item.ownerId === user.id && item.requestId === requestId,
   );
   if (existing) {
     if (existing.payloadHash !== payloadHash) {
-      throw new OutboundEmailDispatchError("该 requestId 已用于不同邮件内容", "OUTBOUND_EMAIL_IDEMPOTENCY_CONFLICT");
+      throw new OutboundEmailDispatchError(
+        "该 requestId 已用于不同邮件内容",
+        "OUTBOUND_EMAIL_IDEMPOTENCY_CONFLICT",
+      );
     }
     if ((existing.dispatchStatus || "sent") === "sent") {
       return { log: existing, replayed: true };
     }
     throw new OutboundEmailDispatchError(
       "上一请求的 SMTP 结果尚不能安全确认，系统已阻止重复发送；请先到已发送邮箱核对",
-      "OUTBOUND_EMAIL_DISPATCH_UNCERTAIN"
+      "OUTBOUND_EMAIL_DISPATCH_UNCERTAIN",
     );
   }
-  if (process.env.OUTBOUND_EMAIL_REQUIRE_DNS_AUTH === "true"
-    && !["test", "e2e"].includes(process.env.NODE_ENV || "")) {
+  if (
+    process.env.OUTBOUND_EMAIL_REQUIRE_DNS_AUTH === "true" &&
+    !["test", "e2e"].includes(process.env.NODE_ENV || "")
+  ) {
     const authentication = await emailDomainAuthentication(user);
-    if (!authentication.spf.ok || !authentication.dmarc.ok
-      || (authentication.dkim.definitive && !authentication.dkim.ok)) {
+    if (
+      !authentication.spf.ok ||
+      !authentication.dmarc.ok ||
+      (authentication.dkim.definitive && !authentication.dkim.ok)
+    ) {
       throw new Error("发信保护：发件域名未通过 SPF、DMARC 或已配置 DKIM selector 检查");
     }
   }
@@ -1288,7 +1901,7 @@ export async function dispatchOutboundEmail(
     payloadHash,
     dispatchStatus: "pending",
     senderEmail: user.outboundEmail || "",
-    sentAt: createdAt
+    sentAt: createdAt,
   })!;
   await store.persist();
   try {
@@ -1296,7 +1909,7 @@ export async function dispatchOutboundEmail(
       to: input.to,
       subject: input.subject,
       body: input.body,
-      messageId: `<${log.messageId}>`
+      messageId: `<${log.messageId}>`,
     });
     log.dispatchStatus = "sent";
     log.dispatchError = "";
@@ -1311,18 +1924,43 @@ export async function dispatchOutboundEmail(
   }
 }
 
-export function outboundEmailError(error: unknown, user: ReturnType<typeof getStore>["users"][number]) {
+export function outboundEmailError(
+  error: unknown,
+  user: ReturnType<typeof getStore>["users"][number],
+) {
   const message = error instanceof Error ? error.message : String(error || "");
-  if (message.startsWith("请先") || message.startsWith("SMTP配置不匹配") || message.startsWith("发信保护")) return message;
-  const code = typeof error === "object" && error && "code" in error ? String((error as { code?: unknown }).code || "") : "";
-  const response = typeof error === "object" && error && "response" in error ? String((error as { response?: unknown }).response || "") : "";
+  if (
+    message.startsWith("请先") ||
+    message.startsWith("SMTP配置不匹配") ||
+    message.startsWith("发信保护")
+  )
+    return message;
+  const code =
+    typeof error === "object" && error && "code" in error
+      ? String((error as { code?: unknown }).code || "")
+      : "";
+  const response =
+    typeof error === "object" && error && "response" in error
+      ? String((error as { response?: unknown }).response || "")
+      : "";
   const raw = `${message} ${response}`.trim();
   const lower = raw.toLowerCase();
-  if (code === "EAUTH" || raw.includes("535") || lower.includes("invalid login") || lower.includes("authentication")) {
+  if (
+    code === "EAUTH" ||
+    raw.includes("535") ||
+    lower.includes("invalid login") ||
+    lower.includes("authentication")
+  ) {
     return "SMTP认证失败：请确认 SMTP账号 是完整邮箱，授权码不是网页登录密码，并且邮箱后台已开启 SMTP 服务。QQ邮箱请使用“授权码/客户端专用密码”。";
   }
-  if (code === "ESOCKET" || code === "ECONNECTION" || code === "ETIMEDOUT" || lower.includes("wrong version number") || lower.includes("ssl")) {
-    return `SMTP连接失败：请检查服务器、端口和加密方式。当前配置为 ${user.smtpHost}:${user.smtpPort || 465}，${user.smtpSecure ?? true ? "SSL/TLS" : "STARTTLS/普通"}。`;
+  if (
+    code === "ESOCKET" ||
+    code === "ECONNECTION" ||
+    code === "ETIMEDOUT" ||
+    lower.includes("wrong version number") ||
+    lower.includes("ssl")
+  ) {
+    return `SMTP连接失败：请检查服务器、端口和加密方式。当前配置为 ${user.smtpHost}:${user.smtpPort || 465}，${(user.smtpSecure ?? true) ? "SSL/TLS" : "STARTTLS/普通"}。`;
   }
   if (raw.includes("550") || lower.includes("sender")) {
     return "SMTP发件人被拒绝：请确认发件邮箱、SMTP账号属于同一个邮箱账号，且服务商允许该账号外发。";
@@ -1333,7 +1971,7 @@ export function outboundEmailError(error: unknown, user: ReturnType<typeof getSt
 export function sendOutboundEmailFailure(
   res: Response,
   error: unknown,
-  user: ReturnType<typeof getStore>["users"][number]
+  user: ReturnType<typeof getStore>["users"][number],
 ) {
   if (error instanceof OutboundEmailDispatchError) {
     res.status(error.statusCode).json({ message: error.message, errorCode: error.errorCode });
@@ -1351,16 +1989,25 @@ export function examQuestionsFor(examId: string, user?: SessionUser) {
   const linked = linkedIds
     .map((questionId) => store.examQuestions.find((question) => question.id === questionId))
     .filter(Boolean) as ExamQuestion[];
-  const questions = linked.length ? linked : store.examQuestions.filter((question) => question.examId === examId);
+  const questions = linked.length
+    ? linked
+    : store.examQuestions.filter((question) => question.examId === examId);
   return user ? questions.filter((question) => canUseExamQuestion(user, question)) : questions;
 }
 
 export function bankQuestions(user?: SessionUser) {
   const store = getStore();
   return store.examQuestions
-    .filter((question) => question.examId === "bank" || !question.examId || !store.exams.some((exam) => exam.id === question.examId))
+    .filter(
+      (question) =>
+        question.examId === "bank" ||
+        !question.examId ||
+        !store.exams.some((exam) => exam.id === question.examId),
+    )
     .filter((question) => !user || canUseExamQuestion(user, question))
-    .sort((left, right) => String(right.updatedAt || "").localeCompare(String(left.updatedAt || "")));
+    .sort((left, right) =>
+      String(right.updatedAt || "").localeCompare(String(left.updatedAt || "")),
+    );
 }
 
 export function isSubmittedExamAttempt(attempt: ExamAttempt) {
@@ -1381,25 +2028,50 @@ export function examReport(user?: SessionUser) {
   });
   const totalAttempts = attempts.length;
   const passedAttempts = attempts.filter((attempt) => attempt.passed).length;
-  const averageScore = totalAttempts ? Math.round(attempts.reduce((sum, attempt) => sum + attempt.score, 0) / totalAttempts) : 0;
+  const averageScore = totalAttempts
+    ? Math.round(attempts.reduce((sum, attempt) => sum + attempt.score, 0) / totalAttempts)
+    : 0;
   const retakeAttempts = attempts.filter((attempt) => !attempt.passed).length;
-  const questionCount = canManageTraining(user) || !user ? bankQuestions(user).length : visibleExams.reduce((sum, exam) => sum + examQuestionsFor(exam.id, user).length, 0);
+  const questionCount =
+    canManageTraining(user) || !user
+      ? bankQuestions(user).length
+      : visibleExams.reduce((sum, exam) => sum + examQuestionsFor(exam.id, user).length, 0);
   const difficultyRows = ["easy", "medium", "hard"].map((difficulty) => {
-    const questions = canManageTraining(user) || !user ? bankQuestions(user) : visibleExams.flatMap((exam) => examQuestionsFor(exam.id, user));
+    const questions =
+      canManageTraining(user) || !user
+        ? bankQuestions(user)
+        : visibleExams.flatMap((exam) => examQuestionsFor(exam.id, user));
     const count = questions.filter((question) => question.difficulty === difficulty).length;
     return {
       difficulty,
       label: difficulty === "easy" ? "基础题" : difficulty === "hard" ? "高阶题" : "应用题",
       count,
-      ratio: questionCount ? Math.round((count / questionCount) * 100) : 0
+      ratio: questionCount ? Math.round((count / questionCount) * 100) : 0,
     };
   });
   const categoryRows = visibleExams.map((exam) => {
     const examAttempts = attempts.filter((attempt) => attempt.examId === exam.id);
     const participants = new Set(examAttempts.map((attempt) => attempt.userId)).size;
-    const passRate = examAttempts.length ? Math.round((examAttempts.filter((attempt) => attempt.passed).length / examAttempts.length) * 100) : canManageTraining(user) || !user ? exam.passRate : 0;
-    const avgScore = examAttempts.length ? Math.round(examAttempts.reduce((sum, attempt) => sum + attempt.score, 0) / examAttempts.length) : 0;
-    return { examId: exam.id, title: exam.title, category: exam.category, participants, passRate, avgScore };
+    const passRate = examAttempts.length
+      ? Math.round(
+          (examAttempts.filter((attempt) => attempt.passed).length / examAttempts.length) * 100,
+        )
+      : canManageTraining(user) || !user
+        ? exam.passRate
+        : 0;
+    const avgScore = examAttempts.length
+      ? Math.round(
+          examAttempts.reduce((sum, attempt) => sum + attempt.score, 0) / examAttempts.length,
+        )
+      : 0;
+    return {
+      examId: exam.id,
+      title: exam.title,
+      category: exam.category,
+      participants,
+      passRate,
+      avgScore,
+    };
   });
   const latestAttempts = attempts.slice(0, 6).map((attempt) => {
     const exam = store.exams.find((item) => item.id === attempt.examId);
@@ -1408,7 +2080,7 @@ export function examReport(user?: SessionUser) {
       ...attempt,
       examTitle: exam?.title || "未知考试",
       category: exam?.category || "未分类",
-      userName: user?.name || "未知用户"
+      userName: user?.name || "未知用户",
     };
   });
   return {
@@ -1419,7 +2091,7 @@ export function examReport(user?: SessionUser) {
     questionCount,
     categoryRows,
     difficultyRows,
-    latestAttempts
+    latestAttempts,
   };
 }
 
@@ -1438,10 +2110,15 @@ export async function sendProspectBatchEmail(
   recipient: string,
   subject: string,
   body: string,
-  requestId: string
+  requestId: string,
 ) {
   await store.reloadProspectQualificationTeam?.(owner.teamId);
-  const eligibility = assertProspectEmailOutreachEligible(store, candidate, recipient, new Date().toISOString());
+  const eligibility = assertProspectEmailOutreachEligible(
+    store,
+    candidate,
+    recipient,
+    new Date().toISOString(),
+  );
   const dispatch = await dispatchOutboundEmail(store, owner, {
     requestId,
     entityType: "prospect_candidate",
@@ -1449,7 +2126,7 @@ export async function sendProspectBatchEmail(
     to: eligibility.recipient,
     subject,
     body,
-    source: "prospect_batch_send"
+    source: "prospect_batch_send",
   });
   const sentAt = dispatch.log.sentAt;
   owner.lastDevelopmentEmailAt = sentAt;
@@ -1468,7 +2145,7 @@ export async function sendProspectBatchEmail(
     content: body,
     requestId,
     occurredAt: sentAt,
-    messageId: dispatch.log.messageId
+    messageId: dispatch.log.messageId,
   });
   await persistCandidateChanges(store, [candidate]);
   return { recipient: eligibility.recipient, sentAt, messageId: dispatch.log.messageId };
@@ -1479,51 +2156,55 @@ async function convertBatchCandidateToLead(
   store: ReturnType<typeof getStore>,
   owner: ReturnType<typeof getStore>["users"][number],
   candidate: WebsiteOpportunity,
-  requestIdPrefix: string
+  requestIdPrefix: string,
 ) {
   if (candidate.status === "synced" && candidate.leadId) return candidate.leadId;
   const convertedAt = new Date().toISOString();
-  const candidateEmail = (candidate.contactInfo || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu)?.[0]
-    || (candidate.extractedContacts || []).flatMap((item) => item.emails || [])[0]
-    || candidate.lastDevelopmentEmailTo
-    || "";
-  const conversion = createLeadFromSource({
-    ...owner,
-    authVersion: owner.authVersion ?? 1
-  } as SessionUser, {
-    company: candidate.company,
-    contact: candidate.contact,
-    country: candidate.country,
-    email: candidateEmail,
-    phone: "",
-    wechat: "",
-    source: "智能获客人工确认",
-    intent: "中",
-    stage: "新线索",
-    estimatedAmount: 0,
-    nextFollowAt: "",
-    remark: [candidate.business, candidate.description].filter(Boolean).join("；"),
-    inquiryContent: "",
-    sourceType: "outbound",
-    sourceChannel: PROSPECT_LEAD_SOURCE_CHANNEL,
-    sourceCampaign: (candidate.sourceLabel || "").slice(0, 120),
-    externalId: candidate.id,
-    sourceUrl: (candidate.website || "").slice(0, 500),
-    occurredAt: convertedAt,
-    rawPayload: {
-      candidateId: candidate.id,
-      tenantProspectId: candidate.tenantProspectId || "",
-      organizationId: candidate.organizationId || "",
-      convertedAt,
-      via: requestIdPrefix,
-      sourceEvidence: structuredClone(candidate.sourceEvidence || [])
-    }
-  });
+  const candidateEmail =
+    (candidate.contactInfo || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu)?.[0] ||
+    (candidate.extractedContacts || []).flatMap((item) => item.emails || [])[0] ||
+    candidate.lastDevelopmentEmailTo ||
+    "";
+  const conversion = createLeadFromSource(
+    {
+      ...owner,
+      authVersion: owner.authVersion ?? 1,
+    } as SessionUser,
+    {
+      company: candidate.company,
+      contact: candidate.contact,
+      country: candidate.country,
+      email: candidateEmail,
+      phone: "",
+      wechat: "",
+      source: "智能获客人工确认",
+      intent: "中",
+      stage: "新线索",
+      estimatedAmount: 0,
+      nextFollowAt: "",
+      remark: [candidate.business, candidate.description].filter(Boolean).join("；"),
+      inquiryContent: "",
+      sourceType: "outbound",
+      sourceChannel: PROSPECT_LEAD_SOURCE_CHANNEL,
+      sourceCampaign: (candidate.sourceLabel || "").slice(0, 120),
+      externalId: candidate.id,
+      sourceUrl: (candidate.website || "").slice(0, 500),
+      occurredAt: convertedAt,
+      rawPayload: {
+        candidateId: candidate.id,
+        tenantProspectId: candidate.tenantProspectId || "",
+        organizationId: candidate.organizationId || "",
+        convertedAt,
+        via: requestIdPrefix,
+        sourceEvidence: structuredClone(candidate.sourceEvidence || []),
+      },
+    },
+  );
   Object.assign(candidate, {
     status: "synced",
     leadId: conversion.lead.id,
     statusChangedAt: convertedAt,
-    excludedReason: ""
+    excludedReason: "",
   });
   migrateProspectFollowUpTodos(store, candidate, conversion.lead.id);
   await persistCandidateChanges(store, [candidate]);
@@ -1531,7 +2212,9 @@ async function convertBatchCandidateToLead(
 }
 
 function batchOwnerFor(batch: ProspectOutreachBatch) {
-  const owner = getStore().users.find((item) => item.id === batch.ownerId && item.status === "active");
+  const owner = getStore().users.find(
+    (item) => item.id === batch.ownerId && item.status === "active",
+  );
   if (!owner) throw new Error("批次所属账号不存在或已停用");
   return owner;
 }
@@ -1539,27 +2222,30 @@ function batchOwnerFor(batch: ProspectOutreachBatch) {
 export function procurementContextForCandidate(candidate: WebsiteOpportunity) {
   const store = getStore();
   const signals = store.procurementSignals
-    .filter((item) =>
-      item.teamId === candidate.teamId
-      && item.ownerId === candidate.ownerId
-      && item.prospectCandidateId === candidate.id
+    .filter(
+      (item) =>
+        item.teamId === candidate.teamId &&
+        item.ownerId === candidate.ownerId &&
+        item.prospectCandidateId === candidate.id,
     )
     .sort((left, right) => right.observedAt.localeCompare(left.observedAt));
   const recommendations = store.dealRecommendations
-    .filter((item) =>
-      item.teamId === candidate.teamId
-      && item.ownerId === candidate.ownerId
-      && item.prospectCandidateId === candidate.id
+    .filter(
+      (item) =>
+        item.teamId === candidate.teamId &&
+        item.ownerId === candidate.ownerId &&
+        item.prospectCandidateId === candidate.id,
     )
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
     .map((recommendation) => {
       const duplicateIds = new Set(recommendation.duplicateDealIds);
       const duplicateDeals = store.deals
-        .filter((deal) =>
-          duplicateIds.has(deal.id)
-          && deal.teamId === candidate.teamId
-          && deal.ownerId === candidate.ownerId
-          && !deal.archivedAt
+        .filter(
+          (deal) =>
+            duplicateIds.has(deal.id) &&
+            deal.teamId === candidate.teamId &&
+            deal.ownerId === candidate.ownerId &&
+            !deal.archivedAt,
         )
         .map((deal) => ({
           id: deal.id,
@@ -1567,29 +2253,25 @@ export function procurementContextForCandidate(candidate: WebsiteOpportunity) {
           product: deal.product,
           stage: deal.stage,
           amount: deal.amount,
-          currency: deal.currency
+          currency: deal.currency,
         }));
       return {
         ...recommendation,
         reasonTexts: recommendationReasonText(recommendation),
-        duplicateDeals
+        duplicateDeals,
       };
     });
   return { signals, recommendations };
 }
 
-export function ownedCustomersFor(user: SessionUser, scope: "mine" | "team" = "mine") {
+export function ownedCustomersFor(user: SessionUser, _scope: "mine" | "team" = "mine") {
   return getStore().customers.filter((customer) => {
     if (isPublicCustomer(customer)) return false;
     return canSeeOwner(user, customer.ownerId, customer.teamId);
   });
 }
 
-export function findWritableCustomer(
-  user: SessionUser,
-  customerId: string,
-  res: Response
-) {
+export function findWritableCustomer(user: SessionUser, customerId: string, res: Response) {
   const customer = getStore().customers.find((item) => item.id === customerId);
   if (!customer) {
     res.status(404).json({ message: "客户不存在" });
@@ -1624,12 +2306,19 @@ const leadSourceTypes = ["outbound", "inbound", "offline", "referral", "import"]
 import { entityDuplicateKey } from "./entity-duplicates.js";
 export { entityDuplicateKey };
 
-export function findDuplicateLead(store: ReturnType<typeof getStore>, teamId: string, company: string, country: string, excludeId = "") {
+export function findDuplicateLead(
+  store: ReturnType<typeof getStore>,
+  teamId: string,
+  company: string,
+  country: string,
+  excludeId = "",
+) {
   const key = entityDuplicateKey(company, country);
-  return store.leads.find((item) =>
-    item.id !== excludeId
-    && item.teamId === teamId
-    && entityDuplicateKey(item.company, item.country) === key
+  return store.leads.find(
+    (item) =>
+      item.id !== excludeId &&
+      item.teamId === teamId &&
+      entityDuplicateKey(item.company, item.country) === key,
   );
 }
 
@@ -1651,7 +2340,7 @@ export const leadWritableSchema = z.object({
   sourceChannel: z.string().max(80).optional().default("manual"),
   sourceCampaign: z.string().max(120).optional().default(""),
   externalId: z.string().max(180).optional().default(""),
-  sourceUrl: z.string().max(500).optional().default("")
+  sourceUrl: z.string().max(500).optional().default(""),
 });
 
 export type LeadIntake = z.infer<typeof leadWritableSchema> & {
@@ -1664,11 +2353,17 @@ export function createLeadFromSource(user: SessionUser, input: LeadIntake) {
   const sourceChannel = input.sourceChannel.trim() || "manual";
   const externalId = input.externalId.trim();
   if (externalId) {
-    const priorEvent = store.leadSourceEvents.find((event) =>
-      event.ownerId === user.id && event.channel === sourceChannel && event.externalId === externalId
+    const priorEvent = store.leadSourceEvents.find(
+      (event) =>
+        event.ownerId === user.id &&
+        event.channel === sourceChannel &&
+        event.externalId === externalId,
     );
-    const priorLead = priorEvent ? store.leads.find((lead) => lead.id === priorEvent.leadId) : undefined;
-    if (priorEvent && priorLead) return { lead: priorLead, sourceEvent: priorEvent, duplicate: true };
+    const priorLead = priorEvent
+      ? store.leads.find((lead) => lead.id === priorEvent.leadId)
+      : undefined;
+    if (priorEvent && priorLead)
+      return { lead: priorLead, sourceEvent: priorEvent, duplicate: true };
   }
 
   const receivedAt = new Date().toISOString();
@@ -1699,7 +2394,7 @@ export function createLeadFromSource(user: SessionUser, input: LeadIntake) {
     inquiryContent: input.inquiryContent,
     convertedCustomerId: "",
     convertedDealId: "",
-    createdAt: receivedAt
+    createdAt: receivedAt,
   };
   const sourceEvent: LeadSourceEvent = {
     id: `lse_${uniquePart}`,
@@ -1713,7 +2408,7 @@ export function createLeadFromSource(user: SessionUser, input: LeadIntake) {
     receivedAt,
     rawPayload: JSON.stringify(input.rawPayload ?? input),
     ownerId: user.id,
-    teamId: user.teamId
+    teamId: user.teamId,
   };
   store.leads.unshift(lead);
   store.leadSourceEvents.unshift(sourceEvent);
@@ -1724,13 +2419,20 @@ export function createLeadFromSource(user: SessionUser, input: LeadIntake) {
     content: `线索创建（来源：${lead.source} / ${sourceChannel}）`,
     operatorId: user.id,
     nextFollowAt: lead.nextFollowAt,
-    createdAt: receivedAt
+    createdAt: receivedAt,
   });
   notifyNewLead(lead);
   return { lead, sourceEvent, duplicate: false };
 }
 
-const pipelineStageRank: Record<string, number> = { "询盘": 1, "已联系": 2, "已报价": 3, "样品": 4, "谈判": 5, "成交": 6 };
+const pipelineStageRank: Record<string, number> = {
+  询盘: 1,
+  已联系: 2,
+  已报价: 3,
+  样品: 4,
+  谈判: 5,
+  成交: 6,
+};
 
 export function customerGradeFromHealth(health: number) {
   if (health >= 85) return "A" as const;
@@ -1739,33 +2441,48 @@ export function customerGradeFromHealth(health: number) {
   return "D" as const;
 }
 
-export function customerWithPipeline(customer: Customer, viewer?: SessionUser) {
+export function customerWithPipeline(customer: Customer, _viewer?: SessionUser) {
   const store = getStore();
-  const activeDeals = store.deals.filter((deal) => deal.customerId === customer.id && !deal.archivedAt && deal.stage !== "丢单" && deal.stage !== "成交");
-  const wonDeals = store.deals.filter((deal) => deal.customerId === customer.id && deal.stage === "成交");
+  const activeDeals = store.deals.filter(
+    (deal) =>
+      deal.customerId === customer.id &&
+      !deal.archivedAt &&
+      deal.stage !== "丢单" &&
+      deal.stage !== "成交",
+  );
+  const wonDeals = store.deals.filter(
+    (deal) => deal.customerId === customer.id && deal.stage === "成交",
+  );
   const activities = store.customerActivities
     .filter((activity) => activity.customerId === customer.id)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
-  const pipelineStage = activeDeals.reduce((best, deal) =>
-    (pipelineStageRank[deal.stage] || 0) > (pipelineStageRank[best] || 0) ? deal.stage : best, ""
+  const pipelineStage = activeDeals.reduce(
+    (best, deal) =>
+      (pipelineStageRank[deal.stage] || 0) > (pipelineStageRank[best] || 0) ? deal.stage : best,
+    "",
   );
   const pendingIntelligence = store.customerIntelligenceSuggestions
-    .filter((item) =>
-      item.teamId === customer.teamId
-      && item.ownerId === customer.ownerId
-      && item.customerId === customer.id
-      && item.status === "pending"
+    .filter(
+      (item) =>
+        item.teamId === customer.teamId &&
+        item.ownerId === customer.ownerId &&
+        item.customerId === customer.id &&
+        item.status === "pending",
     )
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   const response = {
     ...customer,
-    whatsappPhone: customer.whatsapp || store.whatsappBindings.find((binding) => binding.customerId === customer.id)?.phoneNumber || "",
+    whatsappPhone:
+      customer.whatsapp ||
+      store.whatsappBindings.find((binding) => binding.customerId === customer.id)?.phoneNumber ||
+      "",
     ownerName: store.users.find((user) => user.id === customer.ownerId)?.name || "未分配",
     previousOwnerName: store.users.find((user) => user.id === customer.previousOwnerId)?.name || "",
     releasedByName: store.users.find((user) => user.id === customer.releasedBy)?.name || "",
     activities: activities.map((activity) => ({
       ...activity,
-      operatorName: store.users.find((user) => user.id === activity.operatorId)?.name || "未知操作人"
+      operatorName:
+        store.users.find((user) => user.id === activity.operatorId)?.name || "未知操作人",
     })),
     lastActivityAt: activities[0]?.createdAt || "",
     grade: customer.grade || customerGradeFromHealth(customer.health),
@@ -1773,15 +2490,18 @@ export function customerWithPipeline(customer: Customer, viewer?: SessionUser) {
     lifecycleStatus: customer.lifecycleStatus || "open",
     wonDealCount: wonDeals.length,
     wonDealAmount: wonDeals.reduce((sum, deal) => sum + deal.amount, 0),
-    lastWonAt: customer.wonAt || wonDeals
-      .map((deal) => deal.closedAt || deal.stageChangedAt || "")
-      .filter(Boolean)
-      .sort((left, right) => right.localeCompare(left))[0] || "",
+    lastWonAt:
+      customer.wonAt ||
+      wonDeals
+        .map((deal) => deal.closedAt || deal.stageChangedAt || "")
+        .filter(Boolean)
+        .sort((left, right) => right.localeCompare(left))[0] ||
+      "",
     pipelineStage: pipelineStage || "暂无活跃商机",
     pipelineAmount: activeDeals.reduce((sum, deal) => sum + deal.amount, 0),
     activeDealCount: activeDeals.length,
     pendingIntelligence,
-    pendingIntelligenceCount: pendingIntelligence.length
+    pendingIntelligenceCount: pendingIntelligence.length,
   };
   // 这里的 whatsapp / whatsappPhone 都是**客户自己**的号码（whatsappPhone 只是把 WhatsApp
   // 绑定里的来电号码补进来做兜底），和 email / phone 同级，属于客户资料而不是业务员的个人账号。
@@ -1800,7 +2520,7 @@ const PROSPECT_STATUS_LABELS: Record<string, string> = {
   contactable: "可联系（已批准）",
   contacted: "已触达",
   synced: "已转线索/客户",
-  excluded: "已排除"
+  excluded: "已排除",
 };
 
 interface BackgroundResearchSource {
@@ -1840,23 +2560,26 @@ const BACKGROUND_RESEARCH_ANGLES: Array<{ id: string; name: string; focus: strin
   {
     id: "identity",
     name: "主体识别",
-    focus: "企业官网、注册主体与成立时间、总部地点、员工规模、主营业务。可搜索 \"<company> <country> official website\"、\"<company> company profile\" 等。"
+    focus:
+      '企业官网、注册主体与成立时间、总部地点、员工规模、主营业务。可搜索 "<company> <country> official website"、"<company> company profile" 等。',
   },
   {
     id: "business",
     name: "业务与产品",
-    focus: "主要产品线与品牌、服务的行业与市场、B2B 平台与社媒足迹（阿里巴巴、Made-in-China、LinkedIn 公司页等）、经销与代理网络。"
+    focus:
+      "主要产品线与品牌、服务的行业与市场、B2B 平台与社媒足迹（阿里巴巴、Made-in-China、LinkedIn 公司页等）、经销与代理网络。",
   },
   {
     id: "trade",
     name: "贸易信号",
-    focus: "进出口活动与海关贸易数据记录、从中国或第三方采购的线索、参展记录（广交会/行业展）、海外仓或采购办公室。"
+    focus:
+      "进出口活动与海关贸易数据记录、从中国或第三方采购的线索、参展记录（广交会/行业展）、海外仓或采购办公室。",
   },
   {
     id: "risk",
     name: "风险与信用",
-    focus: "诉讼与制裁合规名单、拖欠货款或贸易纠纷投诉、负面新闻、经营异常或破产信息。"
-  }
+    focus: "诉讼与制裁合规名单、拖欠货款或贸易纠纷投诉、负面新闻、经营异常或破产信息。",
+  },
 ];
 
 interface BackgroundResearchAngleContext {
@@ -1871,67 +2594,98 @@ interface BackgroundResearchAngleContext {
   knownContacts: string[];
 }
 
-function backgroundResearchAnglePrompt(angle: { id: string; name: string; focus: string }, context: BackgroundResearchAngleContext) {
+function backgroundResearchAnglePrompt(
+  angle: { id: string; name: string; focus: string },
+  context: BackgroundResearchAngleContext,
+) {
   return [
     `联网调研目标企业（调研角度：${angle.name}）：${context.company}`,
     `已知国家或地区：${context.country}`,
     context.website ? `已知官网：${context.website}` : "",
     `我方业务背景：${context.business}${context.products && context.products !== "待核实" ? `；主推产品：${context.products}` : ""}${context.grade ? `；客户分级：${context.grade}` : ""}${context.dealCount ? `；历史商机 ${context.dealCount} 个` : ""}`,
-    context.knownContacts.length ? `已掌握的联系方式（仅供消歧，勿重复调研）：${context.knownContacts.join("、")}` : "",
+    context.knownContacts.length
+      ? `已掌握的联系方式（仅供消歧，勿重复调研）：${context.knownContacts.join("、")}`
+      : "",
     `本角度调研重点：${angle.focus}`,
     "先判断搜索结果里的企业是否与目标企业为同一家（结合国家、业务背景判断）；同名但主体不符时不要采信其资料，并在 notes 里说明冲突。",
     "禁止引用 .cn、.hk、.mo、.tw 及中国境内网站。",
-    "只返回一个 JSON 对象：{\"facts\":[{\"label\":\"\",\"value\":\"\",\"source\":\"\"}],\"notes\":\"\"}；facts 给 2~6 条，每条 value 控制在一句话以内且必须来自本次 Web Search 的引用，source 填该条事实对应引用的 URL；本角度确实查不到时返回空数组并在 notes 说明原因。"
-  ].filter(Boolean).join("\n");
+    '只返回一个 JSON 对象：{"facts":[{"label":"","value":"","source":""}],"notes":""}；facts 给 2~6 条，每条 value 控制在一句话以内且必须来自本次 Web Search 的引用，source 填该条事实对应引用的 URL；本角度确实查不到时返回空数组并在 notes 说明原因。',
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 async function runNativeBackgroundResearchAngle(
   config: AiModelConfig,
   angle: { id: string; name: string; focus: string },
   context: BackgroundResearchAngleContext,
-  timeoutMs: number
+  timeoutMs: number,
 ): Promise<BackgroundResearchAngleResult> {
-  const emptyCheck = (status: BackgroundResearchProviderCheck["status"], message: string): BackgroundResearchAngleResult => ({
+  const emptyCheck = (
+    status: BackgroundResearchProviderCheck["status"],
+    message: string,
+  ): BackgroundResearchAngleResult => ({
     angleId: angle.id,
     angleName: angle.name,
     facts: [],
     notes: "",
     sources: [],
-    check: { providerId: `angle:${angle.id}`, providerName: angle.name, status, matchCount: 0, message }
+    check: {
+      providerId: `angle:${angle.id}`,
+      providerName: angle.name,
+      status,
+      matchCount: 0,
+      message,
+    },
   });
   try {
-    const result = await callAiModelWithWebSearch(config, backgroundResearchAnglePrompt(angle, context), 10_000, undefined, timeoutMs);
+    const result = await callAiModelWithWebSearch(
+      config,
+      backgroundResearchAnglePrompt(angle, context),
+      10_000,
+      undefined,
+      timeoutMs,
+    );
     const citations = result.citations.filter((item) => nativeResearchCitationAllowed(item.url));
     if (!result.usedSearch || !citations.length) {
-      return emptyCheck("failed", result.usedSearch ? "执行了联网搜索但没有返回合规引用" : "该角度未触发联网搜索");
+      return emptyCheck(
+        "failed",
+        result.usedSearch ? "执行了联网搜索但没有返回合规引用" : "该角度未触发联网搜索",
+      );
     }
     const parsed = extractJsonObject(result.content) as Record<string, unknown>;
     const sourceByUrl = new Map(citations.map((item) => [item.url, item]));
     const facts: BackgroundResearchFact[] = Array.isArray(parsed.facts)
-      ? (parsed.facts as unknown[]).flatMap((item) => {
-          if (!item || typeof item !== "object") return [];
-          const row = item as Record<string, unknown>;
-          if (typeof row.label !== "string" || typeof row.value !== "string") return [];
-          const value = researchText(row.value, "");
-          if (!value || value === "待核实") return [];
-          const sourceUrl = typeof row.source === "string" && sourceByUrl.has(row.source) ? row.source : "";
-          const citation = sourceUrl ? sourceByUrl.get(sourceUrl) : undefined;
-          return [{
-            label: row.label.slice(0, 60),
-            value: value.slice(0, 300),
-            group: angle.name,
-            sourceUrl: sourceUrl || undefined,
-            sourceTitle: citation ? citation.title || new URL(citation.url).hostname : undefined
-          }];
-        }).slice(0, 6)
+      ? (parsed.facts as unknown[])
+          .flatMap((item) => {
+            if (!item || typeof item !== "object") return [];
+            const row = item as Record<string, unknown>;
+            if (typeof row.label !== "string" || typeof row.value !== "string") return [];
+            const value = researchText(row.value, "");
+            if (!value || value === "待核实") return [];
+            const sourceUrl =
+              typeof row.source === "string" && sourceByUrl.has(row.source) ? row.source : "";
+            const citation = sourceUrl ? sourceByUrl.get(sourceUrl) : undefined;
+            return [
+              {
+                label: row.label.slice(0, 60),
+                value: value.slice(0, 300),
+                group: angle.name,
+                sourceUrl: sourceUrl || undefined,
+                sourceTitle: citation
+                  ? citation.title || new URL(citation.url).hostname
+                  : undefined,
+              },
+            ];
+          })
+          .slice(0, 6)
       : [];
-    const usedUrls = new Set(facts.map((fact) => fact.sourceUrl).filter(Boolean) as string[]);
     const sources = citations.map((citation) => ({
       title: citation.title || new URL(citation.url).hostname,
       url: citation.url,
       observedAt: new Date().toISOString(),
       detail: `${angle.name}角度来源`,
-      authority: `angle:${angle.id}`
+      authority: `angle:${angle.id}`,
     }));
     return {
       angleId: angle.id,
@@ -1944,8 +2698,12 @@ async function runNativeBackgroundResearchAngle(
         providerName: angle.name,
         status: facts.length ? "matched" : sources.length ? "empty" : "failed",
         matchCount: facts.length,
-        message: facts.length ? `${angle.name}命中 ${facts.length} 条事实、${sources.length} 个来源` : sources.length ? "有来源但没有提炼出可用事实" : "该角度未触发联网搜索"
-      }
+        message: facts.length
+          ? `${angle.name}命中 ${facts.length} 条事实、${sources.length} 个来源`
+          : sources.length
+            ? "有来源但没有提炼出可用事实"
+            : "该角度未触发联网搜索",
+      },
     };
   } catch (error) {
     const failure = providerErrorFromUnknown(error, "search");
@@ -1955,9 +2713,12 @@ async function runNativeBackgroundResearchAngle(
 
 async function runNativeBackgroundResearchAngles(
   config: AiModelConfig | null,
-  context: BackgroundResearchAngleContext
-): Promise<{ angles: BackgroundResearchAngleResult[]; sources: BackgroundResearchSource[]; facts: BackgroundResearchFact[] }> {
-  const providerName = config?.name || "模型原生 Web Search";
+  context: BackgroundResearchAngleContext,
+): Promise<{
+  angles: BackgroundResearchAngleResult[];
+  sources: BackgroundResearchSource[];
+  facts: BackgroundResearchFact[];
+}> {
   if (!config?.enabled || !config.apiKey) {
     return {
       angles: BACKGROUND_RESEARCH_ANGLES.map((angle) => ({
@@ -1971,11 +2732,11 @@ async function runNativeBackgroundResearchAngles(
           providerName: angle.name,
           status: "skipped" as const,
           matchCount: 0,
-          message: "未配置可用 AI 模型"
-        }
+          message: "未配置可用 AI 模型",
+        },
       })),
       sources: [],
-      facts: []
+      facts: [],
     };
   }
   if (nativeResearchCountryBlocked(context.country)) {
@@ -1990,14 +2751,16 @@ async function runNativeBackgroundResearchAngles(
         providerName: angle.name,
         status: "skipped" as const,
         matchCount: 0,
-        message: "按合规策略，中国及相关地区不执行自动网页联网背调"
-      }
+        message: "按合规策略，中国及相关地区不执行自动网页联网背调",
+      },
     }));
     return { angles: skipped, sources: [], facts: [] };
   }
   const timeoutMs = aiSearchTimeoutMs();
   const angles = await Promise.all(
-    BACKGROUND_RESEARCH_ANGLES.map((angle) => runNativeBackgroundResearchAngle(config, angle, context, timeoutMs))
+    BACKGROUND_RESEARCH_ANGLES.map((angle) =>
+      runNativeBackgroundResearchAngle(config, angle, context, timeoutMs),
+    ),
   );
   const seenUrls = new Set<string>();
   const sources: BackgroundResearchSource[] = [];
@@ -2017,13 +2780,13 @@ async function synthesizeBackgroundResearch(
   context: BackgroundResearchAngleContext,
   angles: BackgroundResearchAngleResult[],
   sources: BackgroundResearchSource[],
-  crmFacts: Array<{ label: string; value: string }>
+  crmFacts: Array<{ label: string; value: string }>,
 ): Promise<Record<string, unknown> | null> {
   const prompt = [
     "你是外贸企业尽调分析师。基于以下多角度联网调研结果与 CRM 内部资料，输出一份高信息密度的综合背调结论。",
     "硬性要求：summary 3~5 句，必须综合多个来源写出这个公司具体是做什么的、规模与贸易活跃度，不得写空话；verdict 一句话；score 为 0~100 整数，依据证据数量、质量与风险给出并说明理由；opportunities 2~4 条，结合我方业务背景写具体的生意机会；talkTracks 2~4 条首聊切入点，必须落到对方的具体业务细节上，禁止'请问您需要什么'式客套；risks 按证据写，没有就给一条 low；nextAction 一条可执行动作。",
     "所有判断只能基于提供的事实、来源与 CRM 资料，不得编造。",
-    "只返回一个 JSON 对象：{\"summary\":\"\",\"verdict\":\"\",\"score\":0,\"scoreReason\":\"\",\"opportunities\":[\"\"],\"talkTracks\":[\"\"],\"risks\":[{\"level\":\"high|medium|low\",\"title\":\"\",\"detail\":\"\"}],\"nextAction\":\"\"}",
+    '只返回一个 JSON 对象：{"summary":"","verdict":"","score":0,"scoreReason":"","opportunities":[""],"talkTracks":[""],"risks":[{"level":"high|medium|low","title":"","detail":""}],"nextAction":""}',
     JSON.stringify({
       target: { company: context.company, country: context.country, website: context.website },
       crmFacts,
@@ -2031,13 +2794,16 @@ async function synthesizeBackgroundResearch(
         angle: angle.angleName,
         status: angle.check.status,
         facts: angle.facts.map((fact) => ({ label: fact.label, value: fact.value })),
-        notes: angle.notes
+        notes: angle.notes,
       })),
-      sources: sources.map((source) => ({ title: source.title, url: source.url }))
-    })
+      sources: sources.map((source) => ({ title: source.title, url: source.url })),
+    }),
   ].join("\n");
   try {
-    const parsed = extractJsonObject(await callAiModel(config, prompt, 16_000)) as Record<string, unknown>;
+    const parsed = extractJsonObject(await callAiModel(config, prompt, 16_000)) as Record<
+      string,
+      unknown
+    >;
     return parsed && typeof parsed === "object" ? parsed : null;
   } catch {
     return null;
@@ -2047,58 +2813,81 @@ async function synthesizeBackgroundResearch(
 function backgroundResearchSources(
   candidates: WebsiteOpportunity[],
   sourceEvents: LeadSourceEvent[],
-  extra: BackgroundResearchSource[] = []
+  extra: BackgroundResearchSource[] = [],
 ) {
   const rows: BackgroundResearchSource[] = [...extra];
-  sourceEvents.forEach((event) => rows.push({
-    title: event.channel || "线索来源",
-    url: event.sourceUrl || "",
-    observedAt: event.receivedAt || event.occurredAt || ""
-  }));
+  sourceEvents.forEach((event) =>
+    rows.push({
+      title: event.channel || "线索来源",
+      url: event.sourceUrl || "",
+      observedAt: event.receivedAt || event.occurredAt || "",
+    }),
+  );
   candidates.forEach((candidate) => {
-    if (candidate.website) rows.push({
-      title: candidate.sourceLabel || "企业官网",
-      url: candidate.website,
-      observedAt: candidate.verifiedAt || candidate.createdAt
-    });
-    (candidate.sourceEvidence || []).forEach((evidence) => rows.push({
-      title: evidence.evidenceSummary || candidate.sourceLabel || "公开来源",
-      url: evidence.sourceUrl || evidence.officialWebsite || "",
-      observedAt: evidence.fetchedAt || candidate.createdAt
-    }));
-    (candidate.websiteProbeAttempts || []).filter((attempt) => attempt.evidence).slice(0, 1).forEach((attempt) => rows.push({
-      title: "官网公开资料核验",
-      url: attempt.evidence!.sourceUrl || attempt.sourceUrl,
-      observedAt: attempt.evidence!.observedAt || attempt.completedAt,
-      detail: [
-        attempt.evidence!.legalName || attempt.evidence!.organizationName || attempt.evidence!.pageTitle,
-        attempt.evidence!.businessCategory,
-        attempt.evidence!.addressCountry
-      ].filter(Boolean).join("；") || "官网公开信息验证",
-      authority: "controlled_website"
-    }));
+    if (candidate.website)
+      rows.push({
+        title: candidate.sourceLabel || "企业官网",
+        url: candidate.website,
+        observedAt: candidate.verifiedAt || candidate.createdAt,
+      });
+    (candidate.sourceEvidence || []).forEach((evidence) =>
+      rows.push({
+        title: evidence.evidenceSummary || candidate.sourceLabel || "公开来源",
+        url: evidence.sourceUrl || evidence.officialWebsite || "",
+        observedAt: evidence.fetchedAt || candidate.createdAt,
+      }),
+    );
+    (candidate.websiteProbeAttempts || [])
+      .filter((attempt) => attempt.evidence)
+      .slice(0, 1)
+      .forEach((attempt) =>
+        rows.push({
+          title: "官网公开资料核验",
+          url: attempt.evidence!.sourceUrl || attempt.sourceUrl,
+          observedAt: attempt.evidence!.observedAt || attempt.completedAt,
+          detail:
+            [
+              attempt.evidence!.legalName ||
+                attempt.evidence!.organizationName ||
+                attempt.evidence!.pageTitle,
+              attempt.evidence!.businessCategory,
+              attempt.evidence!.addressCountry,
+            ]
+              .filter(Boolean)
+              .join("；") || "官网公开信息验证",
+          authority: "controlled_website",
+        }),
+      );
   });
   const seen = new Set<string>();
-  return rows.filter((row) => {
-    const key = `${row.title}|${row.url}`;
-    if ((!row.title && !row.url) || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  }).slice(0, 12);
+  return rows
+    .filter((row) => {
+      const key = `${row.title}|${row.url}`;
+      if ((!row.title && !row.url) || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 12);
 }
 
 function nativeResearchCountryBlocked(country: string) {
-  return /^(?:cn|china|中国|中国大陆|中华人民共和国|hk|hong kong|香港|mo|macau|澳门|tw|taiwan|台湾)$/iu.test(country.trim());
+  return /^(?:cn|china|中国|中国大陆|中华人民共和国|hk|hong kong|香港|mo|macau|澳门|tw|taiwan|台湾)$/iu.test(
+    country.trim(),
+  );
 }
 
 function nativeResearchCitationAllowed(rawUrl: string) {
   try {
     const url = new URL(rawUrl);
     const host = url.hostname.toLocaleLowerCase("en-US").replace(/\.$/u, "");
-    return url.protocol === "https:"
-      && !url.username
-      && !url.password
-      && ![".cn", ".hk", ".mo", ".tw", ".中国", ".公司", ".网络"].some((suffix) => host.endsWith(suffix));
+    return (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      ![".cn", ".hk", ".mo", ".tw", ".中国", ".公司", ".网络"].some((suffix) =>
+        host.endsWith(suffix),
+      )
+    );
   } catch {
     return false;
   }
@@ -2106,10 +2895,10 @@ function nativeResearchCitationAllowed(rawUrl: string) {
 
 async function ensureBackgroundResearchWebsiteProbe(
   user: SessionUser,
-  candidates: WebsiteOpportunity[]
+  candidates: WebsiteOpportunity[],
 ): Promise<BackgroundResearchProviderCheck | null> {
-  const candidate = candidates.find((item) =>
-    item.ownerId === user.id && /^https:\/\//iu.test(item.website || "")
+  const candidate = candidates.find(
+    (item) => item.ownerId === user.id && /^https:\/\//iu.test(item.website || ""),
   );
   if (!candidate) return null;
   const latest = candidate.websiteProbeAttempts?.[0];
@@ -2119,7 +2908,7 @@ async function ensureBackgroundResearchWebsiteProbe(
       providerName: "官网公开资料核验",
       status: "matched",
       matchCount: 1,
-      message: "已复用官网公开信息验证结果"
+      message: "已复用官网公开信息验证结果",
     };
   }
   if (latest && ["queued", "running"].includes(latest.status)) {
@@ -2128,28 +2917,37 @@ async function ensureBackgroundResearchWebsiteProbe(
       providerName: "官网公开资料核验",
       status: "skipped",
       matchCount: 0,
-      message: "官网验证正在后台执行"
+      message: "官网验证正在后台执行",
     };
   }
   if (["test", "e2e"].includes(process.env.NODE_ENV || "")) return null;
   try {
-    await queueWebsiteProbe(getStore(), candidate, user.id, async (current) => {
-      await persistCandidateChanges(getStore(), [current], false);
-    }, { extractPublicContacts: websiteContactAiExtractor(user) });
+    await queueWebsiteProbe(
+      getStore(),
+      candidate,
+      user.id,
+      async (current) => {
+        await persistCandidateChanges(getStore(), [current], false);
+      },
+      { extractPublicContacts: websiteContactAiExtractor(user) },
+    );
     return {
       providerId: "controlled_website",
       providerName: "官网公开资料核验",
       status: "skipped",
       matchCount: 0,
-      message: "已进入官网公开资料核验队列，完成后重新背调即可复用结果"
+      message: "已进入官网公开资料核验队列，完成后重新背调即可复用结果",
     };
   } catch (error) {
     return {
       providerId: "controlled_website",
       providerName: "官网公开资料核验",
-      status: error instanceof WebsiteProbeError && error.code === "WEBSITE_PROBE_COUNTRY_BLOCKED" ? "skipped" : "failed",
+      status:
+        error instanceof WebsiteProbeError && error.code === "WEBSITE_PROBE_COUNTRY_BLOCKED"
+          ? "skipped"
+          : "failed",
       matchCount: 0,
-      message: error instanceof Error ? error.message : "官网验证未能启动"
+      message: error instanceof Error ? error.message : "官网验证未能启动",
     };
   }
 }
@@ -2169,7 +2967,7 @@ export const backgroundResearchRequestSchema = z.object({
   /** 本次背调由谁执行；省略则用团队「默认背调来源」 */
   source: z.enum(["crm", "ai", "cli"]).optional(),
   /** 走 CLI 时指定 Runner；省略则自动挑一台在线的 */
-  runnerId: z.string().trim().max(80).optional()
+  runnerId: z.string().trim().max(80).optional(),
 });
 
 /** 背调结论的完整载荷；CLI 通道会在骨架之上回填引擎产出的字段 */
@@ -2205,19 +3003,28 @@ type BackgroundResearchOutcome =
 
 export async function buildBackgroundResearch(
   user: SessionUser,
-  body: z.infer<typeof backgroundResearchRequestSchema>
+  body: z.infer<typeof backgroundResearchRequestSchema>,
 ): Promise<BackgroundResearchOutcome> {
   const store = getStore();
   const entityType = body.entityType as BackgroundResearchEntity;
-  const lead = entityType === "lead"
-    ? store.leads.find((item) => item.id === body.entityId && canSeeOwner(user, item.ownerId, item.teamId))
-    : undefined;
-  const customer = entityType === "customer"
-    ? store.customers.find((item) => item.id === body.entityId && canSeeOwner(user, item.ownerId, item.teamId))
-    : undefined;
-  const prospect = entityType === "prospect"
-    ? store.websiteOpportunities.find((item) => item.id === body.entityId && canSeeOwner(user, item.ownerId, item.teamId))
-    : undefined;
+  const lead =
+    entityType === "lead"
+      ? store.leads.find(
+          (item) => item.id === body.entityId && canSeeOwner(user, item.ownerId, item.teamId),
+        )
+      : undefined;
+  const customer =
+    entityType === "customer"
+      ? store.customers.find(
+          (item) => item.id === body.entityId && canSeeOwner(user, item.ownerId, item.teamId),
+        )
+      : undefined;
+  const prospect =
+    entityType === "prospect"
+      ? store.websiteOpportunities.find(
+          (item) => item.id === body.entityId && canSeeOwner(user, item.ownerId, item.teamId),
+        )
+      : undefined;
   if (!lead && !customer && !prospect) return null;
 
   const ownerId = lead?.ownerId || customer?.ownerId || prospect!.ownerId;
@@ -2225,20 +3032,27 @@ export async function buildBackgroundResearch(
   const linkedLeads = lead
     ? [lead]
     : prospect
-      ? (prospect.leadId ? store.leads.filter((item) => item.id === prospect.leadId) : [])
+      ? prospect.leadId
+        ? store.leads.filter((item) => item.id === prospect.leadId)
+        : []
       : store.leads.filter((item) => item.convertedCustomerId === customer!.id);
-  const sourceEvents = store.leadSourceEvents.filter((event) =>
-    linkedLeads.some((item) => item.id === event.leadId)
-    && event.ownerId === ownerId
-    && event.teamId === teamId
+  const sourceEvents = store.leadSourceEvents.filter(
+    (event) =>
+      linkedLeads.some((item) => item.id === event.leadId) &&
+      event.ownerId === ownerId &&
+      event.teamId === teamId,
   );
   const candidates = prospect
     ? [prospect]
-    : store.websiteOpportunities.filter((item) =>
-      item.ownerId === ownerId
-      && item.teamId === teamId
-      && (lead ? item.leadId === lead.id : item.customerId === customer!.id || linkedLeads.some((linked) => linked.id === item.leadId))
-    );
+    : store.websiteOpportunities.filter(
+        (item) =>
+          item.ownerId === ownerId &&
+          item.teamId === teamId &&
+          (lead
+            ? item.leadId === lead.id
+            : item.customerId === customer!.id ||
+              linkedLeads.some((linked) => linked.id === item.leadId)),
+      );
   const deals = customer ? store.deals.filter((deal) => deal.customerId === customer.id) : [];
   const activities = lead
     ? store.leadActivities.filter((item) => item.leadId === lead.id)
@@ -2246,17 +3060,26 @@ export async function buildBackgroundResearch(
       ? store.customerActivities.filter((item) => item.customerId === customer.id)
       : store.prospectTouchpoints.filter((item) => item.prospectCandidateId === prospect!.id);
   const suggestions = customer
-    ? store.customerIntelligenceSuggestions.filter((item) => item.customerId === customer.id && item.teamId === teamId && item.ownerId === ownerId)
+    ? store.customerIntelligenceSuggestions.filter(
+        (item) =>
+          item.customerId === customer.id && item.teamId === teamId && item.ownerId === ownerId,
+      )
     : [];
   const company = lead?.company || customer?.company || prospect!.company;
   const country = researchText(lead?.country || customer?.country || prospect?.country);
   const config = getAiConfig(user, "scoring");
   const candidate = candidates[0];
-  const business = researchText(candidate?.business || lead?.remark || deals[0]?.product, "尚无明确业务资料");
+  const business = researchText(
+    candidate?.business || lead?.remark || deals[0]?.product,
+    "尚无明确业务资料",
+  );
   const products = [
     ...deals.map((deal) => deal.product).filter(Boolean),
-    researchText(prospect?.business, "")
-  ].filter(Boolean).slice(0, 5).join("、");
+    researchText(prospect?.business, ""),
+  ]
+    .filter(Boolean)
+    .slice(0, 5)
+    .join("、");
   const researchContext: BackgroundResearchAngleContext = {
     entityType,
     company,
@@ -2266,54 +3089,77 @@ export async function buildBackgroundResearch(
     grade: customer ? String(customer.grade || customerGradeFromHealth(customer.health)) : "",
     dealCount: deals.length,
     website: researchText(customer?.website || prospect?.website || candidate?.website, ""),
-    knownContacts: [lead?.email, lead?.phone, customer?.email, customer?.phone].filter(Boolean).map(String).slice(0, 4)
+    knownContacts: [lead?.email, lead?.phone, customer?.email, customer?.phone]
+      .filter(Boolean)
+      .map(String)
+      .slice(0, 4),
   };
   const engineSettings = await readTeamAiEngineSettings(user.teamId);
-  const researchSource = resolveEngineSource(body.source, engineSettings.researchSource, RESEARCH_ENGINE_SOURCES);
+  const researchSource = resolveEngineSource(
+    body.source,
+    engineSettings.researchSource,
+    RESEARCH_ENGINE_SOURCES,
+  );
   // CLI 路径不在请求内做四路联网预检索与官网探针（2026-10-07 实测预检索 45s+，
   // 把「10 秒返回 202」的异步化形同虚设）：research skill 本来就要求 CLI 自己联网
   // 核查公开来源，CRM 只冻结 CRM 事实与硬约束进提示词，避免双重检索。
   const cliPresearch = researchSource === "cli";
   const anglesResult = cliPresearch
-    ? { angles: [], sources: [] as BackgroundResearchSource[], facts: [] as BackgroundResearchFact[] }
+    ? {
+        angles: [],
+        sources: [] as BackgroundResearchSource[],
+        facts: [] as BackgroundResearchFact[],
+      }
     : await runNativeBackgroundResearchAngles(config, researchContext);
   const nativeSearchSucceeded = anglesResult.sources.length > 0 || anglesResult.facts.length > 0;
-  const sourceChecks: BackgroundResearchProviderCheck[] = anglesResult.angles.map((angle) => angle.check);
-  const websiteProbeCheck = cliPresearch ? null : await ensureBackgroundResearchWebsiteProbe(user, candidates);
+  const sourceChecks: BackgroundResearchProviderCheck[] = anglesResult.angles.map(
+    (angle) => angle.check,
+  );
+  const websiteProbeCheck = cliPresearch
+    ? null
+    : await ensureBackgroundResearchWebsiteProbe(user, candidates);
   if (websiteProbeCheck) sourceChecks.push(websiteProbeCheck);
   const externalSources = anglesResult.sources;
   const sources = backgroundResearchSources(candidates, sourceEvents, [
     ...externalSources,
     ...suggestions.flatMap((item) =>
-    [item.sourceUrl, ...item.evidenceRefs].filter(Boolean).map((url) => ({
-      title: item.sourceLabel || "客户情报",
-      url,
-      observedAt: item.updatedAt || item.createdAt
-    }))
-  )]);
+      [item.sourceUrl, ...item.evidenceRefs].filter(Boolean).map((url) => ({
+        title: item.sourceLabel || "客户情报",
+        url,
+        observedAt: item.updatedAt || item.createdAt,
+      })),
+    ),
+  ]);
   const contactRows = lead
     ? [
         { channel: "联系人", value: researchText(lead.contact) },
         { channel: "邮箱", value: researchText(lead.email) },
-        { channel: "电话", value: researchText(lead.phone) }
+        { channel: "电话", value: researchText(lead.phone) },
       ]
     : customer
       ? [
           { channel: "联系人", value: researchText(customer.contact) },
-          { channel: "联系资料", value: researchText(customer.documentContact) }
+          { channel: "联系资料", value: researchText(customer.documentContact) },
         ]
       : [
           { channel: "联系人", value: researchText(prospect!.contact) },
           { channel: "公开联系方式", value: researchText(prospect!.contactInfo) },
-          { channel: "官网邮箱", value: researchText((prospect!.extractedContacts || []).flatMap((item) => item.emails || []).join(" ")) }
+          {
+            channel: "官网邮箱",
+            value: researchText(
+              (prospect!.extractedContacts || []).flatMap((item) => item.emails || []).join(" "),
+            ),
+          },
         ];
   const nativeContacts = anglesResult.facts
-    .filter((fact) => /邮箱|电话|联系|email|phone|whatsapp/iu.test(fact.label) || /@/.test(fact.value))
+    .filter(
+      (fact) => /邮箱|电话|联系|email|phone|whatsapp/iu.test(fact.label) || /@/.test(fact.value),
+    )
     .map((fact) => ({ channel: fact.label.slice(0, 40), value: fact.value.slice(0, 240) }))
     .slice(0, 5);
   const candidateContacts = candidates.flatMap((item) => [
     { channel: "公开联系人", value: researchText(item.contact) },
-    { channel: "公开联系方式", value: researchText(item.contactInfo) }
+    { channel: "公开联系方式", value: researchText(item.contactInfo) },
   ]);
   const seenContacts = new Set<string>();
   const usefulContacts = [...contactRows, ...candidateContacts, ...nativeContacts]
@@ -2326,32 +3172,54 @@ export async function buildBackgroundResearch(
     })
     .slice(0, 8);
   const nativeFacts = anglesResult.facts;
-  const facts = (lead
-    ? [
-        { label: "主体", value: company },
-        { label: "国家 / 地区", value: country },
-        { label: "业务", value: business },
-        { label: "来源", value: researchText(lead.source || lead.sourceChannel) },
-        { label: "采购意向", value: researchText(lead.intent) },
-        { label: "预估金额", value: lead.estimatedAmount > 0 ? `${lead.estimatedAmount.toLocaleString("en-US")} USD` : "待核实" }
-      ]
-    : customer
+  const facts = (
+    lead
       ? [
           { label: "主体", value: company },
           { label: "国家 / 地区", value: country },
           { label: "业务", value: business },
-          { label: "客户分级", value: customer.grade || customerGradeFromHealth(customer.health) },
-          { label: "关联商机", value: `${deals.length} 个` },
-          { label: "成交记录", value: deals.some((deal) => deal.stage === "成交") ? "有" : "无" }
+          { label: "来源", value: researchText(lead.source || lead.sourceChannel) },
+          { label: "采购意向", value: researchText(lead.intent) },
+          {
+            label: "预估金额",
+            value:
+              lead.estimatedAmount > 0
+                ? `${lead.estimatedAmount.toLocaleString("en-US")} USD`
+                : "待核实",
+          },
         ]
-      : [
-          { label: "主体", value: company },
-          { label: "国家 / 地区", value: country },
-          { label: "业务", value: business },
-          { label: "官网 / 域名", value: researchText(prospect!.website) },
-          { label: "资格状态", value: PROSPECT_STATUS_LABELS[prospect!.status] || prospect!.status },
-          { label: "匹配度", value: prospect!.confidence && prospect!.confidence > 0 ? `${prospect!.confidence}%` : "待核实" }
-        ]).concat(nativeFacts).slice(0, 18) as BackgroundResearchFact[];
+      : customer
+        ? [
+            { label: "主体", value: company },
+            { label: "国家 / 地区", value: country },
+            { label: "业务", value: business },
+            {
+              label: "客户分级",
+              value: customer.grade || customerGradeFromHealth(customer.health),
+            },
+            { label: "关联商机", value: `${deals.length} 个` },
+            { label: "成交记录", value: deals.some((deal) => deal.stage === "成交") ? "有" : "无" },
+          ]
+        : [
+            { label: "主体", value: company },
+            { label: "国家 / 地区", value: country },
+            { label: "业务", value: business },
+            { label: "官网 / 域名", value: researchText(prospect!.website) },
+            {
+              label: "资格状态",
+              value: PROSPECT_STATUS_LABELS[prospect!.status] || prospect!.status,
+            },
+            {
+              label: "匹配度",
+              value:
+                prospect!.confidence && prospect!.confidence > 0
+                  ? `${prospect!.confidence}%`
+                  : "待核实",
+            },
+          ]
+  )
+    .concat(nativeFacts)
+    .slice(0, 18) as BackgroundResearchFact[];
   const risks = [] as Array<ReturnType<typeof backgroundResearchRisk>>;
   if (!sources.some((item) => /^https?:\/\//i.test(item.url))) {
     risks.push(backgroundResearchRisk("high", "企业身份", "缺少可访问的公开来源"));
@@ -2359,49 +3227,76 @@ export async function buildBackgroundResearch(
   if (!usefulContacts.some((item) => ["邮箱", "电话", "联系资料"].includes(item.channel))) {
     risks.push(backgroundResearchRisk("medium", "联系方式", "尚无可直接触达的联系方式"));
   }
-  if (!activities.length) risks.push(backgroundResearchRisk("medium", "互动记录", "尚未形成有效互动记录"));
-  if (customer && customer.health < 60) risks.push(backgroundResearchRisk("medium", "客户健康度", `当前人工评分 ${customer.health}`));
-  if (!risks.length) risks.push(backgroundResearchRisk("low", "当前风险", "现有资料未发现明显冲突"));
+  if (!activities.length)
+    risks.push(backgroundResearchRisk("medium", "互动记录", "尚未形成有效互动记录"));
+  if (customer && customer.health < 60)
+    risks.push(backgroundResearchRisk("medium", "客户健康度", `当前人工评分 ${customer.health}`));
+  if (!risks.length)
+    risks.push(backgroundResearchRisk("low", "当前风险", "现有资料未发现明显冲突"));
 
   // CLI 路径的结论由引擎回填（applyResearchEnginePatch 拿到来源会把 crmOnly 翻回 false），
   // 这里不把「跳过预检索」当成「没有公开网络证据」，避免前端误亮降级警告。
   const crmOnly = researchSource === "cli" ? false : !nativeSearchSucceeded;
-  let score = Math.max(35, Math.min(94,
-    35
-    + Math.min(24, sources.length * 6)
-    + Math.min(15, usefulContacts.length * 5)
-    + (business === "尚无明确业务资料" ? 0 : 10)
-    + (activities.length ? 8 : 0)
-  ));
+  let score = Math.max(
+    35,
+    Math.min(
+      94,
+      35 +
+        Math.min(24, sources.length * 6) +
+        Math.min(15, usefulContacts.length * 5) +
+        (business === "尚无明确业务资料" ? 0 : 10) +
+        (activities.length ? 8 : 0),
+    ),
+  );
   let summary = `${company} 位于${country}，当前资料显示其业务与${business}相关。`;
   let verdict = score >= 78 ? "可优先推进" : score >= 60 ? "建议核实后推进" : "暂缓关键交易动作";
   let opportunities = [
-    customer && deals.length ? `围绕现有 ${deals[0]!.product || "商机"} 继续确认采购节奏` : `确认 ${business} 的具体采购需求`,
-    usefulContacts.length ? `通过${usefulContacts[0]!.channel}建立首次有效沟通` : "补齐采购联系人与直接联系方式"
+    customer && deals.length
+      ? `围绕现有 ${deals[0]!.product || "商机"} 继续确认采购节奏`
+      : `确认 ${business} 的具体采购需求`,
+    usefulContacts.length
+      ? `通过${usefulContacts[0]!.channel}建立首次有效沟通`
+      : "补齐采购联系人与直接联系方式",
   ];
   let talkTracks: string[] = [];
   let scoreReason = "";
-  let nextAction = risks[0]?.level === "high" ? "先完成企业主体与官网核验" : "安排一次需求确认并记录采购时间表";
+  let nextAction =
+    risks[0]?.level === "high" ? "先完成企业主体与官网核验" : "安排一次需求确认并记录采购时间表";
   const onlineEvidenceCount = anglesResult.sources.length;
   const fallbackEngine = onlineEvidenceCount ? "CRM + 联网公开证据" : "CRM 证据分析（未联网）";
   let engine = fallbackEngine;
 
   const applyResearchResult = (parsed: Record<string, unknown>) => {
-    if (typeof parsed.summary === "string" && parsed.summary.trim()) summary = parsed.summary.trim().slice(0, 900);
-    if (typeof parsed.verdict === "string" && parsed.verdict.trim()) verdict = parsed.verdict.trim().slice(0, 80);
-    if (Array.isArray(parsed.opportunities)) opportunities = parsed.opportunities.filter((item): item is string => typeof item === "string" && Boolean(item.trim())).slice(0, 4);
-    if (Array.isArray(parsed.talkTracks)) talkTracks = parsed.talkTracks.filter((item): item is string => typeof item === "string" && Boolean(item.trim())).slice(0, 4);
-    if (typeof parsed.scoreReason === "string" && parsed.scoreReason.trim()) scoreReason = parsed.scoreReason.trim().slice(0, 300);
-    if (typeof parsed.score === "number" && Number.isFinite(parsed.score)) score = Math.max(30, Math.min(97, Math.round(parsed.score)));
-    if (typeof parsed.nextAction === "string" && parsed.nextAction.trim()) nextAction = parsed.nextAction.trim().slice(0, 300);
+    if (typeof parsed.summary === "string" && parsed.summary.trim())
+      summary = parsed.summary.trim().slice(0, 900);
+    if (typeof parsed.verdict === "string" && parsed.verdict.trim())
+      verdict = parsed.verdict.trim().slice(0, 80);
+    if (Array.isArray(parsed.opportunities))
+      opportunities = parsed.opportunities
+        .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+        .slice(0, 4);
+    if (Array.isArray(parsed.talkTracks))
+      talkTracks = parsed.talkTracks
+        .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+        .slice(0, 4);
+    if (typeof parsed.scoreReason === "string" && parsed.scoreReason.trim())
+      scoreReason = parsed.scoreReason.trim().slice(0, 300);
+    if (typeof parsed.score === "number" && Number.isFinite(parsed.score))
+      score = Math.max(30, Math.min(97, Math.round(parsed.score)));
+    if (typeof parsed.nextAction === "string" && parsed.nextAction.trim())
+      nextAction = parsed.nextAction.trim().slice(0, 300);
     if (Array.isArray(parsed.risks)) {
-      const aiRisks = parsed.risks.flatMap((item) => {
-        if (!item || typeof item !== "object") return [];
-        const raw = item as Record<string, unknown>;
-        const level = ["high", "medium", "low"].includes(String(raw.level)) ? String(raw.level) as "high" | "medium" | "low" : "medium";
-        if (typeof raw.title !== "string" || typeof raw.detail !== "string") return [];
-        return [backgroundResearchRisk(level, raw.title.slice(0, 80), raw.detail.slice(0, 300))];
-      }).slice(0, 5);
+      const aiRisks = parsed.risks
+        .flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const raw = item as Record<string, unknown>;
+          const level = ["high", "medium", "low"].includes(String(raw.level))
+            ? (String(raw.level) as "high" | "medium" | "low")
+            : "medium";
+          if (typeof raw.title !== "string" || typeof raw.detail !== "string") return [];
+          return [backgroundResearchRisk(level, raw.title.slice(0, 80), raw.detail.slice(0, 300))];
+        })
+        .slice(0, 5);
       if (aiRisks.length) risks.splice(0, risks.length, ...aiRisks);
     }
   };
@@ -2412,11 +3307,13 @@ export async function buildBackgroundResearch(
       researchContext,
       anglesResult.angles,
       anglesResult.sources,
-      facts.filter((fact) => !fact.group).map((fact) => ({ label: fact.label, value: fact.value }))
+      facts.filter((fact) => !fact.group).map((fact) => ({ label: fact.label, value: fact.value })),
     );
     if (synthesized) {
       applyResearchResult(synthesized);
-      const matchedAngles = anglesResult.angles.filter((angle) => angle.check.status === "matched").length;
+      const matchedAngles = anglesResult.angles.filter(
+        (angle) => angle.check.status === "matched",
+      ).length;
       engine = `${config.name || config.model} · 四路联网深挖（${matchedAngles}/${anglesResult.angles.length} 角度命中）`;
     } else {
       engine = fallbackEngine;
@@ -2424,11 +3321,23 @@ export async function buildBackgroundResearch(
   } else if (researchSource === "ai" && config?.enabled && config.apiKey) {
     const prompt = [
       "根据以下 CRM 事实与来源证据生成企业背调结论。只使用提供的数据，不得补充或猜测外部事实。",
-      "只返回 JSON：{\"summary\":\"\",\"verdict\":\"\",\"opportunities\":[\"\"],\"risks\":[{\"level\":\"high|medium|low\",\"title\":\"\",\"detail\":\"\"}],\"nextAction\":\"\"}",
-      JSON.stringify({ entityType, company, country, facts, contacts: usefulContacts, sources, activities: activities.slice(0, 6), deals: deals.slice(0, 5) })
+      '只返回 JSON：{"summary":"","verdict":"","opportunities":[""],"risks":[{"level":"high|medium|low","title":"","detail":""}],"nextAction":""}',
+      JSON.stringify({
+        entityType,
+        company,
+        country,
+        facts,
+        contacts: usefulContacts,
+        sources,
+        activities: activities.slice(0, 6),
+        deals: deals.slice(0, 5),
+      }),
     ].join("\n");
     try {
-      const parsed = extractJsonObject(await callAiModel(config, prompt, 10000)) as Record<string, unknown>;
+      const parsed = extractJsonObject(await callAiModel(config, prompt, 10000)) as Record<
+        string,
+        unknown
+      >;
       applyResearchResult(parsed);
       engine = config.name || config.model;
     } catch {
@@ -2436,7 +3345,9 @@ export async function buildBackgroundResearch(
     }
   } else if (researchSource === "crm") {
     // 只用 CRM 自己的资料与规则，不调用任何模型：证照/来源核验慢或没额度时的保底通道
-    engine = onlineEvidenceCount ? "CRM 本地证据 + 联网公开来源" : "CRM 本地证据分析（未联网、未调用模型）";
+    engine = onlineEvidenceCount
+      ? "CRM 本地证据 + 联网公开来源"
+      : "CRM 本地证据分析（未联网、未调用模型）";
   }
 
   if (sourceChecks.length) {
@@ -2455,13 +3366,20 @@ export async function buildBackgroundResearch(
         entityId: body.entityId,
         searchedAt: new Date().toISOString(),
         checks: sourceChecks,
-        sources: externalSources.map((item) => ({ title: item.title, url: item.url, observedAt: item.observedAt, authority: item.authority }))
+        sources: externalSources.map((item) => ({
+          title: item.title,
+          url: item.url,
+          observedAt: item.observedAt,
+          authority: item.authority,
+        })),
       },
       createdAt: new Date().toISOString(),
       ownerId: user.id,
-      teamId: user.teamId
+      teamId: user.teamId,
     });
-    await store.persist().catch((error) => console.error("background research audit persist failed:", error));
+    await store
+      .persist()
+      .catch((error) => console.error("background research audit persist failed:", error));
   }
 
   const skeleton: BackgroundResearchPayload = {
@@ -2477,9 +3395,19 @@ export async function buildBackgroundResearch(
     opportunities,
     risks,
     contacts: usefulContacts,
-    keyPeople: normalizeKeyPeople(candidates.flatMap((item) => (item.extractedContacts || [])
-      .filter((contact) => contact.kind === "person")
-      .map((contact) => ({ name: contact.name, title: contact.title, email: contact.emails?.[0] || "", phone: contact.phones?.[0] || "", sourceUrl: contact.evidenceUrl || "" })))),
+    keyPeople: normalizeKeyPeople(
+      candidates.flatMap((item) =>
+        (item.extractedContacts || [])
+          .filter((contact) => contact.kind === "person")
+          .map((contact) => ({
+            name: contact.name,
+            title: contact.title,
+            email: contact.emails?.[0] || "",
+            phone: contact.phones?.[0] || "",
+            sourceUrl: contact.evidenceUrl || "",
+          })),
+      ),
+    ),
     sources,
     sourceChecks,
     nextAction,
@@ -2487,7 +3415,7 @@ export async function buildBackgroundResearch(
     talkTracks,
     scoreReason,
     crmOnly,
-    completedAt: new Date().toISOString()
+    completedAt: new Date().toISOString(),
   };
 
   if (researchSource === "cli") {
@@ -2502,22 +3430,30 @@ export async function buildBackgroundResearch(
         business,
         grade: researchContext.grade,
         website: researchContext.website,
-        facts: facts.filter((fact) => !fact.group).map((fact) => ({ label: fact.label, value: fact.value })),
+        facts: facts
+          .filter((fact) => !fact.group)
+          .map((fact) => ({ label: fact.label, value: fact.value })),
         contacts: usefulContacts,
         sources: externalSources
           .filter((item) => /^https?:\/\//iu.test(item.url))
           .map((item) => ({ title: item.title, url: item.url })),
         context: [
-          ...activities.slice(0, 4).map((item) => `${String((item as { type?: unknown }).type || "互动")}：${String(item.content || "").slice(0, 120)}`),
-          ...deals.slice(0, 3).map((deal) => `商机：${deal.product || "未填写产品"} / ${deal.stage || "未填写阶段"}`)
-        ]
-      })
+          ...activities
+            .slice(0, 4)
+            .map(
+              (item) =>
+                `${String((item as { type?: unknown }).type || "互动")}：${String(item.content || "").slice(0, 120)}`,
+            ),
+          ...deals
+            .slice(0, 3)
+            .map((deal) => `商机：${deal.product || "未填写产品"} / ${deal.stage || "未填写阶段"}`),
+        ],
+      }),
     };
   }
 
   return { kind: "research", research: skeleton };
 }
-
 
 /**
  * 背调留档：每次背调都写一条 background_research_records。
@@ -2545,7 +3481,7 @@ export async function persistBackgroundResearchRecord(user: SessionUser, researc
       engine: String(data.engine || ""),
       crmOnly: Boolean(data.crmOnly),
       payloadJson: JSON.stringify(data),
-      createdBy: user.id
+      createdBy: user.id,
     });
   } catch (error) {
     console.error("background research record persist failed:", error);
@@ -2571,7 +3507,7 @@ export function publicEngineJob(job: AiEngineJob) {
     engine: job.engine,
     errorMessage: job.errorMessage,
     createdAt: job.createdAt,
-    finishedAt: job.finishedAt
+    finishedAt: job.finishedAt,
   };
 }
 
@@ -2581,7 +3517,13 @@ export function engineJobRepositoryOrNull() {
 
 type EngineCliOutcome =
   | { pending: false; payload: Record<string, unknown> }
-  | { pending: true; engineJob: ReturnType<typeof publicEngineJob>; cliTaskId: string; runnerName: string; engine: string };
+  | {
+      pending: true;
+      engineJob: ReturnType<typeof publicEngineJob>;
+      cliTaskId: string;
+      runnerName: string;
+      engine: string;
+    };
 
 /**
  * 派一次 CLI 引擎任务。
@@ -2589,25 +3531,35 @@ type EngineCliOutcome =
  *   - 等到了：直接回结果（本机 CLI 实测 20-60 秒，多数情况能等到）
  *   - 没等到：回 202 + 作业号，前端轮询 /api/ai-engine/jobs/:id
  */
-export async function runEngineCliJob(user: SessionUser, input: {
-  kind: "research" | "email" | "search" | "tender";
-  entityType: string;
-  entityId: string;
-  request: Record<string, unknown>;
-  prompt: string;
-  runnerId?: string;
-  /**
-   * 请求内的等待窗口；缺省用 engineInlineWaitMilliseconds()（HTTP 请求场景，75 秒）。
-   * 后台补写工序会传更大的值——它不在 HTTP 请求里，等久一点比"没等到就降级"更划算。
-   */
-  waitMs?: number;
-}): Promise<EngineCliOutcome> {
+export async function runEngineCliJob(
+  user: SessionUser,
+  input: {
+    kind: "research" | "email" | "search" | "tender";
+    entityType: string;
+    entityId: string;
+    request: Record<string, unknown>;
+    prompt: string;
+    runnerId?: string;
+    /**
+     * 请求内的等待窗口；缺省用 engineInlineWaitMilliseconds()（HTTP 请求场景，75 秒）。
+     * 后台补写工序会传更大的值——它不在 HTTP 请求里，等久一点比"没等到就降级"更划算。
+     */
+    waitMs?: number;
+  },
+): Promise<EngineCliOutcome> {
   const repository = engineJobRepositoryOrNull();
   if (!repository) {
-    throw new EngineUnavailableError("AI_ENGINE_REPOSITORY_UNAVAILABLE", "背调/开发信走 CLI 需要 MySQL 持久化档位", 503);
+    throw new EngineUnavailableError(
+      "AI_ENGINE_REPOSITORY_UNAVAILABLE",
+      "背调/开发信走 CLI 需要 MySQL 持久化档位",
+      503,
+    );
   }
   const settings = await readTeamAiEngineSettings(user.teamId);
-  const choice = await pickEngineRunner(user, { ...settings, runnerId: input.runnerId?.trim() || settings.runnerId });
+  const choice = await pickEngineRunner(user, {
+    ...settings,
+    runnerId: input.runnerId?.trim() || settings.runnerId,
+  });
   const jobId = await repository.create({
     id: "",
     teamId: user.teamId,
@@ -2621,28 +3573,51 @@ export async function runEngineCliJob(user: SessionUser, input: {
     runnerId: choice.runnerId,
     cliTaskId: "",
     status: "running",
-    engine: choice.cliVersion ? `${aiEngineAdapterLabel(choice.adapter)} ${choice.cliVersion}` : aiEngineAdapterLabel(choice.adapter),
+    engine: choice.cliVersion
+      ? `${aiEngineAdapterLabel(choice.adapter)} ${choice.cliVersion}`
+      : aiEngineAdapterLabel(choice.adapter),
     requestJson: JSON.stringify(input.request),
     resultJson: "",
-    errorMessage: ""
+    errorMessage: "",
   });
-  const enqueued = await enqueueEngineCliTask(user, choice, input.prompt, clampAiEngineTimeout(settings.cliTimeoutSeconds),
+  const enqueued = await enqueueEngineCliTask(
+    user,
+    choice,
+    input.prompt,
+    clampAiEngineTimeout(settings.cliTimeoutSeconds),
     // 按实际派给的 CLI 取模型 / 档位（首选不可用时 choice.adapter 可能是另一个 CLI）
-    engineCliProfile(settings, choice.adapter));
+    engineCliProfile(settings, choice.adapter),
+  );
   await repository.setCliTask(jobId, enqueued.runnerId, enqueued.taskId, enqueued.engine);
   const job = await repository.get(jobId);
   if (!job) throw new EngineUnavailableError("AI_ENGINE_JOB_MISSING", "引擎作业创建失败", 500);
 
-  const snapshot = await waitForEngineCliTask(user, enqueued.taskId, input.waitMs ?? engineInlineWaitMilliseconds(), 2_000,
+  const snapshot = await waitForEngineCliTask(
+    user,
+    enqueued.taskId,
+    input.waitMs ?? engineInlineWaitMilliseconds(),
+    2_000,
     // 获客作业：请求内等待窗口也做增量入池——搜到一家就同步一家，不等任务结束。
     // 终态快照不同步（收尾函数会全量同步），避免两条路径竞争。
     (tick) => {
-      if (input.kind === "search" && tick && !["succeeded", "failed", "cancelled"].includes(tick.status)) {
-        void syncAcquisitionFindingsFromEvents(job, [...tick.events.map((event) => event.message), tick.resultText || ""])
-          .catch(() => undefined);
+      if (
+        input.kind === "search" &&
+        tick &&
+        !["succeeded", "failed", "cancelled"].includes(tick.status)
+      ) {
+        void syncAcquisitionFindingsFromEvents(job, [
+          ...tick.events.map((event) => event.message),
+          tick.resultText || "",
+        ]).catch(() => undefined);
       }
-    });
-  if (snapshot && snapshot.status !== "queued" && snapshot.status !== "claimed" && snapshot.status !== "running") {
+    },
+  );
+  if (
+    snapshot &&
+    snapshot.status !== "queued" &&
+    snapshot.status !== "claimed" &&
+    snapshot.status !== "running"
+  ) {
     const payload = await finalizeEngineCliJob(user, job, snapshot);
     if (payload) return { pending: false, payload };
   }
@@ -2651,7 +3626,7 @@ export async function runEngineCliJob(user: SessionUser, input: {
     engineJob: publicEngineJob(job),
     cliTaskId: enqueued.taskId,
     runnerName: enqueued.runnerName,
-    engine: enqueued.engine
+    engine: enqueued.engine,
   };
 }
 
@@ -2677,7 +3652,7 @@ async function finalizeEngineCliJobWithoutJson(
     resultText: string;
     outputTruncated?: boolean;
     events?: Array<{ eventType: string; message: string }>;
-  }
+  },
 ): Promise<Record<string, unknown> | null> {
   const repository = engineJobRepositoryOrNull();
   if (!repository) return null;
@@ -2690,7 +3665,10 @@ async function finalizeEngineCliJobWithoutJson(
     }
   })();
   // 原文摘要：即使结构读不出来，也要让用户能看到 CLI 到底说了什么
-  const rawPreview = String(snapshot.resultText || "").replace(/\s+/gu, " ").trim().slice(0, 600);
+  const rawPreview = String(snapshot.resultText || "")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .slice(0, 600);
   const cause = snapshot.outputTruncated
     ? "CLI 输出太长被截断，没能拿到完整 JSON"
     : rawPreview
@@ -2701,27 +3679,46 @@ async function finalizeEngineCliJobWithoutJson(
     const query = (context.query || {}) as Record<string, unknown>;
     await syncAcquisitionFindingsFromEvents(job, [
       ...(snapshot.events || []).map((event) => event.message),
-      snapshot.resultText || ""
+      snapshot.resultText || "",
     ]);
     const since = String(job.createdAt || "");
-    const rescued = getStore().websiteOpportunities.filter((item) =>
-      item.ownerId === job.ownerId
-      && item.source === "cli_acquisition"
-      && (!since || item.createdAt >= since)
+    const rescued = getStore().websiteOpportunities.filter(
+      (item) =>
+        item.ownerId === job.ownerId &&
+        item.source === "cli_acquisition" &&
+        (!since || item.createdAt >= since),
     ).length;
-    const message = rescued > 0
-      ? `${cause}；但执行过程中的流式输出里已有 ${rescued} 家企业入池，可在候选清单查看`
-      : `${cause}，本次没有可用的获客结果，建议重新查询`;
+    const message =
+      rescued > 0
+        ? `${cause}；但执行过程中的流式输出里已有 ${rescued} 家企业入池，可在候选清单查看`
+        : `${cause}，本次没有可用的获客结果，建议重新查询`;
     const succeeded = rescued > 0;
     const payload = {
-      acquisition: { rawCount: rescued, created: rescued, evidenceUpdated: 0, unchanged: 0, excluded: 0, query },
-      engineJob: publicEngineJob({ ...job, status: succeeded ? "succeeded" : "failed", finishedAt, errorMessage: succeeded ? "" : message }),
+      acquisition: {
+        rawCount: rescued,
+        created: rescued,
+        evidenceUpdated: 0,
+        unchanged: 0,
+        excluded: 0,
+        query,
+      },
+      engineJob: publicEngineJob({
+        ...job,
+        status: succeeded ? "succeeded" : "failed",
+        finishedAt,
+        errorMessage: succeeded ? "" : message,
+      }),
       degraded: true,
       rawPreview,
       message,
-      pending: false
+      pending: false,
     };
-    await repository.finish(job.id, succeeded ? "succeeded" : "failed", succeeded ? JSON.stringify(payload) : "", succeeded ? "" : message);
+    await repository.finish(
+      job.id,
+      succeeded ? "succeeded" : "failed",
+      succeeded ? JSON.stringify(payload) : "",
+      succeeded ? "" : message,
+    );
     return payload;
   }
 
@@ -2732,7 +3729,9 @@ async function finalizeEngineCliJobWithoutJson(
         ...skeleton,
         engine: job.engine || skeleton.engine,
         completedAt: finishedAt,
-        summary: skeleton.summary || `本机 CLI 未返回可解析的结论（${cause}），以下为 CRM 侧已核实的证据。`
+        summary:
+          skeleton.summary ||
+          `本机 CLI 未返回可解析的结论（${cause}），以下为 CRM 侧已核实的证据。`,
       };
       await persistBackgroundResearchRecord(user, research);
       const payload = {
@@ -2742,7 +3741,7 @@ async function finalizeEngineCliJobWithoutJson(
         rawPreview,
         message: `背调已按 CRM 侧证据落档；${cause}`,
         engineJob: publicEngineJob({ ...job, status: "succeeded", finishedAt, errorMessage: "" }),
-        pending: false
+        pending: false,
       };
       await repository.finish(job.id, "succeeded", JSON.stringify(payload), "");
       return payload;
@@ -2753,7 +3752,8 @@ async function finalizeEngineCliJobWithoutJson(
     const report: TenderDailyReport = normalizeTenderReport(null, {
       engine: job.engine || "本机 CLI",
       completedAt: finishedAt,
-      reportDate: typeof context.reportDate === "string" ? context.reportDate : finishedAt.slice(0, 10)
+      reportDate:
+        typeof context.reportDate === "string" ? context.reportDate : finishedAt.slice(0, 10),
     });
     report.notes = [`${cause}${rawPreview ? `；返回内容摘要：${rawPreview.slice(0, 200)}` : ""}`];
     const payload = {
@@ -2762,7 +3762,7 @@ async function finalizeEngineCliJobWithoutJson(
       rawPreview,
       message: cause,
       engineJob: publicEngineJob({ ...job, status: "succeeded", finishedAt, errorMessage: "" }),
-      pending: false
+      pending: false,
     };
     await repository.finish(job.id, "succeeded", JSON.stringify(payload), "");
     return payload;
@@ -2781,21 +3781,31 @@ async function finalizeEngineCliJobWithoutJson(
       failed: true,
       engineJob: publicEngineJob({ ...job, status: "failed", finishedAt, errorMessage: message }),
       message,
-      rawPreview
+      rawPreview,
     };
   }
   const finalSubject = String(draft.subject || "").slice(0, 160);
-  const finalBody = ensureDevelopmentEmailSignature(fallbackBody.slice(0, 5600), String(context.signatureText || "")).slice(0, 6000);
-  const payload: Record<string, unknown> = recalibrateDevelopmentEmailPayload({
-    ...template,
-    draft: { ...draft, subject: finalSubject, body: finalBody },
-    quality: brief ? checkDevelopmentEmailDraft({ subject: finalSubject, body: finalBody }, brief) : null,
-    degraded: true,
-    rawPreview,
-    message,
-    engineJob: publicEngineJob({ ...job, status: "succeeded", finishedAt, errorMessage: "" }),
-    pending: false
-  }, brief, finalSubject, finalBody);
+  const finalBody = ensureDevelopmentEmailSignature(
+    fallbackBody.slice(0, 5600),
+    String(context.signatureText || ""),
+  ).slice(0, 6000);
+  const payload: Record<string, unknown> = recalibrateDevelopmentEmailPayload(
+    {
+      ...template,
+      draft: { ...draft, subject: finalSubject, body: finalBody },
+      quality: brief
+        ? checkDevelopmentEmailDraft({ subject: finalSubject, body: finalBody }, brief)
+        : null,
+      degraded: true,
+      rawPreview,
+      message,
+      engineJob: publicEngineJob({ ...job, status: "succeeded", finishedAt, errorMessage: "" }),
+      pending: false,
+    },
+    brief,
+    finalSubject,
+    finalBody,
+  );
   await repository.finish(job.id, "succeeded", JSON.stringify(payload), "");
   return payload;
 }
@@ -2811,7 +3821,7 @@ function recalibrateDevelopmentEmailPayload(
   payload: Record<string, unknown>,
   brief: DevelopmentEmailBrief | undefined,
   subject: string,
-  body: string
+  body: string,
 ): Record<string, unknown> {
   if (!brief) return payload;
   const current = payload.brief;
@@ -2831,9 +3841,9 @@ function recalibrateDevelopmentEmailPayload(
         trace: calibrated.trace,
         difference: calibrated.difference,
         reasons: calibrated.reasons,
-        personalized: calibrated.personalized
-      }
-    }
+        personalized: calibrated.personalized,
+      },
+    },
   };
 }
 
@@ -2850,7 +3860,7 @@ export async function finalizeEngineCliJob(
     errorMessage: string;
     outputTruncated?: boolean;
     events?: Array<{ eventType: string; message: string }>;
-  }
+  },
 ): Promise<Record<string, unknown> | null> {
   const repository = engineJobRepositoryOrNull();
   if (!repository) return null;
@@ -2863,15 +3873,21 @@ export async function finalizeEngineCliJob(
   })();
 
   if (snapshot.status !== "succeeded") {
-    const reason = snapshot.status === "cancelled"
-      ? "本机 CLI 任务已被取消"
-      : snapshot.errorMessage || "本机 CLI 执行失败";
+    const reason =
+      snapshot.status === "cancelled"
+        ? "本机 CLI 任务已被取消"
+        : snapshot.errorMessage || "本机 CLI 执行失败";
     await repository.finish(job.id, "failed", "", reason);
     return {
       pending: false,
       failed: true,
-      engineJob: publicEngineJob({ ...job, status: "failed", errorMessage: reason, finishedAt: new Date().toISOString() }),
-      message: reason
+      engineJob: publicEngineJob({
+        ...job,
+        status: "failed",
+        errorMessage: reason,
+        finishedAt: new Date().toISOString(),
+      }),
+      message: reason,
     };
   }
 
@@ -2887,7 +3903,9 @@ export async function finalizeEngineCliJob(
     // 获客作业收尾：把 CLI 找到的公司直接同步进候选清单（website_opportunities）。
     // 无论用户还在不在页面上，这一步都必须发生——补收工序也会走这里。
     const query = (context.query || {}) as Record<string, unknown>;
-    const companies = normalizeAcquisitionCompanies(parsed, { contactLimit: Number(query.contactLimit) || undefined });
+    const companies = normalizeAcquisitionCompanies(parsed, {
+      contactLimit: Number(query.contactLimit) || undefined,
+    });
     const finalStats = await syncAcquisitionCandidates(user, query, companies);
     // 增量阶段（@@FOUND@@）已经新建/更新过的候选，收尾同步只会看到「未变化」；
     // 把增量阶段的计数并回来，否则界面会显示「新增 0」而候选清单里其实多了几家（2026-11-28 验收发现）。
@@ -2898,10 +3916,17 @@ export async function finalizeEngineCliJob(
           ...finalStats,
           created: finalStats.created + streamed.created,
           evidenceUpdated: finalStats.evidenceUpdated + streamed.evidenceUpdated,
-          unchanged: Math.max(0, finalStats.unchanged - streamed.created - streamed.evidenceUpdated)
+          unchanged: Math.max(
+            0,
+            finalStats.unchanged - streamed.created - streamed.evidenceUpdated,
+          ),
         }
       : finalStats;
-    const payload = { acquisition: { ...acquisition, query }, engineJob: publicEngineJob(doneJob), pending: false };
+    const payload = {
+      acquisition: { ...acquisition, query },
+      engineJob: publicEngineJob(doneJob),
+      pending: false,
+    };
     await repository.finish(job.id, "succeeded", JSON.stringify(payload), "");
     return payload;
   }
@@ -2910,7 +3935,12 @@ export async function finalizeEngineCliJob(
     if (!skeleton) {
       const reason = "引擎作业缺少背调骨架，无法回填结果";
       await repository.finish(job.id, "failed", "", reason);
-      return { pending: false, failed: true, engineJob: publicEngineJob({ ...job, status: "failed", errorMessage: reason, finishedAt }), message: reason };
+      return {
+        pending: false,
+        failed: true,
+        engineJob: publicEngineJob({ ...job, status: "failed", errorMessage: reason, finishedAt }),
+        message: reason,
+      };
     }
     const { research, applied } = applyResearchEnginePatch(skeleton, parsed);
     research.engine = job.engine || research.engine;
@@ -2926,7 +3956,8 @@ export async function finalizeEngineCliJob(
     const report: TenderDailyReport = normalizeTenderReport(parsed, {
       engine: job.engine || "本机 CLI",
       completedAt: finishedAt,
-      reportDate: typeof context.reportDate === "string" ? context.reportDate : finishedAt.slice(0, 10)
+      reportDate:
+        typeof context.reportDate === "string" ? context.reportDate : finishedAt.slice(0, 10),
     });
     const payload = { report, engineJob: publicEngineJob(doneJob), pending: false };
     await repository.finish(job.id, "succeeded", JSON.stringify(payload), "");
@@ -2941,24 +3972,45 @@ export async function finalizeEngineCliJob(
   if (!patch.body && !fallbackBody) {
     const reason = "引擎返回的开发信缺少正文，已丢弃";
     await repository.finish(job.id, "failed", "", reason);
-    return { pending: false, failed: true, engineJob: publicEngineJob({ ...job, status: "failed", errorMessage: reason, finishedAt }), message: reason };
+    return {
+      pending: false,
+      failed: true,
+      engineJob: publicEngineJob({ ...job, status: "failed", errorMessage: reason, finishedAt }),
+      message: reason,
+    };
   }
   // 模型 / CLI 整段省略落款是实测发生过的，落款属于「按我的身份写信」的一部分 → 硬兜底补上
   const signatureText = String(context.signatureText || "");
   const finalSubject = (patch.subject || String(draft.subject || "")).slice(0, 160);
-  const finalBody = ensureDevelopmentEmailSignature((patch.body || fallbackBody).slice(0, 5600), signatureText).slice(0, 6000);
-  const finalDraft = { ...draft, subject: finalSubject, body: finalBody, engine: job.engine || String(draft.engine || "") };
-  const payload: Record<string, unknown> = recalibrateDevelopmentEmailPayload({
-    ...template,
-    draft: finalDraft,
-    quality: brief ? checkDevelopmentEmailDraft({ subject: finalSubject, body: finalBody }, brief) : null,
-    engineJob: publicEngineJob(doneJob),
-    pending: false
-  }, brief, finalSubject, finalBody);
+  const finalBody = ensureDevelopmentEmailSignature(
+    (patch.body || fallbackBody).slice(0, 5600),
+    signatureText,
+  ).slice(0, 6000);
+  const finalDraft = {
+    ...draft,
+    subject: finalSubject,
+    body: finalBody,
+    engine: job.engine || String(draft.engine || ""),
+  };
+  const payload: Record<string, unknown> = recalibrateDevelopmentEmailPayload(
+    {
+      ...template,
+      draft: finalDraft,
+      quality: brief
+        ? checkDevelopmentEmailDraft({ subject: finalSubject, body: finalBody }, brief)
+        : null,
+      engineJob: publicEngineJob(doneJob),
+      pending: false,
+    },
+    brief,
+    finalSubject,
+    finalBody,
+  );
   const readiness = payload.readiness as Record<string, unknown> | undefined;
   if (readiness && typeof readiness === "object") {
     readiness.aiGenerated = true;
-    readiness.aiConfigName = job.engine || (job.adapter ? aiEngineAdapterLabel(job.adapter) : "本机 CLI");
+    readiness.aiConfigName =
+      job.engine || (job.adapter ? aiEngineAdapterLabel(job.adapter) : "本机 CLI");
     readiness.aiError = "";
   }
   await repository.finish(job.id, "succeeded", JSON.stringify(payload), "");
@@ -2999,14 +4051,15 @@ async function recoverEngineCliJobs(reason: string) {
       if (job.kind === "search" && snapshot) {
         void syncAcquisitionFindingsFromEvents(job, [
           ...snapshot.events.map((event) => event.message),
-          snapshot.resultText || ""
+          snapshot.resultText || "",
         ]).catch(() => undefined);
       }
       if (!snapshot || !cliTaskDone(snapshot.status)) continue;
       await finalizeEngineCliJob(publicUser(owner), job, snapshot);
       recovered += 1;
     }
-    if (recovered) console.log(`GoodJob CRM recovered ${recovered} unfinished AI engine job(s) (${reason})`);
+    if (recovered)
+      console.log(`GoodJob CRM recovered ${recovered} unfinished AI engine job(s) (${reason})`);
   } catch (error) {
     console.error("AI engine job recovery failed", error);
   } finally {
@@ -3019,7 +4072,10 @@ function startAiEngineRecoveryScheduler() {
     console.log("GoodJob CRM AI engine job recovery disabled (AI_ENGINE_RECOVERY=false)");
     return;
   }
-  const pollMs = Math.max(60_000, Number(process.env.AI_ENGINE_RECOVERY_POLL_MS || 300_000) || 300_000);
+  const pollMs = Math.max(
+    60_000,
+    Number(process.env.AI_ENGINE_RECOVERY_POLL_MS || 300_000) || 300_000,
+  );
   aiEngineRecoveryTimer = setInterval(() => void recoverEngineCliJobs("scheduled"), pollMs);
   void recoverEngineCliJobs("startup");
 }
@@ -3044,7 +4100,9 @@ export function engineRequestWaitMs() {
   // 到点一律返回 202+jobId 交给前端轮询。以前默认等 75~180 秒——HTTP 请求挂死、
   // 界面像同步阻塞，等待动画要等响应回来才出现（2026-10-07 用户复盘：获客先改，
   // 背调/写信入口同日跟进）。需要旧行为可用环境变量调回（ACQUIRE 为兼容旧名保留）。
-  const configured = Number(process.env.AI_ENGINE_REQUEST_WAIT_MS || process.env.AI_ENGINE_ACQUIRE_WAIT_MS || 10_000);
+  const configured = Number(
+    process.env.AI_ENGINE_REQUEST_WAIT_MS || process.env.AI_ENGINE_ACQUIRE_WAIT_MS || 10_000,
+  );
   if (!Number.isFinite(configured)) return 10_000;
   return Math.max(5_000, Math.min(600_000, Math.floor(configured)));
 }
@@ -3052,12 +4110,15 @@ export function engineRequestWaitMs() {
 function acquisitionEvidenceSnapshot(
   record: EngineAcquisitionCompany,
   ownerId: string,
-  observedAt: string
+  observedAt: string,
 ): ProviderEvidenceSnapshot {
   const payload = JSON.stringify({ ...record, ownerId });
   return {
     providerId: "cli_acquisition",
-    providerRecordId: createHash("sha256").update(`${record.company}|${record.website || ""}`).digest("hex").slice(0, 32),
+    providerRecordId: createHash("sha256")
+      .update(`${record.company}|${record.website || ""}`)
+      .digest("hex")
+      .slice(0, 32),
     officialWebsite: record.website,
     sourceUrl: record.sourceUrl || record.website,
     recordType: "company",
@@ -3068,7 +4129,7 @@ function acquisitionEvidenceSnapshot(
     adapterVersion: "cli-acquisition-v1",
     catalogPolicyVersion: "1",
     sourceLevel: "public_web",
-    retentionPolicyRef: "default"
+    retentionPolicyRef: "default",
   };
 }
 
@@ -3076,7 +4137,7 @@ function acquisitionEvidenceSnapshot(
 async function syncAcquisitionCandidates(
   owner: SessionUser,
   query: Record<string, unknown>,
-  companies: EngineAcquisitionCompany[]
+  companies: EngineAcquisitionCompany[],
 ) {
   const store = getStore();
   const observedAt = new Date().toISOString();
@@ -3085,10 +4146,15 @@ async function syncAcquisitionCandidates(
   const accepted = companies.filter((record) => record.qualified);
   const rejected = companies.length - accepted.length;
   // 统一联系人引擎给出最终阶段/评分：统计与落库用同一份结果，不能各算各的
-  const unifiedContacts = new Map(accepted.map((record) => [record, finalizeCompanyContacts(
-    acquisitionExtractedContacts(record, observedAt),
-    { companyWebsite: record.website, companyName: record.company }
-  )]));
+  const unifiedContacts = new Map(
+    accepted.map((record) => [
+      record,
+      finalizeCompanyContacts(acquisitionExtractedContacts(record, observedAt), {
+        companyWebsite: record.website,
+        companyName: record.company,
+      }),
+    ]),
+  );
   const opportunities: WebsiteOpportunity[] = accepted.map((record) => {
     const primary = acquisitionPrimaryContact(record);
     return {
@@ -3111,18 +4177,20 @@ async function syncAcquisitionCandidates(
       confidence: record.confidence ?? undefined,
       // extracted_contacts_json 是候选池既有的结构化联系人字段（网页抽取也写这里），
       // CLI 找到的人写同一处：候选详情、角色徽章、发信收件人都能直接读到，无需新表新列。
-      extractedContacts: unifiedContacts.get(record) || []
+      extractedContacts: unifiedContacts.get(record) || [],
     };
   });
   const { opportunities: touched, incrementalStats } = persistProviderOpportunities(opportunities, {
     rawCount: accepted.length,
-    deduplicatedCount: 0
+    deduplicatedCount: 0,
   });
   // 候选清单接口每次读取都会 reloadProspectCandidates() 把内存打回 MySQL 状态，
   // 全量 persist 又要几分钟才轮到——内存态新插入会被 reload 抹掉（2026-10-06 实锤）。
   // 所以这里必须走 persistProspectCandidates 定向立即写库，保证增量结果「搜到即落库」。
   await persistCandidateChanges(store, touched, false);
-  const savedContacts = [...unifiedContacts.values()].flat().filter((contact) => contact.kind === "person");
+  const savedContacts = [...unifiedContacts.values()]
+    .flat()
+    .filter((contact) => contact.kind === "person");
   return {
     rawCount: companies.length,
     qualifiedCount: accepted.length,
@@ -3132,13 +4200,13 @@ async function syncAcquisitionCandidates(
     contactsByStage: {
       discovered: savedContacts.filter((contact) => contact.stage === "discovered").length,
       verified: savedContacts.filter((contact) => contact.stage === "verified").length,
-      recommended: savedContacts.filter((contact) => contact.stage === "recommended").length
+      recommended: savedContacts.filter((contact) => contact.stage === "recommended").length,
     },
     created: incrementalStats.newCount,
     evidenceUpdated: incrementalStats.evidenceUpdatedCount,
     unchanged: incrementalStats.unchangedCount,
     excluded: incrementalStats.excludedCount,
-    query
+    query,
   };
 }
 
@@ -3160,7 +4228,10 @@ function acquisitionFindingKey(record: EngineAcquisitionCompany) {
 }
 
 /** 把作业事件流里还没同步过的发现同步进候选清单；返回该作业累计已同步数（供前端实时展示） */
-export async function syncAcquisitionFindingsFromEvents(job: AiEngineJob, texts: string[]): Promise<number> {
+export async function syncAcquisitionFindingsFromEvents(
+  job: AiEngineJob,
+  texts: string[],
+): Promise<number> {
   if (job.kind !== "search") return 0;
   const requestQuery = (() => {
     try {
@@ -3171,7 +4242,7 @@ export async function syncAcquisitionFindingsFromEvents(job: AiEngineJob, texts:
     }
   })();
   const findings = extractAcquisitionFindings(texts.join("\n"), {
-    contactLimit: Number(requestQuery.contactLimit) || undefined
+    contactLimit: Number(requestQuery.contactLimit) || undefined,
   });
   // 增量入池同样按「至少一位可保存的具名联系人」准入：没有的公司不落库，
   // 但留在 findings 里被 dedupe 记一次，避免同一家被反复重试。
@@ -3200,11 +4271,15 @@ export async function syncAcquisitionFindingsFromEvents(job: AiEngineJob, texts:
           return {} as Record<string, unknown>;
         }
       })();
-      const stats = await syncAcquisitionCandidates(publicUser(owner), (context.query || {}) as Record<string, unknown>, fresh);
+      const stats = await syncAcquisitionCandidates(
+        publicUser(owner),
+        (context.query || {}) as Record<string, unknown>,
+        fresh,
+      );
       const previous = acquisitionStreamedStats.get(job.id) || { created: 0, evidenceUpdated: 0 };
       acquisitionStreamedStats.set(job.id, {
         created: previous.created + stats.created,
-        evidenceUpdated: previous.evidenceUpdated + stats.evidenceUpdated
+        evidenceUpdated: previous.evidenceUpdated + stats.evidenceUpdated,
       });
     }
   }
@@ -3221,7 +4296,7 @@ function blankCompanyProfile(teamId: string): CompanyProfile {
     phone: "",
     email: "",
     updatedBy: "",
-    updatedAt: ""
+    updatedAt: "",
   };
 }
 
@@ -3242,7 +4317,7 @@ export function companyProfileForTeam(teamId: string) {
     website: base.website || letterhead.website || "",
     address: base.address || letterhead.address || "",
     phone: base.phone || letterhead.phone || "",
-    email: base.email || letterhead.email || ""
+    email: base.email || letterhead.email || "",
   };
 }
 
@@ -3255,13 +4330,14 @@ function defaultTeamSystemSettings(teamId: string): TeamSystemSettings {
     batteryShipmentPolicy: "warn",
     certificateAlertDays: CERT_EXPIRY_SOON_DAYS,
     updatedBy: "",
-    updatedAt: ""
+    updatedAt: "",
   };
 }
 
 export function teamSystemSettingsForTeam(teamId: string) {
-  const settings = getStore().teamSystemSettings.find((item) => item.teamId === teamId)
-    || defaultTeamSystemSettings(teamId);
+  const settings =
+    getStore().teamSystemSettings.find((item) => item.teamId === teamId) ||
+    defaultTeamSystemSettings(teamId);
   settings.productCategories ||= [];
   settings.batteryShipmentPolicy ||= "warn";
   settings.certificateAlertDays = settings.certificateAlertDays || CERT_EXPIRY_SOON_DAYS;
@@ -3280,26 +4356,36 @@ export function tradeDocumentOcrProviderForTeam(teamId: string) {
   const settings = teamSystemSettingsForTeam(teamId);
   if (!settings.ocrProviderConfigEncrypted) return defaultTradeDocumentOcrProvider();
   try {
-    const decrypted = decryptProviderConfiguration(ocrProviderCredentialContext(teamId), settings.ocrProviderConfigEncrypted);
+    const decrypted = decryptProviderConfiguration(
+      ocrProviderCredentialContext(teamId),
+      settings.ocrProviderConfigEncrypted,
+    );
     const value = JSON.parse(decrypted.apiKey) as Partial<TradeDocumentOcrProviderConfig>;
-    const provider = value.provider === "baidu" || value.provider === "siliconflow" ? value.provider : "none";
+    const provider =
+      value.provider === "baidu" || value.provider === "siliconflow" ? value.provider : "none";
     return {
       provider,
       enabled: Boolean(value.enabled) && provider !== "none",
       apiKey: typeof value.apiKey === "string" ? value.apiKey : "",
       secretKey: typeof value.secretKey === "string" ? value.secretKey : "",
       model: typeof value.model === "string" ? value.model : "",
-      baseUrl: typeof value.baseUrl === "string" ? value.baseUrl : ""
+      baseUrl: typeof value.baseUrl === "string" ? value.baseUrl : "",
     } satisfies TradeDocumentOcrProviderConfig;
   } catch {
     return defaultTradeDocumentOcrProvider();
   }
 }
 
-export function developmentEmailEntity(user: SessionUser, entityType: BackgroundResearchEntity, entityId: string) {
+export function developmentEmailEntity(
+  user: SessionUser,
+  entityType: BackgroundResearchEntity,
+  entityId: string,
+) {
   const store = getStore();
   if (entityType === "lead") {
-    const lead = store.leads.find((item) => item.id === entityId && canSeeOwner(user, item.ownerId, item.teamId));
+    const lead = store.leads.find(
+      (item) => item.id === entityId && canSeeOwner(user, item.ownerId, item.teamId),
+    );
     if (!lead) return null;
     return {
       entityType,
@@ -3311,15 +4397,21 @@ export function developmentEmailEntity(user: SessionUser, entityType: Background
       contactName: lead.contact || "there",
       email: lead.email || "",
       country: lead.country || "",
-      context: lead.remark || `${lead.intent || ""} intent · ${lead.source || "CRM lead"}`
+      context: lead.remark || `${lead.intent || ""} intent · ${lead.source || "CRM lead"}`,
     };
   }
   if (entityType === "prospect") {
-    const candidate = store.websiteOpportunities.find((item) => item.id === entityId && canSeeOwner(user, item.ownerId, item.teamId));
+    const candidate = store.websiteOpportunities.find(
+      (item) => item.id === entityId && canSeeOwner(user, item.ownerId, item.teamId),
+    );
     if (!candidate) return null;
-    const extractedEmails = (candidate.extractedContacts || []).flatMap((item) => item.emails || []).join(" ");
-    const email = `${candidate.contactInfo} ${candidate.contact} ${extractedEmails}`
-      .match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] || "";
+    const extractedEmails = (candidate.extractedContacts || [])
+      .flatMap((item) => item.emails || [])
+      .join(" ");
+    const email =
+      `${candidate.contactInfo} ${candidate.contact} ${extractedEmails}`.match(
+        /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
+      )?.[0] || "";
     return {
       entityType,
       lead: undefined,
@@ -3330,16 +4422,24 @@ export function developmentEmailEntity(user: SessionUser, entityType: Background
       contactName: candidate.contact || "there",
       email,
       country: candidate.country || "",
-      context: candidate.business || candidate.description.slice(0, 200) || "product sourcing prospect"
+      context:
+        candidate.business || candidate.description.slice(0, 200) || "product sourcing prospect",
     };
   }
-  const customer = store.customers.find((item) => item.id === entityId && canSeeOwner(user, item.ownerId, item.teamId));
+  const customer = store.customers.find(
+    (item) => item.id === entityId && canSeeOwner(user, item.ownerId, item.teamId),
+  );
   if (!customer) return null;
   // 客户记录有独立的 email 列，且实测 17/17 有邮箱的客户其 contact 文本里并不含邮箱。
   // 只从文本正则抓 → 这些客户在开发信工作区会全部显示"缺收件邮箱"、发不出去（踩过）。
-  const contactTextEmail = `${customer.documentContact || ""} ${customer.contact || ""}`.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] || "";
+  const contactTextEmail =
+    `${customer.documentContact || ""} ${customer.contact || ""}`.match(
+      /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
+    )?.[0] || "";
   const emailColumn = (customer.email || "").trim();
-  const email = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(emailColumn) ? emailColumn : contactTextEmail;
+  const email = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(emailColumn)
+    ? emailColumn
+    : contactTextEmail;
   const deals = store.deals.filter((deal) => deal.customerId === customer.id);
   return {
     entityType,
@@ -3350,29 +4450,32 @@ export function developmentEmailEntity(user: SessionUser, entityType: Background
     contactName: customer.contact || "there",
     email,
     country: customer.country || "",
-    context: deals[0]?.product || customer.defaultIncoterm || "existing business relationship"
+    context: deals[0]?.product || customer.defaultIncoterm || "existing business relationship",
   };
 }
 
-export function developmentEmailReadiness(user: ReturnType<typeof getStore>["users"][number], profile: CompanyProfile) {
+export function developmentEmailReadiness(
+  user: ReturnType<typeof getStore>["users"][number],
+  profile: CompanyProfile,
+) {
   const personalMissing = [
     !user.outboundEmail ? "发件邮箱" : "",
     !user.emailSenderName ? "发件人名称" : "",
     !user.emailSignature ? "邮件签名" : "",
     !user.smtpHost ? "SMTP服务器" : "",
     !user.smtpUser ? "SMTP账号" : "",
-    !user.smtpPassword ? "SMTP授权码" : ""
+    !user.smtpPassword ? "SMTP授权码" : "",
   ].filter(Boolean);
   const companyMissing = [
     !profile.companyName ? "公司名称" : "",
     !profile.productSummary ? "主营产品" : "",
-    !profile.website ? "公司官网" : ""
+    !profile.website ? "公司官网" : "",
   ].filter(Boolean);
   return {
     personalReady: personalMissing.length === 0,
     companyReady: companyMissing.length === 0,
     personalMissing,
-    companyMissing
+    companyMissing,
   };
 }
 
@@ -3391,7 +4494,7 @@ export function developmentEmailEnglishContext(value: string) {
 export async function latestBackgroundResearch(
   user: SessionUser,
   entityType: "lead" | "customer" | "prospect",
-  entityId: string
+  entityId: string,
 ): Promise<BackgroundResearchRecord | null> {
   const repository = getBackgroundResearchRepository();
   if (!repository) return null;
@@ -3415,27 +4518,35 @@ export function developmentEmailResearchInput(record: BackgroundResearchRecord |
   }
   const strList = (value: unknown, limit: number) =>
     Array.isArray(value)
-      ? value.filter((item): item is string => typeof item === "string" && Boolean(item.trim())).slice(0, limit)
+      ? value
+          .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+          .slice(0, limit)
       : [];
   const facts = Array.isArray(payload.facts)
-    ? payload.facts.flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const raw = item as Record<string, unknown>;
-      const label = typeof raw.label === "string" ? raw.label : "";
-      const value = typeof raw.value === "string" ? raw.value : "";
-      return label || value ? [{ label, value }] : [];
-    }).slice(0, 18)
+    ? payload.facts
+        .flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const raw = item as Record<string, unknown>;
+          const label = typeof raw.label === "string" ? raw.label : "";
+          const value = typeof raw.value === "string" ? raw.value : "";
+          return label || value ? [{ label, value }] : [];
+        })
+        .slice(0, 18)
     : [];
   const risks = Array.isArray(payload.risks)
-    ? payload.risks.flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const raw = item as Record<string, unknown>;
-      return [{
-        level: typeof raw.level === "string" ? raw.level : "",
-        title: typeof raw.title === "string" ? raw.title : "",
-        detail: typeof raw.detail === "string" ? raw.detail : ""
-      }];
-    }).slice(0, 4)
+    ? payload.risks
+        .flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const raw = item as Record<string, unknown>;
+          return [
+            {
+              level: typeof raw.level === "string" ? raw.level : "",
+              title: typeof raw.title === "string" ? raw.title : "",
+              detail: typeof raw.detail === "string" ? raw.detail : "",
+            },
+          ];
+        })
+        .slice(0, 4)
     : [];
   return {
     verdict: record.verdict,
@@ -3446,7 +4557,7 @@ export function developmentEmailResearchInput(record: BackgroundResearchRecord |
     facts,
     opportunities: strList(payload.opportunities, 4),
     talkTracks: strList(payload.talkTracks, 4),
-    risks
+    risks,
   };
 }
 
@@ -3460,7 +4571,9 @@ export function developmentEmailResearchInput(record: BackgroundResearchRecord |
 // ─────────────────────────────────────────────────────────────
 
 /** 批次的收件对象叫 candidate，背调留档的口径叫 prospect；混了会静默查不到背调 */
-function outreachResearchEntityType(entityType: "candidate" | "lead" | "customer"): "lead" | "customer" | "prospect" {
+function outreachResearchEntityType(
+  entityType: "candidate" | "lead" | "customer",
+): "lead" | "customer" | "prospect" {
   return entityType === "candidate" ? "prospect" : entityType;
 }
 
@@ -3473,7 +4586,7 @@ function outreachWritingSenderFor(user: SessionUser): OutreachWritingSender {
     company: profile.companyName,
     products: profile.productSummary,
     website: profile.website,
-    signature: user.emailSignature?.trim() || `Best regards,\n${name || "Sales team"}`
+    signature: user.emailSignature?.trim() || `Best regards,\n${name || "Sales team"}`,
   };
 }
 
@@ -3519,9 +4632,9 @@ async function writeOutreachLetter(options: {
       email: options.recipient.email,
       country: options.recipient.country,
       market: options.recipient.market || "",
-      context: options.recipient.context
+      context: options.recipient.context,
     },
-    research: options.research || null
+    research: options.research || null,
   });
   const signatureText = developmentEmailSignature(brief);
   const fallback = buildDevelopmentEmailFallback(brief);
@@ -3543,36 +4656,43 @@ async function writeOutreachLetter(options: {
             body: fallback.body,
             from: options.owner.outboundEmail || "",
             senderName: options.sender.name,
-            engine: fallback.basis
-          }
+            engine: fallback.basis,
+          },
         },
         brief,
-        signatureText
+        signatureText,
       },
       prompt: buildEmailCliPrompt(buildDevelopmentEmailPrompt(brief)),
-      waitMs: outreachLetterEngineWaitMs()
+      waitMs: outreachLetterEngineWaitMs(),
     });
     if (result.pending) return null;
-    const draft = (result.payload as { draft?: { subject?: string; body?: string; engine?: string } }).draft;
+    const draft = (
+      result.payload as { draft?: { subject?: string; body?: string; engine?: string } }
+    ).draft;
     if (!draft?.body) return null;
     return {
       subject: (draft.subject || fallback.subject).slice(0, 160),
       body: draft.body.slice(0, 6000),
-      engine: draft.engine || "本机 CLI"
+      engine: draft.engine || "本机 CLI",
     };
   }
 
   const config = getAiConfig(options.owner, "emailDraft");
   if (!config?.enabled || !config.apiKey) return null;
   try {
-    const parsed = extractJsonObject(await callAiModel(config, buildDevelopmentEmailPrompt(brief), 12000)) as Record<string, unknown>;
+    const parsed = extractJsonObject(
+      await callAiModel(config, buildDevelopmentEmailPrompt(brief), 12000),
+    ) as Record<string, unknown>;
     const body = typeof parsed.body === "string" ? parsed.body.trim() : "";
     if (!body) return null;
     return {
-      subject: (typeof parsed.subject === "string" && parsed.subject.trim() ? parsed.subject.trim() : fallback.subject).slice(0, 160),
+      subject: (typeof parsed.subject === "string" && parsed.subject.trim()
+        ? parsed.subject.trim()
+        : fallback.subject
+      ).slice(0, 160),
       // 与单封工坊同一套落款兜底：模型整段省略签名是实测发生过的
       body: ensureDevelopmentEmailSignature(body.slice(0, 5600), signatureText).slice(0, 6000),
-      engine: config.name || config.model || "AI API"
+      engine: config.name || config.model || "AI API",
     };
   } catch {
     return null;
@@ -3584,7 +4704,10 @@ async function writeOutreachLetter(options: {
  * 走同一个背调管线（含团队「默认背调来源」），所以补跑结果与用户手动点一次完全一致。
  * 返回 null = 这次没拿到（引擎还在跑 / 失败），由调用方下次再试。
  */
-async function ensureOutreachResearch(owner: SessionUser, target: OutreachWritingTarget): Promise<BackgroundResearchRecord | null> {
+async function ensureOutreachResearch(
+  owner: SessionUser,
+  target: OutreachWritingTarget,
+): Promise<BackgroundResearchRecord | null> {
   const entityType = outreachResearchEntityType(target.entityType);
   const existing = await latestBackgroundResearch(owner, entityType, target.entityId);
   if (existing) return existing;
@@ -3600,7 +4723,7 @@ async function ensureOutreachResearch(owner: SessionUser, target: OutreachWritin
     entityId: target.entityId,
     request: { skeleton: outcome.skeleton },
     prompt: outcome.prompt,
-    waitMs: outreachLetterEngineWaitMs()
+    waitMs: outreachLetterEngineWaitMs(),
   });
   if (result.pending) return null;
   // finalizeEngineCliJob 的 research 分支内部已经落档
@@ -3612,29 +4735,45 @@ async function ensureOutreachResearch(owner: SessionUser, target: OutreachWritin
  * 这里刻意只做只读查询——创建批次是个 HTTP 请求，一个 50 人的批次在这里同步跑
  * 50 次背调会把请求挂死。重活交给下面的后台补写工序。
  */
-export function createOutreachWritingRuntime(actor: { id: string; teamId: string }): OutreachWritingRuntime {
+export function createOutreachWritingRuntime(actor: {
+  id: string;
+  teamId: string;
+}): OutreachWritingRuntime {
   const store = getStore();
   const owner = store.users.find((item) => item.id === actor.id);
   const session = owner ? publicUser(owner) : null;
   const profile = companyProfileForTeam(actor.teamId);
   const sender: OutreachWritingSender = session
     ? outreachWritingSenderFor(session)
-    : { name: "", company: profile.companyName, products: profile.productSummary, website: profile.website, signature: "" };
+    : {
+        name: "",
+        company: profile.companyName,
+        products: profile.productSummary,
+        website: profile.website,
+        signature: "",
+      };
   /** 团队默认开发信来源只读一次，避免一条目标一次设置查询 */
   let emailSource: string | null = null;
 
   return {
     sender: () => sender,
     async resolve(_actor, target) {
-      const journeyType: OutreachJourneyEntityType = target.entityType === "candidate" ? "prospect_candidate" : target.entityType;
+      const journeyType: OutreachJourneyEntityType =
+        target.entityType === "candidate" ? "prospect_candidate" : target.entityType;
       const journey = session
         ? await buildOutreachJourney(store, journeyType, target.entityId).catch(() => undefined)
         : undefined;
       const record = session
-        ? await latestBackgroundResearch(session, outreachResearchEntityType(target.entityType), target.entityId)
+        ? await latestBackgroundResearch(
+            session,
+            outreachResearchEntityType(target.entityType),
+            target.entityId,
+          )
         : null;
       if (emailSource === null) {
-        emailSource = await readTeamAiEngineSettings(actor.teamId).then((settings) => settings.emailSource).catch(() => "template");
+        emailSource = await readTeamAiEngineSettings(actor.teamId)
+          .then((settings) => settings.emailSource)
+          .catch(() => "template");
       }
       return {
         stageKey: journey?.stage.key || "not_contacted",
@@ -3645,9 +4784,9 @@ export function createOutreachWritingRuntime(actor: { id: string; teamId: string
         needsResearch: !record,
         engineWrites: emailSource === "ai" || emailSource === "cli",
         enrichmentEnabled: outreachLetterEnrichmentEnabled(),
-        maxSteps: OUTREACH_SEQUENCE_DEFAULT_STEPS
+        maxSteps: OUTREACH_SEQUENCE_DEFAULT_STEPS,
       };
-    }
+    },
   };
 }
 
@@ -3676,22 +4815,39 @@ async function enrichOutreachDraftLetters(reason: string) {
   outreachLetterEnrichBusy = true;
   try {
     const store = getStore();
-    const maxPerPass = Math.max(1, Math.min(20, Number(process.env.OUTREACH_LETTER_ENRICH_MAX || 2) || 2));
+    const maxPerPass = Math.max(
+      1,
+      Math.min(20, Number(process.env.OUTREACH_LETTER_ENRICH_MAX || 2) || 2),
+    );
     const hosts: OutreachLetterHost[] = [
       // 只有草稿批次能改正文：放行后就冻结了（frozenPayload 已是最终内容）
       ...store.prospectOutreachBatches
         .filter((batch) => batch.status === "draft")
-        .map((batch) => ({ ownerId: batch.ownerId, teamId: batch.teamId, policy: batch.policy, items: batch.items, label: "发信批次" })),
+        .map((batch) => ({
+          ownerId: batch.ownerId,
+          teamId: batch.teamId,
+          policy: batch.policy,
+          items: batch.items,
+          label: "发信批次",
+        })),
       // 自动方案：运行中/暂停中还有未投递的步骤，仍可以补写
       ...store.prospectOutreachPlans
         .filter((plan) => plan.status === "running" || plan.status === "paused")
-        .map((plan) => ({ ownerId: plan.ownerId, teamId: plan.teamId, policy: plan.policy, items: plan.items, label: "自动方案" }))
+        .map((plan) => ({
+          ownerId: plan.ownerId,
+          teamId: plan.teamId,
+          policy: plan.policy,
+          items: plan.items,
+          label: "自动方案",
+        })),
     ];
 
     let processed = 0;
     for (const host of hosts) {
       if (processed >= maxPerPass) break;
-      const pending = host.items.filter((item) => item.status === "ready" && item.letterStatus === "pending");
+      const pending = host.items.filter(
+        (item) => item.status === "ready" && item.letterStatus === "pending",
+      );
       if (!pending.length) continue;
 
       const owner = store.users.find((item) => item.id === host.ownerId);
@@ -3705,7 +4861,11 @@ async function enrichOutreachDraftLetters(reason: string) {
       }
       const session = publicUser(owner);
       const emailSource = await readTeamAiEngineSettings(host.teamId)
-        .then((settings) => (settings.emailSource === "ai" || settings.emailSource === "cli" ? settings.emailSource : ""))
+        .then((settings) =>
+          settings.emailSource === "ai" || settings.emailSource === "cli"
+            ? settings.emailSource
+            : "",
+        )
         .catch(() => "");
 
       for (const item of pending) {
@@ -3721,7 +4881,11 @@ async function enrichOutreachDraftLetters(reason: string) {
 
         // ① 背调：缺就补跑一次（同一个背调管线），这次没拿到就下次再试
         let record: BackgroundResearchRecord | null = item.researchId
-          ? await latestBackgroundResearch(session, outreachResearchEntityType(target.entityType), target.entityId)
+          ? await latestBackgroundResearch(
+              session,
+              outreachResearchEntityType(target.entityType),
+              target.entityId,
+            )
           : null;
         if (!record && host.policy.autoResearch !== false) {
           record = await ensureOutreachResearch(session, target);
@@ -3744,7 +4908,7 @@ async function enrichOutreachDraftLetters(reason: string) {
           contactName: target.contactName,
           email: item.recipient || target.email,
           country: target.country,
-          context: target.context
+          context: target.context,
         };
 
         // ② 用拿到的背调重写整条序列
@@ -3755,7 +4919,7 @@ async function enrichOutreachDraftLetters(reason: string) {
           sender,
           recipient,
           research,
-          coldOnly: true
+          coldOnly: true,
         });
         if (sequence.blockedReason) {
           item.steps = [];
@@ -3764,7 +4928,11 @@ async function enrichOutreachDraftLetters(reason: string) {
           processed += 1;
           continue;
         }
-        const rebuilt = toBatchSteps({ steps: sequence.steps, meta: {}, blockedReason: "" }, Date.now(), true);
+        const rebuilt = toBatchSteps(
+          { steps: sequence.steps, meta: {}, blockedReason: "" },
+          Date.now(),
+          true,
+        );
         // 已投递/在投递的步骤不能被覆盖（自动方案会在入场后立刻发第 1 封）
         item.steps = rebuilt.map((step, index) => {
           const previous = item.steps[index];
@@ -3786,7 +4954,7 @@ async function enrichOutreachDraftLetters(reason: string) {
               recipient,
               research,
               entityType: outreachResearchEntityType(target.entityType),
-              entityId: target.entityId
+              entityId: target.entityId,
             });
             if (written) {
               step.subject = written.subject;
@@ -3804,7 +4972,9 @@ async function enrichOutreachDraftLetters(reason: string) {
         item.letterStatus = engineFailed && !engineWrote ? "failed" : "ready";
         item.letterPendingAt = "";
         item.letterEngine = engineWrote
-          ? (emailSource === "cli" ? "本机 CLI" : "AI API")
+          ? emailSource === "cli"
+            ? "本机 CLI"
+            : "AI API"
           : "固定模板（阶段蓝图 + 背调）";
         item.letterNote = !record
           ? "本公司暂无背调留档，按阶段蓝图成稿。"
@@ -3816,7 +4986,8 @@ async function enrichOutreachDraftLetters(reason: string) {
       await store.persist();
       console.log(`GoodJob CRM enriched outreach letters for ${host.label} (${reason})`);
     }
-    if (processed) console.log(`GoodJob CRM enriched ${processed} outreach letter target(s) (${reason})`);
+    if (processed)
+      console.log(`GoodJob CRM enriched ${processed} outreach letter target(s) (${reason})`);
   } catch (error) {
     console.error("outreach letter enrichment failed", error);
   } finally {
@@ -3831,8 +5002,14 @@ function startOutreachLetterEnrichmentScheduler() {
     console.log("GoodJob CRM outreach letter enrichment disabled (OUTREACH_LETTER_ENRICH=false)");
     return;
   }
-  const pollMs = Math.max(10_000, Number(process.env.OUTREACH_LETTER_ENRICH_POLL_MS || 30_000) || 30_000);
-  outreachLetterEnrichTimer = setInterval(() => void enrichOutreachDraftLetters("scheduled"), pollMs);
+  const pollMs = Math.max(
+    10_000,
+    Number(process.env.OUTREACH_LETTER_ENRICH_POLL_MS || 30_000) || 30_000,
+  );
+  outreachLetterEnrichTimer = setInterval(
+    () => void enrichOutreachDraftLetters("scheduled"),
+    pollMs,
+  );
   void enrichOutreachDraftLetters("startup");
 }
 
@@ -3861,12 +5038,14 @@ export function dealProductSummary(items: Array<{ product: string }>) {
   return `${names.slice(0, 2).join("、")} 等 ${names.length} 项`.slice(0, 200);
 }
 
-export function createDealEvent(input: Omit<DealEvent, "id" | "createdAt"> & { createdAt?: string }) {
+export function createDealEvent(
+  input: Omit<DealEvent, "id" | "createdAt"> & { createdAt?: string },
+) {
   const store = getStore();
   const event: DealEvent = {
     ...input,
     id: `de_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    createdAt: input.createdAt || new Date().toISOString()
+    createdAt: input.createdAt || new Date().toISOString(),
   };
   store.dealEvents.unshift(event);
   return event;
@@ -3888,10 +5067,14 @@ function agentInputList(input: Record<string, unknown>, key: string) {
     : typeof value === "string"
       ? value.split(/,|，|、|\n/u)
       : [];
-  return [...new Set(items
-    .filter((item): item is string => typeof item === "string")
-    .map((item) => item.trim())
-    .filter(Boolean))];
+  return [
+    ...new Set(
+      items
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 function agentSessionUser(actor: { id: string } & Partial<SessionUser>) {
@@ -3908,7 +5091,8 @@ function agentSessionUser(actor: { id: string } & Partial<SessionUser>) {
 async function buildAgentDevelopmentEmail(actor: { id: string }, input: Record<string, unknown>) {
   const { stored, session } = agentSessionUser(actor);
   const entityTypeInput = agentInputText(input, "entityType");
-  const entityType = entityTypeInput === "lead" ? "lead" : entityTypeInput === "prospect" ? "prospect" : "customer";
+  const entityType =
+    entityTypeInput === "lead" ? "lead" : entityTypeInput === "prospect" ? "prospect" : "customer";
   const entityId = agentInputText(input, "entityId");
   const entity = developmentEmailEntity(session, entityType, entityId);
   if (!entity) throw new Error("开发信对象不存在或当前账号无权访问");
@@ -3920,34 +5104,53 @@ async function buildAgentDevelopmentEmail(actor: { id: string }, input: Record<s
   const requestedBody = agentInputText(input, "body");
   const requestedTo = agentInputText(input, "to");
   let subject = requestedSubject || `Potential cooperation with ${entity.company}`;
-  let body = requestedBody || [
-    `Dear ${entity.contactName},`,
-    "",
-    `I am ${senderName} from ${profile.companyName || "our company"}. We specialize in ${profile.productSummary || "products for international buyers"}.`,
-    "",
-    `I am reaching out to ${entity.company} regarding ${developmentEmailEnglishContext(entity.context)}. Would you be available for a brief conversation this week?`,
-    "",
-    signature,
-    profile.website ? `Website: ${profile.website}` : ""
-  ].filter(Boolean).join("\n");
+  let body =
+    requestedBody ||
+    [
+      `Dear ${entity.contactName},`,
+      "",
+      `I am ${senderName} from ${profile.companyName || "our company"}. We specialize in ${profile.productSummary || "products for international buyers"}.`,
+      "",
+      `I am reaching out to ${entity.company} regarding ${developmentEmailEnglishContext(entity.context)}. Would you be available for a brief conversation this week?`,
+      "",
+      signature,
+      profile.website ? `Website: ${profile.website}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
   const config = getAiConfig(session, "emailDraft");
   if (!requestedSubject && !requestedBody && config?.enabled && config.apiKey) {
     try {
       const prompt = [
         "Write one concise B2B cold outreach email in English using only the supplied facts.",
         "Do not invent certifications, customers, prices, capabilities or contact history.",
-        "Return JSON only: {\"subject\":\"\",\"body\":\"\"}.",
+        'Return JSON only: {"subject":"","body":""}.',
         JSON.stringify({
           instruction: agentInputText(input, "instruction"),
           tone: agentInputText(input, "tone", "professional"),
-          recipient: { company: entity.company, contact: entity.contactName, country: entity.country, context: entity.context },
-          sender: { name: senderName, company: profile.companyName, products: profile.productSummary, website: profile.website },
-          signature
-        })
+          recipient: {
+            company: entity.company,
+            contact: entity.contactName,
+            country: entity.country,
+            context: entity.context,
+          },
+          sender: {
+            name: senderName,
+            company: profile.companyName,
+            products: profile.productSummary,
+            website: profile.website,
+          },
+          signature,
+        }),
       ].join("\n");
-      const parsed = extractJsonObject(await callAiModel(config, prompt, 12_000)) as Record<string, unknown>;
-      if (typeof parsed.subject === "string" && parsed.subject.trim()) subject = parsed.subject.trim().slice(0, 160);
-      if (typeof parsed.body === "string" && parsed.body.trim()) body = parsed.body.trim().slice(0, 6_000);
+      const parsed = extractJsonObject(await callAiModel(config, prompt, 12_000)) as Record<
+        string,
+        unknown
+      >;
+      if (typeof parsed.subject === "string" && parsed.subject.trim())
+        subject = parsed.subject.trim().slice(0, 160);
+      if (typeof parsed.body === "string" && parsed.body.trim())
+        body = parsed.body.trim().slice(0, 6_000);
     } catch {
       // 模型不可用时保留基于真实 CRM 数据生成的安全模板。
     }
@@ -3967,12 +5170,16 @@ async function buildAgentDevelopmentEmail(actor: { id: string }, input: Record<s
       body,
       from: stored.outboundEmail || "",
       senderName,
-      engine: config?.enabled && config.apiKey ? (config.name || config.model) : "安全模板"
-    }
+      engine: config?.enabled && config.apiKey ? config.name || config.model : "安全模板",
+    },
   };
 }
 
-async function communicationRequest<T>(session: SessionUser, path: string, init: RequestInit = {}): Promise<T> {
+async function communicationRequest<T>(
+  session: SessionUser,
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
   const port = Number(process.env.WHATSAPP_PLUGIN_PORT || 3100);
   const configuredBaseUrl = String(process.env.WHATSAPP_PLUGIN_INTERNAL_URL || "").trim();
   const baseUrl = configuredBaseUrl || `http://127.0.0.1:${port}`;
@@ -3982,31 +5189,41 @@ async function communicationRequest<T>(session: SessionUser, path: string, init:
   } catch {
     throw new Error("Communication 内部服务地址格式不正确");
   }
-  if (!["http:", "https:"].includes(internalUrl.protocol)
-    || internalUrl.username
-    || internalUrl.password
-    || internalUrl.search
-    || internalUrl.hash) {
+  if (
+    !["http:", "https:"].includes(internalUrl.protocol) ||
+    internalUrl.username ||
+    internalUrl.password ||
+    internalUrl.search ||
+    internalUrl.hash
+  ) {
     throw new Error("Communication 内部服务地址必须是不含凭据、查询参数和片段的 HTTP(S) URL");
   }
-  const response = await fetch(new URL(`/api/v1${path}`, `${internalUrl.toString().replace(/\/+$/u, "")}/`), {
-    ...init,
-    headers: {
-      authorization: `Bearer ${signToken(session)}`,
-      ...(init.body ? { "content-type": "application/json" } : {}),
-      ...(init.headers || {})
+  const response = await fetch(
+    new URL(`/api/v1${path}`, `${internalUrl.toString().replace(/\/+$/u, "")}/`),
+    {
+      ...init,
+      headers: {
+        authorization: `Bearer ${signToken(session)}`,
+        ...(init.body ? { "content-type": "application/json" } : {}),
+        ...(init.headers || {}),
+      },
+      signal: AbortSignal.timeout(30_000),
     },
-    signal: AbortSignal.timeout(30_000)
-  });
+  );
   const text = await response.text();
   let payload: unknown = null;
-  try { payload = text ? JSON.parse(text) : null; } catch { payload = text; }
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch {
+    payload = text;
+  }
   if (!response.ok) {
-    const message = typeof payload === "object" && payload && "error" in payload
-      ? String((payload as { error?: unknown }).error || "")
-      : typeof payload === "object" && payload && "message" in payload
-        ? String((payload as { message?: unknown }).message || "")
-        : String(payload || `HTTP ${response.status}`);
+    const message =
+      typeof payload === "object" && payload && "error" in payload
+        ? String((payload as { error?: unknown }).error || "")
+        : typeof payload === "object" && payload && "message" in payload
+          ? String((payload as { message?: unknown }).message || "")
+          : String(payload || `HTTP ${response.status}`);
     throw new Error(`Communication 发送失败：${message}`);
   }
   return payload as T;
@@ -4015,7 +5232,7 @@ async function communicationRequest<T>(session: SessionUser, path: string, init:
 export async function startAgentProspectSearch(
   actor: { id: string },
   input: Record<string, unknown>,
-  executionId: string
+  executionId: string,
 ) {
   const { session } = agentSessionUser(actor);
   const products = agentInputList(input, "products").slice(0, 20);
@@ -4028,67 +5245,85 @@ export async function startAgentProspectSearch(
   const resolvedCustomerTypes = customerTypes.length ? customerTypes : ["进口商/经销商"];
   const resolvedIndustries = industries.length ? industries : [...resolvedCustomerTypes];
   const providerStatuses = allProviderStatuses(session);
-  const requestedProviderIds = agentInputList(input, "providerIds")
-    .map((item) => item.toLocaleLowerCase("en-US"));
+  const requestedProviderIds = agentInputList(input, "providerIds").map((item) =>
+    item.toLocaleLowerCase("en-US"),
+  );
   // 默认搜索链：免费推荐源 + 已配置凭据的"联系方式源"（Apollo / PDL / Hunter 等）。
   // 取代旧的"一刀切排除 tier=paid"——那会把所有真正能拿到邮箱的源永久挡在门外。
   // 安全性由 enabled/ready 保证：未配置 Key 的付费源 ready=false，天然进不来。
   const autoProviders = defaultSearchProviderIdsFor(providerStatuses);
   const providerIds = requestedProviderIds.length
     ? requestedProviderIds
-    : (autoProviders.length ? autoProviders : providerStatuses
-      .filter((item) => item.enabled && item.ready && item.accessMode === "api" && item.id !== "ai_search")
-      .map((item) => item.id).slice(0, 6));
+    : autoProviders.length
+      ? autoProviders
+      : providerStatuses
+          .filter(
+            (item) =>
+              item.enabled && item.ready && item.accessMode === "api" && item.id !== "ai_search",
+          )
+          .map((item) => item.id)
+          .slice(0, 6);
   const unavailableProviders = providerIds.filter((providerId) => {
     const status = providerStatuses.find((item) => item.id === providerId);
     return !status || !status.enabled || !status.ready || status.accessMode !== "api";
   });
-  if (unavailableProviders.length) throw new Error(`以下数据源尚未配置或不可自动执行：${unavailableProviders.join("、")}`);
-  if (!providerIds.length) throw new Error("当前账号没有可执行的数据源，请先在自动获客中启用至少一个来源");
+  if (unavailableProviders.length)
+    throw new Error(`以下数据源尚未配置或不可自动执行：${unavailableProviders.join("、")}`);
+  if (!providerIds.length)
+    throw new Error("当前账号没有可执行的数据源，请先在自动获客中启用至少一个来源");
   const limitValue = Number(input.limit || 20);
-  const limit = Number.isFinite(limitValue) ? Math.max(1, Math.min(1_000, Math.round(limitValue))) : 20;
+  const limit = Number.isFinite(limitValue)
+    ? Math.max(1, Math.min(1_000, Math.round(limitValue)))
+    : 20;
   const goal = agentInputText(
     input,
     "goal",
-    `开发${markets.join("、")}市场的${products.join("、")}${resolvedCustomerTypes.join("、")}`
+    `开发${markets.join("、")}市场的${products.join("、")}${resolvedCustomerTypes.join("、")}`,
   ).slice(0, 1_000);
   const title = agentInputText(
     input,
     "title",
-    `${markets[0]} · ${products[0]} · ${resolvedCustomerTypes[0]}`
+    `${markets[0]} · ${products[0]} · ${resolvedCustomerTypes[0]}`,
   ).slice(0, 160);
   const store = getStore();
   const requestPrefix = `agent-search:${executionId}`;
-  const existingCampaignEvent = store.prospectCampaignEvents.find((item) =>
-    item.eventType === "created"
-    && item.actorId === session.id
-    && item.teamId === session.teamId
-    && item.requestId === `${requestPrefix}:campaign`
+  const existingCampaignEvent = store.prospectCampaignEvents.find(
+    (item) =>
+      item.eventType === "created" &&
+      item.actorId === session.id &&
+      item.teamId === session.teamId &&
+      item.requestId === `${requestPrefix}:campaign`,
   );
   let campaignDetail = existingCampaignEvent
     ? getProspectCampaign(store, session, existingCampaignEvent.campaignId)
     : await createProspectCampaign({
-      store,
-      user: session,
-      body: {
-        name: title,
-        snapshot: {
-          goal,
-          products,
-          markets,
-          customerTypes: resolvedCustomerTypes,
-          applicationScenarios: resolvedIndustries,
-          icpRules: [],
-          exclusionRules: exclusions,
-          sourceProviderIds: providerIds
-        }
-      },
-      requestId: `${requestPrefix}:campaign`
-    });
-  let strategy = listProspectStrategies(store, session, campaignDetail.campaign.id, false).strategies
-    .find((item) => item.campaignVersion === campaignDetail.campaign.currentVersion && item.status === "approved")
-    || listProspectStrategies(store, session, campaignDetail.campaign.id, false).strategies
-      .find((item) => item.campaignVersion === campaignDetail.campaign.currentVersion && item.status === "draft");
+        store,
+        user: session,
+        body: {
+          name: title,
+          snapshot: {
+            goal,
+            products,
+            markets,
+            customerTypes: resolvedCustomerTypes,
+            applicationScenarios: resolvedIndustries,
+            icpRules: [],
+            exclusionRules: exclusions,
+            sourceProviderIds: providerIds,
+          },
+        },
+        requestId: `${requestPrefix}:campaign`,
+      });
+  let strategy =
+    listProspectStrategies(store, session, campaignDetail.campaign.id, false).strategies.find(
+      (item) =>
+        item.campaignVersion === campaignDetail.campaign.currentVersion &&
+        item.status === "approved",
+    ) ||
+    listProspectStrategies(store, session, campaignDetail.campaign.id, false).strategies.find(
+      (item) =>
+        item.campaignVersion === campaignDetail.campaign.currentVersion && item.status === "draft",
+    );
   if (!strategy) throw new Error("系统未能为获客项目生成可用策略");
   if (strategy.status === "draft") {
     const updated = await updateProspectStrategy({
@@ -4111,7 +5346,7 @@ export async function startAgentProspectSearch(
           customerTypes: [],
           exclusionKeywords: exclusions,
           exclusionDomains: [],
-          timeWindow: { mode: "all", from: "", to: "" }
+          timeWindow: { mode: "all", from: "", to: "" },
         },
         providerPlan: providerIds.map((providerId, index) => ({
           providerId,
@@ -4119,11 +5354,11 @@ export async function startAgentProspectSearch(
           pageLimit: 1,
           resultLimit: limit,
           budgetLimit: null,
-          currency: ""
+          currency: "",
         })),
-        reason: "由 AI Agent 在用户确认后生成"
+        reason: "由 AI Agent 在用户确认后生成",
       },
-      requestId: `${requestPrefix}:strategy`
+      requestId: `${requestPrefix}:strategy`,
     });
     const approved = await approveProspectStrategy({
       store,
@@ -4131,7 +5366,7 @@ export async function startAgentProspectSearch(
       strategyId: updated.strategy.id,
       ifMatch: prospectStrategyEtag(updated.strategy),
       reason: "用户已在 AI Agent 审批搜客条件",
-      requestId: `${requestPrefix}:approve`
+      requestId: `${requestPrefix}:approve`,
     });
     strategy = approved.strategy;
   }
@@ -4142,26 +5377,27 @@ export async function startAgentProspectSearch(
       user: session,
       campaignId: campaignDetail.campaign.id,
       ifMatch: prospectCampaignEtag(campaignDetail.campaign),
-      requestId: `${requestPrefix}:activate`
+      requestId: `${requestPrefix}:activate`,
     });
   }
-  const existingRunEvent = store.prospectRunEvents.find((item) =>
-    item.eventType === "created"
-    && item.actorId === session.id
-    && item.teamId === session.teamId
-    && item.requestId === `${requestPrefix}:run`
+  const existingRunEvent = store.prospectRunEvents.find(
+    (item) =>
+      item.eventType === "created" &&
+      item.actorId === session.id &&
+      item.teamId === session.teamId &&
+      item.requestId === `${requestPrefix}:run`,
   );
   const runDetail = existingRunEvent
     ? getProspectRun(store, session, existingRunEvent.runId)
     : await createProspectRun({
-      store,
-      user: session,
-      strategyId: strategy.id,
-      ifMatch: prospectStrategyEtag(strategy),
-      idempotencyKey: requestPrefix,
-      body: { reason: "AI Agent 用户确认后立即运行" },
-      requestId: `${requestPrefix}:run`
-    });
+        store,
+        user: session,
+        strategyId: strategy.id,
+        ifMatch: prospectStrategyEtag(strategy),
+        idempotencyKey: requestPrefix,
+        body: { reason: "AI Agent 用户确认后立即运行" },
+        requestId: `${requestPrefix}:run`,
+      });
   await synchronizeProspectQueue();
   return {
     message: `搜客任务已进入后台队列，共 ${runDetail.shards.length} 个数据源`,
@@ -4171,11 +5407,16 @@ export async function startAgentProspectSearch(
     status: runDetail.run.status,
     providerCount: runDetail.shards.length,
     providerIds,
-    replayed: Boolean(existingRunEvent || ("idempotencyReplayed" in runDetail && runDetail.idempotencyReplayed))
+    replayed: Boolean(
+      existingRunEvent || ("idempotencyReplayed" in runDetail && runDetail.idempotencyReplayed),
+    ),
   };
 }
 
-export async function getAgentProspectSearchProgress(actor: { id: string }, input: Record<string, unknown>) {
+export async function getAgentProspectSearchProgress(
+  actor: { id: string },
+  input: Record<string, unknown>,
+) {
   const { session } = agentSessionUser(actor);
   const runId = agentInputText(input, "runId");
   if (!runId) throw new Error("缺少搜客任务 runId");
@@ -4183,30 +5424,55 @@ export async function getAgentProspectSearchProgress(actor: { id: string }, inpu
   // 进度轮询：1 秒内的重载结果可以直接复用，避免每次轮询都重读 30 张表
   await store.readBarrier(1_000);
   const detail = getProspectRun(store, session, runId);
-  const terminalStatuses = new Set(["succeeded", "succeeded_empty", "partial_success", "failed", "cancelled"]);
-  const settledStatuses = new Set(["succeeded", "succeeded_empty", "partial_success", "failed", "cancelled"]);
+  const terminalStatuses = new Set([
+    "succeeded",
+    "succeeded_empty",
+    "partial_success",
+    "failed",
+    "cancelled",
+  ]);
+  const settledStatuses = new Set([
+    "succeeded",
+    "succeeded_empty",
+    "partial_success",
+    "failed",
+    "cancelled",
+  ]);
   const settledSources = detail.shards.filter((item) => settledStatuses.has(item.status)).length;
   const progressUnits = detail.shards.reduce((total, shard) => {
     if (settledStatuses.has(shard.status)) return total + 1;
-    if (["running", "pause_requested", "cancel_requested"].includes(shard.status)) return total + 0.5;
+    if (["running", "pause_requested", "cancel_requested"].includes(shard.status))
+      return total + 0.5;
     return total;
   }, 0);
   const progress = detail.shards.length
-    ? Math.round(progressUnits / detail.shards.length * 100)
-    : terminalStatuses.has(detail.run.status) ? 100 : 0;
-  const processingStates = (store.prospectCandidateProcessingStates || []).filter((item) =>
-    item.teamId === session.teamId && item.ownerId === detail.run.ownerId && item.runId === runId
+    ? Math.round((progressUnits / detail.shards.length) * 100)
+    : terminalStatuses.has(detail.run.status)
+      ? 100
+      : 0;
+  const processingStates = (store.prospectCandidateProcessingStates || []).filter(
+    (item) =>
+      item.teamId === session.teamId && item.ownerId === detail.run.ownerId && item.runId === runId,
   );
-  const candidateIds = [...new Set(processingStates
-    .filter((item) => item.status === "completed" && item.candidateId)
-    .map((item) => item.candidateId!))];
+  const candidateIds = [
+    ...new Set(
+      processingStates
+        .filter((item) => item.status === "completed" && item.candidateId)
+        .map((item) => item.candidateId!),
+    ),
+  ];
   const candidates = candidateIds
     .map((candidateId) => store.websiteOpportunities.find((item) => item.id === candidateId))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  const verifiedCount = candidates.filter((item) => item.verificationReport && item.verificationReport.level !== "L0").length;
-  const contactableCount = candidates.filter((item) => ["contactable", "contacted", "synced"].includes(item.status)).length;
-  const filteredCount = processingStates.filter((item) => item.status === "rejected").length
-    + candidates.filter((item) => item.status === "excluded").length;
+  const verifiedCount = candidates.filter(
+    (item) => item.verificationReport && item.verificationReport.level !== "L0",
+  ).length;
+  const contactableCount = candidates.filter((item) =>
+    ["contactable", "contacted", "synced"].includes(item.status),
+  ).length;
+  const filteredCount =
+    processingStates.filter((item) => item.status === "rejected").length +
+    candidates.filter((item) => item.status === "excluded").length;
   const terminal = terminalStatuses.has(detail.run.status);
   const currentAction = terminal
     ? "搜客任务已经结束，正在核对候选与清洗结果"
@@ -4233,9 +5499,9 @@ export async function getAgentProspectSearchProgress(actor: { id: string }, inpu
       country: item.country,
       website: item.website,
       status: item.status,
-      verificationLevel: item.verificationReport?.level || "L0"
+      verificationLevel: item.verificationReport?.level || "L0",
     })),
-    sources: detail.shards.map((item) => ({ providerId: item.providerCode, status: item.status }))
+    sources: detail.shards.map((item) => ({ providerId: item.providerCode, status: item.status })),
   };
 }
 
@@ -4248,12 +5514,25 @@ async function listAgentProspectCandidates(actor: { id: string }, input: Record<
   let candidateIds: string[] = [];
   if (runId) {
     getProspectRun(store, session, runId);
-    candidateIds = [...new Set((store.prospectCandidateProcessingStates || [])
-      .filter((item) => item.teamId === session.teamId && item.ownerId === session.id && item.runId === runId && item.status === "completed" && item.candidateId)
-      .map((item) => item.candidateId!))];
+    candidateIds = [
+      ...new Set(
+        (store.prospectCandidateProcessingStates || [])
+          .filter(
+            (item) =>
+              item.teamId === session.teamId &&
+              item.ownerId === session.id &&
+              item.runId === runId &&
+              item.status === "completed" &&
+              item.candidateId,
+          )
+          .map((item) => item.candidateId!),
+      ),
+    ];
   }
   const limitValue = Number(input.limit || 20);
-  const limit = Number.isFinite(limitValue) ? Math.max(1, Math.min(50, Math.round(limitValue))) : 20;
+  const limit = Number.isFinite(limitValue)
+    ? Math.max(1, Math.min(50, Math.round(limitValue)))
+    : 20;
   const candidates = store.websiteOpportunities
     .filter((item) => item.teamId === session.teamId && item.ownerId === session.id)
     .filter((item) => !runId || candidateIds.includes(item.id))
@@ -4263,13 +5542,14 @@ async function listAgentProspectCandidates(actor: { id: string }, input: Record<
     .map((item) => {
       const approvedDecision = item.tenantProspectId
         ? store.prospectContactabilityDecisions
-          .filter((decision) =>
-            decision.teamId === session.teamId
-            && decision.ownerId === session.id
-            && decision.prospectId === item.tenantProspectId
-            && decision.status === "approved_contactable"
-          )
-          .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0]
+            .filter(
+              (decision) =>
+                decision.teamId === session.teamId &&
+                decision.ownerId === session.id &&
+                decision.prospectId === item.tenantProspectId &&
+                decision.status === "approved_contactable",
+            )
+            .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0]
         : undefined;
       return {
         candidateId: item.id,
@@ -4287,7 +5567,7 @@ async function listAgentProspectCandidates(actor: { id: string }, input: Record<
         decisionId: approvedDecision?.id || "",
         leadId: item.leadId || "",
         customerId: item.customerId || "",
-        status: item.status
+        status: item.status,
       };
     });
   return {
@@ -4295,30 +5575,32 @@ async function listAgentProspectCandidates(actor: { id: string }, input: Record<
     runId,
     count: candidates.length,
     approvedCount: candidates.filter((item) => item.contactabilityApproved).length,
-    candidates
+    candidates,
   };
 }
 
 async function convertAgentProspectToLead(
   actor: { id: string },
   input: Record<string, unknown>,
-  executionId: string
+  executionId: string,
 ) {
   const { session } = agentSessionUser(actor);
   const store = getStore();
   const candidateId = agentInputText(input, "candidateId");
-  const candidate = store.websiteOpportunities.find((item) =>
-    item.id === candidateId && item.teamId === session.teamId && item.ownerId === session.id
+  const candidate = store.websiteOpportunities.find(
+    (item) =>
+      item.id === candidateId && item.teamId === session.teamId && item.ownerId === session.id,
   );
   if (!candidate) throw new Error("候选不存在或不属于当前账号");
   if (!candidate.tenantProspectId) throw new Error("候选尚未进入正式企业覆盖池，不能转为线索");
   if (!store.convertProspectToLead) throw new Error("候选转线索服务暂不可用");
   const approvedDecision = store.prospectContactabilityDecisions
-    .filter((decision) =>
-      decision.teamId === session.teamId
-      && decision.ownerId === session.id
-      && decision.prospectId === candidate.tenantProspectId
-      && decision.status === "approved_contactable"
+    .filter(
+      (decision) =>
+        decision.teamId === session.teamId &&
+        decision.ownerId === session.id &&
+        decision.prospectId === candidate.tenantProspectId &&
+        decision.status === "approved_contactable",
     )
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
   const decisionId = agentInputText(input, "decisionId") || approvedDecision?.id || "";
@@ -4342,11 +5624,14 @@ async function convertAgentProspectToLead(
     ownerId: session.id,
     prospectId: candidate.tenantProspectId,
     idempotencyKey: `agent-lead:${executionId}`,
-    convertedAt: new Date().toISOString()
+    convertedAt: new Date().toISOString(),
   });
   await store.reloadProspectCandidates?.();
-  const linkedCandidates = store.websiteOpportunities.filter((item) =>
-    item.teamId === session.teamId && item.ownerId === session.id && item.tenantProspectId === candidate.tenantProspectId
+  const linkedCandidates = store.websiteOpportunities.filter(
+    (item) =>
+      item.teamId === session.teamId &&
+      item.ownerId === session.id &&
+      item.tenantProspectId === candidate.tenantProspectId,
   );
   linkedCandidates.forEach((item) => {
     item.leadId = result.lead.id;
@@ -4365,26 +5650,29 @@ async function convertAgentProspectToLead(
     candidateId,
     leadId: result.lead.id,
     company: result.lead.company,
-    uiAction: { type: "open_lead", leadId: result.lead.id }
+    uiAction: { type: "open_lead", leadId: result.lead.id },
   };
 }
 
 async function convertAgentProspectToCustomer(
   actor: { id: string },
   input: Record<string, unknown>,
-  executionId: string
+  executionId: string,
 ) {
   const { session } = agentSessionUser(actor);
   const store = getStore();
   const candidateId = agentInputText(input, "candidateId");
-  const candidate = store.websiteOpportunities.find((item) =>
-    item.id === candidateId && item.teamId === session.teamId && item.ownerId === session.id
+  const candidate = store.websiteOpportunities.find(
+    (item) =>
+      item.id === candidateId && item.teamId === session.teamId && item.ownerId === session.id,
   );
   if (!candidate) throw new Error("候选不存在或不属于当前账号");
   if (!candidate.tenantProspectId) throw new Error("候选尚未进入正式企业覆盖池，不能转为客户");
   if (!store.convertProspectToCustomer) throw new Error("候选转客户服务暂不可用");
   const leadId = agentInputText(input, "leadId") || candidate.leadId || "";
-  const lead = store.leads.find((item) => item.id === leadId && item.teamId === session.teamId && item.ownerId === session.id);
+  const lead = store.leads.find(
+    (item) => item.id === leadId && item.teamId === session.teamId && item.ownerId === session.id,
+  );
   if (!lead) throw new Error("候选必须先转为当前账号的线索，才能继续转为客户");
   const result = await store.convertProspectToCustomer({
     operationCode: "convert_prospect_to_customer_v1",
@@ -4399,20 +5687,29 @@ async function convertAgentProspectToCustomer(
     ownerId: session.id,
     prospectId: candidate.tenantProspectId,
     idempotencyKey: `agent-customer:${executionId}`,
-    convertedAt: new Date().toISOString()
+    convertedAt: new Date().toISOString(),
   });
   await store.reloadProspectCandidates?.();
-  const linkedCandidates = store.websiteOpportunities.filter((item) =>
-    item.teamId === session.teamId && item.ownerId === session.id && item.tenantProspectId === candidate.tenantProspectId
+  const linkedCandidates = store.websiteOpportunities.filter(
+    (item) =>
+      item.teamId === session.teamId &&
+      item.ownerId === session.id &&
+      item.tenantProspectId === candidate.tenantProspectId,
   );
-  linkedCandidates.forEach((item) => { item.customerId = result.customer.id; });
-  linkProcurementContextToCustomer(store, {
-    teamId: session.teamId,
-    ownerId: session.id,
-    leadId: result.lead.id,
-    tenantProspectId: candidate.tenantProspectId,
-    prospectCandidateIds: linkedCandidates.map((item) => item.id)
-  }, result.customer.id);
+  linkedCandidates.forEach((item) => {
+    item.customerId = result.customer.id;
+  });
+  linkProcurementContextToCustomer(
+    store,
+    {
+      teamId: session.teamId,
+      ownerId: session.id,
+      leadId: result.lead.id,
+      tenantProspectId: candidate.tenantProspectId,
+      prospectCandidateIds: linkedCandidates.map((item) => item.id),
+    },
+    result.customer.id,
+  );
   if (linkedCandidates.length) await persistCandidateChanges(store, linkedCandidates, true);
   return {
     message: `${candidate.company} 已${result.created ? "新建" : "关联"}客户`,
@@ -4422,14 +5719,20 @@ async function convertAgentProspectToCustomer(
     leadId: result.lead.id,
     customerId: result.customer.id,
     company: result.customer.company,
-    uiAction: { type: "open_customer", customerId: result.customer.id }
+    uiAction: { type: "open_customer", customerId: result.customer.id },
   };
 }
 
 async function agentOutreachSequenceStopReason(sequence: OutreachSequence) {
   const store = getStore();
-  const lead = sequence.entityType === "lead" ? store.leads.find((item) => item.id === sequence.entityId) : undefined;
-  const customer = sequence.entityType === "customer" ? store.customers.find((item) => item.id === sequence.entityId) : undefined;
+  const lead =
+    sequence.entityType === "lead"
+      ? store.leads.find((item) => item.id === sequence.entityId)
+      : undefined;
+  const customer =
+    sequence.entityType === "customer"
+      ? store.customers.find((item) => item.id === sequence.entityId)
+      : undefined;
   if (!lead && !customer) return "触达对象已不存在";
   try {
     await store.reloadProspectQualificationTeam?.(sequence.teamId);
@@ -4439,7 +5742,7 @@ async function agentOutreachSequenceStopReason(sequence: OutreachSequence) {
         : { entityType: "customer", entity: customer! },
       actorId: sequence.ownerId,
       channel: sequence.channel === "email" ? "email" : "whatsapp",
-      recipient: sequence.recipient
+      recipient: sequence.recipient,
     });
   } catch (error) {
     if (error instanceof ProspectOutreachEligibilityError) {
@@ -4448,29 +5751,42 @@ async function agentOutreachSequenceStopReason(sequence: OutreachSequence) {
     throw error;
   }
   if (lead?.convertedCustomerId || lead?.status === "converted") return "线索已转化为客户";
-  const candidates = store.websiteOpportunities.filter((item) =>
-    item.ownerId === sequence.ownerId
-    && (item.leadId === sequence.entityId || item.customerId === sequence.entityId)
+  const candidates = store.websiteOpportunities.filter(
+    (item) =>
+      item.ownerId === sequence.ownerId &&
+      (item.leadId === sequence.entityId || item.customerId === sequence.entityId),
   );
-  const blocked = candidates.find((item) => item.outreachState === "suppressed"
-    || item.outreachState === "contact_invalid"
-    || item.outreachState === "replied"
-    || item.lastReplyClassification === "unsubscribed"
-    || item.lastReplyClassification === "rejected"
-    || item.lastReplyClassification === "bounced");
+  const blocked = candidates.find(
+    (item) =>
+      item.outreachState === "suppressed" ||
+      item.outreachState === "contact_invalid" ||
+      item.outreachState === "replied" ||
+      item.lastReplyClassification === "unsubscribed" ||
+      item.lastReplyClassification === "rejected" ||
+      item.lastReplyClassification === "bounced",
+  );
   if (blocked) {
     if (blocked.lastReplyClassification === "unsubscribed") return "联系人已退订";
     if (blocked.lastReplyClassification === "rejected") return "联系人已明确拒绝";
-    if (blocked.lastReplyClassification === "bounced" || blocked.outreachState === "contact_invalid") return "联系方式已失效或退信";
+    if (
+      blocked.lastReplyClassification === "bounced" ||
+      blocked.outreachState === "contact_invalid"
+    )
+      return "联系方式已失效或退信";
     return "已检测到客户回复";
   }
   const since = new Date(sequence.lastSentAt || sequence.approvedAt).getTime();
   const activities = customer
     ? store.customerActivities.filter((item) => item.customerId === customer.id)
     : store.leadActivities.filter((item) => item.leadId === lead!.id);
-  if (activities.some((item) => new Date(item.createdAt).getTime() > since
-    && !item.content.includes("[Agent:")
-    && /(客户回复|收到回复|客户来信|inbound|replied|退订|退信|拒绝)/iu.test(item.content))) {
+  if (
+    activities.some(
+      (item) =>
+        new Date(item.createdAt).getTime() > since &&
+        !item.content.includes("[Agent:") &&
+        /(客户回复|收到回复|客户来信|inbound|replied|退订|退信|拒绝)/iu.test(item.content),
+    )
+  ) {
     return "CRM 已记录客户回复或拒绝信号";
   }
   if (sequence.channel !== "communication" || !customer) return "";
@@ -4480,14 +5796,31 @@ async function agentOutreachSequenceStopReason(sequence: OutreachSequence) {
     type Conversation = { id: string; accountId: string; contactPhone: string };
     type Message = { direction: "inbound" | "outbound"; occurredAt: string; createdAt: string };
     const accounts = await communicationRequest<Account[]>(session, "/accounts");
-    const connected = accounts.filter((item) => item.status === "connected" && (!sequence.accountId || item.id === sequence.accountId));
+    const connected = accounts.filter(
+      (item) =>
+        item.status === "connected" && (!sequence.accountId || item.id === sequence.accountId),
+    );
     const phone = (customer.whatsapp || "").replace(/[\s()-]/g, "");
     for (const account of connected) {
-      const conversations = await communicationRequest<Conversation[]>(session, `/conversations?accountId=${encodeURIComponent(account.id)}`);
-      const conversation = conversations.find((item) => item.contactPhone.replace(/[\s()-]/g, "") === phone);
+      const conversations = await communicationRequest<Conversation[]>(
+        session,
+        `/conversations?accountId=${encodeURIComponent(account.id)}`,
+      );
+      const conversation = conversations.find(
+        (item) => item.contactPhone.replace(/[\s()-]/g, "") === phone,
+      );
       if (!conversation) continue;
-      const messages = await communicationRequest<Message[]>(session, `/conversations/${encodeURIComponent(conversation.id)}/messages`);
-      if (messages.some((item) => item.direction === "inbound" && new Date(item.occurredAt || item.createdAt).getTime() > since)) {
+      const messages = await communicationRequest<Message[]>(
+        session,
+        `/conversations/${encodeURIComponent(conversation.id)}/messages`,
+      );
+      if (
+        messages.some(
+          (item) =>
+            item.direction === "inbound" &&
+            new Date(item.occurredAt || item.createdAt).getTime() > since,
+        )
+      ) {
         return "Communication 已收到客户回复";
       }
     }
@@ -4545,27 +5878,36 @@ function agentApiCatalogRows(): AgentApiCatalogRow[] {
         refreshView: contract.refreshView,
         schemaSource: contract.schemaSource,
         executable: contract.executable,
-        contract
+        contract,
       });
     }
   }
-  return rows.sort((left, right) => left.path.localeCompare(right.path) || left.method.localeCompare(right.method));
+  return rows.sort(
+    (left, right) => left.path.localeCompare(right.path) || left.method.localeCompare(right.method),
+  );
 }
 
 function findAgentApiRoute(method: string, path: string) {
-  return agentApiCatalogRows().find((item) => item.method === method && routeTemplateMatches(item.path, path));
+  return agentApiCatalogRows().find(
+    (item) => item.method === method && routeTemplateMatches(item.path, path),
+  );
 }
 
-function appendAgentApiQuery(url: URL, query: Record<string, string | number | boolean | Array<string | number | boolean>>) {
+function appendAgentApiQuery(
+  url: URL,
+  query: Record<string, string | number | boolean | Array<string | number | boolean>>,
+) {
   for (const [key, rawValue] of Object.entries(query)) {
-    for (const value of Array.isArray(rawValue) ? rawValue : [rawValue]) url.searchParams.append(key, String(value));
+    for (const value of Array.isArray(rawValue) ? rawValue : [rawValue])
+      url.searchParams.append(key, String(value));
   }
 }
 
 export const agentExecutionRuntime: AgentExecutionRuntime = {
   async listIntegrationTools(actor) {
     const service = getIntegrationControlPlaneService();
-    if (!service) return { enabled: false, count: 0, tools: [], message: "外部工具集成服务当前未启用" };
+    if (!service)
+      return { enabled: false, count: 0, tools: [], message: "外部工具集成服务当前未启用" };
     const { session } = agentSessionUser(actor);
     const tools = await service.agentToolCatalog(session);
     return { enabled: true, count: tools.length, tools };
@@ -4574,34 +5916,55 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
     const service = getIntegrationControlPlaneService();
     if (!service) throw new Error("外部工具集成服务当前未启用");
     const stableAlias = String(input.stableAlias || "").trim();
-    const toolInput = input.input && typeof input.input === "object" && !Array.isArray(input.input)
-      ? input.input as Record<string, unknown>
-      : {};
+    const toolInput =
+      input.input && typeof input.input === "object" && !Array.isArray(input.input)
+        ? (input.input as Record<string, unknown>)
+        : {};
     const { session } = agentSessionUser(actor);
-    const call = await service.createReadOnlyCall(session, stableAlias, toolInput, `agent_${executionId}`.slice(0, 100));
+    const call = await service.createReadOnlyCall(
+      session,
+      stableAlias,
+      toolInput,
+      `agent_${executionId}`.slice(0, 100),
+    );
     if (!call) throw new Error("外部工具调用未能创建");
     const configuredTimeout = Number(process.env.INTEGRATION_AGENT_CALL_TIMEOUT_MS || 30_000);
     return service.waitForReadOnlyCall(session, call.id, configuredTimeout);
   },
   async listCrmApiCatalog(_actor, input) {
-    const query = String(input.query || "").trim().toLowerCase();
+    const query = String(input.query || "")
+      .trim()
+      .toLowerCase();
     const terms = query.split(/\s+/u).filter((item) => item.length > 1);
-    const method = String(input.method || "").trim().toUpperCase();
+    const method = String(input.method || "")
+      .trim()
+      .toUpperCase();
     const offset = Math.max(0, Math.min(10_000, Number(input.offset || 0)));
     const limit = Math.max(1, Math.min(100, Number(input.limit || 30)));
     const all = agentApiCatalogRows();
-    const matched = all.filter((item) => (!method || item.method === method)
-      && (!terms.length || terms.some((term) => `${item.path} ${item.operationId}`.toLowerCase().includes(term))));
-    const routes = matched.slice(offset, offset + limit).map(({ contract: _contract, ...route }) => route);
+    const matched = all.filter(
+      (item) =>
+        (!method || item.method === method) &&
+        (!terms.length ||
+          terms.some((term) => `${item.path} ${item.operationId}`.toLowerCase().includes(term))),
+    );
+    const routes = matched
+      .slice(offset, offset + limit)
+      .map(({ contract: _contract, ...route }) => route);
     const executable = all.filter((item) => item.executable).length;
     return {
       count: routes.length,
       total: matched.length,
       offset,
       hasMore: offset + routes.length < matched.length,
-      coverage: { total: all.length, executable, blocked: all.length - executable, percent: all.length ? Math.round(executable / all.length * 1000) / 10 : 100 },
+      coverage: {
+        total: all.length,
+        executable,
+        blocked: all.length - executable,
+        percent: all.length ? Math.round((executable / all.length) * 1000) / 10 : 100,
+      },
       excluded: "账号、登录、个人资料、密钥、个人 Communication 绑定和 Agent 控制面",
-      routes
+      routes,
     };
   },
   async requestCrmApi(actor, rawInput, tool, executionId) {
@@ -4609,15 +5972,17 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
     const path = normalizeAgentApiPath(parsed.path);
     assertAgentApiToolRisk(tool, parsed.method, path);
     const route = findAgentApiRoute(parsed.method, path);
-    if (!route) throw new Error("接口不在当前可用业务目录中，请先通过 api.catalog 获取真实 method 和 path");
+    if (!route)
+      throw new Error("接口不在当前可用业务目录中，请先通过 api.catalog 获取真实 method 和 path");
     assertAgentOperationInput(route.contract, parsed.body);
     const { session } = agentSessionUser(actor);
     const port = Number(process.env.PORT || 4188);
     const url = new URL(`http://127.0.0.1:${port}${path}`);
     appendAgentApiQuery(url, parsed.query);
-    const serializedBody = parsed.body === undefined || parsed.method === "GET"
-      ? undefined
-      : JSON.stringify(parsed.body);
+    const serializedBody =
+      parsed.body === undefined || parsed.method === "GET"
+        ? undefined
+        : JSON.stringify(parsed.body);
     let response: Awaited<ReturnType<typeof requestAgentInternalApi>>;
     try {
       response = await requestAgentInternalApi({
@@ -4627,42 +5992,54 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
           authorization: `Bearer ${signToken(session)}`,
           "x-agent-execution-id": executionId,
           ...parsed.headers,
-          ...(parsed.body === undefined ? {} : { "content-type": "application/json" })
+          ...(parsed.body === undefined ? {} : { "content-type": "application/json" }),
         },
         body: serializedBody,
-        timeoutMs: 60_000
+        timeoutMs: 60_000,
       });
     } catch (error) {
-      const cause = error && typeof error === "object" && "cause" in error
-        ? (error as { cause?: unknown }).cause
-        : undefined;
-      const causeCode = cause && typeof cause === "object" && "code" in cause
-        ? String((cause as { code?: unknown }).code || "")
-        : "";
-      const causeMessage = cause && typeof cause === "object" && "message" in cause
-        ? String((cause as { message?: unknown }).message || "")
-        : "";
+      const cause =
+        error && typeof error === "object" && "cause" in error
+          ? (error as { cause?: unknown }).cause
+          : undefined;
+      const causeCode =
+        cause && typeof cause === "object" && "code" in cause
+          ? String((cause as { code?: unknown }).code || "")
+          : "";
+      const causeMessage =
+        cause && typeof cause === "object" && "message" in cause
+          ? String((cause as { message?: unknown }).message || "")
+          : "";
       const detail = [
         error instanceof Error ? error.message : String(error),
         causeCode,
-        causeMessage
-      ].filter((item, index, values) => item && values.indexOf(item) === index).join("; ");
-      throw new Error(`CRM 内部接口连接失败（${parsed.method} ${path}）：${detail || "未知网络错误"}`);
+        causeMessage,
+      ]
+        .filter((item, index, values) => item && values.indexOf(item) === index)
+        .join("; ");
+      throw new Error(
+        `CRM 内部接口连接失败（${parsed.method} ${path}）：${detail || "未知网络错误"}`,
+      );
     }
     const contentType = String(response.headers["content-type"] || "");
     let payload: unknown;
     if (contentType.includes("json")) {
       const text = response.body.toString("utf8");
-      try { payload = text ? JSON.parse(text) : null; } catch { payload = { message: text.slice(0, 20_000) }; }
+      try {
+        payload = text ? JSON.parse(text) : null;
+      } catch {
+        payload = { message: text.slice(0, 20_000) };
+      }
     } else {
       const size = response.body.length;
       payload = { contentType, size, message: "接口已执行；非 JSON 文件内容未注入 Agent 上下文" };
     }
     const safePayload = redactAgentApiData(payload);
     if (response.status < 200 || response.status >= 300) {
-      const message = typeof safePayload === "object" && safePayload && "message" in safePayload
-        ? String((safePayload as { message?: unknown }).message || "")
-        : `HTTP ${response.status}`;
+      const message =
+        typeof safePayload === "object" && safePayload && "message" in safePayload
+          ? String((safePayload as { message?: unknown }).message || "")
+          : `HTTP ${response.status}`;
       throw new Error(`CRM 接口调用失败（${response.status}）：${message}`);
     }
     assertAgentCompletionEvidence(route.contract, safePayload);
@@ -4671,9 +6048,16 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
       method: parsed.method,
       path,
       data: safePayload,
-      route: { template: route.path, operationId: route.operationId, contractVersion: route.contract.version },
+      route: {
+        template: route.path,
+        operationId: route.operationId,
+        contractVersion: route.contract.version,
+      },
       completionEvidence: route.completionEvidence,
-      uiAction: parsed.method === "GET" || !route.refreshView ? undefined : { type: "refresh", view: route.refreshView }
+      uiAction:
+        parsed.method === "GET" || !route.refreshView
+          ? undefined
+          : { type: "refresh", view: route.refreshView },
     };
   },
   async draftDevelopmentEmail(actor, input) {
@@ -4681,21 +6065,42 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
     return {
       draft: prepared.draft,
       readiness: prepared.readiness,
-      uiAction: { type: "open_development_email", entityType: prepared.draft.entityType, entityId: prepared.draft.entityId }
+      uiAction: {
+        type: "open_development_email",
+        entityType: prepared.draft.entityType,
+        entityId: prepared.draft.entityId,
+      },
     };
   },
   async sendDevelopmentEmail(actor, input, executionId) {
     const prepared = await buildAgentDevelopmentEmail(actor, input);
     const { stored, entity, readiness, draft } = prepared;
-    if (!readiness.personalReady) throw new Error(`个人发件配置不完整：${readiness.personalMissing.join("、")}`);
-    if (!readiness.companyReady) throw new Error(`公司资料不完整，请管理员维护：${readiness.companyMissing.join("、")}`);
+    if (!readiness.personalReady)
+      throw new Error(`个人发件配置不完整：${readiness.personalMissing.join("、")}`);
+    if (!readiness.companyReady)
+      throw new Error(`公司资料不完整，请管理员维护：${readiness.companyMissing.join("、")}`);
     if (!draft.to) throw new Error("客户或线索没有可用邮箱，请先补齐邮箱");
     const marker = `[Agent:${executionId}]`;
     const replayedActivity = entity.lead
-      ? getStore().leadActivities.find((item) => item.leadId === entity.lead!.id && item.content.includes(marker))
-      : getStore().customerActivities.find((item) => item.customerId === entity.customer!.id && item.content.includes(marker));
+      ? getStore().leadActivities.find(
+          (item) => item.leadId === entity.lead!.id && item.content.includes(marker),
+        )
+      : getStore().customerActivities.find(
+          (item) => item.customerId === entity.customer!.id && item.content.includes(marker),
+        );
     if (replayedActivity) {
-      return { sent: true, replayed: true, activityId: replayedActivity.id, to: draft.to, subject: draft.subject, uiAction: { type: "open_development_email", entityType: draft.entityType, entityId: draft.entityId } };
+      return {
+        sent: true,
+        replayed: true,
+        activityId: replayedActivity.id,
+        to: draft.to,
+        subject: draft.subject,
+        uiAction: {
+          type: "open_development_email",
+          entityType: draft.entityType,
+          entityId: draft.entityId,
+        },
+      };
     }
     await getStore().reloadProspectQualificationTeam?.(actor.teamId);
     const outreachEligibility = assertCrmOutreachEligible(getStore(), {
@@ -4704,7 +6109,7 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
         : { entityType: "customer", entity: entity.customer! },
       actorId: actor.id,
       channel: "email",
-      recipient: draft.to
+      recipient: draft.to,
     });
     const domain = (stored.outboundEmail || "").split("@")[1] || "goodjob.local";
     const dispatch = await dispatchOutboundEmail(getStore(), stored, {
@@ -4716,51 +6121,98 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
       body: draft.body,
       messageId: `<${executionId}@${domain}>`,
       source: "agent_send",
-      executionId
+      executionId,
     });
     const sentAt = dispatch.log.sentAt;
-    const nextFollowAt = agentInputText(input, "nextFollowAt") || new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const nextFollowAt =
+      agentInputText(input, "nextFollowAt") || new Date(Date.now() + 3 * 86_400_000).toISOString();
     recordCrmEmailTouchpoint(getStore(), dispatch.log, {
       eventType: "send",
       direction: "outbound",
       occurredAt: sentAt,
       subject: draft.subject,
       content: draft.body,
-      requestId: `send:agent:${executionId}`
+      requestId: `send:agent:${executionId}`,
     });
     stored.lastDevelopmentEmailAt = sentAt;
     stored.lastDevelopmentEmailTo = outreachEligibility.recipient;
     stored.lastDevelopmentEmailSubject = draft.subject;
     let activityId = "";
     if (entity.lead) {
-      const activity = { id: `la_agent_${randomUUID()}`, leadId: entity.lead.id, type: "email" as const, content: `开发信已由 AI Agent 后台发送：${draft.subject} ${marker}`, operatorId: actor.id, nextFollowAt, createdAt: sentAt };
+      const activity = {
+        id: `la_agent_${randomUUID()}`,
+        leadId: entity.lead.id,
+        type: "email" as const,
+        content: `开发信已由 AI Agent 后台发送：${draft.subject} ${marker}`,
+        operatorId: actor.id,
+        nextFollowAt,
+        createdAt: sentAt,
+      };
       getStore().leadActivities.unshift(activity);
       activityId = activity.id;
       entity.lead.lastActivityAt = "刚刚";
       entity.lead.nextFollowAt = nextFollowAt;
     } else if (entity.customer) {
-      const activity = { id: `ca_agent_${randomUUID()}`, customerId: entity.customer.id, type: "email" as const, content: `开发信已由 AI Agent 后台发送：${draft.subject} ${marker}`, operatorId: actor.id, nextReminder: nextFollowAt, createdAt: sentAt };
+      const activity = {
+        id: `ca_agent_${randomUUID()}`,
+        customerId: entity.customer.id,
+        type: "email" as const,
+        content: `开发信已由 AI Agent 后台发送：${draft.subject} ${marker}`,
+        operatorId: actor.id,
+        nextReminder: nextFollowAt,
+        createdAt: sentAt,
+      };
       getStore().customerActivities.unshift(activity);
       activityId = activity.id;
       entity.customer.nextReminder = nextFollowAt;
     }
     getStore().todos.unshift({
-      id: `t_agent_${randomUUID()}`, title: `跟进开发信回复：${entity.company}`, type: "customer", priority: "high", status: "pending", pinState: "", sortOrder: 0,
-      dueAt: nextFollowAt, ownerId: actor.id, teamId: actor.teamId, related: entity.company, done: false, createdAt: sentAt, historyAt: "", customerId: entity.customer?.id || ""
+      id: `t_agent_${randomUUID()}`,
+      title: `跟进开发信回复：${entity.company}`,
+      type: "customer",
+      priority: "high",
+      status: "pending",
+      pinState: "",
+      sortOrder: 0,
+      dueAt: nextFollowAt,
+      ownerId: actor.id,
+      teamId: actor.teamId,
+      related: entity.company,
+      done: false,
+      createdAt: sentAt,
+      historyAt: "",
+      customerId: entity.customer?.id || "",
     });
     await getStore().persist();
-    return { sent: true, replayed: dispatch.replayed, messageId: dispatch.log.messageId, activityId, to: outreachEligibility.recipient, subject: draft.subject, sentAt, followUpCreated: true, uiAction: { type: "open_development_email", entityType: draft.entityType, entityId: draft.entityId } };
+    return {
+      sent: true,
+      replayed: dispatch.replayed,
+      messageId: dispatch.log.messageId,
+      activityId,
+      to: outreachEligibility.recipient,
+      subject: draft.subject,
+      sentAt,
+      followUpCreated: true,
+      uiAction: {
+        type: "open_development_email",
+        entityType: draft.entityType,
+        entityId: draft.entityId,
+      },
+    };
   },
   async sendWhatsApp(actor, input, executionId) {
     const { session } = agentSessionUser(actor);
     const customerId = agentInputText(input, "customerId");
-    const customer = getStore().customers.find((item) => item.id === customerId && canSeeOwner(session, item.ownerId, item.teamId));
-    if (!customer || !hasIamPermission(session, "communication.send")) throw new Error("客户不存在，或当前账号没有发送客户消息的权限");
+    const customer = getStore().customers.find(
+      (item) => item.id === customerId && canSeeOwner(session, item.ownerId, item.teamId),
+    );
+    if (!customer || !hasIamPermission(session, "communication.send"))
+      throw new Error("客户不存在，或当前账号没有发送客户消息的权限");
     const phone = (customer.whatsapp || "").replace(/[\s()-]/g, "");
     if (!/^\+[1-9]\d{6,14}$/u.test(phone)) throw new Error("客户没有有效的 WhatsApp 国际号码");
     const marker = `[Agent:${executionId}]`;
-    const replayedActivity = getStore().customerActivities.find((item) =>
-      item.customerId === customer.id && item.content.includes(marker)
+    const replayedActivity = getStore().customerActivities.find(
+      (item) => item.customerId === customer.id && item.content.includes(marker),
     );
     if (replayedActivity) {
       return {
@@ -4768,7 +6220,7 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
         replayed: true,
         activityId: replayedActivity.id,
         phone,
-        uiAction: { type: "open_communication", customerId: customer.id }
+        uiAction: { type: "open_communication", customerId: customer.id },
       };
     }
     await getStore().reloadProspectQualificationTeam?.(actor.teamId);
@@ -4776,7 +6228,7 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
       target: { entityType: "customer", entity: customer },
       actorId: actor.id,
       channel: "whatsapp",
-      recipient: phone
+      recipient: phone,
     });
     let body = agentInputText(input, "body");
     if (!body) {
@@ -4790,22 +6242,68 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
     type Message = { id: string; status: string; createdAt: string };
     const accounts = await communicationRequest<Account[]>(session, "/accounts");
     const requestedAccountId = agentInputText(input, "accountId");
-    const account = accounts.find((item) => item.status === "connected" && (!requestedAccountId || item.id === requestedAccountId));
-    if (!account) throw new Error("当前账号没有已连接的 Communication 发送账号，请先扫码或配置 Meta 账号");
-    const contacts = await communicationRequest<Contact[]>(session, `/contacts?accountId=${encodeURIComponent(account.id)}`);
+    const account = accounts.find(
+      (item) =>
+        item.status === "connected" && (!requestedAccountId || item.id === requestedAccountId),
+    );
+    if (!account)
+      throw new Error("当前账号没有已连接的 Communication 发送账号，请先扫码或配置 Meta 账号");
+    const contacts = await communicationRequest<Contact[]>(
+      session,
+      `/contacts?accountId=${encodeURIComponent(account.id)}`,
+    );
     let contact = contacts.find((item) => item.phone.replace(/[\s()-]/g, "") === phone);
     if (!contact) {
-      contact = await communicationRequest<Contact>(session, "/contacts", { method: "POST", body: JSON.stringify({ accountId: account.id, displayName: customer.contact || customer.company, phone, createCrmContact: false }) });
+      contact = await communicationRequest<Contact>(session, "/contacts", {
+        method: "POST",
+        body: JSON.stringify({
+          accountId: account.id,
+          displayName: customer.contact || customer.company,
+          phone,
+          createCrmContact: false,
+        }),
+      });
     }
-    const conversation = await communicationRequest<Conversation>(session, `/contacts/${encodeURIComponent(contact.id)}/conversation`, { method: "POST" });
-    const message = await communicationRequest<Message>(session, `/conversations/${encodeURIComponent(conversation.id)}/messages`, { method: "POST", body: JSON.stringify({ accountId: account.id, clientMessageId: executionId, body }) });
-    let activity = getStore().customerActivities.find((item) => item.customerId === customer.id && item.content.includes(marker));
+    const conversation = await communicationRequest<Conversation>(
+      session,
+      `/contacts/${encodeURIComponent(contact.id)}/conversation`,
+      { method: "POST" },
+    );
+    const message = await communicationRequest<Message>(
+      session,
+      `/conversations/${encodeURIComponent(conversation.id)}/messages`,
+      {
+        method: "POST",
+        body: JSON.stringify({ accountId: account.id, clientMessageId: executionId, body }),
+      },
+    );
+    let activity = getStore().customerActivities.find(
+      (item) => item.customerId === customer.id && item.content.includes(marker),
+    );
     if (!activity) {
-      activity = { id: `ca_agent_${randomUUID()}`, customerId: customer.id, type: "whatsapp", content: `Communication 已由 AI Agent 后台发送：${body.slice(0, 500)} ${marker}`, operatorId: actor.id, nextReminder: agentInputText(input, "nextReminder"), createdAt: new Date().toISOString() };
+      activity = {
+        id: `ca_agent_${randomUUID()}`,
+        customerId: customer.id,
+        type: "whatsapp",
+        content: `Communication 已由 AI Agent 后台发送：${body.slice(0, 500)} ${marker}`,
+        operatorId: actor.id,
+        nextReminder: agentInputText(input, "nextReminder"),
+        createdAt: new Date().toISOString(),
+      };
       getStore().customerActivities.unshift(activity);
       await getStore().persist();
     }
-    return { sent: true, accountId: account.id, accountName: account.name, conversationId: conversation.id, messageId: message.id, activityId: activity.id, status: message.status, phone, uiAction: { type: "open_communication", customerId: customer.id } };
+    return {
+      sent: true,
+      accountId: account.id,
+      accountName: account.name,
+      conversationId: conversation.id,
+      messageId: message.id,
+      activityId: activity.id,
+      status: message.status,
+      phone,
+      uiAction: { type: "open_communication", customerId: customer.id },
+    };
   },
   async startProspectSearch(actor, input, executionId) {
     return await startAgentProspectSearch(actor, input, executionId);
@@ -4823,7 +6321,13 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
     return await convertAgentProspectToCustomer(actor, input, executionId);
   },
   async createOutreachSequence(actor, input, executionId, missionRunId) {
-    const sequence = await createOutreachSequence(getStore(), actor, input, missionRunId, executionId);
+    const sequence = await createOutreachSequence(
+      getStore(),
+      actor,
+      input,
+      missionRunId,
+      executionId,
+    );
     void activeOutreachSequenceRunner?.synchronize();
     return {
       sequenceId: sequence.id,
@@ -4833,13 +6337,14 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
       currentStep: sequence.currentStep,
       maxSends: sequence.maxSends,
       nextExecutionAt: sequence.nextExecutionAt,
-      stopReason: sequence.stopReason
+      stopReason: sequence.stopReason,
     };
   },
   async getOutreachSequenceProgress(actor, input) {
     const sequenceId = agentInputText(input, "sequenceId");
-    const sequences = listOutreachSequences(getStore(), actor, 20)
-      .filter((item) => !sequenceId || item.id === sequenceId);
+    const sequences = listOutreachSequences(getStore(), actor, 20).filter(
+      (item) => !sequenceId || item.id === sequenceId,
+    );
     if (!sequenceId) return { count: sequences.length, sequences };
     const sequence = sequences[0];
     if (!sequence) throw new Error("触达序列不存在或当前账号无权查看");
@@ -4860,19 +6365,39 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
       nextExecutionAt: sequence.nextExecutionAt,
       nextCheckAt,
       stopReason: sequence.stopReason,
-      currentAction: terminal ? (sequence.stopReason || "自动触达已结束") : `等待第 ${sequence.currentStep + 1}/${sequence.maxSends} 次触达`
+      currentAction: terminal
+        ? sequence.stopReason || "自动触达已结束"
+        : `等待第 ${sequence.currentStep + 1}/${sequence.maxSends} 次触达`,
     };
   },
   async controlOutreachSequence(actor, input, action) {
-    const sequence = await controlOutreachSequence(getStore(), actor, agentInputText(input, "sequenceId"), action);
+    const sequence = await controlOutreachSequence(
+      getStore(),
+      actor,
+      agentInputText(input, "sequenceId"),
+      action,
+    );
     void activeOutreachSequenceRunner?.synchronize();
-    return { sequenceId: sequence.id, status: sequence.status, currentStep: sequence.currentStep, maxSends: sequence.maxSends, nextExecutionAt: sequence.nextExecutionAt, stopReason: sequence.stopReason };
+    return {
+      sequenceId: sequence.id,
+      status: sequence.status,
+      currentStep: sequence.currentStep,
+      maxSends: sequence.maxSends,
+      nextExecutionAt: sequence.nextExecutionAt,
+      stopReason: sequence.stopReason,
+    };
   },
   async previewCustomerMaintenance(actor, input) {
     return previewCustomerMaintenance(getStore(), actor, input);
   },
   async createCustomerMaintenanceWatch(actor, input, executionId, missionRunId) {
-    const watch = await createCustomerMaintenanceWatch(getStore(), actor, input, missionRunId, executionId);
+    const watch = await createCustomerMaintenanceWatch(
+      getStore(),
+      actor,
+      input,
+      missionRunId,
+      executionId,
+    );
     void activeCustomerMaintenanceRunner?.synchronize();
     return {
       watchId: watch.id,
@@ -4880,29 +6405,55 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
       name: watch.name,
       nextRunAt: watch.nextRunAt,
       intervalHours: watch.rules.intervalHours,
-      maxTodosPerRun: watch.rules.maxTodosPerRun
+      maxTodosPerRun: watch.rules.maxTodosPerRun,
     };
   },
   async getCustomerMaintenanceProgress(actor, input) {
     const watchId = agentInputText(input, "watchId");
-    const watches = listCustomerMaintenanceWatches(getStore(), actor, 20).filter((item) => !watchId || item.id === watchId);
+    const watches = listCustomerMaintenanceWatches(getStore(), actor, 20).filter(
+      (item) => !watchId || item.id === watchId,
+    );
     return { count: watches.length, watches };
   },
   async controlCustomerMaintenanceWatch(actor, input, action) {
-    const watch = await controlCustomerMaintenanceWatch(getStore(), actor, agentInputText(input, "watchId"), action);
+    const watch = await controlCustomerMaintenanceWatch(
+      getStore(),
+      actor,
+      agentInputText(input, "watchId"),
+      action,
+    );
     void activeCustomerMaintenanceRunner?.synchronize();
-    return { watchId: watch.id, status: watch.status, nextRunAt: watch.nextRunAt, totalCreatedCount: watch.totalCreatedCount, lastError: watch.lastError };
+    return {
+      watchId: watch.id,
+      status: watch.status,
+      nextRunAt: watch.nextRunAt,
+      totalCreatedCount: watch.totalCreatedCount,
+      lastError: watch.lastError,
+    };
   },
   async runBackgroundResearch(actor, input) {
     const { session } = agentSessionUser(actor);
     const entityTypeInput = agentInputText(input, "entityType");
-    const entityType = entityTypeInput === "lead" ? "lead" : entityTypeInput === "prospect" ? "prospect" : "customer";
+    const entityType =
+      entityTypeInput === "lead"
+        ? "lead"
+        : entityTypeInput === "prospect"
+          ? "prospect"
+          : "customer";
     const entityId = agentInputText(input, "entityId");
     if (!entityId) throw new Error("AI 背调需要明确客户、线索或候选编号");
     // Agent 通道必须同步返回：固定走 AI/CRM 通道，不在这里派本机 CLI 任务
     const payload = await buildBackgroundResearch(session, { entityType, entityId, source: "ai" });
-    if (!payload) throw new Error(entityType === "lead" ? "线索不存在或当前账号无权访问" : entityType === "prospect" ? "搜客候选不存在或当前账号无权访问" : "客户不存在或当前账号无权访问");
-    if (payload.kind === "cli") throw new Error("背调来源被设置为本机 CLI，Agent 通道无法同步执行；请在背调页选择来源");
+    if (!payload)
+      throw new Error(
+        entityType === "lead"
+          ? "线索不存在或当前账号无权访问"
+          : entityType === "prospect"
+            ? "搜客候选不存在或当前账号无权访问"
+            : "客户不存在或当前账号无权访问",
+      );
+    if (payload.kind === "cli")
+      throw new Error("背调来源被设置为本机 CLI，Agent 通道无法同步执行；请在背调页选择来源");
     const research = payload.research as unknown as Record<string, unknown>;
     return {
       research,
@@ -4910,21 +6461,37 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
       verdict: research.verdict,
       riskCount: Array.isArray(research.risks) ? research.risks.length : 0,
       opportunityCount: Array.isArray(research.opportunities) ? research.opportunities.length : 0,
-      uiAction: { type: "open_research", entityType, entityId }
+      uiAction: { type: "open_research", entityType, entityId },
     };
   },
   async getCommunicationInbox(actor, input) {
     const { session } = agentSessionUser(actor);
     type Account = { id: string; status: string; name: string };
-    type Conversation = { id: string; accountId: string; contactName: string; contactPhone: string; unreadCount: number; lastMessage: string | null; lastMessageAt: string | null };
+    type Conversation = {
+      id: string;
+      accountId: string;
+      contactName: string;
+      contactPhone: string;
+      unreadCount: number;
+      lastMessage: string | null;
+      lastMessageAt: string | null;
+    };
     const limit = Math.max(1, Math.min(50, Number(input.limit || 20)));
-    const accounts = (await communicationRequest<Account[]>(session, "/accounts")).filter((item) => item.status === "connected");
+    const accounts = (await communicationRequest<Account[]>(session, "/accounts")).filter(
+      (item) => item.status === "connected",
+    );
     const rows: Array<Record<string, unknown>> = [];
     for (const account of accounts) {
-      const conversations = await communicationRequest<Conversation[]>(session, `/conversations?accountId=${encodeURIComponent(account.id)}`);
+      const conversations = await communicationRequest<Conversation[]>(
+        session,
+        `/conversations?accountId=${encodeURIComponent(account.id)}`,
+      );
       for (const conversation of conversations.filter((item) => item.unreadCount > 0)) {
         const phone = conversation.contactPhone.replace(/[\s()-]/g, "");
-        const customer = getStore().customers.find((item) => item.ownerId === actor.id && (item.whatsapp || "").replace(/[\s()-]/g, "") === phone);
+        const customer = getStore().customers.find(
+          (item) =>
+            item.ownerId === actor.id && (item.whatsapp || "").replace(/[\s()-]/g, "") === phone,
+        );
         rows.push({
           accountId: account.id,
           accountName: account.name,
@@ -4936,19 +6503,21 @@ export const agentExecutionRuntime: AgentExecutionRuntime = {
           lastMessageAt: conversation.lastMessageAt || "",
           customerId: customer?.id || "",
           customerCompany: customer?.company || "未关联 CRM 客户",
-          uiAction: customer ? { type: "open_communication", customerId: customer.id } : undefined
+          uiAction: customer ? { type: "open_communication", customerId: customer.id } : undefined,
         });
       }
     }
-    rows.sort((left, right) => String(right.lastMessageAt).localeCompare(String(left.lastMessageAt)));
+    rows.sort((left, right) =>
+      String(right.lastMessageAt).localeCompare(String(left.lastMessageAt)),
+    );
     const conversations = rows.slice(0, limit);
     return {
       count: conversations.length,
       totalUnread: conversations.reduce((sum, item) => sum + Number(item.unreadCount || 0), 0),
       connectedAccountCount: accounts.length,
-      conversations
+      conversations,
     };
-  }
+  },
 };
 
 export let activeAgentBackgroundRunner: AgentBackgroundRunner | null = null;
@@ -4971,7 +6540,9 @@ export async function recordResourceHubEvents(items: ResourceEventInput[]): Prom
   }
 }
 
-export const uploadsDir = path.resolve(process.env.GOODJOB_UPLOADS_DIR?.trim() || path.resolve(process.cwd(), "uploads"));
+export const uploadsDir = path.resolve(
+  process.env.GOODJOB_UPLOADS_DIR?.trim() || path.resolve(process.cwd(), "uploads"),
+);
 
 export function documentAssetUrlForLocalFile(value: string) {
   const normalized = String(value || "").trim();
@@ -4984,24 +6555,38 @@ export function orderVisible(user: SessionUser, order: Order): boolean {
 }
 
 export function fileIsAdmin(user: SessionUser) {
-  return user.role === "super_admin" || user.role === "admin" || hasIamPermission(user, "system.settings.manage");
+  return (
+    user.role === "super_admin" ||
+    user.role === "admin" ||
+    hasIamPermission(user, "system.settings.manage")
+  );
 }
 
 /** 引用 → 业务对象归属；解析不到的引用直接忽略（业务对象已删除） */
 async function fileReferenceOwners(
   store: ReturnType<typeof getStore>,
-  references: Array<{ entityType: string; entityId: string }>
+  references: Array<{ entityType: string; entityId: string }>,
 ) {
   const owners: Array<{ ownerId: string; teamId: string; label: string }> = [];
   for (const reference of references) {
     if (reference.entityType === "order") {
       const order = store.orders.find((item) => item.id === reference.entityId);
-      if (order) owners.push({ ownerId: order.ownerId, teamId: order.teamId, label: `订单 ${order.orderNo || order.id}` });
+      if (order)
+        owners.push({
+          ownerId: order.ownerId,
+          teamId: order.teamId,
+          label: `订单 ${order.orderNo || order.id}`,
+        });
       continue;
     }
     if (reference.entityType === "customer") {
       const customer = store.customers.find((item) => item.id === reference.entityId);
-      if (customer) owners.push({ ownerId: customer.ownerId, teamId: customer.teamId, label: customer.company });
+      if (customer)
+        owners.push({
+          ownerId: customer.ownerId,
+          teamId: customer.teamId,
+          label: customer.company,
+        });
       continue;
     }
     if (reference.entityType === "lead") {
@@ -5012,29 +6597,49 @@ async function fileReferenceOwners(
     if (reference.entityType === "supplier") {
       // 供应商在独立表里，只能异步查；查不到（已删除）就按「没有关联业务」处理
       const supplier = await getSupplierRepository()?.findAnyById(reference.entityId);
-      if (supplier) owners.push({ ownerId: supplier.ownerId, teamId: supplier.teamId, label: `供应商 ${supplier.code || supplier.company}` });
+      if (supplier)
+        owners.push({
+          ownerId: supplier.ownerId,
+          teamId: supplier.teamId,
+          label: `供应商 ${supplier.code || supplier.company}`,
+        });
       continue;
     }
     if (reference.entityType === "product") {
       const product = store.products.find((item) => item.id === reference.entityId);
-      if (product) owners.push({ ownerId: product.ownerId, teamId: product.teamId, label: `产品 ${product.nameZh}` });
+      if (product)
+        owners.push({
+          ownerId: product.ownerId,
+          teamId: product.teamId,
+          label: `产品 ${product.nameZh}`,
+        });
       continue;
     }
     if (reference.entityType === "kb") {
       const asset = store.knowledgeAssets.find((item) => item.id === reference.entityId);
-      if (asset) owners.push({ ownerId: asset.ownerId, teamId: asset.teamId || "", label: asset.title });
+      if (asset)
+        owners.push({ ownerId: asset.ownerId, teamId: asset.teamId || "", label: asset.title });
       continue;
     }
     if (reference.entityType === "finance_invoice") {
       // 票据在独立表里；查不到（已删除）按「没有关联业务」处理
       const invoice = await findFinanceInvoice(reference.entityId);
-      if (invoice) owners.push({ ownerId: invoice.ownerId, teamId: invoice.teamId, label: `票据 ${invoice.invoiceNo || invoice.id}` });
+      if (invoice)
+        owners.push({
+          ownerId: invoice.ownerId,
+          teamId: invoice.teamId,
+          label: `票据 ${invoice.invoiceNo || invoice.id}`,
+        });
     }
   }
   return owners;
 }
 
-export async function loadAccessibleFile(user: SessionUser, fileId: string, action: "preview" | "raw" | "manage") {
+export async function loadAccessibleFile(
+  user: SessionUser,
+  fileId: string,
+  action: "preview" | "raw" | "manage",
+) {
   const repository = getFileRepository();
   if (!repository) return { ok: false as const, error: { status: 503, message: "文件存储未就绪" } };
   const file = await repository.findFile(fileId);
@@ -5047,9 +6652,13 @@ export async function loadAccessibleFile(user: SessionUser, fileId: string, acti
     // 目前没有独立的 file.manage 权限码；管理动作限定为「本人 + 管理员」，
     // 订单侧移除关联仍走 order.manage，两条口子互不放大。
     hasManagePermission: false,
-    action
+    action,
   });
-  if (!decision.ok) return { ok: false as const, error: { status: decision.code || 403, message: decision.reason } };
+  if (!decision.ok)
+    return {
+      ok: false as const,
+      error: { status: decision.code || 403, message: decision.reason },
+    };
   return { ok: true as const, repository, file, decision, references };
 }
 
@@ -5057,26 +6666,39 @@ export async function loadAccessibleFile(user: SessionUser, fileId: string, acti
 // 自动获客 · 数据源中心（Provider 注册表 + 用户 Key 配置 + 统一搜索）
 // ---------------------------------------------------------------------------
 
-export function getProviderConnection(user: SessionUser, providerId: string): ProviderConnection | undefined {
-  return getStore().providerConnections.find((item) =>
-    item.providerId === providerId
-    && item.ownerId === user.id
-    && item.teamId === user.teamId
-    && item.scope === "personal"
+export function getProviderConnection(
+  user: SessionUser,
+  providerId: string,
+): ProviderConnection | undefined {
+  return getStore().providerConnections.find(
+    (item) =>
+      item.providerId === providerId &&
+      item.ownerId === user.id &&
+      item.teamId === user.teamId &&
+      item.scope === "personal",
   );
 }
 
-const contactResearchResultSchema = z.object({
-  contacts: z.array(z.object({
-    name: z.string().trim().max(160).optional().default(""),
-    title: z.string().trim().max(160).optional().default(""),
-    channel: z.string().trim().max(40).optional().default(""),
-    value: z.string().trim().max(320),
-    sourceUrl: z.string().trim().url().max(1200),
-    sourceQuote: z.string().trim().max(1200)
-  }).passthrough()).max(60).default([]),
-  noResultReason: z.string().trim().max(1000).optional().default("")
-}).passthrough();
+const contactResearchResultSchema = z
+  .object({
+    contacts: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().max(160).optional().default(""),
+            title: z.string().trim().max(160).optional().default(""),
+            channel: z.string().trim().max(40).optional().default(""),
+            value: z.string().trim().max(320),
+            sourceUrl: z.string().trim().url().max(1200),
+            sourceQuote: z.string().trim().max(1200),
+          })
+          .passthrough(),
+      )
+      .max(60)
+      .default([]),
+    noResultReason: z.string().trim().max(1000).optional().default(""),
+  })
+  .passthrough();
 
 function normalizedResearchUrl(value: string) {
   try {
@@ -5089,7 +6711,8 @@ function normalizedResearchUrl(value: string) {
 }
 
 function contactValueInEvidence(value: string, quote: string) {
-  if (value.includes("@")) return quote.toLocaleLowerCase("en-US").includes(value.toLocaleLowerCase("en-US"));
+  if (value.includes("@"))
+    return quote.toLocaleLowerCase("en-US").includes(value.toLocaleLowerCase("en-US"));
   const valueDigits = value.replace(/\D/gu, "");
   const quoteDigits = quote.replace(/\D/gu, "");
   return valueDigits.length >= 7 && quoteDigits.includes(valueDigits);
@@ -5113,8 +6736,11 @@ function researchContactEvidence(input: {
     // 全岗位多联系人：没有联系方式、但原文同时出现姓名与职位的人也保留（统一引擎记为「发现」）
     if (!item.value.trim()) {
       const quote = item.sourceQuote.toLocaleLowerCase("en-US");
-      if (item.name && item.title
-        && quote.includes(item.name.toLocaleLowerCase("en-US").split(/\s+/u).at(-1) || "\u0000")) {
+      if (
+        item.name &&
+        item.title &&
+        quote.includes(item.name.toLocaleLowerCase("en-US").split(/\s+/u).at(-1) || "\u0000")
+      ) {
         contacts.push({
           kind: "person",
           name: item.name,
@@ -5128,10 +6754,16 @@ function researchContactEvidence(input: {
           confidence: input.sourceKind === "web_search" ? 60 : 55,
           verificationStatus: "unverified",
           observedAt: new Date().toISOString(),
-          reasonCodes: [input.sourceKind === "web_search" ? "CONTACT_NATIVE_WEB_SEARCH_CITED" : "CONTACT_RUNNER_RESEARCH_CITED"],
+          reasonCodes: [
+            input.sourceKind === "web_search"
+              ? "CONTACT_NATIVE_WEB_SEARCH_CITED"
+              : "CONTACT_RUNNER_RESEARCH_CITED",
+          ],
           evidenceQuote: item.sourceQuote,
-          corroboratedSources: [{ sourceId: input.sourceId, sourceLabel: input.sourceLabel, evidenceUrl: sourceUrl }],
-          evidenceUrl: sourceUrl
+          corroboratedSources: [
+            { sourceId: input.sourceId, sourceLabel: input.sourceLabel, evidenceUrl: sourceUrl },
+          ],
+          evidenceUrl: sourceUrl,
         });
       }
       continue;
@@ -5154,16 +6786,20 @@ function researchContactEvidence(input: {
       confidence: input.sourceKind === "web_search" ? 72 : 64,
       verificationStatus: "syntax_valid",
       observedAt: new Date().toISOString(),
-      reasonCodes: [input.sourceKind === "web_search"
-        ? "CONTACT_NATIVE_WEB_SEARCH_CITED"
-        : "CONTACT_RUNNER_RESEARCH_CITED"],
+      reasonCodes: [
+        input.sourceKind === "web_search"
+          ? "CONTACT_NATIVE_WEB_SEARCH_CITED"
+          : "CONTACT_RUNNER_RESEARCH_CITED",
+      ],
       evidenceExcerpt: item.sourceQuote,
-      corroboratedSources: [{
-        sourceId: input.sourceId,
-        sourceLabel: input.sourceLabel,
-        evidenceUrl: sourceUrl
-      }],
-      evidenceUrl: sourceUrl
+      corroboratedSources: [
+        {
+          sourceId: input.sourceId,
+          sourceLabel: input.sourceLabel,
+          evidenceUrl: sourceUrl,
+        },
+      ],
+      evidenceUrl: sourceUrl,
     });
   }
   return { contacts, noResultReason: parsed.noResultReason };
@@ -5181,59 +6817,70 @@ function contactResearchPrompt(candidate: WebsiteOpportunity) {
     "Prefer the official company website, official business directory API results and regulator or chamber pages.",
     "Cover ALL relevant named people, not one best contact: purchasing/procurement, sales/business development, supply chain, operations, production/plant, engineering/technical/quality and management. Keep several people per department; do not stop after finding the CEO or owner.",
     "Return one entry per person per channel. A person with name + title on a cited page but no personal channel is still valid: use an empty value and quote the text showing the name and title.",
-    "A company switchboard is not a personal phone: only attach a phone or extension to a person when the page prints it next to that person. Write extensions as \"<number> x<ext>\".",
+    'A company switchboard is not a personal phone: only attach a phone or extension to a person when the page prints it next to that person. Write extensions as "<number> x<ext>".',
     "Return only one JSON object with this shape:",
     '{"contacts":[{"name":"","title":"","channel":"email|phone|whatsapp|none","value":"","sourceUrl":"https://...","sourceQuote":"exact text containing the name/title and the contact value"}],"noResultReason":""}',
-    "If no contact value has an exact source quote and URL, return an empty contacts array and explain why."
+    "If no contact value has an exact source quote and URL, return an empty contacts array and explain why.",
   ].join("\n");
 }
 
 function contactSearchAdjustment(errorCode = "", message = "") {
   const value = `${errorCode} ${message}`;
-  if (/401|403|auth|key|认证|密钥/iu.test(value)) return "请在 AI 配置中检查 API Key、账号权限和 Base URL 后重新测试连接。";
-  if (/429|quota|rate|额度|限流/iu.test(value)) return "请检查模型额度或稍后重试；批量查询时建议减少单次客户数量。";
-  if (/timeout|timed|超时|network|fetch|连接/iu.test(value)) return "请检查网络和模型服务状态，适当降低批量数量后重试。";
-  if (/web search|工具|tool/iu.test(value)) return "当前模型可能不支持 Web Search，请改用支持 Responses API 联网工具的 OpenAI 模型。";
+  if (/401|403|auth|key|认证|密钥/iu.test(value))
+    return "请在 AI 配置中检查 API Key、账号权限和 Base URL 后重新测试连接。";
+  if (/429|quota|rate|额度|限流/iu.test(value))
+    return "请检查模型额度或稍后重试；批量查询时建议减少单次客户数量。";
+  if (/timeout|timed|超时|network|fetch|连接/iu.test(value))
+    return "请检查网络和模型服务状态，适当降低批量数量后重试。";
+  if (/web search|工具|tool/iu.test(value))
+    return "当前模型可能不支持 Web Search，请改用支持 Responses API 联网工具的 OpenAI 模型。";
   return "请检查 AI 模型配置和联网能力；失败不会阻塞官网及 Runner 继续补漏。";
 }
 
 async function contactRunnerPlan(user: SessionUser) {
   const service = getLocalRunnerService();
-  if (!service) return {
-    configured: false,
-    message: "当前数据库运行模式未启用本地 Runner 服务",
-    suggestion: "部署 MySQL 版集成服务后，在集成中心配对 Good Job Runner。",
-    service: null,
-    runner: null
-  };
+  if (!service)
+    return {
+      configured: false,
+      message: "当前数据库运行模式未启用本地 Runner 服务",
+      suggestion: "部署 MySQL 版集成服务后，在集成中心配对 Good Job Runner。",
+      service: null,
+      runner: null,
+    };
   try {
     const runners = await service.runners(user);
-    const runner = runners.find((item) =>
-      item.online
-      && item.capabilities.includes("codex")
-      && item.capabilities.includes("browser")
-      && item.workspaces.length
-    ) || null;
-    return runner ? {
-      configured: true,
-      message: `等待 ${runner.displayName} 执行深度补漏`,
-      suggestion: "",
-      service,
-      runner
-    } : {
-      configured: false,
-      message: "没有同时具备 Codex 与独立浏览器能力的在线 Runner",
-      suggestion: "请在集成中心启动并配对 Good Job Runner，确认 Codex CLI 和独立浏览器均显示在线。",
-      service,
-      runner: null
-    };
+    const runner =
+      runners.find(
+        (item) =>
+          item.online &&
+          item.capabilities.includes("codex") &&
+          item.capabilities.includes("browser") &&
+          item.workspaces.length,
+      ) || null;
+    return runner
+      ? {
+          configured: true,
+          message: `等待 ${runner.displayName} 执行深度补漏`,
+          suggestion: "",
+          service,
+          runner,
+        }
+      : {
+          configured: false,
+          message: "没有同时具备 Codex 与独立浏览器能力的在线 Runner",
+          suggestion:
+            "请在集成中心启动并配对 Good Job Runner，确认 Codex CLI 和独立浏览器均显示在线。",
+          service,
+          runner: null,
+        };
   } catch (error) {
     return {
       configured: false,
-      message: error instanceof Error ? `Runner 状态读取失败：${error.message}` : "Runner 状态读取失败",
+      message:
+        error instanceof Error ? `Runner 状态读取失败：${error.message}` : "Runner 状态读取失败",
       suggestion: "请检查集成中心和 Runner 服务连接。",
       service,
-      runner: null
+      runner: null,
     };
   }
 }
@@ -5243,36 +6890,34 @@ const activeContactEnrichmentRuns = new Map<string, Promise<void>>();
 function contactEnrichmentProviders(user: SessionUser) {
   // 只要"能补出邮箱"（capabilities 含 email）且实现了 enrich，就进入补全通道；
   // 不再硬卡 category === "email"——Apollo / PDL 的 category 是 company，但同样能补联系人。
-  return LEAD_PROVIDERS.filter((provider) =>
-    provider.capabilities.includes("email") && Boolean(provider.enrich)
+  return LEAD_PROVIDERS.filter(
+    (provider) => provider.capabilities.includes("email") && Boolean(provider.enrich),
   ).flatMap((provider) => {
     const catalog = providerCatalogByCode(provider.id);
     if (!catalog || catalog.status !== "active" || catalog.accessMode !== "api") return [];
     const connection = getProviderConnection(user, provider.id);
-    return [{
-      provider,
-      catalog,
-      connection,
-      configured: !providerRequiresKey(provider, catalog)
-        || Boolean(connection?.status === "active")
-    }];
+    return [
+      {
+        provider,
+        catalog,
+        connection,
+        configured:
+          !providerRequiresKey(provider, catalog) || Boolean(connection?.status === "active"),
+      },
+    ];
   });
 }
 
-function websiteContactSourceProgress(
-  candidate: WebsiteOpportunity,
-  attemptId: string
-) {
-  const attempt = candidate.contactEnrichmentAttempts?.find((item) =>
-    item.id === attemptId
-  );
+function websiteContactSourceProgress(candidate: WebsiteOpportunity, attemptId: string) {
+  const attempt = candidate.contactEnrichmentAttempts?.find((item) => item.id === attemptId);
   const source = attempt && contactEnrichmentSource(attempt, "website_probe");
   const probe = candidate.websiteProbeAttempts?.[0];
   if (!attempt || !source || !probe) return;
   source.startedAt ||= probe.startedAt || probe.createdAt;
-  const websiteContacts = (candidate.extractedContacts || []).filter((contact) =>
-    contact.source === "website_probe"
-    && (contact.emails.length || contact.phones.length || contact.whatsapp.length)
+  const websiteContacts = (candidate.extractedContacts || []).filter(
+    (contact) =>
+      contact.source === "website_probe" &&
+      (contact.emails.length || contact.phones.length || contact.whatsapp.length),
   );
   source.contactCount = websiteContacts.length;
   if (probe.status === "queued" || probe.status === "running") {
@@ -5297,9 +6942,10 @@ function websiteContactSourceProgress(
     }
     source.message = websiteContacts.length
       ? `境外官网取得 ${websiteContacts.length} 条公开联系方式`
-      : probe.failureMessage || (probe.outcome === "no_evidence"
-        ? "官网已验证，但公开页面未提供可用联系方式"
-        : "官网验证结束，未取得可用联系方式");
+      : probe.failureMessage ||
+        (probe.outcome === "no_evidence"
+          ? "官网已验证，但公开页面未提供可用联系方式"
+          : "官网验证结束，未取得可用联系方式");
   }
   refreshContactEnrichmentAttempt(candidate, attempt);
 }
@@ -5311,7 +6957,10 @@ function contactAttemptContext(candidateId: string, attemptId: string) {
   return candidate && attempt ? { store, candidate, attempt } : null;
 }
 
-async function persistContactAttempt(candidate: WebsiteOpportunity, attempt: NonNullable<WebsiteOpportunity["contactEnrichmentAttempts"]>[number]) {
+async function persistContactAttempt(
+  candidate: WebsiteOpportunity,
+  attempt: NonNullable<WebsiteOpportunity["contactEnrichmentAttempts"]>[number],
+) {
   refreshContactEnrichmentAttempt(candidate, attempt);
   await persistCandidateChanges(getStore(), [candidate], false);
 }
@@ -5320,7 +6969,7 @@ async function executeNativeContactResearch(
   user: SessionUser,
   candidateId: string,
   attemptId: string,
-  config: AiModelConfig
+  config: AiModelConfig,
 ) {
   let context = contactAttemptContext(candidateId, attemptId);
   let source = context && contactEnrichmentSource(context.attempt, "native_web_search");
@@ -5338,7 +6987,7 @@ async function executeNativeContactResearch(
       contactResearchPrompt(current.candidate),
       10_000,
       undefined,
-      50_000
+      50_000,
     );
     context = contactAttemptContext(candidateId, attemptId);
     source = context && contactEnrichmentSource(context.attempt, "native_web_search");
@@ -5353,7 +7002,8 @@ async function executeNativeContactResearch(
       source.outcome = "provider_failed";
       source.errorCode = "WEB_SEARCH_TOOL_NOT_USED";
       source.message = "模型返回了文本，但没有执行 Web Search 工具，结果未采信";
-      source.suggestion = "请改用支持 OpenAI Responses API Web Search 的模型，并在 AI 配置中重新测试。";
+      source.suggestion =
+        "请改用支持 OpenAI Responses API Web Search 的模型，并在 AI 配置中重新测试。";
     } else if (!source.evidenceUrls.length) {
       source.status = "completed";
       source.outcome = "no_contact";
@@ -5366,18 +7016,22 @@ async function executeNativeContactResearch(
         sourceId: "native_web_search",
         sourceLabel: config.name || "AI 联网搜索",
         sourceKind: "web_search",
-        allowedUrls: source.evidenceUrls
+        allowedUrls: source.evidenceUrls,
       });
       context.candidate.extractedContacts = mergeProspectContactEvidence(
         context.candidate.extractedContacts || [],
         parsed.contacts,
-        { companyWebsite: context.candidate.website, companyName: context.candidate.company }
+        { companyWebsite: context.candidate.website, companyName: context.candidate.company },
       );
       const preferred = parsed.contacts[0];
       if (preferred && !context.candidate.contactInfo) {
-        context.candidate.contactInfo = preferred.emails[0] || preferred.whatsapp[0] || preferred.phones[0] || "";
+        context.candidate.contactInfo =
+          preferred.emails[0] || preferred.whatsapp[0] || preferred.phones[0] || "";
       }
-      if (preferred?.kind === "person" && (!context.candidate.contact || context.candidate.contact === "待维护")) {
+      if (
+        preferred?.kind === "person" &&
+        (!context.candidate.contact || context.candidate.contact === "待维护")
+      ) {
         context.candidate.contact = preferred.name;
       }
       source.status = "completed";
@@ -5397,7 +7051,9 @@ async function executeNativeContactResearch(
     if (!context || !source) return;
     const failure = providerErrorFromUnknown(error, "search");
     source.status = "failed";
-    source.outcome = /timeout|abort/iu.test(`${failure.code} ${failure.publicMessage}`) ? "timed_out" : "provider_failed";
+    source.outcome = /timeout|abort/iu.test(`${failure.code} ${failure.publicMessage}`)
+      ? "timed_out"
+      : "provider_failed";
     source.completedAt = new Date().toISOString();
     source.errorCode = failure.code;
     source.retryable = failure.retryable;
@@ -5412,7 +7068,7 @@ async function ensureContactResearchWebsite(
   user: SessionUser,
   candidateId: string,
   attemptId: string,
-  config: AiModelConfig | null
+  config: AiModelConfig | null,
 ) {
   let context = contactAttemptContext(candidateId, attemptId);
   if (!context || /^https:\/\//iu.test(context.candidate.website || "")) return;
@@ -5430,30 +7086,48 @@ async function ensureContactResearchWebsite(
   await discoverProspectWebsite({
     candidate: context.candidate,
     runId: `${context.attempt.runId}:contact-website`,
-    search: config ? async ({ candidate, runId }) => {
-      try {
-        const result = await callAiModelWithWebSearch(config, [
-          `Find the official website for ${candidate.company}.`,
-          `Country or region: ${candidate.country || "unknown"}.`,
-          "Cite only the company's own official HTTPS website. Do not cite directories, social networks or marketplaces.",
-          "Do not use China, Hong Kong, Macau or Taiwan websites. If uncertain, return no website."
-        ].join("\n"), 4_000, undefined, 40_000);
-        return {
-          providerId: "openai_web_search",
-          records: result.usedSearch
-            ? aiWebsiteCitationsToProviderRecords(candidate, result.citations.filter((item) => nativeResearchCitationAllowed(item.url)))
-            : [],
-          ...(!result.usedSearch ? {
-            errorCode: "WEBSITE_WEB_SEARCH_TOOL_NOT_USED",
-            errorMessage: "模型未执行 Web Search 工具"
-          } : {})
-        };
-      } catch (error) {
-        const failure = providerErrorFromUnknown(error, "search");
-        return { providerId: "openai_web_search", records: [], errorCode: failure.code, errorMessage: failure.publicMessage };
-      }
-    } : undefined,
-    persist: async (candidate) => persistCandidateChanges(getStore(), [candidate], false)
+    search: config
+      ? async ({ candidate }) => {
+          try {
+            const result = await callAiModelWithWebSearch(
+              config,
+              [
+                `Find the official website for ${candidate.company}.`,
+                `Country or region: ${candidate.country || "unknown"}.`,
+                "Cite only the company's own official HTTPS website. Do not cite directories, social networks or marketplaces.",
+                "Do not use China, Hong Kong, Macau or Taiwan websites. If uncertain, return no website.",
+              ].join("\n"),
+              4_000,
+              undefined,
+              40_000,
+            );
+            return {
+              providerId: "openai_web_search",
+              records: result.usedSearch
+                ? aiWebsiteCitationsToProviderRecords(
+                    candidate,
+                    result.citations.filter((item) => nativeResearchCitationAllowed(item.url)),
+                  )
+                : [],
+              ...(!result.usedSearch
+                ? {
+                    errorCode: "WEBSITE_WEB_SEARCH_TOOL_NOT_USED",
+                    errorMessage: "模型未执行 Web Search 工具",
+                  }
+                : {}),
+            };
+          } catch (error) {
+            const failure = providerErrorFromUnknown(error, "search");
+            return {
+              providerId: "openai_web_search",
+              records: [],
+              errorCode: failure.code,
+              errorMessage: failure.publicMessage,
+            };
+          }
+        }
+      : undefined,
+    persist: async (candidate) => persistCandidateChanges(getStore(), [candidate], false),
   });
 }
 
@@ -5461,7 +7135,7 @@ async function executeRunnerContactResearch(
   user: SessionUser,
   candidateId: string,
   attemptId: string,
-  plan: Awaited<ReturnType<typeof contactRunnerPlan>>
+  plan: Awaited<ReturnType<typeof contactRunnerPlan>>,
 ) {
   let context = contactAttemptContext(candidateId, attemptId);
   let source = context && contactEnrichmentSource(context.attempt, "codex_runner");
@@ -5488,7 +7162,7 @@ async function executeRunnerContactResearch(
       prompt: contactResearchPrompt(context.candidate),
       workspace: plan.runner.workspaces[0],
       executionMode: "read_only",
-      timeoutSeconds: 75
+      timeoutSeconds: 75,
     });
     context = contactAttemptContext(candidateId, attemptId);
     source = context && contactEnrichmentSource(context.attempt, "codex_runner");
@@ -5498,7 +7172,7 @@ async function executeRunnerContactResearch(
     await persistContactAttempt(context.candidate, context.attempt);
     const deadline = Math.min(
       Date.now() + 80_000,
-      Date.parse(context.attempt.deadlineAt || new Date(Date.now() + 80_000).toISOString())
+      Date.parse(context.attempt.deadlineAt || new Date(Date.now() + 80_000).toISOString()),
     );
     let completed: Awaited<ReturnType<typeof plan.service.task>> | null = null;
     while (Date.now() < deadline) {
@@ -5520,7 +7194,8 @@ async function executeRunnerContactResearch(
       source.errorCode = "CODEX_RUNNER_TIMEOUT";
       source.retryable = true;
       source.message = "Codex Runner 超过 80 秒仍未返回，系统已停止等待";
-      source.suggestion = "请在集成中心检查 Runner 执行记录、Codex 登录状态和浏览器连接，恢复后再继续查询。";
+      source.suggestion =
+        "请在集成中心检查 Runner 执行记录、Codex 登录状态和浏览器连接，恢复后再继续查询。";
       await persistContactAttempt(context.candidate, context.attempt);
       return;
     }
@@ -5531,8 +7206,11 @@ async function executeRunnerContactResearch(
     if (completed.task.status !== "succeeded") {
       source.status = "failed";
       source.outcome = "provider_failed";
-      source.errorCode = completed.task.status === "cancelled" ? "CODEX_RUNNER_CANCELLED" : "CODEX_RUNNER_FAILED";
-      source.message = completed.task.errorMessage || `Runner 任务${completed.task.status === "cancelled" ? "已取消" : "执行失败"}`;
+      source.errorCode =
+        completed.task.status === "cancelled" ? "CODEX_RUNNER_CANCELLED" : "CODEX_RUNNER_FAILED";
+      source.message =
+        completed.task.errorMessage ||
+        `Runner 任务${completed.task.status === "cancelled" ? "已取消" : "执行失败"}`;
       source.suggestion = "请在集成中心查看任务过程；检查 Codex CLI、网络和独立浏览器后重试。";
     } else {
       const parsed = researchContactEvidence({
@@ -5540,18 +7218,22 @@ async function executeRunnerContactResearch(
         payload: extractJsonObject(completed.task.resultText),
         sourceId: "codex_runner",
         sourceLabel: `Codex Runner · ${plan.runner.displayName}`,
-        sourceKind: "local_runner"
+        sourceKind: "local_runner",
       });
       context.candidate.extractedContacts = mergeProspectContactEvidence(
         context.candidate.extractedContacts || [],
         parsed.contacts,
-        { companyWebsite: context.candidate.website, companyName: context.candidate.company }
+        { companyWebsite: context.candidate.website, companyName: context.candidate.company },
       );
       const preferred = parsed.contacts[0];
       if (preferred && !context.candidate.contactInfo) {
-        context.candidate.contactInfo = preferred.emails[0] || preferred.whatsapp[0] || preferred.phones[0] || "";
+        context.candidate.contactInfo =
+          preferred.emails[0] || preferred.whatsapp[0] || preferred.phones[0] || "";
       }
-      if (preferred?.kind === "person" && (!context.candidate.contact || context.candidate.contact === "待维护")) {
+      if (
+        preferred?.kind === "person" &&
+        (!context.candidate.contact || context.candidate.contact === "待维护")
+      ) {
         context.candidate.contact = preferred.name;
       }
       source.status = "completed";
@@ -5575,7 +7257,8 @@ async function executeRunnerContactResearch(
     source.completedAt = new Date().toISOString();
     source.errorCode = "CODEX_RUNNER_RESULT_INVALID";
     source.message = error instanceof Error ? error.message : "Runner 返回结果无法解析";
-    source.suggestion = "请在集成中心检查 Runner 最终回复是否为规定 JSON，并确认每条联系方式都包含来源网址和原文。";
+    source.suggestion =
+      "请在集成中心检查 Runner 最终回复是否为规定 JSON，并确认每条联系方式都包含来源网址和原文。";
     await persistContactAttempt(context.candidate, context.attempt);
   }
 }
@@ -5584,13 +7267,11 @@ async function executeContactEnrichment(
   user: SessionUser,
   candidateId: string,
   runId: string,
-  force = false
+  force = false,
 ) {
   const store = getStore();
-  const candidate = store.websiteOpportunities.find((item) =>
-    item.id === candidateId
-    && item.teamId === user.teamId
-    && item.ownerId === user.id
+  const candidate = store.websiteOpportunities.find(
+    (item) => item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id,
   );
   if (!candidate) return;
   const current = candidate.contactEnrichmentAttempts?.[0];
@@ -5599,10 +7280,10 @@ async function executeContactEnrichment(
   const webSearchConfig = getAiConfig(user, "leadFinder");
   const webSearchPolicy = webSearchConfig ? aiWebSearchPolicy(webSearchConfig) : null;
   const webSearchReady = Boolean(
-    webSearchConfig?.enabled
-    && webSearchConfig.apiKey
-    && webSearchConfig.useLeadFinder
-    && webSearchPolicy?.ready
+    webSearchConfig?.enabled &&
+    webSearchConfig.apiKey &&
+    webSearchConfig.useLeadFinder &&
+    webSearchPolicy?.ready,
   );
   const countryBlocked = nativeResearchCountryBlocked(candidate.country || "");
   const attempt = createContactEnrichmentAttempt({
@@ -5611,7 +7292,7 @@ async function executeContactEnrichment(
     providerSources: providers.map((item) => ({
       id: item.provider.id,
       label: item.provider.name,
-      configured: item.configured
+      configured: item.configured,
     })),
     includeWebsite: true,
     webSearch: {
@@ -5628,17 +7309,19 @@ async function executeContactEnrichment(
           ? ""
           : webSearchPolicy
             ? webSearchFailureSuggestion(webSearchPolicy)
-            : "请在 AI 配置中保存并测试支持 Responses API Web Search 的 OpenAI 模型。"
+            : "请在 AI 配置中保存并测试支持 Responses API Web Search 的 OpenAI 模型。",
     },
     runner: {
       configured: !countryBlocked,
       label: "Codex Runner 深度补漏",
-      message: countryBlocked ? "按合规策略不执行 Runner 联网研究" : "正在检查在线 Runner 与 Codex CLI 能力",
+      message: countryBlocked
+        ? "按合规策略不执行 Runner 联网研究"
+        : "正在检查在线 Runner 与 Codex CLI 能力",
       suggestion: countryBlocked
         ? "中国及相关地区不使用自动网页研究，请改用正式授权接口。"
-        : "若未检测到在线设备，系统会给出明确配置入口且不会阻塞其他来源。"
+        : "若未检测到在线设备，系统会给出明确配置入口且不会阻塞其他来源。",
     },
-    deadlineMs: 3 * 60_000
+    deadlineMs: 3 * 60_000,
   });
   if (countryBlocked) {
     for (const sourceId of ["native_web_search", "website_probe", "codex_runner"]) {
@@ -5682,36 +7365,38 @@ async function executeContactEnrichment(
   }
 
   const configuredProviders = providers.filter((item) => item.configured);
-  const providerResults = await Promise.all(configuredProviders.map(async (item, index) => {
-    try {
-      const enriched = await executeProviderEnrich({
-        provider: item.provider,
-        catalog: item.catalog,
-        context: createProviderExecutionContext({
-          teamId: candidate.teamId,
-          ownerId: candidate.ownerId,
-          runId,
-          providerId: item.provider.id,
-          operation: "enrich",
-          purpose: "prospect_multi_source_contact_enrichment",
-          suffix: `${candidate.id.slice(-10)}-${index}`
-        }),
-        connection: item.connection,
-        credential: item.connection ? undefined : { apiKey: "", baseUrl: "" },
-        domain: websiteDomainKey(candidate.website || ""),
-        onLogs: (logs) => store.providerRequestLogs.unshift(...logs)
-      });
-      return { item, enriched, error: null };
-    } catch (error) {
-      return { item, enriched: null, error: providerErrorFromUnknown(error, "enrich") };
-    }
-  }));
-
-  const latestCandidate = store.websiteOpportunities.find((item) =>
-    item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id
+  const providerResults = await Promise.all(
+    configuredProviders.map(async (item, index) => {
+      try {
+        const enriched = await executeProviderEnrich({
+          provider: item.provider,
+          catalog: item.catalog,
+          context: createProviderExecutionContext({
+            teamId: candidate.teamId,
+            ownerId: candidate.ownerId,
+            runId,
+            providerId: item.provider.id,
+            operation: "enrich",
+            purpose: "prospect_multi_source_contact_enrichment",
+            suffix: `${candidate.id.slice(-10)}-${index}`,
+          }),
+          connection: item.connection,
+          credential: item.connection ? undefined : { apiKey: "", baseUrl: "" },
+          domain: websiteDomainKey(candidate.website || ""),
+          onLogs: (logs) => store.providerRequestLogs.unshift(...logs),
+        });
+        return { item, enriched, error: null };
+      } catch (error) {
+        return { item, enriched: null, error: providerErrorFromUnknown(error, "enrich") };
+      }
+    }),
   );
-  const latestAttempt = latestCandidate?.contactEnrichmentAttempts?.find((item) =>
-    item.id === attempt.id
+
+  const latestCandidate = store.websiteOpportunities.find(
+    (item) => item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id,
+  );
+  const latestAttempt = latestCandidate?.contactEnrichmentAttempts?.find(
+    (item) => item.id === attempt.id,
   );
   if (!latestCandidate || !latestAttempt) return;
   for (const result of providerResults) {
@@ -5731,26 +7416,27 @@ async function executeContactEnrichment(
       continue;
     }
     const enriched = result.enriched;
-    const contacts = enriched ? providerContactEvidence({
-      company: latestCandidate.company,
-      contact: enriched.contact,
-      contactInfo: enriched.contactInfo,
-      sourceId: result.item.provider.id,
-      sourceLabel: result.item.provider.name,
-      sourceUrl: enriched.evidence.sourceUrl,
-      confidence: enriched.confidence,
-      observedAt: enriched.evidence.fetchedAt
-    }) : [];
+    const contacts = enriched
+      ? providerContactEvidence({
+          company: latestCandidate.company,
+          contact: enriched.contact,
+          contactInfo: enriched.contactInfo,
+          sourceId: result.item.provider.id,
+          sourceLabel: result.item.provider.name,
+          sourceUrl: enriched.evidence.sourceUrl,
+          confidence: enriched.confidence,
+          observedAt: enriched.evidence.fetchedAt,
+        })
+      : [];
     latestCandidate.extractedContacts = mergeProspectContactEvidence(
       latestCandidate.extractedContacts || [],
       contacts,
-      { companyWebsite: latestCandidate.website, companyName: latestCandidate.company }
+      { companyWebsite: latestCandidate.website, companyName: latestCandidate.company },
     );
     if (enriched) {
-      latestCandidate.sourceEvidence = mergeProviderEvidence(
-        latestCandidate.sourceEvidence,
-        [providerEvidenceSnapshot(result.item.provider.id, enriched.evidence)]
-      );
+      latestCandidate.sourceEvidence = mergeProviderEvidence(latestCandidate.sourceEvidence, [
+        providerEvidenceSnapshot(result.item.provider.id, enriched.evidence),
+      ]);
       if (!latestCandidate.contactInfo && enriched.contactInfo) {
         latestCandidate.contactInfo = enriched.contactInfo;
       }
@@ -5779,16 +7465,16 @@ async function executeContactEnrichment(
       user,
       candidateId,
       attempt.id,
-      webSearchReady ? webSearchConfig : null
+      webSearchReady ? webSearchConfig : null,
     );
   }
 
   // MySQL 持久化会用权威快照替换内存对象；进入官网队列前必须重新取当前引用。
-  const websiteCandidate = store.websiteOpportunities.find((item) =>
-    item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id
+  const websiteCandidate = store.websiteOpportunities.find(
+    (item) => item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id,
   );
-  const websiteAttempt = websiteCandidate?.contactEnrichmentAttempts?.find((item) =>
-    item.id === attempt.id
+  const websiteAttempt = websiteCandidate?.contactEnrichmentAttempts?.find(
+    (item) => item.id === attempt.id,
   );
   const websiteSource = websiteAttempt
     ? contactEnrichmentSource(websiteAttempt, "website_probe")
@@ -5818,8 +7504,8 @@ async function executeContactEnrichment(
   websiteSource.message = "正在进入境外官网公开资料核验队列";
   refreshContactEnrichmentAttempt(websiteCandidate, websiteAttempt);
   await persistCandidateChanges(store, [websiteCandidate], false);
-  const queuedCandidate = store.websiteOpportunities.find((item) =>
-    item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id
+  const queuedCandidate = store.websiteOpportunities.find(
+    (item) => item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id,
   );
   if (!queuedCandidate) return;
   try {
@@ -5828,19 +7514,21 @@ async function executeContactEnrichment(
       queuedCandidate,
       user.id,
       async (changedCandidate) => {
-        const latestCandidate = store.websiteOpportunities.find((item) =>
-          item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id
+        const latestCandidate = store.websiteOpportunities.find(
+          (item) =>
+            item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id,
         );
         if (!latestCandidate) return;
         mergeWebsiteProbeCandidateProgress(latestCandidate, changedCandidate);
         websiteContactSourceProgress(latestCandidate, websiteAttempt.id);
         await persistCandidateChanges(store, [latestCandidate], false);
       },
-      { extractPublicContacts: websiteContactAiExtractor(user) }
+      { extractPublicContacts: websiteContactAiExtractor(user) },
     );
     if (["completed", "failed"].includes(queued.attempt.status)) {
-      const completedCandidate = store.websiteOpportunities.find((item) =>
-        item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id
+      const completedCandidate = store.websiteOpportunities.find(
+        (item) =>
+          item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id,
       );
       if (completedCandidate) {
         websiteContactSourceProgress(completedCandidate, websiteAttempt.id);
@@ -5848,30 +7536,27 @@ async function executeContactEnrichment(
       }
     }
   } catch (error) {
-    const failedCandidate = store.websiteOpportunities.find((item) =>
-      item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id
+    const failedCandidate = store.websiteOpportunities.find(
+      (item) => item.id === candidateId && item.teamId === user.teamId && item.ownerId === user.id,
     );
-    const failedAttempt = failedCandidate?.contactEnrichmentAttempts?.find((item) =>
-      item.id === websiteAttempt.id
+    const failedAttempt = failedCandidate?.contactEnrichmentAttempts?.find(
+      (item) => item.id === websiteAttempt.id,
     );
     const failedSource = failedAttempt
       ? contactEnrichmentSource(failedAttempt, "website_probe")
       : undefined;
     if (!failedCandidate || !failedAttempt || !failedSource) return;
     failedSource.status = error instanceof WebsiteProbeError ? "blocked" : "failed";
-    failedSource.outcome = error instanceof WebsiteProbeError
-      ? "policy_blocked"
-      : "provider_failed";
+    failedSource.outcome =
+      error instanceof WebsiteProbeError ? "policy_blocked" : "provider_failed";
     failedSource.completedAt = new Date().toISOString();
-    failedSource.message = error instanceof Error
-      ? error.message
-      : "境外官网验证未能启动";
-    failedSource.errorCode = error instanceof WebsiteProbeError
-      ? error.code
-      : "CONTACT_WEBSITE_PROBE_FAILED";
-    failedSource.suggestion = error instanceof WebsiteProbeError
-      ? "请检查官网是否属于境外 HTTPS 站点并允许公开资料核验；系统不会处理受限内容。"
-      : "请检查网络、官网地址和后台验证服务后重试。";
+    failedSource.message = error instanceof Error ? error.message : "境外官网验证未能启动";
+    failedSource.errorCode =
+      error instanceof WebsiteProbeError ? error.code : "CONTACT_WEBSITE_PROBE_FAILED";
+    failedSource.suggestion =
+      error instanceof WebsiteProbeError
+        ? "请检查官网是否属于境外 HTTPS 站点并允许公开资料核验；系统不会处理受限内容。"
+        : "请检查网络、官网地址和后台验证服务后重试。";
     refreshContactEnrichmentAttempt(failedCandidate, failedAttempt);
     await persistCandidateChanges(store, [failedCandidate], false);
   }
@@ -5881,10 +7566,13 @@ async function executeContactEnrichment(
     const currentWebsiteSource = currentContext
       ? contactEnrichmentSource(currentContext.attempt, "website_probe")
       : null;
-    if (!currentContext
-      || currentContext.attempt.recommendedContact
-      || !currentWebsiteSource
-      || !["queued", "running"].includes(currentWebsiteSource.status)) break;
+    if (
+      !currentContext ||
+      currentContext.attempt.recommendedContact ||
+      !currentWebsiteSource ||
+      !["queued", "running"].includes(currentWebsiteSource.status)
+    )
+      break;
     await new Promise((resolve) => setTimeout(resolve, 1_500));
   }
   await executeRunnerContactResearch(user, candidateId, attempt.id, runnerPlan);
@@ -5894,7 +7582,7 @@ export function scheduleContactEnrichment(
   user: SessionUser,
   candidateId: string,
   runId: string,
-  force = false
+  force = false,
 ) {
   const key = `${user.teamId}:${user.id}:${candidateId}`;
   const active = activeContactEnrichmentRuns.get(key);
@@ -5904,11 +7592,12 @@ export function scheduleContactEnrichment(
       console.info("[lead-finder] contact enrichment stopped", {
         runId,
         candidateId,
-        code: error instanceof ProviderContractError
-          ? error.code
-          : error instanceof WebsiteProbeError
+        code:
+          error instanceof ProviderContractError
             ? error.code
-            : "UNCLASSIFIED"
+            : error instanceof WebsiteProbeError
+              ? error.code
+              : "UNCLASSIFIED",
       });
     })
     .finally(() => {
@@ -5920,7 +7609,10 @@ export function scheduleContactEnrichment(
   return task;
 }
 
-export function providerEvidenceSnapshot(providerId: string, record: ProviderRecord): ProviderEvidenceSnapshot {
+export function providerEvidenceSnapshot(
+  providerId: string,
+  record: ProviderRecord,
+): ProviderEvidenceSnapshot {
   const catalog = providerCatalogByCode(providerId);
   return {
     providerId,
@@ -5936,22 +7628,21 @@ export function providerEvidenceSnapshot(providerId: string, record: ProviderRec
     catalogPolicyVersion: record.catalogPolicyVersion,
     sourceLevel: record.sourceLevel,
     fieldAuthority: Object.fromEntries(
-      [...new Set([
-        ...record.matchedFields,
-        ...(record.providerRecordId ? ["providerRecordId"] : []),
-        ...(record.officialWebsite ? ["officialWebsite"] : [])
-      ])].map((field) => [
-        field,
-        catalog?.fieldAuthority?.[field] || "discovery"
-      ])
+      [
+        ...new Set([
+          ...record.matchedFields,
+          ...(record.providerRecordId ? ["providerRecordId"] : []),
+          ...(record.officialWebsite ? ["officialWebsite"] : []),
+        ]),
+      ].map((field) => [field, catalog?.fieldAuthority?.[field] || "discovery"]),
     ),
-    retentionPolicyRef: record.retentionPolicyRef
+    retentionPolicyRef: record.retentionPolicyRef,
   };
 }
 
 export function mergeProviderEvidence(
   current: ProviderEvidenceSnapshot[] = [],
-  incoming: ProviderEvidenceSnapshot[] = []
+  incoming: ProviderEvidenceSnapshot[] = [],
 ) {
   const merged = new Map<string, ProviderEvidenceSnapshot>();
   for (const evidence of [...current, ...incoming]) {
@@ -5962,9 +7653,11 @@ export function mergeProviderEvidence(
 }
 
 function providerEvidenceRecordKeys(evidence: ProviderEvidenceSnapshot[] = []) {
-  return new Set(evidence
-    .filter((item) => item.providerId && item.providerRecordId)
-    .map((item) => `${item.providerId}:${item.providerRecordId}`));
+  return new Set(
+    evidence
+      .filter((item) => item.providerId && item.providerRecordId)
+      .map((item) => `${item.providerId}:${item.providerRecordId}`),
+  );
 }
 
 const providerCountryAliases: Record<string, string> = {
@@ -6053,7 +7746,7 @@ const providerCountryAliases: Record<string, string> = {
   美国: "US",
   vn: "VN",
   vietnam: "VN",
-  越南: "VN"
+  越南: "VN",
 };
 
 export function normalizeProviderCountry(country: string) {
@@ -6074,36 +7767,71 @@ export function normalizeCrmCompanyName(value: string) {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .split(/\s+/gu)
     .filter(Boolean)
-    .filter((token) => ![
-      "co", "company", "corp", "corporation", "inc", "incorporated",
-      "ltd", "limited", "llc", "gmbh", "ag", "bv", "srl", "sa",
-      "spa", "pte", "plc", "kg", "oy", "ab", "sas", "sarl",
-      "tnhh", "sdn", "bhd", "jsc", "kk", "kabushiki", "kaisha", "pvt", "pty"
-    ].includes(token))
+    .filter(
+      (token) =>
+        ![
+          "co",
+          "company",
+          "corp",
+          "corporation",
+          "inc",
+          "incorporated",
+          "ltd",
+          "limited",
+          "llc",
+          "gmbh",
+          "ag",
+          "bv",
+          "srl",
+          "sa",
+          "spa",
+          "pte",
+          "plc",
+          "kg",
+          "oy",
+          "ab",
+          "sas",
+          "sarl",
+          "tnhh",
+          "sdn",
+          "bhd",
+          "jsc",
+          "kk",
+          "kabushiki",
+          "kaisha",
+          "pvt",
+          "pty",
+        ].includes(token),
+    )
     .join(" ")
     .trim();
 }
 
-export function isSameProviderOpportunity(existing: WebsiteOpportunity, incoming: WebsiteOpportunity) {
+export function isSameProviderOpportunity(
+  existing: WebsiteOpportunity,
+  incoming: WebsiteOpportunity,
+) {
   if (existing.ownerId !== incoming.ownerId || existing.teamId !== incoming.teamId) return false;
   const existingRecordKeys = providerEvidenceRecordKeys(existing.sourceEvidence);
   const incomingRecordKeys = providerEvidenceRecordKeys(incoming.sourceEvidence);
-  if (incomingRecordKeys.size > 0
-    && [...existingRecordKeys].some((key) => incomingRecordKeys.has(key))) {
+  if (
+    incomingRecordKeys.size > 0 &&
+    [...existingRecordKeys].some((key) => incomingRecordKeys.has(key))
+  ) {
     return true;
   }
   const existingDomain = websiteDomainKey(existing.website);
   const incomingDomain = websiteDomainKey(incoming.website);
   const existingCountry = normalizeProviderCountry(existing.country);
   const incomingCountry = normalizeProviderCountry(incoming.country);
-  if (Boolean(
-    existingDomain
-    && incomingDomain
-    && existingDomain === incomingDomain
-    && existingCountry
-    && incomingCountry
-    && existingCountry === incomingCountry
-  )) {
+  if (
+    existingDomain &&
+    incomingDomain &&
+    existingDomain === incomingDomain &&
+    existingCountry &&
+    incomingCountry &&
+    existingCountry === incomingCountry
+  ) {
     return true;
   }
   // 第三优先级：归一化公司名 + 国家一致（同一实体换了域名/多渠道报告的场景，
@@ -6117,22 +7845,22 @@ export function isSameProviderOpportunity(existing: WebsiteOpportunity, incoming
   const existingNameKey = normalizeCrmCompanyName(existing.company || "");
   const incomingNameKey = normalizeCrmCompanyName(incoming.company || "");
   return Boolean(
-    existingNameKey.length >= 4
-    && existingNameKey === incomingNameKey
-    && existingCountry
-    && incomingCountry
-    && existingCountry === incomingCountry
+    existingNameKey.length >= 4 &&
+    existingNameKey === incomingNameKey &&
+    existingCountry &&
+    incomingCountry &&
+    existingCountry === incomingCountry,
   );
 }
 
 function hasManualProspectState(opportunity: WebsiteOpportunity) {
   return Boolean(
-    opportunity.statusChangedAt
-    || opportunity.verifiedAt
-    || opportunity.status !== "preview"
-    || opportunity.customerId
-    || opportunity.dealId
-    || opportunity.leadId
+    opportunity.statusChangedAt ||
+    opportunity.verifiedAt ||
+    opportunity.status !== "preview" ||
+    opportunity.customerId ||
+    opportunity.dealId ||
+    opportunity.leadId,
   );
 }
 
@@ -6149,9 +7877,12 @@ interface LeadFinderIncrementalStats {
 }
 
 function providerEvidenceKeys(evidence: ProviderEvidenceSnapshot[] = []) {
-  return new Set(evidence.map((item) =>
-    `${item.providerId}:${item.providerRecordId || item.payloadHash}:${item.payloadHash}`
-  ));
+  return new Set(
+    evidence.map(
+      (item) =>
+        `${item.providerId}:${item.providerRecordId || item.payloadHash}:${item.payloadHash}`,
+    ),
+  );
 }
 
 function providerEvidenceSources(evidence: ProviderEvidenceSnapshot[] = []) {
@@ -6160,7 +7891,7 @@ function providerEvidenceSources(evidence: ProviderEvidenceSnapshot[] = []) {
 
 function providerOpportunityDetailsChanged(
   existing: WebsiteOpportunity,
-  incoming: WebsiteOpportunity
+  incoming: WebsiteOpportunity,
 ) {
   return [
     "company",
@@ -6169,14 +7900,16 @@ function providerOpportunityDetailsChanged(
     "website",
     "contact",
     "contactInfo",
-    "description"
-  ].some((key) =>
-    String(existing[key as keyof WebsiteOpportunity] || "").trim()
-      !== String(incoming[key as keyof WebsiteOpportunity] || "").trim()
+    "description",
+  ].some(
+    (key) =>
+      String(existing[key as keyof WebsiteOpportunity] || "").trim() !==
+      String(incoming[key as keyof WebsiteOpportunity] || "").trim(),
   );
 }
 
-const CANDIDATE_PLACEHOLDER_TEXT = /^(待维护|待确认|未知|unknown|n\/a|-|—|公开来源候选，待核实。|本机 CLI 获客候选，待业务员核实。|公开来源候选，待业务员核实。)$/iu;
+const CANDIDATE_PLACEHOLDER_TEXT =
+  /^(待维护|待确认|未知|unknown|n\/a|-|—|公开来源候选，待核实。|本机 CLI 获客候选，待业务员核实。|公开来源候选，待业务员核实。)$/iu;
 
 /**
  * 已有候选的公司资料不被后来的入口覆盖：已有值非空且不是占位文本就保留，后来的入口只补空值。
@@ -6185,7 +7918,9 @@ const CANDIDATE_PLACEHOLDER_TEXT = /^(待维护|待确认|未知|unknown|n\/a|-|
  */
 function preferExistingCandidateText(existing: string | undefined, incoming: string | undefined) {
   const current = String(existing || "").trim();
-  return current && !CANDIDATE_PLACEHOLDER_TEXT.test(current) ? existing! : incoming || existing || "";
+  return current && !CANDIDATE_PLACEHOLDER_TEXT.test(current)
+    ? existing!
+    : incoming || existing || "";
 }
 
 /**
@@ -6201,7 +7936,7 @@ export function persistProviderOpportunities(
   opportunities: WebsiteOpportunity[],
   inputStats: Pick<LeadFinderIncrementalStats, "rawCount" | "deduplicatedCount"> & {
     existingFilteredCount?: number;
-  }
+  },
 ) {
   const store = getStore();
   const incrementalStats: LeadFinderIncrementalStats = {
@@ -6212,7 +7947,7 @@ export function persistProviderOpportunities(
     evidenceUpdatedCount: 0,
     multiSourceMergedCount: 0,
     unchangedCount: 0,
-    excludedCount: 0
+    excludedCount: 0,
   };
   // 逐项状态：调用方需要知道「哪些是本轮真正新增/有新证据的」，否则把整份返回当成本轮候选
   // 会把历史候选再送去背调、写信（2026-11-22 把查重名录移出提示词后尤为关键）。
@@ -6225,7 +7960,8 @@ export function persistProviderOpportunities(
     if (!existing) {
       // 新候选同样走统一联系人引擎（单次上限、评分、阶段），不让「首次入库」绕过规则
       item.extractedContacts = mergeProspectContactEvidence([], candidateIncomingContacts(item), {
-        companyWebsite: item.website, companyName: item.company
+        companyWebsite: item.website,
+        companyName: item.company,
       });
       store.websiteOpportunities.unshift(item);
       newIds.add(item.id);
@@ -6256,15 +7992,15 @@ export function persistProviderOpportunities(
     }
     const confidence = Math.max(existing.confidence || 0, item.confidence || 0);
     const manualState = hasManualProspectState(existing);
-    const reportNeedsRefresh = evidenceUpdated
-      || (!manualState && detailsUpdated)
-      || !existing.verificationReport;
+    const reportNeedsRefresh =
+      evidenceUpdated || (!manualState && detailsUpdated) || !existing.verificationReport;
     const existingVerificationReport = existing.verificationReport;
     if (existing.customerId && (evidenceUpdated || detailsUpdated)) {
-      const customer = store.customers.find((row) =>
-        row.id === existing.customerId
-        && row.teamId === existing.teamId
-        && row.ownerId === existing.ownerId
+      const customer = store.customers.find(
+        (row) =>
+          row.id === existing.customerId &&
+          row.teamId === existing.teamId &&
+          row.ownerId === existing.ownerId,
       );
       if (customer) {
         generateCustomerIntelligenceSuggestion(store, {
@@ -6278,14 +8014,12 @@ export function persistProviderOpportunities(
             customerId: existing.customerId,
             leadId: existing.leadId,
             dealId: existing.dealId,
-            tenantProspectId:
-              existing.tenantProspectId || item.tenantProspectId,
-            organizationId:
-              existing.organizationId || item.organizationId,
-            sourceEvidence
+            tenantProspectId: existing.tenantProspectId || item.tenantProspectId,
+            organizationId: existing.organizationId || item.organizationId,
+            sourceEvidence,
           },
           sourceEventId: sourceEvidence.at(-1)?.payloadHash,
-          observedAt: new Date().toISOString()
+          observedAt: new Date().toISOString(),
         });
       }
     }
@@ -6293,26 +8027,29 @@ export function persistProviderOpportunities(
       // 人工改过的候选不整体覆盖，但**空着的联系方式要补**：否则老候选会永远停在
       // 「待维护」，CLI 再次找到决策人/采购人邮箱也写不进去（用户会以为获客没生效）。
       if (!existing.contactInfo && item.contactInfo) existing.contactInfo = item.contactInfo;
-      if ((!existing.contact || existing.contact === "待维护") && item.contact) existing.contact = item.contact;
+      if ((!existing.contact || existing.contact === "待维护") && item.contact)
+        existing.contact = item.contact;
       // 合并而非只在空时赋值：重复获客发现的新联系人要补进来，已有联系人（含评分与 scoreDimensions）不被覆盖
       existing.extractedContacts = mergeProspectContactEvidence(
         existing.extractedContacts || [],
         candidateIncomingContacts(item),
-        { companyWebsite: existing.website || item.website, companyName: existing.company }
+        { companyWebsite: existing.website || item.website, companyName: existing.company },
       );
       existing.sourceEvidence = sourceEvidence;
       existing.confidence = confidence;
-      existing.searchReport = item.searchReport || prospectSearchReport({
-        ...existing,
-        sourceEvidence
-      });
+      existing.searchReport =
+        item.searchReport ||
+        prospectSearchReport({
+          ...existing,
+          sourceEvidence,
+        });
       if (reportNeedsRefresh) withProspectVerificationReport(existing);
       return existing;
     }
     const mergedExtractedContacts = mergeProspectContactEvidence(
       existing.extractedContacts || [],
       candidateIncomingContacts(item),
-      { companyWebsite: existing.website || item.website, companyName: existing.company }
+      { companyWebsite: existing.website || item.website, companyName: existing.company },
     );
     Object.assign(existing, item, {
       id: existing.id,
@@ -6335,31 +8072,37 @@ export function persistProviderOpportunities(
       contactInfo: existing.contactInfo || item.contactInfo,
       sourceEvidence,
       confidence,
-      verificationReport: existingVerificationReport
+      verificationReport: existingVerificationReport,
     });
     existing.extractedContacts = mergedExtractedContacts;
     if (reportNeedsRefresh) withProspectVerificationReport(existing);
     return existing;
   });
-  return { opportunities: persistedOpportunities, incrementalStats, newIds, changedIds, unchangedIds };
+  return {
+    opportunities: persistedOpportunities,
+    incrementalStats,
+    newIds,
+    changedIds,
+    unchangedIds,
+  };
 }
 
 export function readProviderConnectionConfiguration(connection?: ProviderConnection) {
   if (!connection) {
     return {
       configuration: { apiKey: "", baseUrl: "" },
-      readable: true
+      readable: true,
     };
   }
   try {
     return {
       configuration: decryptProviderConfiguration(connection, connection.configurationEncrypted),
-      readable: true
+      readable: true,
     };
   } catch {
     return {
       configuration: { apiKey: "", baseUrl: "" },
-      readable: false
+      readable: false,
     };
   }
 }
@@ -6379,13 +8122,17 @@ function catalogProviderMeta(provider: LeadProvider) {
     docsUrl: catalog?.officialDocsUrl || provider.docsUrl,
     defaultBaseUrl: catalog?.baseUrl || provider.defaultBaseUrl || "",
     accessMode: catalog?.accessMode || provider.accessMode,
-    tier: licensePolicy.tier === "free" || licensePolicy.tier === "byok_free" || licensePolicy.tier === "paid"
-      ? licensePolicy.tier
-      : provider.tier,
+    tier:
+      licensePolicy.tier === "free" ||
+      licensePolicy.tier === "byok_free" ||
+      licensePolicy.tier === "paid"
+        ? licensePolicy.tier
+        : provider.tier,
     requiresKey: providerRequiresKey(provider, catalog),
     optionalKey: Boolean(provider.optionalKey || licensePolicy.optionalKey),
     keyHint: typeof licensePolicy.keyHint === "string" ? licensePolicy.keyHint : provider.keyHint,
-    costNote: typeof licensePolicy.costNote === "string" ? licensePolicy.costNote : provider.costNote
+    costNote:
+      typeof licensePolicy.costNote === "string" ? licensePolicy.costNote : provider.costNote,
   };
 }
 
@@ -6400,32 +8147,36 @@ function providerStatusFor(user: SessionUser, provider: LeadProvider) {
   const connectionEnabled = !automated
     ? true
     : meta.requiresKey
-    ? Boolean(connectionRead.readable && connection?.status === "active" && configuration.apiKey)
-    : connection ? connectionRead.readable && connection.status === "active" : true;
+      ? Boolean(connectionRead.readable && connection?.status === "active" && configuration.apiKey)
+      : connection
+        ? connectionRead.readable && connection.status === "active"
+        : true;
   return {
     ...meta,
     hasApiKey: Boolean(configuration.apiKey),
     ready: automated ? hasKey : true,
     enabled: catalogEnabled && connectionEnabled,
-    lastTestStatus: connection && !connectionRead.readable
-      ? "failed"
-      : connection?.lastHealthStatus || (!automated || !meta.requiresKey ? "passed" : "untested"),
-    lastTestMessage: connection && !connectionRead.readable
-      ? "连接凭据不可读取，请重新保存"
-      : connection?.lastHealthMessage || (!automated ? "请使用官方入口核实后返回解析结果链接" : ""),
+    lastTestStatus:
+      connection && !connectionRead.readable
+        ? "failed"
+        : connection?.lastHealthStatus || (!automated || !meta.requiresKey ? "passed" : "untested"),
+    lastTestMessage:
+      connection && !connectionRead.readable
+        ? "连接凭据不可读取，请重新保存"
+        : connection?.lastHealthMessage ||
+          (!automated ? "请使用官方入口核实后返回解析结果链接" : ""),
     lastTestAt: connection?.lastHealthAt || "",
-    usage: connection?.usage || ""
+    usage: connection?.usage || "",
   };
 }
 
 // AI 搜索作为一种数据源：不需要独立 API Key，直接复用「AI 模型配置」里已启用且勾选自动获客的模型
 export function aiSearchStatus(user: SessionUser) {
-  const configured = getAiConfigs(user).find((item) =>
-    item.enabled && Boolean(item.apiKey)
-  );
+  const configured = getAiConfigs(user).find((item) => item.enabled && Boolean(item.apiKey));
   const config = getAiConfig(user, "leadFinder");
-  const externalWebsiteProviders = LEAD_PROVIDERS
-    .filter((provider) => ["brave", "serper", "serpapi", "google_places"].includes(provider.id))
+  const externalWebsiteProviders = LEAD_PROVIDERS.filter((provider) =>
+    ["brave", "serper", "serpapi", "google_places"].includes(provider.id),
+  )
     .map((provider) => providerStatusFor(user, provider))
     .filter((status) => status.ready && status.enabled);
   const readiness = config
@@ -6445,32 +8196,38 @@ export function aiSearchStatus(user: SessionUser) {
     requiresKey: false,
     capabilities: catalog?.capabilities || ["ai", "company"],
     docsUrl: catalog?.officialDocsUrl || "",
-    keyHint: typeof licensePolicy.keyHint === "string"
-      ? licensePolicy.keyHint
-      : "使用「AI 模型配置」中已启用并勾选自动获客的模型，无需在此另填 Key。",
+    keyHint:
+      typeof licensePolicy.keyHint === "string"
+        ? licensePolicy.keyHint
+        : "使用「AI 模型配置」中已启用并勾选自动获客的模型，无需在此另填 Key。",
     defaultBaseUrl: catalog?.baseUrl || "",
-    costNote: typeof licensePolicy.costNote === "string"
-      ? licensePolicy.costNote
-      : "调用你配置的 AI 模型直接生成候选公司，结果需人工核实。",
+    costNote:
+      typeof licensePolicy.costNote === "string"
+        ? licensePolicy.costNote
+        : "调用你配置的 AI 模型直接生成候选公司，结果需人工核实。",
     hasApiKey: Boolean(configured),
     ready,
     enabled,
     lastTestStatus: ready ? "passed" : config?.lastTestStatus || "untested",
-    lastTestMessage: readiness?.message
-      || (configured
+    lastTestMessage:
+      readiness?.message ||
+      (configured
         ? `模型已配置：${configured.model || configured.name}，请启用“自动获客”用途`
         : "请先在「AI 模型配置」保存并启用模型"),
     lastTestAt: config?.webSearchTestAt || config?.lastTestAt || "",
-    usage: ""
+    usage: "",
   };
 }
 
 export function allProviderStatuses(user: SessionUser) {
-  return [aiSearchStatus(user), ...LEAD_PROVIDERS.map((provider) => providerStatusFor(user, provider))];
+  return [
+    aiSearchStatus(user),
+    ...LEAD_PROVIDERS.map((provider) => providerStatusFor(user, provider)),
+  ];
 }
 
 export function prospectSearchReport(
-  opportunity: WebsiteOpportunity
+  opportunity: WebsiteOpportunity,
 ): NonNullable<WebsiteOpportunity["searchReport"]> {
   if (opportunity.searchReport) return opportunity.searchReport;
   const evidence = opportunity.sourceEvidence || [];
@@ -6482,13 +8239,14 @@ export function prospectSearchReport(
   const checkedSources = evidence.slice(0, 20).map((item) => ({
     url: normalizeWebsite(item.sourceUrl || item.officialWebsite || ""),
     title: item.providerId || opportunity.sourceLabel || "公开来源",
-    authenticity: item.sourceLevel === "official"
-      ? "official" as const
-      : item.sourceLevel === "corroborated"
-        ? "reputable_directory" as const
-        : "search_result" as const,
+    authenticity:
+      item.sourceLevel === "official"
+        ? ("official" as const)
+        : item.sourceLevel === "corroborated"
+          ? ("reputable_directory" as const)
+          : ("search_result" as const),
     verifiedFields: item.matchedFields || [],
-    finding: item.evidenceSummary || "公开来源记录"
+    finding: item.evidenceSummary || "公开来源记录",
   }));
   const sourceAuthenticity = checkedSources.some((source) => source.authenticity === "official")
     ? "official_confirmed"
@@ -6502,26 +8260,34 @@ export function prospectSearchReport(
     summary: [
       checkedSources.length ? `已核验 ${checkedSources.length} 个来源` : "来源待补全",
       verifiedFields.length ? `字段：${verifiedFields.join("、")}` : "",
-      hasContact ? "联系方式有来源" : "联系方式待补"
-    ].filter(Boolean).join("；"),
+      hasContact ? "联系方式有来源" : "联系方式待补",
+    ]
+      .filter(Boolean)
+      .join("；"),
     sourceAuthenticity,
     verifiedFields,
     checkedSources,
     contactFinding: {
       status: hasContact ? "source_confirmed" : "missing",
       value: hasContact ? opportunity.contactInfo : "",
-      sourceUrl: contactSources[0] || ""
+      sourceUrl: contactSources[0] || "",
     },
-    nextAction: hasContact ? "复核来源后可加入搜客清单" : "优先补充公开联系方式"
+    nextAction: hasContact ? "复核来源后可加入搜客清单" : "优先补充公开联系方式",
   };
 }
 
 export function websiteDomainKey(raw: string) {
   if (!raw) return "";
   try {
-    return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.replace(/^www\./i, "").toLowerCase();
+    return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname
+      .replace(/^www\./i, "")
+      .toLowerCase();
   } catch {
-    return raw.replace(/^https?:\/\//i, "").replace(/^www\./i, "").split("/")[0].toLowerCase();
+    return raw
+      .replace(/^https?:\/\//i, "")
+      .replace(/^www\./i, "")
+      .split("/")[0]
+      .toLowerCase();
   }
 }
 
@@ -6584,21 +8350,52 @@ function windowlessSetTimeout(callback: () => void, delay: number) {
 
 export function nextTodoSortOrder(todos: Todo[], ownerId: string) {
   const scoped = todos.filter((todo) => todo.ownerId === ownerId);
-  return Math.min(0, ...scoped.map((todo) => typeof todo.sortOrder === "number" ? todo.sortOrder : 0)) - 1;
+  return (
+    Math.min(
+      0,
+      ...scoped.map((todo) => (typeof todo.sortOrder === "number" ? todo.sortOrder : 0)),
+    ) - 1
+  );
 }
 
 /** 提醒规则阈值 → 毫秒（单一来源，判定与去重冷却共用）。 */
 function reminderRuleDurationMs(rule: { days?: number; timeUnit?: string }) {
-  const unitMs = rule.timeUnit === "minute" ? 60_000 : rule.timeUnit === "hour" ? 3_600_000 : rule.timeUnit === "week" ? 604_800_000 : 86_400_000;
+  const unitMs =
+    rule.timeUnit === "minute"
+      ? 60_000
+      : rule.timeUnit === "hour"
+        ? 3_600_000
+        : rule.timeUnit === "week"
+          ? 604_800_000
+          : 86_400_000;
   return (rule.days ?? 3) * unitMs;
 }
 
-export function matchReminderRule(targetOwnerId: string, rule: { ruleType?: string; targetStage?: string; days?: number; timeUnit?: string; targetCustomerIds?: string[]; priority?: string }) {
+export function matchReminderRule(
+  targetOwnerId: string,
+  rule: {
+    ruleType?: string;
+    targetStage?: string;
+    days?: number;
+    timeUnit?: string;
+    targetCustomerIds?: string[];
+    priority?: string;
+  },
+) {
   const store = getStore();
-  const targetIdSet = rule.targetCustomerIds && rule.targetCustomerIds.length ? new Set(rule.targetCustomerIds) : null;
-  const scopedCustomers = store.customers.filter((customer) => customer.ownerId === targetOwnerId && (!targetIdSet || targetIdSet.has(customer.id)));
+  const targetIdSet =
+    rule.targetCustomerIds && rule.targetCustomerIds.length
+      ? new Set(rule.targetCustomerIds)
+      : null;
+  const scopedCustomers = store.customers.filter(
+    (customer) =>
+      customer.ownerId === targetOwnerId && (!targetIdSet || targetIdSet.has(customer.id)),
+  );
   const customerMap = new Map(scopedCustomers.map((customer) => [customer.id, customer]));
-  const scopedDeals = store.deals.filter((deal) => deal.ownerId === targetOwnerId && customerMap.has(deal.customerId) && !deal.archivedAt);
+  const scopedDeals = store.deals.filter(
+    (deal) =>
+      deal.ownerId === targetOwnerId && customerMap.has(deal.customerId) && !deal.archivedAt,
+  );
   const stage = rule.targetStage || "已报价";
   const ruleType = rule.ruleType || "quote_no_reply";
   const durationMs = reminderRuleDurationMs(rule);
@@ -6613,35 +8410,60 @@ export function matchReminderRule(targetOwnerId: string, rule: { ruleType?: stri
       if (!customer || !baseText || Number.isNaN(base.getTime())) return;
       const due = new Date(base.getTime() + durationMs);
       if (due > now) return;
-      result.push({ customer, deal, dueAt: localMinuteText(due), triggerKey: `${deal.id}:${baseText}:${unitKey}` });
+      result.push({
+        customer,
+        deal,
+        dueAt: localMinuteText(due),
+        triggerKey: `${deal.id}:${baseText}:${unitKey}`,
+      });
     });
   };
   if (ruleType === "sample_feedback") {
-    addDealMatches(scopedDeals.filter((deal) => deal.stage === "样品"), (deal) => deal.stageChangedAt);
+    addDealMatches(
+      scopedDeals.filter((deal) => deal.stage === "样品"),
+      (deal) => deal.stageChangedAt,
+    );
     return result;
   }
   if (ruleType === "custom_due") {
-    addDealMatches(scopedDeals.filter((deal) => deal.stage === stage && Boolean(deal.nextActionAt)), (deal) => deal.nextActionAt);
+    addDealMatches(
+      scopedDeals.filter((deal) => deal.stage === stage && Boolean(deal.nextActionAt)),
+      (deal) => deal.nextActionAt,
+    );
     return result;
   }
   if (ruleType === "quote_no_reply") {
-    addDealMatches(scopedDeals.filter((deal) => deal.stage === "已报价" || deal.stage === stage), (deal) => deal.stageChangedAt);
+    addDealMatches(
+      scopedDeals.filter((deal) => deal.stage === "已报价" || deal.stage === stage),
+      (deal) => deal.stageChangedAt,
+    );
     return result;
   }
   scopedCustomers.forEach((customer) => {
-    if (ruleType === "high_value_revisit" && customer.amount < 30000 && customer.health >= 65) return;
+    if (ruleType === "high_value_revisit" && customer.amount < 30000 && customer.health >= 65)
+      return;
     const activities = store.customerActivities
       .filter((activity) => activity.customerId === customer.id)
-      .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
+      .sort(
+        (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
+      );
     const baseText = activities[0]?.createdAt;
     if (!baseText) {
       // 从未跟进过的客户（没有任何活动记录）：视为已逾期，立即生成提醒；固定触发标识避免每次运行重复生成
-      result.push({ customer, dueAt: currentMinuteText(), triggerKey: `${customer.id}:never:${unitKey}` });
+      result.push({
+        customer,
+        dueAt: currentMinuteText(),
+        triggerKey: `${customer.id}:never:${unitKey}`,
+      });
       return;
     }
     const due = new Date(new Date(baseText).getTime() + durationMs);
     if (Number.isNaN(due.getTime()) || due > now) return;
-    result.push({ customer, dueAt: localMinuteText(due), triggerKey: `${customer.id}:${baseText}:${unitKey}` });
+    result.push({
+      customer,
+      dueAt: localMinuteText(due),
+      triggerKey: `${customer.id}:${baseText}:${unitKey}`,
+    });
   });
   return result;
 }
@@ -6675,7 +8497,11 @@ type ReminderRuleRunResult = {
  * 语义：把「完成待办」视为"本次已处理"，之后按阈值节奏再次提醒，
  * 而不是像旧逻辑那样一旦建过就永远不再提醒（即使客户一直没有新活动）。
  */
-export function reminderSkipReason(reminder: Reminder, triggerKey: string, now = Date.now()): ReminderSkipReason | "" {
+export function reminderSkipReason(
+  reminder: Reminder,
+  triggerKey: string,
+  now = Date.now(),
+): ReminderSkipReason | "" {
   // ⓪ 未勾选「生成待办中心任务」→ 一律不建待办（规则仍跑，只更新命中/跳过统计）。
   //    放在最前面，让手工运行接口与 preview 预检接口对同一件事给出同一答案。
   if (reminder.generateTodo === false) return "generate-disabled";
@@ -6702,7 +8528,7 @@ export function reminderSkipReason(reminder: Reminder, triggerKey: string, now =
 export async function runReminderRuleNow(
   reminder: Reminder,
   actorId: string,
-  options: ReminderRuleRunOptions = {}
+  options: ReminderRuleRunOptions = {},
 ): Promise<ReminderRuleRunResult> {
   const store = getStore();
   const matched = matchReminderRule(reminder.targetOwnerId || reminder.ownerId, reminder);
@@ -6717,10 +8543,15 @@ export async function runReminderRuleNow(
     if (skipReason) {
       // 记下「为什么没生成」，界面直接显示原因，而不是只给一个"跳过 1"的数字。
       skippedCount += 1;
-      const bucket = skipBuckets.get(skipReason) || { reason: skipReason, count: 0, customers: [] as string[] };
+      const bucket = skipBuckets.get(skipReason) || {
+        reason: skipReason,
+        count: 0,
+        customers: [] as string[],
+      };
       bucket.count += 1;
       const company = match.customer.company;
-      if (company && bucket.customers!.length < 3 && !bucket.customers!.includes(company)) bucket.customers!.push(company);
+      if (company && bucket.customers!.length < 3 && !bucket.customers!.includes(company))
+        bucket.customers!.push(company);
       skipBuckets.set(skipReason, bucket);
       continue;
     }
@@ -6748,7 +8579,7 @@ export async function runReminderRuleNow(
       customerId: customer.id,
       dealId: match.deal?.id,
       reminderRuleId: reminder.id,
-      triggerKey
+      triggerKey,
     });
   }
   if (created.length) store.todos.unshift(...created);
@@ -6763,7 +8594,14 @@ export async function runReminderRuleNow(
   reminder.lastSkipReasons = [...skipBuckets.values()];
   reminder.status = "enabled";
   if (created.length || options.persistWhenNoChanges) await store.persist();
-  return { reminder, matchedCount: matched.length, createdCount: created.length, skippedCount, failedCount, todos: created };
+  return {
+    reminder,
+    matchedCount: matched.length,
+    createdCount: created.length,
+    skippedCount,
+    failedCount,
+    todos: created,
+  };
 }
 
 const REMINDER_RULE_MIN_POLL_MS = 5_000;
@@ -6780,12 +8618,18 @@ async function tickReminderRules(reason: string) {
   try {
     for (const rule of enabledReminderRules()) {
       try {
-        const result = await runReminderRuleNow(rule, rule.targetOwnerId || rule.ownerId, { persistWhenNoChanges: false });
+        const result = await runReminderRuleNow(rule, rule.targetOwnerId || rule.ownerId, {
+          persistWhenNoChanges: false,
+        });
         if (result.createdCount) {
-          console.log(`GoodJob CRM reminder rule「${rule.title}」created ${result.createdCount} todo(s) [${reason}] matched=${result.matchedCount} skipped=${result.skippedCount} failed=${result.failedCount}`);
+          console.log(
+            `GoodJob CRM reminder rule「${rule.title}」created ${result.createdCount} todo(s) [${reason}] matched=${result.matchedCount} skipped=${result.skippedCount} failed=${result.failedCount}`,
+          );
         }
       } catch (error) {
-        console.error(`GoodJob CRM reminder rule「${rule.title}」failed: ${error instanceof Error ? error.message : String(error)}`);
+        console.error(
+          `GoodJob CRM reminder rule「${rule.title}」failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     }
   } finally {
@@ -6802,9 +8646,14 @@ function startReminderRuleScheduler() {
     console.log("GoodJob CRM reminder rule scheduler disabled (REMINDER_RULE_SCHEDULER=false)");
     return;
   }
-  const pollMs = Math.max(REMINDER_RULE_MIN_POLL_MS, Number(process.env.REMINDER_RULE_POLL_MS || 30_000) || 30_000);
+  const pollMs = Math.max(
+    REMINDER_RULE_MIN_POLL_MS,
+    Number(process.env.REMINDER_RULE_POLL_MS || 30_000) || 30_000,
+  );
   reminderRuleSchedulerTimer = setInterval(() => void tickReminderRules("scheduled"), pollMs);
-  console.log(`GoodJob CRM reminder rule scheduler enabled (poll ${pollMs}ms, ${enabledReminderRules().length} enabled rule(s))`);
+  console.log(
+    `GoodJob CRM reminder rule scheduler enabled (poll ${pollMs}ms, ${enabledReminderRules().length} enabled rule(s))`,
+  );
   void tickReminderRules("startup");
 }
 
@@ -6828,11 +8677,15 @@ async function tickPruneResourceEvents(reason: string) {
   try {
     const removed = await getResourceHubRepository().pruneEvents(RESOURCE_RETENTION_DAYS);
     if (removed > 0) {
-      console.log(`GoodJob CRM resource retrieval events pruned ${removed} row(s) [${reason}] (retention ${RESOURCE_RETENTION_DAYS}d)`);
+      console.log(
+        `GoodJob CRM resource retrieval events pruned ${removed} row(s) [${reason}] (retention ${RESOURCE_RETENTION_DAYS}d)`,
+      );
     }
   } catch (error) {
     // 清理失败只记日志：它是保洁工序，不能反过来把主流程带下水
-    console.error(`GoodJob CRM resource event prune failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `GoodJob CRM resource event prune failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 
@@ -6844,10 +8697,15 @@ function startResourceEventPruneScheduler() {
   }
   const intervalMs = Math.max(
     RESOURCE_EVENT_PRUNE_MIN_INTERVAL_MS,
-    Number(process.env.RESOURCE_EVENT_PRUNE_MS || 86_400_000) || 86_400_000
+    Number(process.env.RESOURCE_EVENT_PRUNE_MS || 86_400_000) || 86_400_000,
   );
-  resourceEventPruneTimer = setInterval(() => void tickPruneResourceEvents("scheduled"), intervalMs);
-  console.log(`GoodJob CRM resource event prune scheduler enabled (every ${intervalMs}ms, retention ${RESOURCE_RETENTION_DAYS}d)`);
+  resourceEventPruneTimer = setInterval(
+    () => void tickPruneResourceEvents("scheduled"),
+    intervalMs,
+  );
+  console.log(
+    `GoodJob CRM resource event prune scheduler enabled (every ${intervalMs}ms, retention ${RESOURCE_RETENTION_DAYS}d)`,
+  );
   void tickPruneResourceEvents("startup");
 }
 
@@ -6868,9 +8726,13 @@ function localMinuteText(date: Date) {
 type AiUseCase = "leadFinder" | "websiteParse" | "scoring" | "emailDraft" | "exam";
 
 export function getAiConfigs(user: SessionUser) {
-  return getStore().aiModelConfigs
-    .filter((item) => item.ownerId === user.id)
-    .sort((left, right) => Number(right.enabled) - Number(left.enabled) || new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime());
+  return getStore()
+    .aiModelConfigs.filter((item) => item.ownerId === user.id)
+    .sort(
+      (left, right) =>
+        Number(right.enabled) - Number(left.enabled) ||
+        new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
+    );
 }
 
 export function configSupportsUseCase(config: AiModelConfig, useCase?: AiUseCase) {
@@ -6880,20 +8742,24 @@ export function configSupportsUseCase(config: AiModelConfig, useCase?: AiUseCase
     websiteParse: "useWebsiteParse",
     scoring: "useScoring",
     emailDraft: "useEmailDraft",
-    exam: "useExam"
+    exam: "useExam",
   };
   return Boolean(config[map[useCase]]);
 }
 
 export function getAiConfig(user: SessionUser, useCase?: AiUseCase) {
   const configs = getAiConfigs(user);
-  return configs.find((item) => item.enabled && item.apiKey && configSupportsUseCase(item, useCase))
-    || configs.find((item) => configSupportsUseCase(item, useCase))
-    || configs[0]
-    || null;
+  return (
+    configs.find((item) => item.enabled && item.apiKey && configSupportsUseCase(item, useCase)) ||
+    configs.find((item) => configSupportsUseCase(item, useCase)) ||
+    configs[0] ||
+    null
+  );
 }
 
-export function websiteContactAiExtractor(user: SessionUser): WebsiteContactAiExtractor | undefined {
+export function websiteContactAiExtractor(
+  user: SessionUser,
+): WebsiteContactAiExtractor | undefined {
   const config = getAiConfig(user, "websiteParse");
   if (!config?.enabled || !config.apiKey || !config.baseUrl || !config.model) return undefined;
   return (input) => extractWebsitePublicContactsWithAi(config, input);
@@ -6913,10 +8779,14 @@ export async function startServer() {
   // 部署密钥文件：deploy-secrets.json 里填好的值在此补进 env（已设置的环境变量优先）
   const deploySecrets = loadDeploySecrets();
   if (deploySecrets.appliedKeys.length) {
-    console.log(`GoodJob CRM deploy-secrets applied from ${deploySecrets.path}: ${deploySecrets.appliedKeys.join(", ")}`);
+    console.log(
+      `GoodJob CRM deploy-secrets applied from ${deploySecrets.path}: ${deploySecrets.appliedKeys.join(", ")}`,
+    );
   }
-  const mysqlRequested = process.env.CRM_STORE === "mysql"
-    || (process.env.CRM_STORE !== "memory" && Boolean(process.env.DATABASE_URL || process.env.MYSQL_URL));
+  const mysqlRequested =
+    process.env.CRM_STORE === "mysql" ||
+    (process.env.CRM_STORE !== "memory" &&
+      Boolean(process.env.DATABASE_URL || process.env.MYSQL_URL));
   let host = "127.0.0.1";
   let integrationEnabled = false;
   let integrationOAuthCallbackBaseUrl = "";
@@ -6941,7 +8811,9 @@ export async function startServer() {
       throw new Error("生产环境必须配置 MySQL 持久化，禁止使用内存存储");
     }
   } catch (error) {
-    console.error(`GoodJob CRM security validation failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `GoodJob CRM security validation failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
     process.exit(1);
     return;
   }
@@ -6952,7 +8824,9 @@ export async function startServer() {
       setStore(store);
       console.log("GoodJob CRM using MySQL persistence");
     } catch (error) {
-      console.error(`GoodJob CRM MySQL unavailable, startup aborted: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(
+        `GoodJob CRM MySQL unavailable, startup aborted: ${error instanceof Error ? error.message : String(error)}`,
+      );
       process.exit(1);
     }
   } else if (process.env.CRM_STORE !== "memory") {
@@ -6960,9 +8834,13 @@ export async function startServer() {
     try {
       const store = createSqliteStore({ seed: process.env.CRM_SEED_DEVELOPMENT_DATA !== "false" });
       setStore(store);
-      console.log(`GoodJob CRM using SQLite persistence (${process.env.SQLITE_FILE || ".data/goodjob.sqlite"})`);
+      console.log(
+        `GoodJob CRM using SQLite persistence (${process.env.SQLITE_FILE || ".data/goodjob.sqlite"})`,
+      );
     } catch (error) {
-      console.error(`GoodJob CRM SQLite unavailable, startup aborted: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(
+        `GoodJob CRM SQLite unavailable, startup aborted: ${error instanceof Error ? error.message : String(error)}`,
+      );
       process.exit(1);
     }
   }
@@ -6978,13 +8856,15 @@ export async function startServer() {
         dispatcher,
         String(process.env.INTEGRATION_CREDENTIAL_KEY),
         integrationOAuthCallbackBaseUrl,
-        integrationOAuthSuccessRedirectUrl
+        integrationOAuthSuccessRedirectUrl,
       );
       activeIntegrationControlPlane.startMaintenance();
       setIntegrationControlPlaneService(activeIntegrationControlPlane);
       console.log("GoodJob CRM integration control plane enabled");
     } catch (error) {
-      console.error(`GoodJob CRM integration startup failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(
+        `GoodJob CRM integration startup failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
       await getStore().close?.();
       process.exit(1);
       return;
@@ -6992,7 +8872,7 @@ export async function startServer() {
   }
   const store = getStore();
   const interruptedWebsiteCandidates = store.websiteOpportunities.filter((candidate) =>
-    expireStaleWebsiteProbeAttempts(candidate)
+    expireStaleWebsiteProbeAttempts(candidate),
   );
   if (interruptedWebsiteCandidates.length) {
     const ids = interruptedWebsiteCandidates.map((candidate) => candidate.id);
@@ -7003,27 +8883,26 @@ export async function startServer() {
   const agentBackgroundRunner = new AgentBackgroundRunner(
     store,
     agentExecutionRuntime,
-    Number(process.env.AGENT_RUNNER_POLL_MS || 1_000)
+    Number(process.env.AGENT_RUNNER_POLL_MS || 1_000),
   );
   try {
     await agentBackgroundRunner.start();
     activeAgentBackgroundRunner = agentBackgroundRunner;
   } catch (error) {
-    console.error(`GoodJob CRM Agent runner startup failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `GoodJob CRM Agent runner startup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
     await store.close?.();
     process.exit(1);
     return;
   }
-  const prospectQueueRequired =
-    process.env.PROSPECT_QUEUE_REQUIRED === "true";
+  const prospectQueueRequired = process.env.PROSPECT_QUEUE_REQUIRED === "true";
   const prospectWorkerService =
-    process.env.PROSPECT_WORKER_ENABLED === "false"
-    ? null
-    : new ProspectWorkerService({ store });
+    process.env.PROSPECT_WORKER_ENABLED === "false" ? null : new ProspectWorkerService({ store });
   if (!prospectWorkerService && prospectQueueRequired) {
     console.error(
-      "GoodJob CRM prospect queue startup failed: "
-      + "启用强制队列时不能关闭 PROSPECT_WORKER_ENABLED"
+      "GoodJob CRM prospect queue startup failed: " +
+        "启用强制队列时不能关闭 PROSPECT_WORKER_ENABLED",
     );
     activeAgentBackgroundRunner = null;
     await agentBackgroundRunner.stop();
@@ -7035,20 +8914,23 @@ export async function startServer() {
     await prospectWorkerService?.start();
     activeProspectWorkerService = prospectWorkerService;
   } catch (error) {
-    console.error(`GoodJob CRM prospect worker startup failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `GoodJob CRM prospect worker startup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
     activeAgentBackgroundRunner = null;
     await agentBackgroundRunner.stop();
     await store.close?.();
     process.exit(1);
     return;
   }
-  const prospectScheduler = process.env.PROSPECT_SCHEDULER_ENABLED === "false"
-    ? null
-    : new ProspectScheduler({
-        store,
-        pollMs: Number(process.env.PROSPECT_SCHEDULER_POLL_MS || 15_000),
-        onRunCreated: () => prospectWorkerService?.synchronize()
-      });
+  const prospectScheduler =
+    process.env.PROSPECT_SCHEDULER_ENABLED === "false"
+      ? null
+      : new ProspectScheduler({
+          store,
+          pollMs: Number(process.env.PROSPECT_SCHEDULER_POLL_MS || 15_000),
+          onRunCreated: () => prospectWorkerService?.synchronize(),
+        });
   try {
     await prospectScheduler?.start();
   } catch (error) {
@@ -7057,7 +8939,9 @@ export async function startServer() {
     activeAgentBackgroundRunner = null;
     await agentBackgroundRunner.stop();
     await store.close?.();
-    console.error(`GoodJob CRM prospect scheduler startup failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `GoodJob CRM prospect scheduler startup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
     process.exit(1);
     return;
   }
@@ -7069,7 +8953,7 @@ export async function startServer() {
         throw new Error("搜客执行服务未启动，无法回收超时任务");
       }
       await prospectWorkerService.requestCancel(runId);
-    }
+    },
   });
   try {
     await superSearchRunner.start();
@@ -7080,25 +8964,53 @@ export async function startServer() {
     activeAgentBackgroundRunner = null;
     await agentBackgroundRunner.stop();
     await store.close?.();
-    console.error(`GoodJob CRM super search runner startup failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `GoodJob CRM super search runner startup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
     process.exit(1);
     return;
   }
-  const outreachSequenceRunner = new OutreachSequenceRunner(store, {
-    async send(sequence, step: OutreachSequenceStepSnapshot, executionId) {
-      const owner = store.users.find((item) => item.id === sequence.ownerId && item.status === "active");
-      if (!owner) throw new Error("触达序列所属账号不存在或已停用");
-      const input = sequence.channel === "email"
-        ? { entityType: sequence.entityType, entityId: sequence.entityId, subject: step.subject, body: step.body, nextFollowAt: sequence.steps.find((item) => item.status === "pending" && item.index > step.index)?.scheduledAt || "" }
-        : { customerId: sequence.entityId, body: step.body, accountId: sequence.accountId, nextReminder: sequence.steps.find((item) => item.status === "pending" && item.index > step.index)?.scheduledAt || "" };
-      const result = sequence.channel === "email"
-        ? await agentExecutionRuntime.sendDevelopmentEmail!(owner, input, executionId)
-        : await agentExecutionRuntime.sendWhatsApp!(owner, input, executionId);
-      if (typeof result.accountId === "string" && result.accountId) sequence.accountId = result.accountId;
-      return result;
+  const outreachSequenceRunner = new OutreachSequenceRunner(
+    store,
+    {
+      async send(sequence, step: OutreachSequenceStepSnapshot, executionId) {
+        const owner = store.users.find(
+          (item) => item.id === sequence.ownerId && item.status === "active",
+        );
+        if (!owner) throw new Error("触达序列所属账号不存在或已停用");
+        const input =
+          sequence.channel === "email"
+            ? {
+                entityType: sequence.entityType,
+                entityId: sequence.entityId,
+                subject: step.subject,
+                body: step.body,
+                nextFollowAt:
+                  sequence.steps.find(
+                    (item) => item.status === "pending" && item.index > step.index,
+                  )?.scheduledAt || "",
+              }
+            : {
+                customerId: sequence.entityId,
+                body: step.body,
+                accountId: sequence.accountId,
+                nextReminder:
+                  sequence.steps.find(
+                    (item) => item.status === "pending" && item.index > step.index,
+                  )?.scheduledAt || "",
+              };
+        const result =
+          sequence.channel === "email"
+            ? await agentExecutionRuntime.sendDevelopmentEmail!(owner, input, executionId)
+            : await agentExecutionRuntime.sendWhatsApp!(owner, input, executionId);
+        if (typeof result.accountId === "string" && result.accountId)
+          sequence.accountId = result.accountId;
+        return result;
+      },
+      stopReason: agentOutreachSequenceStopReason,
     },
-    stopReason: agentOutreachSequenceStopReason
-  }, Number(process.env.OUTREACH_SEQUENCE_POLL_MS || 5_000));
+    Number(process.env.OUTREACH_SEQUENCE_POLL_MS || 5_000),
+  );
   try {
     await outreachSequenceRunner.start();
     activeOutreachSequenceRunner = outreachSequenceRunner;
@@ -7110,13 +9022,15 @@ export async function startServer() {
     activeAgentBackgroundRunner = null;
     await agentBackgroundRunner.stop();
     await store.close?.();
-    console.error(`GoodJob CRM outreach sequence runner startup failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `GoodJob CRM outreach sequence runner startup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
     process.exit(1);
     return;
   }
   const customerMaintenanceRunner = new CustomerMaintenanceRunner(
     store,
-    Number(process.env.CUSTOMER_MAINTENANCE_POLL_MS || 30_000)
+    Number(process.env.CUSTOMER_MAINTENANCE_POLL_MS || 30_000),
   );
   try {
     await customerMaintenanceRunner.start();
@@ -7131,7 +9045,9 @@ export async function startServer() {
     activeAgentBackgroundRunner = null;
     await agentBackgroundRunner.stop();
     await store.close?.();
-    console.error(`GoodJob CRM customer maintenance runner startup failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `GoodJob CRM customer maintenance runner startup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
     process.exit(1);
     return;
   }
@@ -7142,7 +9058,7 @@ export async function startServer() {
    */
   async function senderUserForBatch(
     owner: ReturnType<typeof getStore>["users"][number],
-    batch: ProspectOutreachBatch
+    batch: ProspectOutreachBatch,
   ) {
     const every = Math.max(0, Math.floor(Number(batch.policy?.rotateMailboxEvery || 0)));
     if (!every) return owner;
@@ -7152,8 +9068,10 @@ export async function startServer() {
       const mailboxes = await repository.list(owner.id, owner.teamId);
       const enabled = mailboxes.filter((row) => row.enabled);
       if (!enabled.length) return owner;
-      const sentSteps = batch.items.reduce((sum, item) =>
-        sum + item.steps.filter((step) => step.status === "sent").length, 0);
+      const sentSteps = batch.items.reduce(
+        (sum, item) => sum + item.steps.filter((step) => step.status === "sent").length,
+        0,
+      );
       // 单账号日限额：今日台账里该发件邮箱的投递量（uncertain 不计入）达到 dailyLimit 即跳过
       const dayStart = new Date();
       dayStart.setHours(0, 0, 0, 0);
@@ -7170,10 +9088,12 @@ export async function startServer() {
       const exhausted = new Set(
         enabled
           .filter((row) => (sentToday.get(row.email.toLowerCase()) || 0) >= (row.dailyLimit || 50))
-          .map((row) => row.email.toLowerCase())
+          .map((row) => row.email.toLowerCase()),
       );
       if (exhausted.size >= enabled.length) {
-        throw new Error(`发件邮箱池今日额度已用完（${enabled.length} 个邮箱全部达到单账号日限额），本批次暂停发送；明日自动恢复或到邮箱设置调高限额`);
+        throw new Error(
+          `发件邮箱池今日额度已用完（${enabled.length} 个邮箱全部达到单账号日限额），本批次暂停发送；明日自动恢复或到邮箱设置调高限额`,
+        );
       }
       const mailbox = pickSenderMailbox(mailboxes, sentSteps, every, exhausted);
       if (!mailbox) return owner;
@@ -7196,7 +9116,8 @@ export async function startServer() {
       if (entityKind === "lead") {
         const lead = store.leads.find((row) => row.id === (item.leadId || item.candidateId));
         if (!lead || lead.deletedAt) throw new Error("线索不存在或已被删除");
-        if ((lead.email || "").trim() !== item.recipient && !item.recipient) throw new Error("线索邮箱缺失");
+        if ((lead.email || "").trim() !== item.recipient && !item.recipient)
+          throw new Error("线索邮箱缺失");
         const dispatch = await dispatchOutboundEmail(store, owner, {
           requestId: executionId,
           entityType: "lead",
@@ -7204,7 +9125,7 @@ export async function startServer() {
           to: item.recipient,
           subject: step.subject,
           body: step.body,
-          source: "lead_batch_send"
+          source: "lead_batch_send",
         });
         recordCrmEmailTouchpoint(store, dispatch.log, {
           eventType: "send",
@@ -7213,7 +9134,7 @@ export async function startServer() {
           subject: step.subject,
           content: step.body,
           contactValue: item.recipient,
-          requestId: `batch:${executionId}`
+          requestId: `batch:${executionId}`,
         });
         store.leadActivities.unshift({
           id: `la_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -7222,9 +9143,13 @@ export async function startServer() {
           content: `发信批次发送：${step.subject}`,
           operatorId: owner.id,
           nextFollowAt: "",
-          createdAt: dispatch.log.sentAt
+          createdAt: dispatch.log.sentAt,
         });
-        return { recipient: dispatch.log.to || item.recipient, sentAt: dispatch.log.sentAt, messageId: dispatch.log.messageId };
+        return {
+          recipient: dispatch.log.to || item.recipient,
+          sentAt: dispatch.log.sentAt,
+          messageId: dispatch.log.messageId,
+        };
       }
       if (entityKind === "customer") {
         const customer = store.customers.find((row) => row.id === item.candidateId);
@@ -7236,7 +9161,7 @@ export async function startServer() {
           to: item.recipient,
           subject: step.subject,
           body: step.body,
-          source: "development_email_send"
+          source: "development_email_send",
         });
         recordCrmEmailTouchpoint(store, dispatch.log, {
           eventType: "send",
@@ -7245,7 +9170,7 @@ export async function startServer() {
           subject: step.subject,
           content: step.body,
           contactValue: item.recipient,
-          requestId: `batch:${executionId}`
+          requestId: `batch:${executionId}`,
         });
         store.customerActivities.unshift({
           id: `ca_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -7254,17 +9179,30 @@ export async function startServer() {
           content: `自动发信方案发送：${step.subject}`,
           operatorId: owner.id,
           nextReminder: "",
-          createdAt: dispatch.log.sentAt
+          createdAt: dispatch.log.sentAt,
         });
-        return { recipient: dispatch.log.to || item.recipient, sentAt: dispatch.log.sentAt, messageId: dispatch.log.messageId };
+        return {
+          recipient: dispatch.log.to || item.recipient,
+          sentAt: dispatch.log.sentAt,
+          messageId: dispatch.log.messageId,
+        };
       }
       const candidate = store.websiteOpportunities.find((row) => row.id === item.candidateId);
       if (!candidate) throw new Error("候选不存在或已被删除");
-      return sendProspectBatchEmail(store, owner, candidate, item.recipient, step.subject, step.body, executionId);
+      return sendProspectBatchEmail(
+        store,
+        owner,
+        candidate,
+        item.recipient,
+        step.subject,
+        step.body,
+        executionId,
+      );
     },
     async convertToLead(batch, item) {
       // 名单里的线索/客户不需要回流：线索已是线索，客户已在 CRM 内
-      if (batch.targetType === "lead" || item.entityType === "lead") return item.entityType === "lead" ? item.candidateId : "";
+      if (batch.targetType === "lead" || item.entityType === "lead")
+        return item.entityType === "lead" ? item.candidateId : "";
       if (item.entityType === "customer") return "";
       const owner = batchOwnerFor(batch);
       const candidate = store.websiteOpportunities.find((row) => row.id === item.candidateId);
@@ -7274,10 +9212,18 @@ export async function startServer() {
     async sentCountToday(batch) {
       const dayStart = new Date();
       dayStart.setHours(0, 0, 0, 0);
-      return store.outboundEmailLogs.filter((log) =>
-        log.ownerId === batch.ownerId
-        && (log.sentAt || "") >= dayStart.toISOString()
-        && ["prospect_batch_send", "prospect_send", "development_email_send", "agent_send", "lead_batch_send", "lead_send"].includes(log.source || "")
+      return store.outboundEmailLogs.filter(
+        (log) =>
+          log.ownerId === batch.ownerId &&
+          (log.sentAt || "") >= dayStart.toISOString() &&
+          [
+            "prospect_batch_send",
+            "prospect_send",
+            "development_email_send",
+            "agent_send",
+            "lead_batch_send",
+            "lead_send",
+          ].includes(log.source || ""),
       ).length;
     },
     async bouncedCountForBatch(batch) {
@@ -7285,18 +9231,22 @@ export async function startServer() {
       let bounced = 0;
       for (const item of batch.items) {
         const kind = item.entityType || (batch.targetType === "lead" ? "lead" : "candidate");
-        const logEntityType = kind === "customer" ? "customer" : kind === "lead" ? "lead" : "prospect_candidate";
-        const entityId = kind === "lead" ? (item.leadId || item.candidateId) : item.candidateId;
-        bounced += store.outboundEmailLogs.filter((log) =>
-          log.entityType === logEntityType
-          && log.entityId === entityId
-          && Boolean(log.bouncedAt)
+        const logEntityType =
+          kind === "customer" ? "customer" : kind === "lead" ? "lead" : "prospect_candidate";
+        const entityId = kind === "lead" ? item.leadId || item.candidateId : item.candidateId;
+        bounced += store.outboundEmailLogs.filter(
+          (log) =>
+            log.entityType === logEntityType && log.entityId === entityId && Boolean(log.bouncedAt),
         ).length;
       }
       return bounced;
-    }
+    },
   };
-  const prospectOutreachBatchRunner = new ProspectOutreachBatchRunner(store, prospectOutreachBatchRuntime, Number(process.env.PROSPECT_OUTREACH_BATCH_POLL_MS || 10_000));
+  const prospectOutreachBatchRunner = new ProspectOutreachBatchRunner(
+    store,
+    prospectOutreachBatchRuntime,
+    Number(process.env.PROSPECT_OUTREACH_BATCH_POLL_MS || 10_000),
+  );
   prospectOutreachBatchRunner.start();
   // 开发信发送总结：批次发完后按发件邮箱各生成一份 Excel 发回自己（幂等，失败重试）
   startOutreachSummarySweeper();
@@ -7317,14 +9267,14 @@ export async function startServer() {
     Number(process.env.PROSPECT_OUTREACH_PLAN_POLL_MS || 15_000),
     {
       sender: (actor) => writingRuntimeForOwner(actor).sender(actor),
-      resolve: (actor, target) => writingRuntimeForOwner(actor).resolve(actor, target)
-    }
+      resolve: (actor, target) => writingRuntimeForOwner(actor).resolve(actor, target),
+    },
   );
   prospectOutreachPlanRunner.start();
   const agentTriggerRunner = new AgentTriggerRunner(
     store,
     (actor, goal, context) => createAgentPlan(store, actor, goal, context),
-    Number(process.env.AGENT_TRIGGER_POLL_MS || 60_000)
+    Number(process.env.AGENT_TRIGGER_POLL_MS || 60_000),
   );
   try {
     await agentTriggerRunner.start();
@@ -7341,11 +9291,16 @@ export async function startServer() {
     activeAgentBackgroundRunner = null;
     await agentBackgroundRunner.stop();
     await store.close?.();
-    console.error(`GoodJob CRM Agent trigger runner startup failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `GoodJob CRM Agent trigger runner startup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
     process.exit(1);
     return;
   }
-  const salesTrainingRunner = new SalesTrainingRunner(store, Number(process.env.SALES_TRAINING_POLL_MS || 1_200));
+  const salesTrainingRunner = new SalesTrainingRunner(
+    store,
+    Number(process.env.SALES_TRAINING_POLL_MS || 1_200),
+  );
   try {
     await salesTrainingRunner.start();
     activeSalesTrainingRunner = salesTrainingRunner;
@@ -7363,7 +9318,9 @@ export async function startServer() {
     activeAgentBackgroundRunner = null;
     await agentBackgroundRunner.stop();
     await store.close?.();
-    console.error(`GoodJob CRM sales training runner startup failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `GoodJob CRM sales training runner startup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
     process.exit(1);
     return;
   }
@@ -7373,11 +9330,13 @@ export async function startServer() {
       pollMs: Number(process.env.INBOUND_MAIL_POLL_MS || 120_000),
       lookbackDays: Number(process.env.INBOUND_MAIL_LOOKBACK_DAYS || 7),
       maxMessagesPerPoll: Number(process.env.INBOUND_MAIL_MAX_MESSAGES_PER_POLL || 100),
-      maxSourceBytes: Number(process.env.INBOUND_MAIL_MAX_SOURCE_BYTES || 2 * 1024 * 1024)
+      maxSourceBytes: Number(process.env.INBOUND_MAIL_MAX_SOURCE_BYTES || 2 * 1024 * 1024),
     });
     activeInboundMailWatcher = inboundMailWatcher;
     inboundMailWatcher.start();
-    console.log(`GoodJob CRM inbound mail watcher enabled (poll ${Number(process.env.INBOUND_MAIL_POLL_MS || 120_000)}ms, lookback ${Number(process.env.INBOUND_MAIL_LOOKBACK_DAYS || 7)}d)`);
+    console.log(
+      `GoodJob CRM inbound mail watcher enabled (poll ${Number(process.env.INBOUND_MAIL_POLL_MS || 120_000)}ms, lookback ${Number(process.env.INBOUND_MAIL_LOOKBACK_DAYS || 7)}d)`,
+    );
   }
   // ── 邮件中心：多账号收件同步（每个邮箱按自己的频率；MAIL_CENTER_SYNC=false 关闭）──
   if (process.env.MAIL_CENTER_SYNC !== "false") {
@@ -7385,8 +9344,10 @@ export async function startServer() {
     if (mailCenterSync) {
       activeMailCenterSync = mailCenterSync;
       mailCenterSync.start();
-      console.log("[mail-center] 收件同步已启用（账号级频率，最小 5 分钟，tick "
-        + `${Number(process.env.MAIL_CENTER_SYNC_TICK_MS || 60_000)}ms）`);
+      console.log(
+        "[mail-center] 收件同步已启用（账号级频率，最小 5 分钟，tick " +
+          `${Number(process.env.MAIL_CENTER_SYNC_TICK_MS || 60_000)}ms）`,
+      );
     }
   }
   // ── 生产模式：后端直接 serve 前端静态文件（单端口模式）────────────
@@ -7394,35 +9355,41 @@ export async function startServer() {
   const frontendDistCandidates = [
     path.resolve(process.cwd(), "../frontend/dist"),
     path.resolve(process.cwd(), "frontend/dist"),
-    path.resolve(process.cwd(), "../../frontend/dist")
+    path.resolve(process.cwd(), "../../frontend/dist"),
   ];
-  const frontendDist = process.env.FRONTEND_DIST
-    || frontendDistCandidates.find((candidate) => existsSync(candidate))
-    || frontendDistCandidates[0];
+  const frontendDist =
+    process.env.FRONTEND_DIST ||
+    frontendDistCandidates.find((candidate) => existsSync(candidate)) ||
+    frontendDistCandidates[0];
   const communicationFrontendDist = process.env.COMMUNICATION_FRONTEND_DIST?.trim();
   if (communicationFrontendDist && existsSync(communicationFrontendDist)) {
-    app.use("/whatsapp-plugin", express.static(communicationFrontendDist, {
-      index: false,
-      maxAge: "7d",
-      setHeaders: (res, filePath) => {
-        if (filePath.endsWith(".html")) res.setHeader("Cache-Control", "no-store");
-      }
-    }));
+    app.use(
+      "/whatsapp-plugin",
+      express.static(communicationFrontendDist, {
+        index: false,
+        maxAge: "7d",
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith(".html")) res.setHeader("Cache-Control", "no-store");
+        },
+      }),
+    );
     app.get("/whatsapp-plugin/*", (_req, res) => {
       res.sendFile(path.resolve(communicationFrontendDist, "index.html"));
     });
     console.log(`GoodJob CRM serving Communication frontend from ${communicationFrontendDist}`);
   }
   if (existsSync(frontendDist)) {
-    app.use(express.static(frontendDist, {
-      index: false,
-      maxAge: "7d",
-      setHeaders: (res, filePath) => {
-        if (filePath.endsWith(".html")) {
-          res.setHeader("Cache-Control", "no-store");
-        }
-      }
-    }));
+    app.use(
+      express.static(frontendDist, {
+        index: false,
+        maxAge: "7d",
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith(".html")) {
+            res.setHeader("Cache-Control", "no-store");
+          }
+        },
+      }),
+    );
     // SPA 回退：所有非 /api、非 /uploads 的 GET 请求返回 index.html
     app.get("*", (req, res, next) => {
       if (req.path.startsWith("/api/") || req.path.startsWith("/uploads/")) {
@@ -7440,7 +9407,11 @@ export async function startServer() {
   });
   httpServer.on("error", (error: NodeJS.ErrnoException) => {
     // 开发环境端口被占用（例如残留的测试进程）时自动换一个可用端口，避免 pnpm dev 直接崩溃。
-    if (error.code === "EADDRINUSE" && process.env.NODE_ENV !== "production" && process.env.CRM_PORT_STRICT !== "true") {
+    if (
+      error.code === "EADDRINUSE" &&
+      process.env.NODE_ENV !== "production" &&
+      process.env.CRM_PORT_STRICT !== "true"
+    ) {
       console.warn(`GoodJob CRM 端口 ${port} 已被占用，自动改用其他可用端口`);
       httpServer.listen(0, host);
       return;
@@ -7463,7 +9434,9 @@ export async function startServer() {
   void startDerivePipeline()
     .then((result) => {
       if (result.reset || result.requeued || result.pruned) {
-        console.log(`GoodJob CRM file derive recovered: reset=${result.reset} requeued=${result.requeued} pruned=${result.pruned}`);
+        console.log(
+          `GoodJob CRM file derive recovered: reset=${result.reset} requeued=${result.requeued} pruned=${result.pruned}`,
+        );
       }
     })
     .catch((error) => {
@@ -7512,7 +9485,9 @@ export async function startServer() {
       await store.close?.();
       process.exit(0);
     } catch (error) {
-      console.error(`GoodJob CRM shutdown failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(
+        `GoodJob CRM shutdown failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
       process.exit(1);
     }
   };
@@ -7543,7 +9518,7 @@ export interface OutreachSummaryRunResult {
 function summaryEntityDetailOf(
   store: ReturnType<typeof getStore>,
   kind: "candidate" | "lead" | "customer",
-  entityId: string
+  entityId: string,
 ): SummaryEntityDetail | null {
   if (kind === "lead") {
     const lead = store.leads.find((row) => row.id === entityId && !row.deletedAt);
@@ -7556,7 +9531,7 @@ function summaryEntityDetailOf(
       contact: lead.contact,
       contactInfo: [lead.email, lead.phone, lead.wechat].filter(Boolean).join(" / "),
       description: lead.inquiryContent || lead.remark || "",
-      source: lead.sourceChannel || lead.source || ""
+      source: lead.sourceChannel || lead.source || "",
     };
   }
   if (kind === "customer") {
@@ -7570,7 +9545,7 @@ function summaryEntityDetailOf(
       contact: customer.contact || customer.documentContact || "",
       contactInfo: [customer.phone, customer.whatsapp, customer.wechat].filter(Boolean).join(" / "),
       description: customer.otherNotes || "",
-      source: customer.source || ""
+      source: customer.source || "",
     };
   }
   const candidate = store.websiteOpportunities.find((row) => row.id === entityId);
@@ -7583,12 +9558,16 @@ function summaryEntityDetailOf(
     contact: candidate.contact,
     contactInfo: candidate.contactInfo,
     description: candidate.description,
-    source: candidate.sourceLabel || candidate.source || ""
+    source: candidate.sourceLabel || candidate.source || "",
   };
 }
 
 /** 背调留档的 entity_type 有 prospect / prospect_candidate 两种历史写法，都查一遍 */
-async function loadSummaryResearchPayload(teamId: string, kind: "candidate" | "lead" | "customer", entityId: string) {
+async function loadSummaryResearchPayload(
+  teamId: string,
+  kind: "candidate" | "lead" | "customer",
+  entityId: string,
+) {
   const repository = getBackgroundResearchRepository();
   if (!repository) return null;
   const entityTypes = kind === "candidate" ? ["prospect", "prospect_candidate"] : [kind];
@@ -7616,18 +9595,30 @@ async function loadSummaryResearchPayload(teamId: string, kind: "candidate" | "l
  */
 export async function sendOutreachSummaryForBatch(
   batch: ProspectOutreachBatch,
-  options: { force?: boolean; onlyEmail?: string; teamLogs?: OutboundEmailLog[] } = {}
+  options: { force?: boolean; onlyEmail?: string; teamLogs?: OutboundEmailLog[] } = {},
 ): Promise<OutreachSummaryRunResult> {
   const store = getStore();
   if (!options.force) {
     const settings = await readOutreachSummarySettings(batch.teamId);
     if (!settings.autoSend) {
-      return { batchId: batch.id, deliveries: [], groups: [], sentNow: 0, message: "团队已关闭自动发送总结" };
+      return {
+        batchId: batch.id,
+        deliveries: [],
+        groups: [],
+        sentNow: 0,
+        message: "团队已关闭自动发送总结",
+      };
     }
   }
   const owner = store.users.find((row) => row.id === batch.ownerId && row.teamId === batch.teamId);
   if (!owner) {
-    return { batchId: batch.id, deliveries: [], groups: [], sentNow: 0, message: "批次负责人不存在，无法生成总结" };
+    return {
+      batchId: batch.id,
+      deliveries: [],
+      groups: [],
+      sentNow: 0,
+      message: "批次负责人不存在，无法生成总结",
+    };
   }
   const mailboxRepository = getSenderMailboxRepository();
   const mailboxes = mailboxRepository
@@ -7642,10 +9633,17 @@ export async function sendOutreachSummaryForBatch(
     ownerName: owner.name,
     mailboxLabelFor: (email) => mailboxByEmail.get(email.trim().toLowerCase())?.label || "",
     loadEntity: async (kind, entityId) => summaryEntityDetailOf(store, kind, entityId),
-    loadResearch: async (kind, entityId) => loadSummaryResearchPayload(batch.teamId, kind, entityId)
+    loadResearch: async (kind, entityId) =>
+      loadSummaryResearchPayload(batch.teamId, kind, entityId),
   });
   if (!groups.length) {
-    return { batchId: batch.id, deliveries: [], groups: [], sentNow: 0, message: "这批还没有成功发出的邮件，没有可总结的内容" };
+    return {
+      batchId: batch.id,
+      deliveries: [],
+      groups: [],
+      sentNow: 0,
+      message: "这批还没有成功发出的邮件，没有可总结的内容",
+    };
   }
 
   const state = await readOutreachSummaryState(batch.teamId, batch.id);
@@ -7656,27 +9654,50 @@ export async function sendOutreachSummaryForBatch(
   for (const group of groups) {
     const emailKey = group.senderEmail.trim().toLowerCase();
     if (options.onlyEmail && emailKey !== options.onlyEmail.trim().toLowerCase()) continue;
-    const previousIndex = deliveries.findIndex((row) => row.senderEmail.trim().toLowerCase() === emailKey);
+    const previousIndex = deliveries.findIndex(
+      (row) => row.senderEmail.trim().toLowerCase() === emailKey,
+    );
     const previous = previousIndex >= 0 ? deliveries[previousIndex] : undefined;
     if (!options.force && previous) {
       if (previous.status === "sent") {
-        results.push({ senderEmail: group.senderEmail, customers: group.totals.customers, letters: group.totals.letters });
+        results.push({
+          senderEmail: group.senderEmail,
+          customers: group.totals.customers,
+          letters: group.totals.letters,
+        });
         continue;
       }
       if (previous.attempts >= 3) {
-        results.push({ senderEmail: group.senderEmail, customers: group.totals.customers, letters: group.totals.letters });
+        results.push({
+          senderEmail: group.senderEmail,
+          customers: group.totals.customers,
+          letters: group.totals.letters,
+        });
         continue;
       }
     }
 
     const generatedAt = new Date().toISOString();
     const fileName = summaryFileName(group.senderEmail, batch.id);
-    const content = buildOutreachSummaryEmail({ batch, group, ownerName: owner.name, fileName, generatedAt });
+    const content = buildOutreachSummaryEmail({
+      batch,
+      group,
+      ownerName: owner.name,
+      fileName,
+      generatedAt,
+    });
     let delivery: OutreachSummaryDelivery;
     try {
-      const workbook = renderOutreachSummaryWorkbook({ batch, group, ownerName: owner.name, generatedAt });
+      const workbook = renderOutreachSummaryWorkbook({
+        batch,
+        group,
+        ownerName: owner.name,
+        generatedAt,
+      });
       if (workbook.byteLength > 20 * 1024 * 1024) {
-        throw new Error(`附件 ${(workbook.byteLength / 1024 / 1024).toFixed(1)}MB，超过单封邮件建议上限，请拆批发送`);
+        throw new Error(
+          `附件 ${(workbook.byteLength / 1024 / 1024).toFixed(1)}MB，超过单封邮件建议上限，请拆批发送`,
+        );
       }
       const mailbox = mailboxByEmail.get(emailKey);
       // 用这台邮箱自己的 SMTP 发给自己：总结落在它自己的收件箱与已发送里，谁发的一目了然
@@ -7688,11 +9709,13 @@ export async function sendOutreachSummaryForBatch(
         html: content.html,
         htmlAlways: true,
         appendOptOut: false,
-        attachments: [{
-          filename: fileName,
-          content: workbook,
-          contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        }]
+        attachments: [
+          {
+            filename: fileName,
+            content: workbook,
+            contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          },
+        ],
       });
       sentNow += 1;
       delivery = {
@@ -7704,7 +9727,7 @@ export async function sendOutreachSummaryForBatch(
         error: "",
         attempts: (previous?.attempts || 0) + 1,
         customers: group.totals.customers,
-        letters: group.totals.letters
+        letters: group.totals.letters,
       };
     } catch (error) {
       delivery = {
@@ -7716,24 +9739,35 @@ export async function sendOutreachSummaryForBatch(
         error: error instanceof Error ? error.message : "总结邮件发送失败",
         attempts: (previous?.attempts || 0) + 1,
         customers: group.totals.customers,
-        letters: group.totals.letters
+        letters: group.totals.letters,
       };
     }
     if (previousIndex >= 0) deliveries[previousIndex] = delivery;
     else deliveries.push(delivery);
-    results.push({ senderEmail: group.senderEmail, customers: group.totals.customers, letters: group.totals.letters });
+    results.push({
+      senderEmail: group.senderEmail,
+      customers: group.totals.customers,
+      letters: group.totals.letters,
+    });
     try {
-      await writeOutreachSummaryState(batch.teamId, batch.id, { batchId: batch.id, updatedAt: delivery.at, deliveries });
+      await writeOutreachSummaryState(batch.teamId, batch.id, {
+        batchId: batch.id,
+        updatedAt: delivery.at,
+        deliveries,
+      });
     } catch (error) {
-      console.warn(`[outreach-summary] 保存总结发送状态失败：${error instanceof Error ? error.message : String(error)}`);
+      console.warn(
+        `[outreach-summary] 保存总结发送状态失败：${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
   const sent = deliveries.filter((row) => row.status === "sent").length;
   const failed = deliveries.filter((row) => row.status === "failed").length;
-  const message = sent || failed
-    ? `总结已发给 ${sent} 个发件邮箱${failed ? `，${failed} 个失败` : ""}`
-    : "没有需要发送的邮箱";
+  const message =
+    sent || failed
+      ? `总结已发给 ${sent} 个发件邮箱${failed ? `，${failed} 个失败` : ""}`
+      : "没有需要发送的邮箱";
   return { batchId: batch.id, deliveries, groups: results, sentNow, message };
 }
 
@@ -7755,7 +9789,7 @@ function summaryBatchViewOfPlan(plan: ProspectOutreachPlan): ProspectOutreachBat
     pauseReason: "",
     nextSendAt: "",
     createdAt: plan.createdAt,
-    updatedAt: plan.updatedAt
+    updatedAt: plan.updatedAt,
   };
 }
 
@@ -7783,7 +9817,10 @@ export async function sweepOutreachSummaries() {
         continue;
       }
       if (now < (outreachSummaryRetryAt.get(plan.id) || 0)) continue;
-      pending.push({ batch: summaryBatchViewOfPlan(plan), label: `方案「${plan.name || plan.id.slice(-8)}」` });
+      pending.push({
+        batch: summaryBatchViewOfPlan(plan),
+        label: `方案「${plan.name || plan.id.slice(-8)}」`,
+      });
     }
     if (!pending.length) return;
 
@@ -7791,7 +9828,10 @@ export async function sweepOutreachSummaries() {
     const logsByTeam = new Map<string, typeof store.outboundEmailLogs>();
     for (const { batch } of pending) {
       if (!logsByTeam.has(batch.teamId)) {
-        logsByTeam.set(batch.teamId, store.outboundEmailLogs.filter((log) => log.teamId === batch.teamId));
+        logsByTeam.set(
+          batch.teamId,
+          store.outboundEmailLogs.filter((log) => log.teamId === batch.teamId),
+        );
       }
     }
 
@@ -7799,18 +9839,27 @@ export async function sweepOutreachSummaries() {
       // 先按 10 分钟节流占位：失败都不会每分钟重算
       outreachSummaryRetryAt.set(batch.id, Date.now() + 10 * 60_000);
       const state = await readOutreachSummaryState(batch.teamId, batch.id);
-      const exhausted = state.deliveries.length > 0
-        && state.deliveries.every((row) => row.status === "sent" || row.attempts >= 3);
+      const exhausted =
+        state.deliveries.length > 0 &&
+        state.deliveries.every((row) => row.status === "sent" || row.attempts >= 3);
       if (exhausted) {
         outreachSummaryDoneIds.add(batch.id);
         outreachSummaryRetryAt.delete(batch.id);
         continue;
       }
-      const result = await sendOutreachSummaryForBatch(batch, { teamLogs: logsByTeam.get(batch.teamId) });
-      if (result.deliveries.length > 0 && result.deliveries.every((row) => row.status === "sent" || row.attempts >= 3)) {
+      const result = await sendOutreachSummaryForBatch(batch, {
+        teamLogs: logsByTeam.get(batch.teamId),
+      });
+      if (
+        result.deliveries.length > 0 &&
+        result.deliveries.every((row) => row.status === "sent" || row.attempts >= 3)
+      ) {
         outreachSummaryDoneIds.add(batch.id);
         outreachSummaryRetryAt.delete(batch.id);
-      } else if (!result.groups.length && result.message === "这批还没有成功发出的邮件，没有可总结的内容") {
+      } else if (
+        !result.groups.length &&
+        result.message === "这批还没有成功发出的邮件，没有可总结的内容"
+      ) {
         outreachSummaryDoneIds.add(batch.id);
         outreachSummaryRetryAt.delete(batch.id);
       }
@@ -7827,12 +9876,14 @@ export async function sweepOutreachSummaries() {
           failedEmails: result.deliveries.filter((row) => row.status === "failed").length,
           customers: result.deliveries.reduce((sum, row) => sum + row.customers, 0),
           letters: result.deliveries.reduce((sum, row) => sum + row.letters, 0),
-          occurredAt: new Date().toISOString()
+          occurredAt: new Date().toISOString(),
         });
       }
     }
   } catch (error) {
-    console.warn(`[outreach-summary] 扫描失败：${error instanceof Error ? error.message : String(error)}`);
+    console.warn(
+      `[outreach-summary] 扫描失败：${error instanceof Error ? error.message : String(error)}`,
+    );
   } finally {
     outreachSummarySweeping = false;
   }

@@ -5,7 +5,7 @@ import {
   applyDemoCleanup,
   planDemoCleanup,
   type DemoCleanupPlan,
-  type DemoCleanupResult
+  type DemoCleanupResult,
 } from "../db/demo-cleanup.js";
 
 export interface CleanupCliOptions {
@@ -20,7 +20,7 @@ function argumentValue(arguments_: string[], name: string): string | undefined {
 
 export function parseCleanupCliOptions(arguments_: string[]): CleanupCliOptions {
   const unknown = arguments_.filter(
-    (argument) => argument !== "--apply" && !argument.startsWith("--plan-digest=")
+    (argument) => argument !== "--apply" && !argument.startsWith("--plan-digest="),
   );
   if (unknown.length > 0) throw new Error("Unknown cleanup argument");
 
@@ -37,7 +37,7 @@ export function parseCleanupCliOptions(arguments_: string[]): CleanupCliOptions 
 
 export async function runCleanup(
   database: Database,
-  options: CleanupCliOptions
+  options: CleanupCliOptions,
 ): Promise<DemoCleanupPlan | DemoCleanupResult> {
   return options.apply
     ? applyDemoCleanup(database, options.planDigest!)

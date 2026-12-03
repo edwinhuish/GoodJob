@@ -24,7 +24,7 @@ function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
     createdAt: overrides.occurredAt ?? "2026-08-09T01:05:00.000Z",
     revokedAt: overrides.revokedAt ?? null,
     media: null,
-    translations: []
+    translations: [],
   };
 }
 
@@ -42,18 +42,24 @@ describe("按业务员时区挑当天消息", () => {
     const messages = [
       message({ id: "m1", occurredAt: "2026-08-09T15:30:00.000Z" }),
       // UTC 8月9日 16:30 = 上海 8月10日 00:30 → 属于 8月10日
-      message({ id: "m2", occurredAt: "2026-08-09T16:30:00.000Z" })
+      message({ id: "m2", occurredAt: "2026-08-09T16:30:00.000Z" }),
     ];
-    expect(selectDayMessages(messages, "Asia/Shanghai", "2026-08-09").map((item) => item.id)).toEqual(["m1"]);
-    expect(selectDayMessages(messages, "Asia/Shanghai", "2026-08-10").map((item) => item.id)).toEqual(["m2"]);
+    expect(
+      selectDayMessages(messages, "Asia/Shanghai", "2026-08-09").map((item) => item.id),
+    ).toEqual(["m1"]);
+    expect(
+      selectDayMessages(messages, "Asia/Shanghai", "2026-08-10").map((item) => item.id),
+    ).toEqual(["m2"]);
   });
 
   it("系统消息与撤回的消息在按时区挑选时一并剔除", () => {
     const messages = [
       message({ id: "m1", body: "请报价" }),
       message({ id: "m2", messageType: "system", body: "加入了群组" }),
-      message({ id: "m3", revokedAt: "2026-08-09T02:00:00.000Z", body: "撤回的消息" })
+      message({ id: "m3", revokedAt: "2026-08-09T02:00:00.000Z", body: "撤回的消息" }),
     ];
-    expect(selectDayMessages(messages, "Asia/Shanghai", "2026-08-09").map((item) => item.id)).toEqual(["m1"]);
+    expect(
+      selectDayMessages(messages, "Asia/Shanghai", "2026-08-09").map((item) => item.id),
+    ).toEqual(["m1"]);
   });
 });

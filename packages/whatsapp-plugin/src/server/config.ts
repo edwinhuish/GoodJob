@@ -62,7 +62,7 @@ function parseEnum<const Values extends readonly string[]>(
   name: string,
   value: string | undefined,
   values: Values,
-  fallback: Values[number]
+  fallback: Values[number],
 ): Values[number] {
   const candidate = value?.trim() || fallback;
   if (!values.includes(candidate)) {
@@ -80,12 +80,19 @@ export function parseBoolean(name: string, value: string | undefined, fallback: 
 }
 
 /** 有界的整型环境变量；空值或用例外的值一律回落默认，不让一个手滑的 env 让服务起不来。 */
-export function parseInteger(name: string, value: string | undefined, fallback: number, minimum: number, maximum: number): number {
+export function parseInteger(
+  name: string,
+  value: string | undefined,
+  fallback: number,
+  minimum: number,
+  maximum: number,
+): number {
   const candidate = value?.trim();
   if (!candidate) return fallback;
   if (!/^-?\d+$/u.test(candidate)) throw new Error(`${name} must be an integer`);
   const parsed = Number(candidate);
-  if (parsed < minimum || parsed > maximum) throw new Error(`${name} must be between ${minimum} and ${maximum}`);
+  if (parsed < minimum || parsed > maximum)
+    throw new Error(`${name} must be between ${minimum} and ${maximum}`);
   return parsed;
 }
 
@@ -143,8 +150,16 @@ function parseMetaGraphBaseUrl(value: string | undefined): string | undefined {
   } catch {
     throw new Error("META_GRAPH_BASE_URL must be a valid HTTP(S) URL");
   }
-  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password || url.search || url.hash) {
-    throw new Error("META_GRAPH_BASE_URL must be a valid HTTP(S) URL without credentials, query, or fragment");
+  if (
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error(
+      "META_GRAPH_BASE_URL must be a valid HTTP(S) URL without credentials, query, or fragment",
+    );
   }
   return url.toString().replace(/\/+$/u, "");
 }
@@ -173,22 +188,35 @@ export function parseMetaProxyUrl(value: string | undefined): string | undefined
 }
 
 export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppConfig {
-  const nodeEnv = parseEnum("NODE_ENV", environment.NODE_ENV, ["development", "test", "production"] as const, "development");
+  const nodeEnv = parseEnum(
+    "NODE_ENV",
+    environment.NODE_ENV,
+    ["development", "test", "production"] as const,
+    "development",
+  );
   const databaseClient = parseEnum(
     "DATABASE_CLIENT",
     environment.DATABASE_CLIENT,
     ["pglite", "postgres", "mysql"] as const,
-    "pglite"
+    "pglite",
   );
   const databaseUrl = environment.DATABASE_URL?.trim() || undefined;
   const sessionMasterKey = parseSessionMasterKey(environment.SESSION_MASTER_KEY);
   const seedDemo = parseBoolean("SEED_DEMO", environment.SEED_DEMO, false);
-  const enableDemoProvider = parseBoolean("ALLOW_DEMO_PROVIDER", environment.ALLOW_DEMO_PROVIDER, false);
-  const autoMigrate = parseBoolean("AUTO_MIGRATE", environment.AUTO_MIGRATE, nodeEnv !== "production");
+  const enableDemoProvider = parseBoolean(
+    "ALLOW_DEMO_PROVIDER",
+    environment.ALLOW_DEMO_PROVIDER,
+    false,
+  );
+  const autoMigrate = parseBoolean(
+    "AUTO_MIGRATE",
+    environment.AUTO_MIGRATE,
+    nodeEnv !== "production",
+  );
   const officialOnly = parseBoolean(
     "WHATSAPP_OFFICIAL_ONLY",
     environment.WHATSAPP_OFFICIAL_ONLY,
-    nodeEnv === "production"
+    nodeEnv === "production",
   );
   const metaGraphBaseUrl = parseMetaGraphBaseUrl(environment.META_GRAPH_BASE_URL);
 
@@ -229,22 +257,34 @@ export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppCon
     allowPrivateAiEndpoints: parseBoolean(
       "ALLOW_PRIVATE_AI_ENDPOINTS",
       environment.ALLOW_PRIVATE_AI_ENDPOINTS,
-      false
+      false,
     ),
     baileysProxyUrl: parseBaileysProxyUrl(environment.BAILEYS_PROXY_URL),
     metaProxyUrl: parseMetaProxyUrl(environment.META_PROXY_URL),
-    mediaStoragePath: path.resolve(process.cwd(), environment.MEDIA_STORAGE_PATH?.trim() || ".data/media"),
+    mediaStoragePath: path.resolve(
+      process.cwd(),
+      environment.MEDIA_STORAGE_PATH?.trim() || ".data/media",
+    ),
     metaGraphBaseUrl,
     crmJwtSecret: environment.CRM_JWT_SECRET?.trim() || environment.JWT_SECRET?.trim(),
     crmBaseUrl: (environment.CRM_BASE_URL?.trim() || "http://127.0.0.1:4188").replace(/\/+$/u, ""),
     crmTimeoutMs: parseInteger("CRM_TIMEOUT_MS", environment.CRM_TIMEOUT_MS, 6_000, 500, 60_000),
     cliBinary: environment.GOODJOB_WORKBUDDY_BIN?.trim() || undefined,
-    cliTimeoutSeconds: parseInteger("GOODJOB_CLI_TIMEOUT_SECONDS", environment.GOODJOB_CLI_TIMEOUT_SECONDS, 90, 5, 600),
-    cliWorkspacePath: path.resolve(process.cwd(), environment.GOODJOB_CLI_WORKSPACE?.trim() || ".data/cli-workspace"),
+    cliTimeoutSeconds: parseInteger(
+      "GOODJOB_CLI_TIMEOUT_SECONDS",
+      environment.GOODJOB_CLI_TIMEOUT_SECONDS,
+      90,
+      5,
+      600,
+    ),
+    cliWorkspacePath: path.resolve(
+      process.cwd(),
+      environment.GOODJOB_CLI_WORKSPACE?.trim() || ".data/cli-workspace",
+    ),
     // 与 Runner 侧同名：一处配置就能同时管住「CRM 任务用的技能目录」和「插件自动回复用的技能目录」。
     cliSkillsDirs: environment.GOODJOB_SKILLS_DIRS?.trim() || undefined,
     cliWarm: parseBoolean("GOODJOB_CLI_WARM", environment.GOODJOB_CLI_WARM, nodeEnv !== "test"),
     autoChatCache: parseBoolean("AUTO_CHAT_CACHE", environment.AUTO_CHAT_CACHE, nodeEnv !== "test"),
-    autoChatSweep: parseBoolean("AUTO_CHAT_SWEEP", environment.AUTO_CHAT_SWEEP, nodeEnv !== "test")
+    autoChatSweep: parseBoolean("AUTO_CHAT_SWEEP", environment.AUTO_CHAT_SWEEP, nodeEnv !== "test"),
   };
 }

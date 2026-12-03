@@ -10,7 +10,7 @@ import type { TranslationService } from "../src/server/services/translation";
 const mocks = vi.hoisted(() => ({
   createEncryptedAuthState: vi.fn(),
   fetchLatestBaileysVersion: vi.fn(),
-  makeWASocket: vi.fn()
+  makeWASocket: vi.fn(),
 }));
 
 vi.mock("@whiskeysockets/baileys", () => ({
@@ -20,11 +20,11 @@ vi.mock("@whiskeysockets/baileys", () => ({
   getContentType: vi.fn(),
   jidNormalizedUser: vi.fn((jid: string) => jid),
   makeWASocket: mocks.makeWASocket,
-  normalizeMessageContent: vi.fn()
+  normalizeMessageContent: vi.fn(),
 }));
 
 vi.mock("../src/server/providers/baileys-auth-store.js", () => ({
-  createEncryptedAuthState: mocks.createEncryptedAuthState
+  createEncryptedAuthState: mocks.createEncryptedAuthState,
 }));
 
 const account = (status: ChannelAccount["status"] = "logged_out"): ChannelAccount => ({
@@ -44,7 +44,7 @@ const account = (status: ChannelAccount["status"] = "logged_out"): ChannelAccoun
   lastError: null,
   qrDataUrl: null,
   createdAt: "2026-07-17T00:00:00.000Z",
-  updatedAt: "2026-07-17T00:00:00.000Z"
+  updatedAt: "2026-07-17T00:00:00.000Z",
 });
 
 function createSocket() {
@@ -54,7 +54,7 @@ function createSocket() {
     logout: vi.fn(),
     onWhatsApp: vi.fn(),
     sendMessage: vi.fn(),
-    user: undefined
+    user: undefined,
   };
 }
 
@@ -73,8 +73,8 @@ function createProvider(initialAccount = account()) {
     getAccount: vi.fn().mockResolvedValue(initialAccount),
     updateAccountStatus: vi.fn(async (_accountId: string, status: ChannelAccount["status"]) => ({
       ...initialAccount,
-      status
-    }))
+      status,
+    })),
   };
   const realtime = { publish: vi.fn() };
   const translation = { processIncoming: vi.fn().mockResolvedValue(null) };
@@ -83,7 +83,7 @@ function createProvider(initialAccount = account()) {
     {} as EncryptionService,
     realtime as unknown as RealtimeHub,
     translation as unknown as TranslationService,
-    { baileysProxyUrl: undefined } as AppConfig
+    { baileysProxyUrl: undefined } as AppConfig,
   );
   return { provider, realtime, repository, translation };
 }
@@ -176,7 +176,7 @@ describe("BaileysProvider lifecycle", () => {
       lastMessage: null,
       lastMessageAt: null,
       createdAt: "2026-07-17T00:00:00.000Z",
-      updatedAt: "2026-07-17T00:00:00.000Z"
+      updatedAt: "2026-07-17T00:00:00.000Z",
     };
     const sendingMessage: ChatMessage = {
       id: "message-1",
@@ -191,7 +191,7 @@ describe("BaileysProvider lifecycle", () => {
       sourceLanguage: "en",
       occurredAt: "2026-07-17T00:00:00.000Z",
       createdAt: "2026-07-17T00:00:00.000Z",
-      translations: []
+      translations: [],
     };
     Object.assign(repository, {
       createMessage: vi.fn().mockResolvedValue(sendingMessage),
@@ -200,30 +200,30 @@ describe("BaileysProvider lifecycle", () => {
       updateMessageStatus: vi.fn().mockResolvedValue({
         ...sendingMessage,
         providerMessageId: "provider-message-1",
-        status: "accepted"
-      })
+        status: "accepted",
+      }),
     });
     const socket = createSocket();
     socket.sendMessage.mockResolvedValue({ key: { id: "provider-message-1" } });
     (provider as unknown as ProviderInternals).sockets.set(connectedAccount.id, socket);
     translation.processIncoming.mockRejectedValue(new Error("translation unavailable"));
 
-    await expect(provider.sendMessage({
-      accountId: connectedAccount.id,
-      conversationId: conversation.id,
-      clientMessageId: "client-message-1",
-      body: "Hello"
-    })).resolves.toMatchObject({ status: "accepted" });
+    await expect(
+      provider.sendMessage({
+        accountId: connectedAccount.id,
+        conversationId: conversation.id,
+        clientMessageId: "client-message-1",
+        body: "Hello",
+      }),
+    ).resolves.toMatchObject({ status: "accepted" });
 
-    await vi.waitFor(() => expect(realtime.publish).toHaveBeenCalledWith(
-      "provider.event.failed",
-      connectedAccount.id,
-      {
+    await vi.waitFor(() =>
+      expect(realtime.publish).toHaveBeenCalledWith("provider.event.failed", connectedAccount.id, {
         provider: "baileys",
         event: "translation.processIncoming",
-        error: "Automatic translation failed"
-      }
-    ));
+        error: "Automatic translation failed",
+      }),
+    );
     await provider.shutdown();
   });
 
@@ -242,7 +242,7 @@ describe("BaileysProvider lifecycle", () => {
       lastMessage: null,
       lastMessageAt: null,
       createdAt: "2026-07-17T00:00:00.000Z",
-      updatedAt: "2026-07-17T00:00:00.000Z"
+      updatedAt: "2026-07-17T00:00:00.000Z",
     };
     const sendingMessage: ChatMessage = {
       id: "message-media",
@@ -263,8 +263,8 @@ describe("BaileysProvider lifecycle", () => {
         mimeType: "image/jpeg",
         sizeBytes: 5,
         available: false,
-        expiresAt: null
-      }
+        expiresAt: null,
+      },
     };
     Object.assign(repository, {
       createMessage: vi.fn().mockResolvedValue(sendingMessage),
@@ -273,8 +273,8 @@ describe("BaileysProvider lifecycle", () => {
       updateMessageStatus: vi.fn().mockResolvedValue({
         ...sendingMessage,
         providerMessageId: "provider-media-1",
-        status: "accepted"
-      })
+        status: "accepted",
+      }),
     });
     const socket = createSocket();
     socket.sendMessage.mockResolvedValue({ key: { id: "provider-media-1" } });
@@ -288,20 +288,26 @@ describe("BaileysProvider lifecycle", () => {
       fileName: "product.jpg",
       mimeType: "image/jpeg",
       buffer: Buffer.from("image"),
-      caption: "Product photo"
+      caption: "Product photo",
     });
 
-    expect(repository.createMessage).toHaveBeenCalledWith(expect.objectContaining({
-      messageType: "image",
-      media: { fileName: "product.jpg", mimeType: "image/jpeg", sizeBytes: 5 }
-    }));
+    expect(repository.createMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageType: "image",
+        media: { fileName: "product.jpg", mimeType: "image/jpeg", sizeBytes: 5 },
+      }),
+    );
     expect(socket.sendMessage).toHaveBeenCalledWith(conversation.providerConversationId, {
       image: Buffer.from("image"),
       caption: "Product photo",
-      mimetype: "image/jpeg"
+      mimetype: "image/jpeg",
     });
     expect(result).toMatchObject({ providerMessageId: "provider-media-1", status: "accepted" });
-    expect(realtime.publish).toHaveBeenCalledWith("message.status.changed", connectedAccount.id, result);
+    expect(realtime.publish).toHaveBeenCalledWith(
+      "message.status.changed",
+      connectedAccount.id,
+      result,
+    );
     await provider.shutdown();
   });
 
@@ -311,7 +317,7 @@ describe("BaileysProvider lifecycle", () => {
     const conversation = {
       id: "conversation-revoke",
       accountId: connectedAccount.id,
-      providerConversationId: "12025550123@s.whatsapp.net"
+      providerConversationId: "12025550123@s.whatsapp.net",
     } as Conversation;
     const sentMessage = {
       id: "message-revoke",
@@ -319,31 +325,37 @@ describe("BaileysProvider lifecycle", () => {
       conversationId: conversation.id,
       providerMessageId: "provider-message-revoke",
       direction: "outbound",
-      revokedAt: null
+      revokedAt: null,
     } as ChatMessage;
     const revokedMessage = {
       ...sentMessage,
-      revokedAt: "2026-07-18T00:00:00.000Z"
+      revokedAt: "2026-07-18T00:00:00.000Z",
     } as ChatMessage;
     Object.assign(repository, {
       getConversation: vi.fn().mockResolvedValue(conversation),
       getMessage: vi.fn().mockResolvedValue(sentMessage),
-      markMessageRevoked: vi.fn().mockResolvedValue(revokedMessage)
+      markMessageRevoked: vi.fn().mockResolvedValue(revokedMessage),
     });
     const socket = createSocket();
     socket.sendMessage.mockResolvedValue({ key: { id: "revoke-operation" } });
     (provider as unknown as ProviderInternals).sockets.set(connectedAccount.id, socket);
 
-    await expect(provider.revokeMessage(connectedAccount.id, sentMessage.id)).resolves.toBe(revokedMessage);
+    await expect(provider.revokeMessage(connectedAccount.id, sentMessage.id)).resolves.toBe(
+      revokedMessage,
+    );
     expect(socket.sendMessage).toHaveBeenCalledWith(conversation.providerConversationId, {
       delete: {
         remoteJid: conversation.providerConversationId,
         fromMe: true,
-        id: sentMessage.providerMessageId
-      }
+        id: sentMessage.providerMessageId,
+      },
     });
     expect(repository.markMessageRevoked).toHaveBeenCalledWith(sentMessage.id);
-    expect(realtime.publish).toHaveBeenCalledWith("message.revoked", connectedAccount.id, revokedMessage);
+    expect(realtime.publish).toHaveBeenCalledWith(
+      "message.revoked",
+      connectedAccount.id,
+      revokedMessage,
+    );
     await provider.shutdown();
   });
 });

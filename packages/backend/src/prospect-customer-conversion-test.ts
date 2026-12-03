@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import {
   convertProspectToCustomer,
   type ConvertProspectToCustomerInput,
-  ProspectCustomerConversionError
+  ProspectCustomerConversionError,
 } from "./prospect-customer-conversion.js";
 import {
   PROSPECT_LEAD_CONVERSION_CONTRACT,
-  PROSPECT_LEAD_SOURCE_CHANNEL
+  PROSPECT_LEAD_SOURCE_CHANNEL,
 } from "./prospect-lead-conversion.js";
 import { getStore } from "./store.js";
 import type { CrmStore } from "./store.js";
@@ -15,13 +15,11 @@ import type {
   CustomerAcquisitionSourceEvent,
   Lead,
   LeadSourceEvent,
-  TenantProspect
+  TenantProspect,
 } from "./types.js";
 
-const coverageSecret =
-  "prospect-customer-conversion-test-secret-v1-".repeat(2);
-const at = (minute: number) =>
-  new Date(Date.UTC(2026, 6, 15, 10, minute)).toISOString();
+const coverageSecret = "prospect-customer-conversion-test-secret-v1-".repeat(2);
+const at = (minute: number) => new Date(Date.UTC(2026, 6, 15, 10, minute)).toISOString();
 const hash = (seed: number) => seed.toString(16).padStart(64, "0");
 let sequence = 0;
 
@@ -59,7 +57,7 @@ function isolatedStore(): CrmStore {
     },
     async readBarrier() {
       // The test executes synchronously.
-    }
+    },
   };
 }
 
@@ -67,7 +65,7 @@ function customer(
   id: string,
   teamId: string,
   ownerId: string,
-  company = "Existing Customer GmbH"
+  company = "Existing Customer GmbH",
 ): Customer {
   return {
     id,
@@ -86,13 +84,13 @@ function customer(
     documentContact: "Existing document contact",
     defaultPortDischarge: "Hamburg",
     defaultIncoterm: "FOB",
-    defaultPaymentTerm: "30% deposit"
+    defaultPaymentTerm: "30% deposit",
   };
 }
 
 function acquisitionEvent(
   fixture: Fixture,
-  input: Partial<CustomerAcquisitionSourceEvent> = {}
+  input: Partial<CustomerAcquisitionSourceEvent> = {},
 ): CustomerAcquisitionSourceEvent {
   sequence += 1;
   return {
@@ -111,7 +109,7 @@ function acquisitionEvent(
     processingKeyHash: hash(40_000 + sequence),
     requestHash: hash(50_000 + sequence),
     createdAt: at(1),
-    ...input
+    ...input,
   };
 }
 
@@ -149,7 +147,7 @@ function createFixture(suffix: string): Fixture {
     sourceCampaign: `campaign-${suffix}`,
     externalId: prospectId,
     sourceUrl: `https://${suffix}.example.test`,
-    createdAt: at(10)
+    createdAt: at(10),
   };
   const prospect: TenantProspect = {
     id: prospectId,
@@ -182,7 +180,7 @@ function createFixture(suffix: string): Fixture {
     eventTailHash: hash(sequence + 3),
     prospectHash: hash(sequence + 4),
     createdAt: at(0),
-    updatedAt: at(10)
+    updatedAt: at(10),
   };
   const source: LeadSourceEvent = {
     id: `source-${suffix}`,
@@ -198,10 +196,10 @@ function createFixture(suffix: string): Fixture {
       contract: PROSPECT_LEAD_CONVERSION_CONTRACT,
       prospectId,
       organizationId,
-      createdLead: true
+      createdLead: true,
     }),
     ownerId,
-    teamId
+    teamId,
   };
   store.leads.push(lead);
   store.leadSourceEvents.push(source);
@@ -229,14 +227,12 @@ function createFixture(suffix: string): Fixture {
       prospectId,
       idempotencyKey: `customer-conversion-${suffix}`,
       convertedAt: at(20),
-      coverageSecret
-    }
+      coverageSecret,
+    },
   };
 }
 
-function isConversionError(
-  code: ProspectCustomerConversionError["code"]
-) {
+function isConversionError(code: ProspectCustomerConversionError["code"]) {
   return (error: unknown) =>
     error instanceof ProspectCustomerConversionError && error.code === code;
 }
@@ -246,7 +242,7 @@ function protectedState(store: CrmStore) {
     deals: structuredClone(store.deals),
     dealEvents: structuredClone(store.dealEvents),
     todos: structuredClone(store.todos),
-    websiteOpportunities: structuredClone(store.websiteOpportunities)
+    websiteOpportunities: structuredClone(store.websiteOpportunities),
   };
 }
 
@@ -263,18 +259,20 @@ function testCreateAndIdempotency() {
     contact: fixture.lead.contact,
     contactInfo: fixture.lead.email,
     createdAt: at(2),
-    extractedContacts: [{
-      kind: "person",
-      name: "Li Wei",
-      title: "Technical Manager",
-      emails: ["li.wei@create.example.test"],
-      phones: [],
-      whatsapp: [],
-      source: "cli_acquisition",
-      verificationStatus: "source_confirmed",
-      reasonCodes: ["technical"],
-      evidenceUrl: "https://create.example.test/team"
-    }]
+    extractedContacts: [
+      {
+        kind: "person",
+        name: "Li Wei",
+        title: "Technical Manager",
+        emails: ["li.wei@create.example.test"],
+        phones: [],
+        whatsapp: [],
+        source: "cli_acquisition",
+        verificationStatus: "source_confirmed",
+        reasonCodes: ["technical"],
+        evidenceUrl: "https://create.example.test/team",
+      },
+    ],
   } as never);
   const protectedBefore = protectedState(fixture.store);
   const result = convertProspectToCustomer(fixture.store, fixture.input);
@@ -285,12 +283,13 @@ function testCreateAndIdempotency() {
   assert.equal(result.customer.contact, fixture.lead.contact);
   assert.equal(result.customer.country, fixture.lead.country);
   assert.equal(result.customer.nextReminder, fixture.lead.nextFollowAt);
-  assert.equal(result.customer.email, fixture.lead.email,
-    "转客户时保留线索邮箱，不再强制清空");
-  assert.equal(result.customer.phone, fixture.lead.phone,
-    "转客户时保留线索电话");
-  assert.equal((result.customer.contactRemark || "").includes("Li Wei"), true,
-    "候选池其它联系人摘要写入客户联系方式备注");
+  assert.equal(result.customer.email, fixture.lead.email, "转客户时保留线索邮箱，不再强制清空");
+  assert.equal(result.customer.phone, fixture.lead.phone, "转客户时保留线索电话");
+  assert.equal(
+    (result.customer.contactRemark || "").includes("Li Wei"),
+    true,
+    "候选池其它联系人摘要写入客户联系方式备注",
+  );
   assert.equal(result.customer.ownerId, fixture.ownerId);
   assert.equal(result.customer.teamId, fixture.teamId);
   assert.equal(result.customer.billingName, "");
@@ -299,15 +298,9 @@ function testCreateAndIdempotency() {
   assert.equal(result.lead.convertedCustomerId, result.customer.id);
   assert.equal(result.lead.convertedDealId, "");
   assert.equal(result.prospect.customerId, result.customer.id);
-  assert.equal(
-    result.sourceEvent.leadSourceEventId,
-    fixture.source.id
-  );
+  assert.equal(result.sourceEvent.leadSourceEventId, fixture.source.id);
   assert.equal(result.sourceEvent.organizationId, fixture.organizationId);
-  assert.equal(
-    result.coverageEvent.reasonCode,
-    "HUMAN_CONFIRMED_CUSTOMER_CONVERSION"
-  );
+  assert.equal(result.coverageEvent.reasonCode, "HUMAN_CONFIRMED_CUSTOMER_CONVERSION");
   assert.equal(fixture.store.customers.length, 1);
   assert.equal(fixture.store.customerAcquisitionSourceEvents.length, 1);
   assert.equal(fixture.store.customerActivities.length, 1);
@@ -322,36 +315,31 @@ function testCreateAndIdempotency() {
   assert.equal(fixture.store.customerActivities.length, 1);
   assert.equal(fixture.store.leadActivities.length, 1);
   assert.throws(
-    () => convertProspectToCustomer(fixture.store, {
-      ...fixture.input,
-      company: "Changed payload"
-    }),
-    isConversionError(
-      "PROSPECT_CUSTOMER_CONVERSION_IDEMPOTENCY_CONFLICT"
-    )
+    () =>
+      convertProspectToCustomer(fixture.store, {
+        ...fixture.input,
+        company: "Changed payload",
+      }),
+    isConversionError("PROSPECT_CUSTOMER_CONVERSION_IDEMPOTENCY_CONFLICT"),
   );
 }
 
 function testLinkExistingWithoutOverwriting() {
   const fixture = createFixture("link");
-  const existing = customer(
-    "customer-current-owner",
-    fixture.teamId,
-    fixture.ownerId
-  );
+  const existing = customer("customer-current-owner", fixture.teamId, fixture.ownerId);
   fixture.store.customers.push(existing);
   const masterBefore = structuredClone(existing);
   const result = convertProspectToCustomer(fixture.store, {
     ...fixture.input,
     mode: "link_existing",
-    existingCustomerId: existing.id
+    existingCustomerId: existing.id,
   });
 
   assert.equal(result.created, false);
   assert.equal(result.customer.id, existing.id);
   assert.deepEqual(
     fixture.store.customers.find((item) => item.id === existing.id),
-    masterBefore
+    masterBefore,
   );
   assert.equal(fixture.store.customers.length, 1);
   assert.equal(result.lead.convertedCustomerId, existing.id);
@@ -360,52 +348,42 @@ function testLinkExistingWithoutOverwriting() {
 
 function testOwnerAndSourceIsolation() {
   const owner = createFixture("owner-isolation");
-  owner.store.customers.push(customer(
-    "customer-other-owner",
-    owner.teamId,
-    owner.otherOwnerId
-  ));
+  owner.store.customers.push(customer("customer-other-owner", owner.teamId, owner.otherOwnerId));
   const ownerBefore = {
     customers: structuredClone(owner.store.customers),
     leads: structuredClone(owner.store.leads),
     prospects: structuredClone(owner.store.tenantProspects),
-    sourceEvents: structuredClone(
-      owner.store.customerAcquisitionSourceEvents
-    )
+    sourceEvents: structuredClone(owner.store.customerAcquisitionSourceEvents),
   };
   assert.throws(
-    () => convertProspectToCustomer(owner.store, {
-      ...owner.input,
-      mode: "link_existing",
-      existingCustomerId: "customer-other-owner"
-    }),
-    isConversionError("PROSPECT_CUSTOMER_CONVERSION_NOT_FOUND")
+    () =>
+      convertProspectToCustomer(owner.store, {
+        ...owner.input,
+        mode: "link_existing",
+        existingCustomerId: "customer-other-owner",
+      }),
+    isConversionError("PROSPECT_CUSTOMER_CONVERSION_NOT_FOUND"),
   );
   assert.deepEqual(owner.store.customers, ownerBefore.customers);
   assert.deepEqual(owner.store.leads, ownerBefore.leads);
   assert.deepEqual(owner.store.tenantProspects, ownerBefore.prospects);
-  assert.deepEqual(
-    owner.store.customerAcquisitionSourceEvents,
-    ownerBefore.sourceEvents
-  );
+  assert.deepEqual(owner.store.customerAcquisitionSourceEvents, ownerBefore.sourceEvents);
 
   const source = createFixture("invalid-source");
   source.source.rawPayload = JSON.stringify({
     contract: "untrusted-contract",
     prospectId: source.prospect.id,
-    organizationId: source.organizationId
+    organizationId: source.organizationId,
   });
   const sourceBefore = {
     customers: structuredClone(source.store.customers),
     leads: structuredClone(source.store.leads),
     prospects: structuredClone(source.store.tenantProspects),
-    events: structuredClone(source.store.prospectCoverageEvents)
+    events: structuredClone(source.store.prospectCoverageEvents),
   };
   assert.throws(
     () => convertProspectToCustomer(source.store, source.input),
-    isConversionError(
-      "PROSPECT_CUSTOMER_CONVERSION_SOURCE_INVALID"
-    )
+    isConversionError("PROSPECT_CUSTOMER_CONVERSION_SOURCE_INVALID"),
   );
   assert.deepEqual(source.store.customers, sourceBefore.customers);
   assert.deepEqual(source.store.leads, sourceBefore.leads);
@@ -415,19 +393,16 @@ function testOwnerAndSourceIsolation() {
 
 function testOrganizationOwnershipConflict() {
   const fixture = createFixture("organization-conflict");
-  fixture.store.customerAcquisitionSourceEvents.push(acquisitionEvent(
-    fixture,
-    {
+  fixture.store.customerAcquisitionSourceEvents.push(
+    acquisitionEvent(fixture, {
       teamId: fixture.teamId,
       ownerId: fixture.otherOwnerId,
-      organizationId: fixture.organizationId
-    }
-  ));
+      organizationId: fixture.organizationId,
+    }),
+  );
   assert.throws(
     () => convertProspectToCustomer(fixture.store, fixture.input),
-    isConversionError(
-      "PROSPECT_CUSTOMER_CONVERSION_ORGANIZATION_OWNERSHIP_CONFLICT"
-    )
+    isConversionError("PROSPECT_CUSTOMER_CONVERSION_ORGANIZATION_OWNERSHIP_CONFLICT"),
   );
   assert.equal(fixture.store.customers.length, 0);
   assert.equal(fixture.lead.convertedCustomerId, "");
@@ -440,6 +415,6 @@ testOwnerAndSourceIsolation();
 testOrganizationOwnershipConflict();
 
 console.log(
-  "Prospect customer conversion create, link, isolation, source, "
-  + "idempotency and protected-entity tests passed"
+  "Prospect customer conversion create, link, isolation, source, " +
+    "idempotency and protected-entity tests passed",
 );

@@ -25,7 +25,10 @@ function bufferIndexOf(buffer: Buffer, needle: Buffer, from = 0): number {
 /** 解开 PDF 的 FlateDecode 流；其它过滤器（DCT/JBIG2/CCITT 等）一律跳过。 */
 function inflateStream(raw: Buffer): Buffer | null {
   try {
-    return inflateSync(raw, { maxOutputLength: MAX_INFLATED_BYTES, finishFlush: zlibConstants.Z_SYNC_FLUSH });
+    return inflateSync(raw, {
+      maxOutputLength: MAX_INFLATED_BYTES,
+      finishFlush: zlibConstants.Z_SYNC_FLUSH,
+    });
   } catch {
     try {
       return inflateSync(raw, { maxOutputLength: MAX_INFLATED_BYTES });
@@ -53,13 +56,15 @@ function decodeHexString(hex: string): string {
   const clean = hex.replace(/[^0-9A-Fa-f]/gu, "");
   if (!clean) return "";
   const bytes = Buffer.from(clean.length % 2 ? `${clean}0` : clean, "hex");
-  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) return decodeLiteralString(bytes);
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff)
+    return decodeLiteralString(bytes);
   // 无 BOM 的十六进制串大多仍是 UTF-16BE（发票文本层），奇数位出现 0x00 就是证据。
   let zeroHighBytes = 0;
   for (let i = 0; i + 1 < bytes.length; i += 2) if (bytes[i] === 0x00) zeroHighBytes += 1;
   if (bytes.length >= 4 && zeroHighBytes >= bytes.length / 4) {
     let out = "";
-    for (let i = 0; i + 1 < bytes.length; i += 2) out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
+    for (let i = 0; i + 1 < bytes.length; i += 2)
+      out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
     return out;
   }
   return decodeLiteralString(bytes);
@@ -89,15 +94,39 @@ function extractTextOperators(content: string): string[] {
             i += 1 + octal.length;
             continue;
           }
-          const map: Record<string, number> = { n: 10, r: 13, t: 9, b: 8, f: 12, "(": 40, ")": 41, "\\": 92 };
+          const map: Record<string, number> = {
+            n: 10,
+            r: 13,
+            t: 9,
+            b: 8,
+            f: 12,
+            "(": 40,
+            ")": 41,
+            "\\": 92,
+          };
           if (next in map) bytes.push(map[next]);
-          else if (next === "\n" || next === "\r") { /* 续行，丢弃 */ }
-          else bytes.push(next.charCodeAt(0) || 0);
+          else if (next === "\n" || next === "\r") {
+            /* 续行，丢弃 */
+          } else bytes.push(next.charCodeAt(0) || 0);
           i += 2;
           continue;
         }
-        if (c === "(") { depth += 1; bytes.push(40); i += 1; continue; }
-        if (c === ")") { depth -= 1; if (depth === 0) { i += 1; break; } bytes.push(41); i += 1; continue; }
+        if (c === "(") {
+          depth += 1;
+          bytes.push(40);
+          i += 1;
+          continue;
+        }
+        if (c === ")") {
+          depth -= 1;
+          if (depth === 0) {
+            i += 1;
+            break;
+          }
+          bytes.push(41);
+          i += 1;
+          continue;
+        }
         bytes.push(c.charCodeAt(0) & 0xff);
         i += 1;
       }
@@ -149,7 +178,8 @@ export function extractPdfText(buffer: Buffer): string[] {
     const isIdentity = !isFlate;
     let decoded: Buffer | null = null;
     if (isFlate) decoded = inflateStream(raw);
-    else if (isIdentity && !/\/(DCT|JPX|JBIG2|CCITT|RunLength|LZW)Decode/u.test(dict)) decoded = raw;
+    else if (isIdentity && !/\/(DCT|JPX|JBIG2|CCITT|RunLength|LZW)Decode/u.test(dict))
+      decoded = raw;
     if (!decoded || !decoded.length) continue;
     const content = decoded.toString("latin1");
     if (!/\b(Tj|TJ)\b/u.test(content)) continue;

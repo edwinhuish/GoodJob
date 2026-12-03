@@ -2,16 +2,14 @@ import assert from "node:assert/strict";
 import {
   convertProspectToLead,
   type ConvertProspectToLeadInput,
-  ProspectLeadConversionError
+  ProspectLeadConversionError,
 } from "./prospect-lead-conversion.js";
 import {
   PROSPECT_COVERAGE_MEMORY_CONTRACT,
   recordProspectCoverage,
-  setTenantProspectDisposition
+  setTenantProspectDisposition,
 } from "./prospect-coverage-memory.js";
-import {
-  applyProspectQualificationCommand
-} from "./prospect-qualification.js";
+import { applyProspectQualificationCommand } from "./prospect-qualification.js";
 import { getStore } from "./store.js";
 import type { CrmStore } from "./store.js";
 import type {
@@ -25,16 +23,14 @@ import type {
   ProspectRunShard,
   ProspectSearchRun,
   ProspectSourceRawHit,
-  ProspectSourceRawRecord
+  ProspectSourceRawRecord,
 } from "./types.js";
 
 process.env.PROSPECT_QUALIFICATION_MASTER_SECRET =
   "prospect-lead-conversion-qualification-test-v1-".repeat(2);
 
-const coverageSecret =
-  "prospect-lead-conversion-coverage-test-secret-v1-".repeat(2);
-const at = (minute: number) =>
-  new Date(Date.UTC(2026, 6, 15, 8, minute)).toISOString();
+const coverageSecret = "prospect-lead-conversion-coverage-test-secret-v1-".repeat(2);
+const at = (minute: number) => new Date(Date.UTC(2026, 6, 15, 8, minute)).toISOString();
 const hash = (seed: number) => seed.toString(16).padStart(64, "0");
 let sequence = 0;
 
@@ -91,7 +87,7 @@ function isolatedStore(): CrmStore {
     },
     async readBarrier() {
       // The test executes synchronously.
-    }
+    },
   };
 }
 
@@ -103,7 +99,7 @@ function addCoverageContext(
     ownerId: string;
     organizationId: string;
     campaignId: string;
-  }
+  },
 ) {
   const rawRecordId = `raw-${input.suffix}`;
   const sourceHitId = `hit-${input.suffix}`;
@@ -126,7 +122,7 @@ function addCoverageContext(
     envelopeHash: hash(sequence + 3),
     firstObservedAt: at(0),
     recordHash: hash(sequence + 4),
-    createdAt: at(0)
+    createdAt: at(0),
   };
   const sourceHit: ProspectSourceRawHit = {
     id: sourceHitId,
@@ -143,7 +139,7 @@ function addCoverageContext(
     ordinal: 1,
     fetchedAt: at(0),
     hitHash: hash(sequence + 5),
-    createdAt: at(0)
+    createdAt: at(0),
   };
   const claim: OrganizationIdentityClaim = {
     id: `claim-${input.suffix}`,
@@ -166,7 +162,7 @@ function addCoverageContext(
     observedAt: at(0),
     claimHash: hash(sequence + 6),
     claimFactHash: hash(sequence + 7),
-    createdAt: at(0)
+    createdAt: at(0),
   };
   const resolution: OrganizationIdentityResolution = {
     id: resolutionId,
@@ -194,7 +190,7 @@ function addCoverageContext(
     eventCount: 1,
     eventTailHash: hash(sequence + 12),
     resolutionHash: hash(sequence + 13),
-    createdAt: at(0)
+    createdAt: at(0),
   };
   const binding: OrganizationSourceBinding = {
     id: bindingId,
@@ -205,19 +201,19 @@ function addCoverageContext(
     rawRecordId,
     status: "active",
     bindingHash: hash(sequence + 14),
-    createdAt: at(0)
+    createdAt: at(0),
   };
   const run = {
     id: runId,
     teamId: input.teamId,
     ownerId: input.ownerId,
     campaignId: input.campaignId,
-    strategyId: `strategy-${input.suffix}`
+    strategyId: `strategy-${input.suffix}`,
   } as unknown as ProspectSearchRun;
   const shard = {
     id: shardId,
     teamId: input.teamId,
-    runId
+    runId,
   } as unknown as ProspectRunShard;
 
   store.prospectSourceRawRecords.push(rawRecord);
@@ -230,11 +226,7 @@ function addCoverageContext(
   return { resolutionId, sourceHitId };
 }
 
-function existingLead(
-  id: string,
-  teamId: string,
-  ownerId: string
-): Lead {
+function existingLead(id: string, teamId: string, ownerId: string): Lead {
   return {
     id,
     company: "Existing Lead GmbH",
@@ -260,7 +252,7 @@ function existingLead(
     sourceCampaign: "",
     externalId: "",
     sourceUrl: "",
-    createdAt: at(0)
+    createdAt: at(0),
   };
 }
 
@@ -282,7 +274,7 @@ function createApprovedFixture(label: string): Fixture {
     legalName: "Conversion Test GmbH",
     normalizedName: "conversion test gmbh",
     organizationHash: hash(sequence + 20),
-    createdAt: at(0)
+    createdAt: at(0),
   };
   const campaign: ProspectCampaign = {
     id: campaignId,
@@ -295,7 +287,7 @@ function createApprovedFixture(label: string): Fixture {
     createdBy: ownerId,
     createdAt: at(0),
     updatedAt: at(0),
-    archivedAt: ""
+    archivedAt: "",
   };
   const campaignVersion: ProspectCampaignVersion = {
     id: `campaign-version-${suffix}`,
@@ -310,12 +302,12 @@ function createApprovedFixture(label: string): Fixture {
       applicationScenarios: ["industrial retrofit"],
       icpRules: ["public product catalog"],
       exclusionRules: [],
-      sourceProviderIds: ["conversion.test-provider"]
+      sourceProviderIds: ["conversion.test-provider"],
     },
     contentHash: hash(sequence + 21),
     changeSummary: "Initial version",
     createdBy: ownerId,
-    createdAt: at(0)
+    createdAt: at(0),
   };
   store.organizations.push(organization);
   store.prospectCampaigns.push(campaign);
@@ -325,7 +317,7 @@ function createApprovedFixture(label: string): Fixture {
     teamId,
     ownerId,
     organizationId,
-    campaignId
+    campaignId,
   });
   const coverage = recordProspectCoverage(store, {
     teamId,
@@ -336,7 +328,7 @@ function createApprovedFixture(label: string): Fixture {
     evidenceVersion: "material-evidence-v1",
     coveredAt: at(0),
     evidence: [],
-    coverageSecret
+    coverageSecret,
   });
   const prospectId = coverage.prospect.id;
   const registration = applyProspectQualificationCommand(store, {
@@ -355,7 +347,7 @@ function createApprovedFixture(label: string): Fixture {
     authorityCode: "DE-HRB",
     observedAt: at(1),
     expiresAt: at(80),
-    createdAt: at(1)
+    createdAt: at(1),
   });
   const active = applyProspectQualificationCommand(store, {
     kind: "append_evidence",
@@ -373,7 +365,7 @@ function createApprovedFixture(label: string): Fixture {
     authorityCode: "DE-HRB",
     observedAt: at(2),
     expiresAt: at(80),
-    createdAt: at(2)
+    createdAt: at(2),
   });
   const product = applyProspectQualificationCommand(store, {
     kind: "append_evidence",
@@ -390,7 +382,7 @@ function createApprovedFixture(label: string): Fixture {
     sourceRef: `https://${suffix}.example.test/products`,
     observedAt: at(3),
     expiresAt: at(80),
-    createdAt: at(3)
+    createdAt: at(3),
   });
   const contactEvidence = applyProspectQualificationCommand(store, {
     kind: "append_evidence",
@@ -407,7 +399,7 @@ function createApprovedFixture(label: string): Fixture {
     sourceRef: `https://${suffix}.example.test/contact`,
     observedAt: at(4),
     expiresAt: at(80),
-    createdAt: at(4)
+    createdAt: at(4),
   });
   applyProspectQualificationCommand(store, {
     kind: "compute_company_verification",
@@ -418,7 +410,7 @@ function createApprovedFixture(label: string): Fixture {
     idempotencyKey: `company-verification-${suffix}`,
     evidenceIds: [registration.record.id, active.record.id],
     validUntil: at(80),
-    createdAt: at(5)
+    createdAt: at(5),
   });
   const policy = applyProspectQualificationCommand(store, {
     kind: "publish_icp_policy",
@@ -430,7 +422,7 @@ function createApprovedFixture(label: string): Fixture {
     campaignId,
     campaignVersion: 1,
     hardExclusions: [],
-    createdAt: at(6)
+    createdAt: at(6),
   });
   const assessment = applyProspectQualificationCommand(store, {
     kind: "assess_icp",
@@ -447,10 +439,10 @@ function createApprovedFixture(label: string): Fixture {
       companyAuthenticity: 15,
       purchasingChannelCapability: 12,
       contactability: 8,
-      freshness: 5
+      freshness: 5,
     },
     evidenceIds: [registration.record.id, product.record.id],
-    createdAt: at(7)
+    createdAt: at(7),
   });
   applyProspectQualificationCommand(store, {
     kind: "review_icp",
@@ -461,7 +453,7 @@ function createApprovedFixture(label: string): Fixture {
     idempotencyKey: `assessment-review-${suffix}`,
     assessmentId: assessment.record.id,
     decision: "approved",
-    createdAt: at(8)
+    createdAt: at(8),
   });
   const contact = applyProspectQualificationCommand(store, {
     kind: "add_contact",
@@ -474,7 +466,7 @@ function createApprovedFixture(label: string): Fixture {
     department: "Sales",
     identityStatus: "source_confirmed",
     sourceEvidenceId: contactEvidence.record.id,
-    createdAt: at(9)
+    createdAt: at(9),
   });
   const channel = applyProspectQualificationCommand(store, {
     kind: "add_contact_channel",
@@ -488,7 +480,7 @@ function createApprovedFixture(label: string): Fixture {
     value: `sales@${suffix}.example.test`,
     sourceEvidenceId: contactEvidence.record.id,
     acquiredAt: at(4),
-    createdAt: at(10)
+    createdAt: at(10),
   });
   applyProspectQualificationCommand(store, {
     kind: "verify_contact_channel",
@@ -502,7 +494,7 @@ function createApprovedFixture(label: string): Fixture {
     providerCode: "email-verifier",
     verifiedAt: at(11),
     expiresAt: at(80),
-    createdAt: at(11)
+    createdAt: at(11),
   });
   const eligible = applyProspectQualificationCommand(store, {
     kind: "evaluate_contactability",
@@ -514,7 +506,7 @@ function createApprovedFixture(label: string): Fixture {
     campaignId,
     campaignVersion: 1,
     channelId: channel.record.id,
-    createdAt: at(12)
+    createdAt: at(12),
   });
   const approved = applyProspectQualificationCommand(store, {
     kind: "approve_contactability",
@@ -524,7 +516,7 @@ function createApprovedFixture(label: string): Fixture {
     prospectId,
     idempotencyKey: `approval-${suffix}`,
     decisionId: eligible.record.id,
-    createdAt: at(13)
+    createdAt: at(13),
   });
   const decisionId = approved.record.id;
   return {
@@ -552,37 +544,38 @@ function createApprovedFixture(label: string): Fixture {
       prospectId,
       idempotencyKey: `convert-${suffix}`,
       convertedAt: at(14),
-      coverageSecret
-    }
+      coverageSecret,
+    },
   };
 }
 
 function isConversionError(code: ProspectLeadConversionError["code"]) {
-  return (error: unknown) =>
-    error instanceof ProspectLeadConversionError && error.code === code;
+  return (error: unknown) => error instanceof ProspectLeadConversionError && error.code === code;
 }
 
 function testCreateAndIdempotency() {
   const fixture = createApprovedFixture("create");
-  fixture.input.sourceEvidence = [{
-    providerId: "companies_house",
-    providerRecordId: "01234567",
-    officialWebsite: "https://create.example.test",
-    sourceUrl: "https://find-and-update.company-information.service.gov.uk/company/01234567",
-    recordType: "company_registry",
-    fetchedAt: fixture.input.convertedAt,
-    payloadHash: "a".repeat(64),
-    evidenceSummary: "Active company registry record",
-    matchedFields: ["company", "website"],
-    adapterVersion: "test-v1",
-    catalogPolicyVersion: "test-policy-v1",
-    sourceLevel: "official_registry",
-    retentionPolicyRef: "test-retention-v1"
-  }];
+  fixture.input.sourceEvidence = [
+    {
+      providerId: "companies_house",
+      providerRecordId: "01234567",
+      officialWebsite: "https://create.example.test",
+      sourceUrl: "https://find-and-update.company-information.service.gov.uk/company/01234567",
+      recordType: "company_registry",
+      fetchedAt: fixture.input.convertedAt,
+      payloadHash: "a".repeat(64),
+      evidenceSummary: "Active company registry record",
+      matchedFields: ["company", "website"],
+      adapterVersion: "test-v1",
+      catalogPolicyVersion: "test-policy-v1",
+      sourceLevel: "official_registry",
+      retentionPolicyRef: "test-retention-v1",
+    },
+  ];
   const protectedCounts = {
     customers: fixture.store.customers.length,
     deals: fixture.store.deals.length,
-    websiteOpportunities: fixture.store.websiteOpportunities.length
+    websiteOpportunities: fixture.store.websiteOpportunities.length,
   };
   const result = convertProspectToLead(fixture.store, fixture.input);
   assert.equal(result.replayed, false);
@@ -596,29 +589,31 @@ function testCreateAndIdempotency() {
   assert.equal(result.prospect.leadId, result.lead.id);
   assert.equal(
     JSON.parse(result.sourceEvent.rawPayload).sourceEvidence?.[0]?.providerId,
-    "companies_house"
+    "companies_house",
   );
-  assert.equal(result.lead.remark.includes("其它联系人："), true,
-    "转线索时保留同一候选下其它联系人摘要");
-  assert.equal(result.lead.remark.includes("Sales"), true,
-    "摘要包含联系人部门信息");
+  assert.equal(
+    result.lead.remark.includes("其它联系人："),
+    true,
+    "转线索时保留同一候选下其它联系人摘要",
+  );
+  assert.equal(result.lead.remark.includes("Sales"), true, "摘要包含联系人部门信息");
   assert.equal(
     (JSON.parse(result.sourceEvent.rawPayload).allContactIds || []).length >= 1,
     true,
-    "来源审计记录全部联系人 ID，便于追溯"
+    "来源审计记录全部联系人 ID，便于追溯",
   );
-  assert.equal(
-    result.coverageEvent.reasonCode,
-    "HUMAN_CONFIRMED_LEAD_CONVERSION"
-  );
+  assert.equal(result.coverageEvent.reasonCode, "HUMAN_CONFIRMED_LEAD_CONVERSION");
   assert.equal(fixture.store.leads.length, 1);
   assert.equal(fixture.store.leadSourceEvents.length, 1);
   assert.equal(fixture.store.leadActivities.length, 1);
-  assert.deepEqual({
-    customers: fixture.store.customers.length,
-    deals: fixture.store.deals.length,
-    websiteOpportunities: fixture.store.websiteOpportunities.length
-  }, protectedCounts);
+  assert.deepEqual(
+    {
+      customers: fixture.store.customers.length,
+      deals: fixture.store.deals.length,
+      websiteOpportunities: fixture.store.websiteOpportunities.length,
+    },
+    protectedCounts,
+  );
 
   const replay = convertProspectToLead(fixture.store, fixture.input);
   assert.equal(replay.replayed, true);
@@ -627,33 +622,31 @@ function testCreateAndIdempotency() {
   assert.equal(fixture.store.leadSourceEvents.length, 1);
   assert.equal(fixture.store.leadActivities.length, 1);
   assert.throws(
-    () => convertProspectToLead(fixture.store, {
-      ...fixture.input,
-      remark: "同一个幂等键不能修改请求"
-    }),
-    isConversionError("PROSPECT_LEAD_CONVERSION_IDEMPOTENCY_CONFLICT")
+    () =>
+      convertProspectToLead(fixture.store, {
+        ...fixture.input,
+        remark: "同一个幂等键不能修改请求",
+      }),
+    isConversionError("PROSPECT_LEAD_CONVERSION_IDEMPOTENCY_CONFLICT"),
   );
   assert.throws(
-    () => convertProspectToLead(fixture.store, {
-      ...fixture.input,
-      idempotencyKey: `${fixture.input.idempotencyKey}-second`
-    }),
-    isConversionError("PROSPECT_LEAD_CONVERSION_ALREADY_COMPLETED")
+    () =>
+      convertProspectToLead(fixture.store, {
+        ...fixture.input,
+        idempotencyKey: `${fixture.input.idempotencyKey}-second`,
+      }),
+    isConversionError("PROSPECT_LEAD_CONVERSION_ALREADY_COMPLETED"),
   );
 }
 
 function testLinkExistingAndOwnerIsolation() {
   const fixture = createApprovedFixture("link");
-  const lead = existingLead(
-    "lead-existing-current-owner",
-    fixture.teamId,
-    fixture.ownerId
-  );
+  const lead = existingLead("lead-existing-current-owner", fixture.teamId, fixture.ownerId);
   fixture.store.leads.push(lead);
   const result = convertProspectToLead(fixture.store, {
     ...fixture.input,
     mode: "link_existing",
-    existingLeadId: lead.id
+    existingLeadId: lead.id,
   });
   assert.equal(result.created, false);
   assert.equal(result.lead.id, lead.id);
@@ -662,25 +655,24 @@ function testLinkExistingAndOwnerIsolation() {
   assert.equal(fixture.store.leadActivities.length, 1);
 
   const inaccessible = createApprovedFixture("link-other-owner");
-  inaccessible.store.leads.push(existingLead(
-    "lead-existing-other-owner",
-    inaccessible.teamId,
-    inaccessible.otherOwnerId
-  ));
+  inaccessible.store.leads.push(
+    existingLead("lead-existing-other-owner", inaccessible.teamId, inaccessible.otherOwnerId),
+  );
   const before = {
     leads: structuredClone(inaccessible.store.leads),
     sources: structuredClone(inaccessible.store.leadSourceEvents),
     activities: structuredClone(inaccessible.store.leadActivities),
     prospects: structuredClone(inaccessible.store.tenantProspects),
-    events: structuredClone(inaccessible.store.prospectCoverageEvents)
+    events: structuredClone(inaccessible.store.prospectCoverageEvents),
   };
   assert.throws(
-    () => convertProspectToLead(inaccessible.store, {
-      ...inaccessible.input,
-      mode: "link_existing",
-      existingLeadId: "lead-existing-other-owner"
-    }),
-    isConversionError("PROSPECT_LEAD_CONVERSION_NOT_FOUND")
+    () =>
+      convertProspectToLead(inaccessible.store, {
+        ...inaccessible.input,
+        mode: "link_existing",
+        existingLeadId: "lead-existing-other-owner",
+      }),
+    isConversionError("PROSPECT_LEAD_CONVERSION_NOT_FOUND"),
   );
   assert.deepEqual(inaccessible.store.leads, before.leads);
   assert.deepEqual(inaccessible.store.leadSourceEvents, before.sources);
@@ -692,38 +684,42 @@ function testLinkExistingAndOwnerIsolation() {
 function testApprovalAndTenantGuards() {
   const missing = createApprovedFixture("missing-approval");
   assert.throws(
-    () => convertProspectToLead(missing.store, {
-      ...missing.input,
-      decisionId: "missing-decision"
-    }),
-    isConversionError("PROSPECT_LEAD_CONVERSION_NOT_APPROVED")
+    () =>
+      convertProspectToLead(missing.store, {
+        ...missing.input,
+        decisionId: "missing-decision",
+      }),
+    isConversionError("PROSPECT_LEAD_CONVERSION_NOT_APPROVED"),
   );
 
   const stale = createApprovedFixture("stale-approval");
   assert.throws(
-    () => convertProspectToLead(stale.store, {
-      ...stale.input,
-      convertedAt: at(90)
-    }),
-    isConversionError("PROSPECT_LEAD_CONVERSION_STALE")
+    () =>
+      convertProspectToLead(stale.store, {
+        ...stale.input,
+        convertedAt: at(90),
+      }),
+    isConversionError("PROSPECT_LEAD_CONVERSION_STALE"),
   );
 
   const owner = createApprovedFixture("owner-isolation");
   assert.throws(
-    () => convertProspectToLead(owner.store, {
-      ...owner.input,
-      ownerId: owner.otherOwnerId
-    }),
-    isConversionError("PROSPECT_LEAD_CONVERSION_NOT_APPROVED")
+    () =>
+      convertProspectToLead(owner.store, {
+        ...owner.input,
+        ownerId: owner.otherOwnerId,
+      }),
+    isConversionError("PROSPECT_LEAD_CONVERSION_NOT_APPROVED"),
   );
 
   const team = createApprovedFixture("team-isolation");
   assert.throws(
-    () => convertProspectToLead(team.store, {
-      ...team.input,
-      teamId: "different-team"
-    }),
-    isConversionError("PROSPECT_LEAD_CONVERSION_NOT_FOUND")
+    () =>
+      convertProspectToLead(team.store, {
+        ...team.input,
+        teamId: "different-team",
+      }),
+    isConversionError("PROSPECT_LEAD_CONVERSION_NOT_FOUND"),
   );
 }
 
@@ -739,14 +735,15 @@ function testDispositionGuards() {
       action,
       reasonCode: action === "do_not_contact" ? "OPTED_OUT" : "NOT_A_FIT",
       effectiveAt: at(14),
-      coverageSecret
+      coverageSecret,
     });
     assert.throws(
-      () => convertProspectToLead(fixture.store, {
-        ...fixture.input,
-        convertedAt: at(15)
-      }),
-      isConversionError("PROSPECT_LEAD_CONVERSION_NOT_ELIGIBLE")
+      () =>
+        convertProspectToLead(fixture.store, {
+          ...fixture.input,
+          convertedAt: at(15),
+        }),
+      isConversionError("PROSPECT_LEAD_CONVERSION_NOT_ELIGIBLE"),
     );
     assert.equal(fixture.store.leads.length, 0);
     assert.equal(fixture.store.leadSourceEvents.length, 0);
@@ -759,6 +756,4 @@ testLinkExistingAndOwnerIsolation();
 testApprovalAndTenantGuards();
 testDispositionGuards();
 
-console.log(
-  "Prospect human-confirmed lead conversion memory tests passed"
-);
+console.log("Prospect human-confirmed lead conversion memory tests passed");

@@ -70,7 +70,10 @@ export function assertMysqlDataImportToken(value: string | undefined) {
 }
 
 export class MysqlDataImportError extends Error {
-  constructor(public readonly status: number, message: string) {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -100,42 +103,51 @@ async function ensureImportSchema(pool: Pool | PoolConnection) {
     ["processed_tables", "INT UNSIGNED NOT NULL DEFAULT 0"],
     ["total_rows", "BIGINT UNSIGNED NOT NULL DEFAULT 0"],
     ["processed_rows", "BIGINT UNSIGNED NOT NULL DEFAULT 0"],
-    ["events_json", "JSON NULL"]
+    ["events_json", "JSON NULL"],
   ];
   const [columnRows] = await pool.query(
-    "SELECT COLUMN_NAME AS column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='goodjob_data_import_jobs'"
+    "SELECT COLUMN_NAME AS column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='goodjob_data_import_jobs'",
   );
-  const existing = new Set((columnRows as Array<{ column_name: string }>).map((row) => String(row.column_name)));
+  const existing = new Set(
+    (columnRows as Array<{ column_name: string }>).map((row) => String(row.column_name)),
+  );
   for (const [column, definition] of additions) {
     if (!existing.has(column)) {
       try {
-        await pool.query(`ALTER TABLE goodjob_data_import_jobs ADD COLUMN \`${column}\` ${definition}`);
+        await pool.query(
+          `ALTER TABLE goodjob_data_import_jobs ADD COLUMN \`${column}\` ${definition}`,
+        );
       } catch (err: any) {
         // Ignore "Duplicate column name" errors (ER_DUP_FIELDNAME / errno 1060)
         // Can happen due to concurrent calls or information_schema caching
-        if (err?.errno !== 1060 && err?.code !== 'ER_DUP_FIELDNAME') throw err;
+        if (err?.errno !== 1060 && err?.code !== "ER_DUP_FIELDNAME") throw err;
       }
     }
   }
 }
 
-function importEvent(stage: string, message: string, input: Partial<MysqlImportEvent> = {}): MysqlImportEvent {
+function importEvent(
+  stage: string,
+  message: string,
+  input: Partial<MysqlImportEvent> = {},
+): MysqlImportEvent {
   return {
     id: `dbie_${randomUUID()}`,
     at: new Date().toISOString(),
     level: input.level || "info",
     stage,
     table: input.table || "",
-    message
+    message,
   };
 }
 
 function rowToSummary(row: Record<string, any>): MysqlImportJobSummary {
   let tableStats: MysqlImportJobSummary["tableStats"] = {};
   try {
-    tableStats = typeof row.table_stats_json === "string"
-      ? JSON.parse(row.table_stats_json)
-      : row.table_stats_json || {};
+    tableStats =
+      typeof row.table_stats_json === "string"
+        ? JSON.parse(row.table_stats_json)
+        : row.table_stats_json || {};
   } catch {
     tableStats = {};
   }
@@ -146,7 +158,14 @@ function rowToSummary(row: Record<string, any>): MysqlImportJobSummary {
     fileSize: Number(row.file_size || 0),
     fileSha256: String(row.file_sha256),
     conflictMode: row.conflict_mode === "overwrite" ? "overwrite" : "skip",
-    status: row.import_status === "completed" ? "completed" : row.import_status === "failed" ? "failed" : row.import_status === "cancelled" ? "cancelled" : "running",
+    status:
+      row.import_status === "completed"
+        ? "completed"
+        : row.import_status === "failed"
+          ? "failed"
+          : row.import_status === "cancelled"
+            ? "cancelled"
+            : "running",
     phase: String(row.phase || row.import_status || "running"),
     currentTable: String(row.current_table || ""),
     totalTables: Number(row.total_tables || 0),
@@ -160,13 +179,15 @@ function rowToSummary(row: Record<string, any>): MysqlImportJobSummary {
     errorMessage: String(row.error_message || ""),
     events: (() => {
       try {
-        return typeof row.events_json === "string" ? JSON.parse(row.events_json) : row.events_json || [];
+        return typeof row.events_json === "string"
+          ? JSON.parse(row.events_json)
+          : row.events_json || [];
       } catch {
         return [];
       }
     })(),
     createdAt: new Date(row.created_at).toISOString(),
-    completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : ""
+    completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : "",
   };
 }
 
@@ -209,12 +230,26 @@ export async function beginMysqlDataImport(input: {
   try {
     await ensureImportSchema(pool);
     const id = `dbi_${randomUUID()}`;
-    const tableRows = Object.fromEntries(Object.entries(input.tableRows || {})
-      .filter(([table, rows]) => /^[A-Za-z0-9_]+$/u.test(table) && Number.isInteger(rows) && rows >= 0)
-      .slice(0, 500));
-    const tableStats = Object.fromEntries(Object.entries(tableRows).map(([table, total]) => [table, { total, imported: 0, skipped: 0, failed: 0 }]));
+    const tableRows = Object.fromEntries(
+      Object.entries(input.tableRows || {})
+        .filter(
+          ([table, rows]) => /^[A-Za-z0-9_]+$/u.test(table) && Number.isInteger(rows) && rows >= 0,
+        )
+        .slice(0, 500),
+    );
+    const tableStats = Object.fromEntries(
+      Object.entries(tableRows).map(([table, total]) => [
+        table,
+        { total, imported: 0, skipped: 0, failed: 0 },
+      ]),
+    );
     const totalRows = Object.values(tableRows).reduce((sum, value) => sum + Number(value || 0), 0);
-    const events = [importEvent("queued", `迁移任务已建立，共 ${Object.keys(tableRows).length} 张表、${totalRows} 条记录${input.ignoredStatements ? `，忽略 ${input.ignoredStatements} 条非数据语句` : ""}`)];
+    const events = [
+      importEvent(
+        "queued",
+        `迁移任务已建立，共 ${Object.keys(tableRows).length} 张表、${totalRows} 条记录${input.ignoredStatements ? `，忽略 ${input.ignoredStatements} 条非数据语句` : ""}`,
+      ),
+    ];
     await pool.query(
       `INSERT INTO goodjob_data_import_jobs
        (id, actor_id, file_name, file_size, file_sha256, conflict_mode, import_status,
@@ -222,9 +257,17 @@ export async function beginMysqlDataImport(input: {
         imported_rows, skipped_rows, failed_rows, table_stats_json, events_json, created_at)
        VALUES (?, ?, ?, ?, ?, ?, 'running','schema','',?,0,?,0,0,0,0,?,?,NOW(3))`,
       [
-        id, input.actorId, input.fileName.slice(0, 255), input.fileSize, input.fileSha256, input.conflictMode,
-        Object.keys(tableRows).length, totalRows, JSON.stringify(tableStats), JSON.stringify(events)
-      ]
+        id,
+        input.actorId,
+        input.fileName.slice(0, 255),
+        input.fileSize,
+        input.fileSha256,
+        input.conflictMode,
+        Object.keys(tableRows).length,
+        totalRows,
+        JSON.stringify(tableStats),
+        JSON.stringify(events),
+      ],
     );
     return getMysqlDataImport(id, input.actorId);
   } finally {
@@ -236,7 +279,10 @@ export async function listMysqlDataImports(limit = 30) {
   const pool = createImportPool();
   try {
     await ensureImportSchema(pool);
-    const [rows] = await pool.query("SELECT * FROM goodjob_data_import_jobs ORDER BY created_at DESC LIMIT ?", [Math.max(1, Math.min(100, limit))]);
+    const [rows] = await pool.query(
+      "SELECT * FROM goodjob_data_import_jobs ORDER BY created_at DESC LIMIT ?",
+      [Math.max(1, Math.min(100, limit))],
+    );
     return (rows as Array<Record<string, any>>).map(rowToSummary);
   } finally {
     await pool.end();
@@ -249,7 +295,7 @@ export async function getMysqlDataImport(id: string, actorId: string) {
     await ensureImportSchema(pool);
     const [rows] = await pool.query(
       "SELECT * FROM goodjob_data_import_jobs WHERE id = ? AND actor_id = ? LIMIT 1",
-      [id, actorId]
+      [id, actorId],
     );
     const row = (rows as Array<Record<string, any>>)[0];
     if (!row) throw new MysqlDataImportError(404, "数据库迁移任务不存在");
@@ -276,11 +322,16 @@ async function currentTableSchema(connection: PoolConnection, table: string) {
      FROM information_schema.columns
      WHERE table_schema = DATABASE() AND table_name = ?
      ORDER BY ORDINAL_POSITION`,
-    [table]
+    [table],
   );
   const columns = new Map<string, { primary: boolean }>();
   for (const row of rows as Array<Record<string, any>>) {
-    if (String(row.extra || "").toLowerCase().includes("generated")) continue;
+    if (
+      String(row.extra || "")
+        .toLowerCase()
+        .includes("generated")
+    )
+      continue;
     columns.set(String(row.column_name), { primary: String(row.column_key) === "PRI" });
   }
   return columns;
@@ -291,7 +342,7 @@ function mergeTableStats(
   table: string,
   imported: number,
   skipped: number,
-  failed: number
+  failed: number,
 ) {
   const existing = current[table] || { total: 0, imported: 0, skipped: 0, failed: 0 };
   return {
@@ -300,8 +351,8 @@ function mergeTableStats(
       imported: existing.imported + imported,
       skipped: existing.skipped + skipped,
       failed: existing.failed + failed,
-      total: existing.total || 0
-    }
+      total: existing.total || 0,
+    },
   };
 }
 
@@ -319,7 +370,11 @@ export async function importMysqlDataBatch(input: {
   if (!input.rows.length || input.rows.length > 100) {
     throw new MysqlDataImportError(400, "每个迁移批次必须包含 1 到 100 行数据");
   }
-  if (!input.columns.length || input.columns.length > 300 || new Set(input.columns).size !== input.columns.length) {
+  if (
+    !input.columns.length ||
+    input.columns.length > 300 ||
+    new Set(input.columns).size !== input.columns.length
+  ) {
     throw new MysqlDataImportError(400, "迁移字段列表无效");
   }
   const pool = createImportPool();
@@ -327,12 +382,14 @@ export async function importMysqlDataBatch(input: {
   let lockAcquired = false;
   try {
     await ensureImportSchema(connection);
-    const [lockRows] = await connection.query("SELECT GET_LOCK(?, 30) AS acquired", [IMPORT_LOCK_NAME]);
+    const [lockRows] = await connection.query("SELECT GET_LOCK(?, 30) AS acquired", [
+      IMPORT_LOCK_NAME,
+    ]);
     lockAcquired = Number((lockRows as Array<{ acquired: number }>)[0]?.acquired || 0) === 1;
     if (!lockAcquired) throw new MysqlDataImportError(409, "另一个数据库迁移任务正在执行");
     const [jobRows] = await connection.query(
       "SELECT * FROM goodjob_data_import_jobs WHERE id = ? AND actor_id = ? FOR UPDATE",
-      [input.jobId, input.actorId]
+      [input.jobId, input.actorId],
     );
     const jobRow = (jobRows as Array<Record<string, any>>)[0];
     if (!jobRow || jobRow.import_status !== "running") {
@@ -342,21 +399,39 @@ export async function importMysqlDataBatch(input: {
     const summary = rowToSummary(jobRow);
     const startingTable = summary.currentTable !== input.table;
     const events = [...summary.events];
-    if (startingTable) events.push(importEvent("table", `开始迁移 ${input.table}`, { table: input.table }));
+    if (startingTable)
+      events.push(importEvent("table", `开始迁移 ${input.table}`, { table: input.table }));
     if (!schema.size) {
       const skipped = input.rows.length;
       const stats = mergeTableStats(summary.tableStats, input.table, 0, skipped, 0);
-      if (input.tableComplete) events.push(importEvent("table", `${input.table} 在当前版本不存在，已跳过`, { table: input.table, level: "warning" }));
+      if (input.tableComplete)
+        events.push(
+          importEvent("table", `${input.table} 在当前版本不存在，已跳过`, {
+            table: input.table,
+            level: "warning",
+          }),
+        );
       await connection.query(
         `UPDATE goodjob_data_import_jobs SET skipped_rows=skipped_rows+?, processed_rows=processed_rows+?,
          processed_tables=processed_tables+?, phase='data', current_table=?, table_stats_json=?, events_json=? WHERE id=?`,
-        [skipped, input.rows.length, input.tableComplete ? 1 : 0, input.table, JSON.stringify(stats), JSON.stringify(events.slice(-500)), input.jobId]
+        [
+          skipped,
+          input.rows.length,
+          input.tableComplete ? 1 : 0,
+          input.table,
+          JSON.stringify(stats),
+          JSON.stringify(events.slice(-500)),
+          input.jobId,
+        ],
       );
       return { imported: 0, skipped, failed: 0, unsupported: true };
     }
     for (const column of input.columns) {
       if (!/^[A-Za-z0-9_]+$/.test(column) || !schema.has(column)) {
-        throw new MysqlDataImportError(400, `数据表 ${input.table} 包含当前版本不存在的字段 ${column}`);
+        throw new MysqlDataImportError(
+          400,
+          `数据表 ${input.table} 包含当前版本不存在的字段 ${column}`,
+        );
       }
     }
     for (const row of input.rows) {
@@ -367,7 +442,8 @@ export async function importMysqlDataBatch(input: {
     const quotedColumns = input.columns.map((column) => `\`${column}\``).join(",");
     const valueGroup = `(${input.columns.map(() => "?").join(",")})`;
     const values = input.rows.flatMap((row) => row.map(decodeValue));
-    const mode: MysqlImportConflictMode = jobRow.conflict_mode === "overwrite" ? "overwrite" : "skip";
+    const mode: MysqlImportConflictMode =
+      jobRow.conflict_mode === "overwrite" ? "overwrite" : "skip";
     let sql = `${mode === "skip" ? "INSERT IGNORE" : "INSERT"} INTO \`${input.table}\` (${quotedColumns}) VALUES ${input.rows.map(() => valueGroup).join(",")}`;
     if (mode === "overwrite") {
       const updateColumns = input.columns.filter((column) => !schema.get(column)?.primary);
@@ -384,13 +460,29 @@ export async function importMysqlDataBatch(input: {
     const imported = mode === "skip" ? Math.min(input.rows.length, affected) : input.rows.length;
     const skipped = mode === "skip" ? Math.max(0, input.rows.length - imported) : 0;
     const stats = mergeTableStats(summary.tableStats, input.table, imported, skipped, 0);
-    if (input.tableComplete) events.push(importEvent("table", `${input.table} 迁移完成：写入 ${stats[input.table]!.imported}，跳过 ${stats[input.table]!.skipped}`, { table: input.table, level: "success" }));
+    if (input.tableComplete)
+      events.push(
+        importEvent(
+          "table",
+          `${input.table} 迁移完成：写入 ${stats[input.table]!.imported}，跳过 ${stats[input.table]!.skipped}`,
+          { table: input.table, level: "success" },
+        ),
+      );
     await connection.query(
       `UPDATE goodjob_data_import_jobs
        SET imported_rows=imported_rows+?, skipped_rows=skipped_rows+?, processed_rows=processed_rows+?,
            processed_tables=processed_tables+?, phase='data', current_table=?, table_stats_json=?, events_json=?
        WHERE id=?`,
-      [imported, skipped, input.rows.length, input.tableComplete ? 1 : 0, input.table, JSON.stringify(stats), JSON.stringify(events.slice(-500)), input.jobId]
+      [
+        imported,
+        skipped,
+        input.rows.length,
+        input.tableComplete ? 1 : 0,
+        input.table,
+        JSON.stringify(stats),
+        JSON.stringify(events.slice(-500)),
+        input.jobId,
+      ],
     );
     await connection.commit();
     return { imported, skipped, failed: 0, unsupported: false };
@@ -404,18 +496,28 @@ export async function importMysqlDataBatch(input: {
       try {
         const [rows] = await connection.query(
           "SELECT * FROM goodjob_data_import_jobs WHERE id=? AND actor_id=? AND import_status='running' LIMIT 1",
-          [input.jobId, input.actorId]
+          [input.jobId, input.actorId],
         );
         const row = (rows as Array<Record<string, any>>)[0];
         if (row) {
           const summary = rowToSummary(row);
           const stats = mergeTableStats(summary.tableStats, input.table, 0, 0, input.rows.length);
           const message = error instanceof Error ? error.message : "数据批次迁移失败";
-          const events = [...summary.events, importEvent("table", message, { table: input.table, level: "error" })].slice(-500);
+          const events = [
+            ...summary.events,
+            importEvent("table", message, { table: input.table, level: "error" }),
+          ].slice(-500);
           await connection.query(
             `UPDATE goodjob_data_import_jobs SET failed_rows=failed_rows+?, processed_rows=processed_rows+?,
              current_table=?, table_stats_json=?, events_json=? WHERE id=?`,
-            [input.rows.length, input.rows.length, input.table, JSON.stringify(stats), JSON.stringify(events), input.jobId]
+            [
+              input.rows.length,
+              input.rows.length,
+              input.table,
+              JSON.stringify(stats),
+              JSON.stringify(events),
+              input.jobId,
+            ],
           );
         }
       } catch {
@@ -440,12 +542,19 @@ export async function completeMysqlDataImport(jobId: string, actorId: string) {
   try {
     await ensureImportSchema(pool);
     const current = await getMysqlDataImport(jobId, actorId);
-    const events = [...current.events, importEvent("completed", `迁移完成：写入 ${current.importedRows}，跳过 ${current.skippedRows}`, { level: "success" })].slice(-500);
+    const events = [
+      ...current.events,
+      importEvent(
+        "completed",
+        `迁移完成：写入 ${current.importedRows}，跳过 ${current.skippedRows}`,
+        { level: "success" },
+      ),
+    ].slice(-500);
     await pool.query(
       `UPDATE goodjob_data_import_jobs
        SET import_status='completed', phase='completed', current_table='', events_json=?, completed_at=NOW(3)
        WHERE id=? AND actor_id=? AND import_status='running'`,
-      [JSON.stringify(events), jobId, actorId]
+      [JSON.stringify(events), jobId, actorId],
     );
     return getMysqlDataImport(jobId, actorId);
   } finally {
@@ -458,12 +567,15 @@ export async function failMysqlDataImport(jobId: string, actorId: string, messag
   try {
     await ensureImportSchema(pool);
     const current = await getMysqlDataImport(jobId, actorId);
-    const events = [...current.events, importEvent("failed", message, { table: current.currentTable, level: "error" })].slice(-500);
+    const events = [
+      ...current.events,
+      importEvent("failed", message, { table: current.currentTable, level: "error" }),
+    ].slice(-500);
     await pool.query(
       `UPDATE goodjob_data_import_jobs
        SET import_status='failed', phase='failed', error_message=?, events_json=?, completed_at=NOW(3)
        WHERE id=? AND actor_id=? AND import_status='running'`,
-      [message.slice(0, 500), JSON.stringify(events), jobId, actorId]
+      [message.slice(0, 500), JSON.stringify(events), jobId, actorId],
     );
   } finally {
     await pool.end();
@@ -476,11 +588,14 @@ export async function cancelMysqlDataImport(jobId: string, actorId: string) {
     await ensureImportSchema(pool);
     const current = await getMysqlDataImport(jobId, actorId);
     if (current.status !== "running") return current;
-    const events = [...current.events, importEvent("cancelled", "管理员已取消迁移", { level: "warning" })].slice(-500);
+    const events = [
+      ...current.events,
+      importEvent("cancelled", "管理员已取消迁移", { level: "warning" }),
+    ].slice(-500);
     await pool.query(
       `UPDATE goodjob_data_import_jobs SET import_status='cancelled', phase='cancelled', events_json=?, completed_at=NOW(3)
        WHERE id=? AND actor_id=? AND import_status='running'`,
-      [JSON.stringify(events), jobId, actorId]
+      [JSON.stringify(events), jobId, actorId],
     );
     return getMysqlDataImport(jobId, actorId);
   } finally {

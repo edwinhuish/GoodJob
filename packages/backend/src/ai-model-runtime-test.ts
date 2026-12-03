@@ -4,17 +4,14 @@ import {
   callAiModel,
   callAiModelWithWebSearch,
   extractJsonObject,
-  readAiJson
+  readAiJson,
 } from "./ai-model-runtime.js";
 import {
   AI_SEARCH_ADAPTER_VERSION,
   aiSearchTimeoutMs,
-  createAiSearchProvider
+  createAiSearchProvider,
 } from "./ai-search-provider.js";
-import {
-  ProviderHttpStatusError,
-  providerErrorFromUnknown
-} from "./provider-contract.js";
+import { ProviderHttpStatusError, providerErrorFromUnknown } from "./provider-contract.js";
 import { setProviderHttpTestTransport } from "./provider-http-client.js";
 import { executeProviderSearch } from "./provider-runtime.js";
 import { providerSnapshotVersionsMatch } from "./prospect-provider-dispatcher.js";
@@ -35,43 +32,40 @@ if (originalAiSearchTimeout === undefined) {
   process.env.AI_SEARCH_TIMEOUT_MS = originalAiSearchTimeout;
 }
 
+assert.deepEqual(extractJsonObject('{"done":true,"steps":[]}\n补充说明：任务规划完成。'), {
+  done: true,
+  steps: [],
+});
 assert.deepEqual(
-  extractJsonObject('{"done":true,"steps":[]}\n补充说明：任务规划完成。'),
-  { done: true, steps: [] }
+  extractJsonObject(
+    '计划如下：{"summary":"包含 { 花括号 } 的文本","steps":[]}。额外示例：{"ignored":true}',
+  ),
+  { summary: "包含 { 花括号 } 的文本", steps: [] },
 );
-assert.deepEqual(
-  extractJsonObject('计划如下：{"summary":"包含 { 花括号 } 的文本","steps":[]}。额外示例：{"ignored":true}'),
-  { summary: "包含 { 花括号 } 的文本", steps: [] }
-);
-assert.deepEqual(
-  extractJsonObject('```json\n{"done":false}\n```'),
-  { done: false }
-);
+assert.deepEqual(extractJsonObject('```json\n{"done":false}\n```'), { done: false });
 // 2026-11-28 Lfind 实测回归：深处一个键名缺开头引号，不能退回内层对象把整份结果丢掉
 {
-  const broken = '{"version":"goodjob-lfind-v1","summary":{"target":"t"},"opportunities":[{"company":"A","sources":[{"url":"https://a.example","title":"A",authenticity":"official"}]}]}';
-  const parsed = extractJsonObject(broken) as { version?: string; opportunities?: Array<{ sources: Array<{ authenticity: string }> }> };
+  const broken =
+    '{"version":"goodjob-lfind-v1","summary":{"target":"t"},"opportunities":[{"company":"A","sources":[{"url":"https://a.example","title":"A",authenticity":"official"}]}]}';
+  const parsed = extractJsonObject(broken) as {
+    version?: string;
+    opportunities?: Array<{ sources: Array<{ authenticity: string }> }>;
+  };
   assert.equal(parsed.version, "goodjob-lfind-v1", "必须返回最外层对象，而不是内层的 summary");
-  assert.equal(parsed.opportunities?.[0]?.sources[0]?.authenticity, "official", "缺开头引号的键名被修复");
+  assert.equal(
+    parsed.opportunities?.[0]?.sources[0]?.authenticity,
+    "official",
+    "缺开头引号的键名被修复",
+  );
 }
 // 模型手误容错（只在原样解析失败后启用修复）：全角标点 / 字符串里的裸换行 / 尾随逗号
-assert.deepEqual(
-  extractJsonObject('｛"done"：true，｝'),
-  { done: true }
-);
-assert.deepEqual(
-  extractJsonObject('{"note":"第一行\n第二行"}'),
-  { note: "第一行\n第二行" }
-);
-assert.deepEqual(
-  extractJsonObject('{"steps":[1,2,],}'),
-  { steps: [1, 2] }
-);
+assert.deepEqual(extractJsonObject('｛"done"：true，｝'), { done: true });
+assert.deepEqual(extractJsonObject('{"note":"第一行\n第二行"}'), { note: "第一行\n第二行" });
+assert.deepEqual(extractJsonObject('{"steps":[1,2,],}'), { steps: [1, 2] });
 // 修复层不能误伤正常内容：字符串内部的中文引号要原样保留
-assert.deepEqual(
-  extractJsonObject('{"summary":"客户说“下周回复”"}'),
-  { summary: "客户说“下周回复”" }
-);
+assert.deepEqual(extractJsonObject('{"summary":"客户说“下周回复”"}'), {
+  summary: "客户说“下周回复”",
+});
 
 function config(overrides: Partial<AiModelConfig> = {}): AiModelConfig {
   return {
@@ -92,19 +86,22 @@ function config(overrides: Partial<AiModelConfig> = {}): AiModelConfig {
     ownerId: "owner_test",
     teamId: "team_test",
     updatedAt: "2026-07-22T00:00:00.000Z",
-    ...overrides
+    ...overrides,
   };
 }
 
-const rejected = new Response(JSON.stringify({
-  error: {
-    code: "unsupported_parameter",
-    message: "Unsupported parameter temperature; token=sk-secretvalue123"
-  }
-}), {
-  status: 400,
-  headers: { "content-type": "application/json" }
-});
+const rejected = new Response(
+  JSON.stringify({
+    error: {
+      code: "unsupported_parameter",
+      message: "Unsupported parameter temperature; token=sk-secretvalue123",
+    },
+  }),
+  {
+    status: 400,
+    headers: { "content-type": "application/json" },
+  },
+);
 let rejectedError: unknown;
 try {
   await readAiJson(rejected);
@@ -122,33 +119,34 @@ assert.match(normalized.publicMessage, /unsupported_parameter.*temperature/u);
 
 const requestBodies: Array<Record<string, unknown>> = [];
 const requestUrls: string[] = [];
-const adaptiveContent = await callAiModel(
-  config(),
-  "return json",
-  4_000,
-  async (url, init) => {
-    requestUrls.push(url);
-    requestBodies.push(JSON.parse(String(init?.body || "{}")) as Record<string, unknown>);
-    if (requestBodies.length === 1) {
-      return new Response(JSON.stringify({
+const adaptiveContent = await callAiModel(config(), "return json", 4_000, async (url, init) => {
+  requestUrls.push(url);
+  requestBodies.push(JSON.parse(String(init?.body || "{}")) as Record<string, unknown>);
+  if (requestBodies.length === 1) {
+    return new Response(
+      JSON.stringify({
         error: {
           code: "unsupported_parameter",
-          message: "temperature is not supported by this model"
-        }
-      }), { status: 400, headers: { "content-type": "application/json" } });
-    }
-    return new Response(JSON.stringify({
-      choices: [{ message: { content: "{\"companies\":[]}" } }]
-    }), { status: 200, headers: { "content-type": "application/json" } });
+          message: "temperature is not supported by this model",
+        },
+      }),
+      { status: 400, headers: { "content-type": "application/json" } },
+    );
   }
-);
-assert.equal(adaptiveContent, "{\"companies\":[]}");
+  return new Response(
+    JSON.stringify({
+      choices: [{ message: { content: '{"companies":[]}' } }],
+    }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  );
+});
+assert.equal(adaptiveContent, '{"companies":[]}');
 assert.equal(requestBodies.length, 2);
 assert.equal("temperature" in requestBodies[0]!, true);
 assert.equal("temperature" in requestBodies[1]!, false);
 assert.deepEqual(requestUrls, [
   "https://model.example/v1/chat/completions",
-  "https://model.example/v1/chat/completions"
+  "https://model.example/v1/chat/completions",
 ]);
 
 let emptyContentCalls = 0;
@@ -158,16 +156,21 @@ const recoveredEmptyContent = await callAiModel(
   4_000,
   async () => {
     emptyContentCalls += 1;
-    return new Response(JSON.stringify({
-      choices: [{
-        message: { content: emptyContentCalls === 1 ? "" : "{\"done\":true}" },
-        finish_reason: "stop"
-      }]
-    }), { status: 200, headers: { "content-type": "application/json" } });
-  }
+    return new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: { content: emptyContentCalls === 1 ? "" : '{"done":true}' },
+            finish_reason: "stop",
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  },
 );
 assert.equal(emptyContentCalls, 2);
-assert.equal(recoveredEmptyContent, "{\"done\":true}");
+assert.equal(recoveredEmptyContent, '{"done":true}');
 
 let repairedEmptyContentCalls = 0;
 const repairedEmptyContent = await callAiModel(
@@ -176,39 +179,63 @@ const repairedEmptyContent = await callAiModel(
   4_000,
   async (_url, init) => {
     repairedEmptyContentCalls += 1;
-    const body = JSON.parse(String(init?.body || "{}")) as { messages?: Array<{ content?: string }> };
-    const repairRequested = body.messages?.some((item) => String(item.content || "").includes("上一次响应以 finish_reason=stop 结束"));
-    return new Response(JSON.stringify({
-      choices: [{
-        message: { content: repairRequested ? "{\"done\":true}" : "" },
-        finish_reason: "stop"
-      }]
-    }), { status: 200, headers: { "content-type": "application/json" } });
-  }
+    const body = JSON.parse(String(init?.body || "{}")) as {
+      messages?: Array<{ content?: string }>;
+    };
+    const repairRequested = body.messages?.some((item) =>
+      String(item.content || "").includes("上一次响应以 finish_reason=stop 结束"),
+    );
+    return new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: { content: repairRequested ? '{"done":true}' : "" },
+            finish_reason: "stop",
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  },
 );
 assert.equal(repairedEmptyContentCalls, 2);
-assert.equal(repairedEmptyContent, "{\"done\":true}");
+assert.equal(repairedEmptyContent, '{"done":true}');
 
 const toolArgumentsContent = await callAiModel(
   config(),
   "return evaluation json",
   4_000,
-  async () => new Response(JSON.stringify({
-    choices: [{ message: { content: "", tool_calls: [{ function: { arguments: "{\"done\":true}" } }] }, finish_reason: "tool_calls" }]
-  }), { status: 200, headers: { "content-type": "application/json" } })
+  async () =>
+    new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: { content: "", tool_calls: [{ function: { arguments: '{"done":true}' } }] },
+            finish_reason: "tool_calls",
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ),
 );
-assert.equal(toolArgumentsContent, "{\"done\":true}");
+assert.equal(toolArgumentsContent, '{"done":true}');
 
 const reasoningJsonContent = await callAiModel(
   config(),
   "return evaluation json",
   4_000,
-  async () => new Response(JSON.stringify({
-    choices: [{
-      message: { content: "", reasoning_content: "analysis\n{\"done\":true}" },
-      finish_reason: "stop"
-    }]
-  }), { status: 200, headers: { "content-type": "application/json" } })
+  async () =>
+    new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: { content: "", reasoning_content: 'analysis\n{"done":true}' },
+            finish_reason: "stop",
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ),
 );
 assert.match(reasoningJsonContent, /\{"done":true\}/u);
 
@@ -216,17 +243,20 @@ const reasoningBodies: Array<Record<string, unknown>> = [];
 await callAiModel(
   config({
     baseUrl: "https://model.example/v1",
-    model: "gpt-5-mini"
+    model: "gpt-5-mini",
   }),
   "return json",
   4_000,
   async (url, init) => {
     assert.equal(url, "https://model.example/v1/chat/completions");
     reasoningBodies.push(JSON.parse(String(init?.body || "{}")) as Record<string, unknown>);
-    return new Response(JSON.stringify({
-      choices: [{ message: { content: [{ text: "{\"ok\":true}" }] } }]
-    }), { status: 200, headers: { "content-type": "application/json" } });
-  }
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: [{ text: '{"ok":true}' }] } }],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  },
 );
 assert.equal(reasoningBodies.length, 1);
 assert.equal("temperature" in reasoningBodies[0]!, false);
@@ -239,48 +269,80 @@ const webSearchResult = await callAiModelWithWebSearch(
   async (url, init) => {
     assert.equal(url, "https://model.example/v1/responses");
     webSearchRequest = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
-    return new Response(JSON.stringify({
-      output: [
-        { type: "web_search_call", action: { query: "Example Company official profile" } },
-        {
-          type: "message",
-          content: [{
-            type: "output_text",
-            text: "{\"summary\":\"Verified company\"}",
-            annotations: [
-              { type: "url_citation", title: "Official profile", url: "https://example.com/company", start_index: 0, end_index: 20 },
-              { type: "url_citation", title: "Duplicate", url: "https://example.com/company", start_index: 0, end_index: 20 },
-              { type: "url_citation", title: "Unsafe", url: "http://unsafe.example/company", start_index: 0, end_index: 20 }
-            ]
-          }]
-        }
-      ]
-    }), { status: 200, headers: { "content-type": "application/json" } });
-  }
+    return new Response(
+      JSON.stringify({
+        output: [
+          { type: "web_search_call", action: { query: "Example Company official profile" } },
+          {
+            type: "message",
+            content: [
+              {
+                type: "output_text",
+                text: '{"summary":"Verified company"}',
+                annotations: [
+                  {
+                    type: "url_citation",
+                    title: "Official profile",
+                    url: "https://example.com/company",
+                    start_index: 0,
+                    end_index: 20,
+                  },
+                  {
+                    type: "url_citation",
+                    title: "Duplicate",
+                    url: "https://example.com/company",
+                    start_index: 0,
+                    end_index: 20,
+                  },
+                  {
+                    type: "url_citation",
+                    title: "Unsafe",
+                    url: "http://unsafe.example/company",
+                    start_index: 0,
+                    end_index: 20,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  },
 );
 assert.equal((webSearchRequest.tools as Array<{ type?: string }>)[0]?.type, "web_search");
 assert.equal(webSearchResult.usedSearch, true);
 assert.deepEqual(webSearchResult.queries, ["Example Company official profile"]);
-assert.deepEqual(webSearchResult.citations.map((item) => item.url), ["https://example.com/company"]);
+assert.deepEqual(
+  webSearchResult.citations.map((item) => item.url),
+  ["https://example.com/company"],
+);
 assert.match(webSearchResult.content, /Verified company/u);
 
 const runtimeProvider = createAiSearchProvider(config());
 assert.equal(runtimeProvider.adapterVersion, AI_SEARCH_ADAPTER_VERSION);
 assert.equal(runtimeProvider.contractVersion, "1.0");
-assert.equal(providerSnapshotVersionsMatch({
-  providerCode: "ai_search",
-  runtimeAdapterVersion: runtimeProvider.adapterVersion,
-  runtimeContractVersion: runtimeProvider.contractVersion,
-  snapshotAdapterVersion: AI_SEARCH_ADAPTER_VERSION,
-  snapshotContractVersion: "search_run_control_plane_v1"
-}), true);
-assert.equal(providerSnapshotVersionsMatch({
-  providerCode: "other_provider",
-  runtimeAdapterVersion: runtimeProvider.adapterVersion,
-  runtimeContractVersion: runtimeProvider.contractVersion,
-  snapshotAdapterVersion: AI_SEARCH_ADAPTER_VERSION,
-  snapshotContractVersion: "search_run_control_plane_v1"
-}), false);
+assert.equal(
+  providerSnapshotVersionsMatch({
+    providerCode: "ai_search",
+    runtimeAdapterVersion: runtimeProvider.adapterVersion,
+    runtimeContractVersion: runtimeProvider.contractVersion,
+    snapshotAdapterVersion: AI_SEARCH_ADAPTER_VERSION,
+    snapshotContractVersion: "search_run_control_plane_v1",
+  }),
+  true,
+);
+assert.equal(
+  providerSnapshotVersionsMatch({
+    providerCode: "other_provider",
+    runtimeAdapterVersion: runtimeProvider.adapterVersion,
+    runtimeContractVersion: runtimeProvider.contractVersion,
+    snapshotAdapterVersion: AI_SEARCH_ADAPTER_VERSION,
+    snapshotContractVersion: "search_run_control_plane_v1",
+  }),
+  false,
+);
 const runtimeCatalog: ProviderCatalogItem = {
   id: "provider_ai_search_test",
   code: "ai_search",
@@ -291,13 +353,7 @@ const runtimeCatalog: ProviderCatalogItem = {
   baseUrl: "https://model.example/v1/chat/completions",
   officialDocsUrl: "",
   capabilities: ["ai", "company"],
-  allowedFields: [
-    "company",
-    "officialWebsite",
-    "country",
-    "business",
-    "description"
-  ],
+  allowedFields: ["company", "officialWebsite", "country", "business", "description"],
   licensePolicy: { requiresKey: false },
   defaultRatePolicy: {},
   retentionPolicy: { mode: "none" },
@@ -305,14 +361,20 @@ const runtimeCatalog: ProviderCatalogItem = {
   version: "ai-runtime-test-v1",
   reviewedAt: "2026-07-22T00:00:00.000Z",
   createdAt: "2026-07-22T00:00:00.000Z",
-  updatedAt: "2026-07-22T00:00:00.000Z"
+  updatedAt: "2026-07-22T00:00:00.000Z",
 };
-setProviderHttpTestTransport(async () => new Response(JSON.stringify({
-  error: {
-    code: "model_not_found",
-    message: "The configured model does not exist or is unavailable"
-  }
-}), { status: 400, headers: { "content-type": "application/json" } }));
+setProviderHttpTestTransport(
+  async () =>
+    new Response(
+      JSON.stringify({
+        error: {
+          code: "model_not_found",
+          message: "The configured model does not exist or is unavailable",
+        },
+      }),
+      { status: 400, headers: { "content-type": "application/json" } },
+    ),
+);
 try {
   await assert.rejects(
     executeProviderSearch({
@@ -325,11 +387,11 @@ try {
         runShardId: "shard_test",
         requestId: "request_test",
         purpose: "ai_runtime_failure_test",
-        operation: "search"
+        operation: "search",
       },
       credential: {
         apiKey: "test-only-key",
-        baseUrl: "https://model.example/v1/chat/completions"
+        baseUrl: "https://model.example/v1/chat/completions",
       },
       query: {
         goal: "find distributors",
@@ -338,35 +400,45 @@ try {
         industry: "water treatment",
         customerType: "distributor",
         excludeKeywords: "",
-        limit: 5
+        limit: 5,
       },
-      onLogs: () => undefined
+      onLogs: () => undefined,
     }),
-    (error: unknown) => error instanceof Error
-      && "code" in error
-      && (error as { code?: unknown }).code === "AI_MODEL_REQUEST_REJECTED"
-      && error.message.includes("model_not_found")
-      && error.message.includes("configured model does not exist")
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      (error as { code?: unknown }).code === "AI_MODEL_REQUEST_REJECTED" &&
+      error.message.includes("model_not_found") &&
+      error.message.includes("configured model does not exist"),
   );
 } finally {
   setProviderHttpTestTransport(null);
 }
 
 await assert.rejects(
-  aiGenerateLeads({
-    goal: "find distributors",
-    productKeywords: "pump",
-    countries: "Germany",
-    industry: "water treatment",
-    customerType: "distributor",
-    excludeKeywords: "",
-    limit: 5
-  }, config(), async () => new Response(JSON.stringify({
-    choices: [{ message: { content: "I cannot return JSON" } }]
-  }), { status: 200, headers: { "content-type": "application/json" } })),
-  (error: unknown) => error instanceof Error
-    && "code" in error
-    && (error as { code?: unknown }).code === "AI_MODEL_RESPONSE_INVALID"
+  aiGenerateLeads(
+    {
+      goal: "find distributors",
+      productKeywords: "pump",
+      countries: "Germany",
+      industry: "water treatment",
+      customerType: "distributor",
+      excludeKeywords: "",
+      limit: 5,
+    },
+    config(),
+    async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "I cannot return JSON" } }],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  ),
+  (error: unknown) =>
+    error instanceof Error &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "AI_MODEL_RESPONSE_INVALID",
 );
 
 const leadQuery = {
@@ -376,41 +448,76 @@ const leadQuery = {
   industry: "lighting",
   customerType: "distributor",
   excludeKeywords: "",
-  limit: 2
+  limit: 2,
 };
 await assert.rejects(
   aiGenerateLeads(
     leadQuery,
     config({ provider: "openai", model: "gpt-5.5", webSearchStatus: "untested" }),
-    async () => new Response(JSON.stringify({ choices: [{ message: { content: "unused" } }] }), { status: 200 })
+    async () =>
+      new Response(JSON.stringify({ choices: [{ message: { content: "unused" } }] }), {
+        status: 200,
+      }),
   ),
-  (error: unknown) => error instanceof Error
-    && "code" in error
-    && (error as { code?: unknown }).code === "AI_WEB_SEARCH_NOT_TESTED"
+  (error: unknown) =>
+    error instanceof Error &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "AI_WEB_SEARCH_NOT_TESTED",
 );
 
 const verifiedLeads = await aiGenerateLeads(
   leadQuery,
-  config({ provider: "openai", model: "gpt-5.5", baseUrl: "https://model.example/v1", webSearchStatus: "passed" }),
+  config({
+    provider: "openai",
+    model: "gpt-5.5",
+    baseUrl: "https://model.example/v1",
+    webSearchStatus: "passed",
+  }),
   async (url) => {
     assert.equal(url, "https://model.example/v1/responses");
-    return new Response(JSON.stringify({
-      output: [
-        { type: "web_search_call", action: { query: "industrial lighting distributors United States" } },
-        {
-          type: "message",
-          content: [{
-            type: "output_text",
-            text: JSON.stringify({ companies: [
-              { company: "Example Lighting", website: "https://example.com/company", country: "United States", business: "Distributor" },
-              { company: "Uncited Lighting", website: "https://uncited.example", country: "United States", business: "Distributor" }
-            ] }),
-            annotations: [{ type: "url_citation", title: "Example official", url: "https://example.com/company" }]
-          }]
-        }
-      ]
-    }), { status: 200, headers: { "content-type": "application/json" } });
-  }
+    return new Response(
+      JSON.stringify({
+        output: [
+          {
+            type: "web_search_call",
+            action: { query: "industrial lighting distributors United States" },
+          },
+          {
+            type: "message",
+            content: [
+              {
+                type: "output_text",
+                text: JSON.stringify({
+                  companies: [
+                    {
+                      company: "Example Lighting",
+                      website: "https://example.com/company",
+                      country: "United States",
+                      business: "Distributor",
+                    },
+                    {
+                      company: "Uncited Lighting",
+                      website: "https://uncited.example",
+                      country: "United States",
+                      business: "Distributor",
+                    },
+                  ],
+                }),
+                annotations: [
+                  {
+                    type: "url_citation",
+                    title: "Example official",
+                    url: "https://example.com/company",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  },
 );
 assert.equal(verifiedLeads.length, 2);
 assert.equal(verifiedLeads[0]?.officialWebsite, "https://example.com/company");
@@ -419,53 +526,85 @@ assert.match(verifiedLeads[1]?.description || "", /未被 Web Search 引用确�
 
 const ordinaryModelLeads = await aiGenerateLeads(
   leadQuery,
-  config({ provider: "deepseek", model: "deepseek-chat", lastTestStatus: "passed", webSearchStatus: "unsupported" }),
-  async () => new Response(JSON.stringify({
-    choices: [{ message: { content: JSON.stringify({ companies: [{
-      company: "Ordinary Model Candidate",
-      website: "https://model-guessed.example",
-      country: "United States",
-      business: "Distributor"
-    }] }) } }]
-  }), { status: 200, headers: { "content-type": "application/json" } })
+  config({
+    provider: "deepseek",
+    model: "deepseek-chat",
+    lastTestStatus: "passed",
+    webSearchStatus: "unsupported",
+  }),
+  async () =>
+    new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                companies: [
+                  {
+                    company: "Ordinary Model Candidate",
+                    website: "https://model-guessed.example",
+                    country: "United States",
+                    business: "Distributor",
+                  },
+                ],
+              }),
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ),
 );
 assert.equal(ordinaryModelLeads[0]?.officialWebsite, "");
 assert.match(ordinaryModelLeads[0]?.description || "", /未被 Web Search 引用确认/u);
 
 await assert.rejects(
-  readAiJson(new Response("<html>Bad gateway</html>", {
-    status: 400,
-    headers: { "content-type": "text/html" }
-  })),
+  readAiJson(
+    new Response("<html>Bad gateway</html>", {
+      status: 400,
+      headers: { "content-type": "text/html" },
+    }),
+  ),
   (error: unknown) => {
     const mapped = providerErrorFromUnknown(error, "search");
-    return mapped.code === "AI_MODEL_REQUEST_REJECTED"
-      && mapped.httpStatus === 400
-      && mapped.publicMessage.includes("HTML")
-      && mapped.publicMessage.includes("Base URL");
-  }
+    return (
+      mapped.code === "AI_MODEL_REQUEST_REJECTED" &&
+      mapped.httpStatus === 400 &&
+      mapped.publicMessage.includes("HTML") &&
+      mapped.publicMessage.includes("Base URL")
+    );
+  },
 );
 
 await assert.rejects(
-  readAiJson(new Response("<html>Sign in</html>", {
-    status: 200,
-    headers: { "content-type": "text/html" }
-  })),
-  (error: unknown) => error instanceof Error
-    && "code" in error
-    && (error as { code?: unknown }).code === "AI_MODEL_RESPONSE_INVALID"
-    && error.message.includes("HTML")
+  readAiJson(
+    new Response("<html>Sign in</html>", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    }),
+  ),
+  (error: unknown) =>
+    error instanceof Error &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "AI_MODEL_RESPONSE_INVALID" &&
+    error.message.includes("HTML"),
 );
 
-console.log(JSON.stringify({
-  ok: true,
-  actualReasonPreserved: true,
-  sensitiveDetailRedacted: true,
-  compatibilityRetry: true,
-  nativeWebSearchParsed: true,
-  reasoningModelCompatibility: true,
-  fullEndpointCompatibility: true,
-  providerRuntimeReasonPreserved: true,
-  invalidModelResponseClassified: true,
-  htmlProxyResponseClassified: true
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      actualReasonPreserved: true,
+      sensitiveDetailRedacted: true,
+      compatibilityRetry: true,
+      nativeWebSearchParsed: true,
+      reasoningModelCompatibility: true,
+      fullEndpointCompatibility: true,
+      providerRuntimeReasonPreserved: true,
+      invalidModelResponseClassified: true,
+      htmlProxyResponseClassified: true,
+    },
+    null,
+    2,
+  ),
+);

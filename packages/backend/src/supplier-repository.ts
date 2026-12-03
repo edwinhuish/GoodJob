@@ -77,17 +77,23 @@ export interface SupplierInput {
 }
 
 function text(value: unknown, max: number) {
-  return String(value ?? "").trim().slice(0, max);
+  return String(value ?? "")
+    .trim()
+    .slice(0, max);
 }
 
 export function normalizeSupplierGrade(value: unknown): SupplierGrade {
-  const grade = String(value ?? "").trim().toUpperCase();
-  return (SUPPLIER_GRADES as string[]).includes(grade) ? grade as SupplierGrade : "C";
+  const grade = String(value ?? "")
+    .trim()
+    .toUpperCase();
+  return (SUPPLIER_GRADES as string[]).includes(grade) ? (grade as SupplierGrade) : "C";
 }
 
 export function normalizeSupplierStatus(value: unknown): SupplierStatus {
-  const status = String(value ?? "").trim().toLowerCase();
-  return (SUPPLIER_STATUSES as string[]).includes(status) ? status as SupplierStatus : "active";
+  const status = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return (SUPPLIER_STATUSES as string[]).includes(status) ? (status as SupplierStatus) : "active";
 }
 
 /** 交货周期：负数/NaN 一律归 0（0 = 未登记），上限 3650 天挡住手滑多打几位 */
@@ -117,7 +123,11 @@ export function normalizeSupplierCode(value: unknown) {
 
 /** 自动码序号：只认 SUP-数字，人工码（ACME-01）不参与顺延 */
 export function supplierCodeSequence(code: string) {
-  const matched = /^SUP-(\d{1,9})$/u.exec(String(code || "").trim().toUpperCase());
+  const matched = /^SUP-(\d{1,9})$/u.exec(
+    String(code || "")
+      .trim()
+      .toUpperCase(),
+  );
   return matched ? Number(matched[1]) : 0;
 }
 
@@ -153,7 +163,10 @@ function isSupplierCodeDuplicate(error: unknown) {
  * 抽成纯函数是为了能在 `npm test`（无数据库）里直接断言，
  * 仓库类只负责把结果写进 SQL。
  */
-export function normalizeSupplierInput(input: SupplierInput, existing?: Supplier): Required<SupplierInput> {
+export function normalizeSupplierInput(
+  input: SupplierInput,
+  existing?: Supplier,
+): Required<SupplierInput> {
   const base: Required<SupplierInput> = {
     code: existing?.code || "",
     company: existing?.company || "",
@@ -171,15 +184,14 @@ export function normalizeSupplierInput(input: SupplierInput, existing?: Supplier
     grade: existing?.grade || "C",
     status: existing?.status || "active",
     source: existing?.source || "",
-    remark: existing?.remark || ""
+    remark: existing?.remark || "",
   };
   const company = input.company !== undefined ? text(input.company, 200) : base.company;
-  const companyFullName = input.companyFullName !== undefined
-    ? text(input.companyFullName, 200)
-    : base.companyFullName;
+  const companyFullName =
+    input.companyFullName !== undefined ? text(input.companyFullName, 200) : base.companyFullName;
   return {
     // 空串不覆盖原编码：新建时留给仓库去自动生成，编辑时保持原值
-    code: input.code !== undefined ? (normalizeSupplierCode(input.code) || base.code) : base.code,
+    code: input.code !== undefined ? normalizeSupplierCode(input.code) || base.code : base.code,
     company,
     // 全名留空时回落简称：单据抬头不能是空白（与客户 companyFullName / billingName 的兜底一致）
     companyFullName: companyFullName || company,
@@ -192,11 +204,14 @@ export function normalizeSupplierInput(input: SupplierInput, existing?: Supplier
     website: input.website !== undefined ? text(input.website, 255) : base.website,
     address: input.address !== undefined ? text(input.address, 500) : base.address,
     paymentTerm: input.paymentTerm !== undefined ? text(input.paymentTerm, 200) : base.paymentTerm,
-    leadTimeDays: input.leadTimeDays !== undefined ? normalizeLeadTimeDays(input.leadTimeDays) : base.leadTimeDays,
+    leadTimeDays:
+      input.leadTimeDays !== undefined
+        ? normalizeLeadTimeDays(input.leadTimeDays)
+        : base.leadTimeDays,
     grade: input.grade !== undefined ? normalizeSupplierGrade(input.grade) : base.grade,
     status: input.status !== undefined ? normalizeSupplierStatus(input.status) : base.status,
     source: input.source !== undefined ? text(input.source, 120) : base.source,
-    remark: input.remark !== undefined ? text(input.remark, 2000) : base.remark
+    remark: input.remark !== undefined ? text(input.remark, 2000) : base.remark,
   };
 }
 
@@ -229,13 +244,18 @@ export function supplierFromRow(row: Record<string, unknown>): Supplier {
     source: String(row.source ?? ""),
     remark: String(row.remark ?? ""),
     createdAt: iso(row.created_at),
-    updatedAt: iso(row.updated_at)
+    updatedAt: iso(row.updated_at),
   };
 }
 
 /** 公司名归一：全半角/大小写/多余空格不同视为同一家（重复拦截用） */
 export function supplierDuplicateKey(company: string, country: string) {
-  return `${String(company || "").trim().toLowerCase().replace(/\s+/gu, "")}|${String(country || "").trim().toLowerCase()}`;
+  return `${String(company || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/gu, "")}|${String(country || "")
+    .trim()
+    .toLowerCase()}`;
 }
 
 export async function ensureSupplierSchema(pool: Pool) {
@@ -270,12 +290,16 @@ export async function ensureSupplierSchema(pool: Pool) {
   // 老表补列 / 回填 / 补唯一索引：CREATE TABLE IF NOT EXISTS 对已存在的表是空操作，
   // 所以升级路径必须自己走一遍，否则老库永远没有 supplier_code。
   if (!(await schemaHasColumn(pool, "suppliers", "supplier_code"))) {
-    await pool.query(`ALTER TABLE suppliers ADD COLUMN supplier_code VARCHAR(40) NOT NULL DEFAULT '' AFTER team_id`);
+    await pool.query(
+      `ALTER TABLE suppliers ADD COLUMN supplier_code VARCHAR(40) NOT NULL DEFAULT '' AFTER team_id`,
+    );
   }
   await backfillSupplierCodes(pool);
   if (!(await schemaHasIndex(pool, "suppliers", "uk_suppliers_code"))) {
     try {
-      await pool.query(`ALTER TABLE suppliers ADD UNIQUE KEY uk_suppliers_code (team_id, supplier_code)`);
+      await pool.query(
+        `ALTER TABLE suppliers ADD UNIQUE KEY uk_suppliers_code (team_id, supplier_code)`,
+      );
     } catch (error) {
       // 历史人工码撞号时索引建不起来；不阻断启动（写入侧照样拦截重复），等人工清理后再补
       console.warn("[suppliers] 供应商编码唯一索引创建失败：", (error as Error).message);
@@ -287,7 +311,7 @@ async function schemaHasColumn(pool: Pool, table: string, column: string) {
   const [rows] = await pool.query(
     `SELECT 1 FROM information_schema.COLUMNS
       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1`,
-    [table, column]
+    [table, column],
   );
   return Boolean((rows as unknown[]).length);
 }
@@ -296,7 +320,7 @@ async function schemaHasIndex(pool: Pool, table: string, index: string) {
   const [rows] = await pool.query(
     `SELECT 1 FROM information_schema.STATISTICS
       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1`,
-    [table, index]
+    [table, index],
   );
   return Boolean((rows as unknown[]).length);
 }
@@ -309,7 +333,7 @@ async function backfillSupplierCodes(pool: Pool) {
   try {
     await connection.beginTransaction();
     const [locked] = await connection.query(
-      `SELECT id, team_id FROM suppliers WHERE supplier_code = '' ORDER BY team_id, created_at, id FOR UPDATE`
+      `SELECT id, team_id FROM suppliers WHERE supplier_code = '' ORDER BY team_id, created_at, id FOR UPDATE`,
     );
     const rows = locked as Array<{ id: string; team_id: string }>;
     if (!rows.length) {
@@ -319,7 +343,7 @@ async function backfillSupplierCodes(pool: Pool) {
     const teams = [...new Set(rows.map((row) => row.team_id))];
     const [existing] = await connection.query(
       `SELECT team_id, supplier_code FROM suppliers WHERE team_id IN (?) AND supplier_code <> ''`,
-      [teams]
+      [teams],
     );
     const used = new Map<string, string[]>();
     for (const row of existing as Array<{ team_id: string; supplier_code: string }>) {
@@ -332,7 +356,10 @@ async function backfillSupplierCodes(pool: Pool) {
       const code = nextSupplierCode(list);
       list.push(code);
       used.set(row.team_id, list);
-      await connection.execute(`UPDATE suppliers SET supplier_code = ? WHERE id = ?`, [code, row.id]);
+      await connection.execute(`UPDATE suppliers SET supplier_code = ? WHERE id = ?`, [
+        code,
+        row.id,
+      ]);
     }
     await connection.commit();
   } catch (error) {
@@ -354,20 +381,20 @@ class MysqlSupplierRepository {
     if (ownerIds && !ownerIds.length) return [];
     const [rows] = ownerIds
       ? await this.pool.query(
-        `SELECT ${COLUMNS} FROM suppliers WHERE team_id = ? AND owner_id IN (?) ORDER BY updated_at DESC`,
-        [teamId, ownerIds]
-      )
+          `SELECT ${COLUMNS} FROM suppliers WHERE team_id = ? AND owner_id IN (?) ORDER BY updated_at DESC`,
+          [teamId, ownerIds],
+        )
       : await this.pool.query(
-        `SELECT ${COLUMNS} FROM suppliers WHERE team_id = ? ORDER BY updated_at DESC`,
-        [teamId]
-      );
+          `SELECT ${COLUMNS} FROM suppliers WHERE team_id = ? ORDER BY updated_at DESC`,
+          [teamId],
+        );
     return (rows as Array<Record<string, unknown>>).map(supplierFromRow);
   }
 
   async find(teamId: string, id: string): Promise<Supplier | null> {
     const [rows] = await this.pool.query(
       `SELECT ${COLUMNS} FROM suppliers WHERE team_id = ? AND id = ? LIMIT 1`,
-      [teamId, id]
+      [teamId, id],
     );
     const row = (rows as Array<Record<string, unknown>>)[0];
     return row ? supplierFromRow(row) : null;
@@ -378,27 +405,27 @@ class MysqlSupplierRepository {
    * 但必须能认出「这份文件挂在哪个供应商名下」。仅供服务端内部使用。
    */
   async findAnyById(id: string): Promise<Supplier | null> {
-    const [rows] = await this.pool.query(
-      `SELECT ${COLUMNS} FROM suppliers WHERE id = ? LIMIT 1`,
-      [id]
-    );
+    const [rows] = await this.pool.query(`SELECT ${COLUMNS} FROM suppliers WHERE id = ? LIMIT 1`, [
+      id,
+    ]);
     const row = (rows as Array<Record<string, unknown>>)[0];
     return row ? supplierFromRow(row) : null;
   }
 
   /** 团队内下一个自动编码（读全量只为了取 SUP- 最大序号，供应商量级撑得住） */
   private async nextCode(teamId: string) {
-    const [rows] = await this.pool.query(
-      `SELECT supplier_code FROM suppliers WHERE team_id = ?`,
-      [teamId]
+    const [rows] = await this.pool.query(`SELECT supplier_code FROM suppliers WHERE team_id = ?`, [
+      teamId,
+    ]);
+    return nextSupplierCode(
+      (rows as Array<{ supplier_code: string }>).map((row) => row.supplier_code),
     );
-    return nextSupplierCode((rows as Array<{ supplier_code: string }>).map((row) => row.supplier_code));
   }
 
   private async codeTaken(teamId: string, code: string, excludeId = "") {
     const [rows] = await this.pool.query(
       `SELECT id FROM suppliers WHERE team_id = ? AND supplier_code = ? AND id <> ? LIMIT 1`,
-      [teamId, code, excludeId]
+      [teamId, code, excludeId],
     );
     return (rows as unknown[]).length > 0;
   }
@@ -407,11 +434,29 @@ class MysqlSupplierRepository {
     return this.pool.execute(
       `INSERT INTO suppliers (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        record.id, record.ownerId, record.teamId, record.code, record.company, record.companyFullName,
-        record.country, record.category, record.contact, record.phone, record.email, record.wechat,
-        record.website, record.address, record.paymentTerm, record.leadTimeDays, record.grade,
-        record.status, record.source, record.remark, now, now
-      ]
+        record.id,
+        record.ownerId,
+        record.teamId,
+        record.code,
+        record.company,
+        record.companyFullName,
+        record.country,
+        record.category,
+        record.contact,
+        record.phone,
+        record.email,
+        record.wechat,
+        record.website,
+        record.address,
+        record.paymentTerm,
+        record.leadTimeDays,
+        record.grade,
+        record.status,
+        record.source,
+        record.remark,
+        now,
+        now,
+      ],
     );
   }
 
@@ -425,10 +470,10 @@ class MysqlSupplierRepository {
       ...normalized,
       code,
       createdAt: now.toISOString(),
-      updatedAt: now.toISOString()
+      updatedAt: now.toISOString(),
     });
     const manualCode = normalized.code;
-    let record = build(manualCode || await this.nextCode(teamId));
+    let record = build(manualCode || (await this.nextCode(teamId)));
     try {
       await this.insertRow(record, now);
     } catch (error) {
@@ -444,8 +489,12 @@ class MysqlSupplierRepository {
   async update(teamId: string, id: string, input: SupplierInput): Promise<Supplier | null> {
     const existing = await this.find(teamId, id);
     if (!existing) return null;
-    const next = { ...existing, ...normalizeSupplierInput(input, existing), updatedAt: new Date().toISOString() };
-    if (next.code !== existing.code && await this.codeTaken(teamId, next.code, id)) {
+    const next = {
+      ...existing,
+      ...normalizeSupplierInput(input, existing),
+      updatedAt: new Date().toISOString(),
+    };
+    if (next.code !== existing.code && (await this.codeTaken(teamId, next.code, id))) {
       throw new SupplierCodeConflictError(next.code);
     }
     await this.pool.execute(
@@ -454,10 +503,27 @@ class MysqlSupplierRepository {
         status = ?, source = ?, remark = ?, updated_at = ?
        WHERE team_id = ? AND id = ?`,
       [
-        next.code, next.company, next.companyFullName, next.country, next.category, next.contact, next.phone,
-        next.email, next.wechat, next.website, next.address, next.paymentTerm, next.leadTimeDays,
-        next.grade, next.status, next.source, next.remark, new Date(), teamId, id
-      ]
+        next.code,
+        next.company,
+        next.companyFullName,
+        next.country,
+        next.category,
+        next.contact,
+        next.phone,
+        next.email,
+        next.wechat,
+        next.website,
+        next.address,
+        next.paymentTerm,
+        next.leadTimeDays,
+        next.grade,
+        next.status,
+        next.source,
+        next.remark,
+        new Date(),
+        teamId,
+        id,
+      ],
     );
     return next;
   }
@@ -469,13 +535,19 @@ class MysqlSupplierRepository {
     if (ownerIds && !ownerIds.length) return [];
     const [rows] = ownerIds
       ? await this.pool.query(
-        `SELECT id FROM suppliers WHERE team_id = ? AND id IN (?) AND owner_id IN (?)`,
-        [teamId, unique, ownerIds]
-      )
-      : await this.pool.query(`SELECT id FROM suppliers WHERE team_id = ? AND id IN (?)`, [teamId, unique]);
+          `SELECT id FROM suppliers WHERE team_id = ? AND id IN (?) AND owner_id IN (?)`,
+          [teamId, unique, ownerIds],
+        )
+      : await this.pool.query(`SELECT id FROM suppliers WHERE team_id = ? AND id IN (?)`, [
+          teamId,
+          unique,
+        ]);
     const deletable = (rows as Array<{ id: string }>).map((row) => row.id);
     if (!deletable.length) return [];
-    await this.pool.query(`DELETE FROM suppliers WHERE team_id = ? AND id IN (?)`, [teamId, deletable]);
+    await this.pool.query(`DELETE FROM suppliers WHERE team_id = ? AND id IN (?)`, [
+      teamId,
+      deletable,
+    ]);
     return deletable;
   }
 }

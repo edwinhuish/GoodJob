@@ -10,7 +10,8 @@ const MAX_RESULT_BYTES = 200_000;
 const MAX_EVENT_OUTPUT = 700;
 
 /** WorkBuddy 桌面端自带的 CLI（CodeBuddy Code）在 macOS 上的固定位置 */
-const MAC_BUNDLED_BINARY = "/Applications/WorkBuddy.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy";
+const MAC_BUNDLED_BINARY =
+  "/Applications/WorkBuddy.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy";
 
 export interface WorkBuddyExecutionOptions {
   allowedWorkspaces: string[];
@@ -101,7 +102,7 @@ const STRIPPED_ENVIRONMENT_KEYS = [
   "CODEBUDDY_ARTIFACTS",
   "BASH_ENV",
   "TRACEPARENT",
-  "BAGGAGE"
+  "BAGGAGE",
 ];
 
 /**
@@ -111,7 +112,14 @@ const STRIPPED_ENVIRONMENT_KEYS = [
  * （2026-10-06 实锤：CLI 返回 error result 但 error 字段为空，只落到兜底文案）。
  * 只剥「本机代理」：企业级远程代理（真正的出网代理）保留不动。
  */
-const LOCAL_PROXY_KEYS = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"];
+const LOCAL_PROXY_KEYS = [
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "ALL_PROXY",
+  "http_proxy",
+  "https_proxy",
+  "all_proxy",
+];
 
 /**
  * 宿主注入的会话级工具链变量（安全删除代理、沙箱 broker、宿主客户端指纹）。
@@ -121,7 +129,7 @@ const STRIPPED_ENVIRONMENT_PREFIXES = [
   "CODEBUDDY_SAFE_DELETE_",
   "CODEBUDDY_SANDBOX_",
   "CODEBUDDY_BROKERED_",
-  "CLIENT_INFO_"
+  "CLIENT_INFO_",
 ];
 export { STRIPPED_ENVIRONMENT_PREFIXES };
 
@@ -178,15 +186,22 @@ function redact(value: string) {
 }
 
 function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function clipped(value: unknown, maximum = 800) {
-  return String(value ?? "").replace(/\r\n?/gu, "\n").trim().slice(0, maximum);
+  return String(value ?? "")
+    .replace(/\r\n?/gu, "\n")
+    .trim()
+    .slice(0, maximum);
 }
 
 function oneLine(value: unknown, maximum = 500) {
-  return clipped(value, maximum * 2).replace(/\s+/gu, " ").slice(0, maximum);
+  return clipped(value, maximum * 2)
+    .replace(/\s+/gu, " ")
+    .slice(0, maximum);
 }
 
 /** 从 content（字符串或分片数组）中抽取文本 */
@@ -212,12 +227,17 @@ function toolEvents(content: unknown): TaskEventInput[] {
     if (value.type !== "tool_use") return [];
     const name = oneLine(value.name || "工具", 80);
     const input = record(value.input);
-    const detail = oneLine(input.command || input.file_path || input.path || input.pattern || input.query || "", 160);
-    return [{
-      eventType: "progress" as const,
-      message: `正在调用工具：${name}${detail ? `（${detail}）` : ""}`,
-      payload: { stage: /bash|shell|command/iu.test(name) ? "command" : "tool", tool: name }
-    }];
+    const detail = oneLine(
+      input.command || input.file_path || input.path || input.pattern || input.query || "",
+      160,
+    );
+    return [
+      {
+        eventType: "progress" as const,
+        message: `正在调用工具：${name}${detail ? `（${detail}）` : ""}`,
+        payload: { stage: /bash|shell|command/iu.test(name) ? "command" : "tool", tool: name },
+      },
+    ];
   });
 }
 
@@ -248,12 +268,27 @@ export interface WorkbuddyCliProfile {
 const CLI_PROFILE_PREFIX = "[[gj-cli-options";
 const EFFORT_LEVELS = new Set(["minimal", "low", "medium", "high", "xhigh", "max"]);
 const MODEL_IDS = new Set([
-  "fast-model", "balanced-model", "deep-model",
-  "hy4-preview-f", "hy4-preview", "hy3", "hy3-x", "space-bunny",
-  "deepseek-v4.1-flash", "deepseek-v4-pro",
-  "glm-5.3", "glm-5.3-flash", "glm-5.2", "glm-5.1", "glm-5v-turbo",
-  "minimax-m3", "kimi-k3-1", "kimi-k2.8-preview", "kimi-k2.7", "kimi-k2.6",
-"custom-local:qwen2.5-coder:7b"
+  "fast-model",
+  "balanced-model",
+  "deep-model",
+  "hy4-preview-f",
+  "hy4-preview",
+  "hy3",
+  "hy3-x",
+  "space-bunny",
+  "deepseek-v4.1-flash",
+  "deepseek-v4-pro",
+  "glm-5.3",
+  "glm-5.3-flash",
+  "glm-5.2",
+  "glm-5.1",
+  "glm-5v-turbo",
+  "minimax-m3",
+  "kimi-k3-1",
+  "kimi-k2.8-preview",
+  "kimi-k2.7",
+  "kimi-k2.6",
+  "custom-local:qwen2.5-coder:7b",
 ]);
 const TOOL_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,39}$/u;
 
@@ -275,7 +310,10 @@ function stripCliProfileMarker(prompt: string) {
   return [remainder, rest].filter(Boolean).join("\n");
 }
 
-export function parseWorkbuddyCliProfile(prompt: string): { prompt: string; profile: WorkbuddyCliProfile } {
+export function parseWorkbuddyCliProfile(prompt: string): {
+  prompt: string;
+  profile: WorkbuddyCliProfile;
+} {
   const profile: WorkbuddyCliProfile = { effort: "", model: "", maxTurns: 0, disallowedTools: [] };
   if (!prompt.startsWith(CLI_PROFILE_PREFIX)) return { prompt, profile };
   const lineEnd = prompt.indexOf("\n");
@@ -287,12 +325,15 @@ export function parseWorkbuddyCliProfile(prompt: string): { prompt: string; prof
   if (start >= 0 && end > start) {
     try {
       const parsed = JSON.parse(header.slice(start, end + 1)) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) payload = parsed as Record<string, unknown>;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+        payload = parsed as Record<string, unknown>;
     } catch {
       payload = {};
     }
   }
-  const effort = String(payload.effort || "").trim().toLowerCase();
+  const effort = String(payload.effort || "")
+    .trim()
+    .toLowerCase();
   if (EFFORT_LEVELS.has(effort)) profile.effort = effort;
   const model = String(payload.model || "").trim();
   if (MODEL_IDS.has(model)) profile.model = model;
@@ -312,7 +353,8 @@ export function workbuddyProfileArgs(profile: WorkbuddyCliProfile): string[] {
   if (profile.effort) args.push("--effort", profile.effort);
   if (profile.model) args.push("--model", profile.model);
   if (profile.maxTurns) args.push("--max-turns", String(profile.maxTurns));
-  if (profile.disallowedTools.length) args.push("--disallowedTools", profile.disallowedTools.join(","));
+  if (profile.disallowedTools.length)
+    args.push("--disallowedTools", profile.disallowedTools.join(","));
   return args;
 }
 
@@ -325,7 +367,10 @@ export function workbuddyProfileLabel(profile: WorkbuddyCliProfile): string {
   return parts.join(" · ");
 }
 
-export async function executeWorkbuddyTask(task: ClaimedTask, options: WorkBuddyExecutionOptions): Promise<WorkBuddyExecutionResult> {
+export async function executeWorkbuddyTask(
+  task: ClaimedTask,
+  options: WorkBuddyExecutionOptions,
+): Promise<WorkBuddyExecutionResult> {
   if (task.adapter !== "workbuddy") throw new Error("Runner 只允许执行 WorkBuddy 适配器任务");
   const workspace = await realpath(task.workspace);
   const allowed = await Promise.all(options.allowedWorkspaces.map((item) => realpath(item)));
@@ -336,10 +381,12 @@ export async function executeWorkbuddyTask(task: ClaimedTask, options: WorkBuddy
   const profileArgs = workbuddyProfileArgs(requested.profile);
   const args = [
     "--print",
-    "--output-format", "stream-json",
+    "--output-format",
+    "stream-json",
     "--no-session-persistence",
-    "--permission-mode", task.executionMode === "workspace_write" ? "acceptEdits" : "plan",
-    ...profileArgs
+    "--permission-mode",
+    task.executionMode === "workspace_write" ? "acceptEdits" : "plan",
+    ...profileArgs,
   ];
   const skillDirs = workbuddySkillDirs(workspace);
   const childEnv = workbuddyProcessEnvironment();
@@ -348,7 +395,7 @@ export async function executeWorkbuddyTask(task: ClaimedTask, options: WorkBuddy
     cwd: workspace,
     shell: false,
     stdio: ["pipe", "pipe", "pipe"],
-    env: childEnv
+    env: childEnv,
   });
 
   let finalText = "";
@@ -362,7 +409,9 @@ export async function executeWorkbuddyTask(task: ClaimedTask, options: WorkBuddy
   let failureReason = "";
   let eventQueue = Promise.resolve();
   const send = (event: TaskEventInput) => {
-    eventQueue = eventQueue.then(() => options.onEvent({ ...event, message: redact(event.message) })).catch(() => undefined);
+    eventQueue = eventQueue
+      .then(() => options.onEvent({ ...event, message: redact(event.message) }))
+      .catch(() => undefined);
   };
   const append = (current: string, value: string) => {
     const next = `${current}${value}`;
@@ -399,8 +448,8 @@ export async function executeWorkbuddyTask(task: ClaimedTask, options: WorkBuddy
         payload: {
           stage: "session",
           status: "completed",
-          ...(selfReportedModel ? { model: selfReportedModel } : {})
-        }
+          ...(selfReportedModel ? { model: selfReportedModel } : {}),
+        },
       });
       return;
     }
@@ -411,14 +460,27 @@ export async function executeWorkbuddyTask(task: ClaimedTask, options: WorkBuddy
       const text = clipped(event.result || event.text, MAX_RESULT_BYTES);
       if (text) {
         finalText = append("", text);
-        send({ eventType: "output", message: text.slice(0, 8000), payload: { stage: "message", status: "completed" } });
+        send({
+          eventType: "output",
+          message: text.slice(0, 8000),
+          payload: { stage: "message", status: "completed" },
+        });
       }
       if (isError) {
         // CLI 的错误原因可能在三个位置：error（字符串）、result（文本）、errors（数组，如未登录时
         // 只有 errors: ["Authentication required. Please use /login ..."]）。逐个兜底，避免落到空文案。
-        const errorList = Array.isArray(event.errors) ? event.errors.filter((item) => typeof item === "string" && item.trim()) : [];
-        failureReason = clipped(event.error || event.result || errorList[0] || "WorkBuddy CLI 返回失败", 2000);
-        send({ eventType: "error", message: failureReason, payload: { stage: "system", status: "failed" } });
+        const errorList = Array.isArray(event.errors)
+          ? event.errors.filter((item) => typeof item === "string" && item.trim())
+          : [];
+        failureReason = clipped(
+          event.error || event.result || errorList[0] || "WorkBuddy CLI 返回失败",
+          2000,
+        );
+        send({
+          eventType: "error",
+          message: failureReason,
+          payload: { stage: "system", status: "failed" },
+        });
       }
       return;
     }
@@ -429,35 +491,57 @@ export async function executeWorkbuddyTask(task: ClaimedTask, options: WorkBuddy
     if (type === "assistant" || type === "message") {
       if (!text.trim()) return;
       finalText = append(finalText, finalText ? `\n\n${text}` : text);
-      send({ eventType: "output", message: text.slice(0, 8000), payload: { stage: "message", status: "completed" } });
+      send({
+        eventType: "output",
+        message: text.slice(0, 8000),
+        payload: { stage: "message", status: "completed" },
+      });
       return;
     }
     if (type === "error") {
       resultFailed = true;
       failureReason = clipped(event.error || event.message || "WorkBuddy CLI 返回错误", 2000);
-      send({ eventType: "error", message: failureReason, payload: { stage: "system", status: "failed" } });
+      send({
+        eventType: "error",
+        message: failureReason,
+        payload: { stage: "system", status: "failed" },
+      });
       return;
     }
-    if (text.trim()) send({ eventType: "progress", message: text.slice(0, MAX_EVENT_OUTPUT), payload: { stage: "system", status: "running" } });
+    if (text.trim())
+      send({
+        eventType: "progress",
+        message: text.slice(0, MAX_EVENT_OUTPUT),
+        payload: { stage: "system", status: "running" },
+      });
   });
-  child.stderr.on("data", (chunk: Buffer) => { stderr = append(stderr, chunk.toString("utf8")); });
+  child.stderr.on("data", (chunk: Buffer) => {
+    stderr = append(stderr, chunk.toString("utf8"));
+  });
 
   let timedOut = false;
   let cancelled = options.signal.aborted;
   const stop = () => {
     cancelled = true;
     if (child.exitCode === null) child.kill("SIGTERM");
-    const force = setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, 3_000);
+    const force = setTimeout(() => {
+      if (child.exitCode === null) child.kill("SIGKILL");
+    }, 3_000);
     force.unref();
   };
   options.signal.addEventListener("abort", stop, { once: true });
   if (options.signal.aborted) stop();
-  const timeout = setTimeout(() => {
-    timedOut = true;
-    if (child.exitCode === null) child.kill("SIGTERM");
-    const force = setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, 3_000);
-    force.unref();
-  }, Math.max(30, task.timeoutSeconds) * 1000);
+  const timeout = setTimeout(
+    () => {
+      timedOut = true;
+      if (child.exitCode === null) child.kill("SIGTERM");
+      const force = setTimeout(() => {
+        if (child.exitCode === null) child.kill("SIGKILL");
+      }, 3_000);
+      force.unref();
+    },
+    Math.max(30, task.timeoutSeconds) * 1000,
+  );
   timeout.unref();
 
   child.stdin.end(requested.prompt);
@@ -465,10 +549,14 @@ export async function executeWorkbuddyTask(task: ClaimedTask, options: WorkBuddy
     send({
       eventType: "status",
       message: `已应用 CLI 执行参数（${workbuddyProfileLabel(requested.profile)}）`,
-      payload: { stage: "profile", status: "completed" }
+      payload: { stage: "profile", status: "completed" },
     });
   }
-  const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }>((resolve) => {
+  const exit = await new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+    error?: Error;
+  }>((resolve) => {
     child.once("error", (error) => resolve({ code: null, signal: null, error }));
     child.once("close", (code, signal) => resolve({ code, signal }));
   });
@@ -479,14 +567,21 @@ export async function executeWorkbuddyTask(task: ClaimedTask, options: WorkBuddy
 
   const succeeded = !timedOut && !resultFailed && (exit.code === 0 || sawResult);
   const resultText = redact(finalText || (succeeded ? fallbackOutput.trim() : ""));
-  const errorMessage = redact(timedOut
-    ? `WorkBuddy CLI 执行超过 ${task.timeoutSeconds} 秒，已停止`
-    : exit.error?.message || (succeeded ? "" : failureReason || stderr.trim() || `WorkBuddy CLI 退出码：${exit.code ?? exit.signal ?? "unknown"}`));
+  const errorMessage = redact(
+    timedOut
+      ? `WorkBuddy CLI 执行超过 ${task.timeoutSeconds} 秒，已停止`
+      : exit.error?.message ||
+          (succeeded
+            ? ""
+            : failureReason ||
+              stderr.trim() ||
+              `WorkBuddy CLI 退出码：${exit.code ?? exit.signal ?? "unknown"}`),
+  );
   return {
     status: cancelled ? "cancelled" : succeeded ? "succeeded" : "failed",
     resultText,
     errorMessage,
     outputTruncated,
-    codexThreadId: sessionId
+    codexThreadId: sessionId,
   };
 }

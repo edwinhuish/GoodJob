@@ -63,17 +63,17 @@ flowchart LR
     REPO --> RT
 ```
 
-| 组件 | 当前职责 | 生产边界 |
-| --- | --- | --- |
-| React 控制台 | 账号、联系人、会话、路由、接入方式、AI 与诊断操作 | 是独立测试控制台，不是带坐席权限的完整 CRM 前端 |
-| Express API | 参数校验、GoodJob CRM 签名会话身份、领域操作、Meta Webhook、生产静态资源托管 | 当前为个人账号所有权模型，不是完整组织级 RBAC 或多租户边界 |
-| Socket.IO | 广播账号、联系人、消息、翻译和状态变化 | 当前为全局广播，没有租户 ACL 或账号房间 |
-| Provider Manager | 根据持久化账号类型分派 Baileys、Meta 或开发 Demo Provider | Provider 身份由账号记录决定，不支持把已有账号原地改成另一 Provider |
-| Baileys Provider | 二维码登录、AuthState、自动重连、联系人增量、双向文本和状态 | 非官方 WhatsApp Web 协议，无官方 SLA，协议变化或平台风控可导致中断 |
-| Meta Provider | Graph 凭据校验、Webhook 验签、文本、模板和状态回执 | 标准 Cloud API 不枚举一般通讯录；官方 Business App Coexistence 未实现 |
-| Translation Service | OpenAI 兼容翻译、自动/手动触发、译文持久化 | 当前在应用进程内执行，没有持久任务队列和崩溃后自动重放 |
-| Repository | MySQL 参数化 SQL、账号隔离、幂等和审计 | Communication 表与 CRM 表共库但边界独立 |
-| GoodJob CRM Adapter | 读取客户与待办，写入客户互动、待办和站内信；本地 `crm_contacts` 仅作为独立运行回退 | CRM 写失败进入自动化失败记录并释放幂等声明供重试 |
+| 组件                | 当前职责                                                                           | 生产边界                                                              |
+| ------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| React 控制台        | 账号、联系人、会话、路由、接入方式、AI 与诊断操作                                  | 是独立测试控制台，不是带坐席权限的完整 CRM 前端                       |
+| Express API         | 参数校验、GoodJob CRM 签名会话身份、领域操作、Meta Webhook、生产静态资源托管       | 当前为个人账号所有权模型，不是完整组织级 RBAC 或多租户边界            |
+| Socket.IO           | 广播账号、联系人、消息、翻译和状态变化                                             | 当前为全局广播，没有租户 ACL 或账号房间                               |
+| Provider Manager    | 根据持久化账号类型分派 Baileys、Meta 或开发 Demo Provider                          | Provider 身份由账号记录决定，不支持把已有账号原地改成另一 Provider    |
+| Baileys Provider    | 二维码登录、AuthState、自动重连、联系人增量、双向文本和状态                        | 非官方 WhatsApp Web 协议，无官方 SLA，协议变化或平台风控可导致中断    |
+| Meta Provider       | Graph 凭据校验、Webhook 验签、文本、模板和状态回执                                 | 标准 Cloud API 不枚举一般通讯录；官方 Business App Coexistence 未实现 |
+| Translation Service | OpenAI 兼容翻译、自动/手动触发、译文持久化                                         | 当前在应用进程内执行，没有持久任务队列和崩溃后自动重放                |
+| Repository          | MySQL 参数化 SQL、账号隔离、幂等和审计                                             | Communication 表与 CRM 表共库但边界独立                               |
+| GoodJob CRM Adapter | 读取客户与待办，写入客户互动、待办和站内信；本地 `crm_contacts` 仅作为独立运行回退 | CRM 写失败进入自动化失败记录并释放幂等声明供重试                      |
 
 ## 4. 运行时生命周期
 
@@ -163,19 +163,19 @@ Baileys 直接消费 WhatsApp Web 事件。联系人、会话、消息和 AuthSt
 
 ## 6. 数据模型与隔离
 
-| 数据 | 主隔离维度 | 关键约束 |
-| --- | --- | --- |
-| `channel_accounts` | 账号 | Provider、状态、用途、区域和优先级持久化 |
-| `provider_session_keys` | `account_id` | Baileys AuthState 加密保存，账号删除时级联删除 |
-| `contacts` | `account_id` | 渠道联系人 ID 和电话号码均为账号内唯一 |
-| `conversations` | `account_id` | Provider 会话 ID 为账号内唯一，会话固定发送账号 |
-| `messages` | `account_id` + `conversation_id` | Provider 消息 ID 和客户端消息 ID 分别账号内唯一 |
-| `translations` | 消息 | 不覆盖原文，保存模型、触发类型、Prompt 版本和状态 |
-| `routing_rules` | 首选/备用账号 | 规则只引用已存在账号，删除被引用账号前必须先调整规则 |
-| `meta_app_configs` | Meta App | App Secret 加密、Verify Token 只存摘要和掩码 |
-| `meta_account_credentials` | Meta 账号 | Access Token 加密，Phone Number ID 唯一 |
-| `ai_provider_profiles` | AI 配置 | API Key 加密，Mock Profile 仅开发使用 |
-| `audit_logs` | 单租户 | 记录关键配置和维护动作，不等于完整用户行为审计 |
+| 数据                       | 主隔离维度                       | 关键约束                                             |
+| -------------------------- | -------------------------------- | ---------------------------------------------------- |
+| `channel_accounts`         | 账号                             | Provider、状态、用途、区域和优先级持久化             |
+| `provider_session_keys`    | `account_id`                     | Baileys AuthState 加密保存，账号删除时级联删除       |
+| `contacts`                 | `account_id`                     | 渠道联系人 ID 和电话号码均为账号内唯一               |
+| `conversations`            | `account_id`                     | Provider 会话 ID 为账号内唯一，会话固定发送账号      |
+| `messages`                 | `account_id` + `conversation_id` | Provider 消息 ID 和客户端消息 ID 分别账号内唯一      |
+| `translations`             | 消息                             | 不覆盖原文，保存模型、触发类型、Prompt 版本和状态    |
+| `routing_rules`            | 首选/备用账号                    | 规则只引用已存在账号，删除被引用账号前必须先调整规则 |
+| `meta_app_configs`         | Meta App                         | App Secret 加密、Verify Token 只存摘要和掩码         |
+| `meta_account_credentials` | Meta 账号                        | Access Token 加密，Phone Number ID 唯一              |
+| `ai_provider_profiles`     | AI 配置                          | API Key 加密，Mock Profile 仅开发使用                |
+| `audit_logs`               | 单租户                           | 记录关键配置和维护动作，不等于完整用户行为审计       |
 
 数据库当前没有 `tenant_id`。即使账号数据按 `accountId` 隔离，也不能把这一点当作多租户安全边界。
 
@@ -183,14 +183,14 @@ Baileys 直接消费 WhatsApp Web 事件。联系人、会话、消息和 AuthSt
 
 ### 7.1 能力边界
 
-| 能力 | Baileys 免费通道 | Meta 官方通道 |
-| --- | --- | --- |
-| 身份 | WhatsApp Web 登录会话 | WABA + Phone Number ID + Access Token |
-| 登录/恢复 | 二维码和加密 AuthState | 持久化 Meta 凭据与 Graph 校验 |
-| 主动文本 | 技术上可直接发送，需承担非官方风险和限频责任 | 24 小时窗口内自由文本，窗口外使用已审核模板 |
-| 通讯录 | 仅处理 WhatsApp Web 实际下发或后续发现的数据，不保证完整枚举 | 标准 Cloud API 不提供一般通讯录枚举 |
-| 稳定与合规 | 无官方 SLA，可能受协议升级、重登和风控影响 | 官方支持路径，但仍需维护 Token、Webhook、模板、版本和用户同意 |
-| 官方同号共存 | 普通 Baileys 登录不是官方同号共存 | Business App Coexistence 需单独资格与实现，当前尚未实现 |
+| 能力         | Baileys 免费通道                                             | Meta 官方通道                                                 |
+| ------------ | ------------------------------------------------------------ | ------------------------------------------------------------- |
+| 身份         | WhatsApp Web 登录会话                                        | WABA + Phone Number ID + Access Token                         |
+| 登录/恢复    | 二维码和加密 AuthState                                       | 持久化 Meta 凭据与 Graph 校验                                 |
+| 主动文本     | 技术上可直接发送，需承担非官方风险和限频责任                 | 24 小时窗口内自由文本，窗口外使用已审核模板                   |
+| 通讯录       | 仅处理 WhatsApp Web 实际下发或后续发现的数据，不保证完整枚举 | 标准 Cloud API 不提供一般通讯录枚举                           |
+| 稳定与合规   | 无官方 SLA，可能受协议升级、重登和风控影响                   | 官方支持路径，但仍需维护 Token、Webhook、模板、版本和用户同意 |
+| 官方同号共存 | 普通 Baileys 登录不是官方同号共存                            | Business App Coexistence 需单独资格与实现，当前尚未实现       |
 
 ### 7.2 推荐共存模式
 
@@ -246,17 +246,17 @@ Baileys 直接消费 WhatsApp Web 事件。联系人、会话、消息和 AuthSt
 
 以下项目未实现。在完成前，不得把本版本部署为公网多用户、正式多租户或多实例服务：
 
-| 门禁 | 当前风险 | 完成标准 |
-| --- | --- | --- |
-| 组织级 RBAC | 当前已验证 GoodJob CRM 会话并按个人账号隔离，但没有组织角色矩阵 | 管理员、运营、销售、只读角色及账号级授权策略 |
-| `tenant_id` 多租户模型 | 数据库没有租户级强制隔离 | 所有领域表、查询、唯一约束和任务携带租户身份 |
-| Socket ACL 与账号房间 | 所有连接接收全局事件 | 鉴权握手、租户/账号房间和服务端授权检查 |
-| 出站 Outbox | Meta 入站已持久化并支持失败恢复；出站消息在不确定状态仍需人工对账 | 事务 Outbox、幂等发送、超时对账和死信处理 |
-| 持久任务队列 | 翻译和后续 CRM 任务依赖当前进程 | 持久队列、重试、退避、并发、超时和停机排空 |
-| 多实例账号租约与 fencing token | 多副本可能同时持有同一 Baileys 会话 | 分布式租约、续租、代际令牌和陈旧实例拒写 |
-| Socket.IO 多实例 Adapter | 事件只存在于当前进程 | Redis 等 Adapter、跨实例房间和故障验收 |
-| CRM 冲突队列 | 已接入 GoodJob CRM 客户、互动、待办和站内信，失败可重试；缺少独立冲突处理队列 | 字段冲突、身份合并和人工处理界面 |
-| 真实渠道与数据库 E2E | Mock/本机通过不能代表目标环境 | 目标 MySQL、真实 Meta 测试号、两个隔离 Baileys 账号完整验收 |
+| 门禁                           | 当前风险                                                                      | 完成标准                                                    |
+| ------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 组织级 RBAC                    | 当前已验证 GoodJob CRM 会话并按个人账号隔离，但没有组织角色矩阵               | 管理员、运营、销售、只读角色及账号级授权策略                |
+| `tenant_id` 多租户模型         | 数据库没有租户级强制隔离                                                      | 所有领域表、查询、唯一约束和任务携带租户身份                |
+| Socket ACL 与账号房间          | 所有连接接收全局事件                                                          | 鉴权握手、租户/账号房间和服务端授权检查                     |
+| 出站 Outbox                    | Meta 入站已持久化并支持失败恢复；出站消息在不确定状态仍需人工对账             | 事务 Outbox、幂等发送、超时对账和死信处理                   |
+| 持久任务队列                   | 翻译和后续 CRM 任务依赖当前进程                                               | 持久队列、重试、退避、并发、超时和停机排空                  |
+| 多实例账号租约与 fencing token | 多副本可能同时持有同一 Baileys 会话                                           | 分布式租约、续租、代际令牌和陈旧实例拒写                    |
+| Socket.IO 多实例 Adapter       | 事件只存在于当前进程                                                          | Redis 等 Adapter、跨实例房间和故障验收                      |
+| CRM 冲突队列                   | 已接入 GoodJob CRM 客户、互动、待办和站内信，失败可重试；缺少独立冲突处理队列 | 字段冲突、身份合并和人工处理界面                            |
+| 真实渠道与数据库 E2E           | Mock/本机通过不能代表目标环境                                                 | 目标 MySQL、真实 Meta 测试号、两个隔离 Baileys 账号完整验收 |
 
 还需要在正式上线前补齐密钥轮换、数据保留与删除策略、用户同意、备份自动化、恢复演练、监控告警和供应商故障手册。当前主密钥没有在线轮换流程，丢失主密钥将导致已加密凭据不可恢复。
 

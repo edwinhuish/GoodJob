@@ -87,7 +87,13 @@ export interface OutreachSummaryGroup {
   senderEmail: string;
   mailboxLabel: string;
   customers: SummaryCustomer[];
-  totals: { customers: number; letters: number; opened: number; replied: number; researched: number };
+  totals: {
+    customers: number;
+    letters: number;
+    opened: number;
+    replied: number;
+    researched: number;
+  };
 }
 
 export interface CollectSummaryOptions {
@@ -95,8 +101,14 @@ export interface CollectSummaryOptions {
   logs: OutboundEmailLog[];
   primarySenderEmail: string;
   ownerName: string;
-  loadEntity: (kind: "candidate" | "lead" | "customer", entityId: string) => Promise<SummaryEntityDetail | null>;
-  loadResearch: (kind: "candidate" | "lead" | "customer", entityId: string) => Promise<unknown | null>;
+  loadEntity: (
+    kind: "candidate" | "lead" | "customer",
+    entityId: string,
+  ) => Promise<SummaryEntityDetail | null>;
+  loadResearch: (
+    kind: "candidate" | "lead" | "customer",
+    entityId: string,
+  ) => Promise<unknown | null>;
   mailboxLabelFor?: (email: string) => string;
 }
 
@@ -112,7 +124,10 @@ function clean(value: unknown, max = 32_000): string {
     .slice(0, max);
 }
 
-const oneLine = (value: unknown, max = 300) => clean(value, max).replace(/\s*\n+\s*/gu, " ").trim();
+const oneLine = (value: unknown, max = 300) =>
+  clean(value, max)
+    .replace(/\s*\n+\s*/gu, " ")
+    .trim();
 
 function timestampLabel(iso: string) {
   if (!iso) return "—";
@@ -134,54 +149,72 @@ export function normalizeResearch(raw: unknown): SummaryResearch | null {
   if (!raw || typeof raw !== "object") return null;
   const data = raw as Record<string, unknown>;
   const facts = Array.isArray(data.facts)
-    ? data.facts.flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const row = item as Record<string, unknown>;
-      const label = oneLine(row.label, 80);
-      const value = oneLine(row.value, 600);
-      if (!label && !value) return [];
-      return [{ label, value, group: oneLine(row.group, 40), sourceUrl: oneLine(row.sourceUrl, 300) }];
-    }).slice(0, 40)
+    ? data.facts
+        .flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const row = item as Record<string, unknown>;
+          const label = oneLine(row.label, 80);
+          const value = oneLine(row.value, 600);
+          if (!label && !value) return [];
+          return [
+            { label, value, group: oneLine(row.group, 40), sourceUrl: oneLine(row.sourceUrl, 300) },
+          ];
+        })
+        .slice(0, 40)
     : [];
   const opportunities = Array.isArray(data.opportunities)
-    ? data.opportunities.map((item) => oneLine(item, 400)).filter(Boolean).slice(0, 12)
+    ? data.opportunities
+        .map((item) => oneLine(item, 400))
+        .filter(Boolean)
+        .slice(0, 12)
     : [];
   const risks = Array.isArray(data.risks)
-    ? data.risks.flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const row = item as Record<string, unknown>;
-      const title = oneLine(row.title, 120);
-      const detail = oneLine(row.detail, 600);
-      if (!title && !detail) return [];
-      return [{ level: oneLine(row.level, 20), title, detail }];
-    }).slice(0, 12)
+    ? data.risks
+        .flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const row = item as Record<string, unknown>;
+          const title = oneLine(row.title, 120);
+          const detail = oneLine(row.detail, 600);
+          if (!title && !detail) return [];
+          return [{ level: oneLine(row.level, 20), title, detail }];
+        })
+        .slice(0, 12)
     : [];
   const keyPeople = Array.isArray(data.keyPeople)
-    ? data.keyPeople.flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const row = item as Record<string, unknown>;
-      const name = oneLine(row.name, 80);
-      if (!name) return [];
-      return [{
-        name,
-        title: oneLine(row.title, 120),
-        email: oneLine(row.email, 160),
-        phone: oneLine(row.phone, 60)
-      }];
-    }).slice(0, 12)
+    ? data.keyPeople
+        .flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const row = item as Record<string, unknown>;
+          const name = oneLine(row.name, 80);
+          if (!name) return [];
+          return [
+            {
+              name,
+              title: oneLine(row.title, 120),
+              email: oneLine(row.email, 160),
+              phone: oneLine(row.phone, 60),
+            },
+          ];
+        })
+        .slice(0, 12)
     : [];
   const sources = Array.isArray(data.sources)
-    ? data.sources.flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const row = item as Record<string, unknown>;
-      const url = oneLine(row.url, 400);
-      const title = oneLine(row.title, 200);
-      if (!url && !title) return [];
-      return [{ title, url }];
-    }).slice(0, 20)
+    ? data.sources
+        .flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const row = item as Record<string, unknown>;
+          const url = oneLine(row.url, 400);
+          const title = oneLine(row.title, 200);
+          if (!url && !title) return [];
+          return [{ title, url }];
+        })
+        .slice(0, 20)
     : [];
   const talkTracks = Array.isArray(data.talkTracks)
-    ? data.talkTracks.map((item) => oneLine(item, 400)).filter(Boolean).slice(0, 10)
+    ? data.talkTracks
+        .map((item) => oneLine(item, 400))
+        .filter(Boolean)
+        .slice(0, 10)
     : [];
   const score = Number(data.score || 0);
   const summary = clean(data.summary, 4000);
@@ -199,7 +232,7 @@ export function normalizeResearch(raw: unknown): SummaryResearch | null {
     keyPeople,
     sources,
     nextAction: oneLine(data.nextAction, 600),
-    talkTracks
+    talkTracks,
   };
 }
 
@@ -217,7 +250,9 @@ export function summaryRequestIds(batchId: string, itemId: string, stepIndex: nu
   return [`batch:${batchId}:${itemId}:${stepIndex}`, `plan:${batchId}:${itemId}:${stepIndex}`];
 }
 
-export async function collectOutreachSummaryGroups(options: CollectSummaryOptions): Promise<OutreachSummaryGroup[]> {
+export async function collectOutreachSummaryGroups(
+  options: CollectSummaryOptions,
+): Promise<OutreachSummaryGroup[]> {
   const { batch } = options;
   const logsByRequest = new Map<string, OutboundEmailLog>();
   for (const log of options.logs) {
@@ -232,12 +267,13 @@ export async function collectOutreachSummaryGroups(options: CollectSummaryOption
   for (const item of batch.items) {
     const sentSteps = item.steps.filter((step) => step.status === "sent");
     if (!sentSteps.length) continue;
-    const kind: "candidate" | "lead" | "customer" = item.entityType === "lead"
-      ? "lead"
-      : item.entityType === "customer"
-        ? "customer"
-        : "candidate";
-    const entityId = kind === "lead" ? (item.leadId || item.candidateId) : item.candidateId;
+    const kind: "candidate" | "lead" | "customer" =
+      item.entityType === "lead"
+        ? "lead"
+        : item.entityType === "customer"
+          ? "customer"
+          : "candidate";
+    const entityId = kind === "lead" ? item.leadId || item.candidateId : item.candidateId;
     if (!entityId) continue;
 
     let detail = entityCache.get(`${kind}:${entityId}`);
@@ -265,7 +301,7 @@ export async function collectOutreachSummaryGroups(options: CollectSummaryOption
           mailboxLabel: options.mailboxLabelFor?.(senderEmail) || "",
           customers: [],
           totals: { customers: 0, letters: 0, opened: 0, replied: 0, researched: 0 },
-          customerIds: new Set<string>()
+          customerIds: new Set<string>(),
         };
         groups.set(groupKey, group);
       }
@@ -287,7 +323,7 @@ export async function collectOutreachSummaryGroups(options: CollectSummaryOption
           status: item.status,
           skipReason: oneLine(item.skipReason, 300),
           letters: [],
-          research
+          research,
         };
         group.customers.push(customer);
         group.customerIds.add(item.id);
@@ -301,31 +337,34 @@ export async function collectOutreachSummaryGroups(options: CollectSummaryOption
         openCount: Number(log?.openCount || 0),
         clickCount: Number(log?.clickCount || 0),
         repliedAt: log?.repliedAt || "",
-        senderEmail
+        senderEmail,
       });
     }
   }
 
-  return [...groups.values()].map((group) => {
-    const customers = group.customers.sort((left, right) => {
-      const a = left.letters[0]?.sentAt || "";
-      const b = right.letters[0]?.sentAt || "";
-      return a.localeCompare(b);
-    });
-    const letters = customers.reduce((sum, row) => sum + row.letters.length, 0);
-    return {
-      senderEmail: group.senderEmail,
-      mailboxLabel: group.mailboxLabel,
-      customers,
-      totals: {
-        customers: customers.length,
-        letters,
-        opened: customers.filter((row) => row.letters.some((letter) => letter.openCount > 0)).length,
-        replied: customers.filter((row) => row.letters.some((letter) => letter.repliedAt)).length,
-        researched: customers.filter((row) => Boolean(row.research)).length
-      }
-    };
-  }).sort((left, right) => right.totals.letters - left.totals.letters);
+  return [...groups.values()]
+    .map((group) => {
+      const customers = group.customers.sort((left, right) => {
+        const a = left.letters[0]?.sentAt || "";
+        const b = right.letters[0]?.sentAt || "";
+        return a.localeCompare(b);
+      });
+      const letters = customers.reduce((sum, row) => sum + row.letters.length, 0);
+      return {
+        senderEmail: group.senderEmail,
+        mailboxLabel: group.mailboxLabel,
+        customers,
+        totals: {
+          customers: customers.length,
+          letters,
+          opened: customers.filter((row) => row.letters.some((letter) => letter.openCount > 0))
+            .length,
+          replied: customers.filter((row) => row.letters.some((letter) => letter.repliedAt)).length,
+          researched: customers.filter((row) => Boolean(row.research)).length,
+        },
+      };
+    })
+    .sort((left, right) => right.totals.letters - left.totals.letters);
 }
 
 // ---------------------------------------------------------------------------
@@ -333,40 +372,51 @@ export async function collectOutreachSummaryGroups(options: CollectSummaryOption
 // ---------------------------------------------------------------------------
 
 const BORDER_EDGE = { style: "thin", color: { rgb: "D8DEE9" } };
-const CELL_BORDER = { top: BORDER_EDGE, bottom: BORDER_EDGE, left: BORDER_EDGE, right: BORDER_EDGE };
+const CELL_BORDER = {
+  top: BORDER_EDGE,
+  bottom: BORDER_EDGE,
+  left: BORDER_EDGE,
+  right: BORDER_EDGE,
+};
 const HEADER_STYLE = {
   font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
   fill: { fgColor: { rgb: "1F4E79" } },
   alignment: { vertical: "center", horizontal: "center", wrapText: true },
-  border: CELL_BORDER
+  border: CELL_BORDER,
 };
 const TITLE_STYLE = {
   font: { bold: true, sz: 14, color: { rgb: "1F4E79" } },
-  alignment: { vertical: "center", horizontal: "left" }
+  alignment: { vertical: "center", horizontal: "left" },
 };
 const LABEL_STYLE = {
   font: { bold: true, sz: 10, color: { rgb: "44546A" } },
   fill: { fgColor: { rgb: "EAF0F7" } },
   alignment: { vertical: "center", horizontal: "left" },
-  border: CELL_BORDER
+  border: CELL_BORDER,
 };
 const VALUE_STYLE = {
   font: { sz: 10, color: { rgb: "26313F" } },
   alignment: { vertical: "center", horizontal: "left", wrapText: true },
-  border: CELL_BORDER
+  border: CELL_BORDER,
 };
 const BODY_STYLE = {
   font: { sz: 9, color: { rgb: "26313F" } },
   alignment: { vertical: "top", horizontal: "left", wrapText: true },
-  border: CELL_BORDER
+  border: CELL_BORDER,
 };
 const NUMBER_STYLE = {
   font: { sz: 10, color: { rgb: "26313F" } },
   alignment: { vertical: "center", horizontal: "right" },
-  border: CELL_BORDER
+  border: CELL_BORDER,
 };
 
-function put(sheet: XLSX.WorkSheet, row: number, col: number, value: string | number, style?: Record<string, unknown>) {
+function put(
+  sheet: XLSX.WorkSheet,
+  row: number,
+  col: number,
+  value: string | number,
+  style?: Record<string, unknown>,
+) {
   const address = XLSX.utils.encode_cell({ r: row, c: col });
   const type = typeof value === "number" ? "n" : "s";
   const cell = (sheet[address] || {}) as Record<string, unknown>;
@@ -374,10 +424,6 @@ function put(sheet: XLSX.WorkSheet, row: number, col: number, value: string | nu
   cell.v = value;
   if (style) cell.s = style;
   sheet[address] = cell;
-}
-
-function writeRow(sheet: XLSX.WorkSheet, row: number, values: Array<string | number>, style: Record<string, unknown>) {
-  values.forEach((value, col) => put(sheet, row, col, value, style));
 }
 
 /** 表头 + 数据行：统一字体、边框、列宽、冻结首行 */
@@ -388,11 +434,7 @@ function buildTableSheet(input: {
   rows: Array<Array<string | number>>;
   numericCols?: number[];
 }) {
-  const aoa: Array<Array<string | number>> = [
-    [input.title],
-    input.headers,
-    ...input.rows
-  ];
+  const aoa: Array<Array<string | number>> = [[input.title], input.headers, ...input.rows];
   const sheet = XLSX.utils.aoa_to_sheet(aoa);
   sheet["!cols"] = input.widths.map((wch) => ({ wch }));
   sheet["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(0, input.headers.length - 1) } }];
@@ -435,7 +477,7 @@ export function renderOutreachSummaryWorkbook(input: {
     ["发出信件", group.totals.letters],
     ["已打开客户", group.totals.opened],
     ["已回复客户", group.totals.replied],
-    ["有背调客户", group.totals.researched]
+    ["有背调客户", group.totals.researched],
   ];
   facts.forEach(([label, value], index) => {
     put(overview, index + 2, 0, label, LABEL_STYLE);
@@ -465,31 +507,68 @@ export function renderOutreachSummaryWorkbook(input: {
       timestampLabel(firstLetter?.sentAt || ""),
       customer.letters.reduce((sum, letter) => sum + letter.openCount, 0),
       customer.letters.some((letter) => letter.repliedAt) ? "已回复" : "未回复",
-      customer.letters.map((letter) => letter.subject).filter(Boolean).join(" / ") || "—"
+      customer.letters
+        .map((letter) => letter.subject)
+        .filter(Boolean)
+        .join(" / ") || "—",
     ];
   });
-  XLSX.utils.book_append_sheet(workbook, buildTableSheet({
-    title: "客户清单（本邮箱发出的每一家）",
-    headers: ["序号", "公司", "国家", "网站", "主营业务", "联系人", "联系方式", "收件邮箱", "来源", "背调评分", "背调结论", "发送封数", "首封时间", "打开次数", "回复状态", "信件主题"],
-    widths: [6, 28, 12, 26, 34, 14, 26, 26, 16, 10, 36, 10, 18, 10, 10, 42],
-    rows: customerRows,
-    numericCols: [0, 9, 11, 13]
-  }), "客户清单");
+  XLSX.utils.book_append_sheet(
+    workbook,
+    buildTableSheet({
+      title: "客户清单（本邮箱发出的每一家）",
+      headers: [
+        "序号",
+        "公司",
+        "国家",
+        "网站",
+        "主营业务",
+        "联系人",
+        "联系方式",
+        "收件邮箱",
+        "来源",
+        "背调评分",
+        "背调结论",
+        "发送封数",
+        "首封时间",
+        "打开次数",
+        "回复状态",
+        "信件主题",
+      ],
+      widths: [6, 28, 12, 26, 34, 14, 26, 26, 16, 10, 36, 10, 18, 10, 10, 42],
+      rows: customerRows,
+      numericCols: [0, 9, 11, 13],
+    }),
+    "客户清单",
+  );
 
   // ── 3. 背调详情 ──
   const researchRows = group.customers.map((customer, index) => {
     const research = customer.research;
     const factText = research
-      ? research.facts.map((fact) => `${fact.group ? `[${fact.group}] ` : ""}${fact.label}：${fact.value}`).join("\n")
+      ? research.facts
+          .map((fact) => `${fact.group ? `[${fact.group}] ` : ""}${fact.label}：${fact.value}`)
+          .join("\n")
       : "";
     const riskText = research
-      ? research.risks.map((risk) => `${risk.level ? `(${risk.level}) ` : ""}${risk.title}${risk.detail ? `：${risk.detail}` : ""}`).join("\n")
+      ? research.risks
+          .map(
+            (risk) =>
+              `${risk.level ? `(${risk.level}) ` : ""}${risk.title}${risk.detail ? `：${risk.detail}` : ""}`,
+          )
+          .join("\n")
       : "";
     const peopleText = research
-      ? research.keyPeople.map((person) => [person.name, person.title, person.email, person.phone].filter(Boolean).join(" · ")).join("\n")
+      ? research.keyPeople
+          .map((person) =>
+            [person.name, person.title, person.email, person.phone].filter(Boolean).join(" · "),
+          )
+          .join("\n")
       : "";
     const sourceText = research
-      ? research.sources.map((source) => [source.title, source.url].filter(Boolean).join(" — ")).join("\n")
+      ? research.sources
+          .map((source) => [source.title, source.url].filter(Boolean).join(" — "))
+          .join("\n")
       : "";
     return [
       index + 1,
@@ -506,16 +585,36 @@ export function renderOutreachSummaryWorkbook(input: {
       research ? research.talkTracks.join("\n") || "—" : "—",
       sourceText || "—",
       research?.engine || "—",
-      research ? timestampLabel(research.createdAt) : "—"
+      research ? timestampLabel(research.createdAt) : "—",
     ];
   });
-  XLSX.utils.book_append_sheet(workbook, buildTableSheet({
-    title: "背调详情（每家公司调查到了什么）",
-    headers: ["序号", "公司", "国家", "评分", "结论", "摘要", "关键事实", "可用机会点", "风险", "关键人", "建议下一步", "话术切入点", "信息来源", "背调引擎", "背调时间"],
-    widths: [6, 26, 12, 8, 31, 52, 56, 46, 40, 38, 40, 40, 46, 22, 18],
-    rows: researchRows,
-    numericCols: [0, 3]
-  }), "背调详情");
+  XLSX.utils.book_append_sheet(
+    workbook,
+    buildTableSheet({
+      title: "背调详情（每家公司调查到了什么）",
+      headers: [
+        "序号",
+        "公司",
+        "国家",
+        "评分",
+        "结论",
+        "摘要",
+        "关键事实",
+        "可用机会点",
+        "风险",
+        "关键人",
+        "建议下一步",
+        "话术切入点",
+        "信息来源",
+        "背调引擎",
+        "背调时间",
+      ],
+      widths: [6, 26, 12, 8, 31, 52, 56, 46, 40, 38, 40, 40, 46, 22, 18],
+      rows: researchRows,
+      numericCols: [0, 3],
+    }),
+    "背调详情",
+  );
 
   // ── 4. 开发信原文 ──
   const letterRows: Array<Array<string | number>> = [];
@@ -532,20 +631,36 @@ export function renderOutreachSummaryWorkbook(input: {
         timestampLabel(letter.sentAt),
         letter.openCount,
         letter.repliedAt ? "已回复" : "未回复",
-        letter.body || "—"
+        letter.body || "—",
       ]);
     }
   }
-  XLSX.utils.book_append_sheet(workbook, buildTableSheet({
-    title: "开发信原文（这家客户收到的那几封）",
-    headers: ["序号", "公司", "收件人", "第几封", "主题", "发送时间", "打开次数", "回复状态", "正文"],
-    widths: [6, 26, 26, 8, 46, 18, 10, 10, 110],
-    rows: letterRows,
-    numericCols: [0, 3, 6]
-  }), "开发信原文");
+  XLSX.utils.book_append_sheet(
+    workbook,
+    buildTableSheet({
+      title: "开发信原文（这家客户收到的那几封）",
+      headers: [
+        "序号",
+        "公司",
+        "收件人",
+        "第几封",
+        "主题",
+        "发送时间",
+        "打开次数",
+        "回复状态",
+        "正文",
+      ],
+      widths: [6, 26, 26, 8, 46, 18, 10, 10, 110],
+      rows: letterRows,
+      numericCols: [0, 3, 6],
+    }),
+    "开发信原文",
+  );
 
   // xlsx 在不同运行时的 type:"buffer" 可能给 Buffer 或 Uint8Array，统一成 Buffer 再交给 nodemailer
-  return Buffer.from(XLSX.write(workbook, { bookType: "xlsx", type: "buffer", compression: true }) as Uint8Array);
+  return Buffer.from(
+    XLSX.write(workbook, { bookType: "xlsx", type: "buffer", compression: true }) as Uint8Array,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -577,16 +692,21 @@ export function buildOutreachSummaryEmail(input: {
     "",
     `明细见附件「${input.fileName}」：客户清单 / 背调详情 / 开发信原文。`,
     "",
-    `— GoodJob CRM 自动生成 · ${timestampLabel(generatedAt)}`
+    `— GoodJob CRM 自动生成 · ${timestampLabel(generatedAt)}`,
   ].join("\n");
-  const rows = group.customers.slice(0, 12).map((customer) => `
+  const rows = group.customers
+    .slice(0, 12)
+    .map(
+      (customer) => `
     <tr>
       <td style="padding:6px 10px;border-bottom:1px solid #eef1f6">${escapeHtml(customer.company || "—")}</td>
       <td style="padding:6px 10px;border-bottom:1px solid #eef1f6">${escapeHtml(customer.country || "—")}</td>
       <td style="padding:6px 10px;border-bottom:1px solid #eef1f6;text-align:center">${customer.research ? customer.research.score : "—"}</td>
       <td style="padding:6px 10px;border-bottom:1px solid #eef1f6;text-align:center">${customer.letters.length}</td>
       <td style="padding:6px 10px;border-bottom:1px solid #eef1f6;text-align:center">${customer.letters.some((letter) => letter.repliedAt) ? "已回复" : customer.letters.some((letter) => letter.openCount > 0) ? "已打开" : "未读"}</td>
-    </tr>`).join("");
+    </tr>`,
+    )
+    .join("");
   const html = `
   <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei',sans-serif;color:#26313f;line-height:1.6;max-width:720px">
     <h2 style="margin:0 0 6px;font-size:18px;color:#1f4e79">开发信发送总结</h2>
@@ -599,7 +719,9 @@ export function buildOutreachSummaryEmail(input: {
         <td style="padding:10px 12px;background:#f5f8fc;border-radius:0 6px 6px 0"><b style="font-size:18px;color:#b45309">${group.totals.replied}</b><br><span style="color:#66748a">家已回复</span></td>
       </tr>
     </table>
-    ${rows ? `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px">
+    ${
+      rows
+        ? `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px">
       <thead><tr style="background:#1f4e79;color:#fff">
         <th style="padding:7px 10px;text-align:left">公司</th>
         <th style="padding:7px 10px;text-align:left">国家</th>
@@ -608,7 +730,9 @@ export function buildOutreachSummaryEmail(input: {
         <th style="padding:7px 10px;text-align:center">状态</th>
       </tr></thead>
       <tbody>${rows}</tbody>
-    </table>` : ""}
+    </table>`
+        : ""
+    }
     <p style="margin:0 0 8px;font-size:13px">完整明细在附件：客户清单、背调详情、开发信原文。</p>
     <p style="margin:16px 0 0;color:#8b98ab;font-size:12px">GoodJob CRM 自动生成，不需要回复这封邮件。</p>
   </div>`;
@@ -645,19 +769,34 @@ export interface OutreachSummaryState {
   deliveries: OutreachSummaryDelivery[];
 }
 
-const summaryStateKey = (teamId: string, batchId: string) => `outreach.summary:${teamId}:${batchId}`;
+const summaryStateKey = (teamId: string, batchId: string) =>
+  `outreach.summary:${teamId}:${batchId}`;
 
-export async function readOutreachSummaryState(teamId: string, batchId: string): Promise<OutreachSummaryState> {
-  const stored = await readJsonSetting<Partial<OutreachSummaryState>>(summaryStateKey(teamId, batchId), {});
+export async function readOutreachSummaryState(
+  teamId: string,
+  batchId: string,
+): Promise<OutreachSummaryState> {
+  const stored = await readJsonSetting<Partial<OutreachSummaryState>>(
+    summaryStateKey(teamId, batchId),
+    {},
+  );
   return {
     batchId,
     updatedAt: String(stored.updatedAt || ""),
-    deliveries: Array.isArray(stored.deliveries) ? stored.deliveries : []
+    deliveries: Array.isArray(stored.deliveries) ? stored.deliveries : [],
   };
 }
 
-export async function writeOutreachSummaryState(teamId: string, batchId: string, state: OutreachSummaryState) {
-  await writeJsonSetting(summaryStateKey(teamId, batchId), { ...state, batchId, updatedAt: new Date().toISOString() });
+export async function writeOutreachSummaryState(
+  teamId: string,
+  batchId: string,
+  state: OutreachSummaryState,
+) {
+  await writeJsonSetting(summaryStateKey(teamId, batchId), {
+    ...state,
+    batchId,
+    updatedAt: new Date().toISOString(),
+  });
 }
 
 export function summaryMailboxSettingsKey(teamId: string) {
@@ -671,7 +810,12 @@ export interface OutreachSummarySettings {
 
 export const DEFAULT_OUTREACH_SUMMARY_SETTINGS: OutreachSummarySettings = { autoSend: true };
 
-export async function readOutreachSummarySettings(teamId: string): Promise<OutreachSummarySettings> {
-  const stored = await readJsonSetting<Partial<OutreachSummarySettings>>(summaryMailboxSettingsKey(teamId), {});
+export async function readOutreachSummarySettings(
+  teamId: string,
+): Promise<OutreachSummarySettings> {
+  const stored = await readJsonSetting<Partial<OutreachSummarySettings>>(
+    summaryMailboxSettingsKey(teamId),
+    {},
+  );
   return { ...DEFAULT_OUTREACH_SUMMARY_SETTINGS, ...(stored || {}) };
 }

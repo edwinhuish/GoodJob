@@ -2,16 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   prospectProviderResponseComponentHashes,
   prospectProviderResponseHash,
-  sha256CanonicalJson
+  sha256CanonicalJson,
 } from "./prospect-provider-request-ledger.js";
 import {
   PROSPECT_SOURCE_RAW_SCHEMA_VERSION,
   normalizeProspectProviderSourceRecords,
-  prospectProviderRawArtifactHash
+  prospectProviderRawArtifactHash,
 } from "./prospect-source-raw.js";
-import type {
-  ProspectProviderSourceRecordInput
-} from "./prospect-source-raw.js";
+import type { ProspectProviderSourceRecordInput } from "./prospect-source-raw.js";
 
 export interface FakeProspectProviderUsage {
   requestUnits: number;
@@ -50,20 +48,14 @@ export interface FakeProspectProviderFailure {
   cost: FakeProspectProviderCost;
 }
 
-export type FakeProspectProviderStep =
-  | FakeProspectProviderSuccess
-  | FakeProspectProviderFailure;
+export type FakeProspectProviderStep = FakeProspectProviderSuccess | FakeProspectProviderFailure;
 
-export type FakeProspectProviderFaultAfter =
-  | "accepted"
-  | "confirmed"
-  | "response_generated";
+export type FakeProspectProviderFaultAfter = "accepted" | "confirmed" | "response_generated";
 
-export type FakeProspectProviderScriptStep =
-  FakeProspectProviderStep & {
-    fakeFaultAfter?: FakeProspectProviderFaultAfter;
-    fakeDelayMs?: number;
-  };
+export type FakeProspectProviderScriptStep = FakeProspectProviderStep & {
+  fakeFaultAfter?: FakeProspectProviderFaultAfter;
+  fakeDelayMs?: number;
+};
 
 // Legacy request kept until the execution kernel switches to dispatch().
 export interface FakeProspectProviderRequest {
@@ -114,10 +106,7 @@ export interface FakeProspectProviderResponse {
 export interface FakeProspectProviderPhysicalCall {
   id: string;
   invocationNo: number;
-  operation:
-    | "dispatch"
-    | "query_by_idempotency_key"
-    | "query_by_external_request_id";
+  operation: "dispatch" | "query_by_idempotency_key" | "query_by_external_request_id";
   teamId: string;
   ownerId: string;
   providerCode: string;
@@ -142,7 +131,7 @@ interface StoredFakeProspectProviderResponse {
 export class FakeProspectProviderError extends Error {
   constructor(
     public readonly code: string,
-    message: string
+    message: string,
   ) {
     super(message);
     this.name = "FakeProspectProviderError";
@@ -156,39 +145,34 @@ function normalizedNonnegative(value: number) {
   return value;
 }
 
-function resultFromScriptStep(
-  step: FakeProspectProviderScriptStep
-): FakeProspectProviderStep {
-  const {
-    fakeFaultAfter: _fakeFaultAfter,
-    fakeDelayMs: _fakeDelayMs,
-    ...result
-  } = step;
+function resultFromScriptStep(step: FakeProspectProviderScriptStep): FakeProspectProviderStep {
+  const { fakeFaultAfter: _fakeFaultAfter, fakeDelayMs: _fakeDelayMs, ...result } = step;
   const providerResult = result as FakeProspectProviderStep;
   if (providerResult.kind !== "success") return providerResult;
-  const hasRawFields = providerResult.responseSchemaVersion !== undefined
-    || providerResult.rawArtifactHash !== undefined
-    || providerResult.sourceRecords !== undefined;
+  const hasRawFields =
+    providerResult.responseSchemaVersion !== undefined ||
+    providerResult.rawArtifactHash !== undefined ||
+    providerResult.sourceRecords !== undefined;
   if (!hasRawFields) return providerResult;
-  if (providerResult.responseSchemaVersion
-      !== PROSPECT_SOURCE_RAW_SCHEMA_VERSION
-    || !Array.isArray(providerResult.sourceRecords)) {
+  if (
+    providerResult.responseSchemaVersion !== PROSPECT_SOURCE_RAW_SCHEMA_VERSION ||
+    !Array.isArray(providerResult.sourceRecords)
+  ) {
     throw new Error("Fake Provider 原始记录合同不完整");
   }
   const sourceRecords = normalizeProspectProviderSourceRecords(
     providerResult.sourceRecords,
-    providerResult.rawCount
+    providerResult.rawCount,
   );
   const rawArtifactHash = prospectProviderRawArtifactHash(sourceRecords);
-  if (providerResult.rawArtifactHash
-    && providerResult.rawArtifactHash !== rawArtifactHash) {
+  if (providerResult.rawArtifactHash && providerResult.rawArtifactHash !== rawArtifactHash) {
     throw new Error("Fake Provider 原始工件摘要不一致");
   }
   return {
     ...providerResult,
     responseSchemaVersion: PROSPECT_SOURCE_RAW_SCHEMA_VERSION,
     rawArtifactHash,
-    sourceRecords
+    sourceRecords,
   };
 }
 
@@ -200,8 +184,7 @@ function validateStep(step: FakeProspectProviderScriptStep) {
   if (result.cost.kind === "unknown" && result.cost.amount !== null) {
     throw new Error("未知费用不能携带金额");
   }
-  if (result.cost.amount !== null
-    && !/^[A-Z]{3}$/.test(result.cost.currency)) {
+  if (result.cost.amount !== null && !/^[A-Z]{3}$/.test(result.cost.currency)) {
     throw new Error("Fake Provider 费用币种无效");
   }
   if (step.fakeDelayMs !== undefined) {
@@ -212,9 +195,7 @@ function validateStep(step: FakeProspectProviderScriptStep) {
     normalizedNonnegative(result.rawCount);
     normalizedNonnegative(result.invalidCount);
     normalizedNonnegative(result.duplicateCount);
-    if (result.acceptedCount
-      + result.invalidCount
-      + result.duplicateCount > result.rawCount) {
+    if (result.acceptedCount + result.invalidCount + result.duplicateCount > result.rawCount) {
       throw new Error("Fake Provider 页数量关系无效");
     }
     if (result.hasMore !== Boolean(result.cursor)) {
@@ -224,8 +205,7 @@ function validateStep(step: FakeProspectProviderScriptStep) {
     if (!result.errorCode.trim() || !result.errorMessage.trim()) {
       throw new Error("Fake Provider 失败步骤必须包含安全错误信息");
     }
-    if (result.retryAfterAt
-      && !Number.isFinite(new Date(result.retryAfterAt).getTime())) {
+    if (result.retryAfterAt && !Number.isFinite(new Date(result.retryAfterAt).getTime())) {
       throw new Error("Fake Provider retryAfterAt 无效");
     }
   }
@@ -241,19 +221,21 @@ function validateDispatchRequest(request: FakeProspectProviderDispatchRequest) {
     request.connectionId,
     request.endpointCode,
     request.adapterVersion,
-    request.contractVersion
+    request.contractVersion,
   ];
   if (required.some((item) => !item.trim())) {
     throw new FakeProspectProviderError(
       "FAKE_PROVIDER_REQUEST_INVALID",
-      "Fake Provider 请求作用域不完整"
+      "Fake Provider 请求作用域不完整",
     );
   }
-  if (!/^[a-f0-9]{64}$/.test(request.requestHash)
-    || !/^[a-f0-9]{64}$/.test(request.idempotencyKey)) {
+  if (
+    !/^[a-f0-9]{64}$/.test(request.requestHash) ||
+    !/^[a-f0-9]{64}$/.test(request.idempotencyKey)
+  ) {
     throw new FakeProspectProviderError(
       "FAKE_PROVIDER_REQUEST_INVALID",
-      "Fake Provider 请求哈希或幂等键无效"
+      "Fake Provider 请求哈希或幂等键无效",
     );
   }
 }
@@ -274,24 +256,15 @@ function fakeInterruptionCode(faultAfter: FakeProspectProviderFaultAfter) {
 }
 
 export class DeterministicFakeProspectProvider {
-  private readonly scripts: ReadonlyMap<
-    string,
-    readonly FakeProspectProviderScriptStep[]
-  >;
+  private readonly scripts: ReadonlyMap<string, readonly FakeProspectProviderScriptStep[]>;
   private readonly legacyOffsets = new Map<string, number>();
   private readonly dispatchOffsets = new Map<string, number>();
-  private readonly responsesByKey =
-    new Map<string, StoredFakeProspectProviderResponse>();
-  private readonly responsesByExternalId =
-    new Map<string, StoredFakeProspectProviderResponse>();
+  private readonly responsesByKey = new Map<string, StoredFakeProspectProviderResponse>();
+  private readonly responsesByExternalId = new Map<string, StoredFakeProspectProviderResponse>();
   private readonly physicalCalls: FakeProspectProviderPhysicalCall[] = [];
   private invocationNo = 0;
 
-  constructor(
-    scripts: Readonly<
-      Record<string, readonly FakeProspectProviderScriptStep[]>
-    >
-  ) {
+  constructor(scripts: Readonly<Record<string, readonly FakeProspectProviderScriptStep[]>>) {
     if (process.env.NODE_ENV !== "test") {
       throw new Error("Fake Provider 仅允许在测试环境构造");
     }
@@ -312,21 +285,18 @@ export class DeterministicFakeProspectProvider {
       request.ownerId,
       request.connectionId,
       request.endpointCode,
-      request.idempotencyKey
+      request.idempotencyKey,
     ].join("\u001f");
   }
 
-  private externalScopeKey(
-    scope: FakeProspectProviderQueryScope,
-    externalRequestId: string
-  ) {
+  private externalScopeKey(scope: FakeProspectProviderQueryScope, externalRequestId: string) {
     return [
       scope.teamId,
       scope.ownerId,
       scope.providerCode,
       scope.connectionId,
       scope.endpointCode,
-      externalRequestId
+      externalRequestId,
     ].join("\u001f");
   }
 
@@ -338,19 +308,18 @@ export class DeterministicFakeProspectProvider {
       request.shardId,
       request.providerCode,
       request.connectionId,
-      request.endpointCode
+      request.endpointCode,
     ].join("\u001f");
   }
 
-  private recordCall(input: Omit<
-    FakeProspectProviderPhysicalCall,
-    "id" | "invocationNo" | "occurredAt"
-  >) {
+  private recordCall(
+    input: Omit<FakeProspectProviderPhysicalCall, "id" | "invocationNo" | "occurredAt">,
+  ) {
     const call: FakeProspectProviderPhysicalCall = {
       id: `fake_call_${randomUUID()}`,
       invocationNo: ++this.invocationNo,
       occurredAt: new Date().toISOString(),
-      ...input
+      ...input,
     };
     this.physicalCalls.push(call);
     return call;
@@ -358,23 +327,23 @@ export class DeterministicFakeProspectProvider {
 
   private cloneResponse(
     stored: StoredFakeProspectProviderResponse,
-    replayed: boolean
+    replayed: boolean,
   ): FakeProspectProviderResponse {
     return {
       ...structuredClone(stored.response),
-      replayed
+      replayed,
     };
   }
 
   async dispatch(
-    request: FakeProspectProviderDispatchRequest
+    request: FakeProspectProviderDispatchRequest,
   ): Promise<FakeProspectProviderResponse> {
     validateDispatchRequest(request);
     const steps = this.scripts.get(request.providerCode);
     if (!steps) {
       throw new FakeProspectProviderError(
         "FAKE_PROVIDER_SCRIPT_NOT_FOUND",
-        "Fake Provider 未配置该数据源脚本"
+        "Fake Provider 未配置该数据源脚本",
       );
     }
     const requestScopeKey = this.requestScopeKey(request);
@@ -395,11 +364,11 @@ export class DeterministicFakeProspectProvider {
           providerExecuted: false,
           externalRequestId: "",
           responseHash: "",
-          errorCode: "IDEMPOTENCY_KEY_REQUEST_MISMATCH"
+          errorCode: "IDEMPOTENCY_KEY_REQUEST_MISMATCH",
         });
         throw new FakeProspectProviderError(
           "IDEMPOTENCY_KEY_REQUEST_MISMATCH",
-          "同一幂等键不能绑定不同请求"
+          "同一幂等键不能绑定不同请求",
         );
       }
       this.recordCall({
@@ -416,7 +385,7 @@ export class DeterministicFakeProspectProvider {
         providerExecuted: false,
         externalRequestId: existing.response.externalRequestId,
         responseHash: existing.response.responseHash,
-        errorCode: ""
+        errorCode: "",
       });
       return this.cloneResponse(existing, true);
     }
@@ -427,25 +396,17 @@ export class DeterministicFakeProspectProvider {
     if (!scripted) {
       throw new FakeProspectProviderError(
         "FAKE_PROVIDER_SCRIPT_EXHAUSTED",
-        "Fake Provider 脚本步骤已耗尽"
+        "Fake Provider 脚本步骤已耗尽",
       );
     }
     this.dispatchOffsets.set(scriptScopeKey, offset + 1);
     const step = resultFromScriptStep(scripted);
-    const externalRequestId = `fake_req_${
-      createHash("sha256")
-        .update([
-          requestScopeKey,
-          request.requestHash
-        ].join("\u001f"))
-        .digest("hex")
-        .slice(0, 32)
-    }`;
-    const {
-      rawResponseHash,
-      normalizedResultHash,
-      accountingEvidenceHash
-    } = prospectProviderResponseComponentHashes(step);
+    const externalRequestId = `fake_req_${createHash("sha256")
+      .update([requestScopeKey, request.requestHash].join("\u001f"))
+      .digest("hex")
+      .slice(0, 32)}`;
+    const { rawResponseHash, normalizedResultHash, accountingEvidenceHash } =
+      prospectProviderResponseComponentHashes(step);
     const httpStatus = responseStatus(step);
     const responseHash = prospectProviderResponseHash({
       contractVersion: request.contractVersion,
@@ -458,7 +419,7 @@ export class DeterministicFakeProspectProvider {
       httpStatus,
       rawResponseHash,
       normalizedResultHash,
-      accountingEvidenceHash
+      accountingEvidenceHash,
     });
     const stored: StoredFakeProspectProviderResponse = {
       request: structuredClone(request),
@@ -470,14 +431,11 @@ export class DeterministicFakeProspectProvider {
         normalizedResultHash,
         accountingEvidenceHash,
         responseHash,
-        replayed: false
-      }
+        replayed: false,
+      },
     };
     this.responsesByKey.set(requestScopeKey, stored);
-    this.responsesByExternalId.set(
-      this.externalScopeKey(request, externalRequestId),
-      stored
-    );
+    this.responsesByExternalId.set(this.externalScopeKey(request, externalRequestId), stored);
     this.recordCall({
       operation: "dispatch",
       teamId: request.teamId,
@@ -492,39 +450,38 @@ export class DeterministicFakeProspectProvider {
       providerExecuted: true,
       externalRequestId,
       responseHash,
-      errorCode: scripted.fakeFaultAfter
-        ? fakeInterruptionCode(scripted.fakeFaultAfter)
-        : ""
+      errorCode: scripted.fakeFaultAfter ? fakeInterruptionCode(scripted.fakeFaultAfter) : "",
     });
     if (scripted.fakeDelayMs) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, scripted.fakeDelayMs)
-      );
+      await new Promise((resolve) => setTimeout(resolve, scripted.fakeDelayMs));
     }
     if (scripted.fakeFaultAfter) {
       throw new FakeProspectProviderError(
         fakeInterruptionCode(scripted.fakeFaultAfter),
-        "Fake Provider 已记录请求后模拟中断"
+        "Fake Provider 已记录请求后模拟中断",
       );
     }
     return this.cloneResponse(stored, false);
   }
 
-  async getByIdempotencyKey(input: FakeProspectProviderQueryScope & {
-    idempotencyKey: string;
-    requestHash: string;
-  }) {
+  async getByIdempotencyKey(
+    input: FakeProspectProviderQueryScope & {
+      idempotencyKey: string;
+      requestHash: string;
+    },
+  ) {
     const key = [
       input.teamId,
       input.ownerId,
       input.connectionId,
       input.endpointCode,
-      input.idempotencyKey
+      input.idempotencyKey,
     ].join("\u001f");
     const stored = this.responsesByKey.get(key);
-    const found = stored
-      && stored.request.providerCode === input.providerCode
-      && stored.request.requestHash === input.requestHash;
+    const found =
+      stored &&
+      stored.request.providerCode === input.providerCode &&
+      stored.request.requestHash === input.requestHash;
     this.recordCall({
       operation: "query_by_idempotency_key",
       teamId: input.teamId,
@@ -539,22 +496,24 @@ export class DeterministicFakeProspectProvider {
       providerExecuted: false,
       externalRequestId: found ? stored.response.externalRequestId : "",
       responseHash: found ? stored.response.responseHash : "",
-      errorCode: found ? "" : "FAKE_PROVIDER_REQUEST_NOT_FOUND"
+      errorCode: found ? "" : "FAKE_PROVIDER_REQUEST_NOT_FOUND",
     });
     if (!found) {
       throw new FakeProspectProviderError(
         "FAKE_PROVIDER_REQUEST_NOT_FOUND",
-        "Fake Provider 未找到该作用域内的请求"
+        "Fake Provider 未找到该作用域内的请求",
       );
     }
     return this.cloneResponse(stored, true);
   }
 
-  async getByExternalRequestId(input: FakeProspectProviderQueryScope & {
-    externalRequestId: string;
-  }) {
+  async getByExternalRequestId(
+    input: FakeProspectProviderQueryScope & {
+      externalRequestId: string;
+    },
+  ) {
     const stored = this.responsesByExternalId.get(
-      this.externalScopeKey(input, input.externalRequestId)
+      this.externalScopeKey(input, input.externalRequestId),
     );
     this.recordCall({
       operation: "query_by_external_request_id",
@@ -570,12 +529,12 @@ export class DeterministicFakeProspectProvider {
       providerExecuted: false,
       externalRequestId: input.externalRequestId,
       responseHash: stored?.response.responseHash || "",
-      errorCode: stored ? "" : "FAKE_PROVIDER_REQUEST_NOT_FOUND"
+      errorCode: stored ? "" : "FAKE_PROVIDER_REQUEST_NOT_FOUND",
     });
     if (!stored) {
       throw new FakeProspectProviderError(
         "FAKE_PROVIDER_REQUEST_NOT_FOUND",
-        "Fake Provider 未找到该作用域内的请求"
+        "Fake Provider 未找到该作用域内的请求",
       );
     }
     return this.cloneResponse(stored, true);
@@ -588,11 +547,7 @@ export class DeterministicFakeProspectProvider {
   async search(request: FakeProspectProviderRequest) {
     const steps = this.scripts.get(request.providerCode);
     if (!steps) throw new Error("Fake Provider 未配置该数据源脚本");
-    const key = [
-      request.runId,
-      request.shardId,
-      request.providerCode
-    ].join("\u001f");
+    const key = [request.runId, request.shardId, request.providerCode].join("\u001f");
     const offset = this.legacyOffsets.get(key) || 0;
     const scripted = steps[offset];
     if (!scripted) throw new Error("Fake Provider 脚本步骤已耗尽");
@@ -603,11 +558,11 @@ export class DeterministicFakeProspectProvider {
       providerCode: request.providerCode,
       checkpointNo: request.checkpointNo,
       checkpointCallNo: request.checkpointCallNo,
-      step
+      step,
     });
     return {
       step: structuredClone(step),
-      responseHash
+      responseHash,
     };
   }
 }

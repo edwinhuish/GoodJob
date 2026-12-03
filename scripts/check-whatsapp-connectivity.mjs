@@ -39,7 +39,9 @@ function canTunnelThroughProxy(proxyHost, proxyPort, targetHost, targetPort, tim
     socket.once("timeout", () => finish(false));
     socket.once("error", () => finish(false));
     socket.once("connect", () => {
-      socket.write(`CONNECT ${targetHost}:${targetPort} HTTP/1.1\r\nHost: ${targetHost}:${targetPort}\r\n\r\n`);
+      socket.write(
+        `CONNECT ${targetHost}:${targetPort} HTTP/1.1\r\nHost: ${targetHost}:${targetPort}\r\n\r\n`,
+      );
     });
     socket.on("data", (chunk) => {
       buffer += chunk.toString("latin1");
@@ -52,7 +54,9 @@ function canTunnelThroughProxy(proxyHost, proxyPort, targetHost, targetPort, tim
 /** 端口占用进程信息，lsof 不存在时跳过（Windows 无 lsof） */
 function portOwner(port) {
   try {
-    return execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN"], { encoding: "utf8" }).trim();
+    return execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN"], {
+      encoding: "utf8",
+    }).trim();
   } catch {
     return "";
   }
@@ -60,25 +64,38 @@ function portOwner(port) {
 
 const proxyReachable = await canConnect(PROXY_HOST, PROXY_PORT);
 console.log("========== [1] 检测 7897 代理端口 ==========");
-console.log(proxyReachable ? "✅ 代理 127.0.0.1:7897 连通正常" : "❌ 代理 127.0.0.1:7897 无法访问！Baileys 会卡在 connecting");
+console.log(
+  proxyReachable
+    ? "✅ 代理 127.0.0.1:7897 连通正常"
+    : "❌ 代理 127.0.0.1:7897 无法访问！Baileys 会卡在 connecting",
+);
 
 console.log("\n========== [2] 检测 CRM 5188 服务 ==========");
 const crmReachable = await canConnect(PROXY_HOST, CRM_PORT);
 console.log(crmReachable ? "✅ CRM 5188 服务正常可访问" : "❌ CRM 5188 服务未启动");
 
 console.log("\n========== [3] 检测 raw.githubusercontent.com（走代理） ==========");
-const githubReachable = proxyReachable
-  && await canTunnelThroughProxy(PROXY_HOST, PROXY_PORT, "raw.githubusercontent.com", 443);
-console.log(githubReachable
-  ? "✅ 通过代理访问 raw.githubusercontent.com 正常"
-  : "❌ 代理无法连通 raw.githubusercontent.com，Baileys 拉取版本会失败");
+const githubReachable =
+  proxyReachable &&
+  (await canTunnelThroughProxy(PROXY_HOST, PROXY_PORT, "raw.githubusercontent.com", 443));
+console.log(
+  githubReachable
+    ? "✅ 通过代理访问 raw.githubusercontent.com 正常"
+    : "❌ 代理无法连通 raw.githubusercontent.com，Baileys 拉取版本会失败",
+);
 
 console.log("\n========== [4] 读取 .env.development.local 关键配置 ==========");
 const envPath = resolve(PROJECT_ROOT, ".env.development.local");
 if (existsSync(envPath)) {
   const keys = /^(WHATSAPP_OFFICIAL_ONLY|WHATSAPP_ENABLE_WEB_SCAN|BAILEYS_PROXY_URL)=/u;
-  const lines = readFileSync(envPath, "utf8").split(/\r?\n/u).filter((line) => keys.test(line));
-  console.log(lines.length ? lines.join("\n") : "未配置 WHATSAPP_OFFICIAL_ONLY / WHATSAPP_ENABLE_WEB_SCAN / BAILEYS_PROXY_URL");
+  const lines = readFileSync(envPath, "utf8")
+    .split(/\r?\n/u)
+    .filter((line) => keys.test(line));
+  console.log(
+    lines.length
+      ? lines.join("\n")
+      : "未配置 WHATSAPP_OFFICIAL_ONLY / WHATSAPP_ENABLE_WEB_SCAN / BAILEYS_PROXY_URL",
+  );
 } else {
   console.log(`⚠️ 未找到 ${envPath}`);
 }

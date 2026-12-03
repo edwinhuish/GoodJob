@@ -212,7 +212,7 @@ const migrations: Migration[] = [
   {
     version: 1,
     name: "initial_schema",
-    sql: initialSchema
+    sql: initialSchema,
   },
   {
     version: 2,
@@ -223,7 +223,7 @@ const migrations: Migration[] = [
       INSERT INTO translation_preferences(id,auto_translate,target_language,provider_id,crm_auto_create,updated_at)
       VALUES('default',0,'zh-CN',NULL,0,CURRENT_TIMESTAMP)
       ON CONFLICT(id) DO NOTHING;
-    `
+    `,
   },
   {
     version: 3,
@@ -247,7 +247,7 @@ const migrations: Migration[] = [
       INSERT INTO media_retention_settings(id,mode,retention_days,updated_at)
       VALUES('default','immediate',0,CURRENT_TIMESTAMP)
       ON CONFLICT(id) DO NOTHING;
-    `
+    `,
   },
   {
     version: 4,
@@ -255,7 +255,7 @@ const migrations: Migration[] = [
     sql: `
       ALTER TABLE channel_accounts ADD COLUMN IF NOT EXISTS owner_user_id text;
       CREATE INDEX IF NOT EXISTS channel_accounts_owner_idx ON channel_accounts(owner_user_id);
-    `
+    `,
   },
   {
     version: 5,
@@ -267,7 +267,7 @@ const migrations: Migration[] = [
       CREATE INDEX IF NOT EXISTS ai_provider_profiles_owner_idx ON ai_provider_profiles(owner_user_id);
       CREATE INDEX IF NOT EXISTS meta_app_configs_owner_idx ON meta_app_configs(owner_user_id);
       CREATE INDEX IF NOT EXISTS routing_rules_owner_idx ON routing_rules(owner_user_id);
-    `
+    `,
   },
   {
     version: 6,
@@ -289,7 +289,7 @@ const migrations: Migration[] = [
       );
       CREATE INDEX IF NOT EXISTS meta_webhook_events_recovery_idx
         ON meta_webhook_events(status, received_at);
-    `
+    `,
   },
   {
     version: 7,
@@ -332,7 +332,7 @@ const migrations: Migration[] = [
       );
       CREATE INDEX IF NOT EXISTS conversation_followups_status_idx
         ON conversation_followups(status, due_at);
-    `
+    `,
   },
   {
     version: 8,
@@ -363,7 +363,7 @@ const migrations: Migration[] = [
         created_at timestamptz NOT NULL,
         UNIQUE(owner_user_id, followup_id, run_date, delivery_type)
       );
-    `
+    `,
   },
   {
     version: 9,
@@ -387,7 +387,7 @@ const migrations: Migration[] = [
         updated_at timestamptz NOT NULL
       );
       CREATE INDEX IF NOT EXISTS automation_runs_owner_started_idx ON automation_runs(owner_user_id, started_at DESC);
-    `
+    `,
   },
   {
     version: 10,
@@ -406,7 +406,7 @@ const migrations: Migration[] = [
         UNIQUE(conversation_id, trait_key)
       );
       CREATE INDEX IF NOT EXISTS conversation_trait_feedback_conversation_idx ON conversation_trait_feedback(conversation_id, updated_at DESC);
-    `
+    `,
   },
   {
     version: 11,
@@ -417,7 +417,7 @@ const migrations: Migration[] = [
       ALTER TABLE conversation_analyses ADD COLUMN IF NOT EXISTS engine text NOT NULL DEFAULT 'rules';
       ALTER TABLE conversation_analyses ADD COLUMN IF NOT EXISTS model text;
       ALTER TABLE conversation_analyses ADD COLUMN IF NOT EXISTS prompt_version text NOT NULL DEFAULT 'rules-v1';
-    `
+    `,
   },
   {
     version: 12,
@@ -431,7 +431,7 @@ const migrations: Migration[] = [
       ALTER TABLE automation_deliveries ADD COLUMN IF NOT EXISTS updated_at timestamptz;
       UPDATE automation_deliveries SET updated_at=created_at WHERE updated_at IS NULL;
       CREATE INDEX IF NOT EXISTS automation_deliveries_status_idx ON automation_deliveries(owner_user_id,status,next_retry_at);
-    `
+    `,
   },
   {
     version: 13,
@@ -512,7 +512,7 @@ const migrations: Migration[] = [
       );
       CREATE INDEX IF NOT EXISTS auto_chat_drafts_owner_status_idx ON auto_chat_drafts(owner_user_id, status, created_at DESC);
       CREATE INDEX IF NOT EXISTS auto_chat_drafts_daily_idx ON auto_chat_drafts(owner_user_id, run_date, status);
-    `
+    `,
   },
   {
     version: 14,
@@ -521,7 +521,7 @@ const migrations: Migration[] = [
       ALTER TABLE auto_chat_settings ADD COLUMN IF NOT EXISTS engine text NOT NULL DEFAULT 'auto';
       ALTER TABLE auto_chat_settings ADD COLUMN IF NOT EXISTS cli_model text NOT NULL DEFAULT '';
       ALTER TABLE auto_chat_settings ADD COLUMN IF NOT EXISTS cli_effort text NOT NULL DEFAULT '';
-    `
+    `,
   },
   {
     version: 15,
@@ -546,7 +546,7 @@ const migrations: Migration[] = [
       );
       CREATE INDEX IF NOT EXISTS training_library_owner_kind_idx ON training_library_entries(owner_user_id, kind, enabled);
       CREATE INDEX IF NOT EXISTS training_library_fingerprint_idx ON training_library_entries(owner_user_id, fingerprint);
-    `
+    `,
   },
   {
     version: 16,
@@ -556,7 +556,7 @@ const migrations: Migration[] = [
       -- 闸门装在导入路径上（importFromProfile → candidate），不装在迁移上。
       ALTER TABLE training_library_entries ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active';
       CREATE INDEX IF NOT EXISTS training_library_owner_status_idx ON training_library_entries(owner_user_id, status);
-    `
+    `,
   },
   {
     version: 17,
@@ -616,7 +616,7 @@ const migrations: Migration[] = [
       ALTER TABLE automation_settings ADD COLUMN IF NOT EXISTS followup_sync_minute integer NOT NULL DEFAULT 0;
       ALTER TABLE automation_settings ADD COLUMN IF NOT EXISTS last_followup_sync_at timestamptz;
       ALTER TABLE automation_settings ADD COLUMN IF NOT EXISTS next_followup_sync_at timestamptz;
-    `
+    `,
   },
   {
     version: 18,
@@ -628,7 +628,7 @@ const migrations: Migration[] = [
       ALTER TABLE training_profiles ADD COLUMN IF NOT EXISTS last_hit_at timestamptz;
       -- 重复训练短路：同输入指纹直接复用上次档案，不再跑一遍模型。
       ALTER TABLE training_profiles ADD COLUMN IF NOT EXISTS input_fingerprint text;
-    `
+    `,
   },
   {
     version: 19,
@@ -648,7 +648,7 @@ const migrations: Migration[] = [
       ALTER TABLE auto_chat_drafts ADD COLUMN IF NOT EXISTS library_entry_ids_json text;
       -- 存量回填：人工录入的条目本来就是人校订过的；导入来源的一律留 false（等人工确认再翻）。
       UPDATE training_library_entries SET verified = true WHERE source = 'manual';
-    `
+    `,
   },
   {
     version: 20,
@@ -668,7 +668,7 @@ const migrations: Migration[] = [
         synced_at timestamptz NOT NULL,
         PRIMARY KEY (owner_user_id, kb_id)
       );
-    `
+    `,
   },
   {
     version: 21,
@@ -680,15 +680,18 @@ const migrations: Migration[] = [
       ALTER TABLE training_library_entries ADD COLUMN IF NOT EXISTS source_title varchar(255) NOT NULL DEFAULT '';
       ALTER TABLE training_library_entries ADD COLUMN IF NOT EXISTS source_anchor varchar(64) NOT NULL DEFAULT '';
       ALTER TABLE training_library_entries ADD COLUMN IF NOT EXISTS source_note varchar(512) NOT NULL DEFAULT '';
-    `
-  }
+    `,
+  },
 ];
 
-async function applyMigration(transaction: DatabaseTransaction, migration: Migration): Promise<void> {
+async function applyMigration(
+  transaction: DatabaseTransaction,
+  migration: Migration,
+): Promise<void> {
   await transaction.exec(migration.sql);
   await transaction.query(
     "INSERT INTO schema_migrations(version,name,applied_at) VALUES($1,$2,$3)",
-    [migration.version, migration.name, new Date().toISOString()]
+    [migration.version, migration.name, new Date().toISOString()],
   );
 }
 
@@ -706,7 +709,7 @@ export async function migrate(database: Database): Promise<void> {
   `);
 
   const applied = await database.query<{ version: number | string }>(
-    "SELECT version FROM schema_migrations ORDER BY version"
+    "SELECT version FROM schema_migrations ORDER BY version",
   );
   const appliedVersions = new Set(applied.rows.map((row) => Number(row.version)));
 

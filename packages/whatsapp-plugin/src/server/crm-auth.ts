@@ -7,6 +7,8 @@ export interface CrmIdentity {
 }
 
 declare global {
+  // Express 的类型扩展必须走 namespace 声明合并
+  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       crmIdentity?: CrmIdentity;
@@ -41,12 +43,28 @@ export function verifyCrmToken(secret: string | undefined, token: string): CrmId
   if (!header || !payload) return null;
   try {
     const parsedHeader = JSON.parse(header) as { alg?: string };
-    const claims = JSON.parse(payload) as { sub?: string; ver?: number; iss?: string; aud?: string; exp?: number; nbf?: number };
+    const claims = JSON.parse(payload) as {
+      sub?: string;
+      ver?: number;
+      iss?: string;
+      aud?: string;
+      exp?: number;
+      nbf?: number;
+    };
     const now = Math.floor(Date.now() / 1000);
-    if (parsedHeader.alg !== "HS256" || claims.iss !== "goodjob-crm" || claims.aud !== "goodjob-crm-web"
-      || !claims.sub || !Number.isFinite(claims.exp) || (claims.exp as number) <= now
-      || (claims.nbf !== undefined && claims.nbf > now)) return null;
-    const expected = createHmac("sha256", secret).update(`${encodedHeader}.${encodedPayload}`).digest();
+    if (
+      parsedHeader.alg !== "HS256" ||
+      claims.iss !== "goodjob-crm" ||
+      claims.aud !== "goodjob-crm-web" ||
+      !claims.sub ||
+      !Number.isFinite(claims.exp) ||
+      (claims.exp as number) <= now ||
+      (claims.nbf !== undefined && claims.nbf > now)
+    )
+      return null;
+    const expected = createHmac("sha256", secret)
+      .update(`${encodedHeader}.${encodedPayload}`)
+      .digest();
     const actual = Buffer.from(encodedSignature, "base64url");
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
     return { userId: claims.sub, authVersion: Number(claims.ver || 1) };
@@ -60,13 +78,21 @@ export function requireCrmAuth(secret: string | undefined) {
   return (request: Request, response: Response, next: NextFunction): void => {
     // The legacy unit suite runs an in-memory app without an HTTP session. Keep
     // that harness usable while production and development always require JWT.
-    if (process.env.NODE_ENV === "test" && !secret && !request.header("authorization") && !request.header("cookie")) {
+    if (
+      process.env.NODE_ENV === "test" &&
+      !secret &&
+      !request.header("authorization") &&
+      !request.header("cookie")
+    ) {
       request.crmIdentity = { userId: "test-user", authVersion: 1 };
       next();
       return;
     }
     if (!secret) {
-      response.status(503).json({ error: "CRM session integration is not configured", code: "CRM_AUTH_NOT_CONFIGURED" });
+      response.status(503).json({
+        error: "CRM session integration is not configured",
+        code: "CRM_AUTH_NOT_CONFIGURED",
+      });
       return;
     }
     const authorization = request.header("authorization");

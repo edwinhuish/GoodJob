@@ -13,13 +13,20 @@
 // 也不需要 sudo。安全原则：不结束任何不是自己启动的进程。
 import { spawn, spawnSync } from "node:child_process";
 import {
-  closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  statSync,
+  writeFileSync,
 } from "node:fs";
 import { get as httpGet } from "node:http";
 import { createConnection } from "node:net";
 import { resolve } from "node:path";
 import process from "node:process";
-import { createInterface } from "node:readline/promises";
 
 const projectRoot = resolve(import.meta.dirname, "..");
 const stateDir = resolve(projectRoot, ".crm-control");
@@ -40,22 +47,29 @@ const MYSQL_DATABASE = process.env.GOODJOB_MYSQL_DATABASE || "goodjob_crm_dev";
 const MYSQL_USER = process.env.GOODJOB_MYSQL_USER || "goodjob";
 const MYSQL_PASSWORD = process.env.GOODJOB_MYSQL_PASSWORD || "goodjob";
 // run-with-profile.mjs 为 MySQL 档生成的默认连接串，与上面的容器参数保持一致。
-const defaultDatabaseUrl =
-  `mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@127.0.0.1:${MYSQL_HOST_PORT}/${MYSQL_DATABASE}`;
+const defaultDatabaseUrl = `mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@127.0.0.1:${MYSQL_HOST_PORT}/${MYSQL_DATABASE}`;
 
 const services = [
   { name: "CRM 前端 (vite)", port: 5188 },
   { name: "CRM 后端 API", port: 4190, health: "http://127.0.0.1:4190/api/health" },
   { name: "WhatsApp 插件 API", port: 3100 },
-  { name: "WhatsApp 插件前端", port: 5193 }
+  { name: "WhatsApp 插件前端", port: 5193 },
 ];
 // 个人档后端端口：被占用说明另一档在跑，开发档仍可启动，只提示。
 const personalBackendPort = 4188;
 
 const color = process.stdout.isTTY
-  ? { g: (s) => `\x1b[32m${s}\x1b[0m`, r: (s) => `\x1b[31m${s}\x1b[0m`, y: (s) => `\x1b[33m${s}\x1b[0m`, b: (s) => `\x1b[1m${s}\x1b[0m`, d: (s) => `\x1b[2m${s}\x1b[0m` }
+  ? {
+      g: (s) => `\x1b[32m${s}\x1b[0m`,
+      r: (s) => `\x1b[31m${s}\x1b[0m`,
+      y: (s) => `\x1b[33m${s}\x1b[0m`,
+      b: (s) => `\x1b[1m${s}\x1b[0m`,
+      d: (s) => `\x1b[2m${s}\x1b[0m`,
+    }
   : { g: String, r: String, y: String, b: String, d: String };
-const OK = color.g("✔"), FAIL = color.r("✘"), WARN = color.y("!");
+const OK = color.g("✔"),
+  FAIL = color.r("✘"),
+  WARN = color.y("!");
 
 // ---------- 工具函数 ----------
 function parseEnv(path) {
@@ -65,7 +79,9 @@ function parseEnv(path) {
     if (!trimmed || trimmed.startsWith("#") || !trimmed.includes("=")) continue;
     const index = trimmed.indexOf("=");
     result[trimmed.slice(0, index).trim()] = trimmed
-      .slice(index + 1).trim().replace(/^["']|["']$/gu, "");
+      .slice(index + 1)
+      .trim()
+      .replace(/^["']|["']$/gu, "");
   }
   return result;
 }
@@ -85,7 +101,7 @@ function mysqlTarget(env) {
     return {
       host: url.hostname || "127.0.0.1",
       port: Number(url.port || 3306),
-      database: decodeURIComponent(url.pathname.slice(1))
+      database: decodeURIComponent(url.pathname.slice(1)),
     };
   } catch {
     return { host: "127.0.0.1", port: 3306, database: "" };
@@ -95,7 +111,10 @@ function mysqlTarget(env) {
 function portOpen(port, host = "127.0.0.1", timeout = 800) {
   return new Promise((done) => {
     const socket = createConnection({ port, host });
-    const finish = (value) => { socket.destroy(); done(value); };
+    const finish = (value) => {
+      socket.destroy();
+      done(value);
+    };
     socket.setTimeout(timeout, () => finish(false));
     socket.once("connect", () => finish(true));
     socket.once("error", () => finish(false));
@@ -108,11 +127,15 @@ const IS_WINDOWS = process.platform === "win32";
 function portOwner(port) {
   if (IS_WINDOWS) {
     const out = spawnSync("netstat", ["-ano", "-p", "TCP"], { encoding: "utf8" }).stdout || "";
-    const line = out.split(/\r?\n/u).find((row) => new RegExp(`[:.]${port}\\s+.*LISTENING`, "u").test(row));
+    const line = out
+      .split(/\r?\n/u)
+      .find((row) => new RegExp(`[:.]${port}\\s+.*LISTENING`, "u").test(row));
     const pid = line?.trim().split(/\s+/u).pop();
     return pid && /^\d+$/u.test(pid) ? { pid: Number(pid), cmd: "unknown" } : null;
   }
-  const out = spawnSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-Fpc"], { encoding: "utf8" }).stdout || "";
+  const out =
+    spawnSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-Fpc"], { encoding: "utf8" })
+      .stdout || "";
   const pid = out.match(/^p(\d+)/mu)?.[1];
   const cmd = out.match(/^c(.+)$/mu)?.[1];
   return pid ? { pid: Number(pid), cmd } : null;
@@ -124,9 +147,15 @@ function fetchJson(url, timeout = 2500) {
     const req = httpGet(url, { timeout }, (res) => {
       let body = "";
       res.setEncoding("utf8");
-      res.on("data", (chunk) => { body += chunk; });
+      res.on("data", (chunk) => {
+        body += chunk;
+      });
       res.on("end", () => {
-        try { done(res.statusCode === 200 ? JSON.parse(body) : null); } catch { done(null); }
+        try {
+          done(res.statusCode === 200 ? JSON.parse(body) : null);
+        } catch {
+          done(null);
+        }
       });
     });
     req.on("timeout", () => req.destroy());
@@ -144,7 +173,12 @@ function readPid() {
 }
 
 function alive(pid) {
-  try { process.kill(pid, 0); return true; } catch (error) { return error.code === "EPERM"; }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
 }
 
 function managedPid() {
@@ -162,8 +196,11 @@ function groupPids(pgid) {
     return alive(pgid) ? [pgid] : [];
   }
   const out = spawnSync("ps", ["-A", "-o", "pid=,pgid="], { encoding: "utf8" }).stdout || "";
-  return out.split("\n").map((l) => l.trim().split(/\s+/u).map(Number))
-    .filter(([pid, g]) => g === pgid && pid).map(([pid]) => pid);
+  return out
+    .split("\n")
+    .map((l) => l.trim().split(/\s+/u).map(Number))
+    .filter(([pid, g]) => g === pgid && pid)
+    .map(([pid]) => pid);
 }
 
 function belongsToGroup(pid, pgid) {
@@ -183,7 +220,7 @@ async function checkMysql(env) {
     const mysql = (await import("mysql2/promise")).default;
     const conn = await mysql.createConnection({ uri: env.DATABASE_URL, connectTimeout: 3000 });
     const [[row]] = await conn.query(
-      "SELECT DATABASE() AS db, VERSION() AS version, (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()) AS tables"
+      "SELECT DATABASE() AS db, VERSION() AS version, (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()) AS tables",
     );
     await conn.end();
     return { ok: true, listening: true, target, ...row, tables: Number(row.tables) };
@@ -202,58 +239,84 @@ async function doctor() {
   };
 
   const major = Number(process.versions.node.split(".")[0]);
-  line(major >= MIN_NODE_MAJOR ? OK : FAIL, `Node.js ${process.version}`, `需要 >= ${MIN_NODE_MAJOR}`);
+  line(
+    major >= MIN_NODE_MAJOR ? OK : FAIL,
+    `Node.js ${process.version}`,
+    `需要 >= ${MIN_NODE_MAJOR}`,
+  );
   const pnpmVersion = spawnSync("pnpm", ["-v"], { encoding: "utf8" });
   const pnpmOk = pnpmVersion.status === 0;
-  line(pnpmOk ? OK : FAIL, `pnpm ${pnpmVersion.stdout?.trim() || "未找到"}`,
-    pnpmOk ? "" : "先运行根目录的环境安装脚本（setup-node-env.sh / setup-node-env.ps1）");
+  line(
+    pnpmOk ? OK : FAIL,
+    `pnpm ${pnpmVersion.stdout?.trim() || "未找到"}`,
+    pnpmOk ? "" : "先运行根目录的环境安装脚本（setup-node-env.sh / setup-node-env.ps1）",
+  );
 
   for (const dir of [".", "backend", "frontend", "whatsapp-plugin"]) {
     const has = existsSync(resolve(projectRoot, dir, "node_modules"));
-    line(has ? OK : FAIL, `依赖已安装：${dir === "." ? "根目录" : dir}`,
-      has ? "" : "运行 pnpm install");
+    line(
+      has ? OK : FAIL,
+      `依赖已安装：${dir === "." ? "根目录" : dir}`,
+      has ? "" : "运行 pnpm install",
+    );
   }
 
   const env = effectiveEnv();
   if (!loadEnv()) {
     line(WARN, ".env.development.local 不存在", "使用内置默认配置（SQLite，无需手工准备）");
   } else {
-    line(env.APP_DATABASE_PROFILE === "development" ? OK : WARN, ".env.development.local",
-      `APP_DATABASE_PROFILE=${env.APP_DATABASE_PROFILE || "(空)"}`);
+    line(
+      env.APP_DATABASE_PROFILE === "development" ? OK : WARN,
+      ".env.development.local",
+      `APP_DATABASE_PROFILE=${env.APP_DATABASE_PROFILE || "(空)"}`,
+    );
     line(env.CRM_STORE === "mysql" ? OK : WARN, `CRM_STORE=${env.CRM_STORE || "(默认 sqlite)"}`);
   }
 
-  const docker = spawnSync("docker", ["version", "--format", "{{.Server.Version}}"], { encoding: "utf8" });
+  const docker = spawnSync("docker", ["version", "--format", "{{.Server.Version}}"], {
+    encoding: "utf8",
+  });
   const dockerOk = docker.status === 0;
-  line(dockerOk ? OK : WARN, `Docker ${dockerOk ? docker.stdout.trim() : "不可用"}`,
-    dockerOk ? "可用于 pnpm dev:mysql" : "可选：仅 MySQL 档需要");
+  line(
+    dockerOk ? OK : WARN,
+    `Docker ${dockerOk ? docker.stdout.trim() : "不可用"}`,
+    dockerOk ? "可用于 pnpm dev:mysql" : "可选：仅 MySQL 档需要",
+  );
   if (dockerOk) {
     const db = await checkMysql(env);
     if (db.ok) line(OK, `MySQL 连接正常 ${db.version}`, `${db.db}，${db.tables} 张表`);
-    else line(WARN, "MySQL 未运行", `${db.target.host}:${db.target.port}，运行 pnpm crm:mysql-start`);
+    else
+      line(WARN, "MySQL 未运行", `${db.target.host}:${db.target.port}，运行 pnpm crm:mysql-start`);
     if (db.ok && db.tables === 0) line(WARN, "数据库是空的", "运行 pnpm db:migrate:dev");
   }
 
   if (env.REDIS_URL) {
     const u = new URL(env.REDIS_URL);
     const up = await portOpen(Number(u.port || 6379), u.hostname);
-    line(up ? OK : (env.PROSPECT_QUEUE_REQUIRED === "true" ? FAIL : WARN), "Redis", env.REDIS_URL);
+    line(up ? OK : env.PROSPECT_QUEUE_REQUIRED === "true" ? FAIL : WARN, "Redis", env.REDIS_URL);
   } else {
     line(OK, "Redis 未启用", "REDIS_URL 为空，队列走内存模式");
   }
 
   if (env.LIBREOFFICE_BIN) {
     const has = existsSync(env.LIBREOFFICE_BIN);
-    line(has ? OK : WARN, "LibreOffice", has ? env.LIBREOFFICE_BIN
-      : `${env.LIBREOFFICE_BIN} 不存在（文档转换不可用；Linux 上通常是 /usr/bin/soffice）`);
+    line(
+      has ? OK : WARN,
+      "LibreOffice",
+      has
+        ? env.LIBREOFFICE_BIN
+        : `${env.LIBREOFFICE_BIN} 不存在（文档转换不可用；Linux 上通常是 /usr/bin/soffice）`,
+    );
   }
 
   const pid = managedPid();
   for (const svc of [...services, { name: "个人档后端", port: personalBackendPort }]) {
     const owner = portOwner(svc.port);
     if (!owner) line(OK, `端口 ${svc.port} 空闲`, svc.name);
-    else if (pid && belongsToGroup(owner.pid, pid)) line(OK, `端口 ${svc.port} 由本 CRM 使用`, svc.name);
-    else if (svc.port === personalBackendPort) line(WARN, `端口 ${svc.port} 被占用`, `${owner.cmd} pid ${owner.pid}（个人档在运行）`);
+    else if (pid && belongsToGroup(owner.pid, pid))
+      line(OK, `端口 ${svc.port} 由本 CRM 使用`, svc.name);
+    else if (svc.port === personalBackendPort)
+      line(WARN, `端口 ${svc.port} 被占用`, `${owner.cmd} pid ${owner.pid}（个人档在运行）`);
     else line(FAIL, `端口 ${svc.port} 被其他进程占用`, `${owner.cmd} pid ${owner.pid}`);
   }
 
@@ -269,7 +332,12 @@ async function status({ json = false } = {}) {
   const rows = [];
   for (const svc of services) {
     const owner = portOwner(svc.port);
-    const row = { ...svc, up: Boolean(owner), pid: owner?.pid, managed: Boolean(owner && pid && belongsToGroup(owner.pid, pid)) };
+    const row = {
+      ...svc,
+      up: Boolean(owner),
+      pid: owner?.pid,
+      managed: Boolean(owner && pid && belongsToGroup(owner.pid, pid)),
+    };
     if (svc.health && owner) row.healthData = await fetchJson(svc.health);
     rows.push(row);
   }
@@ -279,17 +347,24 @@ async function status({ json = false } = {}) {
   const healthy = Boolean(appHealth?.ok && (!expectedStore || appHealth.store === expectedStore));
 
   if (json) {
-    console.log(JSON.stringify({ healthy, launcherPid: pid, mysql: db, services: rows, appHealth }, null, 2));
+    console.log(
+      JSON.stringify({ healthy, launcherPid: pid, mysql: db, services: rows, appHealth }, null, 2),
+    );
     return healthy;
   }
 
   console.log(color.b("\nGoodJob CRM 运行状态\n"));
-  console.log(`  ${db.ok ? OK : color.d(WARN)} MySQL ${db.ok ? `${db.db} (${db.version})` : color.d(db.error)}`);
+  console.log(
+    `  ${db.ok ? OK : color.d(WARN)} MySQL ${db.ok ? `${db.db} (${db.version})` : color.d(db.error)}`,
+  );
   for (const r of rows) {
     const tag = r.up ? (r.managed ? color.d("本控制台启动") : color.y("其他方式启动")) : "";
     let extra = "";
-    if (r.health && r.up) extra = r.healthData?.ok ? ` store=${r.healthData.store}` : color.r(" 健康检查失败");
-    console.log(`  ${r.up ? OK : FAIL} ${r.name.padEnd(16)} :${r.port}${r.up ? ` pid ${r.pid}` : color.d(" 未运行")}${extra} ${tag}`);
+    if (r.health && r.up)
+      extra = r.healthData?.ok ? ` store=${r.healthData.store}` : color.r(" 健康检查失败");
+    console.log(
+      `  ${r.up ? OK : FAIL} ${r.name.padEnd(16)} :${r.port}${r.up ? ` pid ${r.pid}` : color.d(" 未运行")}${extra} ${tag}`,
+    );
   }
   console.log(`\n  服务组 PID：${pid ?? color.d("无（未由控制台/桌面启动器启动）")}`);
   console.log(`  整体：${healthy ? color.g(`健康 ${appUrl}`) : color.r("不可用")}\n`);
@@ -309,15 +384,29 @@ function containerState() {
 
 function waitForMysqlReady(seconds = 90) {
   return waitFor(async () => {
-    const r = docker(["exec", MYSQL_CONTAINER, "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot",
-      `-p${MYSQL_ROOT_PASSWORD}`, "--silent"]);
+    const r = docker([
+      "exec",
+      MYSQL_CONTAINER,
+      "mysqladmin",
+      "ping",
+      "-h",
+      "127.0.0.1",
+      "-uroot",
+      `-p${MYSQL_ROOT_PASSWORD}`,
+      "--silent",
+    ]);
     return r.status === 0;
   }, seconds);
 }
 
 async function mysqlStart() {
   const d = docker(["version", "--format", "{{.Server.Version}}"]);
-  if (d.status !== 0) { console.log(`${FAIL} 未检测到 Docker，请先安装并启动 Docker（https://docs.docker.com/engine/install/）`); return false; }
+  if (d.status !== 0) {
+    console.log(
+      `${FAIL} 未检测到 Docker，请先安装并启动 Docker（https://docs.docker.com/engine/install/）`,
+    );
+    return false;
+  }
 
   const state = containerState();
   if (state === "running") {
@@ -329,20 +418,31 @@ async function mysqlStart() {
     if (docker(["start", MYSQL_CONTAINER], { stdio: "inherit" }).status !== 0) return false;
   } else {
     console.log(`创建 MySQL 容器 ${MYSQL_CONTAINER}（镜像 ${MYSQL_IMAGE}）...`);
-    const run = docker([
-      "run", "-d", "--name", MYSQL_CONTAINER,
-      "-p", `${MYSQL_HOST_PORT}:3306`,
-      "-e", `MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}`,
-      "-e", `MYSQL_DATABASE=${MYSQL_DATABASE}`,
-      "-e", `MYSQL_USER=${MYSQL_USER}`,
-      "-e", `MYSQL_PASSWORD=${MYSQL_PASSWORD}`,
-      MYSQL_IMAGE,
-      // 开发用：开启原生密码认证、统一 utf8mb4、关闭 binlog（本项目要求 binlog 关闭）
-      "--mysql-native-password=ON",
-      "--character-set-server=utf8mb4",
-      "--collation-server=utf8mb4_unicode_ci",
-      "--disable-log-bin"
-    ], { stdio: "inherit" });
+    const run = docker(
+      [
+        "run",
+        "-d",
+        "--name",
+        MYSQL_CONTAINER,
+        "-p",
+        `${MYSQL_HOST_PORT}:3306`,
+        "-e",
+        `MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}`,
+        "-e",
+        `MYSQL_DATABASE=${MYSQL_DATABASE}`,
+        "-e",
+        `MYSQL_USER=${MYSQL_USER}`,
+        "-e",
+        `MYSQL_PASSWORD=${MYSQL_PASSWORD}`,
+        MYSQL_IMAGE,
+        // 开发用：开启原生密码认证、统一 utf8mb4、关闭 binlog（本项目要求 binlog 关闭）
+        "--mysql-native-password=ON",
+        "--character-set-server=utf8mb4",
+        "--collation-server=utf8mb4_unicode_ci",
+        "--disable-log-bin",
+      ],
+      { stdio: "inherit" },
+    );
     if (run.status !== 0) return false;
   }
 
@@ -357,8 +457,14 @@ async function mysqlStart() {
 
 function mysqlStop() {
   const state = containerState();
-  if (state === "missing") { console.log(`${OK} 未找到容器 ${MYSQL_CONTAINER}，无需停止。`); return true; }
-  if (state === "stopped") { console.log(`${OK} MySQL 容器 ${MYSQL_CONTAINER} 已停止。`); return true; }
+  if (state === "missing") {
+    console.log(`${OK} 未找到容器 ${MYSQL_CONTAINER}，无需停止。`);
+    return true;
+  }
+  if (state === "stopped") {
+    console.log(`${OK} MySQL 容器 ${MYSQL_CONTAINER} 已停止。`);
+    return true;
+  }
   console.log(`停止 MySQL 容器 ${MYSQL_CONTAINER}...`);
   if (docker(["stop", MYSQL_CONTAINER], { stdio: "inherit" }).status !== 0) return false;
   console.log(`${OK} 已停止（数据仍在容器内，容器名保留，下次 pnpm dev:mysql 会复用）。`);
@@ -375,7 +481,7 @@ async function waitFor(check, seconds) {
 }
 
 // ---------- start / stop ----------
-async function start({ open = true } = {}) {
+async function start({ open: _open = true } = {}) {
   const env = effectiveEnv();
   const useMysql = env.CRM_STORE === "mysql";
   const existing = await fetchJson(`${appUrl}/api/health`);
@@ -384,18 +490,25 @@ async function start({ open = true } = {}) {
     return true;
   }
   if (managedPid()) {
-    console.log(`${WARN} 服务组 (pid ${readPid()}) 已在运行但还不健康。用 status 查看，或先 stop。`);
+    console.log(
+      `${WARN} 服务组 (pid ${readPid()}) 已在运行但还不健康。用 status 查看，或先 stop。`,
+    );
     return false;
   }
 
   if (useMysql) {
     let db = await checkMysql(env);
     if (!db.ok) {
-      console.log(`${WARN} MySQL 未运行（${db.target.host}:${db.target.port}），尝试启动 Docker 容器...`);
+      console.log(
+        `${WARN} MySQL 未运行（${db.target.host}:${db.target.port}），尝试启动 Docker 容器...`,
+      );
       if (!(await mysqlStart())) return false;
       db = await checkMysql(env);
     }
-    if (!db.ok) { console.log(`${FAIL} MySQL 不可用：${db.error}`); return false; }
+    if (!db.ok) {
+      console.log(`${FAIL} MySQL 不可用：${db.error}`);
+      return false;
+    }
     console.log(`${OK} MySQL 正常：${db.db}`);
   } else {
     console.log(`${OK} 使用 SQLite 持久化（packages/backend/.data/goodjob.sqlite）`);
@@ -404,19 +517,24 @@ async function start({ open = true } = {}) {
   for (const svc of services) {
     const owner = portOwner(svc.port);
     if (owner) {
-      console.log(`${FAIL} 端口 ${svc.port}（${svc.name}）已被 ${owner.cmd} pid ${owner.pid} 占用，不会自动结束它。`);
+      console.log(
+        `${FAIL} 端口 ${svc.port}（${svc.name}）已被 ${owner.cmd} pid ${owner.pid} 占用，不会自动结束它。`,
+      );
       return false;
     }
   }
 
   mkdirSync(resolve(stateDir, "logs"), { recursive: true });
   const fd = openSync(logFile, "a");
-  writeFileSync(fd, `\n===== ${new Date().toISOString()} crm-control start (${useMysql ? "mysql" : "sqlite"}) =====\n`);
+  writeFileSync(
+    fd,
+    `\n===== ${new Date().toISOString()} crm-control start (${useMysql ? "mysql" : "sqlite"}) =====\n`,
+  );
   const child = spawn("pnpm", ["run", useMysql ? "app:dev:mysql" : "app:dev"], {
     cwd: projectRoot,
     env: { ...process.env, GOODJOB_DESKTOP_LAUNCHER: "goodjob-crm-control", FORCE_COLOR: "0" },
     detached: !IS_WINDOWS, // POSIX 新进程组，pgid === child.pid；Windows 改用 taskkill /T 结束进程树
-    stdio: ["ignore", fd, fd]
+    stdio: ["ignore", fd, fd],
   });
   closeSync(fd);
   writeFileSync(pidFile, `${child.pid}\n`);
@@ -434,7 +552,10 @@ async function start({ open = true } = {}) {
     rmSync(pidFile, { force: true });
     return false;
   }
-  if (!ok) { console.log(`${WARN} 120 秒内健康检查未通过，服务仍在后台运行，请看日志。`); return false; }
+  if (!ok) {
+    console.log(`${WARN} 120 秒内健康检查未通过，服务仍在后台运行，请看日志。`);
+    return false;
+  }
   console.log(`${OK} CRM 健康检查通过：${appUrl}`);
   return true;
 }
@@ -444,7 +565,9 @@ async function stop() {
   if (!pid) {
     const others = services.map((s) => ({ ...s, owner: portOwner(s.port) })).filter((s) => s.owner);
     if (others.length) {
-      console.log(`${WARN} 没有由控制台/桌面启动器启动的服务组。以下端口由其他方式启动，不会结束：`);
+      console.log(
+        `${WARN} 没有由控制台/桌面启动器启动的服务组。以下端口由其他方式启动，不会结束：`,
+      );
       for (const s of others) console.log(`    :${s.port} ${s.owner.cmd} pid ${s.owner.pid}`);
     } else {
       console.log(`${OK} CRM 未在运行。`);
@@ -457,7 +580,11 @@ async function stop() {
     if (IS_WINDOWS) {
       spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { encoding: "utf8" });
     } else {
-      try { process.kill(-pid, signal); } catch { /* 已退出 */ }
+      try {
+        process.kill(-pid, signal);
+      } catch {
+        /* 已退出 */
+      }
     }
   };
   killTree("SIGTERM");
@@ -474,7 +601,10 @@ async function stop() {
 }
 
 function tail(lines = 80) {
-  if (!existsSync(logFile)) { console.log("暂无日志。"); return; }
+  if (!existsSync(logFile)) {
+    console.log("暂无日志。");
+    return;
+  }
   const size = statSync(logFile).size;
   const fd = openSync(logFile, "r");
   const length = Math.min(size, 256 * 1024);
@@ -493,12 +623,17 @@ const commands = {
   start: () => start(),
   stop: () => stop(),
   restart: async () => (await stop()) && start(),
-  logs: () => { tail(Number(arg) || 80); return true; },
+  logs: () => {
+    tail(Number(arg) || 80);
+    return true;
+  },
   "mysql-start": () => mysqlStart(),
-  "mysql-stop": () => mysqlStop()
+  "mysql-stop": () => mysqlStop(),
 };
 if (!commands[command]) {
-  console.log("用法：node scripts/crm-control.mjs <doctor|status|start|stop|restart|logs|mysql-start|mysql-stop> [--json]");
+  console.log(
+    "用法：node scripts/crm-control.mjs <doctor|status|start|stop|restart|logs|mysql-start|mysql-stop> [--json]",
+  );
   process.exit(2);
 }
 process.exitCode = (await commands[command]()) ? 0 : 1;

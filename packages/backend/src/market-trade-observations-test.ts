@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
   upsertMarketTradeObservations,
-  visibleMarketTradeObservations
+  visibleMarketTradeObservations,
 } from "./market-trade-observations.js";
 import { memoryStore, type CrmStore } from "./store.js";
 import type { TradeObservation } from "./provider-contract.js";
@@ -17,7 +17,7 @@ function user(id: string, role: User["role"], teamId: string): User {
     teamId,
     avatar: id.slice(0, 2).toUpperCase(),
     status: "active",
-    authVersion: 1
+    authVersion: 1,
   };
 }
 
@@ -29,7 +29,7 @@ function session(item: User): SessionUser {
     role: item.role,
     teamId: item.teamId,
     avatar: item.avatar,
-    authVersion: item.authVersion || 1
+    authVersion: item.authVersion || 1,
   };
 }
 
@@ -57,7 +57,7 @@ function observation(overrides: Partial<TradeObservation> = {}): TradeObservatio
     fetchedAt: "2026-07-13T08:00:00.000Z",
     payloadHash: "a".repeat(64),
     adapterVersion: "1.0.0",
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -74,7 +74,7 @@ const store: CrmStore = {
   marketTradeObservations: [],
   async persist() {
     persistCount += 1;
-  }
+  },
 };
 
 const first = await upsertMarketTradeObservations(store, {
@@ -82,7 +82,7 @@ const first = await upsertMarketTradeObservations(store, {
   ownerId: "sales_a",
   campaignId: "campaign_shared",
   providerId: "un_comtrade",
-  observations: [observation()]
+  observations: [observation()],
 });
 assert.equal(first.createdCount, 1);
 assert.equal(first.updatedCount, 0);
@@ -91,7 +91,10 @@ assert.equal(first.observations[0]?.tradeValueUsd, null);
 assert.equal(first.observations[0]?.suppressed, true);
 assert.equal(first.observations[0]?.reporterCode, "842");
 assert.equal(first.observations[0]?.partnerCode, "0");
-assert.equal(first.observations[0]?.commodityDescription, "Other electric lamps and lighting fittings");
+assert.equal(
+  first.observations[0]?.commodityDescription,
+  "Other electric lamps and lighting fittings",
+);
 const firstId = first.observations[0]!.id;
 const firstCreatedAt = first.observations[0]!.createdAt;
 
@@ -100,21 +103,23 @@ const repeated = await upsertMarketTradeObservations(store, {
   ownerId: "sales_a",
   campaignId: "campaign_shared",
   providerId: "un_comtrade",
-  observations: [observation({
-    reporterCountry: "usa",
-    partnerCountry: "world",
-    classification: "hs2022",
-    tradeValueUsd: 1250000,
-    netWeightKg: 12000,
-    quantity: 12000,
-    quantityUnit: "kg",
-    suppressed: false,
-    statusFlags: ["REVISED"],
-    sourceRevision: "2026-07-12",
-    providerRecordId: "un-comtrade:record-001-revised",
-    fetchedAt: "2026-07-13T09:00:00.000Z",
-    payloadHash: "b".repeat(64)
-  })]
+  observations: [
+    observation({
+      reporterCountry: "usa",
+      partnerCountry: "world",
+      classification: "hs2022",
+      tradeValueUsd: 1250000,
+      netWeightKg: 12000,
+      quantity: 12000,
+      quantityUnit: "kg",
+      suppressed: false,
+      statusFlags: ["REVISED"],
+      sourceRevision: "2026-07-12",
+      providerRecordId: "un-comtrade:record-001-revised",
+      fetchedAt: "2026-07-13T09:00:00.000Z",
+      payloadHash: "b".repeat(64),
+    }),
+  ],
 });
 assert.equal(repeated.createdCount, 0);
 assert.equal(repeated.updatedCount, 1);
@@ -132,7 +137,7 @@ const sameTeamDifferentOwner = await upsertMarketTradeObservations(store, {
   ownerId: "sales_a_2",
   campaignId: "campaign_shared",
   providerId: "un_comtrade",
-  observations: [observation({ tradeValueUsd: 880000 })]
+  observations: [observation({ tradeValueUsd: 880000 })],
 });
 assert.equal(sameTeamDifferentOwner.createdCount, 1);
 assert.equal(sameTeamDifferentOwner.updatedCount, 0);
@@ -151,9 +156,9 @@ const sameBatchDuplicate = await upsertMarketTradeObservations(store, {
     observation({
       commodityCode: "940549",
       providerRecordId: "record-002-revised",
-      tradeValueUsd: 300
-    })
-  ]
+      tradeValueUsd: 300,
+    }),
+  ],
 });
 assert.equal(sameBatchDuplicate.createdCount, 1);
 assert.equal(sameBatchDuplicate.updatedCount, 0);
@@ -165,7 +170,7 @@ await upsertMarketTradeObservations(store, {
   ownerId: "sales_b",
   campaignId: "campaign_shared",
   providerId: "un_comtrade",
-  observations: [observation({ tradeValueUsd: 990000 })]
+  observations: [observation({ tradeValueUsd: 990000 })],
 });
 assert.equal(store.marketTradeObservations.length, 4);
 
@@ -174,7 +179,7 @@ await upsertMarketTradeObservations(store, {
   ownerId: "sales_a",
   campaignId: "campaign_other",
   providerId: "un_comtrade",
-  observations: [observation()]
+  observations: [observation()],
 });
 assert.equal(store.marketTradeObservations.length, 5);
 
@@ -182,16 +187,22 @@ assert.equal(visibleMarketTradeObservations(store, session(adminA), "campaign_sh
 assert.equal(visibleMarketTradeObservations(store, session(adminB), "campaign_shared").length, 1);
 assert.equal(visibleMarketTradeObservations(store, session(salesA), "campaign_shared").length, 1);
 assert.equal(visibleMarketTradeObservations(store, session(salesA2), "campaign_shared").length, 2);
-assert.equal(visibleMarketTradeObservations(store, session(superAdmin), "campaign_shared").length, 4);
+assert.equal(
+  visibleMarketTradeObservations(store, session(superAdmin), "campaign_shared").length,
+  4,
+);
 assert.equal(visibleMarketTradeObservations(store, session(adminA), "campaign_other").length, 1);
 
-await assert.rejects(upsertMarketTradeObservations(store, {
-  teamId: "team_b",
-  ownerId: "sales_a",
-  campaignId: "campaign_invalid",
-  providerId: "un_comtrade",
-  observations: [observation()]
-}), /不属于当前团队/);
+await assert.rejects(
+  upsertMarketTradeObservations(store, {
+    teamId: "team_b",
+    ownerId: "sales_a",
+    campaignId: "campaign_invalid",
+    providerId: "un_comtrade",
+    observations: [observation()],
+  }),
+  /不属于当前团队/,
+);
 assert.equal(store.marketTradeObservations.length, 5);
 assert.equal(persistCount, 6);
 

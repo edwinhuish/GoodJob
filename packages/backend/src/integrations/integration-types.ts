@@ -16,8 +16,10 @@ export type ConnectionStatus =
   | "disconnecting"
   | "disconnected"
   | "failed";
-export type ToolStatus = "discovered" | "pending_review" | "active" | "quarantined" | "rejected" | "retired";
-export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired" | "consumed" | "cancelled";
+export type ToolStatus =
+  "discovered" | "pending_review" | "active" | "quarantined" | "rejected" | "retired";
+export type ApprovalStatus =
+  "pending" | "approved" | "rejected" | "expired" | "consumed" | "cancelled";
 export type ToolCallStatus =
   | "created"
   | "awaiting_approval"
@@ -28,7 +30,15 @@ export type ToolCallStatus =
   | "unknown_outcome"
   | "reconciliation_required"
   | "cancelled";
-export type IntegrationEventStatus = "received" | "verified" | "queued" | "processing" | "processed" | "ignored" | "dead_letter" | "replayed";
+export type IntegrationEventStatus =
+  | "received"
+  | "verified"
+  | "queued"
+  | "processing"
+  | "processed"
+  | "ignored"
+  | "dead_letter"
+  | "replayed";
 export type AuthTransactionStatus =
   | "created"
   | "authorize_url_ready"
@@ -250,7 +260,7 @@ const connectionTransitions: Record<ConnectionStatus, ReadonlySet<ConnectionStat
   paused: new Set(["active", "disconnecting"]),
   disconnecting: new Set(["disconnected"]),
   disconnected: new Set(),
-  failed: new Set(["authorizing", "disconnected"])
+  failed: new Set(["authorizing", "disconnected"]),
 };
 
 export function isConnectionTransitionAllowed(from: ConnectionStatus, to: ConnectionStatus) {
@@ -265,8 +275,11 @@ export function assertConnectionTransition(from: ConnectionStatus, to: Connectio
   }
 }
 
-export function assertConnectionScopeInvariant(connection: Pick<IntegrationConnection, "scope" | "scopeId" | "ownerId" | "teamId">) {
-  if (!connection.ownerId || !connection.teamId || !connection.scopeId) throw new Error("连接范围字段不能为空");
+export function assertConnectionScopeInvariant(
+  connection: Pick<IntegrationConnection, "scope" | "scopeId" | "ownerId" | "teamId">,
+) {
+  if (!connection.ownerId || !connection.teamId || !connection.scopeId)
+    throw new Error("连接范围字段不能为空");
   if (connection.scope === "personal" && connection.scopeId !== connection.ownerId) {
     throw new Error("个人连接的 scopeId 必须等于 ownerId");
   }

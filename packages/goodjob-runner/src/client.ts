@@ -27,7 +27,7 @@ export async function requestLocalJson<T>(
     body?: string;
     timeoutMs?: number;
     signal?: AbortSignal;
-  } = {}
+  } = {},
 ): Promise<LocalJsonResponse<T>> {
   const url = new URL(rawUrl);
   const transport = url.protocol === "https:" ? https : http;
@@ -53,7 +53,7 @@ export async function requestLocalJson<T>(
           resolve({ ok: status >= 200 && status < 300, status, text, data });
         });
         response.on("error", reject);
-      }
+      },
     );
     const timer = setTimeout(() => {
       request.destroy(new Error("请求超时"));
@@ -61,7 +61,10 @@ export async function requestLocalJson<T>(
     timer.unref();
     if (options.signal) {
       if (options.signal.aborted) request.destroy(new Error("请求已取消"));
-      else options.signal.addEventListener("abort", () => request.destroy(new Error("请求已取消")), { once: true });
+      else
+        options.signal.addEventListener("abort", () => request.destroy(new Error("请求已取消")), {
+          once: true,
+        });
     }
     request.on("error", (error) => {
       clearTimeout(timer);
@@ -83,51 +86,87 @@ export class GoodJobRunnerClient {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          ...(authenticated && this.options.token ? { authorization: `Runner ${this.options.token}` } : {})
+          ...(authenticated && this.options.token
+            ? { authorization: `Runner ${this.options.token}` }
+            : {}),
         },
         body: JSON.stringify(input),
-        timeoutMs: 15_000
-      }
+        timeoutMs: 15_000,
+      },
     );
-    const body = (response.data || { message: `HTTP ${response.status}` }) as T & { message?: string };
+    const body = (response.data || { message: `HTTP ${response.status}` }) as T & {
+      message?: string;
+    };
     if (!response.ok) throw new Error(body.message || `CRM 请求失败（HTTP ${response.status}）`);
     return body;
   }
 
   pair(input: RunnerIdentity & { code: string; displayName: string }) {
-    return this.request<{ runner: { id: string; displayName: string }; token: string }>("/api/integrations/runner-agent/pair", input, false);
+    return this.request<{ runner: { id: string; displayName: string }; token: string }>(
+      "/api/integrations/runner-agent/pair",
+      input,
+      false,
+    );
   }
 
   async claim() {
-    const result = await this.request<{ claim: RunnerClaim | null }>("/api/integrations/runner-agent/claim", {});
+    const result = await this.request<{ claim: RunnerClaim | null }>(
+      "/api/integrations/runner-agent/claim",
+      {},
+    );
     return result.claim;
   }
 
-  heartbeat(identity: Partial<RunnerIdentity> & { lastError?: string; taskId?: string; leaseToken?: string }) {
-    return this.request<{ ok: boolean; cancelRequested: boolean }>("/api/integrations/runner-agent/heartbeat", identity);
+  heartbeat(
+    identity: Partial<RunnerIdentity> & {
+      lastError?: string;
+      taskId?: string;
+      leaseToken?: string;
+    },
+  ) {
+    return this.request<{ ok: boolean; cancelRequested: boolean }>(
+      "/api/integrations/runner-agent/heartbeat",
+      identity,
+    );
   }
 
   event(taskId: string, leaseToken: string, event: TaskEventInput) {
-    return this.request<{ ok: boolean }>(`/api/integrations/runner-agent/tasks/${encodeURIComponent(taskId)}/events`, {
-      leaseToken, ...event
-    });
+    return this.request<{ ok: boolean }>(
+      `/api/integrations/runner-agent/tasks/${encodeURIComponent(taskId)}/events`,
+      {
+        leaseToken,
+        ...event,
+      },
+    );
   }
 
   events(taskId: string, leaseToken: string, events: TaskEventInput[]) {
-    return this.request<{ ok: boolean }>(`/api/integrations/runner-agent/tasks/${encodeURIComponent(taskId)}/events/batch`, {
-      leaseToken, events
-    });
+    return this.request<{ ok: boolean }>(
+      `/api/integrations/runner-agent/tasks/${encodeURIComponent(taskId)}/events/batch`,
+      {
+        leaseToken,
+        events,
+      },
+    );
   }
 
-  complete(taskId: string, leaseToken: string, input: {
-    status: "succeeded" | "failed" | "cancelled";
-    resultText: string;
-    errorMessage: string;
-    outputTruncated: boolean;
-    codexThreadId: string;
-  }) {
-    return this.request<{ ok: boolean; status: string }>(`/api/integrations/runner-agent/tasks/${encodeURIComponent(taskId)}/complete`, {
-      leaseToken, ...input
-    });
+  complete(
+    taskId: string,
+    leaseToken: string,
+    input: {
+      status: "succeeded" | "failed" | "cancelled";
+      resultText: string;
+      errorMessage: string;
+      outputTruncated: boolean;
+      codexThreadId: string;
+    },
+  ) {
+    return this.request<{ ok: boolean; status: string }>(
+      `/api/integrations/runner-agent/tasks/${encodeURIComponent(taskId)}/complete`,
+      {
+        leaseToken,
+        ...input,
+      },
+    );
   }
 }

@@ -29,9 +29,15 @@ import {
   updateBankTransaction,
   updateFinanceInvoice,
   type BankTransactionRecord,
-  type FinanceInvoiceRecord
+  type FinanceInvoiceRecord,
 } from "../finance-repository.js";
-import { FILE_MAX_BYTES, getFileRepository, LocalStorageDriver, sanitizeOriginalName, sniffFileType } from "../file-storage.js";
+import {
+  FILE_MAX_BYTES,
+  getFileRepository,
+  LocalStorageDriver,
+  sanitizeOriginalName,
+  sniffFileType,
+} from "../file-storage.js";
 import { extractPdfText } from "../pdf-text.js";
 import { asyncRoute } from "../server-core.js";
 import type { SessionUser } from "../types.js";
@@ -136,7 +142,10 @@ function afterLabel(line: string, label: RegExp): string {
   const matched = label.exec(line);
   if (!matched) return "";
   const rest = line.slice(matched.index + matched[0].length).replace(/^[：:\s]+/u, "");
-  return rest.split(/\s{2,}/u)[0].trim().slice(0, 60);
+  return rest
+    .split(/\s{2,}/u)[0]
+    .trim()
+    .slice(0, 60);
 }
 
 /** 名称类标签：取到下一个标签或行尾 */
@@ -165,7 +174,7 @@ function parseInvoiceText(lines: string[]): ParsedInvoice {
     totalCents: null,
     taxRate: null,
     currency: "CNY",
-    issueDate: ""
+    issueDate: "",
   };
 
   // 发票代码 / 号码
@@ -190,7 +199,10 @@ function parseInvoiceText(lines: string[]): ParsedInvoice {
   }
 
   // 发票类型：「电子发票（增值税专用发票）」「增值税普通发票」等
-  const typeMatched = /(电子发票[（(][^）)]{0,20}[）)]|增值税[^，,\n]{0,10}发票|数电票|电子普通发票|电子专用发票)/u.exec(joined);
+  const typeMatched =
+    /(电子发票[（(][^）)]{0,20}[）)]|增值税[^，,\n]{0,10}发票|数电票|电子普通发票|电子专用发票)/u.exec(
+      joined,
+    );
   if (typeMatched) result.invoiceType = typeMatched[1].slice(0, 40);
 
   // 购销方：购买方段与销售方段各自取名称 + 税号
@@ -256,11 +268,14 @@ function parseInvoiceText(lines: string[]): ParsedInvoice {
   }
 
   // 开票日期
-  const dateMatched = /开票日期[：:\s]*([0-9]{4}\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2})/u.exec(joined);
+  const dateMatched = /开票日期[：:\s]*([0-9]{4}\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2})/u.exec(
+    joined,
+  );
   if (dateMatched) result.issueDate = normalizeDate(dateMatched[1]);
   if (!result.issueDate) {
-    const anyDate = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/u.exec(joined)
-      || /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/u.exec(joined);
+    const anyDate =
+      /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/u.exec(joined) ||
+      /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/u.exec(joined);
     if (anyDate) result.issueDate = normalizeDate(anyDate[0]);
   }
 
@@ -294,11 +309,11 @@ const invoiceBodySchema = z.object({
   taxRate: z.number().min(0).max(1).nullable().optional(),
   currency: textSchema(8),
   issueDate: dateSchema,
-  note: textSchema(1000)
+  note: textSchema(1000),
 });
 
 const invoicePatchSchema = invoiceBodySchema.partial().extend({
-  parseStatus: z.enum(["parsed", "partial", "failed", "manual"]).optional()
+  parseStatus: z.enum(["parsed", "partial", "failed", "manual"]).optional(),
 });
 
 const transactionBodySchema = z.object({
@@ -311,7 +326,7 @@ const transactionBodySchema = z.object({
   balanceCents: z.number().int().nullable().optional(),
   invoiceId: textSchema(64),
   matchStatus: z.enum(["matched", "suggested", "unmatched", "ignored"]).optional(),
-  note: textSchema(1000)
+  note: textSchema(1000),
 });
 
 const transactionPatchSchema = transactionBodySchema.partial();
@@ -337,13 +352,22 @@ function splitCsvLine(line: string, delimiter: string): string[] {
     const char = line[i];
     if (quoted) {
       if (char === '"') {
-        if (line[i + 1] === '"') { cell += '"'; i += 1; }
-        else quoted = false;
+        if (line[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else quoted = false;
       } else cell += char;
       continue;
     }
-    if (char === '"') { quoted = true; continue; }
-    if (char === delimiter) { cells.push(cell.trim()); cell = ""; continue; }
+    if (char === '"') {
+      quoted = true;
+      continue;
+    }
+    if (char === delimiter) {
+      cells.push(cell.trim());
+      cell = "";
+      continue;
+    }
     cell += char;
   }
   cells.push(cell.trim());
@@ -360,7 +384,7 @@ const CSV_COLUMNS: Record<string, string[]> = {
   counterparty: ["对方户名", "对方账户名", "交易对方", "对方名称", "付款方", "收款方"],
   summary: ["摘要", "备注", "交易备注", "用途"],
   balance: ["余额", "账户余额"],
-  accountName: ["本方账号", "账号", "账户名称", "本方账户"]
+  accountName: ["本方账号", "账号", "账户名称", "本方账户"],
 };
 
 /** 解析出来的流水行：字段全部必填（CSV 里已经兜底过），可直接喂给匹配函数 */
@@ -375,9 +399,13 @@ interface ParsedCsvRow {
 }
 
 function parseBankCsv(text: string): { rows: ParsedCsvRow[]; skipped: number } {
-  const lines = String(text || "").replace(/\r\n?/gu, "\n").split("\n").filter((line) => line.trim());
+  const lines = String(text || "")
+    .replace(/\r\n?/gu, "\n")
+    .split("\n")
+    .filter((line) => line.trim());
   if (lines.length < 2) return { rows: [], skipped: 0 };
-  const delimiter = (lines[0].match(/\t/gu)?.length || 0) > (lines[0].match(/,/gu)?.length || 0) ? "\t" : ",";
+  const delimiter =
+    (lines[0].match(/\t/gu)?.length || 0) > (lines[0].match(/,/gu)?.length || 0) ? "\t" : ",";
   const header = splitCsvLine(lines[0], delimiter).map((cell) => cell.replace(/["\s]/gu, ""));
   const indexOf = (field: string) => {
     for (const alias of CSV_COLUMNS[field] || []) {
@@ -395,7 +423,7 @@ function parseBankCsv(text: string): { rows: ParsedCsvRow[]; skipped: number } {
     counterparty: indexOf("counterparty"),
     summary: indexOf("summary"),
     balance: indexOf("balance"),
-    accountName: indexOf("accountName")
+    accountName: indexOf("accountName"),
   };
   const rows: ParsedCsvRow[] = [];
   let skipped = 0;
@@ -421,7 +449,10 @@ function parseBankCsv(text: string): { rows: ParsedCsvRow[]; skipped: number } {
       cents = centsOf(pick(indexes.expense));
       direction = "out";
     }
-    if (!date || cents === null || cents === 0) { skipped += 1; continue; }
+    if (!date || cents === null || cents === 0) {
+      skipped += 1;
+      continue;
+    }
     rows.push({
       transactionDate: date,
       direction,
@@ -429,7 +460,7 @@ function parseBankCsv(text: string): { rows: ParsedCsvRow[]; skipped: number } {
       counterparty: pick(indexes.counterparty).slice(0, 200),
       summary: pick(indexes.summary).slice(0, 500),
       balanceCents: indexes.balance >= 0 ? centsOf(pick(indexes.balance)) : null,
-      accountName: pick(indexes.accountName).slice(0, 200)
+      accountName: pick(indexes.accountName).slice(0, 200),
     });
   }
   return { rows, skipped };
@@ -452,7 +483,10 @@ function yuan(cents: number) {
   return (Number(cents || 0) / 100).toFixed(2);
 }
 
-export function monthlySummary(invoices: FinanceInvoiceRecord[], transactions: BankTransactionRecord[]) {
+export function monthlySummary(
+  invoices: FinanceInvoiceRecord[],
+  transactions: BankTransactionRecord[],
+) {
   const byRate: Record<string, { count: number; totalCents: number; taxCents: number }> = {};
   let totalCents = 0;
   let taxCents = 0;
@@ -486,7 +520,7 @@ export function monthlySummary(invoices: FinanceInvoiceRecord[], transactions: B
     expenseCents,
     matchedCount: matched,
     unmatchedCount: transactions.length - matched,
-    suggestedCount: transactions.filter((item) => item.matchStatus === "suggested").length
+    suggestedCount: transactions.filter((item) => item.matchStatus === "suggested").length,
   };
 }
 
@@ -497,47 +531,69 @@ export function monthlySummary(invoices: FinanceInvoiceRecord[], transactions: B
 export function registerFinanceRoutes(app: Express) {
   // ---------------------------- 进项发票 ----------------------------
 
-  app.get("/api/tools/finance/invoices", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const month = monthOf(req.query.month);
-    const keyword = String(req.query.keyword || "").trim().toLowerCase();
-    const rows = visibleInvoices(user, await listFinanceInvoices({ teamId: user.teamId, month: month || undefined }));
-    const filtered = keyword
-      ? rows.filter((row) => [row.invoiceNo, row.invoiceCode, row.sellerName, row.buyerName, row.note]
-        .some((field) => String(field || "").toLowerCase().includes(keyword)))
-      : rows;
-    res.json({ invoices: filtered });
-  }));
+  app.get(
+    "/api/tools/finance/invoices",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const month = monthOf(req.query.month);
+      const keyword = String(req.query.keyword || "")
+        .trim()
+        .toLowerCase();
+      const rows = visibleInvoices(
+        user,
+        await listFinanceInvoices({ teamId: user.teamId, month: month || undefined }),
+      );
+      const filtered = keyword
+        ? rows.filter((row) =>
+            [row.invoiceNo, row.invoiceCode, row.sellerName, row.buyerName, row.note].some(
+              (field) =>
+                String(field || "")
+                  .toLowerCase()
+                  .includes(keyword),
+            ),
+          )
+        : rows;
+      res.json({ invoices: filtered });
+    }),
+  );
 
-  app.post("/api/tools/finance/invoices", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const body = invoiceBodySchema.safeParse(req.body || {});
-    if (!body.success) {
-      res.status(400).json({ message: body.error.issues[0]?.message || "参数格式错误" });
-      return;
-    }
-    const input = body.data;
-    if (!input.invoiceNo && !input.totalCents) {
-      res.status(400).json({ message: "发票号码和价税合计至少填一项" });
-      return;
-    }
-    if (input.invoiceNo) {
-      const existing = await findFinanceInvoiceByNo(user.id, input.invoiceNo);
-      if (existing) {
-        res.status(409).json({ message: `该发票号已录入（${existing.issueDate || "无日期"}）`, invoice: existing });
+  app.post(
+    "/api/tools/finance/invoices",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const body = invoiceBodySchema.safeParse(req.body || {});
+      if (!body.success) {
+        res.status(400).json({ message: body.error.issues[0]?.message || "参数格式错误" });
         return;
       }
-    }
-    const invoice = await createFinanceInvoice({
-      ...definedOnly(input),
-      issueDate: input.issueDate ? normalizeDate(input.issueDate) : "",
-      teamId: user.teamId,
-      ownerId: user.id,
-      sourceType: "manual",
-      parseStatus: "manual"
-    });
-    res.status(201).json({ invoice });
-  }));
+      const input = body.data;
+      if (!input.invoiceNo && !input.totalCents) {
+        res.status(400).json({ message: "发票号码和价税合计至少填一项" });
+        return;
+      }
+      if (input.invoiceNo) {
+        const existing = await findFinanceInvoiceByNo(user.id, input.invoiceNo);
+        if (existing) {
+          res.status(409).json({
+            message: `该发票号已录入（${existing.issueDate || "无日期"}）`,
+            invoice: existing,
+          });
+          return;
+        }
+      }
+      const invoice = await createFinanceInvoice({
+        ...definedOnly(input),
+        issueDate: input.issueDate ? normalizeDate(input.issueDate) : "",
+        teamId: user.teamId,
+        ownerId: user.id,
+        sourceType: "manual",
+        parseStatus: "manual",
+      });
+      res.status(201).json({ invoice });
+    }),
+  );
 
   // PDF 上传：原始字节 + x-file-name 头，与 /api/files 一致的协议。
   // 顺序固定为「落盘 → 建文件行 → 建关联 → 解析 → 建票据」，任何一步失败都要回滚已落盘字节与已建行。
@@ -601,7 +657,7 @@ export function registerFinanceRoutes(app: Express) {
           teamId: user.teamId,
           quotaOwnerId: user.id,
           createdBy: user.id,
-          remark: { contextType: "finance_invoice" }
+          remark: { contextType: "finance_invoice" },
         });
         fileId = file.id;
         await repository.addReference({
@@ -609,7 +665,7 @@ export function registerFinanceRoutes(app: Express) {
           entityType: "finance_invoice",
           entityId: file.id, // 先占位，票据创建后改成真实 id
           kind: "invoice_pdf",
-          createdBy: user.id
+          createdBy: user.id,
         });
 
         const lines = extractPdfText(buffer);
@@ -618,7 +674,10 @@ export function registerFinanceRoutes(app: Express) {
         if (parsed?.invoiceNo) {
           const duplicated = await findFinanceInvoiceByNo(user.id, parsed.invoiceNo);
           if (duplicated) {
-            res.status(409).json({ message: `该发票号已录入（${duplicated.issueDate || "无日期"}）`, invoice: duplicated });
+            res.status(409).json({
+              message: `该发票号已录入（${duplicated.issueDate || "无日期"}）`,
+              invoice: duplicated,
+            });
             return;
           }
         }
@@ -642,7 +701,7 @@ export function registerFinanceRoutes(app: Express) {
           fileName: originalName,
           sourceType: "pdf",
           parseStatus: parsed ? parseStatusOf(parsed) : "failed",
-          rawText
+          rawText,
         });
         invoiceId = invoice.id;
         // 关联改指向真实票据 id，这样 fileReferenceOwners 才能把附件归属到票据 owner
@@ -655,7 +714,7 @@ export function registerFinanceRoutes(app: Express) {
               entityType: "finance_invoice",
               entityId: invoiceId,
               kind: "invoice_pdf",
-              createdBy: user.id
+              createdBy: user.id,
             });
           }
         }
@@ -664,292 +723,397 @@ export function registerFinanceRoutes(app: Express) {
         // 回滚：票据 → 附件引用 → 文件行 → 字节，顺序反过来，任一步失败都不再遮住原始错误
         if (invoiceId) await removeFinanceInvoice(invoiceId).catch(() => undefined);
         if (fileId) {
-          await repository.removeReferencesForEntity("finance_invoice", fileId).catch(() => undefined);
-          await repository.removeReferencesForEntity("finance_invoice", invoiceId).catch(() => undefined);
+          await repository
+            .removeReferencesForEntity("finance_invoice", fileId)
+            .catch(() => undefined);
+          await repository
+            .removeReferencesForEntity("finance_invoice", invoiceId)
+            .catch(() => undefined);
           await repository.deleteRow(fileId).catch(() => undefined);
         }
         await fileDriver.remove(key).catch(() => undefined);
         throw error;
       }
-    })
+    }),
   );
 
-  app.post("/api/tools/finance/invoices/:id/reparse", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const invoice = await loadVisibleInvoice(user, req.params.id);
-    if (!invoice) {
-      res.status(404).json({ message: "票据不存在或无权访问" });
-      return;
-    }
-    const repository = getFileRepository();
-    if (!repository || !invoice.fileId) {
-      res.status(400).json({ message: "该票据没有附件，无法重新解析" });
-      return;
-    }
-    const file = await repository.findFile(invoice.fileId);
-    if (!file) {
-      res.status(404).json({ message: "附件已丢失" });
-      return;
-    }
-    let buffer: Buffer;
-    try {
-      buffer = await fileDriver.read(file.key);
-    } catch {
-      res.status(410).json({ message: "附件本体已丢失，无法重新解析" });
-      return;
-    }
-    const lines = extractPdfText(buffer);
-    if (!lines.length) {
-      await updateFinanceInvoice(invoice.id, { parseStatus: "failed" });
-      res.status(422).json({ message: "该 PDF 没有可抽取的文本层（可能是扫描件），请手工补录" });
-      return;
-    }
-    const parsed = parseInvoiceText(lines);
-    const updated = await updateFinanceInvoice(invoice.id, {
-      invoiceNo: parsed.invoiceNo || invoice.invoiceNo,
-      invoiceCode: parsed.invoiceCode || invoice.invoiceCode,
-      invoiceType: parsed.invoiceType || invoice.invoiceType,
-      sellerName: parsed.sellerName || invoice.sellerName,
-      sellerTaxNo: parsed.sellerTaxNo || invoice.sellerTaxNo,
-      buyerName: parsed.buyerName || invoice.buyerName,
-      buyerTaxNo: parsed.buyerTaxNo || invoice.buyerTaxNo,
-      amountCents: parsed.amountCents ?? invoice.amountCents,
-      taxCents: parsed.taxCents ?? invoice.taxCents,
-      totalCents: parsed.totalCents ?? invoice.totalCents,
-      taxRate: parsed.taxRate ?? invoice.taxRate,
-      issueDate: parsed.issueDate || invoice.issueDate,
-      rawText: lines.join("\n").slice(0, 20000),
-      parseStatus: parseStatusOf(parsed)
-    });
-    res.json({ invoice: updated });
-  }));
+  app.post(
+    "/api/tools/finance/invoices/:id/reparse",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const invoice = await loadVisibleInvoice(user, req.params.id);
+      if (!invoice) {
+        res.status(404).json({ message: "票据不存在或无权访问" });
+        return;
+      }
+      const repository = getFileRepository();
+      if (!repository || !invoice.fileId) {
+        res.status(400).json({ message: "该票据没有附件，无法重新解析" });
+        return;
+      }
+      const file = await repository.findFile(invoice.fileId);
+      if (!file) {
+        res.status(404).json({ message: "附件已丢失" });
+        return;
+      }
+      let buffer: Buffer;
+      try {
+        buffer = await fileDriver.read(file.key);
+      } catch {
+        res.status(410).json({ message: "附件本体已丢失，无法重新解析" });
+        return;
+      }
+      const lines = extractPdfText(buffer);
+      if (!lines.length) {
+        await updateFinanceInvoice(invoice.id, { parseStatus: "failed" });
+        res.status(422).json({ message: "该 PDF 没有可抽取的文本层（可能是扫描件），请手工补录" });
+        return;
+      }
+      const parsed = parseInvoiceText(lines);
+      const updated = await updateFinanceInvoice(invoice.id, {
+        invoiceNo: parsed.invoiceNo || invoice.invoiceNo,
+        invoiceCode: parsed.invoiceCode || invoice.invoiceCode,
+        invoiceType: parsed.invoiceType || invoice.invoiceType,
+        sellerName: parsed.sellerName || invoice.sellerName,
+        sellerTaxNo: parsed.sellerTaxNo || invoice.sellerTaxNo,
+        buyerName: parsed.buyerName || invoice.buyerName,
+        buyerTaxNo: parsed.buyerTaxNo || invoice.buyerTaxNo,
+        amountCents: parsed.amountCents ?? invoice.amountCents,
+        taxCents: parsed.taxCents ?? invoice.taxCents,
+        totalCents: parsed.totalCents ?? invoice.totalCents,
+        taxRate: parsed.taxRate ?? invoice.taxRate,
+        issueDate: parsed.issueDate || invoice.issueDate,
+        rawText: lines.join("\n").slice(0, 20000),
+        parseStatus: parseStatusOf(parsed),
+      });
+      res.json({ invoice: updated });
+    }),
+  );
 
-  app.patch("/api/tools/finance/invoices/:id", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const invoice = await loadVisibleInvoice(user, req.params.id);
-    if (!invoice) {
-      res.status(404).json({ message: "票据不存在或无权访问" });
-      return;
-    }
-    const body = invoicePatchSchema.safeParse(req.body || {});
-    if (!body.success) {
-      res.status(400).json({ message: body.error.issues[0]?.message || "参数格式错误" });
-      return;
-    }
-    const input = definedOnly(body.data);
-    if (input.issueDate !== undefined) input.issueDate = normalizeDate(input.issueDate);
-    const updated = await updateFinanceInvoice(invoice.id, input);
-    res.json({ invoice: updated });
-  }));
+  app.patch(
+    "/api/tools/finance/invoices/:id",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const invoice = await loadVisibleInvoice(user, req.params.id);
+      if (!invoice) {
+        res.status(404).json({ message: "票据不存在或无权访问" });
+        return;
+      }
+      const body = invoicePatchSchema.safeParse(req.body || {});
+      if (!body.success) {
+        res.status(400).json({ message: body.error.issues[0]?.message || "参数格式错误" });
+        return;
+      }
+      const input = definedOnly(body.data);
+      if (input.issueDate !== undefined) input.issueDate = normalizeDate(input.issueDate);
+      const updated = await updateFinanceInvoice(invoice.id, input);
+      res.json({ invoice: updated });
+    }),
+  );
 
-  app.delete("/api/tools/finance/invoices/:id", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const invoice = await loadVisibleInvoice(user, req.params.id);
-    if (!invoice) {
-      res.status(404).json({ message: "票据不存在或无权访问" });
-      return;
-    }
-    await detachBankTransactionsFromInvoice(invoice.id);
-    await removeFinanceInvoice(invoice.id);
-    const repository = getFileRepository();
-    if (repository && invoice.fileId) {
-      await repository.removeReferencesForEntity("finance_invoice", invoice.id).catch(() => undefined);
-      // 附件进回收站而不是直接删：票据删错了还能从回收站找回原件
-      await repository.recycle(invoice.fileId, user.id, `票据删除：${invoice.invoiceNo || invoice.id}`).catch(() => undefined);
-    }
-    res.json({ ok: true });
-  }));
+  app.delete(
+    "/api/tools/finance/invoices/:id",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const invoice = await loadVisibleInvoice(user, req.params.id);
+      if (!invoice) {
+        res.status(404).json({ message: "票据不存在或无权访问" });
+        return;
+      }
+      await detachBankTransactionsFromInvoice(invoice.id);
+      await removeFinanceInvoice(invoice.id);
+      const repository = getFileRepository();
+      if (repository && invoice.fileId) {
+        await repository
+          .removeReferencesForEntity("finance_invoice", invoice.id)
+          .catch(() => undefined);
+        // 附件进回收站而不是直接删：票据删错了还能从回收站找回原件
+        await repository
+          .recycle(invoice.fileId, user.id, `票据删除：${invoice.invoiceNo || invoice.id}`)
+          .catch(() => undefined);
+      }
+      res.json({ ok: true });
+    }),
+  );
 
   // ---------------------------- 银行流水 ----------------------------
 
-  app.get("/api/tools/finance/transactions", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const month = monthOf(req.query.month);
-    const rows = visibleTransactions(user, await listBankTransactions({ teamId: user.teamId, month: month || undefined }));
-    // 挂在发票页上的「疑似流水」：给每条未匹配流水算前 3 个候选发票
-    const suggestions: Record<string, ReturnType<typeof suggestInvoicesForTransaction>> = {};
-    const invoices = visibleInvoices(user, await listFinanceInvoices({ teamId: user.teamId }));
-    for (const row of rows) {
-      if (row.matchStatus !== "unmatched") continue;
-      const matches = suggestInvoicesForTransaction(row, invoices, 3);
-      if (matches.length) suggestions[row.id] = matches;
-    }
-    res.json({ transactions: rows, suggestions });
-  }));
+  app.get(
+    "/api/tools/finance/transactions",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const month = monthOf(req.query.month);
+      const rows = visibleTransactions(
+        user,
+        await listBankTransactions({ teamId: user.teamId, month: month || undefined }),
+      );
+      // 挂在发票页上的「疑似流水」：给每条未匹配流水算前 3 个候选发票
+      const suggestions: Record<string, ReturnType<typeof suggestInvoicesForTransaction>> = {};
+      const invoices = visibleInvoices(user, await listFinanceInvoices({ teamId: user.teamId }));
+      for (const row of rows) {
+        if (row.matchStatus !== "unmatched") continue;
+        const matches = suggestInvoicesForTransaction(row, invoices, 3);
+        if (matches.length) suggestions[row.id] = matches;
+      }
+      res.json({ transactions: rows, suggestions });
+    }),
+  );
 
-  app.post("/api/tools/finance/transactions", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const body = transactionBodySchema.safeParse(req.body || {});
-    if (!body.success) {
-      res.status(400).json({ message: body.error.issues[0]?.message || "参数格式错误" });
-      return;
-    }
-    const input = body.data;
-    if (!input.transactionDate || !input.amountCents) {
-      res.status(400).json({ message: "交易日期和金额必填" });
-      return;
-    }
-    if (input.invoiceId) {
-      const invoice = await loadVisibleInvoice(user, input.invoiceId);
-      if (!invoice) {
-        res.status(404).json({ message: "关联的票据不存在或无权访问" });
+  app.post(
+    "/api/tools/finance/transactions",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const body = transactionBodySchema.safeParse(req.body || {});
+      if (!body.success) {
+        res.status(400).json({ message: body.error.issues[0]?.message || "参数格式错误" });
         return;
       }
-    }
-    const transaction = await createBankTransaction({
-      ...definedOnly(input),
-      transactionDate: normalizeDate(input.transactionDate),
-      teamId: user.teamId,
-      ownerId: user.id,
-      matchStatus: input.matchStatus || (input.invoiceId ? "matched" : "unmatched")
-    });
-    res.status(201).json({ transaction });
-  }));
-
-  app.post("/api/tools/finance/transactions/import", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const body = z.object({
-      csv: z.string().min(1).max(2_000_000),
-      accountName: z.string().max(200).optional(),
-      /** 导入后顺带跑一次粗匹配，把高分候选写成 suggested */
-      autoSuggest: z.boolean().optional()
-    }).safeParse(req.body || {});
-    if (!body.success) {
-      res.status(400).json({ message: body.error.issues[0]?.message || "参数格式错误" });
-      return;
-    }
-    const { rows, skipped } = parseBankCsv(body.data.csv);
-    if (!rows.length) {
-      res.status(400).json({ message: "没有解析出有效流水，请检查表头是否包含「交易日期」「金额」" });
-      return;
-    }
-    const invoices = body.data.autoSuggest === false
-      ? []
-      : visibleInvoices(user, await listFinanceInvoices({ teamId: user.teamId }));
-    let suggested = 0;
-    const created: BankTransactionRecord[] = [];
-    for (const row of rows) {
-      const [best] = body.data.autoSuggest === false ? [] : suggestInvoicesForTransaction(row, invoices, 1);
-      if (best) suggested += 1;
-      created.push(await createBankTransaction({
-        ...row,
-        accountName: row.accountName || body.data.accountName || "",
+      const input = body.data;
+      if (!input.transactionDate || !input.amountCents) {
+        res.status(400).json({ message: "交易日期和金额必填" });
+        return;
+      }
+      if (input.invoiceId) {
+        const invoice = await loadVisibleInvoice(user, input.invoiceId);
+        if (!invoice) {
+          res.status(404).json({ message: "关联的票据不存在或无权访问" });
+          return;
+        }
+      }
+      const transaction = await createBankTransaction({
+        ...definedOnly(input),
+        transactionDate: normalizeDate(input.transactionDate),
         teamId: user.teamId,
         ownerId: user.id,
-        invoiceId: best?.invoiceId || "",
-        matchStatus: best ? "suggested" : "unmatched"
-      }));
-    }
-    res.status(201).json({ imported: created.length, skipped, suggested, transactions: created });
-  }));
+        matchStatus: input.matchStatus || (input.invoiceId ? "matched" : "unmatched"),
+      });
+      res.status(201).json({ transaction });
+    }),
+  );
 
-  app.patch("/api/tools/finance/transactions/:id", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const transaction = await loadVisibleTransaction(user, req.params.id);
-    if (!transaction) {
-      res.status(404).json({ message: "流水不存在或无权访问" });
-      return;
-    }
-    const body = transactionPatchSchema.safeParse(req.body || {});
-    if (!body.success) {
-      res.status(400).json({ message: body.error.issues[0]?.message || "参数格式错误" });
-      return;
-    }
-    const input = definedOnly(body.data);
-    if (input.transactionDate !== undefined) input.transactionDate = normalizeDate(input.transactionDate);
-    if (input.invoiceId) {
-      const invoice = await loadVisibleInvoice(user, input.invoiceId);
-      if (!invoice) {
-        res.status(404).json({ message: "关联的票据不存在或无权访问" });
+  app.post(
+    "/api/tools/finance/transactions/import",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const body = z
+        .object({
+          csv: z.string().min(1).max(2_000_000),
+          accountName: z.string().max(200).optional(),
+          /** 导入后顺带跑一次粗匹配，把高分候选写成 suggested */
+          autoSuggest: z.boolean().optional(),
+        })
+        .safeParse(req.body || {});
+      if (!body.success) {
+        res.status(400).json({ message: body.error.issues[0]?.message || "参数格式错误" });
         return;
       }
-      if (input.matchStatus === undefined) input.matchStatus = "matched";
-    }
-    if (input.invoiceId === "") {
-      input.matchStatus = input.matchStatus === "ignored" ? "ignored" : "unmatched";
-    }
-    const updated = await updateBankTransaction(transaction.id, input);
-    res.json({ transaction: updated });
-  }));
+      const { rows, skipped } = parseBankCsv(body.data.csv);
+      if (!rows.length) {
+        res
+          .status(400)
+          .json({ message: "没有解析出有效流水，请检查表头是否包含「交易日期」「金额」" });
+        return;
+      }
+      const invoices =
+        body.data.autoSuggest === false
+          ? []
+          : visibleInvoices(user, await listFinanceInvoices({ teamId: user.teamId }));
+      let suggested = 0;
+      const created: BankTransactionRecord[] = [];
+      for (const row of rows) {
+        const [best] =
+          body.data.autoSuggest === false ? [] : suggestInvoicesForTransaction(row, invoices, 1);
+        if (best) suggested += 1;
+        created.push(
+          await createBankTransaction({
+            ...row,
+            accountName: row.accountName || body.data.accountName || "",
+            teamId: user.teamId,
+            ownerId: user.id,
+            invoiceId: best?.invoiceId || "",
+            matchStatus: best ? "suggested" : "unmatched",
+          }),
+        );
+      }
+      res.status(201).json({ imported: created.length, skipped, suggested, transactions: created });
+    }),
+  );
 
-  app.delete("/api/tools/finance/transactions/:id", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const transaction = await loadVisibleTransaction(user, req.params.id);
-    if (!transaction) {
-      res.status(404).json({ message: "流水不存在或无权访问" });
-      return;
-    }
-    await removeBankTransaction(transaction.id);
-    res.json({ ok: true });
-  }));
+  app.patch(
+    "/api/tools/finance/transactions/:id",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const transaction = await loadVisibleTransaction(user, req.params.id);
+      if (!transaction) {
+        res.status(404).json({ message: "流水不存在或无权访问" });
+        return;
+      }
+      const body = transactionPatchSchema.safeParse(req.body || {});
+      if (!body.success) {
+        res.status(400).json({ message: body.error.issues[0]?.message || "参数格式错误" });
+        return;
+      }
+      const input = definedOnly(body.data);
+      if (input.transactionDate !== undefined)
+        input.transactionDate = normalizeDate(input.transactionDate);
+      if (input.invoiceId) {
+        const invoice = await loadVisibleInvoice(user, input.invoiceId);
+        if (!invoice) {
+          res.status(404).json({ message: "关联的票据不存在或无权访问" });
+          return;
+        }
+        if (input.matchStatus === undefined) input.matchStatus = "matched";
+      }
+      if (input.invoiceId === "") {
+        input.matchStatus = input.matchStatus === "ignored" ? "ignored" : "unmatched";
+      }
+      const updated = await updateBankTransaction(transaction.id, input);
+      res.json({ transaction: updated });
+    }),
+  );
+
+  app.delete(
+    "/api/tools/finance/transactions/:id",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const transaction = await loadVisibleTransaction(user, req.params.id);
+      if (!transaction) {
+        res.status(404).json({ message: "流水不存在或无权访问" });
+        return;
+      }
+      await removeBankTransaction(transaction.id);
+      res.json({ ok: true });
+    }),
+  );
 
   // ---------------------------- 月度汇总 / 导出 ----------------------------
 
-  app.get("/api/tools/finance/summary", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const month = monthOf(req.query.month) || currentMonth();
-    const invoices = visibleInvoices(user, await listFinanceInvoices({ teamId: user.teamId, month }));
-    const transactions = visibleTransactions(user, await listBankTransactions({ teamId: user.teamId, month }));
-    // 发票页要看「这张票可能是哪笔流水付的」
-    const invoiceMatches: Record<string, ReturnType<typeof suggestTransactionsForInvoice>> = {};
-    for (const invoice of invoices) {
-      const matches = suggestTransactionsForInvoice(invoice, transactions, 3);
-      if (matches.length) invoiceMatches[invoice.id] = matches;
-    }
-    res.json({ month, summary: monthlySummary(invoices, transactions), invoiceMatches });
-  }));
+  app.get(
+    "/api/tools/finance/summary",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const month = monthOf(req.query.month) || currentMonth();
+      const invoices = visibleInvoices(
+        user,
+        await listFinanceInvoices({ teamId: user.teamId, month }),
+      );
+      const transactions = visibleTransactions(
+        user,
+        await listBankTransactions({ teamId: user.teamId, month }),
+      );
+      // 发票页要看「这张票可能是哪笔流水付的」
+      const invoiceMatches: Record<string, ReturnType<typeof suggestTransactionsForInvoice>> = {};
+      for (const invoice of invoices) {
+        const matches = suggestTransactionsForInvoice(invoice, transactions, 3);
+        if (matches.length) invoiceMatches[invoice.id] = matches;
+      }
+      res.json({ month, summary: monthlySummary(invoices, transactions), invoiceMatches });
+    }),
+  );
 
-  app.get("/api/tools/finance/export", requireAuth, asyncRoute(async (req, res) => {
-    const user = req.user!;
-    const month = monthOf(req.query.month) || currentMonth();
-    const format = String(req.query.format || "csv").toLowerCase();
-    const invoices = visibleInvoices(user, await listFinanceInvoices({ teamId: user.teamId, month }));
-    const transactions = visibleTransactions(user, await listBankTransactions({ teamId: user.teamId, month }));
+  app.get(
+    "/api/tools/finance/export",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const user = req.user!;
+      const month = monthOf(req.query.month) || currentMonth();
+      const format = String(req.query.format || "csv").toLowerCase();
+      const invoices = visibleInvoices(
+        user,
+        await listFinanceInvoices({ teamId: user.teamId, month }),
+      );
+      const transactions = visibleTransactions(
+        user,
+        await listBankTransactions({ teamId: user.teamId, month }),
+      );
 
-    if (format === "json") {
-      res.json({ month, invoices, transactions, summary: monthlySummary(invoices, transactions) });
-      return;
-    }
+      if (format === "json") {
+        res.json({
+          month,
+          invoices,
+          transactions,
+          summary: monthlySummary(invoices, transactions),
+        });
+        return;
+      }
 
-    // 一张 CSV 分两段：票据在前、流水在后，中间空行分隔，Excel 打开一眼能分清
-    const invoiceCsv = csvOf(
-      ["开票日期", "发票号码", "发票代码", "类型", "销方名称", "销方税号", "购方名称", "购方税号", "金额(元)", "税额(元)", "价税合计(元)", "税率", "备注"],
-      invoices.map((invoice) => [
-        invoice.issueDate,
-        invoice.invoiceNo,
-        invoice.invoiceCode,
-        invoice.invoiceType,
-        invoice.sellerName,
-        invoice.sellerTaxNo,
-        invoice.buyerName,
-        invoice.buyerTaxNo,
-        yuan(invoice.amountCents),
-        yuan(invoice.taxCents),
-        yuan(invoice.totalCents),
-        invoice.taxRate === null ? "" : `${Math.round(invoice.taxRate * 10000) / 100}%`,
-        invoice.note
-      ])
-    );
-    const transactionCsv = csvOf(
-      ["交易日期", "账户", "收/支", "金额(元)", "对方户名", "摘要", "余额(元)", "匹配状态", "关联票据", "备注"],
-      transactions.map((transaction) => [
-        transaction.transactionDate,
-        transaction.accountName,
-        transaction.direction === "in" ? "收入" : "支出",
-        yuan(transaction.amountCents),
-        transaction.counterparty,
-        transaction.summary,
-        transaction.balanceCents === null ? "" : yuan(transaction.balanceCents),
-        transaction.matchStatus,
-        transaction.invoiceId,
-        transaction.note
-      ])
-    );
-    // BOM 头：Excel 直接双击打开时按 UTF-8 解码，否则中文全乱码
-    const csv = `\uFEFF票据清单（${month}）\n${invoiceCsv}\n\n流水台账（${month}）\n${transactionCsv}\n`;
-    const fileName = `财务票据包-${month}.csv`;
-    res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="finance-${month}.csv"; filename*=UTF-8''${encodeURIComponent(fileName)}`);
-    res.send(csv);
-  }));
+      // 一张 CSV 分两段：票据在前、流水在后，中间空行分隔，Excel 打开一眼能分清
+      const invoiceCsv = csvOf(
+        [
+          "开票日期",
+          "发票号码",
+          "发票代码",
+          "类型",
+          "销方名称",
+          "销方税号",
+          "购方名称",
+          "购方税号",
+          "金额(元)",
+          "税额(元)",
+          "价税合计(元)",
+          "税率",
+          "备注",
+        ],
+        invoices.map((invoice) => [
+          invoice.issueDate,
+          invoice.invoiceNo,
+          invoice.invoiceCode,
+          invoice.invoiceType,
+          invoice.sellerName,
+          invoice.sellerTaxNo,
+          invoice.buyerName,
+          invoice.buyerTaxNo,
+          yuan(invoice.amountCents),
+          yuan(invoice.taxCents),
+          yuan(invoice.totalCents),
+          invoice.taxRate === null ? "" : `${Math.round(invoice.taxRate * 10000) / 100}%`,
+          invoice.note,
+        ]),
+      );
+      const transactionCsv = csvOf(
+        [
+          "交易日期",
+          "账户",
+          "收/支",
+          "金额(元)",
+          "对方户名",
+          "摘要",
+          "余额(元)",
+          "匹配状态",
+          "关联票据",
+          "备注",
+        ],
+        transactions.map((transaction) => [
+          transaction.transactionDate,
+          transaction.accountName,
+          transaction.direction === "in" ? "收入" : "支出",
+          yuan(transaction.amountCents),
+          transaction.counterparty,
+          transaction.summary,
+          transaction.balanceCents === null ? "" : yuan(transaction.balanceCents),
+          transaction.matchStatus,
+          transaction.invoiceId,
+          transaction.note,
+        ]),
+      );
+      // BOM 头：Excel 直接双击打开时按 UTF-8 解码，否则中文全乱码
+      const csv = `\uFEFF票据清单（${month}）\n${invoiceCsv}\n\n流水台账（${month}）\n${transactionCsv}\n`;
+      const fileName = `财务票据包-${month}.csv`;
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="finance-${month}.csv"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+      );
+      res.send(csv);
+    }),
+  );
 }

@@ -8,7 +8,7 @@ import {
   OUTREACH_STAGE_LADDER,
   outreachLetterEngineLabel,
   outreachStageLabel,
-  planStageSequence
+  planStageSequence,
 } from "./outreach-email-sequencer.js";
 import type { OutreachJourneyStageKey } from "./outreach-journey.js";
 
@@ -41,7 +41,7 @@ const ALL_STAGES: OutreachJourneyStageKey[] = [
   "replied_interested",
   "replied_negative",
   "bounced",
-  "converted"
+  "converted",
 ];
 
 const SENDER = {
@@ -49,17 +49,25 @@ const SENDER = {
   company: "Hong Kong New Longtec Industrial Limited",
   products: "industrial weighing scales and load cells",
   website: "https://www.demo-trading.com",
-  signature: ""
+  signature: "",
 };
 
-function recipient(overrides: Partial<{ company: string; contactName: string; email: string; country: string; context: string }> = {}) {
+function recipient(
+  overrides: Partial<{
+    company: string;
+    contactName: string;
+    email: string;
+    country: string;
+    context: string;
+  }> = {},
+) {
   return {
     company: "Tanaka Scale Vietnam",
     contactName: "Kenji Tanaka",
     email: "kenji@tanaka-scale.vn",
     country: "Vietnam",
     context: "distributor of weighing equipment",
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -93,7 +101,11 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
   equal(plan.blockedReason, "", "未接触不应被阻断");
 
   const fromFirst = planStageSequence("first_touch_sent", 3, { coldOnly: true });
-  deepEqual(fromFirst.stages, ["first_touch_sent", "following_up"], "已发首触：本次只应发第 2 封与收尾，不能重发首触");
+  deepEqual(
+    fromFirst.stages,
+    ["first_touch_sent", "following_up"],
+    "已发首触：本次只应发第 2 封与收尾，不能重发首触",
+  );
 
   const following = planStageSequence("following_up", 3, { coldOnly: true });
   deepEqual(following.stages, ["following_up"], "跟进中：再发只应是一封收尾提醒");
@@ -132,13 +144,41 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
 // ---------------------------------------------------------------------------
 {
   equal(OUTREACH_SEQUENCE_DEFAULT_STEPS, 3, "默认封数应为 3");
-  deepEqual(planStageSequence("not_contacted", 1, {}).stages, ["not_contacted"], "上限 1 应只保留第一步");
-  deepEqual(planStageSequence("not_contacted", 2, {}).stages, ["not_contacted", "first_touch_sent"], "上限 2 应保留前两步");
-  equal(planStageSequence("not_contacted", 0, {}).stages.length, OUTREACH_SEQUENCE_DEFAULT_STEPS, "上限 0 应退回默认封数");
-  equal(planStageSequence("not_contacted", Number.NaN, {}).stages.length, OUTREACH_SEQUENCE_DEFAULT_STEPS, "上限 NaN 应退回默认封数");
-  equal(planStageSequence("not_contacted", -5, {}).stages.length, OUTREACH_SEQUENCE_DEFAULT_STEPS, "上限负数应退回默认封数");
-  equal(planStageSequence("not_contacted", 999, {}).stages.length, OUTREACH_SEQUENCE_DEFAULT_STEPS, "上限超 10 应被截到阶梯长度（3）");
-  equal(planStageSequence("not_contacted", undefined, {}).stages.length, OUTREACH_SEQUENCE_DEFAULT_STEPS, "未传上限应取默认封数");
+  deepEqual(
+    planStageSequence("not_contacted", 1, {}).stages,
+    ["not_contacted"],
+    "上限 1 应只保留第一步",
+  );
+  deepEqual(
+    planStageSequence("not_contacted", 2, {}).stages,
+    ["not_contacted", "first_touch_sent"],
+    "上限 2 应保留前两步",
+  );
+  equal(
+    planStageSequence("not_contacted", 0, {}).stages.length,
+    OUTREACH_SEQUENCE_DEFAULT_STEPS,
+    "上限 0 应退回默认封数",
+  );
+  equal(
+    planStageSequence("not_contacted", Number.NaN, {}).stages.length,
+    OUTREACH_SEQUENCE_DEFAULT_STEPS,
+    "上限 NaN 应退回默认封数",
+  );
+  equal(
+    planStageSequence("not_contacted", -5, {}).stages.length,
+    OUTREACH_SEQUENCE_DEFAULT_STEPS,
+    "上限负数应退回默认封数",
+  );
+  equal(
+    planStageSequence("not_contacted", 999, {}).stages.length,
+    OUTREACH_SEQUENCE_DEFAULT_STEPS,
+    "上限超 10 应被截到阶梯长度（3）",
+  );
+  equal(
+    planStageSequence("not_contacted", undefined, {}).stages.length,
+    OUTREACH_SEQUENCE_DEFAULT_STEPS,
+    "未传上限应取默认封数",
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -151,14 +191,22 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     stepIntervalHours: 72,
     sender: SENDER,
     recipient: recipient(),
-    coldOnly: true
+    coldOnly: true,
   });
   equal(result.stageKey, "not_contacted", "结果应回显当前阶段");
   equal(result.stageLabel, "未接触", "结果应回显当前阶段标签");
   equal(result.blockedReason, "", "未接触不应被阻断");
   equal(result.steps.length, 3, "未接触应产出 3 封");
-  deepEqual(result.steps.map((step) => step.stageKey), ["not_contacted", "first_touch_sent", "following_up"], "3 封应沿阶梯推进");
-  deepEqual(result.steps.map((step) => step.delayHours), [0, 72, 144], "延迟应按步间隔递增");
+  deepEqual(
+    result.steps.map((step) => step.stageKey),
+    ["not_contacted", "first_touch_sent", "following_up"],
+    "3 封应沿阶梯推进",
+  );
+  deepEqual(
+    result.steps.map((step) => step.delayHours),
+    [0, 72, 144],
+    "延迟应按步间隔递增",
+  );
   for (const step of result.steps) {
     ok(step.subject.trim().length > 0, `${step.stageKey} 的主题不应为空`);
     ok(step.body.trim().length > 0, `${step.stageKey} 的正文不应为空`);
@@ -175,18 +223,26 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     stepIntervalHours: 48,
     sender: SENDER,
     recipient: recipient(),
-    coldOnly: true
+    coldOnly: true,
   });
   equal(fromFirst.steps.length, 2, "已发首触本次只应产出 2 封");
-  deepEqual(fromFirst.steps.map((step) => step.stageKey), ["first_touch_sent", "following_up"], "已发首触应从第 2 封起步");
-  deepEqual(fromFirst.steps.map((step) => step.delayHours), [0, 48], "第 2 封应间隔 48 小时");
+  deepEqual(
+    fromFirst.steps.map((step) => step.stageKey),
+    ["first_touch_sent", "following_up"],
+    "已发首触应从第 2 封起步",
+  );
+  deepEqual(
+    fromFirst.steps.map((step) => step.delayHours),
+    [0, 48],
+    "第 2 封应间隔 48 小时",
+  );
 
   const following = buildStageAwareSequence({
     stageKey: "following_up",
     stepIntervalHours: 48,
     sender: SENDER,
     recipient: recipient(),
-    coldOnly: true
+    coldOnly: true,
   });
   equal(following.steps.length, 1, "跟进中应只产出 1 封");
 }
@@ -197,9 +253,13 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     stepIntervalHours: 0,
     sender: SENDER,
     recipient: recipient(),
-    coldOnly: true
+    coldOnly: true,
   });
-  deepEqual(result.steps.map((step) => step.delayHours), [0, 72, 144], "步间隔 0 应退回默认 72 小时");
+  deepEqual(
+    result.steps.map((step) => step.delayHours),
+    [0, 72, 144],
+    "步间隔 0 应退回默认 72 小时",
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -212,10 +272,13 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     sender: SENDER,
     recipient: recipient(),
     research: { verdict: "rejected", engine: "cli" },
-    coldOnly: false
+    coldOnly: false,
   });
   equal(result.steps.length, 0, "已拒绝不应产出任何正文");
-  ok(result.blockedReason.includes("拒绝") || result.blockedReason.includes("退订"), "阻断原因应点明拒绝/退订");
+  ok(
+    result.blockedReason.includes("拒绝") || result.blockedReason.includes("退订"),
+    "阻断原因应点明拒绝/退订",
+  );
   ok(result.roleLabel.length > 0, "被阻断时仍应给出角色，便于界面解释");
 
   const bounced = buildStageAwareSequence({
@@ -223,7 +286,7 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     stepIntervalHours: 72,
     sender: SENDER,
     recipient: recipient(),
-    coldOnly: false
+    coldOnly: false,
   });
   ok(bounced.blockedReason.includes("退回"), "退信阻断原因应点明退回");
 }
@@ -236,8 +299,12 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     stageKey: "not_contacted",
     stepIntervalHours: 72,
     sender: { ...SENDER, company: "香港新龙泰工业有限公司", products: "工业衡器" },
-    recipient: recipient({ company: "上海衡器进出口有限公司", contactName: "王磊", context: "上海衡器进出口有限公司 主营衡器" }),
-    coldOnly: true
+    recipient: recipient({
+      company: "上海衡器进出口有限公司",
+      contactName: "王磊",
+      context: "上海衡器进出口有限公司 主营衡器",
+    }),
+    coldOnly: true,
   });
   for (const step of result.steps) {
     ok(!containsCjk(step.subject), `中文收件人：主题不得含中文（${step.stageKey}）`);
@@ -252,7 +319,7 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     stepIntervalHours: 72,
     sender: SENDER,
     recipient: recipient({ company: "Tanaka Scale Vietnam" }),
-    coldOnly: true
+    coldOnly: true,
   });
   ok(result.steps[0].subject.includes("Tanaka Scale Vietnam"), "英文公司名应出现在首封信主题里");
 
@@ -261,7 +328,7 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     stepIntervalHours: 72,
     sender: SENDER,
     recipient: recipient({ company: "上海衡器进出口有限公司" }),
-    coldOnly: true
+    coldOnly: true,
   });
   ok(!cjk.steps[0].subject.includes("上海"), "中文公司名不得出现在主题里");
 }
@@ -275,7 +342,7 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     stepIntervalHours: 72,
     sender: SENDER,
     recipient: recipient({ context: "" }),
-    coldOnly: true
+    coldOnly: true,
   });
   deepEqual(noResearch.evidence, [], "无背调、无角度时依据应为空");
   ok(noResearch.steps[0].basis.includes("按阶段"), "无背调时的来源说明应点明「按阶段」");
@@ -287,22 +354,29 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     recipient: recipient(),
     research: {
       verdict: "worth_contacting",
-      summary: "Tanaka Scale is a regional weighing distributor expanding into calibration services.",
+      summary:
+        "Tanaka Scale is a regional weighing distributor expanding into calibration services.",
       engine: "本机 CLI",
       score: 82,
       facts: [
         { label: "Founded", value: "2011" },
-        { label: "Employees", value: "45" }
+        { label: "Employees", value: "45" },
       ],
       opportunities: ["Calibration service expansion"],
       talkTracks: ["Ask about their calibration lab plans"],
-      nextAction: "Send an intro email referencing calibration expansion"
+      nextAction: "Send an intro email referencing calibration expansion",
     },
-    coldOnly: true
+    coldOnly: true,
   });
   ok(withResearch.evidence.length > 0, "有背调时依据不应为空");
-  ok(withResearch.evidence.some((item) => item.includes("背调")), "依据里应标注引用了背调");
-  ok(withResearch.evidence.some((item) => item.includes("事实")), "依据里应标注事实条数");
+  ok(
+    withResearch.evidence.some((item) => item.includes("背调")),
+    "依据里应标注引用了背调",
+  );
+  ok(
+    withResearch.evidence.some((item) => item.includes("事实")),
+    "依据里应标注事实条数",
+  );
   ok(withResearch.steps[0].basis.includes("依据"), "来源说明应点明依据");
 }
 
@@ -315,7 +389,7 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
     stepIntervalHours: 72,
     sender: SENDER,
     recipient: { company: "", contactName: "", email: "", country: "Vietnam", context: "" },
-    coldOnly: true
+    coldOnly: true,
   });
   equal(result.steps.length, 3, "收件人信息缺失也应产出可发正文");
   ok(!containsCjk(result.steps[0].body), "信息缺失时正文仍须为英文");
@@ -329,7 +403,11 @@ ok(outreachStageLabel("bounced").includes("退信"), "退信阶段标签应含�
   equal(outreachLetterEngineLabel("ai"), "AI API", "AI 来源标签");
   equal(outreachLetterEngineLabel("cli"), "本机 CLI", "CLI 来源标签");
   equal(outreachLetterEngineLabel("template"), "固定模板", "模板来源标签");
-  equal(outreachLetterEngineLabel("ai", "Codex (gpt-5.5)"), "Codex (gpt-5.5)", "有明细时应优先显示明细");
+  equal(
+    outreachLetterEngineLabel("ai", "Codex (gpt-5.5)"),
+    "Codex (gpt-5.5)",
+    "有明细时应优先显示明细",
+  );
   equal(outreachLetterEngineLabel("cli", "   "), "本机 CLI", "明细为空白时应退回来源标签");
 }
 

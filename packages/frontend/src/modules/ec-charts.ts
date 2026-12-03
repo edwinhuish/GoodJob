@@ -27,7 +27,14 @@ export function ecLineChart(opts: {
   /** 轴标签颜色；不传用暗面默认 #8a8a90 */
   labelColor?: string;
 }): string {
-  const { points, series, height = 240, yMaxOverride, gridColor = "#242424", labelColor = "#8a8a90" } = opts;
+  const {
+    points,
+    series,
+    height = 240,
+    yMaxOverride,
+    gridColor = "#242424",
+    labelColor = "#8a8a90",
+  } = opts;
   const W = 720;
   const L = 46;
   const R = 14;
@@ -41,18 +48,36 @@ export function ecLineChart(opts: {
   const yMax = yMaxOverride && yMaxOverride >= dataMax ? yMaxOverride : ecNiceMax(dataMax);
   const x = (i: number) => L + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
   const y = (v: number) => T + plotH - (v / yMax) * plotH;
-  const gridLines = [0, 0.25, 0.5, 0.75, 1].map((f) => {
-    const gy = T + plotH - f * plotH;
-    return `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" stroke="${gridColor}" stroke-width="1"/><text x="${L - 7}" y="${gy + 3}" font-size="10" fill="${labelColor}" text-anchor="end">${Math.round(yMax * f)}</text>`;
-  }).join("");
+  const gridLines = [0, 0.25, 0.5, 0.75, 1]
+    .map((f) => {
+      const gy = T + plotH - f * plotH;
+      return `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" stroke="${gridColor}" stroke-width="1"/><text x="${L - 7}" y="${gy + 3}" font-size="10" fill="${labelColor}" text-anchor="end">${Math.round(yMax * f)}</text>`;
+    })
+    .join("");
   const labelIdx = [...new Set(Array.from({ length: 6 }, (_, k) => Math.round((k * (n - 1)) / 5)))];
-  const xLabels = labelIdx.map((i) => `<text x="${x(i)}" y="${height - 8}" font-size="11" fill="${labelColor}" text-anchor="middle">${points[i].label}</text>`).join("");
-  const paths = series.map((s, si) => {
-    const d = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.values[si]).toFixed(1)}`).join(" ");
-    const area = s.area ? `<path d="${d} L${x(n - 1).toFixed(1)},${(T + plotH).toFixed(1)} L${x(0).toFixed(1)},${(T + plotH).toFixed(1)} Z" fill="${s.color}" fill-opacity=".1" stroke="none"/>` : "";
-    const dots = points.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.values[si]).toFixed(1)}" r="2.2" fill="${s.color}"><title>${p.tips[si]}</title></circle>`).join("");
-    return `${area}<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
-  }).join("");
+  const xLabels = labelIdx
+    .map(
+      (i) =>
+        `<text x="${x(i)}" y="${height - 8}" font-size="11" fill="${labelColor}" text-anchor="middle">${points[i].label}</text>`,
+    )
+    .join("");
+  const paths = series
+    .map((s, si) => {
+      const d = points
+        .map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.values[si]).toFixed(1)}`)
+        .join(" ");
+      const area = s.area
+        ? `<path d="${d} L${x(n - 1).toFixed(1)},${(T + plotH).toFixed(1)} L${x(0).toFixed(1)},${(T + plotH).toFixed(1)} Z" fill="${s.color}" fill-opacity=".1" stroke="none"/>`
+        : "";
+      const dots = points
+        .map(
+          (p, i) =>
+            `<circle cx="${x(i).toFixed(1)}" cy="${y(p.values[si]).toFixed(1)}" r="2.2" fill="${s.color}"><title>${p.tips[si]}</title></circle>`,
+        )
+        .join("");
+      return `${area}<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+    })
+    .join("");
   return `<svg viewBox="0 0 ${W} ${height}" role="img">${gridLines}${paths}${xLabels}</svg>`;
 }
 

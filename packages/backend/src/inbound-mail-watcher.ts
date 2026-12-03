@@ -5,7 +5,7 @@ import type {
   OutboundEmailLog,
   ProspectReplyClassification,
   User,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 import { normalizeMessageIdValue } from "./email-tracking.js";
 import { recordProspectTouchpoint } from "./prospect-outreach.js";
@@ -77,7 +77,10 @@ function bodyText(parsed: ParsedMail) {
   const text = (parsed.text || "").trim();
   if (text) return text;
   const html = typeof parsed.html === "string" ? parsed.html : "";
-  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function senderAddress(parsed: ParsedMail) {
@@ -90,8 +93,10 @@ export function isBounceMessage(parsed: ParsedMail, rawSource: string) {
   const subject = parsed.subject || "";
   if (BOUNCE_SENDER_PATTERN.test(from)) return true;
   if (BOUNCE_SUBJECT_PATTERN.test(subject)) return true;
-  if (/content-type:\s*multipart\/report/i.test(rawSource)
-    && /report-type=["']?delivery-status/i.test(rawSource)) {
+  if (
+    /content-type:\s*multipart\/report/i.test(rawSource) &&
+    /report-type=["']?delivery-status/i.test(rawSource)
+  ) {
     return true;
   }
   return false;
@@ -103,8 +108,10 @@ export function classifyInboundReply(parsed: ParsedMail): ProspectReplyClassific
   if (UNSUBSCRIBE_PATTERN.test(content)) return "unsubscribed";
   if (REJECT_PATTERN.test(content)) return "rejected";
   const autoSubmitted = String(parsed.headers?.get("auto-submitted") || "");
-  if (AUTO_REPLY_SUBJECT_PATTERN.test(subject)
-    || (autoSubmitted && autoSubmitted.toLowerCase() !== "no")) {
+  if (
+    AUTO_REPLY_SUBJECT_PATTERN.test(subject) ||
+    (autoSubmitted && autoSubmitted.toLowerCase() !== "no")
+  ) {
     return "auto_unknown";
   }
   if (DEMAND_PATTERN.test(content)) return "clear_demand";
@@ -122,7 +129,7 @@ export function extractBounceHints(rawSource: string) {
   }
   const recipients: string[] = [];
   for (const match of rawSource.matchAll(
-    /(?:final-recipient|original-recipient|x-failed-recipients):\s*(?:rfc822;)?\s*([^\s<>;]+@[^\s<>;]+)/gi
+    /(?:final-recipient|original-recipient|x-failed-recipients):\s*(?:rfc822;)?\s*([^\s<>;]+@[^\s<>;]+)/gi,
   )) {
     const value = match[1].trim().toLowerCase();
     if (value && !recipients.includes(value)) recipients.push(value);
@@ -140,7 +147,10 @@ export class InboundMailWatcher {
   private readonly maxMessagesPerPoll: number;
   private readonly maxSourceBytes: number;
 
-  constructor(private readonly store: CrmStore, options: InboundMailWatcherOptions = {}) {
+  constructor(
+    private readonly store: CrmStore,
+    options: InboundMailWatcherOptions = {},
+  ) {
     this.pollMs = options.pollMs ?? 120_000;
     this.lookbackDays = options.lookbackDays ?? 7;
     this.overlapMinutes = options.overlapMinutes ?? 15;
@@ -164,12 +174,13 @@ export class InboundMailWatcher {
   }
 
   watchedUsers() {
-    return this.store.users.filter((user) =>
-      user.status === "active"
-      && user.inboundSyncEnabled
-      && !!user.imapHost
-      && !!user.imapUser
-      && !!user.imapPassword
+    return this.store.users.filter(
+      (user) =>
+        user.status === "active" &&
+        user.inboundSyncEnabled &&
+        !!user.imapHost &&
+        !!user.imapUser &&
+        !!user.imapPassword,
     );
   }
 
@@ -181,14 +192,16 @@ export class InboundMailWatcher {
       const users = this.watchedUsers();
       for (let index = 0; index < users.length; index += 3) {
         const batch = users.slice(index, index + 3);
-        await Promise.all(batch.map(async (user) => {
-          try {
-            await this.synchronizeUser(user, false);
-          } catch {
-            /* 单个邮箱失败只记录该账号状态，不阻断其他账号同步。 */
-          }
-          touched = true;
-        }));
+        await Promise.all(
+          batch.map(async (user) => {
+            try {
+              await this.synchronizeUser(user, false);
+            } catch {
+              /* 单个邮箱失败只记录该账号状态，不阻断其他账号同步。 */
+            }
+            touched = true;
+          }),
+        );
       }
       if (touched) await this.store.persist();
     } finally {
@@ -227,7 +240,7 @@ export class InboundMailWatcher {
       secure: user.imapSecure ?? true,
       auth: { user: user.imapUser!, pass: user.imapPassword! },
       logger: false,
-      emitLogs: false
+      emitLogs: false,
     });
     await client.connect();
     try {
@@ -249,7 +262,12 @@ export class InboundMailWatcher {
 
   async syncUser(user: User): Promise<InboundSyncSummary> {
     const summary: InboundSyncSummary = {
-      scanned: 0, matched: 0, replies: 0, bounces: 0, skipped: 0, highestUid: 0
+      scanned: 0,
+      matched: 0,
+      replies: 0,
+      bounces: 0,
+      skipped: 0,
+      highestUid: 0,
     };
     const client = new ImapFlow({
       host: user.imapHost!,
@@ -257,7 +275,7 @@ export class InboundMailWatcher {
       secure: user.imapSecure ?? true,
       auth: { user: user.imapUser!, pass: user.imapPassword! },
       logger: false,
-      emitLogs: false
+      emitLogs: false,
     });
     await client.connect();
     try {
@@ -270,13 +288,13 @@ export class InboundMailWatcher {
         }
         if (uidValidity) user.inboundUidValidity = uidValidity;
         const lastUid = Number(user.lastInboundUid || 0);
-        const range = lastUid > 0
-          ? { uid: `${lastUid + 1}:*` }
-          : { since: this.sinceDate(user) };
-        for await (const message of client.fetch(
-          range,
-          { uid: true, envelope: true, size: true, source: true }
-        )) {
+        const range = lastUid > 0 ? { uid: `${lastUid + 1}:*` } : { since: this.sinceDate(user) };
+        for await (const message of client.fetch(range, {
+          uid: true,
+          envelope: true,
+          size: true,
+          source: true,
+        })) {
           if (summary.scanned >= this.maxMessagesPerPoll) break;
           summary.scanned += 1;
           if (message.uid) {
@@ -290,9 +308,13 @@ export class InboundMailWatcher {
           }
           try {
             const applied = await this.applyMessage(user, source);
-            if (applied === "reply") { summary.matched += 1; summary.replies += 1; }
-            else if (applied === "bounce") { summary.matched += 1; summary.bounces += 1; }
-            else summary.skipped += 1;
+            if (applied === "reply") {
+              summary.matched += 1;
+              summary.replies += 1;
+            } else if (applied === "bounce") {
+              summary.matched += 1;
+              summary.bounces += 1;
+            } else summary.skipped += 1;
           } catch {
             summary.skipped += 1;
           }
@@ -336,12 +358,16 @@ export class InboundMailWatcher {
     const log = this.findLog(user, ids, senderAddress(parsed), hints.recipients);
     if (!log) return "unmatched" as const;
 
-    const inboundMessageId = normalizeMessageIdValue(String(parsed.messageId || ""))
-      || `${log.messageId}:${bounce ? "bounce" : "reply"}`;
+    const inboundMessageId =
+      normalizeMessageIdValue(String(parsed.messageId || "")) ||
+      `${log.messageId}:${bounce ? "bounce" : "reply"}`;
     const inboundRequestId = `imap:${inboundMessageId}`;
-    if (this.store.prospectTouchpoints.some((item) =>
-      item.ownerId === log.ownerId && item.requestId === inboundRequestId
-    )) return "duplicate" as const;
+    if (
+      this.store.prospectTouchpoints.some(
+        (item) => item.ownerId === log.ownerId && item.requestId === inboundRequestId,
+      )
+    )
+      return "duplicate" as const;
     const occurredAt = (parsed.date || new Date()).toISOString();
     const classification: ProspectReplyClassification = bounce
       ? "bounced"
@@ -367,7 +393,7 @@ export class InboundMailWatcher {
         from: senderAddress(parsed) || "",
         replySubject: subject,
         snippet: content.slice(0, 300),
-        occurredAt
+        occurredAt,
       });
     }
 
@@ -387,19 +413,20 @@ export class InboundMailWatcher {
         requestId: inboundRequestId,
         occurredAt,
         messageId: log.messageId,
-        eventType: bounce ? "bounce" : "reply"
+        eventType: bounce ? "bounce" : "reply",
       });
     } else {
-      genericTouchpointId = recordCrmEmailTouchpoint(this.store, log, {
-        eventType: bounce ? "bounce" : "reply",
-        direction: "inbound",
-        occurredAt,
-        subject,
-        content,
-        contactValue: senderAddress(parsed) || log.to,
-        replyClassification: classification,
-        requestId: inboundRequestId
-      })?.id || "";
+      genericTouchpointId =
+        recordCrmEmailTouchpoint(this.store, log, {
+          eventType: bounce ? "bounce" : "reply",
+          direction: "inbound",
+          occurredAt,
+          subject,
+          content,
+          contactValue: senderAddress(parsed) || log.to,
+          replyClassification: classification,
+          requestId: inboundRequestId,
+        })?.id || "";
     }
     if (log.entityType === "lead" && log.entityId) {
       const lead = this.store.leads.find((item) => item.id === log.entityId);
@@ -411,36 +438,35 @@ export class InboundMailWatcher {
         id: `la_imap_${inboundMessageId.slice(0, 24)}_${Date.now()}`,
         leadId: log.entityId,
         type: "email",
-        content: bounce
-          ? `开发信退信：${subject}`
-          : `收到客户回信：${subject}`,
+        content: bounce ? `开发信退信：${subject}` : `收到客户回信：${subject}`,
         operatorId: log.ownerId,
         nextFollowAt: "",
-        createdAt: occurredAt
+        createdAt: occurredAt,
       });
     } else if (log.entityType === "customer" && log.entityId) {
       this.store.customerActivities.unshift({
         id: `ca_imap_${inboundMessageId.slice(0, 24)}_${Date.now()}`,
         customerId: log.entityId,
         type: "email",
-        content: bounce
-          ? `开发信退信：${subject}`
-          : `收到客户回信：${subject}`,
+        content: bounce ? `开发信退信：${subject}` : `收到客户回信：${subject}`,
         operatorId: log.ownerId,
         nextReminder: "",
-        createdAt: occurredAt
+        createdAt: occurredAt,
       });
     }
     const followUpKey = `email-return:${inboundMessageId}:todo`;
     if (!candidate && !this.store.todos.some((item) => item.triggerKey === followUpKey)) {
-      const relatedName = log.entityType === "lead"
-        ? this.store.leads.find((item) => item.id === log.entityId)?.company
-        : log.entityType === "customer"
-          ? this.store.customers.find((item) => item.id === log.entityId)?.company
-          : log.to;
+      const relatedName =
+        log.entityType === "lead"
+          ? this.store.leads.find((item) => item.id === log.entityId)?.company
+          : log.entityType === "customer"
+            ? this.store.customers.find((item) => item.id === log.entityId)?.company
+            : log.to;
       this.store.todos.unshift({
         id: `todo_email_${randomUUID()}`,
-        title: bounce ? `处理开发信退信：${relatedName || log.to}` : `跟进客户回信：${relatedName || log.to}`,
+        title: bounce
+          ? `处理开发信退信：${relatedName || log.to}`
+          : `跟进客户回信：${relatedName || log.to}`,
         type: "customer",
         priority: "high",
         status: "pending",
@@ -457,16 +483,17 @@ export class InboundMailWatcher {
         customerId: log.entityType === "customer" ? log.entityId : undefined,
         outreachChannel: "email",
         touchpointId: genericTouchpointId || undefined,
-        triggerKey: followUpKey
+        triggerKey: followUpKey,
       });
     }
     const notificationKey = `email-return:${inboundMessageId}`;
     if (!this.store.internalMessages.some((item) => item.idempotencyKey === notificationKey)) {
-      const objectName = log.entityType === "lead"
-        ? this.store.leads.find((item) => item.id === log.entityId)?.company
-        : log.entityType === "customer"
-          ? this.store.customers.find((item) => item.id === log.entityId)?.company
-          : this.candidateOfLog(log)?.company;
+      const objectName =
+        log.entityType === "lead"
+          ? this.store.leads.find((item) => item.id === log.entityId)?.company
+          : log.entityType === "customer"
+            ? this.store.customers.find((item) => item.id === log.entityId)?.company
+            : this.candidateOfLog(log)?.company;
       const now = new Date().toISOString();
       this.store.internalMessages.unshift({
         id: `msg_${randomUUID()}`,
@@ -482,7 +509,7 @@ export class InboundMailWatcher {
         idempotencyKey: notificationKey,
         readAt: "",
         createdAt: now,
-        updatedAt: now
+        updatedAt: now,
       });
     }
     return bounce ? ("bounce" as const) : ("reply" as const);

@@ -6,18 +6,18 @@
 
 ## 结构
 
-| 路径 | 内容 |
-| --- | --- |
-| `src/cli.ts` | 命令入口：`pair` / `doctor` / `start` |
-| `src/runner.ts` | 任务循环、心跳、结果回传 |
-| `src/client.ts` | CRM 服务端 HTTP 客户端 |
-| `src/config.ts` | `~/.goodjob/runner.json` 读写（权限 0600） |
-| `src/codex-adapter.ts` | Codex CLI 接入（macOS 优先用 ChatGPT 桌面版内置 CLI） |
-| `src/muse-adapter.ts` | Muse 适配层 |
-| `src/workbuddy-adapter.ts` | WorkBuddy 适配层 |
-| `src/browser-service.ts` | 独立受控浏览器：Playwright MCP + 本机 Chrome，仅监听 127.0.0.1 |
-| `src/types.ts` | 任务与协议类型 |
-| `src/runner-test.ts` | 自测脚本 |
+| 路径                       | 内容                                                           |
+| -------------------------- | -------------------------------------------------------------- |
+| `src/cli.ts`               | 命令入口：`pair` / `doctor` / `start`                          |
+| `src/runner.ts`            | 任务循环、心跳、结果回传                                       |
+| `src/client.ts`            | CRM 服务端 HTTP 客户端                                         |
+| `src/config.ts`            | `~/.goodjob/runner.json` 读写（权限 0600）                     |
+| `src/codex-adapter.ts`     | Codex CLI 接入（macOS 优先用 ChatGPT 桌面版内置 CLI）          |
+| `src/muse-adapter.ts`      | Muse 适配层                                                    |
+| `src/workbuddy-adapter.ts` | WorkBuddy 适配层                                               |
+| `src/browser-service.ts`   | 独立受控浏览器：Playwright MCP + 本机 Chrome，仅监听 127.0.0.1 |
+| `src/types.ts`             | 任务与协议类型                                                 |
+| `src/runner-test.ts`       | 自测脚本                                                       |
 
 ## 约束
 

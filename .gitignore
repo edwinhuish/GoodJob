@@ -20,6 +20,7 @@ dist-packages/
 .runtime-cache/
 .cache/
 .vite/
+.turbo/
 coverage/
 *.tsbuildinfo
 *.zip

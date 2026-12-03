@@ -10,7 +10,8 @@ import type { CliEngineStatus } from "../../shared/types.js";
 const execFileAsync = promisify(execFile);
 
 /** WorkBuddy 桌面端自带的 CLI（CodeBuddy Code）在 macOS 上的固定位置。 */
-const MAC_BUNDLED_BINARY = "/Applications/WorkBuddy.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy";
+const MAC_BUNDLED_BINARY =
+  "/Applications/WorkBuddy.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy";
 
 const MAX_RESULT_BYTES = 200_000;
 const MAX_STDERR_BYTES = 8_000;
@@ -82,7 +83,7 @@ export const STRIPPED_ENVIRONMENT_KEYS = [
   // 桌面端「当前选中模型」。实测 `--print` 下 CLI 不会用它覆盖显式 `--model`（不传模型时
   // 报的是账号默认，不是这里的值），但它是同一族的会话状态变量：一旦某个版本开始认它，
   // 插件就会在用户毫不知情的情况下用上桌面端当前选的模型。剥掉更安全。
-  "CODEBUDDY_CURRENT_MODEL_ID"
+  "CODEBUDDY_CURRENT_MODEL_ID",
 ];
 
 /** 宿主注入的会话级工具链变量：整族前缀剔除（带会话/进程 id）。 */
@@ -95,11 +96,18 @@ export const STRIPPED_ENVIRONMENT_PREFIXES = [
   "WORKBUDDY_",
   "SERVER__",
   "CLAUDE_",
-  "CLIENT_INFO_"
+  "CLIENT_INFO_",
 ];
 
 /** 指向本机的代理变量：桌面端重启后端口即变，旧端口失联且报错为空，很难查。 */
-export const LOCAL_PROXY_KEYS = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"];
+export const LOCAL_PROXY_KEYS = [
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "ALL_PROXY",
+  "http_proxy",
+  "https_proxy",
+  "all_proxy",
+];
 
 /**
  * 构造 CLI 子进程环境。**不要**直接用 `process.env` 去 spawn CLI：
@@ -109,11 +117,13 @@ export function cliProcessEnvironment(source: NodeJS.ProcessEnv = process.env): 
   const environment: NodeJS.ProcessEnv = { ...source };
   for (const key of STRIPPED_ENVIRONMENT_KEYS) delete environment[key];
   for (const key of Object.keys(environment)) {
-    if (STRIPPED_ENVIRONMENT_PREFIXES.some((prefix) => key.startsWith(prefix))) delete environment[key];
+    if (STRIPPED_ENVIRONMENT_PREFIXES.some((prefix) => key.startsWith(prefix)))
+      delete environment[key];
   }
   for (const key of LOCAL_PROXY_KEYS) {
     const value = String(environment[key] || "");
-    if (/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/iu.test(value)) delete environment[key];
+    if (/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/iu.test(value))
+      delete environment[key];
   }
   // 系统代理兜底：macOS 可能残留死端口，本机直连可用时显式 NO_PROXY 让 CLI 直连。
   return { ...environment, NO_COLOR: "1", FORCE_COLOR: "0", NO_PROXY: "*", no_proxy: "*" };
@@ -165,7 +175,7 @@ export const CLI_MODEL_IDS = [
   "kimi-k3-1",
   "kimi-k2.8-preview",
   "kimi-k2.7",
-  "kimi-k2.6"
+  "kimi-k2.6",
 ];
 
 export const CLI_EFFORT_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"];
@@ -184,7 +194,9 @@ export function sanitizeCliModel(value: unknown): string {
 }
 
 export function sanitizeCliEffort(value: unknown): string {
-  const candidate = String(value ?? "").trim().toLowerCase();
+  const candidate = String(value ?? "")
+    .trim()
+    .toLowerCase();
   return CLI_EFFORT_LEVELS.includes(candidate) ? candidate : "";
 }
 
@@ -212,7 +224,7 @@ export const RESOURCE_SCOUT_SKILL = "goodjob-resource-scout";
 export function cliSkillDirective(skill: string = AUTO_REPLY_SKILL): string {
   return [
     `First load your skill "${skill}" with the Skill tool and follow it for this ${skill === RESOURCE_SCOUT_SKILL ? "resource-picking" : "reply-writing"} task.`,
-    `If that skill is not available, ignore this line and continue with the instructions below; do not mention it.`
+    `If that skill is not available, ignore this line and continue with the instructions below; do not mention it.`,
   ].join(" ");
 }
 
@@ -230,7 +242,7 @@ export function resolveSkillsDirs(configured = ""): string {
   // 两个自带技能任一在，就认定插件自带的 skills/ 是有效的扫描目录。
   // （之前只看自动回复技能：万一它被单独删掉，插件的资源挑选技能也会跟着静默失效。）
   const bundledHasSkill = [AUTO_REPLY_SKILL, RESOURCE_SCOUT_SKILL].some((skill) =>
-    existsSync(path.join(bundled, skill, "SKILL.md"))
+    existsSync(path.join(bundled, skill, "SKILL.md")),
   );
   if (bundledHasSkill) return bundled;
   const workspaceSkills = path.resolve(process.cwd(), ".workbuddy", "skills");
@@ -243,7 +255,9 @@ export function listInstalledSkills(skillsDirs: string): string[] {
   if (!skillsDirs) return [];
   try {
     return readdirSync(skillsDirs, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(path.join(skillsDirs, entry.name, "SKILL.md")))
+      .filter(
+        (entry) => entry.isDirectory() && existsSync(path.join(skillsDirs, entry.name, "SKILL.md")),
+      )
       .map((entry) => entry.name)
       .sort();
   } catch {
@@ -256,7 +270,15 @@ export function listInstalledSkills(skillsDirs: string): string[] {
  * 为了理解一句话去 Glob/Grep/WebFetch 翻整个工作目录（实测同一条提示词：默认 178 秒 / 53 次工具调用）。
  * 自动回复只需要「给一句客人的话 → 回一段话」，用不上任何探索工具。
  */
-export const CLI_DISALLOWED_TOOLS = ["Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch", "Agent"];
+export const CLI_DISALLOWED_TOOLS = [
+  "Write",
+  "Edit",
+  "Glob",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "Agent",
+];
 
 /**
  * 状态类型只保留**一份**：定义在 `shared/types.ts`（界面也要用同一份）。
@@ -379,9 +401,14 @@ export function parseCliStream(lines: string[]): ParsedCliStream {
       if (isError) {
         failed = true;
         const errorList = Array.isArray(event.errors)
-          ? event.errors.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+          ? event.errors.filter(
+              (item): item is string => typeof item === "string" && item.trim().length > 0,
+            )
           : [];
-        error = clipped(event.error || event.result || errorList[0] || "WorkBuddy CLI 返回失败", 2_000);
+        error = clipped(
+          event.error || event.result || errorList[0] || "WorkBuddy CLI 返回失败",
+          2_000,
+        );
       }
       continue;
     }
@@ -405,7 +432,9 @@ export function parseCliStream(lines: string[]): ParsedCliStream {
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function textOf(content: unknown): string {
@@ -423,7 +452,10 @@ function textOf(content: unknown): string {
 }
 
 function clipped(value: unknown, maximum: number): string {
-  return String(value ?? "").replace(/\r\n?/gu, "\n").trim().slice(0, maximum);
+  return String(value ?? "")
+    .replace(/\r\n?/gu, "\n")
+    .trim()
+    .slice(0, maximum);
 }
 
 function redact(value: string): string {
@@ -462,7 +494,7 @@ export class CliEngine {
       successTtlMs: 5 * 60_000,
       failureTtlMs: 20_000,
       warmTarget: WARM_TARGET_DEFAULT,
-      ...options
+      ...options,
     };
     if (this.options.warm) {
       this.warmTimer = setInterval(() => this.reapIdle(), 60_000);
@@ -501,7 +533,9 @@ export class CliEngine {
   async status(force = false): Promise<CliEngineStatus> {
     const now = Date.now();
     if (!force && this.cache) {
-      const ttl = this.cache.status.available ? this.options.successTtlMs! : this.options.failureTtlMs!;
+      const ttl = this.cache.status.available
+        ? this.options.successTtlMs!
+        : this.options.failureTtlMs!;
       if (now - this.cache.at < ttl) return this.cache.status;
     }
     const status = await this.probe();
@@ -522,7 +556,7 @@ export class CliEngine {
       skillsDirs,
       skills: listInstalledSkills(skillsDirs),
       autoReplySkill: AUTO_REPLY_SKILL,
-      resourceScoutSkill: RESOURCE_SCOUT_SKILL
+      resourceScoutSkill: RESOURCE_SCOUT_SKILL,
     };
   }
 
@@ -535,15 +569,16 @@ export class CliEngine {
       const { stdout, stderr } = await execFileAsync(binary, ["--version"], {
         timeout: 20_000,
         env: this.childEnvironment(),
-        encoding: "utf8"
+        encoding: "utf8",
       });
       // --version 之外可能混入远端配置告警，只取最后一行有效输出。
-      const version = `${stdout}${stderr}`
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .at(-1)
-        ?.slice(0, 80) ?? "";
+      const version =
+        `${stdout}${stderr}`
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .at(-1)
+          ?.slice(0, 80) ?? "";
       if (!version) return this.baseStatus(binary, `${binary} 已启动但没有输出版本号`);
       const skillsDirs = this.skillsDirs();
       return {
@@ -557,17 +592,27 @@ export class CliEngine {
         skillsDirs,
         skills: listInstalledSkills(skillsDirs),
         autoReplySkill: AUTO_REPLY_SKILL,
-        resourceScoutSkill: RESOURCE_SCOUT_SKILL
+        resourceScoutSkill: RESOURCE_SCOUT_SKILL,
       };
     } catch (error) {
-      const failure = error as { killed?: boolean; signal?: string | null; stderr?: unknown; code?: unknown };
+      const failure = error as {
+        killed?: boolean;
+        signal?: string | null;
+        stderr?: unknown;
+        code?: unknown;
+      };
       if (failure?.killed || failure?.signal === "SIGTERM") {
         return this.baseStatus(binary, `${binary} 启动超时（20 秒未退出）`);
       }
-      const stderr = String(failure?.stderr ?? "").replace(/\s+/gu, " ").trim().slice(0, 160);
+      const stderr = String(failure?.stderr ?? "")
+        .replace(/\s+/gu, " ")
+        .trim()
+        .slice(0, 160);
       return this.baseStatus(
         binary,
-        stderr ? `${binary} 启动失败：${stderr}` : `${binary} 启动失败（退出码 ${String(failure?.code ?? "未知")}）`
+        stderr
+          ? `${binary} 启动失败：${stderr}`
+          : `${binary} 启动失败（退出码 ${String(failure?.code ?? "未知")}）`,
       );
     }
   }
@@ -599,7 +644,13 @@ export class CliEngine {
      * 池容量按 2 算，正好各一个。用户选了别的模型时第一次仍要现场启动，
      * 但那次请求结束后会按真实参数补位，第二次起就命中。
      */
-    const plans = model || effort ? [{ model, effort }] : [{ model: "", effort: "" }, { model: CLI_MODEL_DEFAULT, effort: "" }];
+    const plans =
+      model || effort
+        ? [{ model, effort }]
+        : [
+            { model: "", effort: "" },
+            { model: CLI_MODEL_DEFAULT, effort: "" },
+          ];
     // 并行预热：两个进程各自要等 2.5 秒就绪，串起来就是 5 秒，而它们互不依赖。
     await Promise.all(plans.map((plan) => this.ensureWarm(plan.model, plan.effort)));
   }
@@ -741,17 +792,22 @@ export class CliEngine {
     const workspace = await this.ensureWorkspace();
     const args = [
       "--print",
-      "--input-format", "stream-json",
-      "--output-format", "stream-json",
+      "--input-format",
+      "stream-json",
+      "--output-format",
+      "stream-json",
       "--no-session-persistence",
-      "--permission-mode", "plan",
+      "--permission-mode",
+      "plan",
       /**
        * 给 2 轮，与一次性进程（`runCold` 里 auto-chat 传的 `maxTurns: 2`）一致。
        * 提示词第一行要求模型先用 Skill 工具加载技能，那是第 1 轮；第 2 轮才产出 JSON。
        * 写成 1 会让技能静默不生效 —— 回复还是能出来，但降档成"没读过方法论"。
        */
-      "--max-turns", "2",
-      "--disallowedTools", CLI_DISALLOWED_TOOLS.join(",")
+      "--max-turns",
+      "2",
+      "--disallowedTools",
+      CLI_DISALLOWED_TOOLS.join(","),
     ];
     if (effort) args.push("--effort", effort);
     if (model) args.push("--model", model);
@@ -760,7 +816,7 @@ export class CliEngine {
       cwd: workspace,
       shell: false,
       stdio: ["pipe", "pipe", "pipe"],
-      env: this.childEnvironment()
+      env: this.childEnvironment(),
     }) as ChildProcessWithoutNullStreams;
 
     const worker: WarmWorker = {
@@ -773,7 +829,7 @@ export class CliEngine {
       lastUsedAt: Date.now(),
       closed: false,
       onLine: null,
-      onExit: null
+      onExit: null,
     };
     child.stderr.on("data", (chunk: Buffer) => {
       worker.stderr = `${worker.stderr}${chunk.toString("utf8")}`.slice(0, MAX_STDERR_BYTES);
@@ -804,7 +860,10 @@ export class CliEngine {
    * 不必等进程退出（老路径要等 close，白等一段收尾）。
    */
   private runOnWorker(worker: WarmWorker, input: CliRunOptions): Promise<CliRunResult> {
-    const timeoutMs = Math.max(5_000, input.timeoutMs ?? (this.options.timeoutSeconds ?? 90) * 1_000);
+    const timeoutMs = Math.max(
+      5_000,
+      input.timeoutMs ?? (this.options.timeoutSeconds ?? 90) * 1_000,
+    );
     return new Promise<CliRunResult>((resolve, reject) => {
       const started = Date.now();
       worker.lines = [];
@@ -833,7 +892,9 @@ export class CliEngine {
         } catch {
           /* 已经退了 */
         }
-        done(() => reject(new Error(`本机 CLI 执行超过 ${Math.round(timeoutMs / 1_000)} 秒，已停止`)));
+        done(() =>
+          reject(new Error(`本机 CLI 执行超过 ${Math.round(timeoutMs / 1_000)} 秒，已停止`)),
+        );
       }, timeoutMs);
       timer.unref?.();
 
@@ -879,13 +940,16 @@ export class CliEngine {
             model: parsed.model,
             sessionId: parsed.sessionId,
             durationMs: Date.now() - started,
-            timedOut: false
-          })
+            timedOut: false,
+          }),
         );
       };
 
       try {
-        const message = { type: "user", message: { role: "user", content: [{ type: "text", text: input.prompt }] } };
+        const message = {
+          type: "user",
+          message: { role: "user", content: [{ type: "text", text: input.prompt }] },
+        };
         worker.child.stdin.write(`${JSON.stringify(message)}\n`);
       } catch (error) {
         fail(`本机 CLI 无法写入：${error instanceof Error ? error.message : "未知错误"}`);
@@ -914,15 +978,22 @@ export class CliEngine {
   /** 一次性进程：老路径，保留给 `warm:false`（回测里的假 CLI 就是这种形态）。 */
   private async runCold(input: CliRunOptions): Promise<CliRunResult> {
     const binary = this.binary();
-    const timeoutMs = Math.max(5_000, input.timeoutMs ?? (this.options.timeoutSeconds ?? 90) * 1_000);
+    const timeoutMs = Math.max(
+      5_000,
+      input.timeoutMs ?? (this.options.timeoutSeconds ?? 90) * 1_000,
+    );
     const workspace = await this.ensureWorkspace(input.workspace);
     const args = [
       "--print",
-      "--output-format", "stream-json",
+      "--output-format",
+      "stream-json",
       "--no-session-persistence",
-      "--permission-mode", "plan",
-      "--max-turns", String(Math.max(1, Math.min(20, input.maxTurns ?? 3))),
-      "--disallowedTools", CLI_DISALLOWED_TOOLS.join(",")
+      "--permission-mode",
+      "plan",
+      "--max-turns",
+      String(Math.max(1, Math.min(20, input.maxTurns ?? 3))),
+      "--disallowedTools",
+      CLI_DISALLOWED_TOOLS.join(","),
     ];
     const model = sanitizeCliModel(input.model);
     const effort = sanitizeCliEffort(input.effort);
@@ -934,7 +1005,7 @@ export class CliEngine {
       cwd: workspace,
       shell: false,
       stdio: ["pipe", "pipe", "pipe"],
-      env: this.childEnvironment()
+      env: this.childEnvironment(),
     });
 
     const lines: string[] = [];
@@ -968,7 +1039,11 @@ export class CliEngine {
     child.stdin.on("error", () => undefined);
     child.stdin.end(input.prompt);
 
-    const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }>((resolve) => {
+    const exit = await new Promise<{
+      code: number | null;
+      signal: NodeJS.Signals | null;
+      error?: Error;
+    }>((resolve) => {
       child.once("error", (error) => resolve({ code: null, signal: null, error }));
       child.once("close", (code, signal) => resolve({ code, signal }));
     });
@@ -983,13 +1058,23 @@ export class CliEngine {
     }
     if (exit.error) throw new Error(`本机 CLI 无法启动（${binary}）：${exit.error.message}`);
     if (parsed.failed) {
-      throw new Error(redact(parsed.error || stderr.trim() || `本机 CLI 退出码 ${exit.code ?? exit.signal ?? "未知"}`));
+      throw new Error(
+        redact(
+          parsed.error || stderr.trim() || `本机 CLI 退出码 ${exit.code ?? exit.signal ?? "未知"}`,
+        ),
+      );
     }
     if (!parsed.text.trim()) {
       // 退出码为 0 但没有任何结果文本：CLI 未登录时就会这样（退出码仍是 0，必须读 result 事件才发现）。
       throw new Error(redact(stderr.trim() || "本机 CLI 没有返回任何内容（常见原因：CLI 未登录）"));
     }
-    return { text: parsed.text, model: parsed.model, sessionId: parsed.sessionId, durationMs, timedOut: false };
+    return {
+      text: parsed.text,
+      model: parsed.model,
+      sessionId: parsed.sessionId,
+      durationMs,
+      timedOut: false,
+    };
   }
 
   /**
@@ -998,7 +1083,10 @@ export class CliEngine {
    * 也避免它读到插件自己的技能与源码。目录不可写时退回系统临时目录，绝不因为建目录失败而拒绝服务。
    */
   private async ensureWorkspace(override?: string): Promise<string> {
-    const target = override?.trim() || this.options.workspacePath || path.resolve(process.cwd(), ".data", "cli-workspace");
+    const target =
+      override?.trim() ||
+      this.options.workspacePath ||
+      path.resolve(process.cwd(), ".data", "cli-workspace");
     try {
       await mkdir(target, { recursive: true });
       return target;

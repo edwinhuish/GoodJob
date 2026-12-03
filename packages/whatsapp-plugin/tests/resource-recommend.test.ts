@@ -8,7 +8,7 @@ import {
   resourceKey,
   sanitizeSuggestedLine,
   toSuggested,
-  type ResourceSearchInput
+  type ResourceSearchInput,
 } from "../src/server/services/resource-recommend-service";
 
 /**
@@ -58,14 +58,16 @@ function stubFetch(handler: (url: URL, call: Call) => StubResponse) {
       path: url.pathname,
       query: url.search,
       body,
-      authorization: String((init?.headers as Record<string, string> | undefined)?.authorization ?? "")
+      authorization: String(
+        (init?.headers as Record<string, string> | undefined)?.authorization ?? "",
+      ),
     };
     calls.push(call);
     const result = handler(url, call);
     if (result.throws) throw new Error("ECONNREFUSED");
     return new Response(JSON.stringify(result.body ?? {}), {
       status: result.status ?? 200,
-      headers: { "content-type": "application/json" }
+      headers: { "content-type": "application/json" },
     });
   }) as unknown as typeof fetch;
   return { impl, calls };
@@ -90,7 +92,7 @@ function candidate(overrides: Partial<CrmResourceCandidate> = {}): CrmResourceCa
     match: { lexical: 8, structured: 0.18, semantic: 4, vector: 0 },
     reasons: [{ kind: "lexical", text: "「led」「规格书」都在这份资料里" }],
     hitTerms: ["led", "specification"],
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -98,16 +100,30 @@ function recommendResponse(items: CrmResourceCandidate[], warnings: string[] = [
   return {
     body: {
       recommendations: items,
-      retrieval: { mode: "lexical+structured", scanned: 40, candidates: items.length, vectorEnabled: false, tookMs: 8 },
+      retrieval: {
+        mode: "lexical+structured",
+        scanned: 40,
+        candidates: items.length,
+        vectorEnabled: false,
+        tookMs: 8,
+      },
       customer: { matched: true, id: "cust-1", company: "Acme Trading GmbH" },
-      warnings
-    }
+      warnings,
+    },
   };
 }
 
 const MESSAGES: ComposeMessage[] = [
-  { direction: "outbound", body: "Hi Ann, how can I help?", occurredAt: "2026-10-01T08:00:00.000Z" },
-  { direction: "inbound", body: "Can you send the LED panel specification?", occurredAt: "2026-10-01T08:01:00.000Z" }
+  {
+    direction: "outbound",
+    body: "Hi Ann, how can I help?",
+    occurredAt: "2026-10-01T08:00:00.000Z",
+  },
+  {
+    direction: "inbound",
+    body: "Can you send the LED panel specification?",
+    occurredAt: "2026-10-01T08:01:00.000Z",
+  },
 ];
 
 /** 假 CLI。`prompt` 会被回读，用来证明"候选清单真的进了提示词"。 */
@@ -126,9 +142,9 @@ function fakeCli(respond: (prompt: string) => { text?: string; model?: string; t
         model: result.model ?? "deepseek-v4.1-flash",
         sessionId: "s-1",
         durationMs: 1_200,
-        timedOut: false
+        timedOut: false,
       };
-    }
+    },
   } as unknown as CliEngine;
   return { engine, prompts };
 }
@@ -142,12 +158,18 @@ function service(fetchImpl: typeof fetch, cli?: CliEngine) {
 
 describe("建议话术的金额闸门", () => {
   it("带金额的一句话一律清空，普通话术原样放行", () => {
-    expect(sanitizeSuggestedLine("Our price is $8.50 per piece.")).toEqual({ line: "", dropped: true });
+    expect(sanitizeSuggestedLine("Our price is $8.50 per piece.")).toEqual({
+      line: "",
+      dropped: true,
+    });
     expect(sanitizeSuggestedLine("报价 8.5 USD per piece")).toEqual({ line: "", dropped: true });
-    expect(sanitizeSuggestedLine("FOB Shanghai, 12000 CNY total")).toEqual({ line: "", dropped: true });
+    expect(sanitizeSuggestedLine("FOB Shanghai, 12000 CNY total")).toEqual({
+      line: "",
+      dropped: true,
+    });
     expect(sanitizeSuggestedLine("Please find the specification sheet attached.")).toEqual({
       line: "Please find the specification sheet attached.",
-      dropped: false
+      dropped: false,
     });
     // 空串不算「拦下过」：模型没给建议话术是正常情况，不该在界面上报一条警告。
     expect(sanitizeSuggestedLine("   ")).toEqual({ line: "", dropped: false });
@@ -195,9 +217,13 @@ describe("复排提示词", () => {
   });
 
   it("候选超过上限时只截前面几条，不把提示词撑爆", () => {
-    const many = Array.from({ length: 20 }, (_, index) => candidate({ id: `res-${index}`, title: `Material ${index}` }));
+    const many = Array.from({ length: 20 }, (_, index) =>
+      candidate({ id: `res-${index}`, title: `Material ${index}` }),
+    );
     const prompt = buildResourceCuratePrompt(MESSAGES, many, 5);
-    const payload = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1)) as { candidateMaterials: unknown[] };
+    const payload = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1)) as {
+      candidateMaterials: unknown[];
+    };
     expect(payload.candidateMaterials).toHaveLength(12);
   });
 });
@@ -207,7 +233,11 @@ describe("复排提示词", () => {
 describe("检索：按对话推荐", () => {
   it("打对 URL 与 body，角色映射与默认值都对", async () => {
     const { impl, calls } = stubFetch(() => recommendResponse([candidate()]));
-    const result = await service(impl).search("user-1", { messages: MESSAGES, customerId: "cust-1", conversationKey: "wa:+491234567890" });
+    const result = await service(impl).search("user-1", {
+      messages: MESSAGES,
+      customerId: "cust-1",
+      conversationKey: "wa:+491234567890",
+    });
 
     expect(calls).toHaveLength(1);
     expect(calls[0].method).toBe("POST");
@@ -217,11 +247,11 @@ describe("检索：按对话推荐", () => {
       customerId: "cust-1",
       conversationKey: "wa:+491234567890",
       limit: 5,
-      signal: "manual"
+      signal: "manual",
     });
     expect(calls[0].body!.conversation).toEqual([
       { role: "agent", text: "Hi Ann, how can I help?" },
-      { role: "customer", text: "Can you send the LED panel specification?" }
+      { role: "customer", text: "Can you send the LED panel specification?" },
     ]);
     // 没给 queryVector 时不该出现这个键：CRM 侧对「有向量但库是空的」与「根本没给向量」区别对待。
     expect(calls[0].body).not.toHaveProperty("queryVector");
@@ -237,21 +267,25 @@ describe("检索：按对话推荐", () => {
     const result = await service(impl).search("user-1", {
       messages: [
         { direction: "inbound", body: "   ", occurredAt: "" },
-        { direction: "inbound", body: "hello", occurredAt: "" }
-      ]
+        { direction: "inbound", body: "hello", occurredAt: "" },
+      ],
     });
     expect(calls[0].body!.conversation).toEqual([{ role: "customer", text: "hello" }]);
     expect(result.resources).toEqual([]);
   });
 
   it("CRM 给的 warnings 原样带出来（面板要显示「未取到：…」）", async () => {
-    const { impl } = stubFetch(() => recommendResponse([candidate()], ["语义词典未加载", "向量库为空"]));
+    const { impl } = stubFetch(() =>
+      recommendResponse([candidate()], ["语义词典未加载", "向量库为空"]),
+    );
     const result = await service(impl).search("user-1", { messages: MESSAGES });
     expect(result.warnings).toEqual(["语义词典未加载", "向量库为空"]);
   });
 
   it("没有对话时走目录式检索（GET，带 q）", async () => {
-    const { impl, calls } = stubFetch(() => ({ body: { resources: [candidate()], total: 1, retrievalMode: "list", vectorEnabled: false } }));
+    const { impl, calls } = stubFetch(() => ({
+      body: { resources: [candidate()], total: 1, retrievalMode: "list", vectorEnabled: false },
+    }));
     const result = await service(impl).search("user-1", { q: "led panel", limit: 10 });
 
     expect(calls[0].method).toBe("GET");
@@ -304,7 +338,16 @@ describe("复排：候选只许在清单内部动", () => {
     const { engine, prompts } = fakeCli((prompt) => {
       const marker = /"title":"([^"]+)"/u.exec(prompt)?.[1] ?? "NO-CANDIDATE";
       return {
-        text: JSON.stringify({ picks: [{ id: "file:res-1", why: `因为对话里点了 ${marker}`, suggestedLine: "Here is the specification sheet." }], reply: "建议附上规格书" })
+        text: JSON.stringify({
+          picks: [
+            {
+              id: "file:res-1",
+              why: `因为对话里点了 ${marker}`,
+              suggestedLine: "Here is the specification sheet.",
+            },
+          ],
+          reply: "建议附上规格书",
+        }),
       };
     });
     const { impl } = stubFetch(() => recommendResponse([candidate()]));
@@ -327,10 +370,10 @@ describe("复排：候选只许在清单内部动", () => {
       text: JSON.stringify({
         picks: [
           { id: "file:does-not-exist", why: "编的", suggestedLine: "" },
-          { id: "file:res-1", why: "真的", suggestedLine: "" }
+          { id: "file:res-1", why: "真的", suggestedLine: "" },
         ],
-        reply: ""
-      })
+        reply: "",
+      }),
     }));
     const { impl } = stubFetch(() => recommendResponse([candidate()]));
     const result = await service(impl, engine).suggest("user-1", { messages: MESSAGES });
@@ -345,10 +388,10 @@ describe("复排：候选只许在清单内部动", () => {
       text: JSON.stringify({
         picks: [
           { id: "file:res-1", why: "第一次", suggestedLine: "" },
-          { id: "res-1", why: "第二次", suggestedLine: "" }
+          { id: "res-1", why: "第二次", suggestedLine: "" },
         ],
-        reply: ""
-      })
+        reply: "",
+      }),
     }));
     const { impl } = stubFetch(() => recommendResponse([candidate()]));
     const result = await service(impl, engine).suggest("user-1", { messages: MESSAGES });
@@ -358,7 +401,10 @@ describe("复排：候选只许在清单内部动", () => {
 
   it("含金额的建议话术被清空并记一笔，其余字段照常返回", async () => {
     const { engine } = fakeCli(() => ({
-      text: JSON.stringify({ picks: [{ id: "file:res-1", why: "客户问规格", suggestedLine: "The price is $8.50/pcs." }], reply: "" })
+      text: JSON.stringify({
+        picks: [{ id: "file:res-1", why: "客户问规格", suggestedLine: "The price is $8.50/pcs." }],
+        reply: "",
+      }),
     }));
     const { impl } = stubFetch(() => recommendResponse([candidate()]));
     const result = await service(impl, engine).suggest("user-1", { messages: MESSAGES });
@@ -369,7 +415,9 @@ describe("复排：候选只许在清单内部动", () => {
   });
 
   it("模型说「都不合适」是合法答案：清空列表但标记复排成功", async () => {
-    const { engine } = fakeCli(() => ({ text: JSON.stringify({ picks: [], reply: "这批都没对上，先不附资料" }) }));
+    const { engine } = fakeCli(() => ({
+      text: JSON.stringify({ picks: [], reply: "这批都没对上，先不附资料" }),
+    }));
     const { impl } = stubFetch(() => recommendResponse([candidate()]));
     const result = await service(impl, engine).suggest("user-1", { messages: MESSAGES });
 
@@ -379,8 +427,12 @@ describe("复排：候选只许在清单内部动", () => {
   });
 
   it("CLI 炸了 → 退回算法排序，候选一份不少", async () => {
-    const { engine } = fakeCli(() => ({ throws: "本机 CLI 没有返回任何内容（常见原因：CLI 未登录）" }));
-    const { impl } = stubFetch(() => recommendResponse([candidate(), candidate({ id: "res-2", title: "Price List 2026" })]));
+    const { engine } = fakeCli(() => ({
+      throws: "本机 CLI 没有返回任何内容（常见原因：CLI 未登录）",
+    }));
+    const { impl } = stubFetch(() =>
+      recommendResponse([candidate(), candidate({ id: "res-2", title: "Price List 2026" })]),
+    );
     const result = await service(impl, engine).suggest("user-1", { messages: MESSAGES });
 
     expect(result.curated).toBe(false);
@@ -392,7 +444,7 @@ describe("复排：候选只许在清单内部动", () => {
 
   it("CLI 回的是脏 JSON（夹了围栏）也能解析", async () => {
     const { engine } = fakeCli(() => ({
-      text: '```json\n{"picks":[{"id":"file:res-1","why":"围栏","suggestedLine":""}],"reply":""}\n```'
+      text: '```json\n{"picks":[{"id":"file:res-1","why":"围栏","suggestedLine":""}],"reply":""}\n```',
     }));
     const { impl } = stubFetch(() => recommendResponse([candidate()]));
     const result = await service(impl, engine).suggest("user-1", { messages: MESSAGES });
@@ -400,10 +452,17 @@ describe("复排：候选只许在清单内部动", () => {
   });
 
   it("挑出来的条数受 limit 约束", async () => {
-    const many = Array.from({ length: 6 }, (_, index) => candidate({ id: `res-${index}`, title: `Material ${index}` }));
+    const many = Array.from({ length: 6 }, (_, index) =>
+      candidate({ id: `res-${index}`, title: `Material ${index}` }),
+    );
     const { engine } = fakeCli((prompt) => {
       const keys = [...prompt.matchAll(/"key":"([^"]+)"/gu)].map((match) => match[1]);
-      return { text: JSON.stringify({ picks: keys.map((key) => ({ id: key, why: "w", suggestedLine: "" })), reply: "" }) };
+      return {
+        text: JSON.stringify({
+          picks: keys.map((key) => ({ id: key, why: "w", suggestedLine: "" })),
+          reply: "",
+        }),
+      };
     });
     const { impl } = stubFetch(() => recommendResponse(many));
     const result = await service(impl, engine).suggest("user-1", { messages: MESSAGES, limit: 2 });
@@ -422,7 +481,10 @@ describe("复排：候选只许在清单内部动", () => {
   it("withAi:false 时一次 CLI 都不跑（快速路径必须真的快）", async () => {
     const { engine, prompts } = fakeCli(() => ({ text: '{"picks":[],"reply":""}' }));
     const { impl, calls } = stubFetch(() => recommendResponse([candidate()]));
-    const result = await service(impl, engine).suggest("user-1", { messages: MESSAGES, withAi: false });
+    const result = await service(impl, engine).suggest("user-1", {
+      messages: MESSAGES,
+      withAi: false,
+    });
 
     expect(prompts).toEqual([]);
     expect(calls).toHaveLength(1);
@@ -440,7 +502,9 @@ describe("复排：候选只许在清单内部动", () => {
   });
 
   it("复排只打一次 CRM（候选与展示必须是同一批）", async () => {
-    const { engine } = fakeCli(() => ({ text: '{"picks":[{"id":"file:res-1","why":"w","suggestedLine":""}],"reply":""}' }));
+    const { engine } = fakeCli(() => ({
+      text: '{"picks":[{"id":"file:res-1","why":"w","suggestedLine":""}],"reply":""}',
+    }));
     const { impl, calls } = stubFetch(() => recommendResponse([candidate()]));
     await service(impl, engine).suggest("user-1", { messages: MESSAGES });
     expect(calls).toHaveLength(1);
@@ -453,12 +517,20 @@ describe("reveal 与 feedback", () => {
   it("reveal 打对 URL，把真实外链与提取码带回来", async () => {
     const { impl, calls } = stubFetch(() => ({
       body: {
-        resource: { id: "res-1", sourceType: "file", title: "LED Panel Specification Sheet", fileType: "pdf" },
+        resource: {
+          id: "res-1",
+          sourceType: "file",
+          title: "LED Panel Specification Sheet",
+          fileType: "pdf",
+        },
         access: { kind: "external", url: "https://pan.baidu.com/s/abc", shareCode: "x7k2" },
-        accessId: "rae_123"
-      }
+        accessId: "rae_123",
+      },
     }));
-    const result = await service(impl).reveal("user-1", "file", "res-1", { reason: "manual", conversationKey: "wa:+49" });
+    const result = await service(impl).reveal("user-1", "file", "res-1", {
+      reason: "manual",
+      conversationKey: "wa:+49",
+    });
 
     expect(calls[0].method).toBe("POST");
     expect(calls[0].path).toBe("/api/agent/resources/file/res-1/reveal");
@@ -473,7 +545,9 @@ describe("reveal 与 feedback", () => {
   });
 
   it("id 里的斜杠等字符被转义，不会串到别的路由上", async () => {
-    const { impl, calls } = stubFetch(() => ({ body: { resource: {}, access: { kind: "inline", content: "" }, accessId: "" } }));
+    const { impl, calls } = stubFetch(() => ({
+      body: { resource: {}, access: { kind: "inline", content: "" }, accessId: "" },
+    }));
     await service(impl).reveal("user-1", "knowledge", "a/b c");
     expect(calls[0].path).toBe("/api/agent/resources/knowledge/a%2Fb%20c/reveal");
   });
@@ -488,10 +562,17 @@ describe("reveal 与 feedback", () => {
   it("埋点失败被吞掉：不能把「复制链接」这个动作卡住", async () => {
     const { impl, calls } = stubFetch(() => ({ status: 500, body: {} }));
     await expect(
-      service(impl).feedback("user-1", [{ resourceId: "res-1", sourceType: "file", action: "accepted" }], "wa:+49")
+      service(impl).feedback(
+        "user-1",
+        [{ resourceId: "res-1", sourceType: "file", action: "accepted" }],
+        "wa:+49",
+      ),
     ).resolves.toBeUndefined();
     expect(calls[0].path).toBe("/api/agent/resources/feedback");
-    expect(calls[0].body).toMatchObject({ items: [{ resourceId: "res-1", sourceType: "file", action: "accepted" }], conversationKey: "wa:+49" });
+    expect(calls[0].body).toMatchObject({
+      items: [{ resourceId: "res-1", sourceType: "file", action: "accepted" }],
+      conversationKey: "wa:+49",
+    });
   });
 
   it("没有条目时一个请求都不发", async () => {
@@ -518,7 +599,15 @@ describe("目录式检索的关键词原样透传", () => {
 describe("推荐效果报表透传（docs/RESOURCE-FEEDBACK-REPORT-DESIGN.md）", () => {
   const statsBody = {
     days: 30,
-    totals: { exposed: 5, revealed: 4, accepted: 2, dismissed: 0, sent: 1, adoptionRate: 0.5, sendRate: 0.25 },
+    totals: {
+      exposed: 5,
+      revealed: 4,
+      accepted: 2,
+      dismissed: 0,
+      sent: 1,
+      adoptionRate: 0.5,
+      sendRate: 0.25,
+    },
     items: [
       {
         sourceType: "file",
@@ -526,10 +615,10 @@ describe("推荐效果报表透传（docs/RESOURCE-FEEDBACK-REPORT-DESIGN.md）"
         title: "LED Panel Specification Sheet",
         counts: { exposed: 5, revealed: 4, accepted: 2, dismissed: 0, sent: 1 },
         adoptionRate: 0.5,
-        sendRate: 0.25
-      }
+        sendRate: 0.25,
+      },
     ],
-    warnings: []
+    warnings: [],
   };
 
   it("GET 透传：路径、days 查询参数、Bearer 与响应原样带回", async () => {
@@ -557,11 +646,11 @@ describe("资料库目录快照透传（/api/agent/resources/catalog）", () => 
       generatedAt: "2026-10-14T08:00:00.000Z",
       latestUpdatedAt: "2026-10-14T07:59:00.000Z",
       total: 411,
-      fingerprint: "419:411:2:0:4:2026-10-14T07:59:00.000Z"
+      fingerprint: "419:411:2:0:4:2026-10-14T07:59:00.000Z",
     },
     vocabulary: {
       categories: [{ value: "产品资料", usageCount: 407 }],
-      tags: [{ value: "led", usageCount: 120 }]
+      tags: [{ value: "led", usageCount: 120 }],
     },
     governance: {
       total: 419,
@@ -576,7 +665,7 @@ describe("资料库目录快照透传（/api/agent/resources/catalog）", () => 
       missingLink: 4,
       orphans: 0,
       qualityFlags: { 缺少说明: 415, 缺少标签: 417 },
-      byCategory: [{ category: "产品资料", total: 407, verified: 0, missingLink: 1 }]
+      byCategory: [{ category: "产品资料", total: 407, verified: 0, missingLink: 1 }],
     },
     items: [
       {
@@ -595,23 +684,28 @@ describe("资料库目录快照透传（/api/agent/resources/catalog）", () => 
         accessCount: 3,
         author: "张三",
         createdAt: "2026-10-01T00:00:00.000Z",
-        updatedAt: "2026-10-14T07:59:00.000Z"
-      }
+        updatedAt: "2026-10-14T07:59:00.000Z",
+      },
     ],
     truncated: 0,
-    warnings: []
+    warnings: [],
   };
 
   it("GET 透传：路径 / since / limit / Bearer，治理与词表原样带回", async () => {
     const { impl, calls } = stubFetch(() => ({ body: catalogBody }));
-    const result = await service(impl).catalog("user-1", { since: "2026-10-01T00:00:00.000Z", limit: 50 });
+    const result = await service(impl).catalog("user-1", {
+      since: "2026-10-01T00:00:00.000Z",
+      limit: 50,
+    });
     expect(calls[0].method).toBe("GET");
     expect(calls[0].path).toBe("/api/agent/resources/catalog");
     expect(calls[0].query).toContain("since=2026-10-01");
     expect(calls[0].query).toContain("limit=50");
     expect(calls[0].authorization).toMatch(/^Bearer /);
     expect(result.governance.longTailPool).toBe(411);
-    expect(result.governance.corePool + result.governance.longTailPool).toBe(result.governance.published);
+    expect(result.governance.corePool + result.governance.longTailPool).toBe(
+      result.governance.published,
+    );
     expect(result.vocabulary.categories[0].value).toBe("产品资料");
     expect(result.items[0].pool).toBe("longtail");
     expect(result.revision.latestUpdatedAt).toBe("2026-10-14T07:59:00.000Z");
@@ -638,12 +732,11 @@ describe("资料库目录快照透传（/api/agent/resources/catalog）", () => 
 
 describe("治理字段不再被丢弃（CRM 一直在返回，插件声明与映射里都没有）", () => {
   it("候选的 verified / pool 一路带到面板数据（toSuggested 是显式列举字段的，最容易漏）", async () => {
-    const { impl } = stubFetch(
-      () =>
-        recommendResponse([
-          candidate({ id: "core-1", verified: true, pool: "core" }),
-          candidate({ id: "tail-1", verified: false, pool: "longtail" })
-        ])
+    const { impl } = stubFetch(() =>
+      recommendResponse([
+        candidate({ id: "core-1", verified: true, pool: "core" }),
+        candidate({ id: "tail-1", verified: false, pool: "longtail" }),
+      ]),
     );
     const result = await service(impl).search("user-1", { messages: MESSAGES });
     expect(result.resources.map((item) => item.pool)).toEqual(["core", "longtail"]);

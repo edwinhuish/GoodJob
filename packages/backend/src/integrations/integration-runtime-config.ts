@@ -23,13 +23,18 @@ function assertRedisUrl(rawValue: string) {
 
 export function validateIntegrationControlPlaneConfig(
   env: NodeJS.ProcessEnv,
-  mysqlRequested: boolean
+  mysqlRequested: boolean,
 ): IntegrationControlPlaneConfig {
   const integrationEnabled = enabled(env.INTEGRATION_ENABLED);
   const workerEnabled = enabled(env.INTEGRATION_WORKER_ENABLED);
   if (!integrationEnabled) {
     if (workerEnabled) throw new Error("控制面关闭时不能单独启用 Integration Worker");
-    return { enabled: false, workerEnabled: false, oauthCallbackBaseUrl: "", oauthSuccessRedirectUrl: "" };
+    return {
+      enabled: false,
+      workerEnabled: false,
+      oauthCallbackBaseUrl: "",
+      oauthSuccessRedirectUrl: "",
+    };
   }
   if (!mysqlRequested || env.CRM_STORE === "memory") {
     throw new Error("集成平台启用时必须使用 MySQL 持久化");
@@ -43,11 +48,17 @@ export function validateIntegrationControlPlaneConfig(
   }
   const oauthCallbackBaseUrl = String(env.INTEGRATION_OAUTH_CALLBACK_BASE_URL || "").trim();
   const oauthSuccessRedirectUrl = String(env.INTEGRATION_OAUTH_SUCCESS_REDIRECT_URL || "").trim();
-  for (const [name, value] of [["INTEGRATION_OAUTH_CALLBACK_BASE_URL", oauthCallbackBaseUrl], ["INTEGRATION_OAUTH_SUCCESS_REDIRECT_URL", oauthSuccessRedirectUrl]] as const) {
+  for (const [name, value] of [
+    ["INTEGRATION_OAUTH_CALLBACK_BASE_URL", oauthCallbackBaseUrl],
+    ["INTEGRATION_OAUTH_SUCCESS_REDIRECT_URL", oauthSuccessRedirectUrl],
+  ] as const) {
     if (!value) continue;
     const url = new URL(value);
     const loopback = ["127.0.0.1", "localhost", "::1"].includes(url.hostname);
-    if (url.protocol !== "https:" && !(env.NODE_ENV !== "production" && url.protocol === "http:" && loopback)) {
+    if (
+      url.protocol !== "https:" &&
+      !(env.NODE_ENV !== "production" && url.protocol === "http:" && loopback)
+    ) {
       throw new Error(`${name} 必须使用 HTTPS`);
     }
   }

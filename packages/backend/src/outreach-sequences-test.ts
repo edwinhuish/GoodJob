@@ -3,16 +3,23 @@ import {
   OutreachSequenceRunner,
   controlOutreachSequence,
   createOutreachSequence,
-  listOutreachSequences
+  listOutreachSequences,
 } from "./outreach-sequences.js";
 import { memoryStore, type CrmStore } from "./store.js";
-import { cancelAgentMission, createAgentPlan, pauseAgentMission, resumeAgentMission } from "./ai-agent.js";
+import {
+  cancelAgentMission,
+  createAgentPlan,
+  pauseAgentMission,
+  resumeAgentMission,
+} from "./ai-agent.js";
 
 function isolatedStore() {
-  const store = Object.fromEntries(Object.entries(memoryStore).map(([key, value]) => [
-    key,
-    Array.isArray(value) ? structuredClone(value) : value
-  ])) as unknown as CrmStore;
+  const store = Object.fromEntries(
+    Object.entries(memoryStore).map(([key, value]) => [
+      key,
+      Array.isArray(value) ? structuredClone(value) : value,
+    ]),
+  ) as unknown as CrmStore;
   store.outreachSequences = [];
   store.agentRunEvents = [];
   store.persist = async () => undefined;
@@ -33,8 +40,8 @@ async function main() {
     channel: "communication",
     steps: [
       { delayHours: 0, subject: "", body: "First approved message" },
-      { delayHours: 24, subject: "", body: "Second approved message" }
-    ]
+      { delayHours: 24, subject: "", body: "Second approved message" },
+    ],
   };
   const sequence = await createOutreachSequence(store, owner, input, "mission_sequence_test");
   input.steps[0]!.body = "mutated after approval";
@@ -45,15 +52,19 @@ async function main() {
 
   let sends = 0;
   let replyDetected = false;
-  const runner = new OutreachSequenceRunner(store, {
-    send: async (_sequence, step, executionId) => {
-      sends += 1;
-      assert.equal(step.body, "First approved message");
-      assert.match(executionId, /^sequence:/u);
-      return { sent: true };
+  const runner = new OutreachSequenceRunner(
+    store,
+    {
+      send: async (_sequence, step, executionId) => {
+        sends += 1;
+        assert.equal(step.body, "First approved message");
+        assert.match(executionId, /^sequence:/u);
+        return { sent: true };
+      },
+      stopReason: async () => (replyDetected ? "Communication 已收到客户回复" : ""),
     },
-    stopReason: async () => replyDetected ? "Communication 已收到客户回复" : ""
-  }, 60_000);
+    60_000,
+  );
   await runner.synchronize();
   assert.equal(sends, 1);
   assert.equal(sequence.currentStep, 1);
@@ -68,12 +79,17 @@ async function main() {
   assert.match(sequence.stopReason, /收到客户回复/u);
   assert.equal(sequence.steps[1]?.status, "skipped");
 
-  const second = await createOutreachSequence(store, owner, {
-    entityType: "customer",
-    entityId: customer.id,
-    channel: "communication",
-    steps: [{ delayHours: 24, subject: "", body: "Another approved message" }]
-  }, "mission_sequence_control_test");
+  const second = await createOutreachSequence(
+    store,
+    owner,
+    {
+      entityType: "customer",
+      entityId: customer.id,
+      channel: "communication",
+      steps: [{ delayHours: 24, subject: "", body: "Another approved message" }],
+    },
+    "mission_sequence_control_test",
+  );
   await controlOutreachSequence(store, owner, second.id, "pause");
   assert.equal(second.status, "paused");
   await controlOutreachSequence(store, owner, second.id, "resume");
@@ -83,12 +99,18 @@ async function main() {
   await assert.rejects(controlOutreachSequence(store, other, second.id, "resume"), /不存在/u);
 
   const mission = await createAgentPlan(store, owner, "检查当前商机管道");
-  const missionSequence = await createOutreachSequence(store, owner, {
-    entityType: "customer",
-    entityId: customer.id,
-    channel: "communication",
-    steps: [{ delayHours: 24, subject: "", body: "Mission-controlled message" }]
-  }, mission.id, "mission_control_step");
+  const missionSequence = await createOutreachSequence(
+    store,
+    owner,
+    {
+      entityType: "customer",
+      entityId: customer.id,
+      channel: "communication",
+      steps: [{ delayHours: 24, subject: "", body: "Mission-controlled message" }],
+    },
+    mission.id,
+    "mission_control_step",
+  );
   await pauseAgentMission(store, owner, mission.id);
   assert.equal(missionSequence.status, "paused");
   await resumeAgentMission(store, owner, mission.id, "继续");
@@ -96,15 +118,21 @@ async function main() {
   await cancelAgentMission(store, owner, mission.id);
   assert.equal(missionSequence.status, "cancelled");
 
-  console.log(JSON.stringify({
-    ok: true,
-    immutableApprovalSnapshot: true,
-    boundedSends: true,
-    replyStopsSequence: true,
-    ownerIsolation: true,
-    pauseResumeCancel: true,
-    missionControlCascades: true
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        immutableApprovalSnapshot: true,
+        boundedSends: true,
+        replyStopsSequence: true,
+        ownerIsolation: true,
+        pauseResumeCancel: true,
+        missionControlCascades: true,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 void main();

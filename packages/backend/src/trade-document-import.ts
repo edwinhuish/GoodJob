@@ -10,7 +10,7 @@ import type {
   TradeDocumentImportEvidence,
   TradeDocumentItem,
   TradeDocumentRecognitionSource,
-  TradeDocumentRecognitionTemplateSnapshot
+  TradeDocumentRecognitionTemplateSnapshot,
 } from "./types.js";
 
 export const TRADE_DOCUMENT_IMPORT_MAX_BYTES = 8 * 1024 * 1024;
@@ -22,20 +22,87 @@ const documentTypes: Array<{ type: TradeDocument["type"]; patterns: RegExp[] }> 
   { type: "CI", patterns: [/commercial\s+invoice/i, /商业发票/u] },
   { type: "PL", patterns: [/packing\s+list/i, /装箱单/u] },
   { type: "CONTRACT", patterns: [/sales?\s+contract/i, /purchase\s+contract/i, /销售合同/u] },
-  { type: "QUOTATION", patterns: [/quotation/i, /price\s+quote/i, /quote\s*(?:#|no|number)/i, /报价单/u] },
+  {
+    type: "QUOTATION",
+    patterns: [/quotation/i, /price\s+quote/i, /quote\s*(?:#|no|number)/i, /报价单/u],
+  },
   { type: "COO", patterns: [/certificate\s+of\s+origin/i, /原产地证/u] },
   { type: "SHIPPING", patterns: [/shipping\s+(?:advice|notice)/i, /装运通知/u] },
-  { type: "CUSTOMS", patterns: [/customs\s+declaration/i, /报关资料/u, /报关单/u] }
+  { type: "CUSTOMS", patterns: [/customs\s+declaration/i, /报关资料/u, /报关单/u] },
 ];
 
-const fieldAliases: Record<Exclude<keyof TradeDocumentImportDraft, "items" | "type" | "language" | "templateStyle" | "customerId" | "dealId" | "title">, string[]> = {
-  number: ["invoice no", "invoice number", "invoice #", "pi no", "quotation no", "quote no", "quote#", "quote #", "contract no", "purchase order no", "purchase order number", "po no", "po number", "po#", "po #", "document no", "no", "单据编号", "发票号", "合同号", "报价单号", "采购订单号"],
-  issueDate: ["invoice date", "order date", "issue date", "date", "签发日期", "发票日期", "订单日期", "日期"],
+const fieldAliases: Record<
+  Exclude<
+    keyof TradeDocumentImportDraft,
+    "items" | "type" | "language" | "templateStyle" | "customerId" | "dealId" | "title"
+  >,
+  string[]
+> = {
+  number: [
+    "invoice no",
+    "invoice number",
+    "invoice #",
+    "pi no",
+    "quotation no",
+    "quote no",
+    "quote#",
+    "quote #",
+    "contract no",
+    "purchase order no",
+    "purchase order number",
+    "po no",
+    "po number",
+    "po#",
+    "po #",
+    "document no",
+    "no",
+    "单据编号",
+    "发票号",
+    "合同号",
+    "报价单号",
+    "采购订单号",
+  ],
+  issueDate: [
+    "invoice date",
+    "order date",
+    "issue date",
+    "date",
+    "签发日期",
+    "发票日期",
+    "订单日期",
+    "日期",
+  ],
   buyer: ["buyer", "bill to", "customer", "importer", "consignee", "买方", "客户", "收货人"],
-  buyerAddress: ["buyer address", "bill to address", "consignee address", "customer address", "买方地址", "客户地址", "收货人地址"],
+  buyerAddress: [
+    "buyer address",
+    "bill to address",
+    "consignee address",
+    "customer address",
+    "买方地址",
+    "客户地址",
+    "收货人地址",
+  ],
   buyerContact: ["buyer contact", "contact person", "attention", "attn", "买方联系人", "联系人"],
-  seller: ["seller", "sold by", "supplier", "vendor", "exporter", "shipper", "卖方", "供应商", "发货人"],
-  sellerAddress: ["seller address", "supplier address", "exporter address", "shipper address", "卖方地址", "供应商地址", "发货人地址"],
+  seller: [
+    "seller",
+    "sold by",
+    "supplier",
+    "vendor",
+    "exporter",
+    "shipper",
+    "卖方",
+    "供应商",
+    "发货人",
+  ],
+  sellerAddress: [
+    "seller address",
+    "supplier address",
+    "exporter address",
+    "shipper address",
+    "卖方地址",
+    "供应商地址",
+    "发货人地址",
+  ],
   currency: ["currency", "币种", "货币"],
   incoterm: ["incoterm", "trade term", "price term", "贸易条款", "成交方式"],
   paymentTerm: ["payment term", "terms of payment", "payment", "付款条款", "付款方式"],
@@ -43,15 +110,55 @@ const fieldAliases: Record<Exclude<keyof TradeDocumentImportDraft, "items" | "ty
   portLoading: ["port of loading", "loading port", "port of shipment", "装运港", "起运港"],
   portDischarge: ["port of discharge", "destination port", "delivery port", "目的港", "卸货港"],
   validityDate: ["valid until", "validity date", "expiry date", "有效期", "有效日期"],
-  bankInfo: ["bank information", "bank details", "beneficiary bank", "bank account", "银行信息", "收款银行"],
-  notes: ["remarks", "remark", "notes", "note", "备注"]
+  bankInfo: [
+    "bank information",
+    "bank details",
+    "beneficiary bank",
+    "bank account",
+    "银行信息",
+    "收款银行",
+  ],
+  notes: ["remarks", "remark", "notes", "note", "备注"],
 };
 
 const itemAliases = {
-  product: ["description", "des", "name", "product", "product name", "item description", "part description", "goods", "commodity", "品名", "产品名称", "货物名称", "零件名称"],
-  model: ["model", "model no", "part name", "part no", "part number", "part #", "drawing no", "规格型号", "型号", "图号"],
+  product: [
+    "description",
+    "des",
+    "name",
+    "product",
+    "product name",
+    "item description",
+    "part description",
+    "goods",
+    "commodity",
+    "品名",
+    "产品名称",
+    "货物名称",
+    "零件名称",
+  ],
+  model: [
+    "model",
+    "model no",
+    "part name",
+    "part no",
+    "part number",
+    "part #",
+    "drawing no",
+    "规格型号",
+    "型号",
+    "图号",
+  ],
   material: ["material", "material grade", "raw material", "材质", "材料", "材料牌号"],
-  finish: ["finish", "surface finish", "surface treatment", "finishing", "后处理", "表面处理", "表面工艺"],
+  finish: [
+    "finish",
+    "surface finish",
+    "surface treatment",
+    "finishing",
+    "后处理",
+    "表面处理",
+    "表面工艺",
+  ],
   hsCode: ["hs code", "hscode", "tariff code", "海关编码", "商品编码"],
   quantity: ["quantity", "qty", "数量"],
   unit: ["unit", "uom", "单位"],
@@ -59,10 +166,19 @@ const itemAliases = {
   amount: ["amount", "sum", "total", "line total", "line amount", "金额"],
   originCountry: ["origin", "country of origin", "原产国", "原产地"],
   weightKg: ["weight", "net weight", "n.w", "重量", "净重"],
-  packageCount: ["packages", "package", "ctns", "cartons", "件数", "箱数"]
+  packageCount: ["packages", "package", "ctns", "cartons", "件数", "箱数"],
 } as const;
 
-const itemImageAliases = ["image", "picture", "photo", "product image", "产品图片", "产品图", "图片", "照片"];
+const itemImageAliases = [
+  "image",
+  "picture",
+  "photo",
+  "product image",
+  "产品图片",
+  "产品图",
+  "图片",
+  "照片",
+];
 
 export interface ParsedTradeDocumentSource {
   draft: TradeDocumentImportDraft;
@@ -97,16 +213,24 @@ function labelMatches(value: unknown, alias: string) {
   if (normalized === expected) return true;
   const shorter = normalized.length <= expected.length ? normalized : expected;
   const longer = normalized.length <= expected.length ? expected : normalized;
-  return shorter.length >= 6 && shorter.length / longer.length >= 0.65 && longer.startsWith(shorter);
+  return (
+    shorter.length >= 6 && shorter.length / longer.length >= 0.65 && longer.startsWith(shorter)
+  );
 }
 
 function cleanText(value: unknown, max = 4_000) {
-  return String(value ?? "").replace(/\u0000/gu, "").replace(/[ \t\r\n]+/gu, " ").trim().slice(0, max);
+  return String(value ?? "")
+    .replace(/\u0000/gu, "")
+    .replace(/[ \t\r\n]+/gu, " ")
+    .trim()
+    .slice(0, max);
 }
 
 function numberValue(value: unknown) {
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  const normalized = String(value ?? "").replace(/[,\s]/gu, "").replace(/[^0-9.+-]/gu, "");
+  const normalized = String(value ?? "")
+    .replace(/[,\s]/gu, "")
+    .replace(/[^0-9.+-]/gu, "");
   const result = Number(normalized);
   return Number.isFinite(result) ? Math.max(0, result) : 0;
 }
@@ -114,7 +238,12 @@ function numberValue(value: unknown) {
 function dateValue(value: unknown) {
   const format = (year: number, month: number, day: number) => {
     const date = new Date(Date.UTC(year, month - 1, day));
-    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return "";
+    if (
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day
+    )
+      return "";
     return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   };
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
@@ -124,7 +253,9 @@ function dateValue(value: unknown) {
     const parsed = XLSX.SSF.parse_date_code(value);
     if (parsed) return format(parsed.y, parsed.m, parsed.d);
   }
-  const text = cleanText(value, 80).replace(/\b(?:[A-Za-z]\s+){2,}[A-Za-z]\.?/gu, (match) => match.replace(/\s/gu, ""));
+  const text = cleanText(value, 80).replace(/\b(?:[A-Za-z]\s+){2,}[A-Za-z]\.?/gu, (match) =>
+    match.replace(/\s/gu, ""),
+  );
   const yearFirst = text.match(/\b(20\d{2}|19\d{2})[./-](\d{1,2})[./-](\d{1,2})\b/u);
   if (yearFirst) return format(Number(yearFirst[1]), Number(yearFirst[2]), Number(yearFirst[3]));
   const numeric = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2}|20\d{2}|19\d{2})\b/u);
@@ -134,9 +265,26 @@ function dateValue(value: unknown) {
     const second = Number(numeric[2]);
     return first > 12 ? format(year, second, first) : format(year, first, second);
   }
-  const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-  const monthFirst = text.match(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*,?\s*(20\d{2}|19\d{2})\b/iu);
-  const dayFirst = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s*,?\s*([A-Za-z]{3,9})\.?\s*,?\s*(20\d{2}|19\d{2})\b/iu);
+  const months = [
+    "jan",
+    "feb",
+    "mar",
+    "apr",
+    "may",
+    "jun",
+    "jul",
+    "aug",
+    "sep",
+    "oct",
+    "nov",
+    "dec",
+  ];
+  const monthFirst = text.match(
+    /\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*,?\s*(20\d{2}|19\d{2})\b/iu,
+  );
+  const dayFirst = text.match(
+    /\b(\d{1,2})(?:st|nd|rd|th)?\s*,?\s*([A-Za-z]{3,9})\.?\s*,?\s*(20\d{2}|19\d{2})\b/iu,
+  );
   const monthName = monthFirst?.[1] || dayFirst?.[2] || "";
   const month = months.findIndex((candidate) => monthName.toLowerCase().startsWith(candidate)) + 1;
   if (month) {
@@ -150,7 +298,8 @@ function dateValue(value: unknown) {
 
 function sourceType(text: string): { type: TradeDocument["type"]; confidence: number } {
   for (const candidate of documentTypes) {
-    if (candidate.patterns.some((pattern) => pattern.test(text))) return { type: candidate.type, confidence: 0.96 };
+    if (candidate.patterns.some((pattern) => pattern.test(text)))
+      return { type: candidate.type, confidence: 0.96 };
   }
   if (/invoice/i.test(text)) return { type: "CI", confidence: 0.68 };
   return { type: "PI", confidence: 0.35 };
@@ -178,7 +327,12 @@ function findField(rows: unknown[][], aliases: readonly string[]) {
       if (!matchedAlias || normalizeLabel(matchedAlias).length < 3) continue;
       for (let offset = 1; offset <= 3; offset += 1) {
         const adjacent = cleanText(row[columnIndex + offset]);
-        if (adjacent) return { value: adjacent, source: `第 ${rowIndex + 1} 行`, confidence: offset === 1 ? 0.94 : 0.84 };
+        if (adjacent)
+          return {
+            value: adjacent,
+            source: `第 ${rowIndex + 1} 行`,
+            confidence: offset === 1 ? 0.94 : 0.84,
+          };
       }
       const below = cleanText(rows[rowIndex + 1]?.[columnIndex]);
       if (below) return { value: below, source: `第 ${rowIndex + 2} 行`, confidence: 0.76 };
@@ -189,19 +343,31 @@ function findField(rows: unknown[][], aliases: readonly string[]) {
 
 function itemHeaderKey(value: unknown) {
   const normalized = normalizeLabel(value);
-  return (Object.entries(itemAliases) as Array<[keyof typeof itemAliases, readonly string[]]>)
-    .find(([, aliases]) => aliases.some((alias) => labelMatches(normalized, alias)))?.[0];
+  return (Object.entries(itemAliases) as Array<[keyof typeof itemAliases, readonly string[]]>).find(
+    ([, aliases]) => aliases.some((alias) => labelMatches(normalized, alias)),
+  )?.[0];
 }
 
 function rowText(row: unknown[]) {
-  return normalizeLabel(row.map((cell) => cleanText(cell)).filter(Boolean).join(" "));
+  return normalizeLabel(
+    row
+      .map((cell) => cleanText(cell))
+      .filter(Boolean)
+      .join(" "),
+  );
 }
 
 function isItemSectionEnd(row: unknown[]) {
   const text = rowText(row);
   if (!text) return false;
-  return /^(?:sub tota(?:l)?|subtotal|grand tota(?:l)?|total|total payment|invoice total|total amount|合计|总计)(?:\b|\s|$)/iu.test(text)
-    || /^(?:notes?|remarks?|bank information|shipping information|special notes|terms and conditions|packing details|总备注|生产部确认|品质部确认|包装送货要求)(?:\b|\s|$)/iu.test(text);
+  return (
+    /^(?:sub tota(?:l)?|subtotal|grand tota(?:l)?|total|total payment|invoice total|total amount|合计|总计)(?:\b|\s|$)/iu.test(
+      text,
+    ) ||
+    /^(?:notes?|remarks?|bank information|shipping information|special notes|terms and conditions|packing details|总备注|生产部确认|品质部确认|包装送货要求)(?:\b|\s|$)/iu.test(
+      text,
+    )
+  );
 }
 
 function numericColumnRatio(rows: unknown[][], headerRow: number, column: number) {
@@ -218,28 +384,54 @@ function numericColumnRatio(rows: unknown[][], headerRow: number, column: number
 }
 
 function extractItems(rows: unknown[][]) {
-  let best: { rowIndex: number; columns: Partial<Record<keyof typeof itemAliases, number>>; score: number } | null = null;
+  let best: {
+    rowIndex: number;
+    columns: Partial<Record<keyof typeof itemAliases, number>>;
+    score: number;
+  } | null = null;
   rows.forEach((row, rowIndex) => {
     const columns: Partial<Record<keyof typeof itemAliases, number>> = {};
     let genericItemColumn: number | undefined;
     row.forEach((cell, columnIndex) => {
-      if (/^item(?:\s*(?:#|no|number))?$/iu.test(normalizeLabel(cell))) genericItemColumn ??= columnIndex;
+      if (/^item(?:\s*(?:#|no|number))?$/iu.test(normalizeLabel(cell)))
+        genericItemColumn ??= columnIndex;
       const key = itemHeaderKey(cell);
       if (key && columns[key] === undefined) columns[key] = columnIndex;
     });
-    if (columns.model === undefined && genericItemColumn !== undefined && columns.product !== undefined) columns.model = genericItemColumn;
-    if (columns.product === undefined && columns.model !== undefined) columns.product = columns.model;
-    if (columns.quantity === undefined && columns.unit !== undefined && numericColumnRatio(rows, rowIndex, columns.unit) >= 0.6) {
+    if (
+      columns.model === undefined &&
+      genericItemColumn !== undefined &&
+      columns.product !== undefined
+    )
+      columns.model = genericItemColumn;
+    if (columns.product === undefined && columns.model !== undefined)
+      columns.product = columns.model;
+    if (
+      columns.quantity === undefined &&
+      columns.unit !== undefined &&
+      numericColumnRatio(rows, rowIndex, columns.unit) >= 0.6
+    ) {
       columns.quantity = columns.unit;
       delete columns.unit;
     }
-    const score = Object.keys(columns).length + (columns.product !== undefined ? 2 : 0) + (columns.quantity !== undefined ? 1 : 0);
+    const score =
+      Object.keys(columns).length +
+      (columns.product !== undefined ? 2 : 0) +
+      (columns.quantity !== undefined ? 1 : 0);
     if (score >= 5 && (!best || score > best.score)) best = { rowIndex, columns, score };
   });
   if (best === null) return [];
-  const selected = best as { rowIndex: number; columns: Partial<Record<keyof typeof itemAliases, number>>; score: number };
+  const selected = best as {
+    rowIndex: number;
+    columns: Partial<Record<keyof typeof itemAliases, number>>;
+    score: number;
+  };
   const { rowIndex, columns } = selected;
-  if (columns.quantity === undefined && columns.unit !== undefined && numericColumnRatio(rows, rowIndex, columns.unit) >= 0.5) {
+  if (
+    columns.quantity === undefined &&
+    columns.unit !== undefined &&
+    numericColumnRatio(rows, rowIndex, columns.unit) >= 0.5
+  ) {
     columns.quantity = columns.unit;
     delete columns.unit;
   }
@@ -260,13 +452,15 @@ function extractItems(rows: unknown[][]) {
     }
     if (product && !model && !quantity && !unitPrice && !amount && items.length) {
       const previous = items[items.length - 1]!;
-      previous.product = previous.product === previous.model ? product : `${previous.product} ${product}`.trim();
+      previous.product =
+        previous.product === previous.model ? product : `${previous.product} ${product}`.trim();
       emptyRows = 0;
       continue;
     }
     emptyRows = 0;
     const inferredQuantity = quantity || (amount > 0 && unitPrice > 0 ? amount / unitPrice : 1);
-    const inferredPrice = unitPrice || (amount > 0 && inferredQuantity > 0 ? amount / inferredQuantity : 0);
+    const inferredPrice =
+      unitPrice || (amount > 0 && inferredQuantity > 0 ? amount / inferredQuantity : 0);
     const resolvedProduct = product || model;
     items.push({
       id: `import_item_${items.length + 1}`,
@@ -278,9 +472,14 @@ function extractItems(rows: unknown[][]) {
       quantity: inferredQuantity,
       unit: cleanText(columns.unit === undefined ? "PCS" : row[columns.unit], 40) || "PCS",
       unitPrice: inferredPrice,
-      originCountry: cleanText(columns.originCountry === undefined ? "" : row[columns.originCountry], 80),
+      originCountry: cleanText(
+        columns.originCountry === undefined ? "" : row[columns.originCountry],
+        80,
+      ),
       weightKg: numberValue(columns.weightKg === undefined ? 0 : row[columns.weightKg]),
-      packageCount: Math.round(numberValue(columns.packageCount === undefined ? 0 : row[columns.packageCount]))
+      packageCount: Math.round(
+        numberValue(columns.packageCount === undefined ? 0 : row[columns.packageCount]),
+      ),
     });
   }
   items.forEach((item) => {
@@ -291,7 +490,11 @@ function extractItems(rows: unknown[][]) {
 
 function parseRows(rows: unknown[][], fileName: string): ParsedTradeDocumentSource {
   const compactRows = rows
-    .map((row) => row.map((cell) => cleanText(cell)).filter((cell, index, cells) => cell || index < cells.length - 1))
+    .map((row) =>
+      row
+        .map((cell) => cleanText(cell))
+        .filter((cell, index, cells) => cell || index < cells.length - 1),
+    )
     .filter((row) => row.some(Boolean))
     .slice(0, 2_000);
   const flattened = compactRows.map((row) => row.filter(Boolean).join(" | ")).join("\n");
@@ -303,13 +506,28 @@ function parseRows(rows: unknown[][], fileName: string): ParsedTradeDocumentSour
     if (!found) continue;
     let value = found.value;
     if (field === "issueDate" || field === "validityDate") value = dateValue(value);
-    if (field === "currency") value = value.match(/\b(?:USD|EUR|CNY|RMB|GBP|JPY|AUD|CAD|HKD)\b/i)?.[0]?.toUpperCase() || value.toUpperCase().slice(0, 12);
-    if (field === "incoterm") value = value.match(/\b(?:EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)\b/i)?.[0]?.toUpperCase() || value.slice(0, 80);
+    if (field === "currency")
+      value =
+        value.match(/\b(?:USD|EUR|CNY|RMB|GBP|JPY|AUD|CAD|HKD)\b/i)?.[0]?.toUpperCase() ||
+        value.toUpperCase().slice(0, 12);
+    if (field === "incoterm")
+      value =
+        value.match(/\b(?:EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)\b/i)?.[0]?.toUpperCase() ||
+        value.slice(0, 80);
     extracted[field] = value;
     evidence.push({ field, value, source: found.source, confidence: found.confidence });
   }
   const items = extractItems(compactRows);
-  const totalField = findField(compactRows, ["grand total", "invoice total", "total payment", "total order", "total amount", "amount due", "总金额", "合计"]);
+  const totalField = findField(compactRows, [
+    "grand total",
+    "invoice total",
+    "total payment",
+    "total order",
+    "total amount",
+    "amount due",
+    "总金额",
+    "合计",
+  ]);
   const declaredTotal = totalField ? numberValue(totalField.value) : undefined;
   const calculatedTotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   const title = `${({ PI: "形式发票", CI: "商业发票", PO: "采购订单", PL: "装箱单", CONTRACT: "合同", QUOTATION: "报价单", COO: "原产地证", SHIPPING: "装运通知", CUSTOMS: "报关资料" } as Record<string, string>)[detected.type]} · 导入自 ${fileName}`;
@@ -318,7 +536,9 @@ function parseRows(rows: unknown[][], fileName: string): ParsedTradeDocumentSour
     dealId: "",
     type: detected.type,
     title: title.slice(0, 255),
-    number: extracted.number || `${detected.type}-${new Date().toISOString().slice(0, 10).replace(/-/gu, "")}-IMPORT`,
+    number:
+      extracted.number ||
+      `${detected.type}-${new Date().toISOString().slice(0, 10).replace(/-/gu, "")}-IMPORT`,
     issueDate: extracted.issueDate || new Date().toISOString().slice(0, 10),
     buyer: extracted.buyer || "",
     buyerAddress: extracted.buyerAddress || "",
@@ -336,7 +556,7 @@ function parseRows(rows: unknown[][], fileName: string): ParsedTradeDocumentSour
     notes: extracted.notes || "",
     language: /[\u4e00-\u9fff]/u.test(flattened) ? "ZH" : "EN",
     templateStyle: "rose",
-    items
+    items,
   };
   const warnings: string[] = [];
   if (detected.confidence < 0.7) warnings.push("未找到明确的单据类型标题，请人工确认类型");
@@ -346,17 +566,32 @@ function parseRows(rows: unknown[][], fileName: string): ParsedTradeDocumentSour
   if (!draft.buyer) warnings.push("未识别到买方公司，请核对");
   if (!items.length) warnings.push("未识别到商品表头或明细，请人工补充至少一条商品");
   if (items.some((item) => !item.product)) warnings.push("部分商品缺少品名，请补充后再导入");
-  if (declaredTotal !== undefined && Math.abs(declaredTotal - calculatedTotal) > 0.02) warnings.push(`明细计算金额与原单合计相差 ${Math.abs(declaredTotal - calculatedTotal).toFixed(2)}，请重点核对`);
-  const meaningfulFields = [draft.number, draft.buyer, draft.seller, draft.currency, draft.incoterm, ...items.map((item) => item.product)].filter(Boolean).length;
-  const confidence = Math.min(0.98, Math.max(0.2, detected.confidence * 0.3 + Math.min(1, meaningfulFields / 8) * 0.7));
+  if (declaredTotal !== undefined && Math.abs(declaredTotal - calculatedTotal) > 0.02)
+    warnings.push(
+      `明细计算金额与原单合计相差 ${Math.abs(declaredTotal - calculatedTotal).toFixed(2)}，请重点核对`,
+    );
+  const meaningfulFields = [
+    draft.number,
+    draft.buyer,
+    draft.seller,
+    draft.currency,
+    draft.incoterm,
+    ...items.map((item) => item.product),
+  ].filter(Boolean).length;
+  const confidence = Math.min(
+    0.98,
+    Math.max(0.2, detected.confidence * 0.3 + Math.min(1, meaningfulFields / 8) * 0.7),
+  );
   return {
     draft,
     evidence,
     warnings,
-    preview: compactRows.slice(0, 120).map((row) => row.filter(Boolean).join("  |  ").slice(0, 500)),
+    preview: compactRows
+      .slice(0, 120)
+      .map((row) => row.filter(Boolean).join("  |  ").slice(0, 500)),
     confidence,
     declaredTotal,
-    calculatedTotal
+    calculatedTotal,
   };
 }
 
@@ -369,7 +604,8 @@ async function pdfRows(buffer: Buffer) {
     for (let pageNumber = 1; pageNumber <= Math.min(document.numPages, 40); pageNumber += 1) {
       const page = await document.getPage(pageNumber);
       const content = await page.getTextContent();
-      const lines: Array<{ y: number; cells: Array<{ x: number; width: number; text: string }> }> = [];
+      const lines: Array<{ y: number; cells: Array<{ x: number; width: number; text: string }> }> =
+        [];
       for (const raw of content.items) {
         if (!("str" in raw) || !raw.str.trim()) continue;
         const y = Number(raw.transform?.[5] || 0);
@@ -378,34 +614,59 @@ async function pdfRows(buffer: Buffer) {
           line = { y, cells: [] };
           lines.push(line);
         }
-        line.cells.push({ x: Number(raw.transform?.[4] || 0), width: Number(raw.width || 0), text: raw.str });
+        line.cells.push({
+          x: Number(raw.transform?.[4] || 0),
+          width: Number(raw.width || 0),
+          text: raw.str,
+        });
       }
-      const grouped = lines.sort((left, right) => right.y - left.y).map((line) => {
-        const fragments = line.cells.sort((left, right) => left.x - right.x);
-        const fragmentedText = fragments.filter((fragment) => cleanText(fragment.text).length === 1).length >= Math.max(4, fragments.length * 0.6);
-        if (!fragmentedText) {
-          return { y: line.y, cells: fragments.map((fragment) => ({ x: fragment.x, text: cleanText(fragment.text) })).filter((cell) => cell.text) };
-        }
-        const cells: Array<{ x: number; text: string }> = [];
-        let text = "";
-        let startX = 0;
-        let rightEdge = 0;
-        for (const fragment of fragments) {
-          const gap = text ? fragment.x - rightEdge : 0;
-          if (text && gap > 16) {
-            cells.push({ x: startX, text: cleanText(text) });
-            text = "";
+      const grouped = lines
+        .sort((left, right) => right.y - left.y)
+        .map((line) => {
+          const fragments = line.cells.sort((left, right) => left.x - right.x);
+          const fragmentedText =
+            fragments.filter((fragment) => cleanText(fragment.text).length === 1).length >=
+            Math.max(4, fragments.length * 0.6);
+          if (!fragmentedText) {
+            return {
+              y: line.y,
+              cells: fragments
+                .map((fragment) => ({ x: fragment.x, text: cleanText(fragment.text) }))
+                .filter((cell) => cell.text),
+            };
           }
-          if (!text) startX = fragment.x;
-          if (text && gap > 2.5 && !/\s$/u.test(text)) text += " ";
-          text += fragment.text;
-          rightEdge = Math.max(rightEdge, fragment.x + fragment.width);
-        }
-        if (text) cells.push({ x: startX, text: cleanText(text) });
-        return { y: line.y, cells: cells.filter((cell) => cell.text) };
-      });
-      const header = grouped.find((line) => line.cells.filter((cell) => itemHeaderKey(cell.text) || /^item(?:\s*(?:#|no|number))?$/iu.test(normalizeLabel(cell.text))).length >= 3);
-      const headerCells = header?.cells.filter((cell) => itemHeaderKey(cell.text) || /^item(?:\s*(?:#|no|number))?$/iu.test(normalizeLabel(cell.text))) || [];
+          const cells: Array<{ x: number; text: string }> = [];
+          let text = "";
+          let startX = 0;
+          let rightEdge = 0;
+          for (const fragment of fragments) {
+            const gap = text ? fragment.x - rightEdge : 0;
+            if (text && gap > 16) {
+              cells.push({ x: startX, text: cleanText(text) });
+              text = "";
+            }
+            if (!text) startX = fragment.x;
+            if (text && gap > 2.5 && !/\s$/u.test(text)) text += " ";
+            text += fragment.text;
+            rightEdge = Math.max(rightEdge, fragment.x + fragment.width);
+          }
+          if (text) cells.push({ x: startX, text: cleanText(text) });
+          return { y: line.y, cells: cells.filter((cell) => cell.text) };
+        });
+      const header = grouped.find(
+        (line) =>
+          line.cells.filter(
+            (cell) =>
+              itemHeaderKey(cell.text) ||
+              /^item(?:\s*(?:#|no|number))?$/iu.test(normalizeLabel(cell.text)),
+          ).length >= 3,
+      );
+      const headerCells =
+        header?.cells.filter(
+          (cell) =>
+            itemHeaderKey(cell.text) ||
+            /^item(?:\s*(?:#|no|number))?$/iu.test(normalizeLabel(cell.text)),
+        ) || [];
       const boundaries = headerCells.slice(1).map((cell) => cell.x - 6);
       grouped.forEach((line) => {
         if (!header || !headerCells.length || line.y > header.y + 2) {
@@ -427,31 +688,50 @@ async function pdfRows(buffer: Buffer) {
   return rows;
 }
 
-export function detectTradeDocumentImportFile(fileName: string, declaredMime: string, buffer: Buffer) {
-  if (!buffer.length || buffer.length > TRADE_DOCUMENT_IMPORT_MAX_BYTES) throw new Error("单据文件大小必须在 8 MB 以内");
+export function detectTradeDocumentImportFile(
+  fileName: string,
+  declaredMime: string,
+  buffer: Buffer,
+) {
+  if (!buffer.length || buffer.length > TRADE_DOCUMENT_IMPORT_MAX_BYTES)
+    throw new Error("单据文件大小必须在 8 MB 以内");
   const extension = fileName.toLowerCase().match(/\.(xlsx|xls|csv|pdf)$/u)?.[1] || "";
-  const isZip = buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
-  const isXls = buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+  const isZip =
+    buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  const isXls =
+    buffer.length >= 8 &&
+    buffer.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
   const isPdf = buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
   const textSample = buffer.subarray(0, Math.min(buffer.length, 64 * 1024));
   const isCsv = !textSample.includes(0) && /[,;\t]/u.test(textSample.toString("utf8"));
   const kind = isPdf ? "pdf" : isZip ? "xlsx" : isXls ? "xls" : isCsv ? "csv" : "";
-  if (!kind || extension !== kind) throw new Error("文件内容与扩展名不一致，仅支持真实 XLSX、XLS、CSV 或文本型 PDF");
+  if (!kind || extension !== kind)
+    throw new Error("文件内容与扩展名不一致，仅支持真实 XLSX、XLS、CSV 或文本型 PDF");
   const allowedMime = new Set([
-    "application/octet-stream", "application/pdf", "text/csv", "application/csv", "text/plain",
-    "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    "application/octet-stream",
+    "application/pdf",
+    "text/csv",
+    "application/csv",
+    "text/plain",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   ]);
-  if (declaredMime && !allowedMime.has(declaredMime.toLowerCase())) throw new Error("文件 MIME 类型不受支持");
+  if (declaredMime && !allowedMime.has(declaredMime.toLowerCase()))
+    throw new Error("文件 MIME 类型不受支持");
   return kind as "xlsx" | "xls" | "csv" | "pdf";
 }
 
 function packageImage(files: Record<string, Uint8Array>, filePath: string) {
   const data = files[filePath];
   if (!data?.length) return undefined;
-  const png = data.length >= 8 && data.slice(0, 8).every((byte, index) => byte === [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a][index]);
+  const png =
+    data.length >= 8 &&
+    data
+      .slice(0, 8)
+      .every((byte, index) => byte === [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a][index]);
   const jpeg = data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
   if (!png && !jpeg) return undefined;
-  return { data, extension: png ? "png" as const : "jpg" as const };
+  return { data, extension: png ? ("png" as const) : ("jpg" as const) };
 }
 
 function relationshipMap(xml: string) {
@@ -477,8 +757,15 @@ function hasImageHeader(sheet: XLSX.WorkSheet, row: number, column: number) {
   return false;
 }
 
-function importedItemIndex(sheet: XLSX.WorkSheet, row: number, items: TradeDocumentItem[], fallbackIndex: number) {
-  const range = sheet["!ref"] ? XLSX.utils.decode_range(sheet["!ref"]) : { s: { c: 0 }, e: { c: 30 } };
+function importedItemIndex(
+  sheet: XLSX.WorkSheet,
+  row: number,
+  items: TradeDocumentItem[],
+  fallbackIndex: number,
+) {
+  const range = sheet["!ref"]
+    ? XLSX.utils.decode_range(sheet["!ref"])
+    : { s: { c: 0 }, e: { c: 30 } };
   const values: string[] = [];
   for (let column = range.s.c; column <= Math.min(range.e.c, 40); column += 1) {
     const value = cleanText(sheet[XLSX.utils.encode_cell({ r: row, c: column })]?.v, 500);
@@ -489,18 +776,37 @@ function importedItemIndex(sheet: XLSX.WorkSheet, row: number, items: TradeDocum
   items.forEach((item, index) => {
     const model = normalizeLabel(item.model);
     const product = normalizeLabel(item.product);
-    const score = (model.length >= 2 && normalizedRow.includes(model) ? 3 : 0)
-      + (product.length >= 4 && normalizedRow.includes(product) ? 2 : 0);
+    const score =
+      (model.length >= 2 && normalizedRow.includes(model) ? 3 : 0) +
+      (product.length >= 4 && normalizedRow.includes(product) ? 2 : 0);
     if (score > best.score) best = { index, score };
   });
   return best.index >= 0 ? best.index : Math.min(fallbackIndex, Math.max(0, items.length - 1));
 }
 
-function extractEmbeddedWorkbookImages(buffer: Buffer, workbook: XLSX.WorkBook, items: TradeDocumentItem[]) {
-  if (!items.length || buffer.length < 4 || !buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) return [];
+function extractEmbeddedWorkbookImages(
+  buffer: Buffer,
+  workbook: XLSX.WorkBook,
+  items: TradeDocumentItem[],
+) {
+  if (
+    !items.length ||
+    buffer.length < 4 ||
+    !buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))
+  )
+    return [];
   const files = unzipSync(new Uint8Array(buffer));
-  const result = new Map<number, { itemIndex: number; data: Uint8Array; extension: "png" | "jpg" }>();
-  const add = (sheet: XLSX.WorkSheet, row: number, column: number, image: ReturnType<typeof packageImage>, fallbackIndex: number) => {
+  const result = new Map<
+    number,
+    { itemIndex: number; data: Uint8Array; extension: "png" | "jpg" }
+  >();
+  const add = (
+    sheet: XLSX.WorkSheet,
+    row: number,
+    column: number,
+    image: ReturnType<typeof packageImage>,
+    fallbackIndex: number,
+  ) => {
     if (!image || !hasImageHeader(sheet, row, column)) return;
     const itemIndex = importedItemIndex(sheet, row, items, fallbackIndex);
     if (!result.has(itemIndex)) result.set(itemIndex, { itemIndex, ...image });
@@ -550,35 +856,57 @@ function extractEmbeddedWorkbookImages(buffer: Buffer, workbook: XLSX.WorkBook, 
     const drawingRelId = sheet$("drawing").first().attr("r:id") || "";
     const drawingTarget = relationshipMap(strFromU8(worksheetRels)).get(drawingRelId);
     if (!drawingTarget) return;
-    const drawingPath = path.posix.normalize(path.posix.join(path.posix.dirname(worksheetPath), drawingTarget));
+    const drawingPath = path.posix.normalize(
+      path.posix.join(path.posix.dirname(worksheetPath), drawingTarget),
+    );
     const drawingXml = files[drawingPath];
-    const drawingRelsPath = path.posix.join(path.posix.dirname(drawingPath), "_rels", `${path.posix.basename(drawingPath)}.rels`);
+    const drawingRelsPath = path.posix.join(
+      path.posix.dirname(drawingPath),
+      "_rels",
+      `${path.posix.basename(drawingPath)}.rels`,
+    );
     const drawingRels = files[drawingRelsPath];
     if (!drawingXml || !drawingRels) return;
     const rels = relationshipMap(strFromU8(drawingRels));
     const $ = cheerio.load(strFromU8(drawingXml), { xmlMode: true });
     let fallbackIndex = 0;
-    $("xdr\\:twoCellAnchor, xdr\\:oneCellAnchor, twoCellAnchor, oneCellAnchor").each((_, anchor) => {
-      const from = $(anchor).find("xdr\\:from, from").first();
-      const row = Number(from.find("xdr\\:row, row").first().text());
-      const column = Number(from.find("xdr\\:col, col").first().text());
-      const relationshipId = $(anchor).find("a\\:blip, blip").first().attr("r:embed") || "";
-      const target = rels.get(relationshipId);
-      if (!target) return;
-      const before = result.size;
-      add(sheet, row, column, packageImage(files, path.posix.normalize(path.posix.join(path.posix.dirname(drawingPath), target))), fallbackIndex);
-      if (result.size > before) fallbackIndex += 1;
-    });
+    $("xdr\\:twoCellAnchor, xdr\\:oneCellAnchor, twoCellAnchor, oneCellAnchor").each(
+      (_, anchor) => {
+        const from = $(anchor).find("xdr\\:from, from").first();
+        const row = Number(from.find("xdr\\:row, row").first().text());
+        const column = Number(from.find("xdr\\:col, col").first().text());
+        const relationshipId = $(anchor).find("a\\:blip, blip").first().attr("r:embed") || "";
+        const target = rels.get(relationshipId);
+        if (!target) return;
+        const before = result.size;
+        add(
+          sheet,
+          row,
+          column,
+          packageImage(
+            files,
+            path.posix.normalize(path.posix.join(path.posix.dirname(drawingPath), target)),
+          ),
+          fallbackIndex,
+        );
+        if (result.size > before) fallbackIndex += 1;
+      },
+    );
   });
 
   return [...result.values()].sort((left, right) => left.itemIndex - right.itemIndex);
 }
 
-export async function parseTradeDocumentImport(fileName: string, declaredMime: string, buffer: Buffer) {
+export async function parseTradeDocumentImport(
+  fileName: string,
+  declaredMime: string,
+  buffer: Buffer,
+) {
   const kind = detectTradeDocumentImportFile(fileName, declaredMime, buffer);
   if (kind === "pdf") {
     const rows = await pdfRows(buffer);
-    if (!rows.length || rows.flat().join("").trim().length < 20) throw new Error("PDF 没有可提取文本，可能是扫描件；请先使用合规 OCR 转为可搜索 PDF");
+    if (!rows.length || rows.flat().join("").trim().length < 20)
+      throw new Error("PDF 没有可提取文本，可能是扫描件；请先使用合规 OCR 转为可搜索 PDF");
     return parseRows(rows, fileName);
   }
   const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true, dense: false });
@@ -587,19 +915,31 @@ export async function parseTradeDocumentImport(fileName: string, declaredMime: s
     const sheet = workbook.Sheets[sheetName];
     if (!sheet) continue;
     rows.push([`工作表：${sheetName}`]);
-    rows.push(...XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: "", blankrows: false }).slice(0, 1_000));
+    rows.push(
+      ...XLSX.utils
+        .sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: "", blankrows: false })
+        .slice(0, 1_000),
+    );
   }
   if (!rows.length) throw new Error("表格中没有可识别内容");
   const parsed = parseRows(rows, fileName);
   parsed.embeddedImages = extractEmbeddedWorkbookImages(buffer, workbook, parsed.draft.items);
-  if (parsed.embeddedImages.length) parsed.warnings.push(`已识别 ${parsed.embeddedImages.length} 张商品图片，将随单据保存并用于后续 Excel`);
+  if (parsed.embeddedImages.length)
+    parsed.warnings.push(
+      `已识别 ${parsed.embeddedImages.length} 张商品图片，将随单据保存并用于后续 Excel`,
+    );
   return parsed;
 }
 
 export function parseTradeDocumentText(text: string, fileName: string) {
   const rows = text
     .split(/\r?\n/gu)
-    .map((line) => line.split(/\s{2,}|\t|\|/gu).map((cell) => cell.trim()).filter(Boolean))
+    .map((line) =>
+      line
+        .split(/\s{2,}|\t|\|/gu)
+        .map((cell) => cell.trim())
+        .filter(Boolean),
+    )
     .filter((row) => row.length > 0);
   if (!rows.length) throw new Error("OCR 服务没有返回可识别文字");
   return parseRows(rows, fileName);
@@ -635,12 +975,15 @@ export function createTradeDocumentImportAnalysis(input: {
     sourcePreview: input.parsed.preview,
     calculatedTotal: input.parsed.calculatedTotal,
     declaredTotal: input.parsed.declaredTotal,
-    totalDifference: input.parsed.declaredTotal === undefined ? undefined : input.parsed.declaredTotal - input.parsed.calculatedTotal,
+    totalDifference:
+      input.parsed.declaredTotal === undefined
+        ? undefined
+        : input.parsed.declaredTotal - input.parsed.calculatedTotal,
     recognitionSource: input.recognitionSource || "import",
     recognitionTemplate: input.recognitionTemplate,
     ownerId: input.ownerId,
     teamId: input.teamId,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
 }

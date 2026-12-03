@@ -12,31 +12,90 @@ import { documentTypeLabel } from "./trade-documents";
 import { COURIER_MAP, SHIPMENT_STATUS_LABEL } from "./products";
 
 // ===== 全球发货航线地图 =====
-const GM_W = 1000, GM_H = 500;
+const GM_W = 1000,
+  GM_H = 500;
 const GM_ORIGIN: [number, number] = [121.47, 31.23]; // 上海起运港
 const GM_STATUS_COLOR: Record<string, string> = {
   draft: "#565d65",
   shipped: "#6fb6f0",
   in_transit: "#39b7a8",
   delivered: "#7ee08c",
-  exception: "#ff5a47"
+  exception: "#ff5a47",
 };
 const GM_GRAD_ORIGIN = "#c8f23c";
 const GM_COUNTRY_COORDS: Record<string, [number, number]> = {
-  US: [-98, 39], GB: [-1.5, 52.5], DE: [13.4, 52.5], FR: [2.3, 48.8], NL: [5.3, 52.1],
-  ES: [-3.7, 40.4], IT: [12.5, 41.9], CA: [-106, 56], BR: [-47.9, -15.8], MX: [-99.1, 19.4],
-  JP: [139.7, 35.7], KR: [127, 37.5], AU: [149.1, -35.3], IN: [77.2, 28.6], AE: [54.4, 24.5],
-  SA: [46.7, 24.7], ZA: [28, -26.2], NG: [7.5, 9.1], EG: [31.2, 30], TR: [35, 39.9],
-  RU: [37.6, 55.7], VN: [105.8, 21], TH: [100.5, 13.7], ID: [106.8, -6.2], PL: [21, 52],
-  CL: [-70.6, -33.4], AR: [-58.4, -34.6], SE: [18, 59.3], SG: [103.8, 1.35], MY: [101.7, 3.1],
-  PT: [-9.1, 38.7], BE: [4.3, 50.8], AT: [16.4, 48.2], CH: [8.2, 47], DK: [12.6, 55.7]
+  US: [-98, 39],
+  GB: [-1.5, 52.5],
+  DE: [13.4, 52.5],
+  FR: [2.3, 48.8],
+  NL: [5.3, 52.1],
+  ES: [-3.7, 40.4],
+  IT: [12.5, 41.9],
+  CA: [-106, 56],
+  BR: [-47.9, -15.8],
+  MX: [-99.1, 19.4],
+  JP: [139.7, 35.7],
+  KR: [127, 37.5],
+  AU: [149.1, -35.3],
+  IN: [77.2, 28.6],
+  AE: [54.4, 24.5],
+  SA: [46.7, 24.7],
+  ZA: [28, -26.2],
+  NG: [7.5, 9.1],
+  EG: [31.2, 30],
+  TR: [35, 39.9],
+  RU: [37.6, 55.7],
+  VN: [105.8, 21],
+  TH: [100.5, 13.7],
+  ID: [106.8, -6.2],
+  PL: [21, 52],
+  CL: [-70.6, -33.4],
+  AR: [-58.4, -34.6],
+  SE: [18, 59.3],
+  SG: [103.8, 1.35],
+  MY: [101.7, 3.1],
+  PT: [-9.1, 38.7],
+  BE: [4.3, 50.8],
+  AT: [16.4, 48.2],
+  CH: [8.2, 47],
+  DK: [12.6, 55.7],
 };
 const GM_COUNTRY_NAMES: Record<string, string> = {
-  US: "美国", GB: "英国", DE: "德国", FR: "法国", NL: "荷兰", ES: "西班牙", IT: "意大利",
-  CA: "加拿大", BR: "巴西", MX: "墨西哥", JP: "日本", KR: "韩国", AU: "澳大利亚", IN: "印度",
-  AE: "阿联酋", SA: "沙特", ZA: "南非", NG: "尼日利亚", EG: "埃及", TR: "土耳其", RU: "俄罗斯",
-  VN: "越南", TH: "泰国", ID: "印尼", PL: "波兰", CL: "智利", AR: "阿根廷", SE: "瑞典",
-  SG: "新加坡", MY: "马来西亚", PT: "葡萄牙", BE: "比利时", AT: "奥地利", CH: "瑞士", DK: "丹麦"
+  US: "美国",
+  GB: "英国",
+  DE: "德国",
+  FR: "法国",
+  NL: "荷兰",
+  ES: "西班牙",
+  IT: "意大利",
+  CA: "加拿大",
+  BR: "巴西",
+  MX: "墨西哥",
+  JP: "日本",
+  KR: "韩国",
+  AU: "澳大利亚",
+  IN: "印度",
+  AE: "阿联酋",
+  SA: "沙特",
+  ZA: "南非",
+  NG: "尼日利亚",
+  EG: "埃及",
+  TR: "土耳其",
+  RU: "俄罗斯",
+  VN: "越南",
+  TH: "泰国",
+  ID: "印尼",
+  PL: "波兰",
+  CL: "智利",
+  AR: "阿根廷",
+  SE: "瑞典",
+  SG: "新加坡",
+  MY: "马来西亚",
+  PT: "葡萄牙",
+  BE: "比利时",
+  AT: "奥地利",
+  CH: "瑞士",
+  DK: "丹麦",
 };
 const GM_COUNTRY_ALIASES: Record<string, string[]> = {
   US: ["美国", "usa", "united states", "united states of america", "america"],
@@ -73,14 +132,44 @@ const GM_COUNTRY_ALIASES: Record<string, string[]> = {
   BE: ["比利时", "belgium"],
   AT: ["奥地利", "austria"],
   CH: ["瑞士", "switzerland"],
-  DK: ["丹麦", "denmark"]
+  DK: ["丹麦", "denmark"],
 };
 const GM_ISO3_TO_ISO2: Record<string, string> = {
-  USA: "US", GBR: "GB", DEU: "DE", FRA: "FR", NLD: "NL", ESP: "ES", ITA: "IT",
-  CAN: "CA", BRA: "BR", MEX: "MX", JPN: "JP", KOR: "KR", AUS: "AU", IND: "IN",
-  ARE: "AE", SAU: "SA", ZAF: "ZA", NGA: "NG", EGY: "EG", TUR: "TR", RUS: "RU",
-  VNM: "VN", THA: "TH", IDN: "ID", POL: "PL", CHL: "CL", ARG: "AR", SWE: "SE",
-  SGP: "SG", MYS: "MY", PRT: "PT", BEL: "BE", AUT: "AT", CHE: "CH", DNK: "DK"
+  USA: "US",
+  GBR: "GB",
+  DEU: "DE",
+  FRA: "FR",
+  NLD: "NL",
+  ESP: "ES",
+  ITA: "IT",
+  CAN: "CA",
+  BRA: "BR",
+  MEX: "MX",
+  JPN: "JP",
+  KOR: "KR",
+  AUS: "AU",
+  IND: "IN",
+  ARE: "AE",
+  SAU: "SA",
+  ZAF: "ZA",
+  NGA: "NG",
+  EGY: "EG",
+  TUR: "TR",
+  RUS: "RU",
+  VNM: "VN",
+  THA: "TH",
+  IDN: "ID",
+  POL: "PL",
+  CHL: "CL",
+  ARG: "AR",
+  SWE: "SE",
+  SGP: "SG",
+  MYS: "MY",
+  PRT: "PT",
+  BEL: "BE",
+  AUT: "AT",
+  CHE: "CH",
+  DNK: "DK",
 };
 
 function gmCountryCode(...values: unknown[]): string {
@@ -109,29 +198,41 @@ function buildGlobalRoutes(): { routes: GlobalRoute[]; unmappedCount: number } {
   const customers = state.customers || [];
   const deals = state.deals || [];
   const shipments = state.shipments || [];
-  const documents = Array.from(new Map(
-    [...(state.tradeDocuments || []), ...(state.globalRouteDocuments || [])].map((document) => [document.id, document])
-  ).values());
+  const documents = Array.from(
+    new Map(
+      [...(state.tradeDocuments || []), ...(state.globalRouteDocuments || [])].map((document) => [
+        document.id,
+        document,
+      ]),
+    ).values(),
+  );
   const routes: GlobalRoute[] = [];
   let unmappedCount = 0;
   const documentRouteTypes = new Set(["SHIPPING", "PL", "CI", "CUSTOMS"]);
   const normalize = (value: string) => value.trim().toLocaleLowerCase();
-  const findCustomer = (name: string, customerId = "") => customers.find((customer) =>
-    (customerId && customer.id === customerId)
-    || normalize(customer.company || "") === normalize(name)
-  );
+  const findCustomer = (name: string, customerId = "") =>
+    customers.find(
+      (customer) =>
+        (customerId && customer.id === customerId) ||
+        normalize(customer.company || "") === normalize(name),
+    );
   const customerForShipment = (shipment: Shipment) => {
     const deal = shipment.dealId ? deals.find((item) => item.id === shipment.dealId) : undefined;
     return findCustomer(shipment.customerName, deal?.customerId || "");
   };
   const shipmentMatchesDocument = (shipment: Shipment, document: TradeDocument) => {
     if (shipment.dealId && document.dealId && shipment.dealId === document.dealId) return true;
-    const shipmentRefs = [shipment.shipmentNo, shipment.trackingCode].map(normalize).filter(Boolean);
+    const shipmentRefs = [shipment.shipmentNo, shipment.trackingCode]
+      .map(normalize)
+      .filter(Boolean);
     if (document.number && shipmentRefs.includes(normalize(document.number))) return true;
     const customer = customerForShipment(shipment);
     if (customer?.id && document.customerId && customer.id === document.customerId) return true;
-    return Boolean(shipment.customerName && document.buyer
-      && normalize(shipment.customerName) === normalize(document.buyer));
+    return Boolean(
+      shipment.customerName &&
+      document.buyer &&
+      normalize(shipment.customerName) === normalize(document.buyer),
+    );
   };
   const relatedDocuments = (shipment: Shipment) => {
     const direct = documents.filter((document) => shipmentMatchesDocument(shipment, document));
@@ -150,13 +251,22 @@ function buildGlobalRoutes(): { routes: GlobalRoute[]; unmappedCount: number } {
     }
     return documents.filter((document) => connectedIds.has(document.id));
   };
-  const preferredDestinationDocument = (related: TradeDocument[]) => [...related]
-    .filter((document) => document.portDischarge || document.buyerAddress)
-    .sort((left, right) => {
-      const priorities: Partial<Record<TradeDocument["type"], number>> = { SHIPPING: 0, PL: 1, CI: 2, CUSTOMS: 3 };
-      const priority = (document: TradeDocument) => priorities[document.type] ?? 9;
-      return priority(left) - priority(right) || (right.updatedAt || "").localeCompare(left.updatedAt || "");
-    })[0];
+  const preferredDestinationDocument = (related: TradeDocument[]) =>
+    [...related]
+      .filter((document) => document.portDischarge || document.buyerAddress)
+      .sort((left, right) => {
+        const priorities: Partial<Record<TradeDocument["type"], number>> = {
+          SHIPPING: 0,
+          PL: 1,
+          CI: 2,
+          CUSTOMS: 3,
+        };
+        const priority = (document: TradeDocument) => priorities[document.type] ?? 9;
+        return (
+          priority(left) - priority(right) ||
+          (right.updatedAt || "").localeCompare(left.updatedAt || "")
+        );
+      })[0];
 
   for (const shipment of shipments) {
     const customer = customerForShipment(shipment);
@@ -172,7 +282,7 @@ function buildGlobalRoutes(): { routes: GlobalRoute[]; unmappedCount: number } {
       ...related.flatMap((document) => [document.portDischarge, document.buyerAddress]),
       shipment.customerName,
       shipment.dealTitle,
-      shipment.note
+      shipment.note,
     );
     if (!destinationCode) {
       unmappedCount++;
@@ -180,25 +290,45 @@ function buildGlobalRoutes(): { routes: GlobalRoute[]; unmappedCount: number } {
     }
     routes.push({
       ...shipment,
-      destinationPort: shipment.destinationPort || destinationDocument?.portDischarge || customer?.defaultPortDischarge || "",
-      destinationAddress: shipment.destinationAddress || destinationDocument?.buyerAddress || customer?.billingAddress || "",
+      destinationPort:
+        shipment.destinationPort ||
+        destinationDocument?.portDischarge ||
+        customer?.defaultPortDischarge ||
+        "",
+      destinationAddress:
+        shipment.destinationAddress ||
+        destinationDocument?.buyerAddress ||
+        customer?.billingAddress ||
+        "",
       destinationCode,
       routeSource: "shipment",
-      routeSourceLabel: destinationDocument ? `发货记录 · 地址取自${documentTypeLabel(destinationDocument.type)}` : "发货记录",
-      routeDocumentType: destinationDocument?.type
+      routeSourceLabel: destinationDocument
+        ? `发货记录 · 地址取自${documentTypeLabel(destinationDocument.type)}`
+        : "发货记录",
+      routeDocumentType: destinationDocument?.type,
     });
   }
 
   for (const document of documents) {
     if (!documentRouteTypes.has(document.type) || document.status === "draft") continue;
     const customer = findCustomer(document.buyer, document.customerId);
-    const destinationCode = gmCountryCode(document.portDischarge, document.buyerAddress, customer?.country, document.buyer);
-    const linkedShipment = shipments.find((shipment) => shipmentMatchesDocument(shipment, document));
-    const alreadyRepresented = routes.some((route) =>
-      (linkedShipment && route.id === linkedShipment.id)
-      || (document.dealId && route.dealId === document.dealId)
-      || (document.customerId && customer?.id && findCustomer(route.customerName)?.id === customer.id)
-      || (document.buyer && normalize(route.customerName) === normalize(document.buyer))
+    const destinationCode = gmCountryCode(
+      document.portDischarge,
+      document.buyerAddress,
+      customer?.country,
+      document.buyer,
+    );
+    const linkedShipment = shipments.find((shipment) =>
+      shipmentMatchesDocument(shipment, document),
+    );
+    const alreadyRepresented = routes.some(
+      (route) =>
+        (linkedShipment && route.id === linkedShipment.id) ||
+        (document.dealId && route.dealId === document.dealId) ||
+        (document.customerId &&
+          customer?.id &&
+          findCustomer(route.customerName)?.id === customer.id) ||
+        (document.buyer && normalize(route.customerName) === normalize(document.buyer)),
     );
     if (alreadyRepresented) continue;
     if (!destinationCode) {
@@ -229,13 +359,13 @@ function buildGlobalRoutes(): { routes: GlobalRoute[]; unmappedCount: number } {
       destinationCode,
       routeSource: "document",
       routeSourceLabel: `${documentTypeLabel(document.type)} · 待建立发货记录`,
-      routeDocumentType: document.type
+      routeDocumentType: document.type,
     });
   }
   return { routes, unmappedCount };
 }
 const GM_LAND_PATHS: string[] = [
-"M311.8,399.6 L315.4,401.3 L319.3,401.9 L318.1,403.3 L315.4,403.5 L314.0,402.5 L313.1,403.6 L310.7,404.5 L307.7,404.2 L305.7,403.3 L302.8,402.9 L299.3,401.4 L296.4,399.9 L292.6,396.8 L294.9,397.4 L298.8,399.2 L302.5,400.2 L303.9,398.9 L304.8,397.0 L307.4,395.9 L309.4,396.2 L310.4,397.5 L311.8,399.6Z",
+  "M311.8,399.6 L315.4,401.3 L319.3,401.9 L318.1,403.3 L315.4,403.5 L314.0,402.5 L313.1,403.6 L310.7,404.5 L307.7,404.2 L305.7,403.3 L302.8,402.9 L299.3,401.4 L296.4,399.9 L292.6,396.8 L294.9,397.4 L298.8,399.2 L302.5,400.2 L303.9,398.9 L304.8,397.0 L307.4,395.9 L309.4,396.2 L310.4,397.5 L311.8,399.6Z",
   "M337.4,391.9 L339.6,393.2 L338.8,394.2 L335.0,395.0 L333.8,394.0 L331.4,395.3 L330.0,394.0 L333.3,392.4 L335.7,393.1 L337.4,391.9Z",
   "M695.2,388.1 L691.0,388.3 L690.9,386.8 L691.3,385.6 L691.5,385.1 L693.3,385.9 L695.9,386.3 L696.0,386.8 L695.2,388.1Z",
   "M903.9,363.3 L906.6,364.3 L908.1,363.9 L910.2,363.4 L911.9,363.5 L912.1,366.8 L911.2,367.8 L910.9,370.0 L909.9,369.3 L908.0,371.2 L907.4,371.1 L905.7,371.0 L904.0,368.6 L903.6,366.8 L902.0,364.3 L902.1,363.1 L903.9,363.3Z",
@@ -355,7 +485,7 @@ const GM_LAND_PATHS: string[] = [
   "M424.7,18.0 L442.1,20.2 L437.0,21.3 L426.3,21.4 L411.4,21.7 L412.8,22.2 L422.6,21.9 L431.0,22.8 L436.4,22.0 L438.7,23.0 L435.6,24.6 L442.7,23.5 L456.2,22.5 L464.5,23.0 L466.1,24.2 L454.8,26.2 L453.2,26.8 L444.3,27.3 L450.7,27.4 L447.5,29.4 L445.3,31.2 L445.4,34.3 L448.7,36.2 L444.3,36.3 L439.8,37.1 L444.9,38.6 L445.6,41.0 L442.6,41.2 L446.2,43.6 L440.0,43.8 L443.2,45.0 L442.3,45.9 L438.4,46.4 L434.5,46.4 L438.0,48.3 L438.1,49.5 L432.6,48.3 L431.1,49.1 L434.9,49.8 L438.5,51.5 L439.6,53.7 L434.6,54.2 L432.5,53.2 L429.0,51.6 L430.0,53.5 L426.8,54.9 L434.1,55.0 L437.9,55.2 L430.5,57.6 L422.9,59.8 L414.8,60.8 L411.7,60.8 L408.9,61.8 L405.0,64.8 L399.0,66.7 L397.1,66.8 L393.4,67.5 L389.4,68.2 L387.0,69.9 L387.0,71.8 L385.6,73.7 L381.1,75.9 L382.2,78.1 L380.9,80.3 L379.5,83.1 L375.6,83.2 L371.5,81.0 L365.9,80.9 L363.2,79.4 L361.4,76.7 L356.6,73.3 L355.2,71.4 L354.8,69.0 L350.9,66.4 L351.9,64.3 L350.1,63.4 L352.8,60.1 L357.0,59.1 L358.1,57.9 L358.7,55.8 L355.5,56.7 L354.0,57.2 L351.5,57.5 L348.1,56.6 L347.9,54.8 L349.0,53.3 L351.6,53.2 L357.3,54.0 L352.5,52.2 L350.0,51.3 L347.2,51.6 L344.9,51.0 L348.0,48.4 L346.3,47.3 L344.1,45.4 L340.8,42.5 L337.2,41.4 L337.3,40.2 L329.8,38.6 L323.9,38.4 L316.5,38.5 L309.7,38.7 L306.5,37.8 L301.7,36.1 L309.0,35.2 L314.5,35.1 L302.7,34.3 L296.4,33.2 L296.8,32.1 L307.3,30.8 L317.5,29.5 L318.5,28.5 L311.0,27.5 L313.5,26.3 L323.1,24.4 L327.1,24.1 L326.0,22.9 L332.6,22.1 L341.1,21.7 L349.6,21.7 L352.7,22.5 L360.0,21.0 L366.7,22.0 L370.6,22.3 L376.3,23.2 L369.7,21.7 L370.1,20.5 L379.4,18.8 L389.2,18.9 L392.7,17.9 L402.5,17.7 L424.7,18.0Z",
 ];
 function gmProject(lon: number, lat: number): { x: number; y: number } {
-  return { x: (lon + 180) / 360 * GM_W, y: (90 - lat) / 180 * GM_H };
+  return { x: ((lon + 180) / 360) * GM_W, y: ((90 - lat) / 180) * GM_H };
 }
 function gmContinentPaths(): string {
   const base = GM_LAND_PATHS.map((d) => `<path class="gm-land" d="${d}" />`).join("");
@@ -372,7 +502,7 @@ function gmGraticule(): string {
   for (let lat = -60; lat <= 60; lat += 10) {
     const y = gmProject(0, lat).y;
     const major = lat === 0;
-    const cls = major ? "gm-equator" : (lat % 30 === 0 ? "gm-graticule" : "gm-grat-fin");
+    const cls = major ? "gm-equator" : lat % 30 === 0 ? "gm-graticule" : "gm-grat-fin";
     s += `<line class="${cls}" x1="0" y1="${y.toFixed(1)}" x2="${GM_W}" y2="${y.toFixed(1)}" />`;
   }
   return s;
@@ -384,9 +514,17 @@ function gmArcPath(p1: { x: number; y: number }, p2: { x: number; y: number }): 
   const lift = Math.min(150, dx * 0.28 + 38);
   return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${mx.toFixed(1)} ${(my - lift).toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
 }
-let gmState: { couriers: Set<string>; timelineIdx: number; playing: boolean; timer: number } = { couriers: new Set(), timelineIdx: -1, playing: false, timer: 0 };
+const gmState: { couriers: Set<string>; timelineIdx: number; playing: boolean; timer: number } = {
+  couriers: new Set(),
+  timelineIdx: -1,
+  playing: false,
+  timer: 0,
+};
 export function stopGmTimeline(): void {
-  if (gmState.timer) { clearInterval(gmState.timer); gmState.timer = 0; }
+  if (gmState.timer) {
+    clearInterval(gmState.timer);
+    gmState.timer = 0;
+  }
   gmState.playing = false;
 }
 
@@ -401,7 +539,9 @@ export function renderGlobalMap(): void {
   const carriers = [...new Set(shipments.map((s) => s.courier).filter(Boolean))] as string[];
   const isCouSelected = (c: string) => gmState.couriers.size === 0 || gmState.couriers.has(c);
   // 时间轴排序（按发货日期）
-  const ordered = [...shipments].sort((a, b) => (a.shippedAt || "").localeCompare(b.shippedAt || ""));
+  const ordered = [...shipments].sort((a, b) =>
+    (a.shippedAt || "").localeCompare(b.shippedAt || ""),
+  );
   const orderOf = new Map(ordered.map((s, i) => [s.id, i] as const));
   const showAll = gmState.timelineIdx < 0;
   const counts: Record<string, number> = {};
@@ -417,7 +557,13 @@ export function renderGlobalMap(): void {
   // 3) 同一目的地坐标只保留最后绘制的圆点 / 脉冲 / 标签——它本来就叠在最上层，悬停命中与视觉都不变。
   const GM_MAX_PARTICLE_ROUTES = 12;
   const drawStep = Math.min(0.12, 2.4 / Math.max(1, shipments.length));
-  const entries: Array<{ i: number; s: (typeof shipments)[number]; dest: { x: number; y: number }; color: string; iso: string }> = [];
+  const entries: Array<{
+    i: number;
+    s: (typeof shipments)[number];
+    dest: { x: number; y: number };
+    color: string;
+    iso: string;
+  }> = [];
   shipments.forEach((s, i) => {
     if (!isCouSelected(s.courier)) return;
     const oi = orderOf.get(s.id) ?? -1;
@@ -437,9 +583,9 @@ export function renderGlobalMap(): void {
     [...entries]
       .sort((a, b) => (orderOf.get(b.s.id) ?? -1) - (orderOf.get(a.s.id) ?? -1))
       .slice(0, GM_MAX_PARTICLE_ROUTES)
-      .map((entry) => entry.i)
+      .map((entry) => entry.i),
   );
-  entries.forEach(({ i, s, dest, color, iso }) => {
+  entries.forEach(({ i, dest, color, iso }) => {
     const delay = (i * drawStep).toFixed(2);
     const anim = showAll ? `animation-delay:${delay}s` : "animation:none";
     gradDefs += `<linearGradient id="gmGrad-${i}" gradientUnits="userSpaceOnUse" x1="${origin.x.toFixed(1)}" y1="${origin.y.toFixed(1)}" x2="${dest.x.toFixed(1)}" y2="${dest.y.toFixed(1)}"><stop offset="0" stop-color="${GM_GRAD_ORIGIN}"/><stop offset="1" stop-color="${color}" style="transition: stop-color .7s ease"/></linearGradient>`;
@@ -463,9 +609,15 @@ export function renderGlobalMap(): void {
     visible.push({ i, color });
   });
   const total = shipments.length;
-  const stat = (label: string, n: number) => `<div class="gm-stat"><b>${n}</b><span>${label}</span></div>`;
-  const chips = carriers.map((c) => `<button class="gm-chip ${isCouSelected(c) ? "is-on" : ""}" data-courier="${c}">${escapeHtml(COURIER_MAP[c]?.label || c)}</button>`).join("");
-  const tlDate = showAll ? "全部时间" : (ordered[gmState.timelineIdx]?.shippedAt || "—");
+  const stat = (label: string, n: number) =>
+    `<div class="gm-stat"><b>${n}</b><span>${label}</span></div>`;
+  const chips = carriers
+    .map(
+      (c) =>
+        `<button class="gm-chip ${isCouSelected(c) ? "is-on" : ""}" data-courier="${c}">${escapeHtml(COURIER_MAP[c]?.label || c)}</button>`,
+    )
+    .join("");
+  const tlDate = showAll ? "全部时间" : ordered[gmState.timelineIdx]?.shippedAt || "—";
   const unmappedHint = unmappedCount
     ? `<div class="gm-unmapped-note">${unmappedCount} 条发货/运输单据暂未识别目的国家，已保留在业务数据中；补充目的港或买方地址后会自动显示。</div>`
     : "";
@@ -491,11 +643,18 @@ export function renderGlobalMap(): void {
       </div>
     </div>`;
   if (!total) {
-    root.innerHTML = head + unmappedHint + `<div class="gm-empty">暂无可定位的全球航线，请补充发货记录或单据中的目的港、买方地址。</div>`;
+    root.innerHTML =
+      head +
+      unmappedHint +
+      `<div class="gm-empty">暂无可定位的全球航线，请补充发货记录或单据中的目的港、买方地址。</div>`;
     return;
   }
-  const legendItems = (["draft","shipped","in_transit","delivered","exception"] as const)
-    .map((st) => `<span><i style="background:${GM_STATUS_COLOR[st]}"></i>${SHIPMENT_STATUS_LABEL[st]}</span>`).join("");
+  const legendItems = (["draft", "shipped", "in_transit", "delivered", "exception"] as const)
+    .map(
+      (st) =>
+        `<span><i style="background:${GM_STATUS_COLOR[st]}"></i>${SHIPMENT_STATUS_LABEL[st]}</span>`,
+    )
+    .join("");
   const svg = `
     <div class="gm-map-wrap">
       <div class="gm-srcline"><i></i>起运港 · 上海</div>
@@ -544,14 +703,26 @@ export function renderGlobalMap(): void {
     </div>`;
   // 复用式更新：结构未变（无承运商筛选、全时间轴）仅状态变化时，只更新颜色以触发平滑过渡
   const existingMap = qs<SVGSVGElement>(".gm-map", root);
-  const structureSame = existingMap && existingMap.querySelectorAll(".gm-arc").length === visible.length && gmState.couriers.size === 0 && showAll;
+  const structureSame =
+    existingMap &&
+    existingMap.querySelectorAll(".gm-arc").length === visible.length &&
+    gmState.couriers.size === 0 &&
+    showAll;
   if (structureSame && existingMap) {
     visible.forEach(({ i, color }) => {
       const grad = existingMap.querySelector(`#gmGrad-${i}`) as SVGElement | null;
-      if (grad) { const stops = grad.querySelectorAll("stop"); if (stops[1]) stops[1].setAttribute("stop-color", color); }
-      const pulseEl = existingMap.querySelector(`.gm-pulse[data-idx="${i}"]`) as SVGElement | null; if (pulseEl) pulseEl.style.color = color;
-      const dotEl = existingMap.querySelector(`.gm-dot-dest[data-idx="${i}"]`) as SVGElement | null; if (dotEl) dotEl.style.color = color;
-      const partEl = existingMap.querySelector(`.gm-particles[data-idx="${i}"]`) as SVGElement | null; if (partEl) partEl.style.color = color;
+      if (grad) {
+        const stops = grad.querySelectorAll("stop");
+        if (stops[1]) stops[1].setAttribute("stop-color", color);
+      }
+      const pulseEl = existingMap.querySelector(`.gm-pulse[data-idx="${i}"]`) as SVGElement | null;
+      if (pulseEl) pulseEl.style.color = color;
+      const dotEl = existingMap.querySelector(`.gm-dot-dest[data-idx="${i}"]`) as SVGElement | null;
+      if (dotEl) dotEl.style.color = color;
+      const partEl = existingMap.querySelector(
+        `.gm-particles[data-idx="${i}"]`,
+      ) as SVGElement | null;
+      if (partEl) partEl.style.color = color;
     });
     const statEls = qsa<HTMLElement>(".gm-stat b", root);
     if (statEls.length >= 4) {
@@ -564,21 +735,35 @@ export function renderGlobalMap(): void {
   }
   root.innerHTML = head + unmappedHint + svg;
   // 交互：承运商筛选
-  qsa<HTMLElement>(".gm-chip", root).forEach((chip) => chip.addEventListener("click", () => {
-    const c = chip.dataset.courier;
-    if (!c) return;
-    if (gmState.couriers.has(c)) gmState.couriers.delete(c); else gmState.couriers.add(c);
-    renderGlobalMap();
-  }));
+  qsa<HTMLElement>(".gm-chip", root).forEach((chip) =>
+    chip.addEventListener("click", () => {
+      const c = chip.dataset.courier;
+      if (!c) return;
+      if (gmState.couriers.has(c)) gmState.couriers.delete(c);
+      else gmState.couriers.add(c);
+      renderGlobalMap();
+    }),
+  );
   // 交互：时间轴回放
   qs<HTMLButtonElement>("#gmPlay")?.addEventListener("click", () => {
-    if (gmState.playing) { stopGmTimeline(); renderGlobalMap(); return; }
-    if (gmState.timelineIdx < 0 || gmState.timelineIdx >= ordered.length - 1) gmState.timelineIdx = 0;
+    if (gmState.playing) {
+      stopGmTimeline();
+      renderGlobalMap();
+      return;
+    }
+    if (gmState.timelineIdx < 0 || gmState.timelineIdx >= ordered.length - 1)
+      gmState.timelineIdx = 0;
     gmState.playing = true;
     gmState.timer = window.setInterval(() => {
-      if (!qs("#global-map")) { stopGmTimeline(); return; }
+      if (!qs("#global-map")) {
+        stopGmTimeline();
+        return;
+      }
       gmState.timelineIdx++;
-      if (gmState.timelineIdx >= ordered.length - 1) { gmState.timelineIdx = ordered.length - 1; stopGmTimeline(); }
+      if (gmState.timelineIdx >= ordered.length - 1) {
+        gmState.timelineIdx = ordered.length - 1;
+        stopGmTimeline();
+      }
       renderGlobalMap();
     }, 1100);
     renderGlobalMap();
@@ -588,12 +773,17 @@ export function renderGlobalMap(): void {
     gmState.timelineIdx = Number((e.target as HTMLInputElement).value);
     renderGlobalMap();
   });
-  qs<HTMLButtonElement>("#gmAll")?.addEventListener("click", () => { stopGmTimeline(); gmState.timelineIdx = -1; renderGlobalMap(); });
+  qs<HTMLButtonElement>("#gmAll")?.addEventListener("click", () => {
+    stopGmTimeline();
+    gmState.timelineIdx = -1;
+    renderGlobalMap();
+  });
   const tip = qs<HTMLElement>("#gmTip");
   const wrap = qs<HTMLElement>(".gm-map-wrap");
   const arcEls = qsa<SVGElement>(".gm-arc, .gm-particles", root);
   const showTip = (idx: number, clientX: number, clientY: number) => {
-    const s = shipments[idx]; if (!s || !tip || !wrap) return;
+    const s = shipments[idx];
+    if (!s || !tip || !wrap) return;
     const iso = s.destinationCode;
     const country = GM_COUNTRY_NAMES[iso] || customerMapCountryLabel(iso) || iso || "未知";
     const courier = COURIER_MAP[s.courier]?.label || s.courier || "—";
@@ -609,19 +799,28 @@ export function renderGlobalMap(): void {
     const rect = wrap.getBoundingClientRect();
     let x = clientX - rect.left + 14;
     let y = clientY - rect.top + 14;
-    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    const tw = tip.offsetWidth,
+      th = tip.offsetHeight;
     if (x + tw > rect.width) x = rect.width - tw - 8;
     if (y + th > rect.height) y = rect.height - th - 8;
     tip.style.left = `${Math.max(8, x)}px`;
     tip.style.top = `${Math.max(8, y)}px`;
     tip.classList.add("is-on");
   };
-  const hideTip = () => { tip?.classList.remove("is-on"); arcEls.forEach((a) => a.classList.remove("is-dim")); };
-  const focus = (idx: number) => { arcEls.forEach((a) => a.classList.toggle("is-dim", a.dataset.idx !== String(idx))); };
+  const hideTip = () => {
+    tip?.classList.remove("is-on");
+    arcEls.forEach((a) => a.classList.remove("is-dim"));
+  };
+  const focus = (idx: number) => {
+    arcEls.forEach((a) => a.classList.toggle("is-dim", a.dataset.idx !== String(idx)));
+  };
   root.onmousemove = (e: MouseEvent) => {
     const t = e.target as SVGElement;
     const idxAttr = t?.dataset?.idx;
-    if (idxAttr == null) { hideTip(); return; }
+    if (idxAttr == null) {
+      hideTip();
+      return;
+    }
     const idx = Number(idxAttr);
     focus(idx);
     showTip(idx, e.clientX, e.clientY);
@@ -656,7 +855,12 @@ export async function copyToClipboard(text: string) {
 }
 
 // ===== 数字滚动动画工具 =====
-function animateCount(el: HTMLElement | null, to: number, dur = 900, fmt: (v: number) => string = (v) => String(v)): void {
+function animateCount(
+  el: HTMLElement | null,
+  to: number,
+  dur = 900,
+  fmt: (v: number) => string = (v) => String(v),
+): void {
   if (!el) return;
   const start = performance.now();
   const step = (now: number) => {
@@ -674,21 +878,54 @@ export function renderRelationGraph(): void {
   if (!root) return;
   const customers = state.customers || [];
   const shipments = state.shipments || [];
-  type GNode = { id: string; label: string; kind: "customer" | "product"; sub: string; x: number; y: number; vx: number; vy: number };
+  type GNode = {
+    id: string;
+    label: string;
+    kind: "customer" | "product";
+    sub: string;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+  };
   const nodes: GNode[] = [];
   const custMap = new Map<string, GNode>();
   customers.forEach((c) => {
     if (!c.company) return;
-    const n: GNode = { id: "c:" + c.id, label: c.company, kind: "customer", sub: c.country || "", x: 430 + (Math.random() - 0.5) * 240, y: 270 + (Math.random() - 0.5) * 240, vx: 0, vy: 0 };
-    nodes.push(n); custMap.set(c.company, n);
+    const n: GNode = {
+      id: "c:" + c.id,
+      label: c.company,
+      kind: "customer",
+      sub: c.country || "",
+      x: 430 + (Math.random() - 0.5) * 240,
+      y: 270 + (Math.random() - 0.5) * 240,
+      vx: 0,
+      vy: 0,
+    };
+    nodes.push(n);
+    custMap.set(c.company, n);
   });
   const prodNames = new Set<string>();
-  shipments.forEach((s) => ((s.items || []) as Array<{ productName?: string }>).forEach((it) => { if (it.productName) prodNames.add(it.productName); }));
+  shipments.forEach((s) =>
+    ((s.items || []) as Array<{ productName?: string }>).forEach((it) => {
+      if (it.productName) prodNames.add(it.productName);
+    }),
+  );
   const prodMap = new Map<string, GNode>();
   let pi = 0;
   prodNames.forEach((name) => {
-    const n: GNode = { id: "p:" + pi++, label: name, kind: "product", sub: "产品", x: 430 + (Math.random() - 0.5) * 240, y: 270 + (Math.random() - 0.5) * 240, vx: 0, vy: 0 };
-    nodes.push(n); prodMap.set(name, n);
+    const n: GNode = {
+      id: "p:" + pi++,
+      label: name,
+      kind: "product",
+      sub: "产品",
+      x: 430 + (Math.random() - 0.5) * 240,
+      y: 270 + (Math.random() - 0.5) * 240,
+      vx: 0,
+      vy: 0,
+    };
+    nodes.push(n);
+    prodMap.set(name, n);
   });
   type GEdge = { a: GNode; b: GNode; status: string };
   const edges: GEdge[] = [];
@@ -701,33 +938,54 @@ export function renderRelationGraph(): void {
     });
   });
   // 力导向布局（同步迭代）
-  const W = 880, H = 560, cx = W / 2, cy = H / 2;
-  const kRep = 13000, kAttr = 0.014, rest = 135, grav = 0.02, damp = 0.82;
+  const W = 880,
+    H = 560,
+    cx = W / 2,
+    cy = H / 2;
+  const kRep = 13000,
+    kAttr = 0.014,
+    rest = 135,
+    grav = 0.02,
+    damp = 0.82;
   for (let iter = 0; iter < 360; iter++) {
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
-      let ax = (cx - n.x) * grav, ay = (cy - n.y) * grav;
+      let ax = (cx - n.x) * grav,
+        ay = (cy - n.y) * grav;
       for (let j = 0; j < nodes.length; j++) {
         if (i === j) continue;
         const m = nodes[j];
-        let dx = n.x - m.x, dy = n.y - m.y;
+        let dx = n.x - m.x,
+          dy = n.y - m.y;
         let d2 = dx * dx + dy * dy;
-        if (d2 < 1) { d2 = 1; dx = Math.random() - 0.5; dy = Math.random() - 0.5; }
+        if (d2 < 1) {
+          d2 = 1;
+          dx = Math.random() - 0.5;
+          dy = Math.random() - 0.5;
+        }
         const d = Math.sqrt(d2);
         const f = kRep / d2;
-        ax += (dx / d) * f; ay += (dy / d) * f;
+        ax += (dx / d) * f;
+        ay += (dy / d) * f;
       }
-      n.vx = (n.vx + ax) * damp; n.vy = (n.vy + ay) * damp;
+      n.vx = (n.vx + ax) * damp;
+      n.vy = (n.vy + ay) * damp;
     }
     edges.forEach((e) => {
-      const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y;
+      const dx = e.b.x - e.a.x,
+        dy = e.b.y - e.a.y;
       const d = Math.sqrt(dx * dx + dy * dy) || 1;
       const f = (d - rest) * kAttr;
-      const fx = (dx / d) * f, fy = (dy / d) * f;
-      e.a.vx += fx; e.a.vy += fy; e.b.vx -= fx; e.b.vy -= fy;
+      const fx = (dx / d) * f,
+        fy = (dy / d) * f;
+      e.a.vx += fx;
+      e.a.vy += fy;
+      e.b.vx -= fx;
+      e.b.vy -= fy;
     });
     nodes.forEach((n) => {
-      n.x += n.vx; n.y += n.vy;
+      n.x += n.vx;
+      n.y += n.vy;
       n.x = Math.max(36, Math.min(W - 36, n.x));
       n.y = Math.max(36, Math.min(H - 36, n.y));
     });
@@ -749,19 +1007,25 @@ export function renderRelationGraph(): void {
     root.innerHTML = head + `<div class="rg-empty">暂无客户或产品数据。</div>`;
     return;
   }
-  const edgeSvg = edges.map((e) => {
-    const color = GM_STATUS_COLOR[e.status] || "#64748b";
-    return `<line class="rg-edge" data-a="${e.a.id}" data-b="${e.b.id}" x1="${e.a.x.toFixed(1)}" y1="${e.a.y.toFixed(1)}" x2="${e.b.x.toFixed(1)}" y2="${e.b.y.toFixed(1)}" style="stroke:${color}" />`;
-  }).join("");
-  const nodeSvg = nodes.map((n) => {
-    const r = n.kind === "customer" ? 13 : 9;
-    const cls = n.kind === "customer" ? "rg-node rg-cust" : "rg-node rg-prod";
-    return `<g class="${cls}" data-id="${n.id}">
+  const edgeSvg = edges
+    .map((e) => {
+      const color = GM_STATUS_COLOR[e.status] || "#64748b";
+      return `<line class="rg-edge" data-a="${e.a.id}" data-b="${e.b.id}" x1="${e.a.x.toFixed(1)}" y1="${e.a.y.toFixed(1)}" x2="${e.b.x.toFixed(1)}" y2="${e.b.y.toFixed(1)}" style="stroke:${color}" />`;
+    })
+    .join("");
+  const nodeSvg = nodes
+    .map((n) => {
+      const r = n.kind === "customer" ? 13 : 9;
+      const cls = n.kind === "customer" ? "rg-node rg-cust" : "rg-node rg-prod";
+      return `<g class="${cls}" data-id="${n.id}">
         <circle class="rg-dot" cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${r}" />
         <text class="rg-label" x="${n.x.toFixed(1)}" y="${(n.y + r + 13).toFixed(1)}" text-anchor="middle">${escapeHtml(n.label)}</text>
       </g>`;
-  }).join("");
-  root.innerHTML = head + `
+    })
+    .join("");
+  root.innerHTML =
+    head +
+    `
     <div class="rg-canvas">
       <svg class="rg-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="客户产品关系图谱">
         <g class="rg-edges">${edgeSvg}</g>
@@ -773,7 +1037,8 @@ export function renderRelationGraph(): void {
   const neighbors = (id: string): Set<string> => {
     const set = new Set<string>([id]);
     allEdges.forEach((ed) => {
-      const a = ed.dataset.a, b = ed.dataset.b;
+      const a = ed.dataset.a,
+        b = ed.dataset.b;
       if (a === id) set.add(b as string);
       if (b === id) set.add(a as string);
     });
@@ -786,12 +1051,16 @@ export function renderRelationGraph(): void {
       allNodes.forEach((n) => n.classList.toggle("is-dim", !nb.has(n.dataset.id || "")));
       allEdges.forEach((ed) => {
         const on = nb.has(ed.dataset.a || "") && nb.has(ed.dataset.b || "");
-        ed.classList.toggle("is-on", on); ed.classList.toggle("is-dim", !on);
+        ed.classList.toggle("is-on", on);
+        ed.classList.toggle("is-dim", !on);
       });
     });
     g.addEventListener("mouseleave", () => {
       allNodes.forEach((n) => n.classList.remove("is-dim"));
-      allEdges.forEach((ed) => { ed.classList.remove("is-on"); ed.classList.remove("is-dim"); });
+      allEdges.forEach((ed) => {
+        ed.classList.remove("is-on");
+        ed.classList.remove("is-dim");
+      });
     });
   });
 }
@@ -819,13 +1088,14 @@ export function renderKpiBoard(): void {
     { label: "已签收完成度", pct: donePct, color: "#16a34a" },
     { label: "异常率", pct: excPct, color: "#dc2626" },
   ];
-  const card = (k: typeof kpis[number], i: number) => `
+  const card = (k: (typeof kpis)[number], i: number) => `
     <div class="kpi-card" style="--c:${k.color}">
       <div class="kpi-num"><span id="kpiNum${i}">0</span><em>${k.unit}</em></div>
       <div class="kpi-label">${k.label}</div>
     </div>`;
-  const ringHtml = (r: typeof rings[number], i: number) => {
-    const rad = 42, C = 2 * Math.PI * rad;
+  const ringHtml = (r: (typeof rings)[number], i: number) => {
+    const rad = 42,
+      C = 2 * Math.PI * rad;
     return `<div class="kpi-ring" style="--c:${r.color}">
         <div class="kpi-ring-chart">
           <svg viewBox="0 0 110 110">
@@ -849,29 +1119,59 @@ export function renderKpiBoard(): void {
     <div class="kpi-rings">${rings.map(ringHtml).join("")}</div>`;
   kpis.forEach((k, i) => animateCount(qs<HTMLElement>("#kpiNum" + i), k.value));
   rings.forEach((r, i) => {
-    const rad = 42, C = 2 * Math.PI * rad;
+    const rad = 42,
+      C = 2 * Math.PI * rad;
     const fg = qs<SVGCircleElement>("#kpiRing" + i);
-    if (fg) requestAnimationFrame(() => { fg.style.strokeDashoffset = (C * (1 - r.pct / 100)).toFixed(1); });
+    if (fg)
+      requestAnimationFrame(() => {
+        fg.style.strokeDashoffset = (C * (1 - r.pct / 100)).toFixed(1);
+      });
     animateCount(qs<HTMLElement>("#kpiRingTxt" + i), r.pct, 900, (v) => v + "%");
   });
 }
 export const SHIP_STEPS: ShipmentStatus[] = ["draft", "shipped", "in_transit", "delivered"];
 
 // ---- 发货旅程图标系统（状态 / 快递 / 操作）----
-export type ShipIconName = "draft" | "shipped" | "in_transit" | "delivered" | "exception" | "warning" | "truck" | "edit" | "track" | "trash" | "copy" | "arrow" | "refresh";
+export type ShipIconName =
+  | "draft"
+  | "shipped"
+  | "in_transit"
+  | "delivered"
+  | "exception"
+  | "warning"
+  | "truck"
+  | "edit"
+  | "track"
+  | "trash"
+  | "copy"
+  | "arrow"
+  | "refresh";
 const SH_ICONS: Record<ShipIconName, string> = {
-  draft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>',
-  shipped: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
-  in_transit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/></svg>',
-  delivered: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',
-  exception: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
-  warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.6 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
-  truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/></svg>',
+  draft:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>',
+  shipped:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+  in_transit:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/></svg>',
+  delivered:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',
+  exception:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+  warning:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.6 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+  truck:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/></svg>',
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
-  track: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
-  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>',
+  track:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+  trash:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-  arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
-  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6.1 9a7 7 0 0 1 11.4-2.4L20 9M4 15l2.5 2.4A7 7 0 0 0 17.9 15"/></svg>'
+  arrow:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+  refresh:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6.1 9a7 7 0 0 1 11.4-2.4L20 9M4 15l2.5 2.4A7 7 0 0 0 17.9 15"/></svg>',
 };
-export function shIcon(name: ShipIconName): string { return SH_ICONS[name]; }
+export function shIcon(name: ShipIconName): string {
+  return SH_ICONS[name];
+}

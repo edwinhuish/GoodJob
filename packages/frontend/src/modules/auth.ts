@@ -4,7 +4,13 @@
  * 由 prototype-api.ts 拆分而来：代码逐字迁移。本模块只包含函数、类型和字面量初始化的状态，
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
-import { activateNavView, closeModal, openModal, state, syncWorkspaceAccess } from "../prototype-api";
+import {
+  activateNavView,
+  closeModal,
+  openModal,
+  state,
+  syncWorkspaceAccess,
+} from "../prototype-api";
 import { type User } from "./models";
 import { refreshAll } from "./dashboard";
 import { escapeHtml, qs, qsa, roleLabel, storage } from "./shared";
@@ -19,42 +25,80 @@ export async function completeLogin(user: User) {
   applyAuthedUser(user);
   document.body.classList.add("is-authenticated");
   await refreshAll(user);
-  activateNavView(state.iamCapabilities?.source === "platform" ? "platform-operations" : rememberedWorkspaceView(user));
-  void recordLog({ level: "info", category: "auth", action: "login", message: `用户 ${user.name} 登录系统`, meta: { role: user.role } });
+  activateNavView(
+    state.iamCapabilities?.source === "platform"
+      ? "platform-operations"
+      : rememberedWorkspaceView(user),
+  );
+  void recordLog({
+    level: "info",
+    category: "auth",
+    action: "login",
+    message: `用户 ${user.name} 登录系统`,
+    meta: { role: user.role },
+  });
 }
 
 async function openMfaEnrollment(setupToken: string) {
-  const enrollment = await api<{ secret: string; qrCode: string; recoveryCodes: string[] }>("/api/auth/mfa/enroll", {
-    method: "POST",
-    body: JSON.stringify({ setupToken })
-  });
-  openModal("启用运维双重验证", `
+  const enrollment = await api<{ secret: string; qrCode: string; recoveryCodes: string[] }>(
+    "/api/auth/mfa/enroll",
+    {
+      method: "POST",
+      body: JSON.stringify({ setupToken }),
+    },
+  );
+  openModal(
+    "启用运维双重验证",
+    `
     <div class="form-grid">
       <div class="form-field full" style="text-align:center"><img src="${escapeHtml(enrollment.qrCode)}" alt="MFA 二维码" width="220" height="220"></div>
       <div class="form-field full"><label>手动密钥</label><input readonly value="${escapeHtml(enrollment.secret)}"></div>
       <div class="form-field full"><label>恢复码（仅展示一次）</label><textarea readonly rows="4">${escapeHtml(enrollment.recoveryCodes.join("  "))}</textarea></div>
       <div class="form-field full"><label>验证器中的 6 位验证码</label><input id="mfaEnrollmentCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
-    </div>`, `<button class="btn primary" id="confirmMfaEnrollment">确认启用</button>`);
+    </div>`,
+    `<button class="btn primary" id="confirmMfaEnrollment">确认启用</button>`,
+  );
   qs<HTMLInputElement>("#mfaEnrollmentCode")?.focus();
-  qs("#confirmMfaEnrollment")?.addEventListener("click", () => void (async () => {
-    const code = qs<HTMLInputElement>("#mfaEnrollmentCode")?.value.trim() || "";
-    await api("/api/auth/mfa/confirm", { method: "POST", body: JSON.stringify({ setupToken, code }) });
-    closeModal();
-    toast("双重验证已启用，请重新登录", "success");
-  })().catch((error) => toast(error instanceof Error ? error.message : "验证码确认失败", "error")));
+  qs("#confirmMfaEnrollment")?.addEventListener(
+    "click",
+    () =>
+      void (async () => {
+        const code = qs<HTMLInputElement>("#mfaEnrollmentCode")?.value.trim() || "";
+        await api("/api/auth/mfa/confirm", {
+          method: "POST",
+          body: JSON.stringify({ setupToken, code }),
+        });
+        closeModal();
+        toast("双重验证已启用，请重新登录", "success");
+      })().catch((error) =>
+        toast(error instanceof Error ? error.message : "验证码确认失败", "error"),
+      ),
+  );
 }
 
 function openMfaChallenge(email: string, challengeId: string) {
-  openModal("运维安全验证", `
+  openModal(
+    "运维安全验证",
+    `
     <div class="form-grid"><div class="form-field full"><label>验证器验证码或恢复码</label><input id="mfaLoginCode" autocomplete="one-time-code" autofocus></div></div>`,
-  `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="verifyMfaLogin">验证并登录</button>`);
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="verifyMfaLogin">验证并登录</button>`,
+  );
   qs<HTMLInputElement>("#mfaLoginCode")?.focus();
-  qs("#verifyMfaLogin")?.addEventListener("click", () => void (async () => {
-    const code = qs<HTMLInputElement>("#mfaLoginCode")?.value.trim() || "";
-    const verified = await api<{ user: User }>("/api/auth/mfa/verify", { method: "POST", body: JSON.stringify({ email, challengeId, code }) });
-    closeModal();
-    await completeLogin(verified.user);
-  })().catch((error) => toast(error instanceof Error ? error.message : "安全验证失败", "error")));
+  qs("#verifyMfaLogin")?.addEventListener(
+    "click",
+    () =>
+      void (async () => {
+        const code = qs<HTMLInputElement>("#mfaLoginCode")?.value.trim() || "";
+        const verified = await api<{ user: User }>("/api/auth/mfa/verify", {
+          method: "POST",
+          body: JSON.stringify({ email, challengeId, code }),
+        });
+        closeModal();
+        await completeLogin(verified.user);
+      })().catch((error) =>
+        toast(error instanceof Error ? error.message : "安全验证失败", "error"),
+      ),
+  );
 }
 
 type LoginResponse = {
@@ -67,8 +111,14 @@ type LoginResponse = {
 };
 
 async function applyLoginResponse(result: LoginResponse, fallbackEmail: string) {
-  if (result.mfaSetupRequired && result.setupToken) { await openMfaEnrollment(result.setupToken); return; }
-  if (result.mfaRequired && result.challengeId) { openMfaChallenge(result.email || fallbackEmail, result.challengeId); return; }
+  if (result.mfaSetupRequired && result.setupToken) {
+    await openMfaEnrollment(result.setupToken);
+    return;
+  }
+  if (result.mfaRequired && result.challengeId) {
+    openMfaChallenge(result.email || fallbackEmail, result.challengeId);
+    return;
+  }
   if (!result.user) throw new Error("登录响应缺少用户信息");
   await completeLogin(result.user);
 }
@@ -76,7 +126,7 @@ async function applyLoginResponse(result: LoginResponse, fallbackEmail: string) 
 export async function loginWithPassword(email: string, password: string) {
   const result = await api<LoginResponse>("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email, password })
+    body: JSON.stringify({ email, password }),
   });
   await applyLoginResponse(result, email);
 }
@@ -86,7 +136,10 @@ export async function loginWithPassword(email: string, password: string) {
  * 浏览器只发一个空 POST，不接触明文密码。
  */
 export async function loginWithLocalAdmin() {
-  const result = await api<LoginResponse>("/api/auth/local-login", { method: "POST", body: JSON.stringify({}) });
+  const result = await api<LoginResponse>("/api/auth/local-login", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
   await applyLoginResponse(result, result.email || "");
 }
 
@@ -98,7 +151,9 @@ export async function initLocalOneClickLogin(options: { auto?: boolean } = {}) {
   if (!button) return;
   let info: { enabled?: boolean; email?: string; autoLogin?: boolean } = {};
   try {
-    info = await api<{ enabled?: boolean; email?: string; autoLogin?: boolean }>("/api/auth/local-login");
+    info = await api<{ enabled?: boolean; email?: string; autoLogin?: boolean }>(
+      "/api/auth/local-login",
+    );
   } catch {
     return;
   }
@@ -133,8 +188,10 @@ export async function initLocalOneClickLogin(options: { auto?: boolean } = {}) {
       });
   };
 
-  const wantsAuto = options.auto !== false
-    && (new URLSearchParams(window.location.search).get("autologin") === "1" || info.autoLogin === true);
+  const wantsAuto =
+    options.auto !== false &&
+    (new URLSearchParams(window.location.search).get("autologin") === "1" ||
+      info.autoLogin === true);
   if (wantsAuto) {
     // 自动登录只跑一次：清掉地址栏参数，退出登录后停留在登录页而不是又被踢回工作台。
     window.history.replaceState(null, "", window.location.pathname);
@@ -223,10 +280,10 @@ export const accessControlViews = [
   "role-management",
   "ui-access",
   "member-authorization",
-  "permission-audit"
+  "permission-audit",
 ] as const;
 
-export function isAccessControlView(view: string): view is typeof accessControlViews[number] {
+export function isAccessControlView(view: string): view is (typeof accessControlViews)[number] {
   return (accessControlViews as readonly string[]).includes(view);
 }
 
@@ -283,7 +340,7 @@ export const viewPermissionRequirements: Record<string, string> = {
   "permission-audit": "audit.read",
   settings: "system.settings.manage",
   "database-maintenance": "database.maintain",
-  "platform-operations": "platform.dashboard.read"
+  "platform-operations": "platform.dashboard.read",
 };
 
 export function hasIamCapability(permissionCode: string) {
@@ -291,27 +348,49 @@ export function hasIamCapability(permissionCode: string) {
 }
 
 export function isPlatformOperator(user = state.user) {
-  return Boolean(user && (user.role === "super_admin" || state.iamCapabilities?.source === "platform" || user.iamSource === "platform"));
+  return Boolean(
+    user &&
+    (user.role === "super_admin" ||
+      state.iamCapabilities?.source === "platform" ||
+      user.iamSource === "platform"),
+  );
 }
 
 export function canAccessWorkspaceView(view: string, user = state.user) {
   if (!user) return false;
   if (isPlatformOperator(user)) {
-    return view === "platform-operations"
-      && (!state.iamCapabilities || hasIamCapability("platform.dashboard.read"));
+    return (
+      view === "platform-operations" &&
+      (!state.iamCapabilities || hasIamCapability("platform.dashboard.read"))
+    );
   }
   if (isAccessControlView(view) && !isSystemAdministrator(user)) return false;
   const requiredPermission = viewPermissionRequirements[view];
   if (requiredPermission && state.iamCapabilities) return hasIamCapability(requiredPermission);
   if (view === "database-maintenance") return hasIamCapability("database.maintain");
-  if (isAccessControlView(view)) return hasIamCapability(view === "member-management" ? "member.read" : view === "organization-structure" ? "org.read" : view === "role-management" || view === "ui-access" ? "role.read" : view === "member-authorization" ? "permission.assign" : "audit.read");
+  if (isAccessControlView(view))
+    return hasIamCapability(
+      view === "member-management"
+        ? "member.read"
+        : view === "organization-structure"
+          ? "org.read"
+          : view === "role-management" || view === "ui-access"
+            ? "role.read"
+            : view === "member-authorization"
+              ? "permission.assign"
+              : "audit.read",
+    );
   return true;
 }
 
 function syncTrainingManagementUi(user = state.user) {
   const canManage = canManageTrainingUi(user);
   qsa<HTMLElement>("#exam .page-head .btn").forEach((button) => {
-    if (button.textContent?.includes("发布考试") || button.textContent?.includes("题库维护") || button.textContent?.includes("分类目考试维护")) {
+    if (
+      button.textContent?.includes("发布考试") ||
+      button.textContent?.includes("题库维护") ||
+      button.textContent?.includes("分类目考试维护")
+    ) {
       button.classList.toggle("is-hidden", !canManage);
     }
   });
@@ -319,7 +398,8 @@ function syncTrainingManagementUi(user = state.user) {
 
 export function roleScopeText(user: User) {
   const permissions = state.iamCapabilities?.permissions || user.iamPermissions || {};
-  if (state.iamCapabilities?.source === "platform" || user.iamSource === "platform") return "平台运维权限，禁止直接访问公司业务数据";
+  if (state.iamCapabilities?.source === "platform" || user.iamSource === "platform")
+    return "平台运维权限，禁止直接访问公司业务数据";
   const scopes = Object.values(permissions).flat();
   if (scopes.includes("tenant")) return "当前公司范围，具体模块按角色授权";
   if (scopes.includes("org_subtree")) return "本人及授权组织下属成员数据";
@@ -335,22 +415,33 @@ export function updateProfileSmtpHints(user = state.user) {
   const port = Number(qs<HTMLInputElement>("#profileSmtpPort")?.value || user?.smtpPort || 465);
   const secure = qs<HTMLSelectElement>("#profileSmtpSecure")?.value !== "false";
   if (passwordInput) {
-    passwordInput.placeholder = user?.hasSmtpPassword ? "已保存授权码；输入新授权码可覆盖" : "输入授权码后保存";
+    passwordInput.placeholder = user?.hasSmtpPassword
+      ? "已保存授权码；输入新授权码可覆盖"
+      : "输入授权码后保存";
   }
   if (passwordHint) {
     passwordHint.className = user?.hasSmtpPassword ? "ok" : "";
-    passwordHint.textContent = user?.hasSmtpPassword ? "授权码已保存到数据库，出于安全不会明文回显；留空保存会保留原授权码。" : "授权码保存后不会明文回显；QQ/企业邮箱通常需要专用授权码，不是网页登录密码。";
+    passwordHint.textContent = user?.hasSmtpPassword
+      ? "授权码已保存到数据库，出于安全不会明文回显；留空保存会保留原授权码。"
+      : "授权码保存后不会明文回显；QQ/企业邮箱通常需要专用授权码，不是网页登录密码。";
   }
   if (configHint) {
     if (port === 587 && secure) {
       configHint.className = "warn";
-      configHint.textContent = "当前是 587 + SSL/TLS，通常会连接失败；请改为 STARTTLS/普通，或把端口改成 465。";
+      configHint.textContent =
+        "当前是 587 + SSL/TLS，通常会连接失败；请改为 STARTTLS/普通，或把端口改成 465。";
     } else if (port === 465 && !secure) {
       configHint.className = "warn";
-      configHint.textContent = "当前是 465 + STARTTLS/普通，通常会连接失败；请改为 SSL/TLS，或把端口改成 587。";
+      configHint.textContent =
+        "当前是 465 + STARTTLS/普通，通常会连接失败；请改为 SSL/TLS，或把端口改成 587。";
     } else {
       configHint.className = "ok";
-      configHint.textContent = port === 587 ? "587 建议使用 STARTTLS/普通；配置组合看起来正常。" : port === 465 ? "465 建议使用 SSL/TLS；配置组合看起来正常。" : "非标准端口，请确认服务商要求的加密方式。";
+      configHint.textContent =
+        port === 587
+          ? "587 建议使用 STARTTLS/普通；配置组合看起来正常。"
+          : port === 465
+            ? "465 建议使用 SSL/TLS；配置组合看起来正常。"
+            : "非标准端口，请确认服务商要求的加密方式。";
     }
   }
 }

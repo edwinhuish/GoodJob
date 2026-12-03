@@ -42,7 +42,13 @@ export async function loadConfig() {
     throw new Error("尚未配对，请先在 CRM 创建配对码并执行 goodjob-runner pair");
   }
   const value = parsed as Partial<RunnerConfig>;
-  if (!value.serverUrl || !value.runnerId || !value.token || !Array.isArray(value.workspaces) || !value.workspaces.length) {
+  if (
+    !value.serverUrl ||
+    !value.runnerId ||
+    !value.token ||
+    !Array.isArray(value.workspaces) ||
+    !value.workspaces.length
+  ) {
     throw new Error("Runner 配置不完整，请重新配对");
   }
   return value as RunnerConfig;

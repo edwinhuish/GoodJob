@@ -4,13 +4,13 @@ import {
   normalizeProviderTradePage,
   normalizeTradeQuery,
   providerErrorFromUnknown,
-  type NormalizedTradeQuery
+  type NormalizedTradeQuery,
 } from "./provider-contract.js";
 import { createDefaultProviderCatalog } from "./provider-catalog.js";
 import {
   assertProviderRequestAllowed,
   createProviderHttpClient,
-  setProviderHttpTestTransport
+  setProviderHttpTestTransport,
 } from "./provider-http-client.js";
 import { EUROSTAT_COMEXT_PROVIDER } from "./eurostat-comext-provider.js";
 import { LEAD_PROVIDERS } from "./lead-providers.js";
@@ -24,12 +24,12 @@ const baseQuery = normalizeTradeQuery({
   commodityCodes: ["9405"],
   periods: ["202401", "202402", "202403"],
   frequency: "monthly",
-  limit: 50
+  limit: 50,
 });
 
 function tools() {
   return {
-    http: createProviderHttpClient(EUROSTAT_COMEXT_PROVIDER.networkPolicy)
+    http: createProviderHttpClient(EUROSTAT_COMEXT_PROVIDER.networkPolicy),
   };
 }
 
@@ -47,8 +47,8 @@ function responsePayload() {
       product: {
         category: {
           index: { "9405": 0 },
-          label: { "9405": "Lamps and lighting fittings" }
-        }
+          label: { "9405": "Lamps and lighting fittings" },
+        },
       },
       flow: { category: { index: { "1": 0 }, label: { "1": "Import" } } },
       indicators: {
@@ -56,19 +56,19 @@ function responsePayload() {
           index: {
             VALUE_IN_EUROS: 0,
             QUANTITY_IN_100KG: 1,
-            SUPPLEMENTARY_QUANTITY: 2
-          }
-        }
+            SUPPLEMENTARY_QUANTITY: 2,
+          },
+        },
       },
       time: {
         category: {
           index: {
             "2024-01": 0,
             "2024-02": 1,
-            "2024-03": 2
-          }
-        }
-      }
+            "2024-03": 2,
+          },
+        },
+      },
     },
     value: {
       "0": 1000,
@@ -76,8 +76,8 @@ function responsePayload() {
       "3": 2,
       "4": 0,
       "6": 10,
-      "8": 30
-    }
+      "8": 30,
+    },
   };
 }
 
@@ -92,13 +92,13 @@ setProviderHttpTestTransport(async (url, init) => {
 const adapterPage = await EUROSTAT_COMEXT_PROVIDER.trade(
   { query: baseQuery, cursor: "" },
   { apiKey: "" },
-  tools()
+  tools(),
 );
 const requestUrl = new URL(requestedUrl);
 assert.equal(requestUrl.origin, "https://ec.europa.eu");
 assert.equal(
   requestUrl.pathname,
-  "/eurostat/api/comext/dissemination/statistics/1.0/data/DS-045409"
+  "/eurostat/api/comext/dissemination/statistics/1.0/data/DS-045409",
 );
 assert.equal(requestUrl.searchParams.get("freq"), "M");
 assert.equal(requestUrl.searchParams.get("reporter"), "DE");
@@ -111,7 +111,7 @@ assert.equal(requestedInit?.method, "GET");
 
 const page = normalizeProviderTradePage({
   provider: EUROSTAT_COMEXT_PROVIDER,
-  page: adapterPage
+  page: adapterPage,
 });
 assert.equal(page.status, "success");
 assert.equal(page.observations.length, 3);
@@ -136,13 +136,8 @@ assert.equal(page.observations[2]?.sourceRevision, "2026-07-01T12:00:00Z");
 
 async function expectPolicy(query: NormalizedTradeQuery, baseUrl = "") {
   await assert.rejects(
-    EUROSTAT_COMEXT_PROVIDER.trade(
-      { query, cursor: "" },
-      { apiKey: "", baseUrl },
-      tools()
-    ),
-    (error: unknown) =>
-      providerErrorFromUnknown(error, "trade").code === "PROVIDER_POLICY_BLOCKED"
+    EUROSTAT_COMEXT_PROVIDER.trade({ query, cursor: "" }, { apiKey: "", baseUrl }, tools()),
+    (error: unknown) => providerErrorFromUnknown(error, "trade").code === "PROVIDER_POLICY_BLOCKED",
   );
 }
 
@@ -155,42 +150,42 @@ for (const override of [
   { frequency: "annual", periods: ["2024"] },
   { commodityCodes: ["94054210"] },
   { commodityCodes: ["94", "9405"] },
-  { periods: ["202401", "202403"] }
+  { periods: ["202401", "202403"] },
 ] as Array<Partial<NormalizedTradeQuery>>) {
   await expectPolicy({ ...baseQuery, ...override } as NormalizedTradeQuery);
 }
 await expectPolicy(baseQuery, "https://ec.europa.eu");
 
-setProviderHttpTestTransport(async () =>
-  new Response(JSON.stringify({ ...responsePayload(), id: ["freq"] }), { status: 200 })
+setProviderHttpTestTransport(
+  async () => new Response(JSON.stringify({ ...responsePayload(), id: ["freq"] }), { status: 200 }),
 );
 await assert.rejects(
-  EUROSTAT_COMEXT_PROVIDER.trade(
-    { query: baseQuery, cursor: "" },
-    { apiKey: "" },
-    tools()
-  ),
-  (error: unknown) => error instanceof ProviderContractError
-    && error.code === "PROVIDER_SCHEMA_CHANGED"
+  EUROSTAT_COMEXT_PROVIDER.trade({ query: baseQuery, cursor: "" }, { apiKey: "" }, tools()),
+  (error: unknown) =>
+    error instanceof ProviderContractError && error.code === "PROVIDER_SCHEMA_CHANGED",
 );
 
 assertProviderRequestAllowed(
   "https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/DS-045409?freq=M",
   "GET",
-  EUROSTAT_COMEXT_PROVIDER.networkPolicy
+  EUROSTAT_COMEXT_PROVIDER.networkPolicy,
 );
 assert.throws(() =>
   assertProviderRequestAllowed(
     "https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/OTHER",
     "GET",
-    EUROSTAT_COMEXT_PROVIDER.networkPolicy
-  )
+    EUROSTAT_COMEXT_PROVIDER.networkPolicy,
+  ),
 );
 
 assert.equal(TRADE_PROVIDERS.includes(EUROSTAT_COMEXT_PROVIDER), true);
-assert.equal(LEAD_PROVIDERS.some((provider) => provider.id === EUROSTAT_COMEXT_PROVIDER.id), false);
-const catalogItem = createDefaultProviderCatalog()
-  .find((item) => item.code === EUROSTAT_COMEXT_PROVIDER.id);
+assert.equal(
+  LEAD_PROVIDERS.some((provider) => provider.id === EUROSTAT_COMEXT_PROVIDER.id),
+  false,
+);
+const catalogItem = createDefaultProviderCatalog().find(
+  (item) => item.code === EUROSTAT_COMEXT_PROVIDER.id,
+);
 assert.equal(catalogItem?.category, "market_trade");
 assert.equal(catalogItem?.allowedFields.includes("company"), false);
 assert.equal(catalogItem?.allowedFields.includes("tradeValueUsd"), true);

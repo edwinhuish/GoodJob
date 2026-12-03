@@ -28,7 +28,7 @@ import {
   developmentEmailRecipientRole,
   type DevelopmentEmailBrief,
   type DevelopmentEmailBriefInput,
-  type DevelopmentEmailDraftContent
+  type DevelopmentEmailDraftContent,
 } from "./development-email-skill.js";
 import { outreachJourneyStageMeta, type OutreachJourneyStageKey } from "./outreach-journey.js";
 
@@ -94,7 +94,7 @@ export const OUTREACH_SEQUENCE_DEFAULT_STEPS = 3;
 export const OUTREACH_STAGE_LADDER: OutreachJourneyStageKey[] = [
   "not_contacted",
   "first_touch_sent",
-  "following_up"
+  "following_up",
 ];
 
 const ALL_STAGES: OutreachJourneyStageKey[] = [
@@ -104,7 +104,7 @@ const ALL_STAGES: OutreachJourneyStageKey[] = [
   "replied_interested",
   "replied_negative",
   "bounced",
-  "converted"
+  "converted",
 ];
 
 export function isOutreachStageKey(value: unknown): value is OutreachJourneyStageKey {
@@ -112,7 +112,9 @@ export function isOutreachStageKey(value: unknown): value is OutreachJourneyStag
 }
 
 /** 阶段归一：非法/缺失一律当成「未接触」，与开发信工坊的兜底口径一致 */
-export function normalizeOutreachStage(value: OutreachJourneyStageKey | string | undefined | null): OutreachJourneyStageKey {
+export function normalizeOutreachStage(
+  value: OutreachJourneyStageKey | string | undefined | null,
+): OutreachJourneyStageKey {
   return isOutreachStageKey(value) ? value : "not_contacted";
 }
 
@@ -134,11 +136,12 @@ export function outreachStageLabel(value: OutreachJourneyStageKey | string | und
 export function planStageSequence(
   currentStage: OutreachJourneyStageKey | string | undefined | null,
   maxSteps: number = OUTREACH_SEQUENCE_DEFAULT_STEPS,
-  options: { coldOnly?: boolean } = {}
+  options: { coldOnly?: boolean } = {},
 ): StageSequencePlan {
-  const limit = Number.isFinite(maxSteps) && maxSteps > 0
-    ? Math.min(Math.floor(maxSteps), 10)
-    : OUTREACH_SEQUENCE_DEFAULT_STEPS;
+  const limit =
+    Number.isFinite(maxSteps) && maxSteps > 0
+      ? Math.min(Math.floor(maxSteps), 10)
+      : OUTREACH_SEQUENCE_DEFAULT_STEPS;
   const key = normalizeOutreachStage(currentStage);
   const coldOnly = Boolean(options.coldOnly);
   // 显式标注类型：数组字面量会被推成 string[]，直接 slice 就丢掉了阶段键的联合类型
@@ -149,20 +152,21 @@ export function planStageSequence(
   if (key === "replied_negative") {
     return {
       stages: [],
-      blockedReason: "客户已明确拒绝或要求退订，任何继续发送都会违反外发合规约束，本条不再投递。"
+      blockedReason: "客户已明确拒绝或要求退订，任何继续发送都会违反外发合规约束，本条不再投递。",
     };
   }
   if (key === "bounced") {
     return {
       stages: [],
-      blockedReason: "上一次投递被退回，同一个地址再发还会失败；请先补一个有效邮箱再入批。"
+      blockedReason: "上一次投递被退回，同一个地址再发还会失败；请先补一个有效邮箱再入批。",
     };
   }
   if (key === "replied_interested") {
     if (coldOnly) {
       return {
         stages: [],
-        blockedReason: "客户已回复，冷触达批次会按「回复即停」直接停发；请到开发信工坊或客户档案里用回复跟进信推进。"
+        blockedReason:
+          "客户已回复，冷触达批次会按「回复即停」直接停发；请到开发信工坊或客户档案里用回复跟进信推进。",
       };
     }
     return { stages: capped(["replied_interested"]), blockedReason: "" };
@@ -171,7 +175,7 @@ export function planStageSequence(
     if (coldOnly) {
       return {
         stages: [],
-        blockedReason: "这家客户已转线索 / 客户，后续走正式业务流程跟进，不再进入冷触达批次。"
+        blockedReason: "这家客户已转线索 / 客户，后续走正式业务流程跟进，不再进入冷触达批次。",
       };
     }
     return { stages: capped(["converted"]), blockedReason: "" };
@@ -187,14 +191,16 @@ export function planStageSequence(
 }
 
 /** 收件方上下文归一（market 缺省时按国家推导，与开发信工坊同口径） */
-export function normalizeOutreachRecipient(input: OutreachWritingRecipient): OutreachWritingRecipient {
+export function normalizeOutreachRecipient(
+  input: OutreachWritingRecipient,
+): OutreachWritingRecipient {
   return {
     company: (input.company || "").trim(),
     contactName: (input.contactName || "").trim(),
     email: (input.email || "").trim(),
     country: (input.country || "").trim(),
     market: (input.market || "").trim() || developmentEmailMarketName(input.country || ""),
-    context: (input.context || "").trim()
+    context: (input.context || "").trim(),
   };
 }
 
@@ -203,7 +209,7 @@ function letterForStage(
   stageKey: OutreachJourneyStageKey,
   sender: OutreachWritingSender,
   recipient: OutreachWritingRecipient,
-  research: OutreachWritingResearch
+  research: OutreachWritingResearch,
 ): { brief: DevelopmentEmailBrief; draft: DevelopmentEmailDraftContent } {
   const brief = assembleDevelopmentEmailBrief({
     stageKey,
@@ -212,7 +218,7 @@ function letterForStage(
       company: sender.company || "",
       products: sender.products || "",
       website: sender.website || "",
-      signature: sender.signature || ""
+      signature: sender.signature || "",
     },
     recipient: {
       company: recipient.company,
@@ -220,9 +226,9 @@ function letterForStage(
       email: recipient.email,
       country: recipient.country,
       market: recipient.market || "",
-      context: recipient.context
+      context: recipient.context,
     },
-    research: research || null
+    research: research || null,
   });
   return { brief, draft: buildDevelopmentEmailFallback(brief) };
 }
@@ -243,10 +249,13 @@ export function buildStageAwareSequence(input: {
 }): StageSequenceResult {
   const stageKey = normalizeOutreachStage(input.stageKey);
   const recipient = normalizeOutreachRecipient(input.recipient);
-  const plan = planStageSequence(stageKey, input.maxSteps ?? OUTREACH_SEQUENCE_DEFAULT_STEPS, { coldOnly: input.coldOnly });
-  const interval = Number.isFinite(input.stepIntervalHours) && input.stepIntervalHours > 0
-    ? input.stepIntervalHours
-    : 72;
+  const plan = planStageSequence(stageKey, input.maxSteps ?? OUTREACH_SEQUENCE_DEFAULT_STEPS, {
+    coldOnly: input.coldOnly,
+  });
+  const interval =
+    Number.isFinite(input.stepIntervalHours) && input.stepIntervalHours > 0
+      ? input.stepIntervalHours
+      : 72;
 
   if (plan.blockedReason) {
     // 角色/依据仍然算出来，界面要能解释「为什么这条被跳过」
@@ -258,7 +267,7 @@ export function buildStageAwareSequence(input: {
       blockedReason: plan.blockedReason,
       evidence: [],
       missing: [],
-      roleLabel: role.label
+      roleLabel: role.label,
     };
   }
 
@@ -281,7 +290,7 @@ export function buildStageAwareSequence(input: {
       delayHours: index === 0 ? 0 : interval * index,
       subject: draft.subject,
       body: draft.body,
-      basis: draft.basis
+      basis: draft.basis,
     });
   });
 
@@ -292,7 +301,7 @@ export function buildStageAwareSequence(input: {
     blockedReason: "",
     evidence,
     missing,
-    roleLabel
+    roleLabel,
   };
 }
 
@@ -301,6 +310,7 @@ export function buildStageAwareSequence(input: {
  * 用同一份口径描述，前端才能把「依据」说清楚。
  */
 export function outreachLetterEngineLabel(source: string, detail = "") {
-  const name = detail.trim() || (source === "cli" ? "本机 CLI" : source === "ai" ? "AI API" : "固定模板");
+  const name =
+    detail.trim() || (source === "cli" ? "本机 CLI" : source === "ai" ? "AI API" : "固定模板");
   return name;
 }

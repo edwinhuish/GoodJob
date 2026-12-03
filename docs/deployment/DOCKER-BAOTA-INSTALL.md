@@ -178,7 +178,7 @@ curl -fsS http://127.0.0.1:4188/api/health
 正常结果包含：
 
 ```json
-{"ok":true,"store":"mysql"}
+{ "ok": true, "store": "mysql" }
 ```
 
 ## 6. 宝塔 Nginx 反向代理
@@ -276,15 +276,16 @@ https://crm.nanmianyun.com
 
 超级管理员登录：
 
-```text
+````text
 使用 `./configure.sh` 中填写的邮箱和密码
 
 50 个团队管理员的账号密码：
 
 ```bash
 column -t -s $'\t' /opt/goodjobcrm/shared/secrets/admin_credentials.tsv
-```
-```
+````
+
+````
 
 如果浏览器仍显示旧页面，Mac 使用 `Command + Shift + R`，Windows 使用 `Ctrl + F5`。
 
@@ -298,7 +299,7 @@ column -t -s $'\t' /opt/goodjobcrm/shared/secrets/admin_credentials.tsv
 cd /opt/goodjobcrm/current/deploy
 docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/deploy.env -f docker/docker-compose.yml \
   exec -T mysql sh -c 'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -e "SELECT @@log_bin"'
-```
+````
 
 返回 `0` 表示已关闭。旧版本部署过的服务器，升级后数据卷里还会留下以前的 `binlog.0000xx` 文件，
 它们不再被使用，确认 `@@log_bin` 为 0 后可以删除以释放磁盘：

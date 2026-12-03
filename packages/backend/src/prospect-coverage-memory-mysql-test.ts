@@ -3,49 +3,37 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import mysql from "mysql2/promise";
 import type { RowDataPacket } from "mysql2/promise";
-import {
-  ORGANIZATION_STRONG_IDENTITY_CONTRACT
-} from "./organization-strong-identity.js";
+import { ORGANIZATION_STRONG_IDENTITY_CONTRACT } from "./organization-strong-identity.js";
 import type {
   OrganizationIdentityClaimInput,
-  ResolveOrganizationStrongIdentityPersistedInput
+  ResolveOrganizationStrongIdentityPersistedInput,
 } from "./organization-strong-identity.js";
 import {
   PROSPECT_COVERAGE_MEMORY_CONTRACT,
   ProspectCoverageMemoryError,
   listOwnerProspectCoverageEvents,
-  listTenantProspects
+  listTenantProspects,
 } from "./prospect-coverage-memory.js";
 import {
   ensureProspectCoverageSchema,
-  loadProspectCoverageState
+  loadProspectCoverageState,
 } from "./prospect-coverage-memory-mysql.js";
 import {
   PROSPECT_SOURCE_RAW_SCHEMA_VERSION,
   appendProspectSourceRawBatch,
-  prospectProviderRawArtifactHash
+  prospectProviderRawArtifactHash,
 } from "./prospect-source-raw.js";
-import type {
-  ProspectProviderSourceRecordInput
-} from "./prospect-source-raw.js";
+import type { ProspectProviderSourceRecordInput } from "./prospect-source-raw.js";
 import { createMysqlStore } from "./mysql-store.js";
 import { getStore } from "./store.js";
 import type { CrmStore } from "./store.js";
-import type {
-  ProspectSourceRawHit,
-  ProspectSourceRawRecord
-} from "./types.js";
+import type { ProspectSourceRawHit, ProspectSourceRawRecord } from "./types.js";
 
-const identityMasterSecret =
-  "coverage-mysql-identity-master-secret-v1-".repeat(2);
-const rawEnvelopeSecret =
-  "coverage-mysql-raw-envelope-secret-v1-".repeat(2);
-const rawIdentitySecret =
-  "coverage-mysql-raw-identity-secret-v1-".repeat(2);
-const coverageMasterSecret =
-  "coverage-mysql-state-master-secret-v1-".repeat(2);
-const at = (minute: number) =>
-  new Date(Date.UTC(2026, 6, 14, 8, minute)).toISOString();
+const identityMasterSecret = "coverage-mysql-identity-master-secret-v1-".repeat(2);
+const rawEnvelopeSecret = "coverage-mysql-raw-envelope-secret-v1-".repeat(2);
+const rawIdentitySecret = "coverage-mysql-raw-identity-secret-v1-".repeat(2);
+const coverageMasterSecret = "coverage-mysql-state-master-secret-v1-".repeat(2);
+const at = (minute: number) => new Date(Date.UTC(2026, 6, 14, 8, minute)).toISOString();
 const hash = (seed: number) => seed.toString(16).padStart(64, "0");
 
 type RawFixture = {
@@ -65,7 +53,7 @@ function connectionOptions(databaseUrl: URL) {
     host: databaseUrl.hostname,
     port: Number(databaseUrl.port || 3306),
     user: decodeURIComponent(databaseUrl.username),
-    password: decodeURIComponent(databaseUrl.password)
+    password: decodeURIComponent(databaseUrl.password),
   };
 }
 
@@ -77,13 +65,13 @@ function baseClaim(
   claim: Omit<
     OrganizationIdentityClaimInput,
     "normalizerVersion" | "validatorVersion" | "observedAt"
-  >
+  >,
 ): OrganizationIdentityClaimInput {
   return {
     ...claim,
     normalizerVersion: "claim-norm-v1",
     validatorVersion: "claim-validator-v1",
-    observedAt: at(0)
+    observedAt: at(0),
   };
 }
 
@@ -96,34 +84,32 @@ function identityClaims(registration: string) {
       scheme: "registry-a",
       jurisdiction: "DE",
       entityType: "legal_entity",
-      subjectRef: "company"
+      subjectRef: "company",
     }),
     baseClaim({
       kind: "legal_name",
       value: "Coverage Test GmbH",
       jurisdiction: "DE",
       entityType: "legal_entity",
-      subjectRef: "company"
-    })
+      subjectRef: "company",
+    }),
   ];
 }
 
-function createRawFixture(
-  teamId: string,
-  ownerId: string,
-  connectionId: string
-): RawFixture {
+function createRawFixture(teamId: string, ownerId: string, connectionId: string): RawFixture {
   rawSequence += 1;
   const suffix = String(rawSequence).padStart(4, "0");
   const fetchedAt = at(rawSequence);
   const runId = `coverage-run-${suffix}`;
   const shardId = `coverage-shard-${suffix}`;
-  const sourceRecords: ProspectProviderSourceRecordInput[] = [{
-    providerRecordId: `coverage-record-${suffix}`,
-    sourceUrl: `https://coverage.example.test/${suffix}`,
-    fetchedAt,
-    payload: { company: "Coverage Test GmbH" }
-  }];
+  const sourceRecords: ProspectProviderSourceRecordInput[] = [
+    {
+      providerRecordId: `coverage-record-${suffix}`,
+      sourceUrl: `https://coverage.example.test/${suffix}`,
+      fetchedAt,
+      payload: { company: "Coverage Test GmbH" },
+    },
+  ];
   const baseStore = getStore();
   const generatorStore: CrmStore = {
     ...baseStore,
@@ -136,7 +122,7 @@ function createRawFixture(
     },
     async readBarrier() {
       // Fixture generation is synchronous.
-    }
+    },
   };
   const result = appendProspectSourceRawBatch(generatorStore, {
     teamId,
@@ -159,11 +145,11 @@ function createRawFixture(
     policy: {
       licensePolicy: "coverage-public-api",
       retentionPolicy: "coverage-30-days",
-      retentionDays: 30
+      retentionDays: 30,
     },
     envelopeSecret: rawEnvelopeSecret,
     identitySecret: rawIdentitySecret,
-    createdAt: fetchedAt
+    createdAt: fetchedAt,
   });
   return {
     teamId,
@@ -171,14 +157,11 @@ function createRawFixture(
     runId,
     shardId,
     record: result.records[0]!,
-    hit: result.hits[0]!
+    hit: result.hits[0]!,
   };
 }
 
-async function insertCoverageFixture(
-  connection: mysql.Connection,
-  fixture: RawFixture
-) {
+async function insertCoverageFixture(connection: mysql.Connection, fixture: RawFixture) {
   const record = fixture.record;
   const hit = fixture.hit;
   await connection.query(
@@ -202,8 +185,8 @@ async function insertCoverageFixture(
       record.envelopeHash,
       new Date(record.firstObservedAt),
       record.recordHash,
-      new Date(record.createdAt)
-    ]
+      new Date(record.createdAt),
+    ],
   );
   await connection.query("SET FOREIGN_KEY_CHECKS = 0");
   try {
@@ -235,8 +218,8 @@ async function insertCoverageFixture(
         "",
         fixture.ownerId,
         new Date(record.createdAt),
-        new Date(record.createdAt)
-      ]
+        new Date(record.createdAt),
+      ],
     );
     await connection.query(
       `INSERT INTO prospect_run_shards (
@@ -263,8 +246,8 @@ async function insertCoverageFixture(
         "public_api",
         false,
         new Date(record.createdAt),
-        new Date(record.createdAt)
-      ]
+        new Date(record.createdAt),
+      ],
     );
     await connection.query(
       `INSERT INTO prospect_source_raw_hits (
@@ -286,8 +269,8 @@ async function insertCoverageFixture(
         hit.ordinal,
         new Date(hit.fetchedAt),
         hit.hitHash,
-        new Date(hit.createdAt)
-      ]
+        new Date(hit.createdAt),
+      ],
     );
   } finally {
     await connection.query("SET FOREIGN_KEY_CHECKS = 1");
@@ -296,7 +279,7 @@ async function insertCoverageFixture(
 
 function identityInput(
   fixture: RawFixture,
-  registration: string
+  registration: string,
 ): ResolveOrganizationStrongIdentityPersistedInput {
   resolutionSequence += 1;
   return {
@@ -309,7 +292,7 @@ function identityInput(
     resolvedAt: at(10 + resolutionSequence),
     authorityProfileCode: "identity-authority-test",
     authorityProfileVersion: "v1",
-    claims: identityClaims(registration)
+    claims: identityClaims(registration),
   };
 }
 
@@ -317,37 +300,40 @@ function coverageInput(
   fixture: RawFixture,
   resolutionId: string,
   coveredAt: string,
-  evidenceHash?: string
+  evidenceHash?: string,
 ) {
   return {
     teamId: fixture.teamId,
     ownerId: fixture.ownerId,
     resolutionId,
     sourceHitId: fixture.hit.id,
-    contractVersion: PROSPECT_COVERAGE_MEMORY_CONTRACT as
-      typeof PROSPECT_COVERAGE_MEMORY_CONTRACT,
+    contractVersion: PROSPECT_COVERAGE_MEMORY_CONTRACT as typeof PROSPECT_COVERAGE_MEMORY_CONTRACT,
     evidenceVersion: "material-evidence-v1" as const,
     coveredAt,
     evidence: evidenceHash
-      ? [{
-          kind: "product_signal" as const,
-          factHash: evidenceHash,
-          observedAt: coveredAt
-        }]
-      : []
+      ? [
+          {
+            kind: "product_signal" as const,
+            factHash: evidenceHash,
+            observedAt: coveredAt,
+          },
+        ]
+      : [],
   };
 }
 
 function isCoverageIntegrityError(error: unknown) {
-  return error instanceof ProspectCoverageMemoryError
-    && error.code === "PROSPECT_COVERAGE_DATA_INTEGRITY_VIOLATION";
+  return (
+    error instanceof ProspectCoverageMemoryError &&
+    error.code === "PROSPECT_COVERAGE_DATA_INTEGRITY_VIOLATION"
+  );
 }
 
 async function countBusinessRows(connection: mysql.Connection) {
   const counts: Record<string, number> = {};
   for (const table of ["leads", "customers", "deals"]) {
     const [rows] = await connection.query<Array<RowDataPacket>>(
-      `SELECT COUNT(*) AS count FROM \`${table}\``
+      `SELECT COUNT(*) AS count FROM \`${table}\``,
     );
     counts[table] = Number(rows[0]?.count || 0);
   }
@@ -356,18 +342,14 @@ async function countBusinessRows(connection: mysql.Connection) {
 
 async function main() {
   const adminConnectionUrl = process.env.MYSQL_TEST_ADMIN_URL;
-  const applicationUrl = process.env.MYSQL_TEST_APP_URL
-    || adminConnectionUrl;
+  const applicationUrl = process.env.MYSQL_TEST_APP_URL || adminConnectionUrl;
   if (!applicationUrl || !adminConnectionUrl) {
-    throw new Error(
-      "Coverage MySQL test requires MYSQL_TEST_ADMIN_URL"
-    );
+    throw new Error("Coverage MySQL test requires MYSQL_TEST_ADMIN_URL");
   }
 
   const adminUrl = new URL(adminConnectionUrl);
   const appUrl = new URL(applicationUrl);
-  const databaseName =
-    `goodjob_coverage_test_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+  const databaseName = `goodjob_coverage_test_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
   const admin = await mysql.createConnection(connectionOptions(adminUrl));
   let databaseCreated = false;
   let grantedAccount = "";
@@ -377,12 +359,12 @@ async function main() {
   try {
     await admin.query(
       `CREATE DATABASE \`${databaseName}\`
-       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
     );
     databaseCreated = true;
     const appProbe = await mysql.createConnection(connectionOptions(appUrl));
     const [accountRows] = await appProbe.query<Array<RowDataPacket>>(
-      "SELECT CURRENT_USER() AS account"
+      "SELECT CURRENT_USER() AS account",
     );
     await appProbe.end();
     grantedAccount = String(accountRows[0]?.account || "");
@@ -390,33 +372,27 @@ async function main() {
     const accountUser = grantedAccount.slice(0, separator);
     const accountHost = grantedAccount.slice(separator + 1);
     await admin.query(
-      `GRANT ALL PRIVILEGES ON \`${databaseName}\`.* TO ${
-        sqlString(accountUser)
-      }@${sqlString(accountHost)}`
+      `GRANT ALL PRIVILEGES ON \`${databaseName}\`.* TO ${sqlString(
+        accountUser,
+      )}@${sqlString(accountHost)}`,
     );
 
     const testUrl = new URL(applicationUrl);
     testUrl.pathname = `/${databaseName}`;
     process.env.DATABASE_URL = testUrl.toString();
     delete process.env.MYSQL_URL;
-    process.env.ORGANIZATION_IDENTITY_MASTER_SECRET =
-      identityMasterSecret;
-    process.env.PROSPECT_SOURCE_RAW_ENVELOPE_SECRET =
-      rawEnvelopeSecret;
-    process.env.PROSPECT_COVERAGE_MASTER_SECRET =
-      coverageMasterSecret;
+    process.env.ORGANIZATION_IDENTITY_MASTER_SECRET = identityMasterSecret;
+    process.env.PROSPECT_SOURCE_RAW_ENVELOPE_SECRET = rawEnvelopeSecret;
+    process.env.PROSPECT_COVERAGE_MASTER_SECRET = coverageMasterSecret;
 
     stage = "import deployment schema";
     const schemaConnection = await mysql.createConnection({
       ...connectionOptions(testUrl),
       database: databaseName,
-      multipleStatements: true
+      multipleStatements: true,
     });
     try {
-      const schemaSql = await readFile(
-        new URL("../schema.mysql.sql", import.meta.url),
-        "utf8"
-      );
+      const schemaSql = await readFile(new URL("../schema.mysql.sql", import.meta.url), "utf8");
       await schemaConnection.query(schemaSql);
     } finally {
       await schemaConnection.end();
@@ -424,11 +400,11 @@ async function main() {
 
     const database = await mysql.createConnection({
       ...connectionOptions(testUrl),
-      database: databaseName
+      database: databaseName,
     });
     const pool = mysql.createPool({
       uri: testUrl.toString(),
-      connectionLimit: 4
+      connectionLimit: 4,
     });
 
     stage = "schema and store startup";
@@ -443,21 +419,18 @@ async function main() {
            'fk_ps_raw_hit_batch','fk_ps_raw_hit_record'
          )
        ORDER BY constraint_name, ordinal_position`,
-      [databaseName]
+      [databaseName],
     );
     assert.deepEqual(
-      ownerKeyRows.map((row) => [
-        String(row.constraintName),
-        String(row.columnName)
-      ]),
+      ownerKeyRows.map((row) => [String(row.constraintName), String(row.columnName)]),
       [
         ["fk_ps_raw_hit_batch", "team_id"],
         ["fk_ps_raw_hit_batch", "owner_id"],
         ["fk_ps_raw_hit_batch", "batch_id"],
         ["fk_ps_raw_hit_record", "team_id"],
         ["fk_ps_raw_hit_record", "owner_id"],
-        ["fk_ps_raw_hit_record", "record_id"]
-      ]
+        ["fk_ps_raw_hit_record", "record_id"],
+      ],
     );
     const businessBefore = await countBusinessRows(database);
 
@@ -468,63 +441,48 @@ async function main() {
     assert.ok(store.recordProspectCoverage);
     assert.ok(store.setTenantProspectDisposition);
     const firstIdentity = await store.resolveOrganizationStrongIdentity(
-      identityInput(first, "COVERAGE-REG-100")
+      identityInput(first, "COVERAGE-REG-100"),
     );
     assert.ok(
-      ["new_entity", "exact_match"].includes(
-        firstIdentity.resolution.result
-      )
-        && firstIdentity.resolution.organizationId
-        && firstIdentity.resolution.bindingId,
-      JSON.stringify(firstIdentity.resolution)
+      ["new_entity", "exact_match"].includes(firstIdentity.resolution.result) &&
+        firstIdentity.resolution.organizationId &&
+        firstIdentity.resolution.bindingId,
+      JSON.stringify(firstIdentity.resolution),
     );
     const firstResult = await store.recordProspectCoverage(
-      coverageInput(first, firstIdentity.resolution.id, at(20))
+      coverageInput(first, firstIdentity.resolution.id, at(20)),
     );
     assert.equal(firstResult.classification, "net_new");
     assert.equal(firstResult.prospect.queueState, "pending");
     const replay = await store.recordProspectCoverage(
-      coverageInput(first, firstIdentity.resolution.id, at(20))
+      coverageInput(first, firstIdentity.resolution.id, at(20)),
     );
     assert.equal(replay.idempotent, true);
 
     stage = "cross owner duplicate and new intelligence";
-    const duplicateSource =
-      createRawFixture("coverage-team-a", "owner-b", "source-b");
+    const duplicateSource = createRawFixture("coverage-team-a", "owner-b", "source-b");
     await insertCoverageFixture(database, duplicateSource);
-    const duplicateIdentity =
-      await store.resolveOrganizationStrongIdentity(
-        identityInput(duplicateSource, "COVERAGE-REG-100")
-      );
+    const duplicateIdentity = await store.resolveOrganizationStrongIdentity(
+      identityInput(duplicateSource, "COVERAGE-REG-100"),
+    );
     assert.equal(
       duplicateIdentity.resolution.organizationId,
-      firstIdentity.resolution.organizationId
+      firstIdentity.resolution.organizationId,
     );
     const duplicate = await store.recordProspectCoverage(
-      coverageInput(
-        duplicateSource,
-        duplicateIdentity.resolution.id,
-        at(21)
-      )
+      coverageInput(duplicateSource, duplicateIdentity.resolution.id, at(21)),
     );
     assert.equal(duplicate.classification, "duplicate");
     assert.equal(duplicate.prospect.sourceCount, 2);
     assert.equal(duplicate.prospect.queueState, "pending");
 
-    const intelligenceSource =
-      createRawFixture("coverage-team-a", "owner-b", "source-b");
+    const intelligenceSource = createRawFixture("coverage-team-a", "owner-b", "source-b");
     await insertCoverageFixture(database, intelligenceSource);
-    const intelligenceIdentity =
-      await store.resolveOrganizationStrongIdentity(
-        identityInput(intelligenceSource, "COVERAGE-REG-100")
-      );
+    const intelligenceIdentity = await store.resolveOrganizationStrongIdentity(
+      identityInput(intelligenceSource, "COVERAGE-REG-100"),
+    );
     const intelligence = await store.recordProspectCoverage(
-      coverageInput(
-        intelligenceSource,
-        intelligenceIdentity.resolution.id,
-        at(22),
-        hash(60_001)
-      )
+      coverageInput(intelligenceSource, intelligenceIdentity.resolution.id, at(22), hash(60_001)),
     );
     assert.equal(intelligence.classification, "new_intelligence");
     assert.equal(intelligence.prospect.sourceCount, 2);
@@ -539,7 +497,7 @@ async function main() {
       action: "mark_reviewed",
       reasonCode: "MANUAL_REVIEW_COMPLETED",
       effectiveAt: at(23),
-      nextReviewAt: at(40)
+      nextReviewAt: at(40),
     });
     assert.equal(disposition.prospect.queueState, "none");
     const dispositionReplay = await store.setTenantProspectDisposition({
@@ -551,36 +509,29 @@ async function main() {
       action: "mark_reviewed",
       reasonCode: "MANUAL_REVIEW_COMPLETED",
       effectiveAt: at(23),
-      nextReviewAt: at(40)
+      nextReviewAt: at(40),
     });
     assert.equal(dispositionReplay.idempotent, true);
 
     stage = "team isolation and owner privacy";
-    const otherTeam =
-      createRawFixture("coverage-team-b", "owner-a", "source-a");
+    const otherTeam = createRawFixture("coverage-team-b", "owner-a", "source-a");
     await insertCoverageFixture(database, otherTeam);
     const otherIdentity = await store.resolveOrganizationStrongIdentity(
-      identityInput(otherTeam, "COVERAGE-REG-100")
+      identityInput(otherTeam, "COVERAGE-REG-100"),
     );
     const otherResult = await store.recordProspectCoverage(
-      coverageInput(otherTeam, otherIdentity.resolution.id, at(24))
+      coverageInput(otherTeam, otherIdentity.resolution.id, at(24)),
     );
     assert.equal(otherResult.classification, "net_new");
-    assert.equal(
-      listTenantProspects(store, { teamId: "coverage-team-a" }).length,
-      1
-    );
-    assert.equal(
-      listTenantProspects(store, { teamId: "coverage-team-b" }).length,
-      1
-    );
+    assert.equal(listTenantProspects(store, { teamId: "coverage-team-a" }).length, 1);
+    assert.equal(listTenantProspects(store, { teamId: "coverage-team-b" }).length, 1);
     const ownerAEvents = listOwnerProspectCoverageEvents(store, {
       teamId: "coverage-team-a",
-      ownerId: "owner-a"
+      ownerId: "owner-a",
     });
     const ownerBEvents = listOwnerProspectCoverageEvents(store, {
       teamId: "coverage-team-a",
-      ownerId: "owner-b"
+      ownerId: "owner-b",
     });
     assert.ok(ownerAEvents.length > 0);
     assert.ok(ownerBEvents.length > 0);
@@ -588,54 +539,51 @@ async function main() {
     assert.ok(ownerBEvents.every((event) => event.ownerId === "owner-b"));
 
     stage = "cold load and integrity rejection";
-    const coldState = await loadProspectCoverageState(
-      pool,
-      "coverage-team-a"
-    );
+    const coldState = await loadProspectCoverageState(pool, "coverage-team-a");
     assert.equal(coldState.tenantProspects.length, 1);
     assert.equal(coldState.prospectCoverageEvents.length, 4);
     const [prospectRows] = await database.query<Array<RowDataPacket>>(
       `SELECT id,row_mac FROM tenant_prospects
-       WHERE team_id = 'coverage-team-a'`
+       WHERE team_id = 'coverage-team-a'`,
     );
     const prospectRow = prospectRows[0]!;
-    await database.query(
-      "UPDATE tenant_prospects SET row_mac = ? WHERE id = ?",
-      ["0".repeat(64), prospectRow.id]
-    );
+    await database.query("UPDATE tenant_prospects SET row_mac = ? WHERE id = ?", [
+      "0".repeat(64),
+      prospectRow.id,
+    ]);
     await assert.rejects(
       loadProspectCoverageState(pool, "coverage-team-a"),
-      isCoverageIntegrityError
+      isCoverageIntegrityError,
     );
-    await database.query(
-      "UPDATE tenant_prospects SET row_mac = ? WHERE id = ?",
-      [prospectRow.row_mac, prospectRow.id]
-    );
+    await database.query("UPDATE tenant_prospects SET row_mac = ? WHERE id = ?", [
+      prospectRow.row_mac,
+      prospectRow.id,
+    ]);
     const [eventRows] = await database.query<Array<RowDataPacket>>(
       `SELECT id,row_mac FROM prospect_coverage_events
        WHERE team_id = 'coverage-team-a'
-       ORDER BY sequence_no LIMIT 1`
+       ORDER BY sequence_no LIMIT 1`,
     );
     const eventRow = eventRows[0]!;
-    await database.query(
-      "UPDATE prospect_coverage_events SET row_mac = ? WHERE id = ?",
-      ["f".repeat(64), eventRow.id]
-    );
+    await database.query("UPDATE prospect_coverage_events SET row_mac = ? WHERE id = ?", [
+      "f".repeat(64),
+      eventRow.id,
+    ]);
     await assert.rejects(
       loadProspectCoverageState(pool, "coverage-team-a"),
-      isCoverageIntegrityError
+      isCoverageIntegrityError,
     );
-    await database.query(
-      "UPDATE prospect_coverage_events SET row_mac = ? WHERE id = ?",
-      [eventRow.row_mac, eventRow.id]
-    );
+    await database.query("UPDATE prospect_coverage_events SET row_mac = ? WHERE id = ?", [
+      eventRow.row_mac,
+      eventRow.id,
+    ]);
     assert.deepEqual(await countBusinessRows(database), businessBefore);
 
     await database.end();
     await pool.end();
     console.log(
-      "Prospect coverage MySQL schema, persistence, isolation, cold load "
-      + "and integrity tests passed"
+      "Prospect coverage MySQL schema, persistence, isolation, cold load " +
+        "and integrity tests passed",
     );
     exitCode = 0;
   } catch (error) {
@@ -647,15 +595,15 @@ async function main() {
         const separator = grantedAccount.lastIndexOf("@");
         const accountUser = grantedAccount.slice(0, separator);
         const accountHost = grantedAccount.slice(separator + 1);
-        await admin.query(
-          `REVOKE ALL PRIVILEGES ON \`${databaseName}\`.* FROM ${
-            sqlString(accountUser)
-          }@${sqlString(accountHost)}`
-        ).catch(() => undefined);
+        await admin
+          .query(
+            `REVOKE ALL PRIVILEGES ON \`${databaseName}\`.* FROM ${sqlString(
+              accountUser,
+            )}@${sqlString(accountHost)}`,
+          )
+          .catch(() => undefined);
       }
-      await admin.query(
-        `DROP DATABASE IF EXISTS \`${databaseName}\``
-      );
+      await admin.query(`DROP DATABASE IF EXISTS \`${databaseName}\``);
     }
     await admin.end();
     process.exit(exitCode);

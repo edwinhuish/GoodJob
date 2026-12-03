@@ -6,23 +6,23 @@
 
 ## 目录结构
 
-| 路径 | 内容 |
-| --- | --- |
-| `docs/AUTHORS.md` | 贡献者、版权署名 |
-| `docs/THIRD_PARTY_NOTICES.md` | 第三方组件版本、许可证与归属 |
+| 路径                                      | 内容                                 |
+| ----------------------------------------- | ------------------------------------ |
+| `docs/AUTHORS.md`                         | 贡献者、版权署名                     |
+| `docs/THIRD_PARTY_NOTICES.md`             | 第三方组件版本、许可证与归属         |
 | `docs/deployment/DOCKER-BAOTA-INSTALL.md` | 宝塔面板 + Docker 生产部署与升级手册 |
 
 ## 相关文档（保留在原位）
 
-| 路径 | 说明 |
-| --- | --- |
-| `README.md` | 项目总览、目录职责、开发与发布流程 |
-| `packages/whatsapp-plugin/README.md` | Communication 服务开发说明 |
-| `packages/whatsapp-plugin/docs/ARCHITECTURE.md` | Communication 服务架构、数据模型、安全边界 |
-| `packages/whatsapp-plugin/docs/PRODUCTION_DEPLOYMENT.md` | Communication 生产部署、迁移与验收门禁 |
-| `packages/whatsapp-plugin/THIRD_PARTY_NOTICES.md` | 插件专属上游组件声明，随 npm 包发布 |
-| `packages/goodjob-runner/README.md` | 本地 Runner 使用说明，随 npm 包发布 |
-| `packages/backend/resources/agent-skills/` | AI 智能体技能包（运行时资源） |
+| 路径                                                     | 说明                                       |
+| -------------------------------------------------------- | ------------------------------------------ |
+| `README.md`                                              | 项目总览、目录职责、开发与发布流程         |
+| `packages/whatsapp-plugin/README.md`                     | Communication 服务开发说明                 |
+| `packages/whatsapp-plugin/docs/ARCHITECTURE.md`          | Communication 服务架构、数据模型、安全边界 |
+| `packages/whatsapp-plugin/docs/PRODUCTION_DEPLOYMENT.md` | Communication 生产部署、迁移与验收门禁     |
+| `packages/whatsapp-plugin/THIRD_PARTY_NOTICES.md`        | 插件专属上游组件声明，随 npm 包发布        |
+| `packages/goodjob-runner/README.md`                      | 本地 Runner 使用说明，随 npm 包发布        |
+| `packages/backend/resources/agent-skills/`               | AI 智能体技能包（运行时资源）              |
 
 ## 维护约定
 

@@ -62,7 +62,8 @@ function foldRadicals(raw: string): string {
  * 典型症状：抽出来是「问：最 小 起订量是多少」——字形对了，但中间多了空格，
  * 语料里就再也匹配不上客户问的「最小起订量」。英文单词之间的空格保留。
  */
-const CJK_GAP = /(?<=[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF])[ \t]+(?=[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF])/gu;
+const CJK_GAP =
+  /(?<=[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF])[ \t]+(?=[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF])/gu;
 
 /** 去掉 BOM、统一行尾、折叠 3 个以上空行 —— 分段器按空行切段，多余空行会造成空段。 */
 function normalizeText(raw: string): string {
@@ -119,9 +120,15 @@ async function pdfText(buffer: Buffer): Promise<{ body: string; warnings: string
   } catch (error) {
     const name = (error as { name?: string })?.name || "";
     if (name === "PasswordException") {
-      throw new KbSourceExtractError("这个 PDF 有打开密码：请先输入密码另存一份不含密码的副本，再上传", 422);
+      throw new KbSourceExtractError(
+        "这个 PDF 有打开密码：请先输入密码另存一份不含密码的副本，再上传",
+        422,
+      );
     }
-    throw new KbSourceExtractError("这个 PDF 打不开（文件可能损坏或不是标准 PDF）：请另存一份后重试", 422);
+    throw new KbSourceExtractError(
+      "这个 PDF 打不开（文件可能损坏或不是标准 PDF）：请另存一份后重试",
+      422,
+    );
   }
   const warnings: string[] = [];
   /** 逐页保留（下标 = 页序），后面要和 OCR 结果按页合并 —— 混合型 PDF 里文字页与扫描页是混着的。 */
@@ -148,9 +155,14 @@ async function pdfText(buffer: Buffer): Promise<{ body: string; warnings: string
       pageTexts.push(
         lines
           .sort((left, right) => right.y - left.y)
-          .map((line) => line.cells.sort((left, right) => left.x - right.x).map((cell) => cell.text).join(" "))
+          .map((line) =>
+            line.cells
+              .sort((left, right) => left.x - right.x)
+              .map((cell) => cell.text)
+              .join(" "),
+          )
           .join("\n")
-          .trim()
+          .trim(),
       );
     }
   } finally {
@@ -170,7 +182,7 @@ async function pdfText(buffer: Buffer): Promise<{ body: string; warnings: string
         warnings.push(
           plan.scanned
             ? `这份 PDF 是扫描件：已用本机 OCR 识别 ${recognizedCount} 页，识别结果可能有错字，训练前建议抽查候选`
-            : `有 ${recognizedCount} 页没有文字层，已用本机 OCR 补齐`
+            : `有 ${recognizedCount} 页没有文字层，已用本机 OCR 补齐`,
         );
       }
       warnings.push(...ocr.warnings);
@@ -178,7 +190,9 @@ async function pdfText(buffer: Buffer): Promise<{ body: string; warnings: string
       // OCR 失败不该覆盖「至少还有文字页」的这部分成果；但纯扫描件无内容可交，如实报错。
       const hasText = pageTexts.some((text) => text.trim());
       if (!hasText) throw error;
-      warnings.push(`有 ${plan.targets?.length ?? pageTexts.length} 页是扫描页，OCR 没跑成功（${error instanceof Error ? error.message : "未知原因"}）`);
+      warnings.push(
+        `有 ${plan.targets?.length ?? pageTexts.length} 页是扫描页，OCR 没跑成功（${error instanceof Error ? error.message : "未知原因"}）`,
+      );
     }
   }
 
@@ -189,7 +203,7 @@ async function pdfText(buffer: Buffer): Promise<{ body: string; warnings: string
       ocrAttempted
         ? "这份 PDF 是扫描件，本机 OCR 没识别出文字（可能太模糊、倾斜或页内是纯图形）：请换一份清晰的资料，或把要点贴进正文框"
         : "这个 PDF 没有文字层（多半是扫描件）：请先用 OCR 转成文字，或把要点贴进正文框",
-      422
+      422,
     );
   }
   return { body: pages.join("\n\n"), warnings };
@@ -210,7 +224,7 @@ function docxText(buffer: Buffer): { body: string; warnings: string[] } {
     .replace(/&lt;/gu, "<")
     .replace(/&gt;/gu, ">")
     .replace(/&amp;/gu, "&")
-    .replace(/&quot;/gu, "\"")
+    .replace(/&quot;/gu, '"')
     .replace(/&apos;/gu, "'");
   const warnings: string[] = [];
   if (!normalizeText(body)) {
@@ -233,19 +247,29 @@ export async function extractKbSource(options: {
   const buffer = options.buffer;
   if (!buffer?.length) throw new KbSourceExtractError("文件是空的", 400);
   if (buffer.length > KB_SOURCE_MAX_BYTES) {
-    throw new KbSourceExtractError(`文件超过 ${Math.round(KB_SOURCE_MAX_BYTES / 1024 / 1024)} MB，请拆分后再传`, 413);
+    throw new KbSourceExtractError(
+      `文件超过 ${Math.round(KB_SOURCE_MAX_BYTES / 1024 / 1024)} MB，请拆分后再传`,
+      413,
+    );
   }
   const kind = kbSourceKind(fileName);
   if (!kind) {
-    throw new KbSourceExtractError("只支持 PDF / DOCX / TXT / MD / CSV：其它格式请先导出成这几种之一", 415);
+    throw new KbSourceExtractError(
+      "只支持 PDF / DOCX / TXT / MD / CSV：其它格式请先导出成这几种之一",
+      415,
+    );
   }
   const head = buffer.subarray(0, 5).toString("latin1");
-  const isZip = buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  const isZip =
+    buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
   if (kind === "pdf" && !head.startsWith("%PDF-")) {
     throw new KbSourceExtractError("扩展名是 .pdf，但内容不是 PDF", 415);
   }
   if (kind === "docx" && !isZip) {
-    throw new KbSourceExtractError("扩展名是 .docx，但内容不是 Word（在线预览导出的 .doc 请另存为 .docx）", 415);
+    throw new KbSourceExtractError(
+      "扩展名是 .docx，但内容不是 Word（在线预览导出的 .doc 请另存为 .docx）",
+      415,
+    );
   }
 
   let body = "";
@@ -255,12 +279,16 @@ export async function extractKbSource(options: {
   else {
     body = buffer.toString("utf8");
     if (body.includes("\u0000")) {
-      throw new KbSourceExtractError("这个文件是二进制内容（扩展名与实际格式不符），请导出成文本后再传", 415);
+      throw new KbSourceExtractError(
+        "这个文件是二进制内容（扩展名与实际格式不符），请导出成文本后再传",
+        415,
+      );
     }
   }
 
   const normalized = normalizeText(body);
-  if (!normalized) throw new KbSourceExtractError("没有读到任何正文：请确认文件不是空的或纯图片", 422);
+  if (!normalized)
+    throw new KbSourceExtractError("没有读到任何正文：请确认文件不是空的或纯图片", 422);
   const chars = normalized.length;
   if (chars > KB_SOURCE_MAX_CHARS) {
     warnings = [...warnings, `正文超过 ${KB_SOURCE_MAX_CHARS.toLocaleString()} 字符，已截断`];
@@ -271,6 +299,6 @@ export async function extractKbSource(options: {
     title: cleanName.replace(/\.[^.]+$/u, "").slice(0, 200) || cleanName.slice(0, 200),
     body: normalized.slice(0, KB_SOURCE_MAX_CHARS),
     warnings,
-    chars
+    chars,
   };
 }

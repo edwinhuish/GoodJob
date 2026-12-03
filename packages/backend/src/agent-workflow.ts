@@ -28,16 +28,26 @@ export function normalizeAgentWorkflowKey(value: unknown, fallback: string) {
 export function collectAgentStepReferences(value: unknown, depth = 0): string[] {
   if (depth > 20) throw new Error("Agent 工作流输入嵌套过深");
   if (typeof value === "string") {
-    return [...value.matchAll(stepReferencePattern())].map((match) => match[1] || "").filter(Boolean);
+    return [...value.matchAll(stepReferencePattern())]
+      .map((match) => match[1] || "")
+      .filter(Boolean);
   }
-  if (Array.isArray(value)) return [...new Set(value.flatMap((item) => collectAgentStepReferences(item, depth + 1)))];
+  if (Array.isArray(value))
+    return [...new Set(value.flatMap((item) => collectAgentStepReferences(item, depth + 1)))];
   if (!value || typeof value !== "object") return [];
-  return [...new Set(Object.values(value as Record<string, unknown>).flatMap((item) => collectAgentStepReferences(item, depth + 1)))];
+  return [
+    ...new Set(
+      Object.values(value as Record<string, unknown>).flatMap((item) =>
+        collectAgentStepReferences(item, depth + 1),
+      ),
+    ),
+  ];
 }
 
 function resultAtPath(result: Record<string, unknown> | undefined, path: string) {
   const parts = path.split(".").filter(Boolean);
-  if (!result || !parts.length || parts.some((part) => BLOCKED_PATH_PARTS.has(part))) return undefined;
+  if (!result || !parts.length || parts.some((part) => BLOCKED_PATH_PARTS.has(part)))
+    return undefined;
   return parts.reduce<unknown>((current, part) => {
     if (Array.isArray(current) && /^\d+$/u.test(part)) return current[Number(part)];
     if (!current || typeof current !== "object") return undefined;
@@ -58,34 +68,62 @@ function resolveReferenceString(value: string, steps: AgentWorkflowStepLike[]) {
     if (resolved === undefined) throw new Error(`工作流结果路径不存在：${key}.${path}`);
     return resolved;
   };
-  if (matches.length === 1 && matches[0]?.[0] === value) return structuredClone(resolveMatch(matches[0]));
+  if (matches.length === 1 && matches[0]?.[0] === value)
+    return structuredClone(resolveMatch(matches[0]));
   let output = value;
   for (const match of matches) {
     const resolved = resolveMatch(match);
-    if (resolved !== null && typeof resolved === "object") throw new Error(`工作流嵌入引用必须是标量：${match[1]}.${match[2]}`);
+    if (resolved !== null && typeof resolved === "object")
+      throw new Error(`工作流嵌入引用必须是标量：${match[1]}.${match[2]}`);
     output = output.replace(match[0], String(resolved ?? ""));
   }
   return output;
 }
 
-export function resolveAgentWorkflowInput(value: unknown, steps: AgentWorkflowStepLike[], depth = 0): unknown {
+export function resolveAgentWorkflowInput(
+  value: unknown,
+  steps: AgentWorkflowStepLike[],
+  depth = 0,
+): unknown {
   if (depth > 20) throw new Error("Agent 工作流输入嵌套过深");
   if (typeof value === "string") return resolveReferenceString(value, steps);
-  if (Array.isArray(value)) return value.map((item) => resolveAgentWorkflowInput(item, steps, depth + 1));
+  if (Array.isArray(value))
+    return value.map((item) => resolveAgentWorkflowInput(item, steps, depth + 1));
   if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value as Record<string, unknown>)
-    .map(([key, item]) => [key, resolveAgentWorkflowInput(item, steps, depth + 1)]));
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+      key,
+      resolveAgentWorkflowInput(item, steps, depth + 1),
+    ]),
+  );
 }
 
-export function agentWorkflowDependenciesSatisfied(step: AgentWorkflowStepLike, steps: AgentWorkflowStepLike[]) {
-  return step.dependsOn.every((key) => steps.some((candidate) => candidate.key === key && candidate.status === "done"));
+export function agentWorkflowDependenciesSatisfied(
+  step: AgentWorkflowStepLike,
+  steps: AgentWorkflowStepLike[],
+) {
+  return step.dependsOn.every((key) =>
+    steps.some((candidate) => candidate.key === key && candidate.status === "done"),
+  );
 }
 
-export function agentWorkflowDependencyFailure(step: AgentWorkflowStepLike, steps: AgentWorkflowStepLike[]) {
-  return step.dependsOn.find((key) => steps.some((candidate) => candidate.key === key && ["failed", "skipped"].includes(candidate.status))) || "";
+export function agentWorkflowDependencyFailure(
+  step: AgentWorkflowStepLike,
+  steps: AgentWorkflowStepLike[],
+) {
+  return (
+    step.dependsOn.find((key) =>
+      steps.some(
+        (candidate) => candidate.key === key && ["failed", "skipped"].includes(candidate.status),
+      ),
+    ) || ""
+  );
 }
 
-export function validateAgentWorkflowGraph(steps: Array<{ key: string; dependsOn: string[]; input: Record<string, unknown> }>, existingKeys: string[] = []) {
+export function validateAgentWorkflowGraph(
+  steps: Array<{ key: string; dependsOn: string[]; input: Record<string, unknown> }>,
+  existingKeys: string[] = [],
+) {
   const known = new Set(existingKeys);
   for (const step of steps) {
     if (known.has(step.key)) throw new Error(`Agent 工作流步骤 key 重复：${step.key}`);

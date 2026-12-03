@@ -75,7 +75,7 @@ export function emptyCrmContext(reason = ""): CrmContext {
     activities: [],
     quotes: [],
     knowledge: [],
-    errors: reason ? [reason] : []
+    errors: reason ? [reason] : [],
   };
 }
 
@@ -87,7 +87,10 @@ export interface CrmContextInput {
 }
 
 function text(value: unknown, maximum = MAX_FIELD_CHARS): string {
-  return String(value ?? "").replace(/\s+/gu, " ").trim().slice(0, maximum);
+  return String(value ?? "")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .slice(0, maximum);
 }
 
 function number(value: unknown): number {
@@ -96,7 +99,9 @@ function number(value: unknown): number {
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function arrayOf(value: unknown): unknown[] {
@@ -122,7 +127,7 @@ function briefOf(row: Record<string, unknown>): CrmCustomerBrief {
     pipelineAmount: number(row.pipelineAmount),
     activeDealCount: number(row.activeDealCount),
     wonDealCount: number(row.wonDealCount),
-    lastActivityAt: text(row.lastActivityAt, 40)
+    lastActivityAt: text(row.lastActivityAt, 40),
   };
 }
 
@@ -134,7 +139,7 @@ function briefOf(row: Record<string, unknown>): CrmCustomerBrief {
  */
 export function matchCustomer(
   customers: unknown[],
-  input: { phone?: string; displayName?: string }
+  input: { phone?: string; displayName?: string },
 ): { row: Record<string, unknown>; matchedBy: "phone" | "name" } | null {
   const target = normalizePhone(input.phone);
   if (target) {
@@ -147,7 +152,10 @@ export function matchCustomer(
   if (!name) return null;
   for (const raw of customers) {
     const row = recordOf(raw);
-    const candidates = [text(row.contact, 120).toLowerCase(), text(row.company, 160).toLowerCase()].filter(Boolean);
+    const candidates = [
+      text(row.contact, 120).toLowerCase(),
+      text(row.company, 160).toLowerCase(),
+    ].filter(Boolean);
     if (candidates.includes(name)) return { row, matchedBy: "name" };
   }
   return null;
@@ -161,7 +169,7 @@ export function activitiesOf(row: Record<string, unknown>, limit = MAX_ACTIVITIE
         type: text(item.type, 30),
         content: text(item.content),
         at: text(item.createdAt, 40),
-        operator: text(item.operatorName, 60)
+        operator: text(item.operatorName, 60),
       };
     })
     .filter((item) => item.content)
@@ -186,7 +194,7 @@ export function quotesOf(records: unknown[], limit = MAX_QUOTES): CrmQuote[] {
             const parts = [text(line.product, 80), text(line.model, 60)].filter(Boolean);
             return parts.join(" / ");
           })
-          .filter(Boolean)
+          .filter(Boolean),
       };
     })
     .filter((item) => item.documentNumber || item.items.length)
@@ -203,7 +211,7 @@ export function knowledgeOf(hits: unknown[], limit = MAX_KNOWLEDGE): CrmKnowledg
         module: text(document.module, 60),
         summary: text(document.summary, 300),
         content: text(document.content, 600),
-        score: Math.round(number(hit.score) * 100) / 100
+        score: Math.round(number(hit.score) * 100) / 100,
       };
     })
     .filter((item) => item.title || item.content)
@@ -217,7 +225,7 @@ export function knowledgeOf(hits: unknown[], limit = MAX_KNOWLEDGE): CrmKnowledg
 export async function buildCrmContext(
   client: CrmClient | undefined,
   ownerUserId: string,
-  input: CrmContextInput
+  input: CrmContextInput,
 ): Promise<CrmContext> {
   if (!client) return emptyCrmContext("插件未接入 CRM 通道");
   if (!client.configured) return emptyCrmContext(client.unavailableReason());
@@ -226,7 +234,9 @@ export async function buildCrmContext(
   const query = text(input.query, 200);
 
   try {
-    const payload = recordOf(await client.getJson(ownerUserId, "/api/customers", { query: { scope: "mine" } }));
+    const payload = recordOf(
+      await client.getJson(ownerUserId, "/api/customers", { query: { scope: "mine" } }),
+    );
     const matched = matchCustomer(arrayOf(payload.customers), input);
     if (matched) {
       context.matchedBy = matched.matchedBy;
@@ -235,8 +245,8 @@ export async function buildCrmContext(
       try {
         const quotes = recordOf(
           await client.getJson(ownerUserId, "/api/quote-history", {
-            query: { customerId: context.customer.id, pageSize: MAX_QUOTES }
-          })
+            query: { customerId: context.customer.id, pageSize: MAX_QUOTES },
+          }),
         );
         context.quotes = quotesOf(arrayOf(quotes.records));
       } catch (error) {
@@ -244,7 +254,9 @@ export async function buildCrmContext(
       }
     } else {
       context.errors.push(
-        input.phone || input.displayName ? "CRM 里没有匹配到这个客户的档案" : "现场对话里没有可用来认客户的号码或名字"
+        input.phone || input.displayName
+          ? "CRM 里没有匹配到这个客户的档案"
+          : "现场对话里没有可用来认客户的号码或名字",
       );
     }
   } catch (error) {
@@ -255,8 +267,8 @@ export async function buildCrmContext(
     try {
       const payload = recordOf(
         await client.getJson(ownerUserId, "/api/agent/knowledge/search", {
-          query: { query, limit: MAX_KNOWLEDGE }
-        })
+          query: { query, limit: MAX_KNOWLEDGE },
+        }),
       );
       context.knowledge = knowledgeOf(arrayOf(payload.hits));
     } catch (error) {
@@ -271,10 +283,12 @@ export async function buildCrmContext(
 export function crmContextSystemLines(context: CrmContext): string[] {
   if (context.matchedBy === "none" && !context.knowledge.length) return [];
   const lines = [
-    "Customer facts retrieved from the team CRM and knowledge base (this is the ONLY customer history you may rely on):"
+    "Customer facts retrieved from the team CRM and knowledge base (this is the ONLY customer history you may rely on):",
   ];
   if (context.matchedBy === "none") {
-    lines.push("- No CRM record matched this contact: do NOT invent any order, quote, deadline or commitment.");
+    lines.push(
+      "- No CRM record matched this contact: do NOT invent any order, quote, deadline or commitment.",
+    );
   } else {
     const customer = context.customer!;
     lines.push(
@@ -282,18 +296,20 @@ export function crmContextSystemLines(context: CrmContext): string[] {
         `${customer.contact ? `, contact ${customer.contact}` : ""}` +
         `${customer.country ? `, ${customer.country}` : ""}` +
         `${customer.stage ? `, stage ${customer.stage}` : ""}` +
-        `${customer.grade ? `, grade ${customer.grade}` : ""}`
+        `${customer.grade ? `, grade ${customer.grade}` : ""}`,
     );
     if (customer.wonDealCount || customer.activeDealCount) {
       lines.push(
         `- Deals: ${customer.activeDealCount} active (${customer.pipelineStage || "unknown stage"}), ` +
-          `${customer.wonDealCount} won`
+          `${customer.wonDealCount} won`,
       );
     }
     if (context.activities.length) {
       lines.push("- Recent follow-ups (newest first):");
       for (const activity of context.activities) {
-        lines.push(`  - ${activity.at.slice(0, 10)} [${activity.type || "note"}] ${activity.content}`);
+        lines.push(
+          `  - ${activity.at.slice(0, 10)} [${activity.type || "note"}] ${activity.content}`,
+        );
       }
     }
     if (context.quotes.length) {
@@ -302,7 +318,7 @@ export function crmContextSystemLines(context: CrmContext): string[] {
         const items = quote.items.length ? ` — ${quote.items.join("; ")}` : "";
         lines.push(
           `  - ${quote.quotedAt.slice(0, 10)} ${quote.documentType || "quote"} ` +
-            `${quote.documentNumber} ${quote.totalAmount} ${quote.currency}${items}`
+            `${quote.documentNumber} ${quote.totalAmount} ${quote.currency}${items}`,
         );
       }
     }
@@ -315,7 +331,7 @@ export function crmContextSystemLines(context: CrmContext): string[] {
   }
   lines.push(
     "Quote figures and shipment details above are history, not offers: never restate them as a new commitment",
-    "and never turn a past price into a current one. If the answer is not in the facts above, say you will confirm."
+    "and never turn a past price into a current one. If the answer is not in the facts above, say you will confirm.",
   );
   return lines;
 }
@@ -334,17 +350,21 @@ export function crmContextPayload(context: CrmContext): CrmContextPayload | null
   return {
     matchedBy: context.matchedBy,
     customer: context.customer,
-    recentFollowUps: context.activities.map((item) => ({ at: item.at, type: item.type, content: item.content })),
+    recentFollowUps: context.activities.map((item) => ({
+      at: item.at,
+      type: item.type,
+      content: item.content,
+    })),
     quoteHistory: context.quotes.map((item) => ({
       at: item.quotedAt,
       document: [item.documentType, item.documentNumber].filter(Boolean).join(" "),
       amount: `${item.totalAmount} ${item.currency}`.trim(),
-      items: item.items
+      items: item.items,
     })),
     knowledge: context.knowledge.map((item) => ({
       title: item.title,
       module: item.module,
-      content: item.summary || item.content
-    }))
+      content: item.summary || item.content,
+    })),
   };
 }

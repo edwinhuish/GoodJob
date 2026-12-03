@@ -3,7 +3,7 @@ import {
   generateProspectStrategySuggestions,
   prospectPerformance,
   recordAcquisitionOutcomeFeedback,
-  reviewProspectStrategySuggestion
+  reviewProspectStrategySuggestion,
 } from "./prospect-outcome-feedback.js";
 import { getStore } from "./store.js";
 import type { CrmStore } from "./store.js";
@@ -12,7 +12,7 @@ import type {
   ProspectCoverageEvent,
   ProspectSearchRun,
   ProspectTouchpoint,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 
 function isolatedStore(): CrmStore {
@@ -37,15 +37,11 @@ function isolatedStore(): CrmStore {
     deals: [],
     dealEvents: [],
     async persist() {},
-    async readBarrier() {}
+    async readBarrier() {},
   };
 }
 
-function candidate(
-  id: string,
-  ownerId = "sales-a",
-  teamId = "team-a"
-): WebsiteOpportunity {
+function candidate(id: string, ownerId = "sales-a", teamId = "team-a"): WebsiteOpportunity {
   return {
     id,
     company: `Buyer ${id}`,
@@ -60,15 +56,11 @@ function candidate(
     tenantProspectId: `prospect-${id}`,
     organizationId: `organization-${id}`,
     createdAt: "2026-07-01T00:00:00.000Z",
-    description: ""
+    description: "",
   };
 }
 
-function deal(
-  id: string,
-  ownerId = "sales-a",
-  teamId = "team-a"
-): Deal {
+function deal(id: string, ownerId = "sales-a", teamId = "team-a"): Deal {
   return {
     id,
     customerId: `customer-${id}`,
@@ -87,14 +79,11 @@ function deal(
     expectedCloseAt: "2026-07-15",
     stageChangedAt: "2026-07-15T00:00:00.000Z",
     closedAt: "2026-07-15T00:00:00.000Z",
-    wonReason: "客户确认 PI"
+    wonReason: "客户确认 PI",
   };
 }
 
-function coverage(
-  item: WebsiteOpportunity,
-  sourceHitId = ""
-): ProspectCoverageEvent {
+function coverage(item: WebsiteOpportunity, sourceHitId = ""): ProspectCoverageEvent {
   return {
     id: `coverage-${item.id}`,
     prospectId: item.tenantProspectId!,
@@ -122,7 +111,7 @@ function coverage(
     sourceSnapshotHash: "d".repeat(64),
     previousEventHash: "",
     eventHash: "e".repeat(64),
-    createdAt: "2026-07-01T00:00:00.000Z"
+    createdAt: "2026-07-01T00:00:00.000Z",
   };
 }
 
@@ -141,7 +130,7 @@ function outbound(item: WebsiteOpportunity): ProspectTouchpoint {
     content: "Hello",
     requestId: `request-${item.id}`,
     occurredAt: "2026-07-02T00:00:00.000Z",
-    createdAt: "2026-07-02T00:00:00.000Z"
+    createdAt: "2026-07-02T00:00:00.000Z",
   };
 }
 
@@ -185,7 +174,7 @@ function outbound(item: WebsiteOpportunity): ProspectTouchpoint {
     eventTailHash: "f".repeat(64),
     prospectHash: "0".repeat(64),
     createdAt: item.createdAt,
-    updatedAt: item.createdAt
+    updatedAt: item.createdAt,
   });
   store.prospectCoverageEvents.push(coverage(item, "hit-a"));
   store.prospectSourceRawHits.push({
@@ -203,7 +192,7 @@ function outbound(item: WebsiteOpportunity): ProspectTouchpoint {
     ordinal: 1,
     fetchedAt: item.createdAt,
     hitHash: "1".repeat(64),
-    createdAt: item.createdAt
+    createdAt: item.createdAt,
   });
   store.prospectSourceRawBatches.push({
     id: "batch-a",
@@ -229,7 +218,7 @@ function outbound(item: WebsiteOpportunity): ProspectTouchpoint {
     retentionDays: 30,
     retentionUntil: "2026-08-01T00:00:00.000Z",
     batchHash: "5".repeat(64),
-    createdAt: item.createdAt
+    createdAt: item.createdAt,
   });
   store.prospectSearchRuns.push({
     id: "run-a",
@@ -237,13 +226,13 @@ function outbound(item: WebsiteOpportunity): ProspectTouchpoint {
     ownerId: item.ownerId,
     campaignId: "campaign-a",
     campaignVersion: 3,
-    strategyId: "strategy-a"
+    strategyId: "strategy-a",
   } as ProspectSearchRun);
 
   const result = recordAcquisitionOutcomeFeedback(store, {
     deal: wonDeal,
     outcome: "won",
-    reason: "客户确认 PI"
+    reason: "客户确认 PI",
   });
   assert.equal(result.created, true);
   assert.deepEqual(result.feedback?.providerCodes, ["provider-a"]);
@@ -253,30 +242,32 @@ function outbound(item: WebsiteOpportunity): ProspectTouchpoint {
   const replay = recordAcquisitionOutcomeFeedback(store, {
     deal: wonDeal,
     outcome: "won",
-    reason: "重复请求"
+    reason: "重复请求",
   });
   assert.equal(replay.created, false);
   assert.equal(store.acquisitionOutcomeFeedback.length, 1);
 
   const summary = prospectPerformance(store, {
     teamId: "team-a",
-    ownerId: "sales-a"
+    ownerId: "sales-a",
   });
   assert.equal(summary.metrics.candidates, 1);
   assert.equal(summary.metrics.leads, 1);
   assert.equal(summary.metrics.customers, 1);
   assert.equal(summary.metrics.deals, 1);
   assert.equal(summary.metrics.won, 1);
-  assert.deepEqual(summary.metrics.wonRevenue, [{
-    currency: "USD",
-    amount: 10000
-  }]);
+  assert.deepEqual(summary.metrics.wonRevenue, [
+    {
+      currency: "USD",
+      amount: 10000,
+    },
+  ]);
   assert.equal(
     prospectPerformance(store, {
       teamId: "team-a",
-      ownerId: "sales-b"
+      ownerId: "sales-b",
     }).metrics.candidates,
-    0
+    0,
   );
 }
 
@@ -287,7 +278,7 @@ function outbound(item: WebsiteOpportunity): ProspectTouchpoint {
   const result = recordAcquisitionOutcomeFeedback(store, {
     deal: ordinaryDeal,
     outcome: "won",
-    reason: "普通 CRM 商机"
+    reason: "普通 CRM 商机",
   });
   assert.equal(result.feedback, undefined);
   assert.equal(store.acquisitionOutcomeFeedback.length, 0);
@@ -301,10 +292,13 @@ function outbound(item: WebsiteOpportunity): ProspectTouchpoint {
     store.prospectCoverageEvents.push(coverage(item));
     if (index < 4) store.prospectTouchpoints.push(outbound(item));
   }
-  assert.equal(generateProspectStrategySuggestions(store, {
-    teamId: "team-a",
-    ownerId: "sales-a"
-  }).length, 0);
+  assert.equal(
+    generateProspectStrategySuggestions(store, {
+      teamId: "team-a",
+      ownerId: "sales-a",
+    }).length,
+    0,
+  );
 }
 
 {
@@ -321,20 +315,31 @@ function outbound(item: WebsiteOpportunity): ProspectTouchpoint {
     ownerId: "sales-a",
     status: "approved",
     revision: 4,
-    query: { positiveKeywords: ["pump"] }
+    query: { positiveKeywords: ["pump"] },
   };
   store.prospectStrategies.push(activeStrategy as never);
   const before = structuredClone(activeStrategy);
-  const created = generateProspectStrategySuggestions(store, {
-    teamId: "team-a",
-    ownerId: "sales-a"
-  }, "2026-07-15T06:00:00.000Z");
+  const created = generateProspectStrategySuggestions(
+    store,
+    {
+      teamId: "team-a",
+      ownerId: "sales-a",
+    },
+    "2026-07-15T06:00:00.000Z",
+  );
   assert.equal(created.length, 1);
   assert.equal(created[0]?.suggestionType, "refine_targeting_keywords");
-  assert.equal(generateProspectStrategySuggestions(store, {
-    teamId: "team-a",
-    ownerId: "sales-a"
-  }, "2026-07-15T07:00:00.000Z").length, 0);
+  assert.equal(
+    generateProspectStrategySuggestions(
+      store,
+      {
+        teamId: "team-a",
+        ownerId: "sales-a",
+      },
+      "2026-07-15T07:00:00.000Z",
+    ).length,
+    0,
+  );
   assert.equal(store.prospectStrategySuggestions.length, 1);
 
   reviewProspectStrategySuggestion(store, {
@@ -342,16 +347,20 @@ function outbound(item: WebsiteOpportunity): ProspectTouchpoint {
     ownerId: "sales-a",
     suggestionId: created[0]!.id,
     status: "accepted",
-    note: "进入人工策略评审"
+    note: "进入人工策略评审",
   });
   assert.equal(created[0]!.status, "accepted");
   assert.deepEqual(activeStrategy, before);
-  assert.throws(() => reviewProspectStrategySuggestion(store, {
-    teamId: "team-a",
-    ownerId: "sales-b",
-    suggestionId: created[0]!.id,
-    status: "rejected"
-  }), /无权访问/u);
+  assert.throws(
+    () =>
+      reviewProspectStrategySuggestion(store, {
+        teamId: "team-a",
+        ownerId: "sales-b",
+        suggestionId: created[0]!.id,
+        status: "rejected",
+      }),
+    /无权访问/u,
+  );
 }
 
 console.log("Prospect outcome feedback tests passed");

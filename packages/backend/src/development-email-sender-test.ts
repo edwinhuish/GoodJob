@@ -18,13 +18,14 @@ import type { CompanyProfile, Lead, SenderMailbox } from "./types.js";
 
 const server = app.listen(0);
 const address = server.address();
-if (!address || typeof address === "string") throw new Error("Cannot start development email sender test server");
+if (!address || typeof address === "string")
+  throw new Error("Cannot start development email sender test server");
 const baseUrl = `http://127.0.0.1:${address.port}`;
 
 async function request(path: string, options: RequestInit = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
     ...options,
-    headers: { "content-type": "application/json", ...(options.headers || {}) }
+    headers: { "content-type": "application/json", ...(options.headers || {}) },
   });
   return { response, json: await response.json() };
 }
@@ -51,7 +52,7 @@ function mailboxFixture(overrides: Partial<SenderMailbox> = {}): SenderMailbox {
     dailyLimit: 50,
     createdAt: now,
     updatedAt: now,
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -65,7 +66,7 @@ let ownerMailOriginal: Record<string, unknown> | null = null;
 try {
   const login = await request("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email: "shirley@goodjob.com", password: "goodjob123" })
+    body: JSON.stringify({ email: "shirley@goodjob.com", password: "goodjob123" }),
   });
   assert.equal(login.response.ok, true, JSON.stringify(login.json));
   const token = String(login.json.token || "");
@@ -80,7 +81,7 @@ try {
     Object.assign(profile, {
       companyName: "GoodJob Test Exporter",
       productSummary: "Industrial weighing systems",
-      website: "https://goodjob.example.test"
+      website: "https://goodjob.example.test",
     });
   } else {
     insertedProfile = true;
@@ -93,7 +94,7 @@ try {
       phone: "",
       email: "",
       updatedBy: owner.id,
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
     });
   }
 
@@ -103,7 +104,7 @@ try {
     smtpUser: owner.smtpUser,
     smtpPassword: owner.smtpPassword,
     smtpPort: owner.smtpPort,
-    smtpSecure: owner.smtpSecure
+    smtpSecure: owner.smtpSecure,
   };
   Object.assign(owner, {
     outboundEmail: owner.outboundEmail || "primary@goodjob.example.test",
@@ -111,7 +112,7 @@ try {
     smtpUser: owner.smtpUser || "primary@goodjob.example.test",
     smtpPassword: owner.smtpPassword || "test-password",
     smtpPort: owner.smtpPort ?? 465,
-    smtpSecure: owner.smtpSecure ?? true
+    smtpSecure: owner.smtpSecure ?? true,
   });
 
   lead = {
@@ -139,7 +140,7 @@ try {
     sourceCampaign: "sender-test",
     externalId: "sender-test",
     sourceUrl: "",
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   };
   store.leads.push(lead);
 
@@ -150,7 +151,7 @@ try {
     teamId: owner.teamId,
     email: "sales-off@goodjob.example.test",
     smtpUser: "sales-off@goodjob.example.test",
-    enabled: false
+    enabled: false,
   });
   const limitedMailbox = mailboxFixture({
     id: "smb_test_limit",
@@ -158,11 +159,13 @@ try {
     teamId: owner.teamId,
     email: "sales-limit@goodjob.example.test",
     smtpUser: "sales-limit@goodjob.example.test",
-    dailyLimit: 1
+    dailyLimit: 1,
   });
   setSenderMailboxRepository({
     list: async (ownerId: string, teamId: string) =>
-      [poolMailbox, disabledMailbox, limitedMailbox].filter((row) => row.ownerId === ownerId && row.teamId === teamId)
+      [poolMailbox, disabledMailbox, limitedMailbox].filter(
+        (row) => row.ownerId === ownerId && row.teamId === teamId,
+      ),
   } as never);
 
   /** 发一封信；返回接口结果 */
@@ -178,8 +181,8 @@ try {
         subject: "Weighing systems for your warehouse",
         body: "Dear team, sharing one capability that fits your new warehouse line.",
         requestId,
-        ...(senderEmail ? { senderEmail } : {})
-      })
+        ...(senderEmail ? { senderEmail } : {}),
+      }),
     });
   }
 
@@ -187,7 +190,11 @@ try {
   {
     const result = await send("stranger@other.example.test", "sender-test-unknown");
     assert.equal(result.response.status, 400, JSON.stringify(result.json));
-    assert.match(String(result.json.message || ""), /发件邮箱池/u, "拒绝原因必须指向邮箱池，而不是含糊的发送失败");
+    assert.match(
+      String(result.json.message || ""),
+      /发件邮箱池/u,
+      "拒绝原因必须指向邮箱池，而不是含糊的发送失败",
+    );
   }
 
   // ---- 2) 已停用的邮箱：必须拒绝 ----
@@ -202,9 +209,15 @@ try {
     const requestId = "sender-test-ok";
     const result = await send(poolMailbox.email, requestId);
     assert.equal(result.response.ok, true, JSON.stringify(result.json));
-    const log = store.outboundEmailLogs.find((row) => row.ownerId === owner.id && row.requestId === requestId);
+    const log = store.outboundEmailLogs.find(
+      (row) => row.ownerId === owner.id && row.requestId === requestId,
+    );
     assert.ok(log, "发信必须落台账");
-    assert.equal(log.senderEmail, poolMailbox.email, "台账的 senderEmail 必须是池内邮箱，而不是账号主邮箱");
+    assert.equal(
+      log.senderEmail,
+      poolMailbox.email,
+      "台账的 senderEmail 必须是池内邮箱，而不是账号主邮箱",
+    );
     assert.equal(log.dispatchStatus, "sent");
   }
 
@@ -217,7 +230,7 @@ try {
       messageId: "sender-test-limit-seed@goodjob-crm.local",
       senderEmail: limitedMailbox.email,
       sentAt: new Date().toISOString(),
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     });
     const result = await send(limitedMailbox.email, "sender-test-limit");
     assert.equal(result.response.status, 400, JSON.stringify(result.json));
@@ -233,7 +246,9 @@ try {
   }
   if (originalProfile && profileRef) Object.assign(profileRef, originalProfile);
   if (insertedProfile) {
-    const index = store.companyProfiles.findIndex((row) => row.companyName === "GoodJob Test Exporter");
+    const index = store.companyProfiles.findIndex(
+      (row) => row.companyName === "GoodJob Test Exporter",
+    );
     if (index >= 0) store.companyProfiles.splice(index, 1);
   }
   const owner = store.users.find((item) => item.email === "shirley@goodjob.com");

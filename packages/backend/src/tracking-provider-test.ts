@@ -9,7 +9,7 @@ assert.equal(provider.name, "mock-carrier");
 const snapshot = await provider.query({
   courier: "dhl",
   trackingCode: "TEST-TRACKING-001",
-  shippedAt: new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString()
+  shippedAt: new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString(),
 });
 assert.equal(snapshot.source, "carrier");
 assert.match(snapshot.provider, /^mock:/u);
@@ -29,7 +29,7 @@ process.env.NODE_ENV = "production";
 const realProvider = getTrackingProvider("dhl");
 await assert.rejects(
   () => realProvider.query({ courier: "dhl", trackingCode: "TEST-TRACKING-001" }),
-  /未配置真实物流查询 Token/u
+  /未配置真实物流查询 Token/u,
 );
 
 console.log("tracking provider tests: OK");

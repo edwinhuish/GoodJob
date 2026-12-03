@@ -17,7 +17,7 @@ export function crmIdentityToken(secret: string, userId: string): string {
     issuer: "goodjob-crm",
     audience: "goodjob-crm-web",
     expiresIn: "10m",
-    algorithm: "HS256"
+    algorithm: "HS256",
   });
 }
 
@@ -59,7 +59,7 @@ export function resolveCrmTransport(options: CrmClientOptions): CrmTransport {
     jwtSecret: options.jwtSecret?.trim() ?? "",
     timeoutMs: Math.max(500, options.timeoutMs ?? 6_000),
     // 包一层而不是直接存引用：以方法形式调用 globalThis.fetch 时，某些实现会因 this 不对而抛错。
-    fetchImpl: options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init))
+    fetchImpl: options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init)),
   };
 }
 
@@ -86,7 +86,7 @@ export async function crmRequestJson<T = unknown>(
     query?: Record<string, string | number | undefined>;
     body?: unknown;
     timeoutMs?: number;
-  } = {}
+  } = {},
 ): Promise<T> {
   const reason = crmTransportUnavailableReason(transport);
   if (reason) throw new CrmUnavailableError(reason);
@@ -104,10 +104,10 @@ export async function crmRequestJson<T = unknown>(
       headers: {
         authorization: `Bearer ${crmIdentityToken(transport.jwtSecret, userId)}`,
         accept: "application/json",
-        ...(method === "POST" ? { "content-type": "application/json" } : {})
+        ...(method === "POST" ? { "content-type": "application/json" } : {}),
       },
       ...(method === "POST" ? { body: JSON.stringify(options.body ?? {}) } : {}),
-      signal: AbortSignal.timeout(timeout)
+      signal: AbortSignal.timeout(timeout),
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
@@ -144,7 +144,7 @@ export class CrmClient {
   async getJson<T = unknown>(
     userId: string,
     path: string,
-    options: { query?: Record<string, string | number | undefined>; timeoutMs?: number } = {}
+    options: { query?: Record<string, string | number | undefined>; timeoutMs?: number } = {},
   ): Promise<T> {
     return crmRequestJson<T>(this.transport, userId, path, { ...options, method: "GET" });
   }

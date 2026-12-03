@@ -29,7 +29,7 @@ async function main(): Promise<void> {
         process.exitCode = 1;
         logger.error(
           { signal, errorType: error instanceof Error ? error.name : typeof error },
-          "shutdown failed"
+          "shutdown failed",
         );
       } finally {
         clearTimeout(timeout);
@@ -66,6 +66,6 @@ void main().catch((error) => {
   process.exitCode = 1;
   logger.fatal(
     { errorType: error instanceof Error ? error.name : typeof error },
-    "service startup failed"
+    "service startup failed",
   );
 });

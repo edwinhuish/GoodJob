@@ -4,11 +4,7 @@ import { existsSync, readFileSync, promises as fsp } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  FILE_CHUNK_BYTES,
-  LocalStorageDriver,
-  UPLOAD_SESSION_TTL_MS
-} from "./file-storage.js";
+import { FILE_CHUNK_BYTES, LocalStorageDriver, UPLOAD_SESSION_TTL_MS } from "./file-storage.js";
 import {
   fontConfigFile,
   imageDecoder,
@@ -20,7 +16,7 @@ import {
   isOfficeFile,
   previewCapabilityIssue,
   runCommand,
-  shortError
+  shortError,
 } from "./file-derive.js";
 
 const isWin = process.platform === "win32";
@@ -60,7 +56,12 @@ async function check(name: string, run: () => void | Promise<void>) {
   }
 }
 
-const fileOf = (mime: string, originalName: string) => ({ mime, originalName, key: `files/default/26/10/${originalName}`, id: "file_x" });
+const fileOf = (mime: string, originalName: string) => ({
+  mime,
+  originalName,
+  key: `files/default/26/10/${originalName}`,
+  id: "file_x",
+});
 
 async function main() {
   console.log("file-derive-test");
@@ -71,7 +72,13 @@ async function main() {
   });
 
   await check("Office 文档按 mime 或扩展名都能认出（含老 .doc/.xls/.ppt）", () => {
-    assert.equal(isOfficeFile("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "a.bin"), true);
+    assert.equal(
+      isOfficeFile(
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "a.bin",
+      ),
+      true,
+    );
     assert.equal(isOfficeFile("application/octet-stream", "PI-2026.DOCX"), true);
     assert.equal(isOfficeFile("application/octet-stream", "quote.xls"), true);
     assert.equal(isOfficeFile("application/octet-stream", "deck.ppt"), true);
@@ -85,19 +92,39 @@ async function main() {
   });
 
   await check("派生计划：docx 必须有 preview_pdf，缩略图是可选的", () => {
-    const plan = planDerivations(fileOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "PI.docx"));
-    assert.deepEqual(plan.map((item) => [item.kind, item.required]), [["preview_pdf", true], ["thumb", false]]);
+    const plan = planDerivations(
+      fileOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "PI.docx"),
+    );
+    assert.deepEqual(
+      plan.map((item) => [item.kind, item.required]),
+      [
+        ["preview_pdf", true],
+        ["thumb", false],
+      ],
+    );
   });
 
   await check("派生计划：HEIC 必须有 image_jpg；普通图片只要缩略图", () => {
     const heic = planDerivations(fileOf("image/heic", "IMG_1.heic"));
-    assert.deepEqual(heic.map((item) => [item.kind, item.required]), [["image_jpg", true], ["thumb", false]]);
+    assert.deepEqual(
+      heic.map((item) => [item.kind, item.required]),
+      [
+        ["image_jpg", true],
+        ["thumb", false],
+      ],
+    );
     const png = planDerivations(fileOf("image/png", "shot.png"));
-    assert.deepEqual(png.map((item) => [item.kind, item.required]), [["thumb", false]]);
+    assert.deepEqual(
+      png.map((item) => [item.kind, item.required]),
+      [["thumb", false]],
+    );
   });
 
   await check("派生计划：PDF 只出缩略图；ZIP 不产生任何派生（别为压缩包白跑队列）", () => {
-    assert.deepEqual(planDerivations(fileOf("application/pdf", "a.pdf")).map((item) => item.kind), ["thumb"]);
+    assert.deepEqual(
+      planDerivations(fileOf("application/pdf", "a.pdf")).map((item) => item.kind),
+      ["thumb"],
+    );
     assert.deepEqual(planDerivations(fileOf("application/zip", "a.zip")), []);
   });
 
@@ -108,7 +135,9 @@ async function main() {
 
   const driver = new LocalStorageDriver(path.join(os.tmpdir(), `gj-chunk-test-${process.pid}`));
   const uploadId = "upl_test_0001";
-  const parts = ["HEAD-PART-", "MIDDLE-SECTION-", "TAIL"].map((text) => Buffer.from(text.repeat(50), "utf8"));
+  const parts = ["HEAD-PART-", "MIDDLE-SECTION-", "TAIL"].map((text) =>
+    Buffer.from(text.repeat(50), "utf8"),
+  );
 
   await check("分片乱序落盘、按序拼装：拼出来的 sha256 与直传一致", async () => {
     await driver.saveChunk(uploadId, 2, parts[2]);
@@ -129,7 +158,10 @@ async function main() {
     assert.deepEqual(await driver.listChunks(uploadId), []);
     const filesRoot = path.join(driver.getRoot(), "files");
     const entries = await fsp.readdir(filesRoot, { recursive: true });
-    assert.equal(entries.some((item) => String(item).includes(".part")), false);
+    assert.equal(
+      entries.some((item) => String(item).includes(".part")),
+      false,
+    );
   });
 
   await check("非法上传会话 ID 直接拒绝（防 ../ 写到根外）", async () => {
@@ -188,8 +220,14 @@ async function main() {
 
   await check("Windows 上必须优先 soffice.com：soffice.exe 会立刻返回 0 而转换还没跑完", () => {
     const winCandidates = withPlatform("win32", () => libreOfficeCandidates());
-    assert.ok(winCandidates.some((item) => item.endsWith("soffice.com")), "Windows 候选里必须探测 .com");
-    assert.ok(winCandidates.some((item) => item.endsWith("soffice.exe")), "标准安装位置来自 .exe 同目录");
+    assert.ok(
+      winCandidates.some((item) => item.endsWith("soffice.com")),
+      "Windows 候选里必须探测 .com",
+    );
+    assert.ok(
+      winCandidates.some((item) => item.endsWith("soffice.exe")),
+      "标准安装位置来自 .exe 同目录",
+    );
     const comAt = winCandidates.findIndex((item) => item.endsWith("soffice.com"));
     const exeAt = winCandidates.findIndex((item) => item.endsWith("soffice.exe"));
     assert.ok(comAt >= 0 && exeAt >= 0 && comAt < exeAt, ".com 必须排在 .exe 前面");
@@ -200,13 +238,20 @@ async function main() {
   });
 
   await check("Windows 不注入 fontconfig（用了 mac 那份等于告诉 LO 没有字体）", () => {
-    assert.equal(withPlatform("win32", () => fontConfigFile()), "", "win32 必须返回空串");
+    assert.equal(
+      withPlatform("win32", () => fontConfigFile()),
+      "",
+      "win32 必须返回空串",
+    );
     if (process.platform !== "win32") {
       const found = fontConfigFile();
       // 找不到就返回空串（宁可不注入，也不要注入错平台的那份）
       if (found) {
         assert.ok(existsSync(found));
-        assert.match(found, process.platform === "darwin" ? /fonts\.conf$/u : /fonts\.linux\.conf$/u);
+        assert.match(
+          found,
+          process.platform === "darwin" ? /fonts\.conf$/u : /fonts\.linux\.conf$/u,
+        );
       }
     }
   });
@@ -225,7 +270,11 @@ async function main() {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const source = readFileSync(path.join(here, "file-derive.ts"), "utf8");
     assert.match(source, /pathToFileURL\(profileDir\)\.href/u);
-    assert.doesNotMatch(source, /UserInstallation=file:\/\$\{profileDir\}/u, "不能再用字符串拼 file://");
+    assert.doesNotMatch(
+      source,
+      /UserInstallation=file:\/\$\{profileDir\}/u,
+      "不能再用字符串拼 file://",
+    );
   });
 
   await check("Windows 的超时用 taskkill /T 杀进程树（负 pid 在 win32 无效）", () => {
@@ -256,7 +305,7 @@ async function main() {
   await check("外部工具的 stderr 不进用户文案（sips 会回 \"Try 'sips --help'\"）", () => {
     const failed = shortError(
       { code: 1, timedOut: false, stderr: "Try 'sips --help' for help using this tool." },
-      "图片转换失败"
+      "图片转换失败",
     );
     assert.doesNotMatch(failed, /sips|--help/u);
     assert.match(failed, /可下载原文件查看/u);

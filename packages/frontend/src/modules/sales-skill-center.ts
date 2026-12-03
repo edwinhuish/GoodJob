@@ -8,8 +8,11 @@ import { state } from "../prototype-api";
 import { badge, escapeHtml, qs, qsa } from "./shared";
 import { loadAgentSkills } from "./agent";
 import {
-  activateSalesPlaybookFromUi, loadSalesDistillationWorkspace, pauseSalesPlaybookFromUi,
-  publishSalesDistillationFromUi, salesTrainingMaturityLabel
+  activateSalesPlaybookFromUi,
+  loadSalesDistillationWorkspace,
+  pauseSalesPlaybookFromUi,
+  publishSalesDistillationFromUi,
+  salesTrainingMaturityLabel,
 } from "./sales-training";
 import { hasIamCapability } from "./auth";
 
@@ -60,16 +63,21 @@ function renderSalesSkillCenterSkills() {
     box.innerHTML = `<div class="empty-cell">技能目录为空，请点击刷新。</div>`;
     return;
   }
-  box.innerHTML = systemSkills.map((skill) => {
-    const sections = skillInstructionsSections(skill.instructions || "");
-    return `<article class="ssc-card">
+  box.innerHTML = systemSkills
+    .map((skill) => {
+      const sections = skillInstructionsSections(skill.instructions || "");
+      return `<article class="ssc-card">
       <div class="ssc-card-head"><h3>${escapeHtml(skill.name)}</h3><small>V${escapeHtml(skill.version)} · ${escapeHtml(skill.category)}</small></div>
       <div>${badge(skill.status === "active" ? "启用" : skill.status, skill.status === "active" ? "green" : "gray")} <small>${(skill.toolRefs || []).length} 个依赖工具</small></div>
       <p>${escapeHtml(skill.description)}</p>
-      <div class="ssc-tags">${(skill.triggers || []).slice(0, 5).map((trigger) => `<span class="ssc-tag">「${escapeHtml(trigger)}」</span>`).join("")}</div>
+      <div class="ssc-tags">${(skill.triggers || [])
+        .slice(0, 5)
+        .map((trigger) => `<span class="ssc-tag">「${escapeHtml(trigger)}」</span>`)
+        .join("")}</div>
       ${sections.length ? `<details><summary>查看执行指引</summary>${sections.map((section) => `<section><h4>${escapeHtml(section.title)}</h4><ol>${section.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ol></section>`).join("")}</details>` : ""}
     </article>`;
-  }).join("");
+    })
+    .join("");
 }
 
 function renderSalesSkillCenterSales() {
@@ -77,9 +85,14 @@ function renderSalesSkillCenterSales() {
   const box = qs<HTMLElement>("#sscSalesCards");
   if (!metricsBox || !box) return;
   const published = state.salesDistillations.filter((item) => item.status === "published");
-  const totalApplications = state.salesPlaybookActivations.reduce((sum, item) => sum + (item.applicationCount || 0), 0);
-  const totalTasks = state.salesPlaybookActivations.reduce((sum, item) => sum + (item.taskCount || 0), 0);
-  const activeCount = state.salesPlaybookActivations.filter((item) => item.status === "active").length;
+  const totalApplications = state.salesPlaybookActivations.reduce(
+    (sum, item) => sum + (item.applicationCount || 0),
+    0,
+  );
+  const totalTasks = state.salesPlaybookActivations.reduce(
+    (sum, item) => sum + (item.taskCount || 0),
+    0,
+  );
   metricsBox.innerHTML = `
     <div><span>已发布打法</span><b>${published.length}</b></div>
     <div><span>打法应用次数</span><b>${totalApplications}</b></div>
@@ -89,13 +102,16 @@ function renderSalesSkillCenterSales() {
     return;
   }
   const canPublish = hasIamCapability("training.manage");
-  box.innerHTML = published.map((item) => {
-    const activation = state.salesPlaybookActivations.find((entry) => entry.distillationId === item.id);
-    const active = activation?.status === "active";
-    const applyButton = active
-      ? `<button class="btn" type="button" data-ssc-playbook-pause="${escapeHtml(activation!.id)}">停用当前打法</button>`
-      : `<button class="btn primary" type="button" data-ssc-playbook-activate="${escapeHtml(item.id)}">应用到我的 Agent</button>`;
-    return `<article class="ssc-card">
+  box.innerHTML = published
+    .map((item) => {
+      const activation = state.salesPlaybookActivations.find(
+        (entry) => entry.distillationId === item.id,
+      );
+      const active = activation?.status === "active";
+      const applyButton = active
+        ? `<button class="btn" type="button" data-ssc-playbook-pause="${escapeHtml(activation!.id)}">停用当前打法</button>`
+        : `<button class="btn primary" type="button" data-ssc-playbook-activate="${escapeHtml(item.id)}">应用到我的 Agent</button>`;
+      return `<article class="ssc-card">
       <div class="ssc-card-head"><h3>${escapeHtml(item.sourceUserName)}</h3><small>${escapeHtml(item.maturity ? salesTrainingMaturityLabel(item.maturity) : "历史能力")} · ${item.sampleCount || 0} 样本 · 评测 ${item.evaluationScore || "-"}</small></div>
       <div class="ssc-sales-metrics" style="margin:0;border:none;background:none;grid-template-columns:repeat(3,minmax(0,1fr));">
         <div style="border:1px solid #e4eaf3;border-radius:8px;padding:8px 10px;"><span>应用次数</span><b style="font-size:14px;">${activation?.applicationCount || 0}</b></div>
@@ -105,24 +121,48 @@ function renderSalesSkillCenterSales() {
       <div>${item.playbook.map((step) => `<div class="ssc-playbook-row"><b>${escapeHtml(step.stage)}</b><p>${escapeHtml(step.action)}</p></div>`).join("")}</div>
       <div class="head-actions">${canPublish && item.status !== "published" ? `<button class="btn" type="button" data-ssc-publish="${escapeHtml(item.id)}">发布</button>` : ""}${applyButton}</div>
     </article>`;
-  }).join("");
-  qsa<HTMLButtonElement>("[data-ssc-playbook-activate]", box).forEach((button) => button.addEventListener("click", () => void activateSalesPlaybookFromUi(button.dataset.sscPlaybookActivate || "", button)));
-  qsa<HTMLButtonElement>("[data-ssc-playbook-pause]", box).forEach((button) => button.addEventListener("click", () => void pauseSalesPlaybookFromUi(button.dataset.sscPlaybookPause || "", button)));
-  qsa<HTMLButtonElement>("[data-ssc-publish]", box).forEach((button) => button.addEventListener("click", () => void publishSalesDistillationFromUi(button.dataset.sscPublish || "", button)));
+    })
+    .join("");
+  qsa<HTMLButtonElement>("[data-ssc-playbook-activate]", box).forEach((button) =>
+    button.addEventListener(
+      "click",
+      () => void activateSalesPlaybookFromUi(button.dataset.sscPlaybookActivate || "", button),
+    ),
+  );
+  qsa<HTMLButtonElement>("[data-ssc-playbook-pause]", box).forEach((button) =>
+    button.addEventListener(
+      "click",
+      () => void pauseSalesPlaybookFromUi(button.dataset.sscPlaybookPause || "", button),
+    ),
+  );
+  qsa<HTMLButtonElement>("[data-ssc-publish]", box).forEach((button) =>
+    button.addEventListener(
+      "click",
+      () => void publishSalesDistillationFromUi(button.dataset.sscPublish || "", button),
+    ),
+  );
 }
 
 export async function loadSalesSkillCenter() {
   salesSkillCenterTab = "skills";
   try {
     if (!state.agentSkills.length) await loadAgentSkills(false);
-  } catch { /* 技能加载失败不阻塞 */ }
+  } catch {
+    /* 技能加载失败不阻塞 */
+  }
   void loadSalesDistillationWorkspace().catch(() => undefined);
   renderSalesSkillCenter();
 }
 
 export function bindSalesSkillCenterEvents() {
-  qs<HTMLButtonElement>("#sscTabSkillsButton")?.addEventListener("click", () => { salesSkillCenterTab = "skills"; renderSalesSkillCenter(); });
-  qs<HTMLButtonElement>("#sscTabSalesButton")?.addEventListener("click", () => { salesSkillCenterTab = "sales"; renderSalesSkillCenter(); });
+  qs<HTMLButtonElement>("#sscTabSkillsButton")?.addEventListener("click", () => {
+    salesSkillCenterTab = "skills";
+    renderSalesSkillCenter();
+  });
+  qs<HTMLButtonElement>("#sscTabSalesButton")?.addEventListener("click", () => {
+    salesSkillCenterTab = "sales";
+    renderSalesSkillCenter();
+  });
   qs<HTMLButtonElement>("#sscRefreshButton")?.addEventListener("click", () => {
     state.agentSkills = [];
     void loadSalesSkillCenter();

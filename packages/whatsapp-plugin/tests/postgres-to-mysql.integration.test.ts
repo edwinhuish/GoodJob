@@ -11,7 +11,7 @@ import { Repository } from "../src/server/db/repository";
 import { seed, seedDemo } from "../src/server/db/seed";
 import {
   migrateCommunicationSnapshot,
-  prepareMysqlCommunicationTarget
+  prepareMysqlCommunicationTarget,
 } from "../src/server/scripts/migrate-postgres-to-mysql";
 
 const mysqlUrl = process.env.TEST_MYSQL_MIGRATION_DATABASE_URL?.trim();
@@ -33,7 +33,7 @@ describeMigration("PostgreSQL to MySQL Communication migration", () => {
       ...inMemoryDatabasePaths(directory),
       sessionMasterKey: randomBytes(32).toString("base64"),
       seedDemo: false,
-      allowPrivateAiEndpoints: false
+      allowPrivateAiEndpoints: false,
     };
     source = await createDatabase(sourceConfig);
     await migrate(source);
@@ -46,7 +46,7 @@ describeMigration("PostgreSQL to MySQL Communication migration", () => {
       provider: "meta",
       phone: "+12025550999",
       riskAccepted: true,
-      ownerUserId: "migration-user"
+      ownerUserId: "migration-user",
     });
     protectedAccountId = account.id;
     await repository.setSessionValue(account.id, "creds", "primary", "encrypted-migration-session");
@@ -59,7 +59,7 @@ describeMigration("PostgreSQL to MySQL Communication migration", () => {
       verifyTokenDigest: "verify-token-digest",
       verifyTokenMask: "****oken",
       webhookKey: "migration-webhook-key",
-      ownerUserId: "migration-user"
+      ownerUserId: "migration-user",
     });
     await repository.upsertMetaConfiguration({
       accountId: account.id,
@@ -68,11 +68,17 @@ describeMigration("PostgreSQL to MySQL Communication migration", () => {
       phoneNumberId: "migration-phone-number",
       accessTokenCipher: "encrypted-access-token",
       accessTokenMask: "****oken",
-      graphApiVersion: "v23.0"
+      graphApiVersion: "v23.0",
     });
-    await repository.audit("migration.fixture", "account", account.id, "success", { preserved: true });
+    await repository.audit("migration.fixture", "account", account.id, "success", {
+      preserved: true,
+    });
 
-    target = await createDatabase({ ...sourceConfig, databaseClient: "mysql", databaseUrl: mysqlUrl });
+    target = await createDatabase({
+      ...sourceConfig,
+      databaseClient: "mysql",
+      databaseUrl: mysqlUrl,
+    });
     await target.exec("CREATE TABLE contacts (id VARCHAR(191) PRIMARY KEY) ENGINE=InnoDB");
     try {
       await prepareMysqlCommunicationTarget(target);
@@ -89,50 +95,68 @@ describeMigration("PostgreSQL to MySQL Communication migration", () => {
 
   it("copies every table in small pages and records a verified cutover", async () => {
     expect(unownedCollisionRejected).toBe(true);
-    const summaries = await migrateCommunicationSnapshot(source, target, { apply: true, batchSize: 2 });
+    const summaries = await migrateCommunicationSnapshot(source, target, {
+      apply: true,
+      batchSize: 2,
+    });
     expect(summaries).toHaveLength(15);
     expect(summaries.find((item) => item.table === "channel_accounts")?.rows).toBe(3);
     expect(summaries.find((item) => item.table === "provider_session_keys")?.rows).toBe(2);
 
     const repository = new Repository(target);
     expect(await repository.getSessionValue(protectedAccountId, "creds", "primary")).toBe(
-      "encrypted-migration-session"
+      "encrypted-migration-session",
     );
     const meta = await repository.getMetaCredentialSecret(protectedAccountId);
     expect(meta).toMatchObject({
       appSecretCipher: "encrypted-app-secret",
-      accessTokenCipher: "encrypted-access-token"
+      accessTokenCipher: "encrypted-access-token",
     });
-    expect((await target.query("SELECT id FROM communication_data_migrations")).rows).toHaveLength(1);
+    expect((await target.query("SELECT id FROM communication_data_migrations")).rows).toHaveLength(
+      1,
+    );
   });
 
   it("supports read-only re-verification and blocks a second destructive apply", async () => {
-    await expect(migrateCommunicationSnapshot(source, target, { apply: false, batchSize: 2 })).resolves.toHaveLength(15);
-    await expect(migrateCommunicationSnapshot(source, target, { apply: true, batchSize: 2 })).rejects.toThrow(
-      /already complete/u
-    );
     await expect(
-      migrateCommunicationSnapshot(source, target, { apply: true, resumeCompleted: true, batchSize: 2 })
+      migrateCommunicationSnapshot(source, target, { apply: false, batchSize: 2 }),
     ).resolves.toHaveLength(15);
-    expect((await target.query("SELECT id FROM communication_data_migrations")).rows).toHaveLength(1);
+    await expect(
+      migrateCommunicationSnapshot(source, target, { apply: true, batchSize: 2 }),
+    ).rejects.toThrow(/already complete/u);
+    await expect(
+      migrateCommunicationSnapshot(source, target, {
+        apply: true,
+        resumeCompleted: true,
+        batchSize: 2,
+      }),
+    ).resolves.toHaveLength(15);
+    expect((await target.query("SELECT id FROM communication_data_migrations")).rows).toHaveLength(
+      1,
+    );
   });
 
   it("refuses a completed resume when the legacy source changed after rollback", async () => {
     await source.query("UPDATE audit_logs SET details_json='{}' WHERE action='migration.fixture'");
     await expect(
-      migrateCommunicationSnapshot(source, target, { apply: true, resumeCompleted: true, batchSize: 2 })
+      migrateCommunicationSnapshot(source, target, {
+        apply: true,
+        resumeCompleted: true,
+        batchSize: 2,
+      }),
     ).rejects.toThrow(/Verification failed for audit_logs/u);
-    await source.query(
-      "UPDATE audit_logs SET details_json=$1 WHERE action='migration.fixture'",
-      [JSON.stringify({ preserved: true })]
-    );
-    await expect(migrateCommunicationSnapshot(source, target, { apply: false, batchSize: 2 })).resolves.toHaveLength(15);
+    await source.query("UPDATE audit_logs SET details_json=$1 WHERE action='migration.fixture'", [
+      JSON.stringify({ preserved: true }),
+    ]);
+    await expect(
+      migrateCommunicationSnapshot(source, target, { apply: false, batchSize: 2 }),
+    ).resolves.toHaveLength(15);
   });
 
   it("detects target drift by row count, primary keys, and full content", async () => {
     await target.query("UPDATE audit_logs SET details_json='{}' WHERE action='migration.fixture'");
-    await expect(migrateCommunicationSnapshot(source, target, { apply: false, batchSize: 2 })).rejects.toThrow(
-      /Verification failed for audit_logs/u
-    );
+    await expect(
+      migrateCommunicationSnapshot(source, target, { apply: false, batchSize: 2 }),
+    ).rejects.toThrow(/Verification failed for audit_logs/u);
   });
 });

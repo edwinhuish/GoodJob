@@ -10,7 +10,7 @@ export {
   assertObjectScope,
   authorize,
   rejectClientScopeSelectors,
-  resolveDataScope
+  resolveDataScope,
 } from "./authorization.js";
 
 const scrypt = promisify(scryptCallback);
@@ -34,8 +34,8 @@ const EPHEMERAL_DEVELOPMENT_SECRET = randomBytes(48).toString("base64url");
 export const AUTH_COOKIE_NAME = "gj_session";
 export const CSRF_COOKIE_NAME = "gj_csrf";
 
-export type IamActor = Pick<SessionUser, "id" | "teamId" | "role"> & Partial<Pick<SessionUser,
-  "iamPermissions" | "iamRoleNames" | "iamSource" | "iamDataScope">>;
+export type IamActor = Pick<SessionUser, "id" | "teamId" | "role"> &
+  Partial<Pick<SessionUser, "iamPermissions" | "iamRoleNames" | "iamSource" | "iamDataScope">>;
 
 function jwtSecret() {
   const configured = process.env.JWT_SECRET?.trim();
@@ -59,7 +59,10 @@ export function userExpired(user: { expiresAt?: string }) {
 
 export function validateAuthSecurity() {
   jwtSecret();
-  if (process.env.NODE_ENV === "production" && (process.env.PLATFORM_MFA_ENCRYPTION_KEY?.trim().length || 0) < 32) {
+  if (
+    process.env.NODE_ENV === "production" &&
+    (process.env.PLATFORM_MFA_ENCRYPTION_KEY?.trim().length || 0) < 32
+  ) {
     throw new Error("生产环境必须配置至少 32 个字符的 PLATFORM_MFA_ENCRYPTION_KEY");
   }
 }
@@ -79,6 +82,8 @@ interface TokenClaims {
 }
 
 declare global {
+  // Express 的类型扩展必须走 namespace 声明合并
+  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       user?: SessionUser;
@@ -120,53 +125,65 @@ export function publicUser(user: ReturnType<typeof getStore>["users"][number]): 
     lastDevelopmentEmailAt: user.lastDevelopmentEmailAt || "",
     lastDevelopmentEmailTo: user.lastDevelopmentEmailTo || "",
     lastDevelopmentEmailSubject: user.lastDevelopmentEmailSubject || "",
-    theme: user.theme || ""
+    theme: user.theme || "",
   };
 }
 
-export function signToken(user: SessionUser, context: { mfaVerified?: boolean; ttlSeconds?: number } = {}): string {
-  return jwt.sign(
-    { ver: user.authVersion, mfa: context.mfaVerified === true },
-    jwtSecret(),
-    {
-      subject: user.id,
-      issuer: TOKEN_ISSUER,
-      audience: TOKEN_AUDIENCE,
-      expiresIn: context.ttlSeconds ?? TOKEN_TTL_SECONDS,
-      jwtid: randomBytes(16).toString("hex"),
-      algorithm: "HS256"
-    }
-  );
+export function signToken(
+  user: SessionUser,
+  context: { mfaVerified?: boolean; ttlSeconds?: number } = {},
+): string {
+  return jwt.sign({ ver: user.authVersion, mfa: context.mfaVerified === true }, jwtSecret(), {
+    subject: user.id,
+    issuer: TOKEN_ISSUER,
+    audience: TOKEN_AUDIENCE,
+    expiresIn: context.ttlSeconds ?? TOKEN_TTL_SECONDS,
+    jwtid: randomBytes(16).toString("hex"),
+    algorithm: "HS256",
+  });
 }
 
 export function signMfaSetupToken(user: SessionUser): string {
-  return jwt.sign(
-    { ver: user.authVersion, purpose: "platform_mfa_setup" },
-    jwtSecret(),
-    { subject: user.id, issuer: TOKEN_ISSUER, audience: TOKEN_AUDIENCE, expiresIn: 10 * 60, algorithm: "HS256" }
-  );
+  return jwt.sign({ ver: user.authVersion, purpose: "platform_mfa_setup" }, jwtSecret(), {
+    subject: user.id,
+    issuer: TOKEN_ISSUER,
+    audience: TOKEN_AUDIENCE,
+    expiresIn: 10 * 60,
+    algorithm: "HS256",
+  });
 }
 
 export function verifyMfaSetupToken(token: string) {
   try {
-    const claims = jwt.verify(token, jwtSecret(), { issuer: TOKEN_ISSUER, audience: TOKEN_AUDIENCE, algorithms: ["HS256"] }) as TokenClaims;
+    const claims = jwt.verify(token, jwtSecret(), {
+      issuer: TOKEN_ISSUER,
+      audience: TOKEN_AUDIENCE,
+      algorithms: ["HS256"],
+    }) as TokenClaims;
     if (claims.purpose !== "platform_mfa_setup" || !claims.sub) return null;
     return { userId: claims.sub, authVersion: Number(claims.ver || 1) };
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 function parseCookies(header = "") {
-  return Object.fromEntries(header.split(";").map((part) => {
-    const index = part.indexOf("=");
-    if (index < 0) return ["", ""];
-    const key = part.slice(0, index).trim();
-    const rawValue = part.slice(index + 1).trim();
-    try {
-      return [key, decodeURIComponent(rawValue)];
-    } catch {
-      return [key, ""];
-    }
-  }).filter(([key]) => key));
+  return Object.fromEntries(
+    header
+      .split(";")
+      .map((part) => {
+        const index = part.indexOf("=");
+        if (index < 0) return ["", ""];
+        const key = part.slice(0, index).trim();
+        const rawValue = part.slice(index + 1).trim();
+        try {
+          return [key, decodeURIComponent(rawValue)];
+        } catch {
+          return [key, ""];
+        }
+      })
+      .filter(([key]) => key),
+  );
 }
 
 function requestToken(req: Request) {
@@ -187,7 +204,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     claims = jwt.verify(token, jwtSecret(), {
       issuer: TOKEN_ISSUER,
       audience: TOKEN_AUDIENCE,
-      algorithms: ["HS256"]
+      algorithms: ["HS256"],
     }) as TokenClaims;
   } catch {
     res.status(401).json({ message: "登录已过期" });
@@ -198,7 +215,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     return;
   }
   const user = getStore().users.find((item) => item.id === claims.sub);
-  if (!user || user.status !== "active" || Number(user.authVersion || 1) !== Number(claims.ver || 1)) {
+  if (
+    !user ||
+    user.status !== "active" ||
+    Number(user.authVersion || 1) !== Number(claims.ver || 1)
+  ) {
     res.status(401).json({ message: "登录状态已失效，请重新登录" });
     return;
   }
@@ -222,7 +243,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       req.user.iamSource = snapshot.source;
     }
     // 运维 MFA（扫码/6 位码）默认关闭：只有显式设置 PLATFORM_MFA_ENFORCED=true 才要求平台身份完成 MFA。
-    if (req.user.iamSource === "platform" && getStore().platformMfa && process.env.PLATFORM_MFA_ENFORCED === "true") {
+    if (
+      req.user.iamSource === "platform" &&
+      getStore().platformMfa &&
+      process.env.PLATFORM_MFA_ENFORCED === "true"
+    ) {
       const mfa = await getStore().platformMfa!.status(req.user);
       if (mfa.required && claims.mfa !== true) {
         res.status(401).json({ message: "平台运维会话需要完成 MFA 验证" });
@@ -237,8 +262,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     const cookies = parseCookies(req.headers.cookie);
     const csrfCookie = cookies[CSRF_COOKIE_NAME] || "";
     const csrfHeader = String(req.headers["x-csrf-token"] || "");
-    if (!csrfCookie || !csrfHeader || csrfCookie.length !== csrfHeader.length
-      || !timingSafeEqual(Buffer.from(csrfCookie), Buffer.from(csrfHeader))) {
+    if (
+      !csrfCookie ||
+      !csrfHeader ||
+      csrfCookie.length !== csrfHeader.length ||
+      !timingSafeEqual(Buffer.from(csrfCookie), Buffer.from(csrfHeader))
+    ) {
       res.status(403).json({ message: "安全校验失败，请刷新页面后重试" });
       return;
     }
@@ -256,7 +285,7 @@ export function hasIamPermission(user: IamActor | undefined, permissionCode: str
 export function hasIamScope(
   user: IamActor | undefined,
   permissionCode: string,
-  acceptedScopes: Array<"self" | "org_unit" | "org_subtree" | "tenant" | "public_pool">
+  acceptedScopes: Array<"self" | "org_unit" | "org_subtree" | "tenant" | "public_pool">,
 ) {
   if (!user) return false;
   const scopes = user.iamPermissions?.[permissionCode];
@@ -276,7 +305,7 @@ export function createCsrfToken() {
 
 export async function hashPassword(password: string) {
   const salt = randomBytes(16);
-  const derived = await scrypt(password, salt, 64) as Buffer;
+  const derived = (await scrypt(password, salt, 64)) as Buffer;
   return `scrypt$${salt.toString("base64url")}$${derived.toString("base64url")}`;
 }
 
@@ -289,10 +318,14 @@ export async function verifyPassword(stored: string, supplied: string) {
   const [, saltValue, hashValue] = stored.split("$");
   if (!saltValue || !hashValue) return { valid: false, needsUpgrade: false };
   const expected = Buffer.from(hashValue, "base64url");
-  const actual = await scrypt(supplied, Buffer.from(saltValue, "base64url"), expected.length) as Buffer;
+  const actual = (await scrypt(
+    supplied,
+    Buffer.from(saltValue, "base64url"),
+    expected.length,
+  )) as Buffer;
   return {
     valid: actual.length === expected.length && timingSafeEqual(actual, expected),
-    needsUpgrade: false
+    needsUpgrade: false,
   };
 }
 
@@ -302,7 +335,7 @@ export function sessionCookieOptions() {
     secure: secureCookies(),
     sameSite: "strict" as const,
     maxAge: TOKEN_TTL_SECONDS * 1000,
-    path: "/"
+    path: "/",
   };
 }
 
@@ -312,14 +345,16 @@ export function csrfCookieOptions() {
     secure: secureCookies(),
     sameSite: "strict" as const,
     maxAge: TOKEN_TTL_SECONDS * 1000,
-    path: "/"
+    path: "/",
   };
 }
 
 export function canSeeOwner(user: IamActor, ownerId: string, teamId: string) {
   if (user.iamDataScope) {
-    return teamId === user.teamId
-      && (user.iamDataScope.tenantWide || user.iamDataScope.ownerIds.includes(ownerId));
+    return (
+      teamId === user.teamId &&
+      (user.iamDataScope.tenantWide || user.iamDataScope.ownerIds.includes(ownerId))
+    );
   }
   if (isPlatformIdentity(user)) return false;
   if (user.iamPermissions) return false;
@@ -341,14 +376,18 @@ export function canManageAccounts(user?: SessionUser) {
 }
 
 export function canManageRole(operator: SessionUser, targetRole: string) {
-  return hasIamPermission(operator, "member.manage")
-    && !isPlatformIdentity(operator)
-    && ["sales", "manager"].includes(targetRole);
+  return (
+    hasIamPermission(operator, "member.manage") &&
+    !isPlatformIdentity(operator) &&
+    ["sales", "manager"].includes(targetRole)
+  );
 }
 
 export function canManageAccount(operator: SessionUser, target: SessionUser) {
-  return hasIamPermission(operator, "member.manage")
-    && !isPlatformIdentity(operator)
-    && target.teamId === operator.teamId
-    && target.role !== "super_admin";
+  return (
+    hasIamPermission(operator, "member.manage") &&
+    !isPlatformIdentity(operator) &&
+    target.teamId === operator.teamId &&
+    target.role !== "super_admin"
+  );
 }

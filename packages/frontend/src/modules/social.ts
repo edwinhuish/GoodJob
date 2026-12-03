@@ -9,18 +9,63 @@ import { escapeHtml, qs } from "./shared";
 import { api, setButtonPending, toast } from "./ui";
 
 // ---------- 类型 ----------
-interface SocialPage { id: string; name: string; category: string; pictureUrl: string; tasks: string[]; leadgenSubscribed: boolean; hasToken: boolean }
-interface SocialAdAccount { id: string; accountId: string; name: string; currency: string; status: number; business: string }
-interface SocialConnection {
-  id: string; platform: string; fbUserId: string; name: string; pictureUrl: string;
-  connectedBy: string; connectedByName: string; connectedAt: string; refreshedAt: string; tokenExpiresAt: string;
-  grantedScopes: string[]; declinedScopes: string[]; pages: SocialPage[]; adAccounts: SocialAdAccount[];
+interface SocialPage {
+  id: string;
+  name: string;
+  category: string;
+  pictureUrl: string;
+  tasks: string[];
+  leadgenSubscribed: boolean;
+  hasToken: boolean;
 }
-interface SocialLeadgenLog { id: string; at: string; via: string; pageId: string; formId: string; leadgenId: string; leadId: string; status: string; message: string }
+interface SocialAdAccount {
+  id: string;
+  accountId: string;
+  name: string;
+  currency: string;
+  status: number;
+  business: string;
+}
+interface SocialConnection {
+  id: string;
+  platform: string;
+  fbUserId: string;
+  name: string;
+  pictureUrl: string;
+  connectedBy: string;
+  connectedByName: string;
+  connectedAt: string;
+  refreshedAt: string;
+  tokenExpiresAt: string;
+  grantedScopes: string[];
+  declinedScopes: string[];
+  pages: SocialPage[];
+  adAccounts: SocialAdAccount[];
+}
+interface SocialLeadgenLog {
+  id: string;
+  at: string;
+  via: string;
+  pageId: string;
+  formId: string;
+  leadgenId: string;
+  leadId: string;
+  status: string;
+  message: string;
+}
 interface SocialOverview {
   meta: {
-    configured: boolean; appId: string; graphVersion: string; leadOwnerId: string; secretSet: boolean; verifyToken: string; scopes: string[];
-    redirectUri: string; webhookUrl: string; deauthorizeUrl: string; dataDeletionUrl: string;
+    configured: boolean;
+    appId: string;
+    graphVersion: string;
+    leadOwnerId: string;
+    secretSet: boolean;
+    verifyToken: string;
+    scopes: string[];
+    redirectUri: string;
+    webhookUrl: string;
+    deauthorizeUrl: string;
+    dataDeletionUrl: string;
   };
   connections: SocialConnection[];
   leadgen: { recent: SocialLeadgenLog[]; today: number; total: number };
@@ -35,17 +80,25 @@ let selectedAdAccountId = "";
 let adsRange = "last_30d";
 let socialBound = false;
 
-const PLATFORMS: Array<{ key: string; name: string; note: string; ready: boolean; mark: string }> = [
-  { key: "facebook", name: "Facebook", note: "主页、帖子、广告、表单线索", ready: true, mark: "f" },
-  { key: "instagram", name: "Instagram", note: "专业账号内容与私信", ready: false, mark: "IG" },
-  { key: "linkedin", name: "LinkedIn", note: "公司主页与线索表单", ready: false, mark: "in" },
-  { key: "tiktok", name: "TikTok", note: "企业号与线索广告", ready: false, mark: "TT" },
-  { key: "youtube", name: "YouTube", note: "频道数据", ready: false, mark: "YT" },
-  { key: "x", name: "X", note: "账号与互动", ready: false, mark: "X" }
-];
+const PLATFORMS: Array<{ key: string; name: string; note: string; ready: boolean; mark: string }> =
+  [
+    {
+      key: "facebook",
+      name: "Facebook",
+      note: "主页、帖子、广告、表单线索",
+      ready: true,
+      mark: "f",
+    },
+    { key: "instagram", name: "Instagram", note: "专业账号内容与私信", ready: false, mark: "IG" },
+    { key: "linkedin", name: "LinkedIn", note: "公司主页与线索表单", ready: false, mark: "in" },
+    { key: "tiktok", name: "TikTok", note: "企业号与线索广告", ready: false, mark: "TT" },
+    { key: "youtube", name: "YouTube", note: "频道数据", ready: false, mark: "YT" },
+    { key: "x", name: "X", note: "账号与互动", ready: false, mark: "X" },
+  ];
 
 const fmtNum = (value: number) => (Number.isFinite(value) ? value.toLocaleString("en-US") : "0");
-const fmtMoney = (value: number, currency = "") => `${currency ? `${currency} ` : ""}${(Number(value) || 0).toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
+const fmtMoney = (value: number, currency = "") =>
+  `${currency ? `${currency} ` : ""}${(Number(value) || 0).toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
 function fmtTime(value: string) {
   if (!value) return "—";
   const date = new Date(value);
@@ -55,11 +108,15 @@ function fmtTime(value: string) {
 }
 
 function allPages() {
-  return (overview?.connections || []).flatMap((connection) => connection.pages.map((page) => ({ ...page, owner: connection.name })));
+  return (overview?.connections || []).flatMap((connection) =>
+    connection.pages.map((page) => ({ ...page, owner: connection.name })),
+  );
 }
 
 function allAdAccounts() {
-  return (overview?.connections || []).flatMap((connection) => connection.adAccounts.map((account) => ({ ...account, owner: connection.name })));
+  return (overview?.connections || []).flatMap((connection) =>
+    connection.adAccounts.map((account) => ({ ...account, owner: connection.name })),
+  );
 }
 
 async function loadOverview(force = false) {
@@ -88,9 +145,18 @@ function needConnection(view: string) {
   const box = root(view);
   if (!box) return true;
   if (!overview?.meta.configured || !overview.connections.length) {
-    box.innerHTML = head(view === "social-ads" ? "广告投放" : view === "social-forms" ? "表单线索" : "主页与内容", "先连接 Facebook 账号") +
-      emptyBlock("还没有连接 Facebook", overview?.meta.configured ? "到「账号连接」点「连接 Facebook 账号」，授权后这里会显示你管理的主页和广告账户。" : "管理员先在「账号连接」里填写 Meta 应用信息，然后连接账号。",
-        '<button class="btn primary" type="button" data-sm-go="social">去连接</button>');
+    box.innerHTML =
+      head(
+        view === "social-ads" ? "广告投放" : view === "social-forms" ? "表单线索" : "主页与内容",
+        "先连接 Facebook 账号",
+      ) +
+      emptyBlock(
+        "还没有连接 Facebook",
+        overview?.meta.configured
+          ? "到「账号连接」点「连接 Facebook 账号」，授权后这里会显示你管理的主页和广告账户。"
+          : "管理员先在「账号连接」里填写 Meta 应用信息，然后连接账号。",
+        '<button class="btn primary" type="button" data-sm-go="social">去连接</button>',
+      );
     return true;
   }
   return false;
@@ -104,7 +170,13 @@ function renderAccounts() {
   const connections = overview.connections;
   const platformCards = PLATFORMS.map((platform) => {
     const count = platform.key === "facebook" ? connections.length : 0;
-    const status = !platform.ready ? "即将支持" : !meta.configured ? "待配置应用" : count ? `已连接 ${count} 个账号` : "未连接";
+    const status = !platform.ready
+      ? "即将支持"
+      : !meta.configured
+        ? "待配置应用"
+        : count
+          ? `已连接 ${count} 个账号`
+          : "未连接";
     return `<div class="sm-platform" data-ready="${platform.ready ? "1" : "0"}" data-on="${count ? "1" : "0"}" data-p="${platform.key}">
       <span class="sm-mark" data-p="${platform.key}">${escapeHtml(platform.mark)}</span>
       <div><b>${escapeHtml(platform.name)}</b><small>${escapeHtml(platform.note)}</small></div>
@@ -125,7 +197,9 @@ function renderAccounts() {
         ${copyField("授权回调（有效 OAuth 跳转 URI）", meta.redirectUri)}
         ${meta.configured ? copyField("取消授权回调", meta.deauthorizeUrl) + copyField("数据删除请求地址", meta.dataDeletionUrl) : '<p class="sm-note">保存应用后，这里会生成取消授权回调、数据删除请求和 Webhook 地址。</p>'}
       </div>
-      ${overview.canManage ? `
+      ${
+        overview.canManage
+          ? `
       <div class="sm-form">
         <label><span>App ID</span><input id="smAppId" inputmode="numeric" value="${escapeHtml(meta.appId)}" placeholder="例如 1234567890123"></label>
         <label><span>App Secret</span><input id="smAppSecret" type="password" autocomplete="new-password" placeholder="${meta.secretSet ? "已保存，留空不修改" : "应用设置 → 基本 → 应用密钥"}"></label>
@@ -133,13 +207,20 @@ function renderAccounts() {
         <label><span>表单线索归属</span><select id="smLeadOwner"><option value="">授权这个主页的人</option>${overview.owners.map((owner) => `<option value="${escapeHtml(owner.id)}" ${owner.id === meta.leadOwnerId ? "selected" : ""}>${escapeHtml(owner.name)}</option>`).join("")}</select></label>
       </div>
       <div class="sm-actions"><button class="btn primary" type="button" id="smSaveApp">保存应用配置</button>${meta.configured ? '<button class="btn" type="button" data-sm-toggle-setup>收起</button>' : ""}</div>`
-      : '<p class="sm-note">需要管理员来配置应用。</p>'}
+          : '<p class="sm-note">需要管理员来配置应用。</p>'
+      }
     </section>`;
 
-  const list = connections.length ? connections.map((connection) => {
-    const expires = connection.tokenExpiresAt ? `授权有效期至 ${fmtTime(connection.tokenExpiresAt).slice(0, 10)}` : "长期有效";
-    const missing = connection.declinedScopes.filter((scope) => overview!.meta.scopes.includes(scope));
-    return `<article class="sm-conn">
+  const list = connections.length
+    ? connections
+        .map((connection) => {
+          const expires = connection.tokenExpiresAt
+            ? `授权有效期至 ${fmtTime(connection.tokenExpiresAt).slice(0, 10)}`
+            : "长期有效";
+          const missing = connection.declinedScopes.filter((scope) =>
+            overview!.meta.scopes.includes(scope),
+          );
+          return `<article class="sm-conn">
       <div class="sm-conn-main">
         ${connection.pictureUrl ? `<img src="${escapeHtml(connection.pictureUrl)}" alt="" referrerpolicy="no-referrer">` : `<span class="sm-avatar">${escapeHtml(connection.name.slice(0, 1))}</span>`}
         <div>
@@ -155,11 +236,21 @@ function renderAccounts() {
       ${missing.length ? `<p class="sm-warn">授权时没有勾选：${escapeHtml(missing.join("、"))}。相关功能会不可用，重新连接时勾选即可。</p>` : ""}
       <div class="sm-chips">${connection.pages.map((page) => `<button type="button" class="sm-chip" data-sm-page="${escapeHtml(page.id)}">${page.pictureUrl ? `<img src="${escapeHtml(page.pictureUrl)}" alt="" referrerpolicy="no-referrer">` : ""}${escapeHtml(page.name)}${page.leadgenSubscribed ? "<i>表单直连</i>" : ""}</button>`).join("")}${connection.adAccounts.map((account) => `<button type="button" class="sm-chip is-ad" data-sm-ad="${escapeHtml(account.id)}">广告 · ${escapeHtml(account.name)}</button>`).join("")}</div>
     </article>`;
-  }).join("") : emptyBlock("还没有连接的 Facebook 账号", meta.configured ? "点「连接 Facebook 账号」，用 Facebook 官方授权页登录并勾选权限。CRM 只读取你授权的主页、广告和表单数据。" : "管理员先完成上面的 Meta 应用配置。");
+        })
+        .join("")
+    : emptyBlock(
+        "还没有连接的 Facebook 账号",
+        meta.configured
+          ? "点「连接 Facebook 账号」，用 Facebook 官方授权页登录并勾选权限。CRM 只读取你授权的主页、广告和表单数据。"
+          : "管理员先完成上面的 Meta 应用配置。",
+      );
 
   box.innerHTML = `
-    ${head("社媒账号", "连接公司的社媒账号，在 CRM 里查看主页、广告和表单线索。全部走平台官方授权接口。",
-      `${meta.configured && overview.canManage ? '<button class="btn" type="button" data-sm-toggle-setup>Meta 应用设置</button>' : ""}${meta.configured && overview.canConnect ? '<button class="btn primary" type="button" id="smConnect">连接 Facebook 账号</button>' : ""}`)}
+    ${head(
+      "社媒账号",
+      "连接公司的社媒账号，在 CRM 里查看主页、广告和表单线索。全部走平台官方授权接口。",
+      `${meta.configured && overview.canManage ? '<button class="btn" type="button" data-sm-toggle-setup>Meta 应用设置</button>' : ""}${meta.configured && overview.canConnect ? '<button class="btn primary" type="button" id="smConnect">连接 Facebook 账号</button>' : ""}`,
+    )}
     <div class="sm-platforms">${platformCards}</div>
     ${setup}
     <section class="sm-section"><h2>Facebook 账号</h2>${list}</section>
@@ -175,52 +266,150 @@ async function renderPages() {
   if (!box || needConnection("social-pages")) return;
   const pages = allPages();
   if (!pages.some((page) => page.id === selectedPageId)) selectedPageId = pages[0]?.id || "";
-  const picker = pages.map((page) => `<button type="button" class="sm-tab" data-sm-page-pick="${escapeHtml(page.id)}" aria-pressed="${page.id === selectedPageId}">${escapeHtml(page.name)}</button>`).join("");
+  const picker = pages
+    .map(
+      (page) =>
+        `<button type="button" class="sm-tab" data-sm-page-pick="${escapeHtml(page.id)}" aria-pressed="${page.id === selectedPageId}">${escapeHtml(page.name)}</button>`,
+    )
+    .join("");
   box.innerHTML = `${head("主页与内容", "查看主页数据和最近发布的帖子。发帖、回复请在 Meta Business Suite 里操作。", `<a class="btn" href="https://business.facebook.com/latest/home" target="_blank" rel="noopener noreferrer">打开 Meta Business Suite</a>`)}
     <div class="sm-tabs">${picker || '<span class="sm-note">这个账号没有可管理的主页</span>'}</div>
     <div id="smPageBody"><div class="sm-loading">正在读取主页…</div></div>`;
   if (!selectedPageId) return;
   try {
-    const data = await api<{ page: { id: string; name: string; category: string; about: string; link: string; fans: number; followers: number; pictureUrl: string; coverUrl: string; leadgenSubscribed: boolean }; posts: Array<{ id: string; message: string; createdAt: string; permalink: string; picture: string; reactions: number; comments: number; shares: number }> }>(`/api/social/meta/pages/${encodeURIComponent(selectedPageId)}`);
+    const data = await api<{
+      page: {
+        id: string;
+        name: string;
+        category: string;
+        about: string;
+        link: string;
+        fans: number;
+        followers: number;
+        pictureUrl: string;
+        coverUrl: string;
+        leadgenSubscribed: boolean;
+      };
+      posts: Array<{
+        id: string;
+        message: string;
+        createdAt: string;
+        permalink: string;
+        picture: string;
+        reactions: number;
+        comments: number;
+        shares: number;
+      }>;
+    }>(`/api/social/meta/pages/${encodeURIComponent(selectedPageId)}`);
     const body = qs<HTMLElement>("#smPageBody");
     if (!body) return;
     const page = data.page;
     body.innerHTML = `
       <section class="sm-page-hero" ${page.coverUrl ? `style="--cover:url('${escapeHtml(page.coverUrl)}')"` : ""}>
         ${page.pictureUrl ? `<img src="${escapeHtml(page.pictureUrl)}" alt="" referrerpolicy="no-referrer">` : `<span class="sm-avatar big">${escapeHtml(page.name.slice(0, 1))}</span>`}
-        <div class="sm-page-id"><h2>${escapeHtml(page.name)}</h2><p>${escapeHtml(page.category)}${page.link ? `　<a href="${escapeHtml(page.link)}" target="_blank" rel="noopener noreferrer">在 Facebook 打开</a>` : ""}</p>${page.about ? `<p class="sm-about">${escapeHtml(page.about)}</p>` : ""}</div>
+        <div class="sm-page-id"><h2>${escapeHtml(page.name)}</h2><p>${escapeHtml(page.category)}${page.link ? ` <a href="${escapeHtml(page.link)}" target="_blank" rel="noopener noreferrer">在 Facebook 打开</a>` : ""}</p>${page.about ? `<p class="sm-about">${escapeHtml(page.about)}</p>` : ""}</div>
         <dl class="sm-kpis"><div><dt>关注</dt><dd>${fmtNum(page.followers)}</dd></div><div><dt>点赞</dt><dd>${fmtNum(page.fans)}</dd></div><div><dt>表单直连</dt><dd class="${page.leadgenSubscribed ? "ok" : ""}">${page.leadgenSubscribed ? "已开启" : "未开启"}</dd></div></dl>
       </section>
       <h3 class="sm-sub">最近的帖子</h3>
-      ${data.posts.length ? `<div class="sm-posts">${data.posts.map((post) => `
+      ${
+        data.posts.length
+          ? `<div class="sm-posts">${data.posts
+              .map(
+                (post) => `
         <article class="sm-post">
           ${post.picture ? `<div class="sm-post-img" style="background-image:url('${escapeHtml(post.picture)}')"></div>` : ""}
           <p>${escapeHtml(post.message || "（没有文字内容）")}</p>
           <footer><span>${fmtTime(post.createdAt)}</span><span>赞 ${fmtNum(post.reactions)}</span><span>评论 ${fmtNum(post.comments)}</span><span>分享 ${fmtNum(post.shares)}</span>${post.permalink ? `<a href="${escapeHtml(post.permalink)}" target="_blank" rel="noopener noreferrer">查看</a>` : ""}</footer>
-        </article>`).join("")}</div>` : emptyBlock("还没有帖子", "这个主页最近没有发布内容。")}`;
+        </article>`,
+              )
+              .join("")}</div>`
+          : emptyBlock("还没有帖子", "这个主页最近没有发布内容。")
+      }`;
   } catch (error) {
     const body = qs<HTMLElement>("#smPageBody");
-    if (body) body.innerHTML = emptyBlock("读取失败", error instanceof Error ? error.message : "Facebook 接口调用失败");
+    if (body)
+      body.innerHTML = emptyBlock(
+        "读取失败",
+        error instanceof Error ? error.message : "Facebook 接口调用失败",
+      );
   }
 }
 
 // ---------- 广告投放 ----------
-const RANGES: Array<[string, string]> = [["today", "今天"], ["yesterday", "昨天"], ["last_7d", "近 7 天"], ["last_30d", "近 30 天"], ["this_month", "本月"], ["last_month", "上月"]];
-const CAMPAIGN_STATUS: Record<string, string> = { ACTIVE: "投放中", PAUSED: "已暂停", CAMPAIGN_PAUSED: "已暂停", ARCHIVED: "已归档", DELETED: "已删除", IN_PROCESS: "处理中", WITH_ISSUES: "有问题", PENDING_REVIEW: "审核中", DISAPPROVED: "未通过" };
-const OBJECTIVES: Record<string, string> = { OUTCOME_LEADS: "潜在客户", OUTCOME_TRAFFIC: "流量", OUTCOME_ENGAGEMENT: "互动", OUTCOME_AWARENESS: "知名度", OUTCOME_SALES: "销量", OUTCOME_APP_PROMOTION: "应用推广", LEAD_GENERATION: "潜在客户", LINK_CLICKS: "链接点击", MESSAGES: "消息" };
+const RANGES: Array<[string, string]> = [
+  ["today", "今天"],
+  ["yesterday", "昨天"],
+  ["last_7d", "近 7 天"],
+  ["last_30d", "近 30 天"],
+  ["this_month", "本月"],
+  ["last_month", "上月"],
+];
+const CAMPAIGN_STATUS: Record<string, string> = {
+  ACTIVE: "投放中",
+  PAUSED: "已暂停",
+  CAMPAIGN_PAUSED: "已暂停",
+  ARCHIVED: "已归档",
+  DELETED: "已删除",
+  IN_PROCESS: "处理中",
+  WITH_ISSUES: "有问题",
+  PENDING_REVIEW: "审核中",
+  DISAPPROVED: "未通过",
+};
+const OBJECTIVES: Record<string, string> = {
+  OUTCOME_LEADS: "潜在客户",
+  OUTCOME_TRAFFIC: "流量",
+  OUTCOME_ENGAGEMENT: "互动",
+  OUTCOME_AWARENESS: "知名度",
+  OUTCOME_SALES: "销量",
+  OUTCOME_APP_PROMOTION: "应用推广",
+  LEAD_GENERATION: "潜在客户",
+  LINK_CLICKS: "链接点击",
+  MESSAGES: "消息",
+};
 
 async function renderAds() {
   const box = root("social-ads");
   if (!box || needConnection("social-ads")) return;
   const accounts = allAdAccounts();
-  if (!accounts.some((account) => account.id === selectedAdAccountId)) selectedAdAccountId = accounts[0]?.id || "";
-  box.innerHTML = `${head("广告投放", "只读查看广告账户的花费、效果和每个广告系列的表现。改预算、开停广告请在 Meta 广告管理工具里操作。",
-    `<select id="smAdsRange" aria-label="时间范围">${RANGES.map(([key, label]) => `<option value="${key}" ${key === adsRange ? "selected" : ""}>${label}</option>`).join("")}</select><a class="btn" href="https://adsmanager.facebook.com/" target="_blank" rel="noopener noreferrer">打开广告管理工具</a>`)}
+  if (!accounts.some((account) => account.id === selectedAdAccountId))
+    selectedAdAccountId = accounts[0]?.id || "";
+  box.innerHTML = `${head(
+    "广告投放",
+    "只读查看广告账户的花费、效果和每个广告系列的表现。改预算、开停广告请在 Meta 广告管理工具里操作。",
+    `<select id="smAdsRange" aria-label="时间范围">${RANGES.map(([key, label]) => `<option value="${key}" ${key === adsRange ? "selected" : ""}>${label}</option>`).join("")}</select><a class="btn" href="https://adsmanager.facebook.com/" target="_blank" rel="noopener noreferrer">打开广告管理工具</a>`,
+  )}
     <div class="sm-tabs">${accounts.map((account) => `<button type="button" class="sm-tab" data-sm-ad-pick="${escapeHtml(account.id)}" aria-pressed="${account.id === selectedAdAccountId}">${escapeHtml(account.name)}<small>${escapeHtml(account.currency)}</small></button>`).join("") || '<span class="sm-note">没有可读取的广告账户（授权时需要勾选 ads_read）</span>'}</div>
     <div id="smAdsBody">${selectedAdAccountId ? '<div class="sm-loading">正在读取广告数据…</div>' : ""}</div>`;
   if (!selectedAdAccountId) return;
   try {
-    const data = await api<{ account: SocialAdAccount; summary: { spend: number; impressions: number; reach: number; clicks: number; ctr: number; cpc: number; leads: number }; campaigns: Array<{ id: string; name: string; status: string; objective: string; dailyBudget: number; lifetimeBudget: number; spend: number; impressions: number; clicks: number; ctr: number; cpc: number; leads: number }> }>(`/api/social/meta/adaccounts/${encodeURIComponent(selectedAdAccountId)}/campaigns?range=${adsRange}`);
+    const data = await api<{
+      account: SocialAdAccount;
+      summary: {
+        spend: number;
+        impressions: number;
+        reach: number;
+        clicks: number;
+        ctr: number;
+        cpc: number;
+        leads: number;
+      };
+      campaigns: Array<{
+        id: string;
+        name: string;
+        status: string;
+        objective: string;
+        dailyBudget: number;
+        lifetimeBudget: number;
+        spend: number;
+        impressions: number;
+        clicks: number;
+        ctr: number;
+        cpc: number;
+        leads: number;
+      }>;
+    }>(
+      `/api/social/meta/adaccounts/${encodeURIComponent(selectedAdAccountId)}/campaigns?range=${adsRange}`,
+    );
     const body = qs<HTMLElement>("#smAdsBody");
     if (!body) return;
     const cur = data.account.currency;
@@ -237,9 +426,13 @@ async function renderAds() {
         <div class="is-key"><dt>表单线索</dt><dd>${fmtNum(s.leads)}</dd></div>
         <div class="is-key"><dt>单条线索成本</dt><dd>${s.leads ? fmtMoney(cpl, cur) : "—"}</dd></div>
       </dl>
-      ${data.campaigns.length ? `<div class="sm-table-wrap"><table class="sm-table">
+      ${
+        data.campaigns.length
+          ? `<div class="sm-table-wrap"><table class="sm-table">
         <thead><tr><th>广告系列</th><th>状态</th><th>目标</th><th class="num">预算</th><th class="num">花费</th><th class="num">展示</th><th class="num">点击</th><th class="num">点击率</th><th class="num">线索</th></tr></thead>
-        <tbody>${data.campaigns.map((campaign) => `<tr>
+        <tbody>${data.campaigns
+          .map(
+            (campaign) => `<tr>
           <td><b>${escapeHtml(campaign.name)}</b></td>
           <td><span class="sm-status" data-s="${escapeHtml(campaign.status)}">${escapeHtml(CAMPAIGN_STATUS[campaign.status] || campaign.status)}</span></td>
           <td>${escapeHtml(OBJECTIVES[campaign.objective] || campaign.objective || "—")}</td>
@@ -249,10 +442,18 @@ async function renderAds() {
           <td class="num">${fmtNum(campaign.clicks)}</td>
           <td class="num">${campaign.ctr.toFixed(2)}%</td>
           <td class="num"><b>${fmtNum(campaign.leads)}</b></td>
-        </tr>`).join("")}</tbody></table></div>` : emptyBlock("这段时间没有广告系列数据", "换个时间范围看看。")}`;
+        </tr>`,
+          )
+          .join("")}</tbody></table></div>`
+          : emptyBlock("这段时间没有广告系列数据", "换个时间范围看看。")
+      }`;
   } catch (error) {
     const body = qs<HTMLElement>("#smAdsBody");
-    if (body) body.innerHTML = emptyBlock("读取失败", error instanceof Error ? error.message : "Facebook 接口调用失败");
+    if (body)
+      body.innerHTML = emptyBlock(
+        "读取失败",
+        error instanceof Error ? error.message : "Facebook 接口调用失败",
+      );
   }
 }
 
@@ -265,8 +466,11 @@ async function renderForms() {
   if (!pages.some((page) => page.id === selectedPageId)) selectedPageId = pages[0]?.id || "";
   const current = pages.find((page) => page.id === selectedPageId);
   const log = overview!.leadgen.recent;
-  box.innerHTML = `${head("表单线索", "Facebook 线索广告的表单提交后，自动进 CRM 线索池（来源记为 Facebook 表单，并带上广告系列）。",
-    `<button class="btn" type="button" data-sm-go="lead-ads">中转方式（Make / Zapier）</button><button class="btn primary" type="button" data-sm-go="leads">查看线索池</button>`)}
+  box.innerHTML = `${head(
+    "表单线索",
+    "Facebook 线索广告的表单提交后，自动进 CRM 线索池（来源记为 Facebook 表单，并带上广告系列）。",
+    `<button class="btn" type="button" data-sm-go="lead-ads">中转方式（Make / Zapier）</button><button class="btn primary" type="button" data-sm-go="leads">查看线索池</button>`,
+  )}
     <div class="sm-tabs">${pages.map((page) => `<button type="button" class="sm-tab" data-sm-page-pick="${escapeHtml(page.id)}" aria-pressed="${page.id === selectedPageId}">${escapeHtml(page.name)}${page.leadgenSubscribed ? "<i>已直连</i>" : ""}</button>`).join("")}</div>
     <section class="sm-card sm-direct" data-on="${current?.leadgenSubscribed ? "1" : "0"}">
       <div class="sm-direct-main">
@@ -287,24 +491,57 @@ async function renderForms() {
     <h3 class="sm-sub">线索表单</h3>
     <div id="smFormsBody"><div class="sm-loading">正在读取表单…</div></div>
     <h3 class="sm-sub">接收记录 <small>今天 ${overview!.leadgen.today} 条，累计 ${overview!.leadgen.total} 条</small></h3>
-    ${log.length ? `<div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>时间</th><th>方式</th><th>结果</th><th>说明</th></tr></thead><tbody>${log.map((item) => `<tr>
+    ${
+      log.length
+        ? `<div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>时间</th><th>方式</th><th>结果</th><th>说明</th></tr></thead><tbody>${log
+            .map(
+              (item) => `<tr>
       <td>${fmtTime(item.at)}</td><td>${item.via === "webhook" ? "实时推送" : "手动导入"}</td>
       <td><span class="sm-status" data-s="${item.status === "created" ? "ACTIVE" : item.status === "duplicate" ? "PAUSED" : "DISAPPROVED"}">${item.status === "created" ? "已建线索" : item.status === "duplicate" ? "已存在" : "失败"}</span></td>
-      <td>${escapeHtml(item.message)}</td></tr>`).join("")}</tbody></table></div>` : emptyBlock("还没有收到表单线索", "开启直连后，新的表单提交会出现在这里；也可以对已有表单点「导入最近线索」。")}`;
+      <td>${escapeHtml(item.message)}</td></tr>`,
+            )
+            .join("")}</tbody></table></div>`
+        : emptyBlock(
+            "还没有收到表单线索",
+            "开启直连后，新的表单提交会出现在这里；也可以对已有表单点「导入最近线索」。",
+          )
+    }`;
   if (!selectedPageId) return;
   try {
-    const data = await api<{ leadgenSubscribed: boolean; forms: Array<{ id: string; name: string; status: string; leadsCount: number; createdAt: string; locale: string }> }>(`/api/social/meta/pages/${encodeURIComponent(selectedPageId)}/leadforms`);
+    const data = await api<{
+      leadgenSubscribed: boolean;
+      forms: Array<{
+        id: string;
+        name: string;
+        status: string;
+        leadsCount: number;
+        createdAt: string;
+        locale: string;
+      }>;
+    }>(`/api/social/meta/pages/${encodeURIComponent(selectedPageId)}/leadforms`);
     const body = qs<HTMLElement>("#smFormsBody");
     if (!body) return;
-    body.innerHTML = data.forms.length ? `<div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>表单</th><th>状态</th><th class="num">累计提交</th><th>创建时间</th><th></th></tr></thead><tbody>${data.forms.map((form) => `<tr>
+    body.innerHTML = data.forms.length
+      ? `<div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>表单</th><th>状态</th><th class="num">累计提交</th><th>创建时间</th><th></th></tr></thead><tbody>${data.forms
+          .map(
+            (form) => `<tr>
       <td><b>${escapeHtml(form.name)}</b><small>${escapeHtml(form.locale)}</small></td>
       <td><span class="sm-status" data-s="${escapeHtml(form.status)}">${form.status === "ACTIVE" ? "使用中" : form.status === "ARCHIVED" ? "已归档" : escapeHtml(form.status)}</span></td>
       <td class="num">${fmtNum(form.leadsCount)}</td><td>${fmtTime(form.createdAt)}</td>
-      <td class="num"><button class="btn" type="button" data-sm-backfill="${escapeHtml(form.id)}">导入最近线索</button></td></tr>`).join("")}</tbody></table></div>`
-      : emptyBlock("这个主页还没有线索表单", "在 Meta 广告管理工具里创建「潜在客户」目标的广告时会新建表单。");
+      <td class="num"><button class="btn" type="button" data-sm-backfill="${escapeHtml(form.id)}">导入最近线索</button></td></tr>`,
+          )
+          .join("")}</tbody></table></div>`
+      : emptyBlock(
+          "这个主页还没有线索表单",
+          "在 Meta 广告管理工具里创建「潜在客户」目标的广告时会新建表单。",
+        );
   } catch (error) {
     const body = qs<HTMLElement>("#smFormsBody");
-    if (body) body.innerHTML = emptyBlock("读取失败", error instanceof Error ? error.message : "Facebook 接口调用失败");
+    if (body)
+      body.innerHTML = emptyBlock(
+        "读取失败",
+        error instanceof Error ? error.message : "Facebook 接口调用失败",
+      );
   }
 }
 
@@ -317,7 +554,10 @@ export async function renderSocialView(view: string) {
   try {
     await loadOverview(view === "social");
   } catch (error) {
-    box.innerHTML = emptyBlock("读取失败", error instanceof Error ? error.message : "社媒数据读取失败");
+    box.innerHTML = emptyBlock(
+      "读取失败",
+      error instanceof Error ? error.message : "社媒数据读取失败",
+    );
     return;
   }
   if (view === "social") renderAccounts();
@@ -343,20 +583,39 @@ function bindSocialEvents() {
       return;
     }
     const go = target.closest<HTMLElement>("[data-sm-go]");
-    if (go?.dataset.smGo) { activateNavView(go.dataset.smGo); return; }
+    if (go?.dataset.smGo) {
+      activateNavView(go.dataset.smGo);
+      return;
+    }
     if (target.closest("[data-sm-toggle-setup]")) {
       const setup = qs<HTMLElement>("#smSetup");
       if (setup) setup.hidden = !setup.hidden;
       return;
     }
     const pagePick = target.closest<HTMLElement>("[data-sm-page-pick]");
-    if (pagePick?.dataset.smPagePick) { selectedPageId = pagePick.dataset.smPagePick; void renderSocialView(currentSocialView()); return; }
+    if (pagePick?.dataset.smPagePick) {
+      selectedPageId = pagePick.dataset.smPagePick;
+      void renderSocialView(currentSocialView());
+      return;
+    }
     const adPick = target.closest<HTMLElement>("[data-sm-ad-pick]");
-    if (adPick?.dataset.smAdPick) { selectedAdAccountId = adPick.dataset.smAdPick; void renderAds(); return; }
+    if (adPick?.dataset.smAdPick) {
+      selectedAdAccountId = adPick.dataset.smAdPick;
+      void renderAds();
+      return;
+    }
     const chipPage = target.closest<HTMLElement>("[data-sm-page]");
-    if (chipPage?.dataset.smPage) { selectedPageId = chipPage.dataset.smPage; activateNavView("social-pages"); return; }
+    if (chipPage?.dataset.smPage) {
+      selectedPageId = chipPage.dataset.smPage;
+      activateNavView("social-pages");
+      return;
+    }
     const chipAd = target.closest<HTMLElement>("[data-sm-ad]");
-    if (chipAd?.dataset.smAd) { selectedAdAccountId = chipAd.dataset.smAd; activateNavView("social-ads"); return; }
+    if (chipAd?.dataset.smAd) {
+      selectedAdAccountId = chipAd.dataset.smAd;
+      activateNavView("social-ads");
+      return;
+    }
     const button = target.closest<HTMLButtonElement>("button");
     if (!button) return;
     if (button.id === "smSaveApp") {
@@ -368,8 +627,8 @@ function bindSocialEvents() {
             appId: qs<HTMLInputElement>("#smAppId")?.value.trim() || "",
             appSecret: qs<HTMLInputElement>("#smAppSecret")?.value.trim() || undefined,
             graphVersion: qs<HTMLInputElement>("#smGraphVersion")?.value.trim() || "v23.0",
-            leadOwnerId: qs<HTMLSelectElement>("#smLeadOwner")?.value || ""
-          })
+            leadOwnerId: qs<HTMLSelectElement>("#smLeadOwner")?.value || "",
+          }),
         });
         toast("Meta 应用已保存");
         await loadOverview(true);
@@ -384,7 +643,9 @@ function bindSocialEvents() {
     if (button.id === "smConnect") {
       setButtonPending(button, true, "连接 Facebook 账号", "正在跳转");
       try {
-        const result = await api<{ url: string }>("/api/social/meta/oauth/start", { method: "POST" });
+        const result = await api<{ url: string }>("/api/social/meta/oauth/start", {
+          method: "POST",
+        });
         window.location.assign(result.url);
       } catch (error) {
         toast(error instanceof Error ? error.message : "无法发起授权", "error");
@@ -395,7 +656,10 @@ function bindSocialEvents() {
     if (button.dataset.smRefresh) {
       setButtonPending(button, true, "刷新", "刷新中");
       try {
-        await api(`/api/social/meta/connections/${encodeURIComponent(button.dataset.smRefresh)}/refresh`, { method: "POST" });
+        await api(
+          `/api/social/meta/connections/${encodeURIComponent(button.dataset.smRefresh)}/refresh`,
+          { method: "POST" },
+        );
         await loadOverview(true);
         renderAccounts();
         toast("已从 Facebook 刷新主页和广告账户");
@@ -406,17 +670,29 @@ function bindSocialEvents() {
       return;
     }
     if (button.dataset.smDisconnect) {
-      const connection = overview?.connections.find((item) => item.id === button.dataset.smDisconnect);
-      if (!await confirmAction({
-        title: "断开 Facebook 账号",
-        message: "断开后 CRM 将无法再读取这个账号的主页、广告和表单线索。",
-        detail: connection?.name || "",
-        detailLabel: "账号",
-        consequences: ["在 Facebook 端撤销本应用的授权", "删除 CRM 保存的访问令牌", "已经进入线索池的线索不受影响"],
-        confirmLabel: "断开"
-      })) return;
+      const connection = overview?.connections.find(
+        (item) => item.id === button.dataset.smDisconnect,
+      );
+      if (
+        !(await confirmAction({
+          title: "断开 Facebook 账号",
+          message: "断开后 CRM 将无法再读取这个账号的主页、广告和表单线索。",
+          detail: connection?.name || "",
+          detailLabel: "账号",
+          consequences: [
+            "在 Facebook 端撤销本应用的授权",
+            "删除 CRM 保存的访问令牌",
+            "已经进入线索池的线索不受影响",
+          ],
+          confirmLabel: "断开",
+        }))
+      )
+        return;
       try {
-        const result = await api<{ message: string }>(`/api/social/meta/connections/${encodeURIComponent(button.dataset.smDisconnect)}`, { method: "DELETE" });
+        const result = await api<{ message: string }>(
+          `/api/social/meta/connections/${encodeURIComponent(button.dataset.smDisconnect)}`,
+          { method: "DELETE" },
+        );
         toast(result.message);
         await loadOverview(true);
         renderAccounts();
@@ -429,7 +705,10 @@ function bindSocialEvents() {
       const on = button.dataset.smSubscribe === "1";
       setButtonPending(button, true, on ? "开启直连" : "关闭直连", on ? "开启中" : "关闭中");
       try {
-        await api(`/api/social/meta/pages/${encodeURIComponent(selectedPageId)}/leadgen/subscribe`, { method: "POST", body: JSON.stringify({ subscribe: on }) });
+        await api(
+          `/api/social/meta/pages/${encodeURIComponent(selectedPageId)}/leadgen/subscribe`,
+          { method: "POST", body: JSON.stringify({ subscribe: on }) },
+        );
         toast(on ? "表单线索直连已开启" : "表单线索直连已关闭");
         await loadOverview(true);
         await renderForms();
@@ -442,8 +721,19 @@ function bindSocialEvents() {
     if (button.dataset.smBackfill) {
       setButtonPending(button, true, "导入最近线索", "导入中");
       try {
-        const result = await api<{ total: number; created: number; duplicate: number; failed: number }>(`/api/social/meta/forms/${encodeURIComponent(button.dataset.smBackfill)}/backfill`, { method: "POST", body: JSON.stringify({ pageId: selectedPageId }) });
-        toast(`读取 ${result.total} 条：新建 ${result.created} 条线索，已存在 ${result.duplicate} 条${result.failed ? `，失败 ${result.failed} 条` : ""}`, result.failed ? "error" : undefined);
+        const result = await api<{
+          total: number;
+          created: number;
+          duplicate: number;
+          failed: number;
+        }>(`/api/social/meta/forms/${encodeURIComponent(button.dataset.smBackfill)}/backfill`, {
+          method: "POST",
+          body: JSON.stringify({ pageId: selectedPageId }),
+        });
+        toast(
+          `读取 ${result.total} 条：新建 ${result.created} 条线索，已存在 ${result.duplicate} 条${result.failed ? `，失败 ${result.failed} 条` : ""}`,
+          result.failed ? "error" : undefined,
+        );
         await loadOverview(true);
         await renderForms();
       } catch (error) {
@@ -470,7 +760,11 @@ export function consumeSocialOAuthReturn() {
   params.delete("social_oauth");
   params.delete("social_message");
   const query = params.toString();
-  window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  window.history.replaceState(
+    null,
+    "",
+    `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+  );
   let tries = 0;
   const timer = window.setInterval(() => {
     tries += 1;
@@ -478,7 +772,10 @@ export function consumeSocialOAuthReturn() {
       window.clearInterval(timer);
       overview = null;
       activateNavView("social");
-      toast(status === "ok" ? message || "Facebook 账号已连接" : `Facebook 授权没有完成：${message}`, status === "ok" ? undefined : "error");
+      toast(
+        status === "ok" ? message || "Facebook 账号已连接" : `Facebook 授权没有完成：${message}`,
+        status === "ok" ? undefined : "error",
+      );
     } else if (tries > 40) window.clearInterval(timer);
   }, 500);
 }
@@ -487,9 +784,29 @@ export function consumeSocialOAuthReturn() {
 // 消息推送中心（企业微信）
 // ===========================================================================
 interface WecomView {
-  settings: { enabled: boolean; mode: "app" | "robot"; corpId: string; agentId: string; secretSet: boolean; robotSet: boolean; sendToOwner: boolean; recipients: string[]; rules: Record<string, boolean>; updatedAt: string; configured: boolean };
+  settings: {
+    enabled: boolean;
+    mode: "app" | "robot";
+    corpId: string;
+    agentId: string;
+    secretSet: boolean;
+    robotSet: boolean;
+    sendToOwner: boolean;
+    recipients: string[];
+    rules: Record<string, boolean>;
+    updatedAt: string;
+    configured: boolean;
+  };
   canManage: boolean;
-  log: Array<{ id: string; at: string; event: string; title: string; recipients: string; status: string; message: string }>;
+  log: Array<{
+    id: string;
+    at: string;
+    event: string;
+    title: string;
+    recipients: string;
+    status: string;
+    message: string;
+  }>;
   stats: { sent: number; failed: number; lastSentAt: string };
 }
 
@@ -501,7 +818,7 @@ const RULES: Array<[string, string, string]> = [
   ["emailReopened", "开发信再次被打开", "隔 6 小时以上又打开时再推一次，说明对方在反复看"],
   ["emailClicked", "开发信里的链接被点击", "对方点了信里的链接"],
   ["emailReplied", "客户回信", "收到对开发信的回复时推送，附回信摘要"],
-  ["leadAds", "新的 Facebook 表单线索", "广告表单（直连或中转）有新提交时推送"]
+  ["leadAds", "新的 Facebook 表单线索", "广告表单（直连或中转）有新提交时推送"],
 ];
 
 export async function renderNotifyCenter() {
@@ -511,14 +828,21 @@ export async function renderNotifyCenter() {
   try {
     wecomView = await api<WecomView>("/api/notify/wecom");
   } catch (error) {
-    box.innerHTML = emptyBlock("读取失败", error instanceof Error ? error.message : "推送配置读取失败");
+    box.innerHTML = emptyBlock(
+      "读取失败",
+      error instanceof Error ? error.message : "推送配置读取失败",
+    );
     return;
   }
   const s = wecomView.settings;
   const can = wecomView.canManage;
   const dis = can ? "" : "disabled";
   // 第一次配置时预填接收人
-  const recipients = s.configured ? s.recipients : (s.recipients.length ? s.recipients : ["huangguojia@longtec.com"]);
+  const recipients = s.configured
+    ? s.recipients
+    : s.recipients.length
+      ? s.recipients
+      : ["huangguojia@longtec.com"];
   box.innerHTML = `
     <header class="sm-head"><div><h1>消息推送</h1><p>把客户的关键动作实时推到企业微信：开发信被打开、客户回信、新的广告表单线索。</p></div>
       <div class="sm-head-actions"><span class="nc-state" data-on="${s.enabled ? "1" : "0"}">${s.enabled ? "推送中" : "未开启"}</span></div></header>
@@ -557,16 +881,27 @@ export async function renderNotifyCenter() {
       </aside>
     </div>
     <h3 class="sm-sub">推送记录 <small>成功 ${wecomView.stats.sent} 条，失败 ${wecomView.stats.failed} 条</small></h3>
-    ${wecomView.log.length ? `<div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>时间</th><th>消息</th><th>接收人</th><th>结果</th><th>说明</th></tr></thead><tbody>${wecomView.log.map((item) => `<tr>
+    ${
+      wecomView.log.length
+        ? `<div class="sm-table-wrap"><table class="sm-table"><thead><tr><th>时间</th><th>消息</th><th>接收人</th><th>结果</th><th>说明</th></tr></thead><tbody>${wecomView.log
+            .map(
+              (item) => `<tr>
       <td>${fmtTime(item.at)}</td><td><b>${escapeHtml(item.title)}</b></td><td>${escapeHtml(item.recipients)}</td>
       <td><span class="sm-status" data-s="${item.status === "sent" ? "ACTIVE" : "DISAPPROVED"}">${item.status === "sent" ? "已送达" : "失败"}</span></td>
-      <td>${escapeHtml(item.message)}</td></tr>`).join("")}</tbody></table></div>` : emptyBlock("还没有推送记录", "开启后，开发信被打开、客户回信等消息推送后会记录在这里。")}`;
+      <td>${escapeHtml(item.message)}</td></tr>`,
+            )
+            .join("")}</tbody></table></div>`
+        : emptyBlock("还没有推送记录", "开启后，开发信被打开、客户回信等消息推送后会记录在这里。")
+    }`;
 }
 
 function notifyPayload() {
-  const mode = (document.querySelector<HTMLInputElement>('input[name="ncMode"]:checked')?.value || "app") as "app" | "robot";
+  const mode = (document.querySelector<HTMLInputElement>('input[name="ncMode"]:checked')?.value ||
+    "app") as "app" | "robot";
   const rules: Record<string, boolean> = {};
-  document.querySelectorAll<HTMLInputElement>("[data-nc-rule]").forEach((input) => { rules[input.dataset.ncRule || ""] = input.checked; });
+  document.querySelectorAll<HTMLInputElement>("[data-nc-rule]").forEach((input) => {
+    rules[input.dataset.ncRule || ""] = input.checked;
+  });
   return {
     enabled: Boolean(qs<HTMLInputElement>("#ncEnabled")?.checked),
     mode,
@@ -575,8 +910,11 @@ function notifyPayload() {
     secret: qs<HTMLInputElement>("#ncSecret")?.value.trim() || undefined,
     robotWebhook: qs<HTMLInputElement>("#ncRobot")?.value.trim() || undefined,
     sendToOwner: Boolean(qs<HTMLInputElement>("#ncOwner")?.checked),
-    recipients: (qs<HTMLTextAreaElement>("#ncRecipients")?.value || "").split(/[\n,，;；]+/).map((item) => item.trim()).filter(Boolean),
-    rules
+    recipients: (qs<HTMLTextAreaElement>("#ncRecipients")?.value || "")
+      .split(/[\n,，;；]+/)
+      .map((item) => item.trim())
+      .filter(Boolean),
+    rules,
   };
 }
 
@@ -586,10 +924,14 @@ function bindNotifyEvents() {
   document.addEventListener("change", (event) => {
     const target = event.target as HTMLInputElement;
     if (target.name !== "ncMode") return;
-    document.querySelectorAll<HTMLElement>(".nc-fields").forEach((box) => { box.hidden = box.dataset.mode !== target.value; });
+    document.querySelectorAll<HTMLElement>(".nc-fields").forEach((box) => {
+      box.hidden = box.dataset.mode !== target.value;
+    });
   });
   document.addEventListener("click", async (event) => {
-    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>("#ncSave, #ncTest");
+    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>(
+      "#ncSave, #ncTest",
+    );
     if (!button) return;
     const result = qs<HTMLElement>("#ncResult");
     const show = (text: string, ok: boolean) => {
@@ -614,8 +956,15 @@ function bindNotifyEvents() {
     try {
       // 先保存当前填写，再测试，避免「改了没保存就测」测的是旧配置
       await api("/api/notify/wecom", { method: "PUT", body: JSON.stringify(notifyPayload()) });
-      const sent = await api<{ ok: boolean; message: string; failed: Array<{ recipient: string; reason: string }> }>("/api/notify/wecom/test", { method: "POST" });
-      show(`${sent.message}${sent.failed?.length ? `；未送达：${sent.failed.map((item) => `${item.recipient}（${item.reason}）`).join("、")}` : ""}`, sent.ok);
+      const sent = await api<{
+        ok: boolean;
+        message: string;
+        failed: Array<{ recipient: string; reason: string }>;
+      }>("/api/notify/wecom/test", { method: "POST" });
+      show(
+        `${sent.message}${sent.failed?.length ? `；未送达：${sent.failed.map((item) => `${item.recipient}（${item.reason}）`).join("、")}` : ""}`,
+        sent.ok,
+      );
     } catch (error) {
       show(error instanceof Error ? error.message : "测试发送失败", false);
     } finally {

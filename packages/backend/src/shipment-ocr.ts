@@ -10,7 +10,11 @@ function base64FromDataUrl(dataUrl: string): string {
 }
 
 function contentText(value: unknown): string {
-  if (Array.isArray(value)) return value.map((item) => contentText(item)).filter(Boolean).join("\n");
+  if (Array.isArray(value))
+    return value
+      .map((item) => contentText(item))
+      .filter(Boolean)
+      .join("\n");
   if (typeof value === "string") return value;
   if (!value || typeof value !== "object") return "";
   const item = value as Record<string, unknown>;
@@ -30,9 +34,19 @@ function responseText(data: any): string {
 }
 
 const NOISE_TOKENS = new Set([
-  "trackingcode", "tracking_code", "trackingnumber", "tracking_number",
-  "waybill", "waybillcode", "waybill_code", "waybillnumber",
-  "json", "object", "string", "null", "undefined"
+  "trackingcode",
+  "tracking_code",
+  "trackingnumber",
+  "tracking_number",
+  "waybill",
+  "waybillcode",
+  "waybill_code",
+  "waybillnumber",
+  "json",
+  "object",
+  "string",
+  "null",
+  "undefined",
 ]);
 
 function extractTrackingCode(text: string): string {
@@ -60,7 +74,10 @@ function extractTrackingCode(text: string): string {
   const candidates = cleaned.match(/[A-Za-z0-9][A-Za-z0-9\-_.]{5,}/g) || [];
   const filtered = candidates
     .map((c) => c.replace(/^["']|["']$/g, ""))
-    .filter((c) => c.length >= 6 && /\d/.test(c) && !NOISE_TOKENS.has(c.toLowerCase().replace(/[-_.]/g, "")));
+    .filter(
+      (c) =>
+        c.length >= 6 && /\d/.test(c) && !NOISE_TOKENS.has(c.toLowerCase().replace(/[-_.]/g, "")),
+    );
   if (!filtered.length) return "";
   filtered.sort((a, b) => b.length - a.length);
   return filtered[0];
@@ -69,15 +86,15 @@ function extractTrackingCode(text: string): string {
 export async function recognizeTrackingCode(
   dataUrl: string,
   mime: string,
-  config: AiModelConfig
+  config: AiModelConfig,
 ): Promise<string> {
   const endpointBase = config.baseUrl.replace(/\/+$/, "");
   const client = createAiHttpClient(endpointBase);
   const protocol = config.protocol || "openai-compatible";
   const prompt =
-    "这是一张快递/物流单的运单号图片。请识别其中的运单号（tracking number / waybill number）。"
-    + "只返回一个 JSON 对象：{\"trackingCode\": \"<运单号>\"}，不要包含多余文字。"
-    + "如果图中没有清晰的运单号，返回 {\"trackingCode\": \"\"}。";
+    "这是一张快递/物流单的运单号图片。请识别其中的运单号（tracking number / waybill number）。" +
+    '只返回一个 JSON 对象：{"trackingCode": "<运单号>"}，不要包含多余文字。' +
+    '如果图中没有清晰的运单号，返回 {"trackingCode": ""}。';
   const base64 = base64FromDataUrl(dataUrl);
 
   let url: string;
@@ -88,40 +105,44 @@ export async function recognizeTrackingCode(
     headers = {
       "x-api-key": config.apiKey,
       "anthropic-version": "2023-06-01",
-      "content-type": "application/json"
+      "content-type": "application/json",
     };
     body = {
       model: config.model,
       max_tokens: 500,
       temperature: 0.1,
       system: "你负责从图片中识别快递运单号，只输出 JSON。",
-      messages: [{
-        role: "user",
-        content: [
-          { type: "text", text: prompt },
-          {
-            type: "image",
-            source: {
-              type: "base64",
-              media_type: mime === "image/png" ? "image/png" : "image/jpeg",
-              data: base64
-            }
-          }
-        ]
-      }]
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            {
+              type: "image",
+              source: {
+                type: "base64",
+                media_type: mime === "image/png" ? "image/png" : "image/jpeg",
+                data: base64,
+              },
+            },
+          ],
+        },
+      ],
     };
   } else if (protocol === "gemini") {
     url = `${endpointBase}/models/${encodeURIComponent(config.model)}:generateContent`;
     headers = { "content-type": "application/json", "x-goog-api-key": config.apiKey };
     body = {
       generationConfig: { temperature: 0.1 },
-      contents: [{
-        role: "user",
-        parts: [
-          { text: prompt },
-          { inline_data: { mime_type: mime || "image/jpeg", data: base64 } }
-        ]
-      }]
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: prompt },
+            { inline_data: { mime_type: mime || "image/jpeg", data: base64 } },
+          ],
+        },
+      ],
     };
   } else {
     url = `${endpointBase}/chat/completions`;
@@ -135,10 +156,10 @@ export async function recognizeTrackingCode(
           role: "user",
           content: [
             { type: "text", text: prompt },
-            { type: "image_url", image_url: { url: dataUrl } }
-          ]
-        }
-      ]
+            { type: "image_url", image_url: { url: dataUrl } },
+          ],
+        },
+      ],
     };
   }
 
@@ -149,12 +170,13 @@ export async function recognizeTrackingCode(
       method: "POST",
       signal: controller.signal,
       headers,
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     });
     const data = await readAiJson<any>(response);
-    const text = protocol === "gemini"
-      ? contentText(data?.candidates?.[0]?.content?.parts)
-      : responseText(data);
+    const text =
+      protocol === "gemini"
+        ? contentText(data?.candidates?.[0]?.content?.parts)
+        : responseText(data);
     return extractTrackingCode(text);
   } catch (err) {
     const status = (err as { httpStatus?: number })?.httpStatus;

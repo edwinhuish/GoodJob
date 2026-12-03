@@ -14,7 +14,19 @@ assert.notEqual(encrypted, secret);
 assert.equal(platformMfaTestHelpers.reveal(encrypted), secret);
 assert.equal(
   platformMfaTestHelpers.hashRecoveryCode("ABCD-1234"),
-  platformMfaTestHelpers.hashRecoveryCode("abcd-1234")
+  platformMfaTestHelpers.hashRecoveryCode("abcd-1234"),
 );
 
-console.log(JSON.stringify({ ok: true, totp: true, replayBlocked: true, encryptedStorage: true, recoveryCodeHashing: true }, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      totp: true,
+      replayBlocked: true,
+      encryptedStorage: true,
+      recoveryCodeHashing: true,
+    },
+    null,
+    2,
+  ),
+);

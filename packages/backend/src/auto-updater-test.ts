@@ -29,12 +29,12 @@ function manifest(overrides: Record<string, unknown> = {}) {
         windows: {
           url: "releases/1.2.5/goodjob-app-1.2.5-win-x64.zip",
           size: 2048,
-          sha256: "a".repeat(64)
+          sha256: "a".repeat(64),
         },
-        changelog: "Updater test"
-      }
+        changelog: "Updater test",
+      },
     },
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -42,7 +42,10 @@ let manifestBytes = Buffer.from(JSON.stringify(manifest(), null, 2));
 let signature = sign(null, manifestBytes, privateKey).toString("base64");
 const server = createServer((request, response) => {
   if (request.url === "/manifest.json") {
-    response.writeHead(200, { "Content-Type": "application/json", "Content-Length": manifestBytes.byteLength });
+    response.writeHead(200, {
+      "Content-Type": "application/json",
+      "Content-Length": manifestBytes.byteLength,
+    });
     response.end(manifestBytes);
     return;
   }
@@ -95,9 +98,15 @@ try {
   const unsafeAssetResult = await updater.checkForUpdate();
   assert.match(unsafeAssetResult.error || "", /必须使用 HTTPS/u);
 
-  assert.throws(() => updater.setMirrorUrl("http://updates.example.com/goodjob"), /必须使用 HTTPS/u);
+  assert.throws(
+    () => updater.setMirrorUrl("http://updates.example.com/goodjob"),
+    /必须使用 HTTPS/u,
+  );
   if (process.platform !== "win32") {
-    assert.deepEqual(await updater.applyUpdate(), { success: false, message: "一键热更新目前只在 Windows 便携版启用" });
+    assert.deepEqual(await updater.applyUpdate(), {
+      success: false,
+      message: "一键热更新目前只在 Windows 便携版启用",
+    });
   }
 
   console.log("auto updater tests passed");

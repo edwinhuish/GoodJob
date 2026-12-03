@@ -37,7 +37,7 @@ export const queryKeys = {
   trainingLibraryCandidates: ["training-library", "candidate"] as const,
   autoChatSettings: (accountId?: string) => ["auto-chat-settings", accountId ?? "all"] as const,
   autoChatEngine: ["auto-chat-engine"] as const,
-  autoChatDrafts: (status?: string) => ["auto-chat-drafts", status ?? "all"] as const
+  autoChatDrafts: (status?: string) => ["auto-chat-drafts", status ?? "all"] as const,
 };
 
 export function useAccounts() {
@@ -45,11 +45,18 @@ export function useAccounts() {
 }
 
 export function useCapabilities() {
-  return useQuery({ queryKey: queryKeys.capabilities, queryFn: api.capabilities, staleTime: 60_000 });
+  return useQuery({
+    queryKey: queryKeys.capabilities,
+    queryFn: api.capabilities,
+    staleTime: 60_000,
+  });
 }
 
 export function useIntegrationPreference() {
-  return useQuery({ queryKey: queryKeys.integrationPreference, queryFn: api.integrationPreference });
+  return useQuery({
+    queryKey: queryKeys.integrationPreference,
+    queryFn: api.integrationPreference,
+  });
 }
 
 export function useMetaApps() {

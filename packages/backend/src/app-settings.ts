@@ -25,7 +25,7 @@ export async function getAppSetting(key: string): Promise<string> {
   try {
     const [rows] = await poolRef.query(
       "SELECT setting_value FROM app_settings WHERE setting_key = ?",
-      [key]
+      [key],
     );
     const row = (rows as Record<string, unknown>[])[0];
     return row ? String(row.setting_value || "") : "";
@@ -40,7 +40,7 @@ export async function setAppSetting(key: string, value: string): Promise<void> {
   await poolRef.query(
     `INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, NOW(3))
      ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW(3)`,
-    [key, value]
+    [key, value],
   );
 }
 

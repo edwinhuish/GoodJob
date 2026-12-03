@@ -4,7 +4,7 @@ import type {
   ProspectWebsiteDiscoveryAttempt,
   ProspectWebsiteDiscoveryCandidate,
   ProspectWebsiteDiscoveryEvent,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 
 export interface ProspectWebsiteDiscoverySearchResult {
@@ -21,33 +21,57 @@ export type ProspectWebsiteDiscoverySearch = (input: {
 }) => Promise<ProspectWebsiteDiscoverySearchResult>;
 
 const COMPANY_SUFFIXES = new Set([
-  "inc", "incorporated", "llc", "ltd", "limited", "corp", "corporation",
-  "company", "co", "gmbh", "ag", "sa", "sas", "srl", "bv", "plc",
-  "group", "holding", "holdings"
+  "inc",
+  "incorporated",
+  "llc",
+  "ltd",
+  "limited",
+  "corp",
+  "corporation",
+  "company",
+  "co",
+  "gmbh",
+  "ag",
+  "sa",
+  "sas",
+  "srl",
+  "bv",
+  "plc",
+  "group",
+  "holding",
+  "holdings",
 ]);
-const BLOCKED_HOSTS = /(?:^|\.)(?:linkedin\.com|facebook\.com|instagram\.com|youtube\.com|wikipedia\.org|amazon\.[a-z.]+|alibaba\.com|indeed\.[a-z.]+|glassdoor\.[a-z.]+)$/iu;
+const BLOCKED_HOSTS =
+  /(?:^|\.)(?:linkedin\.com|facebook\.com|instagram\.com|youtube\.com|wikipedia\.org|amazon\.[a-z.]+|alibaba\.com|indeed\.[a-z.]+|glassdoor\.[a-z.]+)$/iu;
 
 function nowIso() {
   return new Date().toISOString();
 }
 
 function tokens(value: string) {
-  return [...new Set(value
-    .normalize("NFKD")
-    .toLocaleLowerCase("en-US")
-    .replace(/[^a-z0-9]+/gu, " ")
-    .trim()
-    .split(/\s+/u)
-    .filter((item) => item.length >= 2 && !COMPANY_SUFFIXES.has(item)))];
+  return [
+    ...new Set(
+      value
+        .normalize("NFKD")
+        .toLocaleLowerCase("en-US")
+        .replace(/[^a-z0-9]+/gu, " ")
+        .trim()
+        .split(/\s+/u)
+        .filter((item) => item.length >= 2 && !COMPANY_SUFFIXES.has(item)),
+    ),
+  ];
 }
 
 function websiteOrigin(value: string) {
   try {
     const url = new URL(/^https?:\/\//iu.test(value) ? value : `https://${value}`);
-    if (!/^https?:$/u.test(url.protocol)
-      || url.username
-      || url.password
-      || BLOCKED_HOSTS.test(url.hostname)) return "";
+    if (
+      !/^https?:$/u.test(url.protocol) ||
+      url.username ||
+      url.password ||
+      BLOCKED_HOSTS.test(url.hostname)
+    )
+      return "";
     return `https://${url.hostname.toLocaleLowerCase("en-US")}`;
   } catch {
     return "";
@@ -62,7 +86,7 @@ function overlapRatio(expected: string[], actual: string[]) {
 
 export function rankProspectWebsiteCandidates(
   candidate: Pick<WebsiteOpportunity, "company" | "country">,
-  records: ProviderRecord[]
+  records: ProviderRecord[],
 ): ProspectWebsiteDiscoveryCandidate[] {
   const companyTokens = tokens(candidate.company);
   const country = candidate.country.trim().toLocaleLowerCase("en-US");
@@ -75,27 +99,25 @@ export function rankProspectWebsiteCandidates(
     const titleOverlap = overlapRatio(companyTokens, titleTokens);
     const domainOverlap = overlapRatio(companyTokens, domainTokens);
     const countryMatch = Boolean(
-      country
-      && record.country
-      && record.country.trim().toLocaleLowerCase("en-US") === country
+      country && record.country && record.country.trim().toLocaleLowerCase("en-US") === country,
     );
-    const score = Math.min(100, Math.round(
-      titleOverlap * 58
-      + domainOverlap * 30
-      + (countryMatch ? 8 : 0)
-      + 4
-    ));
+    const score = Math.min(
+      100,
+      Math.round(titleOverlap * 58 + domainOverlap * 30 + (countryMatch ? 8 : 0) + 4),
+    );
     const reasons = [
       `名称匹配 ${Math.round(titleOverlap * 100)}%`,
       `域名匹配 ${Math.round(domainOverlap * 100)}%`,
-      countryMatch ? "国家一致" : "国家未确认"
+      countryMatch ? "国家一致" : "国家未确认",
     ];
-    return [{
-      website,
-      title: record.company || hostname,
-      score,
-      reasons
-    }];
+    return [
+      {
+        website,
+        title: record.company || hostname,
+        score,
+        reasons,
+      },
+    ];
   });
   const byWebsite = new Map<string, ProspectWebsiteDiscoveryCandidate>();
   for (const item of ranked) {
@@ -110,7 +132,7 @@ export function rankProspectWebsiteCandidates(
 function event(
   stage: ProspectWebsiteDiscoveryEvent["stage"],
   status: ProspectWebsiteDiscoveryEvent["status"],
-  message: string
+  message: string,
 ): ProspectWebsiteDiscoveryEvent {
   return { id: `pwde_${randomUUID()}`, stage, status, message, createdAt: nowIso() };
 }
@@ -118,7 +140,7 @@ function event(
 function attemptBase(
   candidate: WebsiteOpportunity,
   runId: string,
-  query: string
+  query: string,
 ): ProspectWebsiteDiscoveryAttempt {
   const createdAt = nowIso();
   return {
@@ -137,7 +159,7 @@ function attemptBase(
     candidates: [],
     events: [event("queued", "completed", "官网发现任务已进入处理链路")],
     createdAt,
-    completedAt: createdAt
+    completedAt: createdAt,
   };
 }
 
@@ -183,9 +205,10 @@ export async function discoverProspectWebsite(input: {
     attempt.providerId = result.providerId;
     if (result.errorCode) {
       attempt.status = "failed";
-      attempt.outcome = result.errorCode === "WEBSITE_SEARCH_PROVIDER_UNAVAILABLE"
-        ? "provider_unavailable"
-        : "provider_failed";
+      attempt.outcome =
+        result.errorCode === "WEBSITE_SEARCH_PROVIDER_UNAVAILABLE"
+          ? "provider_unavailable"
+          : "provider_failed";
       attempt.reasonCode = result.errorCode;
       attempt.reason = result.errorMessage || "官网搜索 API 执行失败";
       attempt.events.push(event("search", "failed", attempt.reason));
@@ -194,16 +217,18 @@ export async function discoverProspectWebsite(input: {
       await input.persist(candidate);
       return attempt;
     }
-    attempt.events.push(event("search", "completed", `${result.providerId} 返回 ${result.records.length} 个网页候选`));
+    attempt.events.push(
+      event("search", "completed", `${result.providerId} 返回 ${result.records.length} 个网页候选`),
+    );
     attempt.candidates = rankProspectWebsiteCandidates(candidate, result.records);
     const top = attempt.candidates[0];
-    attempt.events.push(event(
-      "ranking",
-      "completed",
-      top
-        ? `最高候选 ${top.website}，可信评分 ${top.score}`
-        : "搜索结果中没有可用企业域名"
-    ));
+    attempt.events.push(
+      event(
+        "ranking",
+        "completed",
+        top ? `最高候选 ${top.website}，可信评分 ${top.score}` : "搜索结果中没有可用企业域名",
+      ),
+    );
     if (top && top.score >= 55) {
       candidate.website = top.website;
       attempt.outcome = "discovered";

@@ -11,7 +11,7 @@ import {
   createDecipheriv,
   createHash,
   randomBytes,
-  timingSafeEqual
+  timingSafeEqual,
 } from "node:crypto";
 import {
   chmodSync,
@@ -20,7 +20,7 @@ import {
   renameSync,
   statSync,
   unlinkSync,
-  writeFileSync
+  writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,7 +42,7 @@ const EMPTY_SETTINGS: LeadAdsIngressSettings = {
   schemaVersion: 1,
   enabled: false,
   ownerId: "",
-  token: ""
+  token: "",
 };
 
 let encryptionKey: Buffer | null = null;
@@ -57,8 +57,10 @@ function normalizeSettings(value: unknown): LeadAdsIngressSettings {
   const ownerId = String(candidate.ownerId || "").trim();
   const token = String(candidate.token || "").trim();
   const enabled = candidate.enabled === true;
-  if (ownerId && !/^[A-Za-z0-9_-]{2,100}$/u.test(ownerId)) throw new Error("Lead Ads ingress owner ID is invalid.");
-  if (token && (token.length < 24 || token.length > 200)) throw new Error("Lead Ads ingress token must contain 24 to 200 characters.");
+  if (ownerId && !/^[A-Za-z0-9_-]{2,100}$/u.test(ownerId))
+    throw new Error("Lead Ads ingress owner ID is invalid.");
+  if (token && (token.length < 24 || token.length > 200))
+    throw new Error("Lead Ads ingress token must contain 24 to 200 characters.");
   if (enabled && !token) throw new Error("Enabled Lead Ads ingress requires a token.");
   return { schemaVersion: 1, enabled, ownerId, token };
 }
@@ -71,7 +73,11 @@ function atomicPrivateWrite(path: string, content: string) {
     renameSync(temporary, path);
     chmodSync(path, 0o600);
   } catch (error) {
-    try { unlinkSync(temporary); } catch { /* 临时文件可能根本没建成 */ }
+    try {
+      unlinkSync(temporary);
+    } catch {
+      /* 临时文件可能根本没建成 */
+    }
     throw error;
   }
 }
@@ -80,7 +86,8 @@ function privateKey() {
   if (encryptionKey) return encryptionKey;
   try {
     const existing = Buffer.from(readFileSync(KEY_PATH, "utf8").trim(), "base64");
-    if (existing.length !== 32) throw new Error("Lead Ads ingress key must contain exactly 32 bytes.");
+    if (existing.length !== 32)
+      throw new Error("Lead Ads ingress key must contain exactly 32 bytes.");
     chmodSync(KEY_PATH, 0o600);
     encryptionKey = existing;
   } catch (error) {
@@ -95,13 +102,16 @@ function encrypt(settings: LeadAdsIngressSettings) {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", privateKey(), iv);
   cipher.setAAD(AAD);
-  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(settings), "utf8"), cipher.final()]);
+  const ciphertext = Buffer.concat([
+    cipher.update(JSON.stringify(settings), "utf8"),
+    cipher.final(),
+  ]);
   return {
     version: 1,
     algorithm: "aes-256-gcm",
     iv: iv.toString("base64"),
     tag: cipher.getAuthTag().toString("base64"),
-    ciphertext: ciphertext.toString("base64")
+    ciphertext: ciphertext.toString("base64"),
   };
 }
 
@@ -109,12 +119,16 @@ function decrypt(envelope: Record<string, unknown>) {
   if (envelope.version !== 1 || envelope.algorithm !== "aes-256-gcm") {
     throw new Error("Unsupported Lead Ads ingress settings format.");
   }
-  const decipher = createDecipheriv("aes-256-gcm", privateKey(), Buffer.from(String(envelope.iv || ""), "base64"));
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    privateKey(),
+    Buffer.from(String(envelope.iv || ""), "base64"),
+  );
   decipher.setAAD(AAD);
   decipher.setAuthTag(Buffer.from(String(envelope.tag || ""), "base64"));
   const plaintext = Buffer.concat([
     decipher.update(Buffer.from(String(envelope.ciphertext || ""), "base64")),
-    decipher.final()
+    decipher.final(),
   ]);
   return normalizeSettings(JSON.parse(plaintext.toString("utf8")));
 }
@@ -136,7 +150,9 @@ export function readLeadAdsIngressSettings(): LeadAdsIngressSettings {
     cached = { settings, mtimeMs };
     return structuredClone(settings);
   } catch (error) {
-    throw new Error(`Lead Ads ingress settings could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(
+      `Lead Ads ingress settings could not be read: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 

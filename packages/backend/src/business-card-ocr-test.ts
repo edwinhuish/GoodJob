@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  parseBusinessCardRecognition,
-  recognizeBusinessCard
-} from "./business-card-ocr.js";
+import { parseBusinessCardRecognition, recognizeBusinessCard } from "./business-card-ocr.js";
 import type { AiModelConfig } from "./types.js";
 
 const config: AiModelConfig = {
@@ -22,7 +19,7 @@ const config: AiModelConfig = {
   useExam: false,
   ownerId: "u_test",
   teamId: "t_test",
-  updatedAt: new Date().toISOString()
+  updatedAt: new Date().toISOString(),
 };
 
 const parsed = parseBusinessCardRecognition(`\n\`\`\`json\n{
@@ -50,17 +47,22 @@ const recognized = await recognizeBusinessCard(
   config,
   async (_url, init) => {
     requestBody = JSON.parse(String(init?.body || "{}"));
-    return new Response(JSON.stringify({
-      choices: [{
-        message: {
-          content: JSON.stringify({
-            confidence: 88,
-            fields: { company: "Vision Co.", contact: "Mia", email: "mia@example.test" }
-          })
-        }
-      }]
-    }), { status: 200, headers: { "content-type": "application/json" } });
-  }
+    return new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                confidence: 88,
+                fields: { company: "Vision Co.", contact: "Mia", email: "mia@example.test" },
+              }),
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  },
 );
 assert.equal(recognized.fields.company, "Vision Co.");
 assert.equal(recognized.fields.contact, "Mia");
@@ -69,12 +71,18 @@ assert.equal(requestBody?.messages?.[1]?.content?.[1]?.type, "image_url");
 
 assert.throws(
   () => parseBusinessCardRecognition('{"confidence":90,"fields":{}}'),
-  /未识别到清晰的名片信息/
+  /未识别到清晰的名片信息/,
 );
 
-console.log(JSON.stringify({
-  ok: true,
-  parsedCompany: parsed.fields.company,
-  recognizedCompany: recognized.fields.company,
-  imageInputSent: requestBody?.messages?.[1]?.content?.[1]?.type === "image_url"
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      parsedCompany: parsed.fields.company,
+      recognizedCompany: recognized.fields.company,
+      imageInputSent: requestBody?.messages?.[1]?.content?.[1]?.type === "image_url",
+    },
+    null,
+    2,
+  ),
+);

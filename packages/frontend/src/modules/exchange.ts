@@ -50,7 +50,11 @@ let exchangeEndpoints: ExchangeEndpointView[] = [];
 let exchangeMessages: ExchangeMessageView[] = [];
 let exchangeOnlyFailed = false;
 
-const EXCHANGE_DIRECTION_LABEL: Record<string, string> = { outbound: "推送", inbound: "接收", both: "双向" };
+const EXCHANGE_DIRECTION_LABEL: Record<string, string> = {
+  outbound: "推送",
+  inbound: "接收",
+  both: "双向",
+};
 
 function prettyJsonText(text: string): string {
   if (!text) return "（空）";
@@ -64,7 +68,7 @@ function prettyJsonText(text: string): string {
 function copyExchangeText(text: string, label: string) {
   void navigator.clipboard?.writeText(text).then(
     () => toast(`${label}已复制`, "success"),
-    () => toast("复制失败，请手动选择复制", "error")
+    () => toast("复制失败，请手动选择复制", "error"),
   );
 }
 
@@ -78,7 +82,7 @@ export async function loadExchangeData() {
     if (exchangeOnlyFailed) params.set("onlyFailed", "1");
     const [endpointResult, messageResult] = await Promise.all([
       api<{ endpoints: ExchangeEndpointView[] }>("/api/exchange/endpoints"),
-      api<{ messages: ExchangeMessageView[] }>(`/api/exchange/messages?${params.toString()}`)
+      api<{ messages: ExchangeMessageView[] }>(`/api/exchange/messages?${params.toString()}`),
     ]);
     exchangeEndpoints = endpointResult.endpoints || [];
     exchangeMessages = messageResult.messages || [];
@@ -96,11 +100,16 @@ function renderExchange() {
   const totalCell = qs<HTMLElement>("#exchangeEndpointCount");
   if (totalCell) totalCell.textContent = String(exchangeEndpoints.length);
   const today = new Date().toDateString();
-  const todayCount = exchangeMessages.filter((item) => new Date(item.createdAt).toDateString() === today).length;
+  const todayCount = exchangeMessages.filter(
+    (item) => new Date(item.createdAt).toDateString() === today,
+  ).length;
   const todayCell = qs<HTMLElement>("#exchangeTodayCount");
   if (todayCell) todayCell.textContent = String(todayCount);
   const failedCell = qs<HTMLElement>("#exchangeFailedCount");
-  if (failedCell) failedCell.textContent = String(exchangeMessages.filter((item) => item.status === "failed").length);
+  if (failedCell)
+    failedCell.textContent = String(
+      exchangeMessages.filter((item) => item.status === "failed").length,
+    );
   const last = exchangeMessages[0];
   const lastCell = qs<HTMLElement>("#exchangeLastActive");
   const lastSource = qs<HTMLElement>("#exchangeLastActiveSource");
@@ -114,10 +123,12 @@ function renderExchange() {
     }
   }
 
-  endpointBox.innerHTML = exchangeEndpoints.length ? exchangeEndpoints.map((endpoint) => {
-    const canSend = endpoint.direction !== "inbound" && Boolean(endpoint.baseUrl);
-    const showInbound = endpoint.direction !== "outbound";
-    return `<div class="exchange-endpoint-card ${endpoint.enabled ? "" : "disabled"}">
+  endpointBox.innerHTML = exchangeEndpoints.length
+    ? exchangeEndpoints
+        .map((endpoint) => {
+          const canSend = endpoint.direction !== "inbound" && Boolean(endpoint.baseUrl);
+          const showInbound = endpoint.direction !== "outbound";
+          return `<div class="exchange-endpoint-card ${endpoint.enabled ? "" : "disabled"}">
       <header><b>${escapeHtml(endpoint.name)}</b><span>${badge(EXCHANGE_DIRECTION_LABEL[endpoint.direction] || endpoint.direction, endpoint.direction === "inbound" ? "green" : "blue")}${endpoint.enabled ? "" : badge("已停用", "gray")}</span></header>
       ${endpoint.baseUrl ? `<div class="exchange-endpoint-url">推送地址：${escapeHtml(endpoint.baseUrl)}</div>` : `<div class="exchange-endpoint-url">未配置推送地址</div>`}
       ${showInbound ? `<div class="exchange-inbound-url"><span>接收地址：${escapeHtml(`${location.origin}/api/exchange/in/${endpoint.inboundKey}`)}</span><button class="btn" type="button" data-exchange-copy-inbound="${escapeHtml(endpoint.inboundKey)}">复制</button></div>` : ""}
@@ -129,20 +140,33 @@ function renderExchange() {
         <button class="btn danger subtle" type="button" data-exchange-delete="${escapeHtml(endpoint.id)}">删除</button>
       </footer>
     </div>`;
-  }).join("") : `<div class="exchange-empty" style="grid-column:1/-1">还没有对接方。点右上角「新建对接」登记第一个外部系统：<br>填对方系统的接收地址，就能推送报文；登记后系统会生成一个接收地址，对方也能把报文推进来。</div>`;
+        })
+        .join("")
+    : `<div class="exchange-empty" style="grid-column:1/-1">还没有对接方。点右上角「新建对接」登记第一个外部系统：<br>填对方系统的接收地址，就能推送报文；登记后系统会生成一个接收地址，对方也能把报文推进来。</div>`;
 
   const endpointFilter = qs<HTMLSelectElement>("#exchangeEndpointFilter");
   if (endpointFilter) {
     const current = endpointFilter.value;
     endpointFilter.innerHTML = `<option value="">全部对接方</option>${exchangeEndpoints.map((endpoint) => `<option value="${escapeHtml(endpoint.id)}">${escapeHtml(endpoint.name)}</option>`).join("")}`;
-    if ([...endpointFilter.options].some((option) => option.value === current)) endpointFilter.value = current;
+    if ([...endpointFilter.options].some((option) => option.value === current))
+      endpointFilter.value = current;
   }
 
-  tbody.innerHTML = exchangeMessages.length ? exchangeMessages.map((item) => {
-    const directionLabel = item.direction === "outbound" ? `<span class="exchange-dir-badge outbound">↑ 发出</span>` : `<span class="exchange-dir-badge inbound">↓ 接收</span>`;
-    const statusBadge = item.status === "ok" ? badge("成功", "green") : item.status === "failed" ? badge("失败", "red") : badge("已接收", "green");
-    const leadBadge = item.leadId ? badge("已建线索", "green") : "";
-    return `<tr data-exchange-message="${escapeHtml(item.id)}" style="cursor:pointer">
+  tbody.innerHTML = exchangeMessages.length
+    ? exchangeMessages
+        .map((item) => {
+          const directionLabel =
+            item.direction === "outbound"
+              ? `<span class="exchange-dir-badge outbound">↑ 发出</span>`
+              : `<span class="exchange-dir-badge inbound">↓ 接收</span>`;
+          const statusBadge =
+            item.status === "ok"
+              ? badge("成功", "green")
+              : item.status === "failed"
+                ? badge("失败", "red")
+                : badge("已接收", "green");
+          const leadBadge = item.leadId ? badge("已建线索", "green") : "";
+          return `<tr data-exchange-message="${escapeHtml(item.id)}" style="cursor:pointer">
       <td>${escapeHtml(formatDateTime(item.createdAt))}</td>
       <td>${directionLabel}</td>
       <td>${escapeHtml(item.endpointName || "—")}</td>
@@ -153,30 +177,47 @@ function renderExchange() {
       <td>${item.durationMs != null ? `${item.durationMs}ms` : "—"}</td>
       <td><button class="btn tiny" type="button" data-exchange-detail="${escapeHtml(item.id)}">详情</button></td>
     </tr>`;
-  }).join("") : `<tr><td colspan="9" class="empty-cell">暂无报文。配置对接方后点「发送报文」，或把接收地址交给对方系统，收发都会记录在这里。</td></tr>`;
+        })
+        .join("")
+    : `<tr><td colspan="9" class="empty-cell">暂无报文。配置对接方后点「发送报文」，或把接收地址交给对方系统，收发都会记录在这里。</td></tr>`;
 
-  qsa<HTMLButtonElement>("[data-exchange-send]", endpointBox).forEach((button) => button.addEventListener("click", () => {
-    const endpoint = exchangeEndpoints.find((item) => item.id === button.dataset.exchangeSend);
-    if (endpoint) openExchangeSendModal(endpoint);
-  }));
-  qsa<HTMLButtonElement>("[data-exchange-edit]", endpointBox).forEach((button) => button.addEventListener("click", () => {
-    const endpoint = exchangeEndpoints.find((item) => item.id === button.dataset.exchangeEdit);
-    if (endpoint) openExchangeEndpointModal(endpoint);
-  }));
-  qsa<HTMLButtonElement>("[data-exchange-delete]", endpointBox).forEach((button) => button.addEventListener("click", () => {
-    const endpoint = exchangeEndpoints.find((item) => item.id === button.dataset.exchangeDelete);
-    if (endpoint) void deleteExchangeEndpoint(endpoint);
-  }));
-  qsa<HTMLButtonElement>("[data-exchange-copy-inbound]", endpointBox).forEach((button) => button.addEventListener("click", () => {
-    copyExchangeText(`${location.origin}/api/exchange/in/${button.dataset.exchangeCopyInbound}`, "接收地址");
-  }));
-  qsa<HTMLButtonElement>("[data-exchange-detail]", tbody).forEach((button) => button.addEventListener("click", (event) => {
-    event.stopPropagation();
-    void openExchangeMessageDetail(button.dataset.exchangeDetail || "");
-  }));
-  qsa<HTMLTableRowElement>("[data-exchange-message]", tbody).forEach((row) => row.addEventListener("click", () => {
-    void openExchangeMessageDetail(row.dataset.exchangeMessage || "");
-  }));
+  qsa<HTMLButtonElement>("[data-exchange-send]", endpointBox).forEach((button) =>
+    button.addEventListener("click", () => {
+      const endpoint = exchangeEndpoints.find((item) => item.id === button.dataset.exchangeSend);
+      if (endpoint) openExchangeSendModal(endpoint);
+    }),
+  );
+  qsa<HTMLButtonElement>("[data-exchange-edit]", endpointBox).forEach((button) =>
+    button.addEventListener("click", () => {
+      const endpoint = exchangeEndpoints.find((item) => item.id === button.dataset.exchangeEdit);
+      if (endpoint) openExchangeEndpointModal(endpoint);
+    }),
+  );
+  qsa<HTMLButtonElement>("[data-exchange-delete]", endpointBox).forEach((button) =>
+    button.addEventListener("click", () => {
+      const endpoint = exchangeEndpoints.find((item) => item.id === button.dataset.exchangeDelete);
+      if (endpoint) void deleteExchangeEndpoint(endpoint);
+    }),
+  );
+  qsa<HTMLButtonElement>("[data-exchange-copy-inbound]", endpointBox).forEach((button) =>
+    button.addEventListener("click", () => {
+      copyExchangeText(
+        `${location.origin}/api/exchange/in/${button.dataset.exchangeCopyInbound}`,
+        "接收地址",
+      );
+    }),
+  );
+  qsa<HTMLButtonElement>("[data-exchange-detail]", tbody).forEach((button) =>
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      void openExchangeMessageDetail(button.dataset.exchangeDetail || "");
+    }),
+  );
+  qsa<HTMLTableRowElement>("[data-exchange-message]", tbody).forEach((row) =>
+    row.addEventListener("click", () => {
+      void openExchangeMessageDetail(row.dataset.exchangeMessage || "");
+    }),
+  );
 }
 
 function openExchangeEndpointModal(endpoint?: ExchangeEndpointView) {
@@ -207,7 +248,9 @@ function openExchangeEndpointModal(endpoint?: ExchangeEndpointView) {
       <label class="form-field full" style="display:flex;gap:8px;align-items:center"><input id="exchangeEnabledInput" type="checkbox" ${!endpoint || endpoint.enabled ? "checked" : ""}>启用该对接方</label>
     </div>`;
   const foot = `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="exchangeSaveEndpointButton">${editing ? "保存修改" : "创建对接方"}</button>`;
-  openModal(editing ? `编辑对接方 · ${endpoint!.name}` : "新建对接方", body, foot, { closeOnBackdrop: false });
+  openModal(editing ? `编辑对接方 · ${endpoint!.name}` : "新建对接方", body, foot, {
+    closeOnBackdrop: false,
+  });
   qsa("[data-modal-close]").forEach((node) => node.addEventListener("click", closeModal));
   qs<HTMLButtonElement>("#exchangeSaveEndpointButton")?.addEventListener("click", async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
@@ -222,7 +265,7 @@ function openExchangeEndpointModal(endpoint?: ExchangeEndpointView) {
       try {
         extraHeadersJson = JSON.stringify(JSON.parse(extraRaw));
       } catch {
-        toast("附加请求头不是合法 JSON，例如 {\"X-Tenant\":\"goodjob\"}", "error");
+        toast('附加请求头不是合法 JSON，例如 {"X-Tenant":"goodjob"}', "error");
         return;
       }
     }
@@ -235,13 +278,20 @@ function openExchangeEndpointModal(endpoint?: ExchangeEndpointView) {
       authSecret: qs<HTMLInputElement>("#exchangeAuthSecretInput")?.value || "",
       extraHeadersJson,
       description: qs<HTMLInputElement>("#exchangeDescriptionInput")?.value.trim() || "",
-      onReceive: qs<HTMLSelectElement>("#exchangeOnReceiveInput")?.value === "create_lead" && (qs<HTMLSelectElement>("#exchangeDirectionInput")?.value || "outbound") !== "outbound" ? "create_lead" : "log",
-      enabled: qs<HTMLInputElement>("#exchangeEnabledInput")?.checked ?? true
+      onReceive:
+        qs<HTMLSelectElement>("#exchangeOnReceiveInput")?.value === "create_lead" &&
+        (qs<HTMLSelectElement>("#exchangeDirectionInput")?.value || "outbound") !== "outbound"
+          ? "create_lead"
+          : "log",
+      enabled: qs<HTMLInputElement>("#exchangeEnabledInput")?.checked ?? true,
     };
     button.disabled = true;
     try {
       if (editing) {
-        await api(`/api/exchange/endpoints/${encodeURIComponent(endpoint!.id)}`, { method: "PATCH", body: JSON.stringify(payload) });
+        await api(`/api/exchange/endpoints/${encodeURIComponent(endpoint!.id)}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
         toast("对接方已保存", "success");
       } else {
         await api("/api/exchange/endpoints", { method: "POST", body: JSON.stringify(payload) });
@@ -260,9 +310,12 @@ async function deleteExchangeEndpoint(endpoint: ExchangeEndpointView) {
   const ok = await confirmAction({
     title: "删除对接方",
     message: `确定删除对接方「${endpoint.name}」吗？`,
-    consequences: ["该对接方的配置与接收地址会立即失效", "已产生的报文日志会保留，但无法再按该对接方筛选"],
+    consequences: [
+      "该对接方的配置与接收地址会立即失效",
+      "已产生的报文日志会保留，但无法再按该对接方筛选",
+    ],
     confirmLabel: "删除",
-    tone: "danger"
+    tone: "danger",
   });
   if (!ok) return;
   try {
@@ -299,17 +352,32 @@ function openExchangeSendModal(endpoint: ExchangeEndpointView) {
     }
     button.disabled = true;
     try {
-      const result = await api<{ message: ExchangeMessageView & { responseBody: string; errorMessage: string } }>(
-        `/api/exchange/endpoints/${encodeURIComponent(endpoint.id)}/send`,
-        { method: "POST", body: JSON.stringify({ topic: qs<HTMLInputElement>("#exchangeSendTopic")?.value.trim() || "message", method: qs<HTMLSelectElement>("#exchangeSendMethod")?.value || "POST", payload }) }
-      );
+      const result = await api<{
+        message: ExchangeMessageView & { responseBody: string; errorMessage: string };
+      }>(`/api/exchange/endpoints/${encodeURIComponent(endpoint.id)}/send`, {
+        method: "POST",
+        body: JSON.stringify({
+          topic: qs<HTMLInputElement>("#exchangeSendTopic")?.value.trim() || "message",
+          method: qs<HTMLSelectElement>("#exchangeSendMethod")?.value || "POST",
+          payload,
+        }),
+      });
       closeModal();
       const ok = result.message.status === "ok";
-      toast(ok ? `报文已送达（HTTP ${result.message.httpStatus}，${result.message.durationMs}ms）` : `发送失败：${result.message.errorMessage || `HTTP ${result.message.httpStatus}`}`, ok ? "success" : "error");
+      toast(
+        ok
+          ? `报文已送达（HTTP ${result.message.httpStatus}，${result.message.durationMs}ms）`
+          : `发送失败：${result.message.errorMessage || `HTTP ${result.message.httpStatus}`}`,
+        ok ? "success" : "error",
+      );
       const detail = `<div class="exchange-msg-detail">
         <div><div class="exchange-detail-head"><b>对方响应（HTTP ${result.message.httpStatus ?? "—"}）</b></div><pre>${escapeHtml(prettyJsonText(result.message.responseBody))}</pre></div>
       </div>`;
-      openModal(ok ? "发送成功" : "发送失败", detail, `<button class="btn" data-modal-close>关闭</button><button class="btn primary" id="exchangeAfterSendLog">查看报文日志</button>`);
+      openModal(
+        ok ? "发送成功" : "发送失败",
+        detail,
+        `<button class="btn" data-modal-close>关闭</button><button class="btn primary" id="exchangeAfterSendLog">查看报文日志</button>`,
+      );
       qsa("[data-modal-close]").forEach((node) => node.addEventListener("click", closeModal));
       qs<HTMLButtonElement>("#exchangeAfterSendLog")?.addEventListener("click", () => {
         closeModal();
@@ -325,9 +393,15 @@ function openExchangeSendModal(endpoint: ExchangeEndpointView) {
 
 async function openExchangeMessageDetail(messageId: string) {
   try {
-    const result = await api<{ message: ExchangeMessageView & { requestHeadersJson: string; requestBody: string; responseHeadersJson: string; responseBody: string; url: string } }>(
-      `/api/exchange/messages/${encodeURIComponent(messageId)}`
-    );
+    const result = await api<{
+      message: ExchangeMessageView & {
+        requestHeadersJson: string;
+        requestBody: string;
+        responseHeadersJson: string;
+        responseBody: string;
+        url: string;
+      };
+    }>(`/api/exchange/messages/${encodeURIComponent(messageId)}`);
     const message = result.message;
     const detail = `<div class="exchange-msg-detail">
       <div><div class="exchange-detail-head"><b>基本信息</b></div>
@@ -337,28 +411,52 @@ async function openExchangeMessageDetail(messageId: string) {
       <div><div class="exchange-detail-head"><b>响应头</b></div><pre>${escapeHtml(prettyJsonText(message.responseHeadersJson))}</pre></div>
       <div><div class="exchange-detail-head"><b>响应体（对方报文）</b><button class="btn" type="button" data-exchange-copy="${escapeHtml(message.id)}" data-copy-part="response-body">复制</button></div><pre>${escapeHtml(prettyJsonText(message.responseBody))}</pre></div>
     </div>`;
-    openModal(`报文详情 · ${message.topic || message.id}`, detail, `<button class="btn primary" data-modal-close>关闭</button>`);
+    openModal(
+      `报文详情 · ${message.topic || message.id}`,
+      detail,
+      `<button class="btn primary" data-modal-close>关闭</button>`,
+    );
     qsa("[data-modal-close]").forEach((node) => node.addEventListener("click", closeModal));
-    qsa<HTMLButtonElement>("[data-exchange-copy]").forEach((button) => button.addEventListener("click", async () => {
-      const fresh = await api<{ message: ExchangeMessageView & { requestHeadersJson: string; requestBody: string; responseBody: string } }>(
-        `/api/exchange/messages/${encodeURIComponent(messageId)}`
-      );
-      const part = button.dataset.copyPart;
-      const text = part === "request-headers" ? prettyJsonText(fresh.message.requestHeadersJson)
-        : part === "request-body" ? prettyJsonText(fresh.message.requestBody)
-        : prettyJsonText(fresh.message.responseBody);
-      copyExchangeText(text, "报文内容");
-    }));
+    qsa<HTMLButtonElement>("[data-exchange-copy]").forEach((button) =>
+      button.addEventListener("click", async () => {
+        const fresh = await api<{
+          message: ExchangeMessageView & {
+            requestHeadersJson: string;
+            requestBody: string;
+            responseBody: string;
+          };
+        }>(`/api/exchange/messages/${encodeURIComponent(messageId)}`);
+        const part = button.dataset.copyPart;
+        const text =
+          part === "request-headers"
+            ? prettyJsonText(fresh.message.requestHeadersJson)
+            : part === "request-body"
+              ? prettyJsonText(fresh.message.requestBody)
+              : prettyJsonText(fresh.message.responseBody);
+        copyExchangeText(text, "报文内容");
+      }),
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "报文详情加载失败", "error");
   }
 }
 
 export function bindExchangeEvents() {
-  qs<HTMLButtonElement>("#exchangeCreateButton")?.addEventListener("click", () => openExchangeEndpointModal());
-  qs<HTMLButtonElement>("#exchangeRefreshButton")?.addEventListener("click", () => void loadExchangeData());
-  qs<HTMLSelectElement>("#exchangeEndpointFilter")?.addEventListener("change", () => void loadExchangeData());
-  qs<HTMLSelectElement>("#exchangeDirectionFilter")?.addEventListener("change", () => void loadExchangeData());
+  qs<HTMLButtonElement>("#exchangeCreateButton")?.addEventListener("click", () =>
+    openExchangeEndpointModal(),
+  );
+  qs<HTMLButtonElement>("#exchangeRefreshButton")?.addEventListener(
+    "click",
+    () => void loadExchangeData(),
+  );
+  qs<HTMLSelectElement>("#exchangeEndpointFilter")?.addEventListener(
+    "change",
+    () => void loadExchangeData(),
+  );
+  qs<HTMLSelectElement>("#exchangeDirectionFilter")?.addEventListener(
+    "change",
+    () => void loadExchangeData(),
+  );
   qs<HTMLButtonElement>("#exchangeFailedToggle")?.addEventListener("click", (event) => {
     exchangeOnlyFailed = !exchangeOnlyFailed;
     (event.currentTarget as HTMLButtonElement).classList.toggle("primary", exchangeOnlyFailed);

@@ -17,8 +17,12 @@ import { WhatsAppNumberLink, whatsAppWebHref } from "../src/web/components/ui";
  */
 describe("whatsAppWebHref", () => {
   it("剥离 +、空格与横线，只留网页版接受的纯数字", () => {
-    expect(whatsAppWebHref("+86 190-7623-4587")).toBe("https://web.whatsapp.com/send?phone=8619076234587");
-    expect(whatsAppWebHref("+39 333 124 5678")).toBe("https://web.whatsapp.com/send?phone=393331245678");
+    expect(whatsAppWebHref("+86 190-7623-4587")).toBe(
+      "https://web.whatsapp.com/send?phone=8619076234587",
+    );
+    expect(whatsAppWebHref("+39 333 124 5678")).toBe(
+      "https://web.whatsapp.com/send?phone=393331245678",
+    );
   });
 
   it("锁定网页版，不得回流到会被桌面客户端接管的 universal 链接", () => {
@@ -39,7 +43,9 @@ describe("whatsAppWebHref", () => {
 
 describe("WhatsAppNumberLink", () => {
   it("渲染成新标签外链，并保留调用方传入的 className", () => {
-    const html = renderToStaticMarkup(createElement(WhatsAppNumberLink, { phone: "+393331245678", className: "mono" }));
+    const html = renderToStaticMarkup(
+      createElement(WhatsAppNumberLink, { phone: "+393331245678", className: "mono" }),
+    );
     expect(html).toContain('href="https://web.whatsapp.com/send?phone=393331245678"');
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');

@@ -4,7 +4,7 @@ import type {
   OutboundEmailLog,
   ProspectReplyClassification,
   ProspectTouchpoint,
-  ProspectTouchpointEventType
+  ProspectTouchpointEventType,
 } from "./types.js";
 import { normalizeMessageIdValue } from "./email-tracking.js";
 
@@ -20,14 +20,13 @@ export function recordCrmEmailTouchpoint(
     contactValue?: string;
     replyClassification?: ProspectReplyClassification;
     requestId?: string;
-  }
+  },
 ) {
   const messageId = normalizeMessageIdValue(log.messageId);
-  const requestId = input.requestId?.trim()
-    || `email:${input.eventType}:${messageId}:${input.occurredAt}`;
-  const existing = store.prospectTouchpoints.find((item) =>
-    item.ownerId === log.ownerId
-    && item.requestId === requestId
+  const requestId =
+    input.requestId?.trim() || `email:${input.eventType}:${messageId}:${input.occurredAt}`;
+  const existing = store.prospectTouchpoints.find(
+    (item) => item.ownerId === log.ownerId && item.requestId === requestId,
   );
   if (existing) return existing;
   const touchpoint: ProspectTouchpoint = {
@@ -47,7 +46,7 @@ export function recordCrmEmailTouchpoint(
     occurredAt: input.occurredAt,
     createdAt: new Date().toISOString(),
     messageId,
-    eventType: input.eventType
+    eventType: input.eventType,
   };
   store.prospectTouchpoints.unshift(touchpoint);
   return touchpoint;

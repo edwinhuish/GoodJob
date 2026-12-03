@@ -10,13 +10,20 @@ const baseUrl = `http://127.0.0.1:${address.port}`;
 async function request(path: string, token = "", init: RequestInit = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
-    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.headers || {}) }
+    headers: {
+      "content-type": "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(init.headers || {}),
+    },
   });
   return { response, json: await response.json().catch(() => ({})) };
 }
 
 async function login(email: string) {
-  const result = await request("/api/auth/login", "", { method: "POST", body: JSON.stringify({ email, password: "goodjob123" }) });
+  const result = await request("/api/auth/login", "", {
+    method: "POST",
+    body: JSON.stringify({ email, password: "goodjob123" }),
+  });
   assert.equal(result.response.status, 200, `login failed: ${email}`);
   return String(result.json.token);
 }
@@ -34,8 +41,8 @@ try {
       options: ["需求与规格", "头像颜色", "办公桌尺寸"],
       answerIndex: 0,
       explanation: "先确认真实采购需求和产品规格。",
-      difficulty: "easy"
-    })
+      difficulty: "easy",
+    }),
   });
   assert.equal(question.response.status, 200);
 
@@ -48,8 +55,8 @@ try {
       durationMinutes: 20,
       passScore: 80,
       targetRole: "all",
-      instructions: "自动化专项测试"
-    })
+      instructions: "自动化专项测试",
+    }),
   });
   assert.equal(created.response.status, 200);
   assert.equal(created.json.exam.status, "draft");
@@ -57,14 +64,17 @@ try {
 
   const published = await request(`/api/exams/${examId}/publish`, manager, {
     method: "PATCH",
-    body: JSON.stringify({ assigneeIds: ["u_sales_shirley"], maxAttempts: 1, allowReview: false })
+    body: JSON.stringify({ assigneeIds: ["u_sales_shirley"], maxAttempts: 1, allowReview: false }),
   });
   assert.equal(published.response.status, 200);
   assert.equal(published.json.assignments.length, 1);
 
   const unassignedDetail = await request(`/api/exams/${examId}/detail`, unassignedSales);
   assert.equal(unassignedDetail.response.status, 404, "unassigned candidate must not see exam");
-  const unassignedStart = await request(`/api/exams/${examId}/start`, unassignedSales, { method: "POST", body: "{}" });
+  const unassignedStart = await request(`/api/exams/${examId}/start`, unassignedSales, {
+    method: "POST",
+    body: "{}",
+  });
   assert.equal(unassignedStart.response.status, 404, "unassigned candidate must not start exam");
 
   const candidateDetail = await request(`/api/exams/${examId}/detail`, assignedSales);
@@ -73,39 +83,53 @@ try {
   assert.deepEqual(candidateDetail.json.questions[0].answerIndexes, []);
   assert.equal(candidateDetail.json.questions[0].explanation, "");
 
-  const started = await request(`/api/exams/${examId}/start`, assignedSales, { method: "POST", body: "{}" });
+  const started = await request(`/api/exams/${examId}/start`, assignedSales, {
+    method: "POST",
+    body: "{}",
+  });
   assert.equal(started.response.status, 201);
   assert.equal(started.json.attempt.status, "in_progress");
   const attemptId = String(started.json.attempt.id);
-  const resumed = await request(`/api/exams/${examId}/start`, assignedSales, { method: "POST", body: "{}" });
+  const resumed = await request(`/api/exams/${examId}/start`, assignedSales, {
+    method: "POST",
+    body: "{}",
+  });
   assert.equal(resumed.response.status, 200);
   assert.equal(resumed.json.resumed, true);
   assert.equal(resumed.json.attempt.id, attemptId);
 
   const foreignSave = await request(`/api/exam-attempts/${attemptId}/answers`, unassignedSales, {
     method: "PATCH",
-    body: JSON.stringify({ answers: { [question.json.question.id]: 0 } })
+    body: JSON.stringify({ answers: { [question.json.question.id]: 0 } }),
   });
   assert.equal(foreignSave.response.status, 404, "another user must not modify attempt");
 
   const saved = await request(`/api/exam-attempts/${attemptId}/answers`, assignedSales, {
     method: "PATCH",
-    body: JSON.stringify({ answers: { [question.json.question.id]: 0 } })
+    body: JSON.stringify({ answers: { [question.json.question.id]: 0 } }),
   });
   assert.equal(saved.response.status, 200);
 
-  const bankQuestion = getStore().examQuestions.find((item) => item.id === question.json.question.id);
+  const bankQuestion = getStore().examQuestions.find(
+    (item) => item.id === question.json.question.id,
+  );
   assert.ok(bankQuestion);
   bankQuestion.answerIndex = 1;
   bankQuestion.answerIndexes = [1];
 
-  const submitted = await request(`/api/exam-attempts/${attemptId}/submit`, assignedSales, { method: "POST", body: "{}" });
+  const submitted = await request(`/api/exam-attempts/${attemptId}/submit`, assignedSales, {
+    method: "POST",
+    body: "{}",
+  });
   assert.equal(submitted.response.status, 200);
   assert.equal(submitted.json.attempt.score, 100, "published snapshot must control grading");
   assert.equal(submitted.json.canReview, false);
   assert.equal(submitted.json.questions[0].answerIndex, -1);
 
-  const retry = await request(`/api/exams/${examId}/start`, assignedSales, { method: "POST", body: "{}" });
+  const retry = await request(`/api/exams/${examId}/start`, assignedSales, {
+    method: "POST",
+    body: "{}",
+  });
   assert.equal(retry.response.status, 409, "max attempts must be enforced");
 
   const results = await request(`/api/exams/${examId}/results`, manager);
@@ -121,7 +145,7 @@ try {
     attemptOwnership: true,
     snapshotScoring: true,
     maxAttempts: true,
-    resultAggregation: true
+    resultAggregation: true,
   });
 } finally {
   server.close();

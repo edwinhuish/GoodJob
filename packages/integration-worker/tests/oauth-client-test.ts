@@ -7,7 +7,7 @@ import {
   oauthCredentialExpiresAt,
   prepareOAuthAuthorization,
   refreshOAuthCredential,
-  revokeOAuthCredential
+  revokeOAuthCredential,
 } from "../src/oauth/oauth-client.js";
 import type { OAuthTransactionContext } from "../src/oauth/oauth-types.js";
 import type { WorkerConnectorManifest } from "../src/repository.js";
@@ -20,16 +20,21 @@ const json = (response: import("node:http").ServerResponse, value: unknown, stat
   response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify(value));
 };
-const jwt = (audience: string, subject = "buyer-123") => [
-  Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url"),
-  Buffer.from(JSON.stringify({ aud: audience, sub: subject })).toString("base64url"),
-  "test-signature"
-].join(".");
+const jwt = (audience: string, subject = "buyer-123") =>
+  [
+    Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url"),
+    Buffer.from(JSON.stringify({ aud: audience, sub: subject })).toString("base64url"),
+    "test-signature",
+  ].join(".");
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url || "/", baseUrl || "http://127.0.0.1");
   if (url.pathname === "/.well-known/oauth-protected-resource/mcp") {
-    json(response, { resource: `${baseUrl}/mcp`, authorization_servers: [baseUrl], scopes_supported: ["mcp.tools.read"] });
+    json(response, {
+      resource: `${baseUrl}/mcp`,
+      authorization_servers: [baseUrl],
+      scopes_supported: ["mcp.tools.read"],
+    });
     return;
   }
   if (url.pathname === "/.well-known/oauth-authorization-server") {
@@ -43,7 +48,7 @@ const server = createServer(async (request, response) => {
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
-      scopes_supported: ["mcp.tools.read"]
+      scopes_supported: ["mcp.tools.read"],
     });
     return;
   }
@@ -62,7 +67,7 @@ const server = createServer(async (request, response) => {
         refresh_token: "refresh-one",
         token_type: "Bearer",
         expires_in: 3600,
-        scope: "mcp.tools.read"
+        scope: "mcp.tools.read",
       });
       return;
     }
@@ -73,13 +78,18 @@ const server = createServer(async (request, response) => {
         access_token: jwt(`${baseUrl}/mcp`, "buyer-456"),
         token_type: "Bearer",
         expires_in: 7200,
-        scope: "mcp.tools.read"
+        scope: "mcp.tools.read",
       });
       return;
     }
   }
   if (url.pathname === "/userinfo") {
-    json(response, { sub: "buyer-123", name: "Test Buyer", email: "buyer@example.test", organization: "Example Trading" });
+    json(response, {
+      sub: "buyer-123",
+      name: "Test Buyer",
+      email: "buyer@example.test",
+      organization: "Example Trading",
+    });
     return;
   }
   if (url.pathname === "/revoke" && request.method === "POST") {
@@ -103,18 +113,22 @@ const manifest: WorkerConnectorManifest = {
   allowedPorts: [address.port],
   allowInsecureLoopback: true,
   authentication: "oauth2",
-  oauth: { clientId: "goodjob-test-client", scopes: ["mcp.tools.read"] }
+  oauth: { clientId: "goodjob-test-client", scopes: ["mcp.tools.read"] },
 };
 const context: OAuthTransactionContext = {
   state: "state-test-value",
   nonce: "nonce-test-value",
   connectorCode: "fake-oauth-mcp",
   resourceUri: manifest.endpoint,
-  requestedScopes: ["mcp.tools.read"]
+  requestedScopes: ["mcp.tools.read"],
 };
 
 try {
-  const prepared = await prepareOAuthAuthorization(manifest, context, "https://crm.example.test/api/integrations/oauth/callback/fake-oauth-mcp");
+  const prepared = await prepareOAuthAuthorization(
+    manifest,
+    context,
+    "https://crm.example.test/api/integrations/oauth/callback/fake-oauth-mcp",
+  );
   const authorizationUrl = new URL(prepared.context.authorizationUrl!);
   assert.equal(authorizationUrl.origin, baseUrl);
   assert.equal(authorizationUrl.searchParams.get("state"), context.state);
@@ -123,12 +137,19 @@ try {
   expectedChallenge = authorizationUrl.searchParams.get("code_challenge") || "";
   assert.ok(expectedChallenge);
 
-  const exchanged = await exchangeOAuthCode(manifest, {
-    ...prepared.context,
-    authorizationCode: "fake-code",
-    callbackIssuer: baseUrl
-  }, "https://crm.example.test/api/integrations/oauth/callback/fake-oauth-mcp");
-  assert.equal((exchanged.accountSummary.account as Record<string, unknown>).email, "buyer@example.test");
+  const exchanged = await exchangeOAuthCode(
+    manifest,
+    {
+      ...prepared.context,
+      authorizationCode: "fake-code",
+      callbackIssuer: baseUrl,
+    },
+    "https://crm.example.test/api/integrations/oauth/callback/fake-oauth-mcp",
+  );
+  assert.equal(
+    (exchanged.accountSummary.account as Record<string, unknown>).email,
+    "buyer@example.test",
+  );
   assert.equal(exchanged.credential.tokens.refresh_token, "refresh-one");
   assert.ok(oauthCredentialExpiresAt(exchanged.credential.tokens));
 
@@ -144,13 +165,19 @@ try {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 }
 
-console.log(JSON.stringify({
-  ok: true,
-  metadataDiscovery: true,
-  pkceS256Verified: true,
-  issuerAndResourceBound: true,
-  authorizationCodeExchange: true,
-  accountConfirmationSummary: true,
-  refreshTokenRotationPreserved: true,
-  remoteRevocation: true
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      metadataDiscovery: true,
+      pkceS256Verified: true,
+      issuerAndResourceBound: true,
+      authorizationCodeExchange: true,
+      accountConfirmationSummary: true,
+      refreshTokenRotationPreserved: true,
+      remoteRevocation: true,
+    },
+    null,
+    2,
+  ),
+);

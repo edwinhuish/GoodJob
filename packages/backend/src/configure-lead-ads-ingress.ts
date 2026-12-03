@@ -13,7 +13,7 @@ import { stdin } from "node:process";
 import {
   generateLeadAdsIngressToken,
   readLeadAdsIngressSettings,
-  writeLeadAdsIngressSettings
+  writeLeadAdsIngressSettings,
 } from "./lead-ads-ingress-settings.js";
 
 const args = process.argv.slice(2);
@@ -25,26 +25,40 @@ if (args.includes("--generate") || args.includes("--rotate")) {
   const settings = writeLeadAdsIngressSettings({
     enabled: true,
     ownerId: ownerArg || previous.ownerId,
-    token
+    token,
   });
-  console.log(JSON.stringify({
-    configured: true,
-    enabled: settings.enabled,
-    ownerId: settings.ownerId || "(自动选择第一个有 lead.create 权限的启用账号)",
-    endpoint: "/api/lead-ads/webhook",
-    token: settings.token
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        configured: true,
+        enabled: settings.enabled,
+        ownerId: settings.ownerId || "(自动选择第一个有 lead.create 权限的启用账号)",
+        endpoint: "/api/lead-ads/webhook",
+        token: settings.token,
+      },
+      null,
+      2,
+    ),
+  );
 } else {
   let source = "";
   for await (const chunk of stdin) source += String(chunk);
   if (!source.trim()) {
-    throw new Error("Provide --generate, or pass the ingress configuration as JSON on standard input.");
+    throw new Error(
+      "Provide --generate, or pass the ingress configuration as JSON on standard input.",
+    );
   }
   const settings = writeLeadAdsIngressSettings(JSON.parse(source));
-  console.log(JSON.stringify({
-    configured: true,
-    enabled: settings.enabled,
-    ownerId: settings.ownerId,
-    endpoint: "/api/lead-ads/webhook"
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        configured: true,
+        enabled: settings.enabled,
+        ownerId: settings.ownerId,
+        endpoint: "/api/lead-ads/webhook",
+      },
+      null,
+      2,
+    ),
+  );
 }

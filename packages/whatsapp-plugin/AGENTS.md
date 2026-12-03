@@ -5,24 +5,24 @@ React 控制台，既可作为 CRM `WhatsApp` 页面的内嵌子应用，也可�
 
 ## 结构
 
-| 路径 | 内容 |
-| --- | --- |
-| `src/server/index.ts` | 服务入口（`dev:api` / `start`） |
-| `src/server/app.ts` | Express 应用装配 |
-| `src/server/config.ts` | 环境变量与运行配置解析（生产 fail-closed） |
-| `src/server/crm-auth.ts` | 复用 GoodJob CRM 签名会话的身份校验 |
-| `src/server/db/` | 数据访问与迁移（MySQL / 本机 PGlite） |
-| `src/server/providers/` | Baileys 与 Meta 通道 Provider、AI Provider |
-| `src/server/services/` | 业务服务：账号、会话、消息、翻译、自动回复、分析、CRM 同步 |
-| `src/server/realtime.ts` | Socket.IO 实时通道 |
-| `src/server/outbound-proxy.ts` | 出站代理（Baileys CONNECT 代理） |
-| `src/server/security/encryption.ts` | AES-256-GCM AuthState 与主密钥 |
-| `src/server/scripts/` | `db:migrate`、`db:init`、`db:seed-demo`、`db:cleanup-demo` 等运维脚本 |
-| `src/web/` | React 运维控制台（Vite 构建到 `dist/`） |
-| `src/shared/types.ts` | 前后端共享类型 |
-| `tests/` | Vitest 用例（`vitest run`） |
-| `docs/` | 包内文档：`ARCHITECTURE.md`、`PRODUCTION_DEPLOYMENT.md` |
-| `skills/` | 运行时技能资源，随产物分发，不要当作文档迁移 |
+| 路径                                | 内容                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------- |
+| `src/server/index.ts`               | 服务入口（`dev:api` / `start`）                                       |
+| `src/server/app.ts`                 | Express 应用装配                                                      |
+| `src/server/config.ts`              | 环境变量与运行配置解析（生产 fail-closed）                            |
+| `src/server/crm-auth.ts`            | 复用 GoodJob CRM 签名会话的身份校验                                   |
+| `src/server/db/`                    | 数据访问与迁移（MySQL / 本机 PGlite）                                 |
+| `src/server/providers/`             | Baileys 与 Meta 通道 Provider、AI Provider                            |
+| `src/server/services/`              | 业务服务：账号、会话、消息、翻译、自动回复、分析、CRM 同步            |
+| `src/server/realtime.ts`            | Socket.IO 实时通道                                                    |
+| `src/server/outbound-proxy.ts`      | 出站代理（Baileys CONNECT 代理）                                      |
+| `src/server/security/encryption.ts` | AES-256-GCM AuthState 与主密钥                                        |
+| `src/server/scripts/`               | `db:migrate`、`db:init`、`db:seed-demo`、`db:cleanup-demo` 等运维脚本 |
+| `src/web/`                          | React 运维控制台（Vite 构建到 `dist/`）                               |
+| `src/shared/types.ts`               | 前后端共享类型                                                        |
+| `tests/`                            | Vitest 用例（`vitest run`）                                           |
+| `docs/`                             | 包内文档：`ARCHITECTURE.md`、`PRODUCTION_DEPLOYMENT.md`               |
+| `skills/`                           | 运行时技能资源，随产物分发，不要当作文档迁移                          |
 
 ## 约束
 

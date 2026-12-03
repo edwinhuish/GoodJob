@@ -109,7 +109,7 @@ function makeEngine(options: Record<string, unknown> = {}): CliEngine {
     warm: true,
     warmTarget: 1,
     warmReadyMs: 60,
-    ...rest
+    ...rest,
   });
   engines.push(engine);
   return engine;
@@ -169,7 +169,9 @@ describe("常驻预热池", () => {
 
     await engine.run({ prompt: "first", model: "deepseek-v4.1-flash" });
     // 等后台补位完成，再发第二次。
-    await waitFor(async () => (await logOf(log)).filter((entry) => entry.event === "start").length >= 2);
+    await waitFor(
+      async () => (await logOf(log)).filter((entry) => entry.event === "start").length >= 2,
+    );
     await engine.run({ prompt: "second", model: "deepseek-v4.1-flash" });
 
     const requests = (await logOf(log)).filter((entry) => entry.event === "request");
@@ -178,7 +180,7 @@ describe("常驻预热池", () => {
     expect(requests.map((entry) => entry.text)).toEqual(["first", "second"]);
     // 用完即弃的第二半：用过的进程必须真的退出，否则它会一直带着这一轮上下文。
     const exited = await waitFor(async () =>
-      (await logOf(log)).some((entry) => entry.event === "end" && entry.pid === requests[0]!.pid)
+      (await logOf(log)).some((entry) => entry.event === "end" && entry.pid === requests[0]!.pid),
     );
     expect(exited, "用过的进程必须被收掉（只从池里摘掉但还活着 = 泄漏 + 带上下文）").toBe(true);
   });

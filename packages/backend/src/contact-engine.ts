@@ -35,9 +35,13 @@ import {
   parseAcquisitionContactPhones,
   scoreAcquisitionContact,
   type EngineAcquisitionContact,
-  type EngineAcquisitionContactRole
+  type EngineAcquisitionContactRole,
 } from "./ai-engine-prompts.js";
-import type { ExtractedContactChannel, ExtractedWebsiteContact, ProspectContactEvidenceVerification } from "./types.js";
+import type {
+  ExtractedContactChannel,
+  ExtractedWebsiteContact,
+  ProspectContactEvidenceVerification,
+} from "./types.js";
 
 export interface ContactEngineContext {
   /** 公司名：从个人记录上剥离出的公共信箱，记到以公司名命名的公司公开渠道 */
@@ -61,20 +65,34 @@ export function contactHistoryLimit(value?: number) {
 }
 
 const ROLE_CODES = new Set<EngineAcquisitionContactRole>([
-  "decision_maker", "purchasing", "supply_chain", "technical", "production", "operations", "commercial", "other"
+  "decision_maker",
+  "purchasing",
+  "supply_chain",
+  "technical",
+  "production",
+  "operations",
+  "commercial",
+  "other",
 ]);
 
 /** 各入口写的占位职位不是职位原文，不能用来推导角色 */
-const PLACEHOLDER_TITLE = /^(公开联系人|公开来源联系人|联系人补全结果|公司公开联系|公开联系|public company contact|public contact|contact person|contact|n\/?a|unknown|待维护|待确认)$/iu;
+const PLACEHOLDER_TITLE =
+  /^(公开联系人|公开来源联系人|联系人补全结果|公司公开联系|公开联系|public company contact|public contact|contact person|contact|n\/?a|unknown|待维护|待确认)$/iu;
 
 /** 句子样的「姓名/职位」多半是页面文本误抽（如 Limited Warranty | you agree to ...），保留但待核查 */
-const IMPLAUSIBLE_PERSON = /\b(you agree|your|relinquish|rights reserved|terms|privacy|policy|warranty|copyright|cookie|shipping policy|return policy)\b/iu;
+const IMPLAUSIBLE_PERSON =
+  /\b(you agree|your|relinquish|rights reserved|terms|privacy|policy|warranty|copyright|cookie|shipping policy|return policy)\b/iu;
 
 /** 引擎维护的原因码：每次重算整体替换，保证幂等 */
 const ENGINE_REASON_CODES = new Set([
-  "CONTACT_STAGE_DISCOVERED", "CONTACT_STAGE_VERIFIED", "CONTACT_STAGE_RECOMMENDED",
-  "PHONE_SHARED_SWITCHBOARD", "CONTACT_REVIEW_NEEDED", "DUPLICATE_REVIEW_NEEDED",
-  "PHONE_FORMAT_REVIEW_NEEDED", "CONTACT_MULTI_ROLE"
+  "CONTACT_STAGE_DISCOVERED",
+  "CONTACT_STAGE_VERIFIED",
+  "CONTACT_STAGE_RECOMMENDED",
+  "PHONE_SHARED_SWITCHBOARD",
+  "CONTACT_REVIEW_NEEDED",
+  "DUPLICATE_REVIEW_NEEDED",
+  "PHONE_FORMAT_REVIEW_NEEDED",
+  "CONTACT_MULTI_ROLE",
 ]);
 
 function unique(values: string[]) {
@@ -98,7 +116,9 @@ export interface ParsedContactName {
 }
 
 export function parseContactName(name: string): ParsedContactName {
-  const tokens = String(name || "").split(/\s+[·|]\s+/u)[0]!.toLocaleLowerCase("en-US")
+  const tokens = String(name || "")
+    .split(/\s+[·|]\s+/u)[0]!
+    .toLocaleLowerCase("en-US")
     .replace(/[.,'’()]/gu, " ")
     .split(/\s+/u)
     .filter(Boolean);
@@ -106,8 +126,11 @@ export function parseContactName(name: string): ParsedContactName {
   return {
     first: tokens[0] || "",
     last: tokens.length > 1 ? tokens.at(-1)! : "",
-    middleInitials: tokens.slice(1, -1).map((token) => token[0]!).filter(Boolean),
-    suffix
+    middleInitials: tokens
+      .slice(1, -1)
+      .map((token) => token[0]!)
+      .filter(Boolean),
+    suffix,
   };
 }
 
@@ -127,14 +150,21 @@ export function compareContactNames(left: string, right: string): "same" | "loos
   const b = parseContactName(right);
   if (!a.first || a.first !== b.first || a.last !== b.last) return "different";
   if (a.suffix && b.suffix && a.suffix !== b.suffix) return "different";
-  if (a.middleInitials.length && b.middleInitials.length && a.middleInitials[0] !== b.middleInitials[0]) return "different";
+  if (
+    a.middleInitials.length &&
+    b.middleInitials.length &&
+    a.middleInitials[0] !== b.middleInitials[0]
+  )
+    return "different";
   // 2026-11-28 实测：家族企业里「Joseph Pehanick」与「Joseph J. Pehanick」可能是两个人，缺中间名一方不能只凭同职能合并
   if (a.suffix !== b.suffix || a.middleInitials.length !== b.middleInitials.length) return "loose";
   return "same";
 }
 
 export function contactTitleText(contact: Pick<ExtractedWebsiteContact, "title">) {
-  const title = String(contact.title || "").replace(/\s+/gu, " ").trim();
+  const title = String(contact.title || "")
+    .replace(/\s+/gu, " ")
+    .trim();
   return PLACEHOLDER_TITLE.test(title) ? "" : title;
 }
 
@@ -148,8 +178,16 @@ function implausiblePerson(contact: ExtractedWebsiteContact) {
 }
 
 function normalizeEmails(values: string[] = []) {
-  return unique(values.map((value) => String(value || "").trim().replace(/^mailto:/iu, "").toLocaleLowerCase("en-US"))
-    .filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(value)));
+  return unique(
+    values
+      .map((value) =>
+        String(value || "")
+          .trim()
+          .replace(/^mailto:/iu, "")
+          .toLocaleLowerCase("en-US"),
+      )
+      .filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(value)),
+  );
 }
 
 /** 电话统一走同一个解析器：多号码拆分、分机单独保留（「号码 x分机」）、不拼接 */
@@ -164,7 +202,9 @@ export function suspiciousConcatenatedPhone(phone: string) {
 }
 
 /** 逐字证据：evidenceQuote 优先；evidenceExcerpt 只有不是评分摘要时才算原文 */
-export function contactVerbatimEvidence(contact: Pick<ExtractedWebsiteContact, "evidenceQuote" | "evidenceExcerpt">) {
+export function contactVerbatimEvidence(
+  contact: Pick<ExtractedWebsiteContact, "evidenceQuote" | "evidenceExcerpt">,
+) {
   if (contact.evidenceQuote) return contact.evidenceQuote;
   const excerpt = String(contact.evidenceExcerpt || "");
   return excerpt && !excerpt.startsWith("评分依据") ? excerpt : "";
@@ -177,12 +217,16 @@ interface EvaluatedContact {
 }
 
 /** 单个联系人：规范化 + 角色 + 评分 + 验证前提（阶段与位次在公司级 finalize 里定） */
-function evaluateContact(contact: ExtractedWebsiteContact, context: ContactEngineContext): EvaluatedContact {
+function evaluateContact(
+  contact: ExtractedWebsiteContact,
+  context: ContactEngineContext,
+): EvaluatedContact {
   const rawEvidence = contactVerbatimEvidence(contact);
   // 公开主页链接必须是合法平台主页，且如果本条记录带逐字证据，链接必须逐字出现在证据里
   const socialLinks = (values: string[] | undefined, kind: "linkedin" | "social") =>
-    unique((values || []).map((value) => normalizeAcquisitionSocialUrl(value, kind)))
-      .filter((url) => url && (!rawEvidence || acquisitionSocialUrlInText(rawEvidence, url)));
+    unique((values || []).map((value) => normalizeAcquisitionSocialUrl(value, kind))).filter(
+      (url) => url && (!rawEvidence || acquisitionSocialUrlInText(rawEvidence, url)),
+    );
   const normalized: ExtractedWebsiteContact = {
     ...contact,
     name: String(contact.name || "").trim(),
@@ -195,7 +239,13 @@ function evaluateContact(contact: ExtractedWebsiteContact, context: ContactEngin
     // 规范形式：每条记录都带来源清单（未合并过的记录也一样），否则合并前后形态不同，重复导入不幂等
     corroboratedSources: contact.corroboratedSources?.length
       ? contact.corroboratedSources
-      : [{ sourceId: contact.source, sourceLabel: contact.sourceLabel || contact.source, evidenceUrl: contact.evidenceUrl }]
+      : [
+          {
+            sourceId: contact.source,
+            sourceLabel: contact.sourceLabel || contact.source,
+            evidenceUrl: contact.evidenceUrl,
+          },
+        ],
   };
   const channels = buildExtractedContactChannels({
     emails: normalized.emails,
@@ -207,25 +257,39 @@ function evaluateContact(contact: ExtractedWebsiteContact, context: ContactEngin
     evidence: rawEvidence,
     kind: normalized.kind,
     name: normalized.name,
-    sourceFromCompany: normalized.evidenceUrlFallback === true
+    sourceFromCompany: normalized.evidenceUrlFallback === true,
   });
   if (channels.length) normalized.channels = channels;
   else delete normalized.channels;
   // 空数组一律去掉（原地删除，保持其余键的顺序）：同一份数据的规范形式唯一，重复合并才幂等
-  for (const key of ["declaredBuyingRoles", "alternateTitles", "nameVariants", "linkedin", "socialProfiles"] as const) {
+  for (const key of [
+    "declaredBuyingRoles",
+    "alternateTitles",
+    "nameVariants",
+    "linkedin",
+    "socialProfiles",
+  ] as const) {
     if (!normalized[key]?.length) delete normalized[key];
   }
   if (normalized.kind !== "person") delete normalized.nameVariants;
   if (!isPersonContact(normalized)) {
     // 「Sales Desk」「Customer Service」这类标成 person 的信箱/部门标签，统一改记为公司公开渠道
-    return { contact: normalized.kind === "person" ? { ...normalized, kind: "company" } : normalized, engine: null, review: [] };
+    return {
+      contact: normalized.kind === "person" ? { ...normalized, kind: "company" } : normalized,
+      engine: null,
+      review: [],
+    };
   }
   const title = contactTitleText(normalized);
-  const declaredRoles = (normalized.roles || [])
-    .filter((role): role is EngineAcquisitionContactRole => ROLE_CODES.has(role as EngineAcquisitionContactRole));
+  const declaredRoles = (normalized.roles || []).filter(
+    (role): role is EngineAcquisitionContactRole =>
+      ROLE_CODES.has(role as EngineAcquisitionContactRole),
+  );
   const roles: EngineAcquisitionContactRole[] = title
     ? acquisitionContactRoles(title)
-    : declaredRoles.length ? declaredRoles : ["other"];
+    : declaredRoles.length
+      ? declaredRoles
+      : ["other"];
   const role = roles[0] || "other";
   const personalEmail = normalized.emails.map(normalizeAcquisitionContactEmail).find(Boolean) || "";
   const sourceUrl = String(normalized.evidenceUrl || "");
@@ -240,13 +304,17 @@ function evaluateContact(contact: ExtractedWebsiteContact, context: ContactEngin
     sourceUrl,
     companyWebsite: context.companyWebsite || "",
     sourceFromCompany,
-    evidenceText: evidence
+    evidenceText: evidence,
   });
-  const named = acquisitionEvidenceNamesPerson(evidence, normalized.name.split(/\s+[·|]\s+/u)[0] || normalized.name);
+  const named = acquisitionEvidenceNamesPerson(
+    evidence,
+    normalized.name.split(/\s+[·|]\s+/u)[0] || normalized.name,
+  );
   const review: string[] = [];
   const implausible = implausiblePerson(normalized);
   if (implausible) review.push("CONTACT_REVIEW_NEEDED");
-  if (normalized.phones.some(suspiciousConcatenatedPhone)) review.push("PHONE_FORMAT_REVIEW_NEEDED");
+  if (normalized.phones.some(suspiciousConcatenatedPhone))
+    review.push("PHONE_FORMAT_REVIEW_NEEDED");
   const engine: EngineAcquisitionContact = {
     name: normalized.name,
     title,
@@ -256,8 +324,11 @@ function evaluateContact(contact: ExtractedWebsiteContact, context: ContactEngin
     roleFromTitle: Boolean(title),
     identified: role !== "other",
     saved: true,
-    qualified: role !== "other" && Boolean(title) && Boolean(personalEmail)
-      && score.dimensions.sourceCredibility.score >= 35,
+    qualified:
+      role !== "other" &&
+      Boolean(title) &&
+      Boolean(personalEmail) &&
+      score.dimensions.sourceCredibility.score >= 35,
     score,
     roles,
     buyingRoles: title ? acquisitionBuyingRoles(title, roles) : [],
@@ -266,16 +337,25 @@ function evaluateContact(contact: ExtractedWebsiteContact, context: ContactEngin
     phone: normalized.phones[0] || "",
     phones: normalized.phones,
     evidence,
-    evidenceEmail: Boolean(personalEmail) && named && evidence.toLocaleLowerCase("en-US").includes(personalEmail),
+    evidenceEmail:
+      Boolean(personalEmail) &&
+      named &&
+      evidence.toLocaleLowerCase("en-US").includes(personalEmail),
     // 疑似拼接的旧号码不参与验证：号码本身是否正确都未确认
     evidencePhones: named
-      ? acquisitionEvidencePhones(evidence, normalized.phones.filter((phone) => !suspiciousConcatenatedPhone(phone)))
+      ? acquisitionEvidencePhones(
+          evidence,
+          normalized.phones.filter((phone) => !suspiciousConcatenatedPhone(phone)),
+        )
       : [],
-    verifiable: Boolean(title) && !sourceFromCompany && !implausible
-      && score.dimensions.sourceCredibility.score >= 35,
+    verifiable:
+      Boolean(title) &&
+      !sourceFromCompany &&
+      !implausible &&
+      score.dimensions.sourceCredibility.score >= 35,
     sourceFromCompany,
     stage: "discovered",
-    rank: 0
+    rank: 0,
   };
   return { contact: normalized, engine, review };
 }
@@ -283,14 +363,19 @@ function evaluateContact(contact: ExtractedWebsiteContact, context: ContactEngin
 function stageVerification(
   stage: NonNullable<ExtractedWebsiteContact["stage"]>,
   contact: ExtractedWebsiteContact,
-  previous?: ProspectContactEvidenceVerification
+  previous?: ProspectContactEvidenceVerification,
 ): ProspectContactEvidenceVerification {
   // 「verified」只保留来源自己给出的投递级验证（如联系人补全服务高置信结果），引擎不凭空授予
   if (previous === "verified" && stage !== "discovered") return "verified";
   if (stage !== "discovered") return "source_confirmed";
-  return contact.emails.length || contact.phones.length || contact.whatsapp.length
-    || contact.linkedin?.length || contact.socialProfiles?.length || contact.channels?.length
-    ? "syntax_valid" : "unverified";
+  return contact.emails.length ||
+    contact.phones.length ||
+    contact.whatsapp.length ||
+    contact.linkedin?.length ||
+    contact.socialProfiles?.length ||
+    contact.channels?.length
+    ? "syntax_valid"
+    : "unverified";
 }
 
 /**
@@ -299,16 +384,26 @@ function stageVerification(
  */
 export function finalizeCompanyContacts(
   contacts: ExtractedWebsiteContact[],
-  context: ContactEngineContext = {}
+  context: ContactEngineContext = {},
 ): ExtractedWebsiteContact[] {
   const evaluated = contacts.map((contact) => evaluateContact(contact, context));
-  const people = evaluated.filter((item): item is EvaluatedContact & { engine: EngineAcquisitionContact } => Boolean(item.engine));
+  const people = evaluated.filter(
+    (item): item is EvaluatedContact & { engine: EngineAcquisitionContact } => Boolean(item.engine),
+  );
   // 公司公开渠道上的号码（无分机）是公司总机
-  const companyLines = evaluated.filter((item) => !item.engine).flatMap((item) => item.contact.phones);
-  const staged = applyAcquisitionContactStages(people.map((item) => item.engine), companyLines);
+  const companyLines = evaluated
+    .filter((item) => !item.engine)
+    .flatMap((item) => item.contact.phones);
+  const staged = applyAcquisitionContactStages(
+    people.map((item) => item.engine),
+    companyLines,
+  );
   const order = staged
     .map((engine, index) => ({ engine, index }))
-    .sort((left, right) => compareAcquisitionContacts(left.engine, right.engine) || left.index - right.index);
+    .sort(
+      (left, right) =>
+        compareAcquisitionContacts(left.engine, right.engine) || left.index - right.index,
+    );
   const rankByIndex = new Map(order.map((item, position) => [item.index, position + 1]));
   let personIndex = 0;
   return evaluated.map((item) => {
@@ -319,23 +414,35 @@ export function finalizeCompanyContacts(
     const engineReasons = unique([
       `CONTACT_STAGE_${stage.toUpperCase()}`,
       ...(engine.roles.length > 1 ? ["CONTACT_MULTI_ROLE"] : []),
-      ...(engine.score?.reasons.includes("PHONE_SHARED_SWITCHBOARD") ? ["PHONE_SHARED_SWITCHBOARD"] : []),
+      ...(engine.score?.reasons.includes("PHONE_SHARED_SWITCHBOARD")
+        ? ["PHONE_SHARED_SWITCHBOARD"]
+        : []),
       ...item.review,
-      ...(item.contact.engineReasons || []).filter((code) => code === "DUPLICATE_REVIEW_NEEDED")
+      ...(item.contact.engineReasons || []).filter((code) => code === "DUPLICATE_REVIEW_NEEDED"),
     ]);
     const dimensions = engine.score
       ? Object.entries(engine.score.dimensions).map(([key, dim]) => ({
-          key, score: dim.score, verified: dim.verified, inferred: dim.inferred,
-          evidence: dim.evidence, code: dim.code, reason: dim.reason
+          key,
+          score: dim.score,
+          verified: dim.verified,
+          inferred: dim.inferred,
+          evidence: dim.evidence,
+          code: dim.code,
+          reason: dim.reason,
         }))
       : undefined;
     const finalEvidence = engine.evidence || item.contact.evidenceQuote || "";
     const finalChannels = buildExtractedContactChannels({
-      emails: item.contact.emails, phones: item.contact.phones, whatsapp: item.contact.whatsapp,
-      linkedin: item.contact.linkedin, socialProfiles: item.contact.socialProfiles,
-      sourceUrl: item.contact.evidenceUrl, evidence: finalEvidence,
-      kind: item.contact.kind, name: item.contact.name,
-      sourceFromCompany: item.contact.evidenceUrlFallback === true
+      emails: item.contact.emails,
+      phones: item.contact.phones,
+      whatsapp: item.contact.whatsapp,
+      linkedin: item.contact.linkedin,
+      socialProfiles: item.contact.socialProfiles,
+      sourceUrl: item.contact.evidenceUrl,
+      evidence: finalEvidence,
+      kind: item.contact.kind,
+      name: item.contact.name,
+      sourceFromCompany: item.contact.evidenceUrlFallback === true,
     });
     const merged: ExtractedWebsiteContact = {
       ...item.contact,
@@ -352,8 +459,8 @@ export function finalizeCompanyContacts(
       engineReasons,
       reasonCodes: unique([
         ...(item.contact.reasonCodes || []).filter((code) => !ENGINE_REASON_CODES.has(code)),
-        ...engineReasons
-      ])
+        ...engineReasons,
+      ]),
     };
     if (!finalChannels.length) delete merged.channels;
     return merged;
@@ -361,19 +468,30 @@ export function finalizeCompanyContacts(
 }
 
 const TITLE_ABBREVIATIONS: Array<[RegExp, string]> = [
-  [/\bceo\b/gu, "chief executive officer"], [/\bcoo\b/gu, "chief operating officer"],
-  [/\bcfo\b/gu, "chief financial officer"], [/\bcto\b/gu, "chief technology officer"],
-  [/\bcso\b/gu, "chief sales officer"], [/\bsvp\b/gu, "senior vice president"],
-  [/\bevp\b/gu, "executive vice president"], [/\bvp\b/gu, "vice president"],
-  [/\bgm\b/gu, "general manager"], [/\bmgr\b/gu, "manager"], [/\bdir\b/gu, "director"],
-  [/\bsr\b/gu, "senior"], [/\bmktg\b/gu, "marketing"], [/\bops\b/gu, "operations"]
+  [/\bceo\b/gu, "chief executive officer"],
+  [/\bcoo\b/gu, "chief operating officer"],
+  [/\bcfo\b/gu, "chief financial officer"],
+  [/\bcto\b/gu, "chief technology officer"],
+  [/\bcso\b/gu, "chief sales officer"],
+  [/\bsvp\b/gu, "senior vice president"],
+  [/\bevp\b/gu, "executive vice president"],
+  [/\bvp\b/gu, "vice president"],
+  [/\bgm\b/gu, "general manager"],
+  [/\bmgr\b/gu, "manager"],
+  [/\bdir\b/gu, "director"],
+  [/\bsr\b/gu, "senior"],
+  [/\bmktg\b/gu, "marketing"],
+  [/\bops\b/gu, "operations"],
 ];
 const TITLE_STOPWORDS = new Set(["of", "and", "the", "for", "in", "at", "to", "a", "an"]);
 
 function titleTokens(title: string) {
   let text = title.toLocaleLowerCase("en-US").replace(/&/gu, " and ");
-  for (const [pattern, replacement] of TITLE_ABBREVIATIONS) text = text.replace(pattern, replacement);
-  return new Set(text.split(/[^a-z0-9\u00c0-\uffff]+/u).filter((token) => token && !TITLE_STOPWORDS.has(token)));
+  for (const [pattern, replacement] of TITLE_ABBREVIATIONS)
+    text = text.replace(pattern, replacement);
+  return new Set(
+    text.split(/[^a-z0-9\u00c0-\uffff]+/u).filter((token) => token && !TITLE_STOPWORDS.has(token)),
+  );
 }
 
 /**
@@ -398,12 +516,16 @@ function titlesCompatible(left: ExtractedWebsiteContact, right: ExtractedWebsite
  * 两条记录的姓名关系：先比主姓名；再拿双方吸收过的全部姓名写法两两比对，
  * 任何一对明确冲突（中间名首字母或后缀不同）都视为不同的人。
  */
-export function contactNamesRelation(left: ExtractedWebsiteContact, right: ExtractedWebsiteContact): "same" | "loose" | "different" {
+export function contactNamesRelation(
+  left: ExtractedWebsiteContact,
+  right: ExtractedWebsiteContact,
+): "same" | "loose" | "different" {
   const level = compareContactNames(left.name, right.name);
   if (level === "different") return "different";
   const leftNames = [left.name, ...(left.nameVariants || [])];
   const rightNames = [right.name, ...(right.nameVariants || [])];
-  for (const a of leftNames) for (const b of rightNames) if (compareContactNames(a, b) === "different") return "different";
+  for (const a of leftNames)
+    for (const b of rightNames) if (compareContactNames(a, b) === "different") return "different";
   return level;
 }
 
@@ -426,18 +548,27 @@ function sharesAny<T>(left: Set<T>, right: Set<T>) {
 }
 
 const verificationRank: Record<ProspectContactEvidenceVerification, number> = {
-  verified: 4, source_confirmed: 3, syntax_valid: 2, unverified: 1
+  verified: 4,
+  source_confirmed: 3,
+  syntax_valid: 2,
+  unverified: 1,
 };
 
 /** 两条同一人的记录合并：只追加不覆盖；真正有变化才写 mergeLog（幂等） */
-function mergeSameContact(previous: ExtractedWebsiteContact, next: ExtractedWebsiteContact): ExtractedWebsiteContact {
+function mergeSameContact(
+  previous: ExtractedWebsiteContact,
+  next: ExtractedWebsiteContact,
+): ExtractedWebsiteContact {
   const changes: string[] = [];
   const addChannels = (field: "emails" | "phones" | "whatsapp" | "linkedin" | "socialProfiles") => {
     const before = previous[field] || [];
     const after = next[field] || [];
     const merged = unique([...before, ...after]);
     const added = merged.filter((value) => !before.includes(value));
-    if (added.length) changes.push(`新增${field === "emails" ? "邮箱" : field === "phones" ? "电话" : field === "whatsapp" ? " WhatsApp" : field === "linkedin" ? " LinkedIn" : "社交主页"} ${added.join(", ")}`);
+    if (added.length)
+      changes.push(
+        `新增${field === "emails" ? "邮箱" : field === "phones" ? "电话" : field === "whatsapp" ? " WhatsApp" : field === "linkedin" ? " LinkedIn" : "社交主页"} ${added.join(", ")}`,
+      );
     return merged;
   };
   const emails = addChannels("emails");
@@ -448,26 +579,44 @@ function mergeSameContact(previous: ExtractedWebsiteContact, next: ExtractedWebs
   // 逐条联系方式：以「类型 + 值」为键只追加，不覆盖已有证据与验证状态；重复合并保持幂等。
   // 身份归属取更「保守但更强」的一档：company_channel > identity_confirmed > identity_unconfirmed，
   // 且只在两边都指向公司时才记为公司渠道，避免把个人渠道误降级。
-  const identityRank: Record<NonNullable<ExtractedContactChannel["identityAttribution"]>, number> = {
-    company_channel: 3, identity_confirmed: 2, identity_unconfirmed: 1
+  const identityRank: Record<
+    NonNullable<ExtractedContactChannel["identityAttribution"]>,
+    number
+  > = {
+    company_channel: 3,
+    identity_confirmed: 2,
+    identity_unconfirmed: 1,
   };
-  const channels = [...new Map([
-    ...(next.channels || []),
-    ...(previous.channels || [])
-  ].map((channel) => [`${channel.channelType}|${channel.value.toLocaleLowerCase("en-US")}`, channel]))
-    .values()].map((channel) => {
-      const counterpart = [...(previous.channels || []), ...(next.channels || [])]
-        .find((item) => item.channelType === channel.channelType && item.value.toLocaleLowerCase("en-US") === channel.value.toLocaleLowerCase("en-US"));
-      const status: NonNullable<ExtractedContactChannel["identityAttribution"]> = channel.identityAttribution || "identity_unconfirmed";
-      const other: NonNullable<ExtractedContactChannel["identityAttribution"]> = counterpart?.identityAttribution || "identity_unconfirmed";
-      const stronger = identityRank[status] >= identityRank[other] ? status : other;
-      // 公司渠道不能被个人记录idgets 升级；反过来个人渠道也不能因合并变成公司渠道
-      return status === other ? channel : { ...channel, identityAttribution: stronger };
-    });
+  const channels = [
+    ...new Map(
+      [...(next.channels || []), ...(previous.channels || [])].map((channel) => [
+        `${channel.channelType}|${channel.value.toLocaleLowerCase("en-US")}`,
+        channel,
+      ]),
+    ).values(),
+  ].map((channel) => {
+    const counterpart = [...(previous.channels || []), ...(next.channels || [])].find(
+      (item) =>
+        item.channelType === channel.channelType &&
+        item.value.toLocaleLowerCase("en-US") === channel.value.toLocaleLowerCase("en-US"),
+    );
+    const status: NonNullable<ExtractedContactChannel["identityAttribution"]> =
+      channel.identityAttribution || "identity_unconfirmed";
+    const other: NonNullable<ExtractedContactChannel["identityAttribution"]> =
+      counterpart?.identityAttribution || "identity_unconfirmed";
+    const stronger = identityRank[status] >= identityRank[other] ? status : other;
+    // 公司渠道不能被个人记录idgets 升级；反过来个人渠道也不能因合并变成公司渠道
+    return status === other ? channel : { ...channel, identityAttribution: stronger };
+  });
   // 姓名写法只对个人有意义（防止经由无中间名记录的间接合并）；公司渠道不记录，避免无意义的字段变化
   const isPerson = previous.kind === "person" || next.kind === "person";
   const nameVariants = isPerson
-    ? unique([previous.name, ...(previous.nameVariants || []), next.name, ...(next.nameVariants || [])]).filter((variant) => variant !== previous.name)
+    ? unique([
+        previous.name,
+        ...(previous.nameVariants || []),
+        next.name,
+        ...(next.nameVariants || []),
+      ]).filter((variant) => variant !== previous.name)
     : [];
   const previousTitle = contactTitleText(previous);
   const nextTitle = contactTitleText(next);
@@ -476,9 +625,14 @@ function mergeSameContact(previous: ExtractedWebsiteContact, next: ExtractedWebs
   if (!previousTitle && nextTitle) {
     title = next.title;
     changes.push(`补充职位 ${nextTitle}`);
-  } else if (previousTitle && nextTitle && previousTitle.toLocaleLowerCase("en-US") !== nextTitle.toLocaleLowerCase("en-US")) {
+  } else if (
+    previousTitle &&
+    nextTitle &&
+    previousTitle.toLocaleLowerCase("en-US") !== nextTitle.toLocaleLowerCase("en-US")
+  ) {
     // 职位冲突：有逐字证据的新职位才可替换无证据的旧职位，旧职位另存；否则新职位另存
-    const nextStronger = Boolean(contactVerbatimEvidence(next)) && !contactVerbatimEvidence(previous);
+    const nextStronger =
+      Boolean(contactVerbatimEvidence(next)) && !contactVerbatimEvidence(previous);
     if (nextStronger) {
       title = next.title;
       alternateTitles = unique([...alternateTitles, previous.title]);
@@ -491,21 +645,43 @@ function mergeSameContact(previous: ExtractedWebsiteContact, next: ExtractedWebs
   const verificationStatus = [previous.verificationStatus, next.verificationStatus]
     .filter((value): value is ProspectContactEvidenceVerification => Boolean(value))
     .sort((left, right) => verificationRank[right] - verificationRank[left])[0];
-  const corroboratedSources = [...new Map([
-    ...(previous.corroboratedSources || [{ sourceId: previous.source, sourceLabel: previous.sourceLabel || previous.source, evidenceUrl: previous.evidenceUrl }]),
-    ...(next.corroboratedSources || [{ sourceId: next.source, sourceLabel: next.sourceLabel || next.source, evidenceUrl: next.evidenceUrl }])
-  ].map((source) => [`${source.sourceId}|${source.evidenceUrl}`, source])).values()];
+  const corroboratedSources = [
+    ...new Map(
+      [
+        ...(previous.corroboratedSources || [
+          {
+            sourceId: previous.source,
+            sourceLabel: previous.sourceLabel || previous.source,
+            evidenceUrl: previous.evidenceUrl,
+          },
+        ]),
+        ...(next.corroboratedSources || [
+          {
+            sourceId: next.source,
+            sourceLabel: next.sourceLabel || next.source,
+            evidenceUrl: next.evidenceUrl,
+          },
+        ]),
+      ].map((source) => [`${source.sourceId}|${source.evidenceUrl}`, source]),
+    ).values(),
+  ];
   const sourceAdded = corroboratedSources.length > (previous.corroboratedSources?.length || 1);
   const mergeLog = changes.length
-    ? [...(previous.mergeLog || []), {
-        at: next.observedAt || "",
-        source: next.source,
-        change: changes.join("；")
-      }].slice(-20)
+    ? [
+        ...(previous.mergeLog || []),
+        {
+          at: next.observedAt || "",
+          source: next.source,
+          change: changes.join("；"),
+        },
+      ].slice(-20)
     : previous.mergeLog;
-  const evidenceUrlFallback = previous.evidenceUrl && !previous.evidenceUrlFallback
-    ? false
-    : next.evidenceUrl && !next.evidenceUrlFallback ? false : (previous.evidenceUrlFallback || next.evidenceUrlFallback);
+  const evidenceUrlFallback =
+    previous.evidenceUrl && !previous.evidenceUrlFallback
+      ? false
+      : next.evidenceUrl && !next.evidenceUrlFallback
+        ? false
+        : previous.evidenceUrlFallback || next.evidenceUrlFallback;
   return {
     ...previous,
     kind: previous.kind === "person" || next.kind === "person" ? "person" : "company",
@@ -519,14 +695,25 @@ function mergeSameContact(previous: ExtractedWebsiteContact, next: ExtractedWebs
     ...(alternateTitles.length ? { alternateTitles } : {}),
     ...(nameVariants.length ? { nameVariants } : {}),
     department: previous.department || next.department,
-    ...(unique([...(previous.declaredBuyingRoles || []), ...(next.declaredBuyingRoles || [])]).length
-      ? { declaredBuyingRoles: unique([...(previous.declaredBuyingRoles || []), ...(next.declaredBuyingRoles || [])]) }
+    ...(unique([...(previous.declaredBuyingRoles || []), ...(next.declaredBuyingRoles || [])])
+      .length
+      ? {
+          declaredBuyingRoles: unique([
+            ...(previous.declaredBuyingRoles || []),
+            ...(next.declaredBuyingRoles || []),
+          ]),
+        }
       : {}),
     // 每个来源的逐字证据都保留（去重拼接）：否则带联系方式的那段证据会在合并时丢失，人被错误降级
     evidenceQuote: joinEvidence(contactVerbatimEvidence(previous), contactVerbatimEvidence(next)),
     evidenceExcerpt: previous.evidenceExcerpt || next.evidenceExcerpt,
     // 来源页：优先保留联系人自己的来源页
-    evidenceUrl: previous.evidenceUrl && !previous.evidenceUrlFallback ? previous.evidenceUrl : next.evidenceUrl && !next.evidenceUrlFallback ? next.evidenceUrl : previous.evidenceUrl || next.evidenceUrl,
+    evidenceUrl:
+      previous.evidenceUrl && !previous.evidenceUrlFallback
+        ? previous.evidenceUrl
+        : next.evidenceUrl && !next.evidenceUrlFallback
+          ? next.evidenceUrl
+          : previous.evidenceUrl || next.evidenceUrl,
     ...(evidenceUrlFallback ? { evidenceUrlFallback: true } : { evidenceUrlFallback: undefined }),
     confidence: Math.max(previous.confidence || 0, next.confidence || 0) || undefined,
     ...(verificationStatus ? { verificationStatus } : {}),
@@ -534,10 +721,10 @@ function mergeSameContact(previous: ExtractedWebsiteContact, next: ExtractedWebs
     reasonCodes: unique([
       ...(previous.reasonCodes || []),
       ...(next.reasonCodes || []),
-      ...(sourceAdded || previous.source !== next.source ? ["MULTI_SOURCE_DEDUPED"] : [])
+      ...(sourceAdded || previous.source !== next.source ? ["MULTI_SOURCE_DEDUPED"] : []),
     ]),
     corroboratedSources,
-    ...(mergeLog?.length ? { mergeLog } : {})
+    ...(mergeLog?.length ? { mergeLog } : {}),
   };
 }
 
@@ -551,7 +738,7 @@ function joinEvidence(...quotes: string[]) {
 function flagDuplicateReview(contact: ExtractedWebsiteContact): ExtractedWebsiteContact {
   return {
     ...contact,
-    engineReasons: unique([...(contact.engineReasons || []), "DUPLICATE_REVIEW_NEEDED"])
+    engineReasons: unique([...(contact.engineReasons || []), "DUPLICATE_REVIEW_NEEDED"]),
   };
 }
 
@@ -564,12 +751,36 @@ function flagDuplicateReview(contact: ExtractedWebsiteContact): ExtractedWebsite
  */
 function placeContact(list: ExtractedWebsiteContact[], incoming: ExtractedWebsiteContact) {
   if (!isPersonContact(incoming)) {
-    const channels = new Set([...incoming.emails, ...incoming.phones, ...incoming.whatsapp, ...(incoming.linkedin || []), ...(incoming.socialProfiles || [])]);
+    const channels = new Set([
+      ...incoming.emails,
+      ...incoming.phones,
+      ...incoming.whatsapp,
+      ...(incoming.linkedin || []),
+      ...(incoming.socialProfiles || []),
+    ]);
     // 公司公开渠道：任一渠道相同，或同一公司名，即为同一条（同一家公司的公共渠道合并保存）
-    const incomingName = String(incoming.name || "").trim().toLocaleLowerCase("en-US");
-    const index = list.findIndex((item) => !isPersonContact(item)
-      && ((channels.size && sharesAny(channels, new Set([...item.emails, ...item.phones, ...item.whatsapp, ...(item.linkedin || []), ...(item.socialProfiles || [])])))
-        || (Boolean(incomingName) && String(item.name || "").trim().toLocaleLowerCase("en-US") === incomingName)));
+    const incomingName = String(incoming.name || "")
+      .trim()
+      .toLocaleLowerCase("en-US");
+    const index = list.findIndex(
+      (item) =>
+        !isPersonContact(item) &&
+        ((channels.size &&
+          sharesAny(
+            channels,
+            new Set([
+              ...item.emails,
+              ...item.phones,
+              ...item.whatsapp,
+              ...(item.linkedin || []),
+              ...(item.socialProfiles || []),
+            ]),
+          )) ||
+          (Boolean(incomingName) &&
+            String(item.name || "")
+              .trim()
+              .toLocaleLowerCase("en-US") === incomingName)),
+    );
     if (index >= 0) list[index] = mergeSameContact(list[index]!, incoming);
     else list.push(incoming);
     return;
@@ -590,7 +801,11 @@ function placeContact(list: ExtractedWebsiteContact[], incoming: ExtractedWebsit
     return;
   }
   const sameName = list
-    .map((item, index) => ({ item, index, match: isPersonContact(item) ? contactNamesRelation(item, incoming) : "different" as const }))
+    .map((item, index) => ({
+      item,
+      index,
+      match: isPersonContact(item) ? contactNamesRelation(item, incoming) : ("different" as const),
+    }))
     .filter(({ match }) => match !== "different");
   // 同一人判定（无共享个人邮箱时）：
   // - 姓名 same：职位相容，或职位属于同一业务职能（描述变化、升职）→ 同一人
@@ -600,7 +815,9 @@ function placeContact(list: ExtractedWebsiteContact[], incoming: ExtractedWebsit
     const itemEmails = personalEmailSet(item);
     const emailConflict = emails.size > 0 && itemEmails.size > 0 && !sharesAny(emails, itemEmails);
     if (emailConflict) return false;
-    return titlesCompatible(item, incoming) || (match === "same" && sharesFunctionRole(item, incoming));
+    return (
+      titlesCompatible(item, incoming) || (match === "same" && sharesFunctionRole(item, incoming))
+    );
   });
   if (compatible) {
     list[compatible.index] = mergeSameContact(compatible.item, incoming);
@@ -618,23 +835,29 @@ function placeContact(list: ExtractedWebsiteContact[], incoming: ExtractedWebsit
  * 公共信箱不属于任何个人：info@、sales@、contact@、support@ 等出现在个人记录上时，
  * 从个人记录移出、记到公司公开渠道（不删除），个人记录留痕 GENERIC_MAILBOX_DETACHED。
  */
-function detachGenericMailboxes(contacts: ExtractedWebsiteContact[], context: ContactEngineContext) {
+function detachGenericMailboxes(
+  contacts: ExtractedWebsiteContact[],
+  context: ContactEngineContext,
+) {
   return contacts.flatMap((contact) => {
     if (!isPersonContact(contact)) return [contact];
     const generic = contact.emails.filter((email) => !normalizeAcquisitionContactEmail(email));
     if (!generic.length) return [contact];
     // 公共信箱从个人移到公司渠道时，逐条联系方式也要跟着走；LinkedIn/社交主页仍留在个人身上
-    const personChannels = (contact.channels || []).filter((channel) =>
-      !(channel.channelType === "email" && generic.includes(channel.value)));
+    const personChannels = (contact.channels || []).filter(
+      (channel) => !(channel.channelType === "email" && generic.includes(channel.value)),
+    );
     const person: ExtractedWebsiteContact = {
       ...contact,
       emails: contact.emails.filter((email) => normalizeAcquisitionContactEmail(email)),
       ...(personChannels.length ? { channels: personChannels } : {}),
-      reasonCodes: unique([...(contact.reasonCodes || []), "GENERIC_MAILBOX_DETACHED"])
+      reasonCodes: unique([...(contact.reasonCodes || []), "GENERIC_MAILBOX_DETACHED"]),
     };
     const genericChannels = buildExtractedContactChannels({
-      emails: generic, sourceUrl: contact.evidenceUrl, evidence: contactVerbatimEvidence(contact),
-      kind: "company"  // 公共信箱恒属公司公开渠道，不归属到个人
+      emails: generic,
+      sourceUrl: contact.evidenceUrl,
+      evidence: contactVerbatimEvidence(contact),
+      kind: "company", // 公共信箱恒属公司公开渠道，不归属到个人
     });
     const channel: ExtractedWebsiteContact = {
       kind: "company",
@@ -651,7 +874,7 @@ function detachGenericMailboxes(contacts: ExtractedWebsiteContact[], context: Co
       observedAt: contact.observedAt,
       reasonCodes: ["GENERIC_MAILBOX_FROM_PERSON_RECORD"],
       evidenceUrl: contact.evidenceUrl,
-      corroboratedSources: contact.corroboratedSources
+      corroboratedSources: contact.corroboratedSources,
     };
     return [person, channel];
   });
@@ -674,12 +897,36 @@ function consolidateContacts(list: ExtractedWebsiteContact[]) {
         const bPerson = isPersonContact(b);
         let same = false;
         if (!aPerson && !bPerson) {
-          const channels = new Set([...a.emails, ...a.phones, ...a.whatsapp, ...(a.linkedin || []), ...(a.socialProfiles || [])]);
-          const nameA = String(a.name || "").trim().toLocaleLowerCase("en-US");
-          same = sharesAny(channels, new Set([...b.emails, ...b.phones, ...b.whatsapp, ...(b.linkedin || []), ...(b.socialProfiles || [])]))
-            || (Boolean(nameA) && nameA === String(b.name || "").trim().toLocaleLowerCase("en-US"));
+          const channels = new Set([
+            ...a.emails,
+            ...a.phones,
+            ...a.whatsapp,
+            ...(a.linkedin || []),
+            ...(a.socialProfiles || []),
+          ]);
+          const nameA = String(a.name || "")
+            .trim()
+            .toLocaleLowerCase("en-US");
+          same =
+            sharesAny(
+              channels,
+              new Set([
+                ...b.emails,
+                ...b.phones,
+                ...b.whatsapp,
+                ...(b.linkedin || []),
+                ...(b.socialProfiles || []),
+              ]),
+            ) ||
+            (Boolean(nameA) &&
+              nameA ===
+                String(b.name || "")
+                  .trim()
+                  .toLocaleLowerCase("en-US"));
         } else if (aPerson && bPerson) {
-          same = sharesAny(personalEmailSet(a), personalEmailSet(b)) && contactNamesRelation(a, b) !== "different";
+          same =
+            sharesAny(personalEmailSet(a), personalEmailSet(b)) &&
+            contactNamesRelation(a, b) !== "different";
         }
         if (!same) continue;
         list[i] = mergeSameContact(a, b);
@@ -710,16 +957,23 @@ export interface CompanyContactMergeResult {
 export function mergeCompanyContacts(
   existing: ExtractedWebsiteContact[],
   incoming: ExtractedWebsiteContact[],
-  context: ContactEngineContext = {}
+  context: ContactEngineContext = {},
 ): CompanyContactMergeResult {
   // 状态对账（同一候选的两个版本合并）不是一次搜索，传 Infinity 不做单次截断
-  const perRunLimit = context.perRunLimit === Number.POSITIVE_INFINITY
-    ? Number.POSITIVE_INFINITY
-    : acquisitionContactLimit(context.perRunLimit);
+  const perRunLimit =
+    context.perRunLimit === Number.POSITIVE_INFINITY
+      ? Number.POSITIVE_INFINITY
+      : acquisitionContactLimit(context.perRunLimit);
   const historyLimit = contactHistoryLimit(context.historyLimit);
-  const normalize = (items: ExtractedWebsiteContact[]) => items.map((contact) => evaluateContact(contact, context).contact);
-  const incomingRanked = finalizeCompanyContacts(detachGenericMailboxes(normalize(incoming), context), context);
-  const incomingPeople = incomingRanked.filter(isPersonContact).sort((left, right) => (left.rank || 0) - (right.rank || 0));
+  const normalize = (items: ExtractedWebsiteContact[]) =>
+    items.map((contact) => evaluateContact(contact, context).contact);
+  const incomingRanked = finalizeCompanyContacts(
+    detachGenericMailboxes(normalize(incoming), context),
+    context,
+  );
+  const incomingPeople = incomingRanked
+    .filter(isPersonContact)
+    .sort((left, right) => (left.rank || 0) - (right.rank || 0));
   const acceptedPeople = new Set(incomingPeople.slice(0, perRunLimit));
   const skippedPerRun = Math.max(0, incomingPeople.length - acceptedPeople.size);
   const list: ExtractedWebsiteContact[] = [];
@@ -727,14 +981,22 @@ export function mergeCompanyContacts(
   for (const contact of detachGenericMailboxes(normalize(existing), context)) {
     placeContact(list, {
       ...contact,
-      engineReasons: (contact.engineReasons || []).filter((code) => code !== "DUPLICATE_REVIEW_NEEDED")
+      engineReasons: (contact.engineReasons || []).filter(
+        (code) => code !== "DUPLICATE_REVIEW_NEEDED",
+      ),
     });
   }
   let skippedHistory = 0;
   for (const contact of incomingRanked) {
     if (isPersonContact(contact) && !acceptedPeople.has(contact)) continue;
     // 引擎计算字段不随新数据带入：合并后重新计算
-    const { stage: _stage, rank: _rank, contactScore: _score, engineReasons: _reasons, ...raw } = contact;
+    const {
+      stage: _stage,
+      rank: _rank,
+      contactScore: _score,
+      engineReasons: _reasons,
+      ...raw
+    } = contact;
     const before = list.length;
     const peopleBefore = list.filter(isPersonContact).length;
     if (isPersonContact(raw) && peopleBefore >= historyLimit) {
@@ -747,5 +1009,9 @@ export function mergeCompanyContacts(
     }
     placeContact(list, raw);
   }
-  return { contacts: finalizeCompanyContacts(consolidateContacts(list), context), skippedPerRun, skippedHistory };
+  return {
+    contacts: finalizeCompanyContacts(consolidateContacts(list), context),
+    skippedPerRun,
+    skippedHistory,
+  };
 }

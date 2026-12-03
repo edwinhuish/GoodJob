@@ -8,7 +8,6 @@
  * 以前 persistProviderOpportunities 只返回整份列表 + 汇总计数，调用方无法区分，
  * 于是历史候选会被当成本轮候选重复处理。这里锁住三个 id 集合的行为。
  */
-import assert from "node:assert/strict";
 import { getStore } from "./store.js";
 import { persistProviderOpportunities } from "./server-core.js";
 import type { ProviderEvidenceSnapshot, WebsiteOpportunity } from "./types.js";
@@ -39,7 +38,7 @@ function evidence(providerRecordId: string): ProviderEvidenceSnapshot {
     adapterVersion: "1.0",
     catalogPolicyVersion: "1.0",
     sourceLevel: "public_web",
-    retentionPolicyRef: "default"
+    retentionPolicyRef: "default",
   };
 }
 
@@ -57,7 +56,7 @@ function candidate(overrides: Partial<WebsiteOpportunity> = {}): WebsiteOpportun
     teamId: "t_ingest_team",
     status: "preview",
     createdAt: new Date().toISOString(),
-    ...overrides
+    ...overrides,
   } as WebsiteOpportunity;
 }
 
@@ -78,13 +77,15 @@ check(!run2.newIds.has("opp_duplicate"), "重复公司不计入 newIds");
 check(run2.unchangedIds.has("opp_first"), "重复公司落入 unchangedIds（不会再进背调/写信）");
 check(run2.incrementalStats.newCount === 0, "重复不计新增");
 check(run2.incrementalStats.unchangedCount === 1, "unchangedCount = 1");
-check(store.websiteOpportunities.filter((item) => item.id === "opp_duplicate").length === 0,
-  "重复公司没有被写入独立行");
+check(
+  store.websiteOpportunities.filter((item) => item.id === "opp_duplicate").length === 0,
+  "重复公司没有被写入独立行",
+);
 
 // ── 3. 同一公司补到新来源证据 → changedIds，而不是 unchanged ──
 const evidential = candidate({
   id: "opp_evidential",
-  sourceEvidence: [evidence("rec_1")]
+  sourceEvidence: [evidence("rec_1")],
 });
 const run3 = persistProviderOpportunities([evidential], stats);
 check(!run3.newIds.has("opp_evidential"), "补证据不新增行");
@@ -97,25 +98,38 @@ const other = candidate({
   id: "opp_other",
   company: "TOA Paint (Thailand) Public Co., Ltd.",
   website: "https://toapaint.co.th",
-  contactInfo: "info@toapaint.co.th"
+  contactInfo: "info@toapaint.co.th",
 });
 const run4 = persistProviderOpportunities([other], stats);
 check(run4.newIds.has("opp_other"), "不同公司计入 newIds");
 check(run4.incrementalStats.newCount === 1, "不同公司 newCount = 1");
 
 // ── 5. 一次混合批次：新增 + 重复 + 补证据，三个集合互斥且完整 ──
-const batch = persistProviderOpportunities([
-  candidate({ id: "mix_new", company: "Jotun Paints (Thailand)", website: "https://jotun.co.th" }),
-  candidate({ id: "mix_dup" }), // 与 opp_first 同域名同国家
-  candidate({
-    id: "mix_evi",
-    sourceEvidence: [evidence("rec_2")]
-  })
-], stats);
+const batch = persistProviderOpportunities(
+  [
+    candidate({
+      id: "mix_new",
+      company: "Jotun Paints (Thailand)",
+      website: "https://jotun.co.th",
+    }),
+    candidate({ id: "mix_dup" }), // 与 opp_first 同域名同国家
+    candidate({
+      id: "mix_evi",
+      sourceEvidence: [evidence("rec_2")],
+    }),
+  ],
+  stats,
+);
 check(batch.newIds.size === 1 && batch.newIds.has("mix_new"), "混合批次：只有新公司进 newIds");
-check(batch.unchangedIds.has("opp_first") || batch.changedIds.has("opp_first"),
-  "混合批次：老公司落在 unchanged 或 changed，不会进 newIds");
-check(batch.newIds.size + batch.changedIds.size + batch.unchangedIds.size === 3,
-  "混合批次：三个集合合计等于命中的已有/新增项数");
+check(
+  batch.unchangedIds.has("opp_first") || batch.changedIds.has("opp_first"),
+  "混合批次：老公司落在 unchanged 或 changed，不会进 newIds",
+);
+check(
+  batch.newIds.size + batch.changedIds.size + batch.unchangedIds.size === 3,
+  "混合批次：三个集合合计等于命中的已有/新增项数",
+);
 
-console.log(`lead-finder-ingest-test: ${passed} assertions passed${process.exitCode ? " (WITH FAILURES)" : ""}`);
+console.log(
+  `lead-finder-ingest-test: ${passed} assertions passed${process.exitCode ? " (WITH FAILURES)" : ""}`,
+);

@@ -12,7 +12,12 @@ import { formatTime } from "./dashboard";
 import { escapeHtml, qs, qsa } from "./shared";
 import { api, setButtonPending, toast } from "./ui";
 import { updateStoredUser } from "./profile";
-import { EMAIL_RETURN_EVENT_META, type EmailReturnFlowLog, type EmailReturnFlowTouchpoint, emailReturnFlowStatusBadges } from "./container-load";
+import {
+  EMAIL_RETURN_EVENT_META,
+  type EmailReturnFlowLog,
+  type EmailReturnFlowTouchpoint,
+  emailReturnFlowStatusBadges,
+} from "./container-load";
 
 let emailReturnFlowFilter = "all";
 // 回复查询的分析口径：按日 / 按月、统计范围。换页重绘后保留用户上次的选择。
@@ -56,28 +61,43 @@ function renderEmailReturnAnalytics(data: ReplyStats, mode: "day" | "month") {
     points: rows.map((row) => ({
       label: ecShortLabel(row.key, mode),
       values: [row.sent, row.opened, row.replied],
-      tips: [`${row.key} · 发送 ${row.sent} 封`, `${row.key} · 打开 ${row.opened} 封（打开率 ${ecPct(row.openRate)}）`, `${row.key} · 回复 ${row.replied} 封`]
+      tips: [
+        `${row.key} · 发送 ${row.sent} 封`,
+        `${row.key} · 打开 ${row.opened} 封（打开率 ${ecPct(row.openRate)}）`,
+        `${row.key} · 回复 ${row.replied} 封`,
+      ],
     })),
     series: [{ color: "#6366f1", area: true }, { color: "#f59e0b" }, { color: "#10b981" }],
-    ...light
+    ...light,
   });
   // 打开率/回复率通常是个位数百分比：量程压到「有形状」的量程，不随发送封数量级走
-  const rateYMax = ecNiceMax(Math.max(5, ...rows.map((row) => Math.max(row.openRate, row.replyRate) * 100)) * 1.2);
+  const rateYMax = ecNiceMax(
+    Math.max(5, ...rows.map((row) => Math.max(row.openRate, row.replyRate) * 100)) * 1.2,
+  );
   const rate = ecLineChart({
     points: rows.map((row) => ({
       label: ecShortLabel(row.key, mode),
       values: [Math.round(row.openRate * 1000) / 10, Math.round(row.replyRate * 1000) / 10],
-      tips: [`${row.key} · 打开率 ${ecPct(row.openRate)}`, `${row.key} · 回复率 ${ecPct(row.replyRate)}`]
+      tips: [
+        `${row.key} · 打开率 ${ecPct(row.openRate)}`,
+        `${row.key} · 回复率 ${ecPct(row.replyRate)}`,
+      ],
     })),
     series: [{ color: "#f59e0b", area: true }, { color: "#10b981" }],
     yMaxOverride: rateYMax,
-    ...light
+    ...light,
   });
-  const riskItems = data.mailboxes.slice(0, 8).map((mailbox) => {
-    const badgeCls = mailbox.risk === "high" ? "is-high" : mailbox.risk === "watch" ? "is-watch" : "is-low";
-    const badgeText = mailbox.risk === "high" ? "高危" : mailbox.risk === "watch" ? "关注" : "正常";
-    const reasons = mailbox.riskReasons.length ? `<ul class="ec-risk-reasons">${mailbox.riskReasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : "";
-    return `
+  const riskItems = data.mailboxes
+    .slice(0, 8)
+    .map((mailbox) => {
+      const badgeCls =
+        mailbox.risk === "high" ? "is-high" : mailbox.risk === "watch" ? "is-watch" : "is-low";
+      const badgeText =
+        mailbox.risk === "high" ? "高危" : mailbox.risk === "watch" ? "关注" : "正常";
+      const reasons = mailbox.riskReasons.length
+        ? `<ul class="ec-risk-reasons">${mailbox.riskReasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>`
+        : "";
+      return `
       <div class="ec-risk-item">
         <div class="ec-risk-top">
           <span class="ec-risk-mail">${escapeHtml(mailbox.key)}</span>
@@ -86,15 +106,17 @@ function renderEmailReturnAnalytics(data: ReplyStats, mode: "day" | "month") {
         <div class="ec-risk-meta">发送 ${mailbox.sent} · 回复率 ${ecPct(mailbox.replyRate)} · 退信率 ${ecPct(mailbox.bounceRate)} · 打开率 ${ecPct(mailbox.openRate)}${mailbox.lastSentAt ? ` · 最近发送 ${escapeHtml(ecShortLabel(mailbox.lastSentAt.slice(0, 10), "day"))}` : ""}</div>
         ${reasons}
       </div>`;
-  }).join("");
+    })
+    .join("");
   const riskBlock = data.mailboxes.length
     ? `<div class="ec-risk-list">${riskItems}</div>`
     : `<div class="ec-risk-ok">✓ 统计范围内没有外发记录<small>去「自动发信」或「开发信」发信后，这里会按邮箱给出被标记成营销邮箱的风险预警</small></div>`;
   const pct = (value: number) => ecPct(value);
   // 打开数据全靠追踪像素回流：全 0 时讲清原因，别让人以为图坏了
-  const openHint = data.totals.opened === 0
-    ? `<div class="ec-hint">打开信号为 0：已读追踪未启用，或收件方屏蔽了图片。到 <a href="#" data-goto-tracking>邮件中心 → 邮箱设置</a> 填一个公网地址后，打开趋势才会开始累积。</div>`
-    : "";
+  const openHint =
+    data.totals.opened === 0
+      ? `<div class="ec-hint">打开信号为 0：已读追踪未启用，或收件方屏蔽了图片。到 <a href="#" data-goto-tracking>邮件中心 → 邮箱设置</a> 填一个公网地址后，打开趋势才会开始累积。</div>`
+      : "";
   return `
     <div class="ec-head">
       <div class="ec-title">回复查询 · 趋势与风险预警<small>发送/打开/回复趋势、打开率与回复率曲线；按邮箱预警「被标记成营销邮箱」的信号</small></div>
@@ -147,10 +169,13 @@ export async function renderEmailReturnFlow() {
         ? "ok"
         : "pending";
   const syncText =
-    syncState === "error" ? "收信监听异常"
-      : syncState === "ok" ? `收信已同步 · ${formatTime(user!.lastInboundSyncAt!)}`
-      : syncState === "pending" ? "收信监听待首次同步"
-      : "收信监听未开启";
+    syncState === "error"
+      ? "收信监听异常"
+      : syncState === "ok"
+        ? `收信已同步 · ${formatTime(user!.lastInboundSyncAt!)}`
+        : syncState === "pending"
+          ? "收信监听待首次同步"
+          : "收信监听未开启";
   const syncBadge = `<span class="erf-sync ${syncState === "ok" ? "is-ok" : syncState === "error" ? "is-error" : "is-warn"}"><span class="dot"></span>${syncText}</span>`;
   box.innerHTML = `
     <div class="erf-head">
@@ -195,31 +220,47 @@ export async function renderEmailReturnFlow() {
       void loadEmailReturnAnalytics(analytics);
     });
     analytics.addEventListener("change", (event) => {
-      const select = (event.target as HTMLElement | null)?.closest<HTMLSelectElement>("[data-erf-days]");
+      const select = (event.target as HTMLElement | null)?.closest<HTMLSelectElement>(
+        "[data-erf-days]",
+      );
       if (!select) return;
       emailReturnStatsDays = Number(select.value) || 90;
       void loadEmailReturnAnalytics(analytics);
     });
     void loadEmailReturnAnalytics(analytics);
   }
-  qs<HTMLButtonElement>("#emailReturnRefresh", box)?.addEventListener("click", () => void renderEmailReturnFlow());
+  qs<HTMLButtonElement>("#emailReturnRefresh", box)?.addEventListener(
+    "click",
+    () => void renderEmailReturnFlow(),
+  );
   // 已读追踪状态条：未启用时提醒，启用时显示域名（best-effort，接口失败不影响页面）
-  void api<{ config: { enabled: boolean; baseUrl: string; messageIdDomain: string } }>("/api/email-tracking/config").then(({ config }) => {
-    const anchor = qs<HTMLElement>("#emailReturnTrackBanner", box);
-    if (!anchor) return;
-    anchor.innerHTML = config.enabled
-      ? `<span class="rf-track is-on">👁 已读追踪已开启 · <b>${escapeHtml(config.messageIdDomain)}</b>（打开/点击信号会自动回流到下方台账）<a href="#" data-goto-tracking>配置</a></span>`
-      : `<span class="rf-track is-off">👁 已读追踪未启用——现在发出的邮件无法知道客户有没有看。到 <a href="#" data-goto-tracking>邮件中心 → 邮箱设置</a> 填一个公网地址即可开启</span>`;
-    anchor.querySelector<HTMLAnchorElement>("[data-goto-tracking]")?.addEventListener("click", (event) => {
-      event.preventDefault();
-      activateNavView("mail-settings");
+  void api<{ config: { enabled: boolean; baseUrl: string; messageIdDomain: string } }>(
+    "/api/email-tracking/config",
+  )
+    .then(({ config }) => {
+      const anchor = qs<HTMLElement>("#emailReturnTrackBanner", box);
+      if (!anchor) return;
+      anchor.innerHTML = config.enabled
+        ? `<span class="rf-track is-on">👁 已读追踪已开启 · <b>${escapeHtml(config.messageIdDomain)}</b>（打开/点击信号会自动回流到下方台账）<a href="#" data-goto-tracking>配置</a></span>`
+        : `<span class="rf-track is-off">👁 已读追踪未启用——现在发出的邮件无法知道客户有没有看。到 <a href="#" data-goto-tracking>邮件中心 → 邮箱设置</a> 填一个公网地址即可开启</span>`;
+      anchor
+        .querySelector<HTMLAnchorElement>("[data-goto-tracking]")
+        ?.addEventListener("click", (event) => {
+          event.preventDefault();
+          activateNavView("mail-settings");
+        });
+    })
+    .catch(() => {
+      /* 状态条失败不打扰 */
     });
-  }).catch(() => { /* 状态条失败不打扰 */ });
   qs<HTMLButtonElement>("#emailReturnSync", box)?.addEventListener("click", async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     setButtonPending(button, true, "立即同步", "同步中");
     try {
-      const result = await api<{ user: User; summary: { scanned: number; matched: number } }>("/api/profile/inbound-mail/sync", { method: "POST" });
+      const result = await api<{ user: User; summary: { scanned: number; matched: number } }>(
+        "/api/profile/inbound-mail/sync",
+        { method: "POST" },
+      );
       updateStoredUser(result.user);
       toast(`收信同步完成：扫描 ${result.summary.scanned} 封，匹配 ${result.summary.matched} 封`);
       await renderEmailReturnFlow();
@@ -243,7 +284,9 @@ export async function renderEmailReturnFlow() {
 async function loadEmailReturnAnalytics(anchor: HTMLElement) {
   anchor.innerHTML = `<div class="erf-loading"><i></i>正在统计回复数据…</div>`;
   try {
-    const data = await api<ReplyStats>(`/api/development-email/reply-stats?days=${emailReturnStatsDays}`);
+    const data = await api<ReplyStats>(
+      `/api/development-email/reply-stats?days=${emailReturnStatsDays}`,
+    );
     anchor.innerHTML = renderEmailReturnAnalytics(data, emailReturnStatsMode);
   } catch (error) {
     anchor.innerHTML = `<div class="erf-loading">统计加载失败：${escapeHtml(error instanceof Error ? error.message : "未知错误")}</div>`;
@@ -256,8 +299,13 @@ async function loadEmailReturnLogs(box: HTMLElement) {
   const count = qs<HTMLElement>("#emailReturnCount", box);
   if (!list) return;
   try {
-    const qsParam = emailReturnFlowFilter && emailReturnFlowFilter !== "all" ? `?entityType=${encodeURIComponent(emailReturnFlowFilter)}` : "";
-    const result = await api<{ logs: EmailReturnFlowLog[]; total: number }>(`/api/outbound-emails${qsParam}`);
+    const qsParam =
+      emailReturnFlowFilter && emailReturnFlowFilter !== "all"
+        ? `?entityType=${encodeURIComponent(emailReturnFlowFilter)}`
+        : "";
+    const result = await api<{ logs: EmailReturnFlowLog[]; total: number }>(
+      `/api/outbound-emails${qsParam}`,
+    );
     const logs = result.logs || [];
     const opened = logs.filter((l) => (l.openCount || 0) > 0).length;
     const clicked = logs.filter((l) => (l.clickCount || 0) > 0).length;
@@ -276,13 +324,14 @@ async function loadEmailReturnLogs(box: HTMLElement) {
       list.innerHTML = `<div class="erf-empty"><b>还没有开发信回流数据</b>去「搜客清单」或「开发信」给客户发一封，这里就会出现它的打开 / 点击 / 回信 / 退信状态。</div>`;
       return;
     }
-      list.innerHTML = `
+    list.innerHTML = `
       <table>
         <thead><tr><th>收件人 / 对象</th><th>主题</th><th>发送时间</th><th>回流状态</th><th></th></tr></thead>
         <tbody>
-          ${logs.map((log) => {
-            const ini = escapeHtml((log.entityName || log.to || "?").trim().slice(0, 2));
-            return `
+          ${logs
+            .map((log) => {
+              const ini = escapeHtml((log.entityName || log.to || "?").trim().slice(0, 2));
+              return `
             <tr data-message-id="${escapeHtml(log.messageId)}" class="email-return-row">
               <td><span class="erf-who"><span class="erf-avatar">${ini}</span><span>${escapeHtml(log.entityName || log.to || "—")}${log.entityName && log.to ? `<span class="erf-email">${escapeHtml(log.to)}</span>` : ""}</span></span></td>
               <td><span class="erf-subject">${escapeHtml(log.subject || "（无主题）")}</span></td>
@@ -290,11 +339,15 @@ async function loadEmailReturnLogs(box: HTMLElement) {
               <td>${emailReturnFlowStatusBadges(log)}</td>
               <td><button class="erf-detail" data-detail="${escapeHtml(log.messageId)}">时间线</button></td>
             </tr>`;
-          }).join("")}
+            })
+            .join("")}
         </tbody>
       </table>`;
     qsa<HTMLButtonElement>("[data-detail]", list).forEach((button) => {
-      button.addEventListener("click", () => void openEmailReturnDetail(button.dataset.detail || ""));
+      button.addEventListener(
+        "click",
+        () => void openEmailReturnDetail(button.dataset.detail || ""),
+      );
     });
     qsa<HTMLElement>(".email-return-row", list).forEach((row) => {
       row.addEventListener("click", (event) => {
@@ -304,30 +357,40 @@ async function loadEmailReturnLogs(box: HTMLElement) {
       });
     });
   } catch (error) {
-    if (list) list.innerHTML = `<div class="email-return-empty">加载失败：${escapeHtml(error instanceof Error ? error.message : "未知错误")}</div>`;
+    if (list)
+      list.innerHTML = `<div class="email-return-empty">加载失败：${escapeHtml(error instanceof Error ? error.message : "未知错误")}</div>`;
   }
 }
 
 export async function openEmailReturnDetail(messageId: string) {
   if (!messageId) return;
-  openModal("开发信回流时间线", `<div class="email-return-detail-loading"><i></i>加载中…</div>`, `<button class="btn" data-modal-close>关闭</button>`);
+  openModal(
+    "开发信回流时间线",
+    `<div class="email-return-detail-loading"><i></i>加载中…</div>`,
+    `<button class="btn" data-modal-close>关闭</button>`,
+  );
   try {
-    const result = await api<{ log: EmailReturnFlowLog; touchpoints: EmailReturnFlowTouchpoint[] }>(`/api/outbound-emails/${encodeURIComponent(messageId)}`);
+    const result = await api<{ log: EmailReturnFlowLog; touchpoints: EmailReturnFlowTouchpoint[] }>(
+      `/api/outbound-emails/${encodeURIComponent(messageId)}`,
+    );
     const log = result.log;
     const meta = EMAIL_RETURN_EVENT_META;
     const timeline = result.touchpoints.length
-      ? `<ul class="email-return-timeline">${result.touchpoints.map((tp) => {
-        const m = meta[tp.eventType || "send"] || meta.send;
-        const time = tp.occurredAt ? formatTime(tp.occurredAt) : "";
-        const extra = tp.eventType === "click" && tp.content
-          ? `<small>链接：${escapeHtml(tp.content)}</small>`
-          : tp.subject
-            ? `<small>${escapeHtml(tp.subject)}</small>`
-            : tp.content
-              ? `<small>${escapeHtml(tp.content)}</small>`
-              : "";
-        return `<li class="ert-${m.cls}"><span class="ert-icon">${m.icon}</span><div><b>${m.label}</b> <span class="ert-time">${escapeHtml(time)}</span>${extra ? `<div>${extra}</div>` : ""}</div></li>`;
-      }).join("")}</ul>`
+      ? `<ul class="email-return-timeline">${result.touchpoints
+          .map((tp) => {
+            const m = meta[tp.eventType || "send"] || meta.send;
+            const time = tp.occurredAt ? formatTime(tp.occurredAt) : "";
+            const extra =
+              tp.eventType === "click" && tp.content
+                ? `<small>链接：${escapeHtml(tp.content)}</small>`
+                : tp.subject
+                  ? `<small>${escapeHtml(tp.subject)}</small>`
+                  : tp.content
+                    ? `<small>${escapeHtml(tp.content)}</small>`
+                    : "";
+            return `<li class="ert-${m.cls}"><span class="ert-icon">${m.icon}</span><div><b>${m.label}</b> <span class="ert-time">${escapeHtml(time)}</span>${extra ? `<div>${extra}</div>` : ""}</div></li>`;
+          })
+          .join("")}</ul>`
       : `<div class="email-return-empty">暂无回流事件。打开/点击需邮件在公网送达并加载追踪像素；回信/退信需开启 IMAP 收信监听。</div>`;
     const body = `
       <div class="email-return-detail-head">
@@ -337,9 +400,17 @@ export async function openEmailReturnDetail(messageId: string) {
       </div>
       <div class="email-return-detail-status">${emailReturnFlowStatusBadges(log)}</div>
       ${timeline}`;
-    openModal(`开发信回流 · ${log.entityName || log.to || "详情"}`, body, `<button class="btn" data-modal-close>关闭</button>`);
+    openModal(
+      `开发信回流 · ${log.entityName || log.to || "详情"}`,
+      body,
+      `<button class="btn" data-modal-close>关闭</button>`,
+    );
   } catch (error) {
-    openModal("开发信回流时间线", `<div class="email-return-empty">加载失败：${escapeHtml(error instanceof Error ? error.message : "未知错误")}</div>`, `<button class="btn" data-modal-close>关闭</button>`);
+    openModal(
+      "开发信回流时间线",
+      `<div class="email-return-empty">加载失败：${escapeHtml(error instanceof Error ? error.message : "未知错误")}</div>`,
+      `<button class="btn" data-modal-close>关闭</button>`,
+    );
   }
 }
 
@@ -504,10 +575,22 @@ export interface MailCenterJourney {
 }
 
 export interface MailCenterCustomerDetail {
-  entity: { entityType: "customer" | "lead"; entityId: string; company: string; contact: string; ownerName: string };
+  entity: {
+    entityType: "customer" | "lead";
+    entityId: string;
+    company: string;
+    contact: string;
+    ownerName: string;
+  };
   email: string;
   messages: MailCenterMessage[];
-  stats: { total: number; inbound: number; replies: number; lastReplyAt: string; lastMessageAt: string };
+  stats: {
+    total: number;
+    inbound: number;
+    replies: number;
+    lastReplyAt: string;
+    lastMessageAt: string;
+  };
 }
 
 export interface MailCenterTool {
@@ -531,7 +614,8 @@ export interface MailCenterToolSection {
 }
 
 /** AI 邮件助手的六种动作，顺序与后端白名单一致 */
-export type MailAssistAction = "draft" | "summarize" | "polish" | "continue" | "translate" | "optimize";
+export type MailAssistAction =
+  "draft" | "summarize" | "polish" | "continue" | "translate" | "optimize";
 
 export const mailCenterState: {
   loaded: boolean;
@@ -611,17 +695,19 @@ export const mailCenterState: {
   assistResult: "",
   assistError: "",
   assistMessageId: "",
-  composeSending: false
+  composeSending: false,
 };
 
 const MC_ICONS: Record<string, string> = {
   sync: '<path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.5v5.2h-5.2"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.6 6.4 12 13l8.4-6.6"/>',
-  inbox: '<path d="M4 13h4l1.6 2.6h4.8L16 13h4"/><path d="M4 13 6.4 5.6A2 2 0 0 1 8.3 4h7.4a2 2 0 0 1 1.9 1.6L20 13v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+  inbox:
+    '<path d="M4 13h4l1.6 2.6h4.8L16 13h4"/><path d="M4 13 6.4 5.6A2 2 0 0 1 8.3 4h7.4a2 2 0 0 1 1.9 1.6L20 13v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
   shield: '<path d="M12 3 20 7v5c0 5-3.6 8.2-8 9-4.4-.8-8-4-8-9V7z"/><path d="m9 12 2 2 4-4"/>',
   user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"/>',
-  route: '<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.4 6H14a4 4 0 0 1 0 8H9.5"/><path d="m11.5 17-2.5-2.5L11.5 12"/>',
+  route:
+    '<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.4 6H14a4 4 0 0 1 0 8H9.5"/><path d="m11.5 17-2.5-2.5L11.5 12"/>',
   grid: '<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.2a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.2-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.2a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.1z"/>',
   alert: '<path d="M12 4.5 21 19.5H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
@@ -630,22 +716,28 @@ const MC_ICONS: Record<string, string> = {
   ai: '<path d="M12 3.5 13.7 9l5.5 1.7-5.5 1.7L12 18l-1.7-5.6L4.8 10.7 10.3 9z"/><path d="M18.5 16.5 19.2 18.7 21.5 19.4 19.2 20.1 18.5 22 17.8 20.1 15.5 19.4 17.8 18.7z"/>',
   doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 3-2 4 3"/>',
+  image:
+    '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 3-2 4 3"/>',
   qr: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 14h2M14 18h6v2"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/>',
-  wrench: '<path d="M14.7 6.3a4.5 4.5 0 0 1 6 6l-2.1-2.1-1.4 1.4 2.1 2.1a4.5 4.5 0 0 1-6-6L7 14.9a2.1 2.1 0 1 0 3 3z"/>',
+  wrench:
+    '<path d="M14.7 6.3a4.5 4.5 0 0 1 6 6l-2.1-2.1-1.4 1.4 2.1 2.1a4.5 4.5 0 0 1-6-6L7 14.9a2.1 2.1 0 1 0 3 3z"/>',
   box: '<path d="M3 7.5 12 3l9 4.5-9 4.5z"/><path d="M3 7.5v9L12 21l9-4.5v-9"/><path d="M12 12v9"/>',
   card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h6M7 14h4"/>',
-  trash: '<path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.4 7l1 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.6 7"/><path d="M10 11v6M14 11v6"/>',
+  trash:
+    '<path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.4 7l1 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.6 7"/><path d="M10 11v6M14 11v6"/>',
   junk: '<path d="M12 3.6 21 8.4v7.2L12 20.4 3 15.6V8.4z"/><path d="m12 8 1.3 2.4 2.7.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.7-.4z"/>',
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/>',
   // AI 邮件助手用：写信 / 总结 / 润色 / 续写 / 翻译 / 英文优化
   pen: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M13.5 6.5l4 4"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h8"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   wand: '<path d="M5 19 15.5 8.5"/><path d="M16.8 7.2 18 6"/><path d="M14 4.5V3M19.5 9H21M17.8 5.2 19 4"/><path d="M6.5 4.5 7 6l1.5.5L7 7l-.5 1.5L6 7l-1.5-.5L6 6z"/>',
-  forward: '<path d="M4 7h8a4 4 0 0 1 0 8H8"/><path d="m11 18-3-3 3-3"/><path d="M17 5v6M20 8h-6"/>',
-  translate: '<path d="M4 5h8M8 5v2c0 3.5-2 6-4 7"/><path d="M6 9c.8 2.2 2.4 3.8 4.5 4.6"/><path d="m12.5 20 3.5-9 3.5 9"/><path d="M14 17h4.5"/>',
-  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.6 9.5h16.8M3.6 14.5h16.8"/><path d="M12 3.5c2.2 2.4 3.3 5.3 3.3 8.5S14.2 18.1 12 20.5c-2.2-2.4-3.3-5.3-3.3-8.5S9.8 5.9 12 3.5z"/>'
+  forward:
+    '<path d="M4 7h8a4 4 0 0 1 0 8H8"/><path d="m11 18-3-3 3-3"/><path d="M17 5v6M20 8h-6"/>',
+  translate:
+    '<path d="M4 5h8M8 5v2c0 3.5-2 6-4 7"/><path d="M6 9c.8 2.2 2.4 3.8 4.5 4.6"/><path d="m12.5 20 3.5-9 3.5 9"/><path d="M14 17h4.5"/>',
+  globe:
+    '<circle cx="12" cy="12" r="8.5"/><path d="M3.6 9.5h16.8M3.6 14.5h16.8"/><path d="M12 3.5c2.2 2.4 3.3 5.3 3.3 8.5S14.2 18.1 12 20.5c-2.2-2.4-3.3-5.3-3.3-8.5S9.8 5.9 12 3.5z"/>',
 };
 
 /** 收件箱页签里的文件夹切换；顺序即展示顺序 */
@@ -653,7 +745,7 @@ export const MC_FOLDERS: Array<{ kind: string; label: string; icon: string }> = 
   { kind: "inbox", label: "收件箱", icon: "inbox" },
   { kind: "sent", label: "已发送", icon: "send" },
   { kind: "trash", label: "垃圾箱", icon: "trash" },
-  { kind: "junk", label: "垃圾邮件", icon: "junk" }
+  { kind: "junk", label: "垃圾邮件", icon: "junk" },
 ];
 
 export function mcIcon(name: string) {
@@ -667,12 +759,13 @@ const MC_AVATAR_TONES: Array<[string, string]> = [
   ["#7c5cff", "#ab93ff"],
   ["#df8a2c", "#f3bd72"],
   ["#dd5878", "#f692a8"],
-  ["#5b6f96", "#98accb"]
+  ["#5b6f96", "#98accb"],
 ];
 
 function mcAvatarTone(seed: string) {
   let hash = 0;
-  for (let index = 0; index < seed.length; index += 1) hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
+  for (let index = 0; index < seed.length; index += 1)
+    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
   return MC_AVATAR_TONES[hash % MC_AVATAR_TONES.length];
 }
 
@@ -713,8 +806,12 @@ export function mcSyncIntervalLabel(minutes: number) {
 export function mcSyncTone(account: MailCenterAccount) {
   if (mailCenterState.syncing === account.id) return { cls: "is-running", text: "同步中" };
   if (account.lastSyncStatus === "error") return { cls: "is-error", text: "同步失败" };
-  if (account.lastSyncStatus === "ok" || account.lastSyncStatus === "partial") return { cls: "is-ok", text: mcRelativeTime(account.lastSyncAt) };
-  return { cls: "", text: account.lastSyncAt ? mcRelativeTime(account.lastSyncAt) : "等待首次同步" };
+  if (account.lastSyncStatus === "ok" || account.lastSyncStatus === "partial")
+    return { cls: "is-ok", text: mcRelativeTime(account.lastSyncAt) };
+  return {
+    cls: "",
+    text: account.lastSyncAt ? mcRelativeTime(account.lastSyncAt) : "等待首次同步",
+  };
 }
 
 export const MC_REPLY_CLASSIFICATION: Record<string, string> = {
@@ -724,7 +821,7 @@ export const MC_REPLY_CLASSIFICATION: Record<string, string> = {
   rejected: "明确拒绝",
   unsubscribed: "要求退订",
   bounced: "退信",
-  auto_unknown: "自动回复/待确认"
+  auto_unknown: "自动回复/待确认",
 };
 
 export const MC_SOURCE_LABEL: Record<string, string> = {
@@ -732,7 +829,7 @@ export const MC_SOURCE_LABEL: Record<string, string> = {
   mail_center: "邮件",
   touchpoint: "触达记录",
   customer_activity: "客户活动",
-  todo: "跟进任务"
+  todo: "跟进任务",
 };
 
 export function mcEmpty(title: string, desc: string, action = "") {

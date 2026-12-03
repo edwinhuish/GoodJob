@@ -36,7 +36,9 @@ async function step1CompileBackend() {
 
 async function step2ObfuscateBackend() {
   log("Step 2/6: 混淆后端代码...");
-  const probe = await run(PNPM_BIN, ["exec", "javascript-obfuscator", "--version"], { allowFailure: true });
+  const probe = await run(PNPM_BIN, ["exec", "javascript-obfuscator", "--version"], {
+    allowFailure: true,
+  });
   if (probe.code !== 0) {
     warn("javascript-obfuscator 未安装，跳过混淆 (源码保护降级)");
     return;
@@ -97,7 +99,10 @@ async function step4PrepareProductionModules() {
   await run(PNPM_BIN, ["deploy", "--filter", "goodjob-crm-backend", "--prod", deployDir]);
   if (!existsSync(path.join(deployDir, "node_modules"))) fail("pnpm deploy 未生成 node_modules");
   const prodModulesDir = path.join(BUILD_DIR, "node_modules");
-  await fs.cp(path.join(deployDir, "node_modules"), prodModulesDir, { recursive: true, dereference: false });
+  await fs.cp(path.join(deployDir, "node_modules"), prodModulesDir, {
+    recursive: true,
+    dereference: false,
+  });
   const topLevel = await fs.readdir(prodModulesDir);
   log(`Production 依赖准备完成（${topLevel.length} 个顶层包）`);
 }
@@ -131,18 +136,27 @@ async function step5AssemblePackage() {
   // 5.1 后端代码：优先用混淆产物
   const obfuscatedDir = path.join(BUILD_DIR, "backend-obfuscated");
   await copyTree(
-    existsSync(obfuscatedDir) ? obfuscatedDir : path.join(PROJECT_ROOT, "packages", "backend", "dist"),
+    existsSync(obfuscatedDir)
+      ? obfuscatedDir
+      : path.join(PROJECT_ROOT, "packages", "backend", "dist"),
     path.join(packageDir, "backend", "dist"),
   );
 
   // 5.2 前端代码
-  await copyTree(path.join(PROJECT_ROOT, "packages", "frontend", "dist"), path.join(packageDir, "frontend", "dist"));
+  await copyTree(
+    path.join(PROJECT_ROOT, "packages", "frontend", "dist"),
+    path.join(packageDir, "frontend", "dist"),
+  );
 
   // 5.3 node_modules（保留 .pnpm 虚拟仓库与相对符号链接）
-  await fs.cp(path.join(BUILD_DIR, "node_modules"), path.join(packageDir, "backend", "node_modules"), {
-    recursive: true,
-    dereference: false,
-  });
+  await fs.cp(
+    path.join(BUILD_DIR, "node_modules"),
+    path.join(packageDir, "backend", "node_modules"),
+    {
+      recursive: true,
+      dereference: false,
+    },
+  );
 
   // 5.4 数据库 schema 与全量数据
   await fs.copyFile(
@@ -150,11 +164,13 @@ async function step5AssemblePackage() {
     path.join(packageDir, "backend", "schema.mysql.sql"),
   );
   const fullSql = path.join(PROJECT_ROOT, "packages", "backend", "goodjob_crm.full.sql");
-  if (existsSync(fullSql)) await fs.copyFile(fullSql, path.join(packageDir, "backend", "goodjob_crm.full.sql"));
+  if (existsSync(fullSql))
+    await fs.copyFile(fullSql, path.join(packageDir, "backend", "goodjob_crm.full.sql"));
 
   // 5.5 运行时资源：与 backend/dist 同级，运行时按 dist/../resources 定位
   const resourcesDir = path.join(PROJECT_ROOT, "packages", "backend", "resources");
-  if (existsSync(resourcesDir)) await copyTree(resourcesDir, path.join(packageDir, "backend", "resources"));
+  if (existsSync(resourcesDir))
+    await copyTree(resourcesDir, path.join(packageDir, "backend", "resources"));
 
   // 5.6 版本信息
   await fs.writeFile(

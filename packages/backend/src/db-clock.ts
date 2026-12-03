@@ -13,16 +13,18 @@ import type { Pool, RowDataPacket } from "mysql2/promise";
  */
 export async function reportDatabaseClockSkew(pool: Pool) {
   try {
-    const [rows] = await pool.query<Array<RowDataPacket & { offset_minutes: number; session_tz: string }>>(
-      `SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW()) AS offset_minutes, @@session.time_zone AS session_tz`
+    const [rows] = await pool.query<
+      Array<RowDataPacket & { offset_minutes: number; session_tz: string }>
+    >(
+      `SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW()) AS offset_minutes, @@session.time_zone AS session_tz`,
     );
     const minutes = Number(rows[0]?.offset_minutes || 0);
     const tz = String(rows[0]?.session_tz || "SYSTEM");
     if (Math.abs(minutes) < 1) return { minutes, tz, warned: false };
     console.warn(
       `[clock] 数据库会话时区是 ${tz}，NOW() 与 UTC 相差 ${minutes} 分钟。` +
-      "JS 写入的时间列是 UTC，凡是拿 NOW()/CURDATE() 和这些列比较的 SQL 都会错位；" +
-      "比较请用 UTC_TIMESTAMP()/UTC_DATE()。"
+        "JS 写入的时间列是 UTC，凡是拿 NOW()/CURDATE() 和这些列比较的 SQL 都会错位；" +
+        "比较请用 UTC_TIMESTAMP()/UTC_DATE()。",
     );
     return { minutes, tz, warned: true };
   } catch {

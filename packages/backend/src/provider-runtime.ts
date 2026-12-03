@@ -19,19 +19,19 @@ import {
   type ProviderTradeAdapterPage,
   type ProviderTradePage,
   type TradeProvider,
-  type TradeQuery
+  type TradeQuery,
 } from "./provider-contract.js";
 import { createProviderHttpClient } from "./provider-http-client.js";
 import {
   readProviderResponseCache,
-  writeProviderResponseCache
+  writeProviderResponseCache,
 } from "./provider-response-cache.js";
 import {
   providerRequestFingerprint,
   recordProviderCacheHit,
   recordProviderHttpResult,
   recordProviderHttpResultIfEmpty,
-  withProviderRequestLogging
+  withProviderRequestLogging,
 } from "./provider-request-logging.js";
 
 interface RuntimeBase {
@@ -88,14 +88,18 @@ interface TradeFlightResult {
 const tradeConnectionBudgets = new Map<string, TradeConnectionBudgetState>();
 const activeTradeFlights = new Map<string, Promise<TradeFlightResult>>();
 
-function contractError(code: ProviderContractError["code"], message: string, operation: ProviderExecutionContext["operation"]) {
+function contractError(
+  code: ProviderContractError["code"],
+  message: string,
+  operation: ProviderExecutionContext["operation"],
+) {
   return new ProviderContractError({
     code,
     retryable: false,
     retryAfterAt: null,
     publicMessage: message,
     httpStatus: null,
-    phase: operation
+    phase: operation,
   });
 }
 
@@ -104,17 +108,14 @@ function positivePolicyInteger(value: unknown) {
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : 0;
 }
 
-function rateLimitError(
-  retryAfterAt: string,
-  phase: ProviderExecutionContext["operation"]
-) {
+function rateLimitError(retryAfterAt: string, phase: ProviderExecutionContext["operation"]) {
   recordProviderHttpResult({
     httpStatus: 429,
     durationMs: 0,
     responseSize: 0,
     errorCode: "provider_rate_limited",
     requestedAt: new Date().toISOString(),
-    quotaUnits: 0
+    quotaUnits: 0,
   });
   return new ProviderContractError({
     code: "PROVIDER_RATE_LIMITED",
@@ -122,15 +123,19 @@ function rateLimitError(
     retryAfterAt,
     publicMessage: "数据源调用过于频繁，请稍后重试",
     httpStatus: 429,
-    phase
+    phase,
   });
 }
 
 function acquireTradeConnectionBudget(input: TradeConnectionBudgetInput) {
   if (!input.connection) return () => undefined;
-  const maxConcurrent = positivePolicyInteger(input.catalog.defaultRatePolicy.maxConcurrentPerConnection);
+  const maxConcurrent = positivePolicyInteger(
+    input.catalog.defaultRatePolicy.maxConcurrentPerConnection,
+  );
   const minIntervalMs = positivePolicyInteger(input.catalog.defaultRatePolicy.minIntervalMs);
-  const requestsPerMinute = positivePolicyInteger(input.catalog.defaultRatePolicy.requestsPerMinute);
+  const requestsPerMinute = positivePolicyInteger(
+    input.catalog.defaultRatePolicy.requestsPerMinute,
+  );
   if (!maxConcurrent && !minIntervalMs && !requestsPerMinute) return () => undefined;
 
   const now = Date.now();
@@ -138,7 +143,7 @@ function acquireTradeConnectionBudget(input: TradeConnectionBudgetInput) {
   const state = tradeConnectionBudgets.get(key) || {
     active: 0,
     lastStartedAt: 0,
-    requestStartedAt: []
+    requestStartedAt: [],
   };
   state.requestStartedAt = state.requestStartedAt.filter((startedAt) => startedAt > now - 60_000);
   let retryAt = 0;
@@ -173,7 +178,7 @@ function cloneProviderFailure(error: unknown) {
     retryAfterAt: normalized.retryAfterAt,
     publicMessage: normalized.publicMessage,
     httpStatus: normalized.httpStatus,
-    phase: normalized.phase
+    phase: normalized.phase,
   });
 }
 
@@ -187,11 +192,14 @@ function tradeFlightKey(input: {
     input.providerId,
     input.adapterVersion,
     input.requestFingerprint,
-    input.licenseScope
+    input.licenseScope,
   ].join("\u001f");
 }
 
-export function providerRequiresKey(provider: LeadProvider | TradeProvider, catalog?: ProviderCatalogItem) {
+export function providerRequiresKey(
+  provider: LeadProvider | TradeProvider,
+  catalog?: ProviderCatalogItem,
+) {
   return typeof catalog?.licensePolicy.requiresKey === "boolean"
     ? catalog.licensePolicy.requiresKey
     : provider.requiresKey;
@@ -200,7 +208,7 @@ export function providerRequiresKey(provider: LeadProvider | TradeProvider, cata
 export function assertProviderOperationPolicy(
   provider: LeadProvider | TradeProvider,
   catalog: ProviderCatalogItem,
-  operation: ProviderExecutionContext["operation"]
+  operation: ProviderExecutionContext["operation"],
 ) {
   if (catalog.code !== provider.id) {
     throw contractError("PROVIDER_POLICY_BLOCKED", "数据源目录与适配器不匹配", operation);
@@ -215,27 +223,26 @@ export function assertProviderOperationPolicy(
     throw contractError("PROVIDER_DISABLED", "数据源当前未启用", operation);
   }
   const sharedCapabilities = provider.capabilities.filter((item) =>
-    catalog.capabilities.includes(item)
+    catalog.capabilities.includes(item),
   );
-  if (operation === "search" && (
-    !("search" in provider)
-    || !provider.search
-    || !sharedCapabilities.some((item) => ["web", "company", "ai"].includes(item))
-  )) {
+  if (
+    operation === "search" &&
+    (!("search" in provider) ||
+      !provider.search ||
+      !sharedCapabilities.some((item) => ["web", "company", "ai"].includes(item)))
+  ) {
     throw contractError("PROVIDER_POLICY_BLOCKED", "数据源不支持企业搜索", operation);
   }
-  if (operation === "enrich" && (
-    !("enrich" in provider)
-    || !provider.enrich
-    || !sharedCapabilities.includes("enrich")
-  )) {
+  if (
+    operation === "enrich" &&
+    (!("enrich" in provider) || !provider.enrich || !sharedCapabilities.includes("enrich"))
+  ) {
     throw contractError("PROVIDER_POLICY_BLOCKED", "数据源不支持联系人补全", operation);
   }
-  if (operation === "trade" && (
-    !("trade" in provider)
-    || !provider.trade
-    || !sharedCapabilities.includes("trade")
-  )) {
+  if (
+    operation === "trade" &&
+    (!("trade" in provider) || !provider.trade || !sharedCapabilities.includes("trade"))
+  ) {
     throw contractError("PROVIDER_POLICY_BLOCKED", "数据源不支持宏观贸易查询", operation);
   }
 }
@@ -249,30 +256,49 @@ function validateRuntime(input: RuntimeBase): ProviderCredential {
     ["run", context.runId],
     ["run shard", context.runShardId],
     ["request", context.requestId],
-    ["purpose", context.purpose]
+    ["purpose", context.purpose],
   ]) {
-    if (!value.trim()) throw contractError("PROVIDER_CONNECTION_INVALID", `Provider ${label} context is required`, context.operation);
+    if (!value.trim())
+      throw contractError(
+        "PROVIDER_CONNECTION_INVALID",
+        `Provider ${label} context is required`,
+        context.operation,
+      );
   }
   assertProviderOperationPolicy(provider, catalog, context.operation);
   if (connection) {
-    if (connection.scope !== "personal"
-      || connection.providerId !== provider.id
-      || connection.ownerId !== context.ownerId
-      || connection.teamId !== context.teamId) {
-      throw contractError("PROVIDER_CONNECTION_INVALID", "数据源连接不属于当前账号", context.operation);
+    if (
+      connection.scope !== "personal" ||
+      connection.providerId !== provider.id ||
+      connection.ownerId !== context.ownerId ||
+      connection.teamId !== context.teamId
+    ) {
+      throw contractError(
+        "PROVIDER_CONNECTION_INVALID",
+        "数据源连接不属于当前账号",
+        context.operation,
+      );
     }
-    if (connection.status !== "active"
-      && !(context.operation === "health" && input.allowDisabledConnectionForHealth)) {
+    if (
+      connection.status !== "active" &&
+      !(context.operation === "health" && input.allowDisabledConnectionForHealth)
+    ) {
       throw contractError("PROVIDER_CONNECTION_INVALID", "数据源连接未启用", context.operation);
     }
     try {
       credential = decryptProviderConfiguration(connection, connection.configurationEncrypted);
     } catch {
-      throw contractError("PROVIDER_CONNECTION_INVALID", "数据源连接凭据不可读取", context.operation);
+      throw contractError(
+        "PROVIDER_CONNECTION_INVALID",
+        "数据源连接凭据不可读取",
+        context.operation,
+      );
     }
   }
-  if (providerRequiresKey(provider, catalog)
-    && (!credential.apiKey || (!connection && provider.id !== "ai_search"))) {
+  if (
+    providerRequiresKey(provider, catalog) &&
+    (!credential.apiKey || (!connection && provider.id !== "ai_search"))
+  ) {
     throw contractError("PROVIDER_CONNECTION_INVALID", "数据源连接缺少有效凭据", context.operation);
   }
   return credential;
@@ -282,40 +308,44 @@ async function runLogged<T>(
   input: RuntimeBase,
   endpointCode: string,
   fingerprintValue: unknown,
-  operation: (credential: ProviderCredential) => Promise<T>
+  operation: (credential: ProviderCredential) => Promise<T>,
 ) {
   const fingerprint = providerRequestFingerprint({
     providerId: input.provider.id,
     adapterVersion: input.provider.adapterVersion,
     catalogPolicyVersion: input.catalog.version,
     endpointCode,
-    value: fingerprintValue
+    value: fingerprintValue,
   });
   try {
-    return await withProviderRequestLogging({
-      teamId: input.context.teamId,
-      ownerId: input.context.ownerId,
-      providerId: input.provider.id,
-      connectionId: input.connection?.id || "",
-      runId: input.context.runId,
-      runShardId: input.context.runShardId,
-      requestFingerprint: fingerprint,
-      endpointCode
-    }, async () => {
-      try {
-        return await operation(validateRuntime(input));
-      } catch (error) {
-        const normalized = providerErrorFromUnknown(error, input.context.operation);
-        recordProviderHttpResultIfEmpty({
-          httpStatus: normalized.httpStatus || 0,
-          durationMs: 0,
-          responseSize: 0,
-          errorCode: normalized.code.toLocaleLowerCase(),
-          requestedAt: new Date().toISOString()
-        });
-        throw normalized;
-      }
-    }, input.onLogs);
+    return await withProviderRequestLogging(
+      {
+        teamId: input.context.teamId,
+        ownerId: input.context.ownerId,
+        providerId: input.provider.id,
+        connectionId: input.connection?.id || "",
+        runId: input.context.runId,
+        runShardId: input.context.runShardId,
+        requestFingerprint: fingerprint,
+        endpointCode,
+      },
+      async () => {
+        try {
+          return await operation(validateRuntime(input));
+        } catch (error) {
+          const normalized = providerErrorFromUnknown(error, input.context.operation);
+          recordProviderHttpResultIfEmpty({
+            httpStatus: normalized.httpStatus || 0,
+            durationMs: 0,
+            responseSize: 0,
+            errorCode: normalized.code.toLocaleLowerCase(),
+            requestedAt: new Date().toISOString(),
+          });
+          throw normalized;
+        }
+      },
+      input.onLogs,
+    );
   } catch (error) {
     throw providerErrorFromUnknown(error, input.context.operation);
   }
@@ -337,7 +367,7 @@ export function createProviderExecutionContext(input: {
     runShardId: `${input.runId}_${input.providerId}${input.suffix ? `_${input.suffix}` : ""}`,
     requestId: `preq_${randomUUID()}`,
     purpose: input.purpose,
-    operation: input.operation
+    operation: input.operation,
   };
 }
 
@@ -346,61 +376,64 @@ export async function executeProviderPreflight(input: RuntimeBase) {
     input,
     `${input.context.operation}_preflight`,
     { preflight: true },
-    async () => true
+    async () => true,
   );
 }
 
 export async function executeProviderSearch(input: SearchRuntimeInput): Promise<ProviderPage> {
   const runtimeInput: SearchRuntimeInput = {
     ...input,
-    context: { ...input.context, operation: "search" }
+    context: { ...input.context, operation: "search" },
   };
   const normalizedQuery = normalizeProviderQuery(input.query);
   const cursor = (input.cursor || "").trim();
-  if (cursor.length > 2000) throw contractError("PROVIDER_POLICY_BLOCKED", "数据源游标超过允许大小", "search");
+  if (cursor.length > 2000)
+    throw contractError("PROVIDER_POLICY_BLOCKED", "数据源游标超过允许大小", "search");
   const { limit: _limit, ...fingerprintQuery } = normalizedQuery;
-  return await runLogged(runtimeInput, "search", {
-    query: fingerprintQuery,
-    cursor
-  }, async (credential) => {
-    const page = await input.provider.search!(
-      { query: normalizedQuery, cursor },
-      credential,
-      { http: createProviderHttpClient(input.provider.networkPolicy) }
-    );
-    return normalizeProviderPage({
-      provider: input.provider,
-      catalogPolicyVersion: input.catalog.version,
-      sourceLevel: input.catalog.sourceLevel,
-      allowedFields: input.catalog.allowedFields,
-      retentionPolicy: input.catalog.retentionPolicy,
-      page
-    });
-  });
+  return await runLogged(
+    runtimeInput,
+    "search",
+    {
+      query: fingerprintQuery,
+      cursor,
+    },
+    async (credential) => {
+      const page = await input.provider.search!({ query: normalizedQuery, cursor }, credential, {
+        http: createProviderHttpClient(input.provider.networkPolicy),
+      });
+      return normalizeProviderPage({
+        provider: input.provider,
+        catalogPolicyVersion: input.catalog.version,
+        sourceLevel: input.catalog.sourceLevel,
+        allowedFields: input.catalog.allowedFields,
+        retentionPolicy: input.catalog.retentionPolicy,
+        page,
+      });
+    },
+  );
 }
 
 export async function executeProviderHealth(input: RuntimeBase): Promise<ProviderHealthResult> {
   const runtimeInput: RuntimeBase = {
     ...input,
-    context: { ...input.context, operation: "health" }
+    context: { ...input.context, operation: "health" },
   };
   return await runLogged(runtimeInput, "connection_test", { health: true }, async (credential) => {
-    const tradeProvider = input.provider.category === "market_trade"
-      ? input.provider
-      : null;
+    const tradeProvider = input.provider.category === "market_trade" ? input.provider : null;
     const releaseBudget = tradeProvider
       ? acquireTradeConnectionBudget({
           provider: tradeProvider,
           catalog: input.catalog,
           connection: input.connection,
-          operation: "health"
+          operation: "health",
         })
       : () => undefined;
     try {
-      return normalizeProviderHealthResult(await input.provider.health(
-        credential,
-        { http: createProviderHttpClient(input.provider.networkPolicy) }
-      ));
+      return normalizeProviderHealthResult(
+        await input.provider.health(credential, {
+          http: createProviderHttpClient(input.provider.networkPolicy),
+        }),
+      );
     } finally {
       releaseBudget();
     }
@@ -410,7 +443,7 @@ export async function executeProviderHealth(input: RuntimeBase): Promise<Provide
 export async function executeProviderEnrich(input: EnrichRuntimeInput) {
   const runtimeInput: EnrichRuntimeInput = {
     ...input,
-    context: { ...input.context, operation: "enrich" }
+    context: { ...input.context, operation: "enrich" },
   };
   const domain = input.domain.trim().toLocaleLowerCase();
   if (!/^[a-z0-9.-]+$/.test(domain) || domain.length > 253) {
@@ -424,50 +457,50 @@ export async function executeProviderEnrich(input: EnrichRuntimeInput) {
       allowedFields: input.catalog.allowedFields,
       retentionPolicy: input.catalog.retentionPolicy,
       domain,
-      result: await input.provider.enrich!(
-      { domain },
-      credential,
-      { http: createProviderHttpClient(input.provider.networkPolicy) }
-      )
-    })
+      result: await input.provider.enrich!({ domain }, credential, {
+        http: createProviderHttpClient(input.provider.networkPolicy),
+      }),
+    }),
   );
 }
 
 function tradeCachePolicy(catalog: ProviderCatalogItem) {
-  const licenseScope = typeof catalog.licensePolicy.cacheScope === "string"
-    ? catalog.licensePolicy.cacheScope.trim()
-    : "";
+  const licenseScope =
+    typeof catalog.licensePolicy.cacheScope === "string"
+      ? catalog.licensePolicy.cacheScope.trim()
+      : "";
   const configuredTtl = Number(catalog.defaultRatePolicy.cacheTtlSeconds);
-  const ttlSeconds = Number.isFinite(configuredTtl)
-    ? Math.max(0, Math.trunc(configuredTtl))
-    : 0;
-  return licenseScope && ttlSeconds > 0
-    ? { licenseScope, ttlSeconds }
-    : null;
+  const ttlSeconds = Number.isFinite(configuredTtl) ? Math.max(0, Math.trunc(configuredTtl)) : 0;
+  return licenseScope && ttlSeconds > 0 ? { licenseScope, ttlSeconds } : null;
 }
 
-export async function executeProviderTradeQuery(input: TradeRuntimeInput): Promise<ProviderTradePage> {
+export async function executeProviderTradeQuery(
+  input: TradeRuntimeInput,
+): Promise<ProviderTradePage> {
   const runtimeInput: TradeRuntimeInput = {
     ...input,
-    context: { ...input.context, operation: "trade" }
+    context: { ...input.context, operation: "trade" },
   };
   const query = normalizeTradeQuery(input.query);
   const cursor = (input.cursor || "").trim();
-  if (cursor.length > 2000) throw contractError("PROVIDER_POLICY_BLOCKED", "数据源游标超过允许大小", "trade");
+  if (cursor.length > 2000)
+    throw contractError("PROVIDER_POLICY_BLOCKED", "数据源游标超过允许大小", "trade");
   const fingerprintValue = { query, cursor };
   const requestFingerprint = providerRequestFingerprint({
     providerId: input.provider.id,
     adapterVersion: input.provider.adapterVersion,
     endpointCode: "trade",
-    value: fingerprintValue
+    value: fingerprintValue,
   });
   const cachePolicy = tradeCachePolicy(input.catalog);
-  const cacheKey = cachePolicy ? {
-    providerId: input.provider.id,
-    providerVersion: input.provider.adapterVersion,
-    requestFingerprint,
-    licenseScope: cachePolicy.licenseScope
-  } : null;
+  const cacheKey = cachePolicy
+    ? {
+        providerId: input.provider.id,
+        providerVersion: input.provider.adapterVersion,
+        requestFingerprint,
+        licenseScope: cachePolicy.licenseScope,
+      }
+    : null;
 
   return await runLogged(runtimeInput, "trade", fingerprintValue, async (credential) => {
     if (cacheKey) {
@@ -478,7 +511,7 @@ export async function executeProviderTradeQuery(input: TradeRuntimeInput): Promi
           provider: input.provider,
           page: cached.payload,
           fetchedAt: cached.fetchedAt,
-          cacheStatus: "cache"
+          cacheStatus: "cache",
         });
         return {
           ...page,
@@ -486,8 +519,8 @@ export async function executeProviderTradeQuery(input: TradeRuntimeInput): Promi
             ...page.usage,
             requestCount: 0,
             quotaUsed: 0,
-            display: "公共缓存命中"
-          }
+            display: "公共缓存命中",
+          },
         };
       }
     }
@@ -497,7 +530,7 @@ export async function executeProviderTradeQuery(input: TradeRuntimeInput): Promi
         providerId: input.provider.id,
         adapterVersion: input.provider.adapterVersion,
         requestFingerprint,
-        licenseScope: cachePolicy.licenseScope
+        licenseScope: cachePolicy.licenseScope,
       });
       let flight = activeTradeFlights.get(flightKey);
       const follower = Boolean(flight);
@@ -509,24 +542,22 @@ export async function executeProviderTradeQuery(input: TradeRuntimeInput): Promi
               provider: runtimeInput.provider,
               catalog: runtimeInput.catalog,
               connection: runtimeInput.connection,
-              operation: "trade"
+              operation: "trade",
             });
-            const adapterPage = await input.provider.trade(
-              { query, cursor },
-              credential,
-              { http: createProviderHttpClient(input.provider.networkPolicy) }
-            );
+            const adapterPage = await input.provider.trade({ query, cursor }, credential, {
+              http: createProviderHttpClient(input.provider.networkPolicy),
+            });
             const validated = normalizeProviderTradePage({
               provider: input.provider,
               page: adapterPage,
-              cacheStatus: "live"
+              cacheStatus: "live",
             });
             const fetchedAt = validated.observations[0]?.fetchedAt || new Date().toISOString();
             let cacheWriteFailed = false;
             try {
               await writeProviderResponseCache(cacheKey, adapterPage, {
                 fetchedAt,
-                expiresAt: new Date(Date.now() + cachePolicy.ttlSeconds * 1000).toISOString()
+                expiresAt: new Date(Date.now() + cachePolicy.ttlSeconds * 1000).toISOString(),
               });
             } catch {
               cacheWriteFailed = true;
@@ -552,7 +583,7 @@ export async function executeProviderTradeQuery(input: TradeRuntimeInput): Promi
             responseSize: 0,
             errorCode: failure.code.toLocaleLowerCase(),
             requestedAt: new Date().toISOString(),
-            quotaUnits: 0
+            quotaUnits: 0,
           });
         }
         throw failure;
@@ -562,14 +593,14 @@ export async function executeProviderTradeQuery(input: TradeRuntimeInput): Promi
         provider: input.provider,
         page: shared.adapterPage,
         fetchedAt: shared.fetchedAt,
-        cacheStatus: follower ? "cache" : "live"
+        cacheStatus: follower ? "cache" : "live",
       });
       if (follower) {
         page.usage = {
           ...page.usage,
           requestCount: 0,
           quotaUsed: 0,
-          display: "并发公共请求复用"
+          display: "并发公共请求复用",
         };
       }
       if (shared.cacheWriteFailed) {
@@ -583,18 +614,16 @@ export async function executeProviderTradeQuery(input: TradeRuntimeInput): Promi
       provider: runtimeInput.provider,
       catalog: runtimeInput.catalog,
       connection: runtimeInput.connection,
-      operation: "trade"
+      operation: "trade",
     });
     try {
-      const adapterPage = await input.provider.trade(
-        { query, cursor },
-        credential,
-        { http: createProviderHttpClient(input.provider.networkPolicy) }
-      );
+      const adapterPage = await input.provider.trade({ query, cursor }, credential, {
+        http: createProviderHttpClient(input.provider.networkPolicy),
+      });
       return normalizeProviderTradePage({
         provider: input.provider,
         page: adapterPage,
-        cacheStatus: "live"
+        cacheStatus: "live",
       });
     } finally {
       releaseBudget();

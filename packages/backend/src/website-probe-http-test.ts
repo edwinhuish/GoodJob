@@ -16,8 +16,8 @@ async function jsonRequest(path: string, options: RequestInit = {}) {
     ...options,
     headers: {
       "content-type": "application/json",
-      ...(options.headers || {})
-    }
+      ...(options.headers || {}),
+    },
   });
   return { response, json: await response.json() };
 }
@@ -32,8 +32,8 @@ try {
     method: "POST",
     body: JSON.stringify({
       email: "shirley@goodjob.com",
-      password: "goodjob123"
-    })
+      password: "goodjob123",
+    }),
   });
   assert.equal(login.response.ok, true);
   const token = String(login.json.token || "");
@@ -53,7 +53,7 @@ try {
     teamId: owner.teamId,
     status: "preview",
     createdAt: new Date().toISOString(),
-    outreachState: "uncontacted"
+    outreachState: "uncontacted",
   };
   store.websiteOpportunities.push(probeCandidate);
 
@@ -64,8 +64,8 @@ try {
     {
       method: "POST",
       headers: authorization,
-      body: "{}"
-    }
+      body: "{}",
+    },
   );
   assert.equal(disabled.response.status, 503);
   assert.equal(disabled.json.errorCode, "WEBSITE_PROBE_DISABLED");
@@ -79,27 +79,30 @@ try {
     if (url.endsWith("/robots.txt")) {
       return new Response("User-agent: *\nAllow: /\n", {
         status: 200,
-        headers: { "content-type": "text/plain" }
+        headers: { "content-type": "text/plain" },
       });
     }
     if (init.method === "HEAD") {
       return new Response(null, {
         status: 200,
-        headers: { "content-type": "text/html" }
+        headers: { "content-type": "text/html" },
       });
     }
-    return new Response(`<!doctype html><html lang="en"><head>
+    return new Response(
+      `<!doctype html><html lang="en"><head>
       <title>Probe HTTP</title>
       <script type="application/ld+json">${JSON.stringify({
         "@context": "https://schema.org",
         "@type": "Organization",
         name: "Website Probe HTTP Limited",
-        address: { addressCountry: "GB" }
+        address: { addressCountry: "GB" },
       })}</script></head><body>Company homepage
-      <a href="mailto:contact@probe-http-example.com">Email sales</a></body></html>`, {
-      status: 200,
-      headers: { "content-type": "text/html" }
-    });
+      <a href="mailto:contact@probe-http-example.com">Email sales</a></body></html>`,
+      {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      },
+    );
   });
 
   const started = await jsonRequest(
@@ -107,8 +110,8 @@ try {
     {
       method: "POST",
       headers: authorization,
-      body: "{}"
-    }
+      body: "{}",
+    },
   );
   assert.equal(started.response.status, 202);
   const attemptId = String(started.json.attempt.id || "");
@@ -116,7 +119,7 @@ try {
 
   const eventResponse = await fetch(
     `${baseUrl}/api/prospect-list/${encodeURIComponent(probeCandidate.id)}/website-probe/${encodeURIComponent(attemptId)}/events?after=0`,
-    { headers: authorization }
+    { headers: authorization },
   );
   assert.equal(eventResponse.status, 200);
   const eventText = await eventResponse.text();
@@ -130,7 +133,7 @@ try {
 
   const detail = await jsonRequest(
     `/api/prospect-list/${encodeURIComponent(probeCandidate.id)}/website-probe/${encodeURIComponent(attemptId)}`,
-    { headers: authorization }
+    { headers: authorization },
   );
   assert.equal(detail.response.status, 200);
   assert.equal(detail.json.terminal, true);
@@ -141,18 +144,17 @@ try {
   assert.equal(detail.json.opportunity.contactInfo, "contact@probe-http-example.com");
   assert.equal(detail.json.opportunity.verificationReport.accessMode, "controlled_probe");
   assert.equal(detail.json.opportunity.verificationReport.crawlerFree, false);
-  assert.deepEqual(transportRequests.map((item) => item.split(" ")[0]), [
-    "GET",
-    "HEAD",
-    "GET"
-  ]);
+  assert.deepEqual(
+    transportRequests.map((item) => item.split(" ")[0]),
+    ["GET", "HEAD", "GET"],
+  );
 
   console.log("Website probe HTTP and SSE tests passed");
 } finally {
   setProviderHttpTestTransport(null);
   if (probeCandidate) {
-    store.websiteOpportunities = store.websiteOpportunities.filter((item) =>
-      item.id !== probeCandidate!.id
+    store.websiteOpportunities = store.websiteOpportunities.filter(
+      (item) => item.id !== probeCandidate!.id,
     );
   }
   if (originalEnabled === undefined) delete process.env.WEBSITE_PROBE_ENABLED;
@@ -160,6 +162,6 @@ try {
   if (originalInterval === undefined) delete process.env.WEBSITE_PROBE_TEAM_INTERVAL_MS;
   else process.env.WEBSITE_PROBE_TEAM_INTERVAL_MS = originalInterval;
   await new Promise<void>((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
+    server.close((error) => (error ? reject(error) : resolve()));
   });
 }

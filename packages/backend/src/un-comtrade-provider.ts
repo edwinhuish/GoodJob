@@ -7,38 +7,42 @@ import {
   type ProviderTradeAdapterPage,
   type ProviderUsage,
   type TradeHsVersion,
-  type TradeObservationAdapter
+  type TradeObservationAdapter,
 } from "./provider-contract.js";
 
 const UN_COMTRADE_HOST = "comtradeapi.un.org";
 const UN_COMTRADE_BASE_URL = `https://${UN_COMTRADE_HOST}`;
 
-const rawRecordSchema = z.object({
-  reporterCode: z.number().int().nonnegative().optional(),
-  reporterISO: z.string().max(10).nullable().optional(),
-  reporterDesc: z.string().max(160).nullable().optional(),
-  partnerCode: z.number().int().nonnegative().optional(),
-  partnerISO: z.string().max(10).nullable().optional(),
-  partnerDesc: z.string().max(160).nullable().optional(),
-  flowCode: z.string().max(10).nullable().optional(),
-  classificationCode: z.string().max(20).nullable().optional(),
-  classificationSearchCode: z.string().max(20).nullable().optional(),
-  cmdCode: z.string().max(12),
-  period: z.string().max(12),
-  primaryValue: z.number().finite().nullable().optional(),
-  netWgt: z.number().finite().nullable().optional(),
-  qty: z.number().finite().nullable().optional(),
-  qtyUnitAbbr: z.string().max(40).nullable().optional(),
-  isAggregate: z.boolean().nullable().optional(),
-  isReported: z.boolean().nullable().optional(),
-  isOriginalClassification: z.boolean().nullable().optional(),
-  aggregateLevel: z.number().int().nonnegative().nullable().optional()
-}).passthrough();
+const rawRecordSchema = z
+  .object({
+    reporterCode: z.number().int().nonnegative().optional(),
+    reporterISO: z.string().max(10).nullable().optional(),
+    reporterDesc: z.string().max(160).nullable().optional(),
+    partnerCode: z.number().int().nonnegative().optional(),
+    partnerISO: z.string().max(10).nullable().optional(),
+    partnerDesc: z.string().max(160).nullable().optional(),
+    flowCode: z.string().max(10).nullable().optional(),
+    classificationCode: z.string().max(20).nullable().optional(),
+    classificationSearchCode: z.string().max(20).nullable().optional(),
+    cmdCode: z.string().max(12),
+    period: z.string().max(12),
+    primaryValue: z.number().finite().nullable().optional(),
+    netWgt: z.number().finite().nullable().optional(),
+    qty: z.number().finite().nullable().optional(),
+    qtyUnitAbbr: z.string().max(40).nullable().optional(),
+    isAggregate: z.boolean().nullable().optional(),
+    isReported: z.boolean().nullable().optional(),
+    isOriginalClassification: z.boolean().nullable().optional(),
+    aggregateLevel: z.number().int().nonnegative().nullable().optional(),
+  })
+  .passthrough();
 
-const responseSchema = z.object({
-  data: z.array(rawRecordSchema).max(500),
-  count: z.number().int().nonnegative().optional()
-}).passthrough();
+const responseSchema = z
+  .object({
+    data: z.array(rawRecordSchema).max(500),
+    count: z.number().int().nonnegative().optional(),
+  })
+  .passthrough();
 
 type RawComtradeRecord = z.infer<typeof rawRecordSchema>;
 
@@ -50,7 +54,7 @@ function usage(display: string): Partial<ProviderUsage> {
     costAmount: 0,
     currency: "USD",
     estimated: false,
-    display
+    display,
   };
 }
 
@@ -68,7 +72,7 @@ function requestedClassificationMatches(actual: string, requested: TradeHsVersio
 function countryLabel(
   iso: string | null | undefined,
   description: string | null | undefined,
-  code: number | undefined
+  code: number | undefined,
 ) {
   if (code === 0 || description?.trim().toLocaleLowerCase() === "world") return "WORLD";
   return iso?.trim().toUpperCase() || description?.trim() || String(code ?? "UNKNOWN");
@@ -76,7 +80,7 @@ function countryLabel(
 
 function tradeFlow(record: RawComtradeRecord) {
   const flow = (record.flowCode || "").trim().toUpperCase();
-  if (flow === "M" || flow === "X") return flow === "M" ? "IMPORT" as const : "EXPORT" as const;
+  if (flow === "M" || flow === "X") return flow === "M" ? ("IMPORT" as const) : ("EXPORT" as const);
   return null;
 }
 
@@ -84,7 +88,8 @@ function statusFlags(record: RawComtradeRecord) {
   const flags: string[] = [];
   if (record.isReported === false) flags.push("NOT_REPORTED");
   if (record.isOriginalClassification === false) flags.push("CLASSIFICATION_CONVERTED");
-  if (record.primaryValue === null || record.primaryValue === undefined) flags.push("TRADE_VALUE_MISSING");
+  if (record.primaryValue === null || record.primaryValue === undefined)
+    flags.push("TRADE_VALUE_MISSING");
   if (record.netWgt === null || record.netWgt === undefined) flags.push("NET_WEIGHT_MISSING");
   if (record.qty === null || record.qty === undefined) flags.push("QUANTITY_MISSING");
   return flags;
@@ -105,23 +110,28 @@ function recordMatchesQuery(record: RawComtradeRecord, query: NormalizedTradeQue
   const expectedFlow = query.flow === "import" ? "IMPORT" : "EXPORT";
   const flow = tradeFlow(record);
   return Boolean(
-    reporterCode
-    && partnerCode
-    && requestedReporters.has(reporterCode)
-    && requestedPartners.has(partnerCode)
-    && query.commodityCodes.includes(record.cmdCode.trim())
-    && query.periods.includes(record.period.trim())
-    && flow === expectedFlow
-    && (record.primaryValue === null
-      || record.primaryValue === undefined
-      || record.primaryValue >= 0)
-    && (record.netWgt === null || record.netWgt === undefined || record.netWgt >= 0)
-    && (record.qty === null || record.qty === undefined || record.qty >= 0)
+    reporterCode &&
+    partnerCode &&
+    requestedReporters.has(reporterCode) &&
+    requestedPartners.has(partnerCode) &&
+    query.commodityCodes.includes(record.cmdCode.trim()) &&
+    query.periods.includes(record.period.trim()) &&
+    flow === expectedFlow &&
+    (record.primaryValue === null ||
+      record.primaryValue === undefined ||
+      record.primaryValue >= 0) &&
+    (record.netWgt === null || record.netWgt === undefined || record.netWgt >= 0) &&
+    (record.qty === null || record.qty === undefined || record.qty >= 0),
   );
 }
 
-function observation(record: RawComtradeRecord, query: NormalizedTradeQuery): TradeObservationAdapter {
-  const classification = actualClassification(record.classificationCode || record.classificationSearchCode);
+function observation(
+  record: RawComtradeRecord,
+  query: NormalizedTradeQuery,
+): TradeObservationAdapter {
+  const classification = actualClassification(
+    record.classificationCode || record.classificationSearchCode,
+  );
   const reporter = countryLabel(record.reporterISO, record.reporterDesc, record.reporterCode);
   const partner = countryLabel(record.partnerISO, record.partnerDesc, record.partnerCode);
   const flow = tradeFlow(record);
@@ -143,18 +153,11 @@ function observation(record: RawComtradeRecord, query: NormalizedTradeQuery): Tr
     netWeightKg: record.netWgt ?? null,
     quantity: record.qty ?? null,
     quantityUnit: record.qtyUnitAbbr?.trim() || null,
-    isAggregate: record.isAggregate ?? ((record.aggregateLevel || commodityCode.length) < 6),
+    isAggregate: record.isAggregate ?? (record.aggregateLevel || commodityCode.length) < 6,
     suppressed: record.isReported === false,
     statusFlags: statusFlags(record),
     sourceRevision: null,
-    providerRecordId: [
-      reporter,
-      partner,
-      flow,
-      classification,
-      commodityCode,
-      period
-    ].join(":")
+    providerRecordId: [reporter, partner, flow, classification, commodityCode, period].join(":"),
   };
 }
 
@@ -163,21 +166,28 @@ function parseResponse(value: unknown, query: NormalizedTradeQuery): ProviderTra
   try {
     parsed = responseSchema.parse(value);
   } catch (error) {
-    throw new ProviderContractError({
-      code: "PROVIDER_SCHEMA_CHANGED",
-      retryable: false,
-      retryAfterAt: null,
-      publicMessage: "UN Comtrade 返回结构发生变化，已暂停本次查询",
-      httpStatus: null,
-      phase: "trade"
-    }, { cause: error });
+    throw new ProviderContractError(
+      {
+        code: "PROVIDER_SCHEMA_CHANGED",
+        retryable: false,
+        retryAfterAt: null,
+        publicMessage: "UN Comtrade 返回结构发生变化，已暂停本次查询",
+        httpStatus: null,
+        phase: "trade",
+      },
+      { cause: error },
+    );
   }
   const validRecords = parsed.data.filter((record) => recordMatchesQuery(record, query));
   const invalidCount = parsed.data.length - validRecords.length;
   const observations = validRecords.map((record) => observation(record, query));
-  const versionMismatches = [...new Set(observations
-    .filter((item) => !requestedClassificationMatches(item.classification, query.hsVersion))
-    .map((item) => `${item.requestedClassification}->${item.classification}`))];
+  const versionMismatches = [
+    ...new Set(
+      observations
+        .filter((item) => !requestedClassificationMatches(item.classification, query.hsVersion))
+        .map((item) => `${item.requestedClassification}->${item.classification}`),
+    ),
+  ];
   const reachedLimit = parsed.data.length >= query.limit;
   return {
     observations,
@@ -188,10 +198,14 @@ function parseResponse(value: unknown, query: NormalizedTradeQuery): ProviderTra
       ...(invalidCount
         ? [`${invalidCount} 条 UN Comtrade 记录因关键字段缺失、数值无效或超出查询范围未写入`]
         : []),
-      ...versionMismatches.map((item) => `UN Comtrade 分类版本不匹配：${item}，该记录不可直接用于同比`),
-      ...(reachedLimit ? ["结果达到本次查询上限，当前数据可能不完整，请缩小国家、商品编码或时间范围后重试"] : [])
+      ...versionMismatches.map(
+        (item) => `UN Comtrade 分类版本不匹配：${item}，该记录不可直接用于同比`,
+      ),
+      ...(reachedLimit
+        ? ["结果达到本次查询上限，当前数据可能不完整，请缩小国家、商品编码或时间范围后重试"]
+        : []),
     ],
-    usage: usage("UN Comtrade 官方 API")
+    usage: usage("UN Comtrade 官方 API"),
   };
 }
 
@@ -223,7 +237,7 @@ function validateUnComtradeQuery(query: NormalizedTradeQuery) {
       retryAfterAt: null,
       publicMessage: "UN Comtrade 国家代码必须为 1 至 3 位数字",
       httpStatus: null,
-      phase: "trade"
+      phase: "trade",
     });
   }
 }
@@ -231,12 +245,12 @@ function validateUnComtradeQuery(query: NormalizedTradeQuery) {
 async function fetchTrade(
   query: NormalizedTradeQuery,
   apiKey: string,
-  fetcher: (url: string, init?: RequestInit) => Promise<Response>
+  fetcher: (url: string, init?: RequestInit) => Promise<Response>,
 ) {
   validateUnComtradeQuery(query);
   const response = await fetcher(requestUrl(query, apiKey), {
     method: "GET",
-    headers: { accept: "application/json" }
+    headers: { accept: "application/json" },
   });
   if (!response.ok) throw providerHttpStatusError(response, "UN Comtrade");
   return parseResponse(await response.json(), query);
@@ -259,28 +273,32 @@ export const UN_COMTRADE_PROVIDER = defineTradeProvider({
     allowedPathPrefixes: ["/public/v1/preview/", "/data/v1/get/"],
     allowedMethods: ["GET"],
     maxResponseBytes: 4 * 1024 * 1024,
-    timeoutMs: 20_000
+    timeoutMs: 20_000,
   },
   async trade({ query }, cred, tools) {
     return await fetchTrade(query, cred.apiKey.trim(), tools.http.fetch);
   },
   async health(cred, tools) {
-    const result = await fetchTrade({
-      reporterCodes: ["842"],
-      partnerCodes: ["0"],
-      flow: "import",
-      hsVersion: "HS",
-      commodityCodes: ["940542"],
-      periods: ["2023"],
-      frequency: "annual",
-      limit: 1
-    }, cred.apiKey.trim(), tools.http.fetch);
+    const result = await fetchTrade(
+      {
+        reporterCodes: ["842"],
+        partnerCodes: ["0"],
+        flow: "import",
+        hsVersion: "HS",
+        commodityCodes: ["940542"],
+        periods: ["2023"],
+        frequency: "annual",
+        limit: 1,
+      },
+      cred.apiKey.trim(),
+      tools.http.fetch,
+    );
     return {
       ok: true,
       message: result.observations.length
         ? "UN Comtrade 连接通过"
         : "UN Comtrade 连接通过，测试查询暂无记录",
-      usage: result.usage
+      usage: result.usage,
     };
-  }
+  },
 });

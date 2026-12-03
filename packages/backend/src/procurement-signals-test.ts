@@ -4,15 +4,11 @@ import {
   linkProcurementContextToLead,
   linkRecommendationToDeal,
   proposeDealRecommendation,
-  recordProcurementSignal
+  recordProcurementSignal,
 } from "./procurement-signals.js";
 import { getStore } from "./store.js";
 import type { CrmStore } from "./store.js";
-import type {
-  Deal,
-  ProspectTouchpoint,
-  WebsiteOpportunity
-} from "./types.js";
+import type { Deal, ProspectTouchpoint, WebsiteOpportunity } from "./types.js";
 
 function isolatedStore(): CrmStore {
   return {
@@ -28,7 +24,7 @@ function isolatedStore(): CrmStore {
     deals: [],
     dealEvents: [],
     async persist() {},
-    async readBarrier() {}
+    async readBarrier() {},
   };
 }
 
@@ -45,7 +41,7 @@ function candidate(ownerId = "sales-a", teamId = "team-a"): WebsiteOpportunity {
     ownerId,
     teamId,
     status: "contacted",
-    createdAt: "2026-07-01T00:00:00.000Z"
+    createdAt: "2026-07-01T00:00:00.000Z",
   };
 }
 
@@ -63,7 +59,7 @@ function reply(item: WebsiteOpportunity): ProspectTouchpoint {
     replyClassification: "clear_demand",
     requestId: "reply-1",
     occurredAt: "2026-07-15T02:00:00.000Z",
-    createdAt: "2026-07-15T02:00:00.000Z"
+    createdAt: "2026-07-15T02:00:00.000Z",
   };
 }
 
@@ -82,7 +78,7 @@ function recordStrongSignal(store: CrmStore) {
     quantity: 500,
     quantityType: "order",
     purchaseTimeline: "2026-09-15",
-    nextAction: "确认包装和贸易条款"
+    nextAction: "确认包装和贸易条款",
   });
 }
 
@@ -113,7 +109,7 @@ function recordStrongSignal(store: CrmStore) {
     candidate: prospect,
     touchpoint,
     actorId: prospect.ownerId,
-    evidenceSummary: "Please send a catalogue."
+    evidenceSummary: "Please send a catalogue.",
   });
   assert.equal(weak.assessment.eligible, false);
   const proposed = proposeDealRecommendation(store, weak.signal);
@@ -142,7 +138,7 @@ function recordStrongSignal(store: CrmStore) {
     documentContact: "",
     defaultPortDischarge: "",
     defaultIncoterm: "",
-    defaultPaymentTerm: ""
+    defaultPaymentTerm: "",
   });
   const duplicate: Deal = {
     id: "deal-existing",
@@ -160,7 +156,7 @@ function recordStrongSignal(store: CrmStore) {
     nextAction: "等待回复",
     nextActionAt: "2026-07-20",
     expectedCloseAt: "",
-    stageChangedAt: "2026-07-10T00:00:00.000Z"
+    stageChangedAt: "2026-07-10T00:00:00.000Z",
   };
   store.deals.push(duplicate);
   const proposed = proposeDealRecommendation(store, result.signal);
@@ -170,7 +166,7 @@ function recordStrongSignal(store: CrmStore) {
     proposed.recommendation!,
     duplicate,
     "sales-a",
-    "linked_existing_deal"
+    "linked_existing_deal",
   );
   assert.equal(proposed.recommendation?.linkedDealId, "deal-existing");
   assert.equal(proposed.recommendation?.status, "linked_existing_deal");
@@ -179,13 +175,10 @@ function recordStrongSignal(store: CrmStore) {
 {
   const store = isolatedStore();
   const result = recordStrongSignal(store);
-  const recommendation = proposeDealRecommendation(
-    store,
-    result.signal
-  ).recommendation!;
+  const recommendation = proposeDealRecommendation(store, result.signal).recommendation!;
   assert.throws(
     () => dismissDealRecommendation(recommendation, "sales-b", "not mine"),
-    /只有建议归属业务员/u
+    /只有建议归属业务员/u,
   );
   dismissDealRecommendation(recommendation, "sales-a", "暂不推进");
   assert.equal(recommendation.status, "dismissed");
@@ -194,15 +187,8 @@ function recordStrongSignal(store: CrmStore) {
 {
   const store = isolatedStore();
   const result = recordStrongSignal(store);
-  const recommendation = proposeDealRecommendation(
-    store,
-    result.signal
-  ).recommendation!;
-  linkProcurementContextToLead(
-    store,
-    store.websiteOpportunities[0]!,
-    "lead-a"
-  );
+  const recommendation = proposeDealRecommendation(store, result.signal).recommendation!;
+  linkProcurementContextToLead(store, store.websiteOpportunities[0]!, "lead-a");
   assert.equal(result.signal.leadId, "lead-a");
   assert.equal(recommendation.leadId, "lead-a");
 }

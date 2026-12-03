@@ -4,7 +4,7 @@ import type {
   FollowupSyncEngine,
   FollowupSyncItem,
   FollowupSyncRun,
-  FollowupSyncRunResult
+  FollowupSyncRunResult,
 } from "../../shared/types.js";
 import { Repository } from "../db/repository.js";
 import { crmIdentityToken, normalizePhone } from "./crm-client.js";
@@ -91,8 +91,15 @@ export function isSummarizable(message: ChatMessage): boolean {
 }
 
 /** 挑出「业务员所在时区里的那一天」的消息。 */
-export function selectDayMessages(messages: ChatMessage[], timezone: string, runDate: string): ChatMessage[] {
-  return messages.filter((message) => isSummarizable(message) && localDate(timezone, new Date(message.occurredAt)) === runDate);
+export function selectDayMessages(
+  messages: ChatMessage[],
+  timezone: string,
+  runDate: string,
+): ChatMessage[] {
+  return messages.filter(
+    (message) =>
+      isSummarizable(message) && localDate(timezone, new Date(message.occurredAt)) === runDate,
+  );
 }
 
 /** 一次会话推给 CRM 前的打包结果。 */
@@ -137,7 +144,7 @@ export class FollowupSyncService {
     private readonly crmBaseUrl: string,
     private readonly crmJwtSecret?: string,
     private readonly clock: () => Date = () => new Date(),
-    private readonly options: FollowupSyncOptions = {}
+    private readonly options: FollowupSyncOptions = {},
   ) {}
 
   get configured(): boolean {
@@ -155,7 +162,10 @@ export class FollowupSyncService {
    * 关闭时把 `nextFollowupSyncAt` 一并置空：留着一个未来时刻会让界面显示
    * 「下次同步 19:00」而实际永远不会跑，是最容易让人误判状态的一种假信息。
    */
-  async updateSettings(ownerUserId: string, input: { enabled: boolean; hour: number; minute: number; timezone: string }): Promise<import("../../shared/types.js").AutomationSettings> {
+  async updateSettings(
+    ownerUserId: string,
+    input: { enabled: boolean; hour: number; minute: number; timezone: string },
+  ): Promise<import("../../shared/types.js").AutomationSettings> {
     // 先读一次：设置行是懒建的（`getAutomationSettings` 在缺行时才插），
     // 不读就直接 UPDATE 会更新 0 行——保存看起来成功、其实什么都没写。
     await this.repository.getAutomationSettings(ownerUserId);
@@ -163,7 +173,7 @@ export class FollowupSyncService {
       enabled: input.enabled,
       hour: input.hour,
       minute: input.minute,
-      nextAt: input.enabled ? nextDaily(input.hour, input.minute, input.timezone) : null
+      nextAt: input.enabled ? nextDaily(input.hour, input.minute, input.timezone) : null,
     });
     return this.repository.getAutomationSettings(ownerUserId);
   }
@@ -180,14 +190,25 @@ export class FollowupSyncService {
     const settings = await this.repository.getAutomationSettings(ownerUserId);
     if (!settings.followupSyncEnabled) return null;
     const now = this.clock();
-    const due = Boolean(settings.nextFollowupSyncAt && new Date(settings.nextFollowupSyncAt).getTime() <= now.getTime())
-      || (!settings.lastFollowupSyncAt && this.localHour(settings.timezone, now) >= settings.followupSyncHour);
+    const due =
+      Boolean(
+        settings.nextFollowupSyncAt &&
+        new Date(settings.nextFollowupSyncAt).getTime() <= now.getTime(),
+      ) ||
+      (!settings.lastFollowupSyncAt &&
+        this.localHour(settings.timezone, now) >= settings.followupSyncHour);
     if (!due) return null;
     return this.run(ownerUserId, { trigger: "scheduled" });
   }
 
   private localHour(timezone: string, value: Date): number {
-    return Number(new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "2-digit", hour12: false }).format(value));
+    return Number(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: timezone,
+        hour: "2-digit",
+        hour12: false,
+      }).format(value),
+    );
   }
 
   async listRuns(ownerUserId: string, limit = 20): Promise<FollowupSyncRun[]> {
@@ -205,13 +226,21 @@ export class FollowupSyncService {
    * runDate + 时区」把当天消息挑出来回给 CRM —— 不新存一份数据。
    * 附件消息正文为空时用媒体文件名/类型占位，看的人知道「这里有个文件」。
    */
-  async transcriptByActivity(ownerUserId: string, activityId: string): Promise<{
+  async transcriptByActivity(
+    ownerUserId: string,
+    activityId: string,
+  ): Promise<{
     activityId: string;
     runDate: string;
     timezone: string;
     contactName: string;
     contactPhone: string;
-    messages: Array<{ direction: "inbound" | "outbound"; occurredAt: string; body: string; kind: string }>;
+    messages: Array<{
+      direction: "inbound" | "outbound";
+      occurredAt: string;
+      body: string;
+      kind: string;
+    }>;
   } | null> {
     const item = await this.repository.findFollowupSyncItemByActivity(activityId, ownerUserId);
     if (!item) return null;
@@ -229,11 +258,12 @@ export class FollowupSyncService {
       messages: messages.map((message) => ({
         direction: message.direction,
         occurredAt: message.occurredAt,
-        body: message.media?.fileName && !String(message.body ?? "").trim()
-          ? `[${message.messageType === "file" || message.messageType === "image" || message.messageType === "video" || message.messageType === "audio" ? "文件" : "附件"}] ${message.media.fileName}`
-          : String(message.body ?? ""),
-        kind: message.messageType
-      }))
+        body:
+          message.media?.fileName && !String(message.body ?? "").trim()
+            ? `[${message.messageType === "file" || message.messageType === "image" || message.messageType === "video" || message.messageType === "audio" ? "文件" : "附件"}] ${message.media.fileName}`
+            : String(message.body ?? ""),
+        kind: message.messageType,
+      })),
     };
   }
 
@@ -250,12 +280,21 @@ export class FollowupSyncService {
   async preview(ownerUserId: string): Promise<FollowupSyncPreview> {
     const settings = await this.repository.getAutomationSettings(ownerUserId);
     const runDate = localDate(settings.timezone, this.clock());
-    const conversations = (await this.repository.listAutomationConversations(ownerUserId)).slice(0, MAX_CONVERSATIONS_PER_RUN);
+    const conversations = (await this.repository.listAutomationConversations(ownerUserId)).slice(
+      0,
+      MAX_CONVERSATIONS_PER_RUN,
+    );
     const items: FollowupSyncPreviewItem[] = [];
     for (const conversation of conversations) {
-      const messages = selectDayMessages(await this.repository.listMessages(conversation.id, ownerUserId), settings.timezone, runDate);
+      const messages = selectDayMessages(
+        await this.repository.listMessages(conversation.id, ownerUserId),
+        settings.timezone,
+        runDate,
+      );
       if (!messages.length) continue;
-      const ordered = [...messages].sort((left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime());
+      const ordered = [...messages].sort(
+        (left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime(),
+      );
       const inbound = ordered.filter((message) => message.direction === "inbound");
       const lastInbound = String(inbound.at(-1)?.body ?? "").trim();
       items.push({
@@ -266,15 +305,25 @@ export class FollowupSyncService {
         inboundCount: inbound.length,
         outboundCount: ordered.length - inbound.length,
         lastMessageAt: ordered.at(-1)?.occurredAt ?? "",
-        lastInbound: lastInbound.length > PREVIEW_TEXT_CHARS ? `${lastInbound.slice(0, PREVIEW_TEXT_CHARS)}…` : lastInbound,
+        lastInbound:
+          lastInbound.length > PREVIEW_TEXT_CHARS
+            ? `${lastInbound.slice(0, PREVIEW_TEXT_CHARS)}…`
+            : lastInbound,
         match: "unknown",
         customerName: "",
-        note: ""
+        note: "",
       });
     }
-    if (!items.length) return { runDate, timezone: settings.timezone, total: 0, crmNote: "", items };
+    if (!items.length)
+      return { runDate, timezone: settings.timezone, total: 0, crmNote: "", items };
     const matched = await this.matchInCrm(ownerUserId, runDate, items);
-    return { runDate, timezone: settings.timezone, total: items.length, crmNote: matched.crmNote, items: matched.items };
+    return {
+      runDate,
+      timezone: settings.timezone,
+      total: items.length,
+      crmNote: matched.crmNote,
+      items: matched.items,
+    };
   }
 
   /**
@@ -286,47 +335,64 @@ export class FollowupSyncService {
   private async matchInCrm(
     ownerUserId: string,
     runDate: string,
-    items: FollowupSyncPreviewItem[]
+    items: FollowupSyncPreviewItem[],
   ): Promise<{ items: FollowupSyncPreviewItem[]; crmNote: string }> {
     if (!this.crmJwtSecret) {
-      return { items: items.map((item) => ({ ...item, note: "CRM 未配置签名密钥，无法预判" })), crmNote: "CRM 服务签名密钥未配置，无法预判客户/线索" };
+      return {
+        items: items.map((item) => ({ ...item, note: "CRM 未配置签名密钥，无法预判" })),
+        crmNote: "CRM 服务签名密钥未配置，无法预判客户/线索",
+      };
     }
     try {
       const response = await fetch(`${this.crmBaseUrl}/api/whatsapp/followup-sync/preview`, {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${crmIdentityToken(this.crmJwtSecret, ownerUserId)}` },
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${crmIdentityToken(this.crmJwtSecret, ownerUserId)}`,
+        },
         body: JSON.stringify({
           runDate,
           conversations: items.map((item) => ({
             conversationId: item.conversationId,
             contactName: item.contactName,
-            contactPhone: item.contactPhone
-          }))
+            contactPhone: item.contactPhone,
+          })),
         }),
-        signal: AbortSignal.timeout(30_000)
+        signal: AbortSignal.timeout(30_000),
       });
-      const data = (await response.json().catch(() => ({}))) as { items?: Array<Record<string, unknown>>; message?: string };
-      if (!response.ok) throw new Error(typeof data.message === "string" ? data.message : `HTTP ${response.status}`);
-      const byId = new Map((data.items ?? []).map((row) => [String(row.conversationId ?? ""), row]));
+      const data = (await response.json().catch(() => ({}))) as {
+        items?: Array<Record<string, unknown>>;
+        message?: string;
+      };
+      if (!response.ok)
+        throw new Error(
+          typeof data.message === "string" ? data.message : `HTTP ${response.status}`,
+        );
+      const byId = new Map(
+        (data.items ?? []).map((row) => [String(row.conversationId ?? ""), row]),
+      );
       return {
         items: items.map((item) => {
           const row = byId.get(item.conversationId);
           if (!row) return { ...item, note: "CRM 没返回这条的判断，同步时现场判断" };
-          const match = row.match === "customer" || row.match === "lead" || row.match === "ambiguous" ? row.match : "unknown";
+          const match =
+            row.match === "customer" || row.match === "lead" || row.match === "ambiguous"
+              ? row.match
+              : "unknown";
           return {
             ...item,
             match,
             customerName: String(row.customerName ?? ""),
-            note: String(row.note ?? "")
+            note: String(row.note ?? ""),
           };
         }),
-        crmNote: ""
+        crmNote: "",
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : "预演失败";
       return {
         items: items.map((item) => ({ ...item, note: "CRM 暂时连不上，同步时现场判断" })),
-        crmNote: `CRM 预演失败（${message}），同步时会由 CRM 现场判断`
+        crmNote: `CRM 预演失败（${message}），同步时会由 CRM 现场判断`,
       };
     }
   }
@@ -338,30 +404,51 @@ export class FollowupSyncService {
    * `options.conversationIds` 非空时只同步这些会话（侧边栏勾选列表用）；不传 = 今天全部，
    * 定时任务走这条。先按勾选过滤再截断上限，所以勾选的会话不会被 30 个的名额挤掉。
    */
-  async run(ownerUserId: string, options: { trigger: "scheduled" | "manual"; conversationIds?: string[] }): Promise<FollowupSyncRunResult> {
+  async run(
+    ownerUserId: string,
+    options: { trigger: "scheduled" | "manual"; conversationIds?: string[] },
+  ): Promise<FollowupSyncRunResult> {
     const settings = await this.repository.getAutomationSettings(ownerUserId);
     const now = this.clock();
     const runDate = localDate(settings.timezone, now);
-    const run = await this.repository.claimFollowupSyncRun({ ownerUserId, runDate, trigger: options.trigger, timezone: settings.timezone });
+    const run = await this.repository.claimFollowupSyncRun({
+      ownerUserId,
+      runDate,
+      trigger: options.trigger,
+      timezone: settings.timezone,
+    });
     const failures: string[] = [];
     try {
       const libraryConversations = await this.repository.listAutomationConversations(ownerUserId);
-      const only = new Set((options.conversationIds ?? []).map((id) => String(id ?? "").trim()).filter(Boolean));
+      const only = new Set(
+        (options.conversationIds ?? []).map((id) => String(id ?? "").trim()).filter(Boolean),
+      );
       // 先按勾选过滤再截断：勾中的会话不该被「最多 30 个」的名额挤掉。
       const wanted = only.size
-        ? libraryConversations.filter((conversation) => only.has(this.conversationKey(conversation)))
+        ? libraryConversations.filter((conversation) =>
+            only.has(this.conversationKey(conversation)),
+          )
         : libraryConversations;
       const conversations = wanted.slice(0, MAX_CONVERSATIONS_PER_RUN);
       // 先把「今天有对话」的会话连消息一起挑出来，再决定要不要连 CRM。
       // 一个消息都没有的日子不该产生任何 CRM 请求，也不该建线索。
       const prepared: PreparedConversation[] = [];
       for (const conversation of conversations) {
-        const messages = selectDayMessages(await this.repository.listMessages(conversation.id, ownerUserId), settings.timezone, runDate);
+        const messages = selectDayMessages(
+          await this.repository.listMessages(conversation.id, ownerUserId),
+          settings.timezone,
+          runDate,
+        );
         if (messages.length) prepared.push({ conversation, messages });
       }
 
       /** 已存在的今日明细：重跑时把 priorActivityId 带给 CRM，改写而不是再写一条。 */
-      const priorItems = new Map((await this.repository.listFollowupSyncItems(run.id, ownerUserId)).map((item) => [item.conversationKey, item]));
+      const priorItems = new Map(
+        (await this.repository.listFollowupSyncItems(run.id, ownerUserId)).map((item) => [
+          item.conversationKey,
+          item,
+        ]),
+      );
       const outcomes: FollowupSyncDispatchOutcome[] = [];
       let engine: FollowupSyncEngine = "none";
       let model = "";
@@ -381,13 +468,15 @@ export class FollowupSyncService {
                 conversationId: this.conversationKey(conversation),
                 contactName: conversation.contactName,
                 contactPhone: conversation.contactPhone,
-                priorActivityId: priorItems.get(this.conversationKey(conversation))?.activityId ?? undefined,
+                priorActivityId:
+                  priorItems.get(this.conversationKey(conversation))?.activityId ?? undefined,
                 messages: messages.map((message) => ({
-                  direction: message.direction === "outbound" ? "outbound" as const : "inbound" as const,
+                  direction:
+                    message.direction === "outbound" ? ("outbound" as const) : ("inbound" as const),
                   occurredAt: message.occurredAt,
-                  body: String(message.body ?? "")
-                }))
-              }))
+                  body: String(message.body ?? ""),
+                })),
+              })),
             });
             for (const outcome of result.outcomes) {
               outcomes.push(outcome);
@@ -405,7 +494,7 @@ export class FollowupSyncService {
                 activityId: outcome.activityId,
                 messageCount: outcome.messageCount,
                 summary: outcome.summary,
-                error: outcome.error
+                error: outcome.error,
               });
             }
             if (result.engine !== "none") engine = result.engine;
@@ -432,7 +521,7 @@ export class FollowupSyncService {
                 summary: "",
                 error: message,
                 ambiguousWith: 0,
-                uncurated: false
+                uncurated: false,
               };
               outcomes.push(outcome);
               failures.push(`${conversation.contactName || conversation.contactPhone}：${message}`);
@@ -449,7 +538,7 @@ export class FollowupSyncService {
                 activityId: null,
                 messageCount: outcome.messageCount,
                 summary: "",
-                error: message
+                error: message,
               });
             }
           }
@@ -466,8 +555,8 @@ export class FollowupSyncService {
         : only.size && !wanted.length
           ? `勾选的 ${only.size} 个会话在插件库里找不到，可能已被删除或换了会话 id`
           : libraryConversations.length === 0
-          ? "插件库里还没有任何 WhatsApp 会话，没有可归纳的内容（网页版的聊天要先送进插件库：侧边栏「同步今天 → CRM」会自动带上当前打开的会话，或在插件控制台手动导入）"
-          : `插件库里的 ${libraryConversations.length} 个会话在 ${runDate} 当天都没有可归纳的消息`;
+            ? "插件库里还没有任何 WhatsApp 会话，没有可归纳的内容（网页版的聊天要先送进插件库：侧边栏「同步今天 → CRM」会自动带上当前打开的会话，或在插件控制台手动导入）"
+            : `插件库里的 ${libraryConversations.length} 个会话在 ${runDate} 当天都没有可归纳的消息`;
       await this.repository.updateFollowupSyncRun(run.id, {
         status,
         conversationsScanned: result.conversationsScanned,
@@ -483,21 +572,42 @@ export class FollowupSyncService {
         notificationSent,
         error: failures.length ? failures.slice(0, 3).join("；") : null,
         summary,
-        finishedAt: new Date().toISOString()
+        finishedAt: new Date().toISOString(),
       });
       // 下一次时点必须在**这一轮跑完之后**才算，否则同一次 tick 会连跑两轮。
       await this.repository.updateFollowupSyncState(ownerUserId, {
         lastFollowupSyncAt: this.clock().toISOString(),
-        nextFollowupSyncAt: nextDaily(settings.followupSyncHour, settings.followupSyncMinute, settings.timezone)
+        nextFollowupSyncAt: nextDaily(
+          settings.followupSyncHour,
+          settings.followupSyncMinute,
+          settings.timezone,
+        ),
       });
-      return { ...this.zeroResult(run.id, runDate), ...result, status, summary, notificationSent, engine, ranAt: this.clock().toISOString() };
+      return {
+        ...this.zeroResult(run.id, runDate),
+        ...result,
+        status,
+        summary,
+        notificationSent,
+        engine,
+        ranAt: this.clock().toISOString(),
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : "同步失败";
-      await this.repository.updateFollowupSyncRun(run.id, { status: "failed", error: message, summary: message, finishedAt: new Date().toISOString() });
+      await this.repository.updateFollowupSyncRun(run.id, {
+        status: "failed",
+        error: message,
+        summary: message,
+        finishedAt: new Date().toISOString(),
+      });
       // 失败也必须推进下次时点，否则 tick 每 60 秒重试一次，把 CRM 打爆。
       await this.repository.updateFollowupSyncState(ownerUserId, {
         lastFollowupSyncAt: this.clock().toISOString(),
-        nextFollowupSyncAt: nextDaily(settings.followupSyncHour, settings.followupSyncMinute, settings.timezone)
+        nextFollowupSyncAt: nextDaily(
+          settings.followupSyncHour,
+          settings.followupSyncMinute,
+          settings.timezone,
+        ),
       });
       throw error;
     }
@@ -524,48 +634,88 @@ export class FollowupSyncService {
       engine: "none",
       notificationSent: false,
       summary: "",
-      ranAt: this.clock().toISOString()
+      ranAt: this.clock().toISOString(),
     };
   }
 
-  private tally(run: FollowupSyncRun, outcomes: FollowupSyncDispatchOutcome[]): Omit<FollowupSyncRunResult, "status" | "summary" | "notificationSent" | "ranAt" | "engine"> {
+  private tally(
+    run: FollowupSyncRun,
+    outcomes: FollowupSyncDispatchOutcome[],
+  ): Omit<FollowupSyncRunResult, "status" | "summary" | "notificationSent" | "ranAt" | "engine"> {
     return {
       runId: run.id,
       runDate: run.runDate,
       conversationsScanned: outcomes.length,
       messageCount: outcomes.reduce((total, outcome) => total + outcome.messageCount, 0),
       customersMatched: outcomes.filter((outcome) => outcome.kind === "customer").length,
-      activitiesWritten: outcomes.filter((outcome) => outcome.kind === "customer" && outcome.status === "written").length,
-      leadsCreated: outcomes.filter((outcome) => outcome.kind === "lead" && outcome.status === "written").length,
-      leadsExisting: outcomes.filter((outcome) => outcome.kind === "lead" && outcome.status === "existing").length,
-      skipped: outcomes.filter((outcome) => outcome.status === "skipped" || outcome.status === "existing").length,
-      ambiguous: outcomes.filter((outcome) => outcome.ambiguousWith > 1).length
+      activitiesWritten: outcomes.filter(
+        (outcome) => outcome.kind === "customer" && outcome.status === "written",
+      ).length,
+      leadsCreated: outcomes.filter(
+        (outcome) => outcome.kind === "lead" && outcome.status === "written",
+      ).length,
+      leadsExisting: outcomes.filter(
+        (outcome) => outcome.kind === "lead" && outcome.status === "existing",
+      ).length,
+      skipped: outcomes.filter(
+        (outcome) => outcome.status === "skipped" || outcome.status === "existing",
+      ).length,
+      ambiguous: outcomes.filter((outcome) => outcome.ambiguousWith > 1).length,
     };
   }
 
-  private describe(result: { conversationsScanned: number; customersMatched: number; activitiesWritten: number; leadsCreated: number; leadsExisting: number; skipped: number; ambiguous: number }, status: string, failureCount: number, pendingCount: number, curationReason: string): string {
+  private describe(
+    result: {
+      conversationsScanned: number;
+      customersMatched: number;
+      activitiesWritten: number;
+      leadsCreated: number;
+      leadsExisting: number;
+      skipped: number;
+      ambiguous: number;
+    },
+    status: string,
+    failureCount: number,
+    pendingCount: number,
+    curationReason: string,
+  ): string {
     const head = `扫描 ${result.conversationsScanned} 个会话；更新客户跟进 ${result.activitiesWritten} 条（匹配 ${result.customersMatched} 个客户）；新建线索 ${result.leadsCreated} 条（已有 ${result.leadsExisting} 条）；跳过 ${result.skipped} 个`;
-    const tail = result.ambiguous ? `；${result.ambiguous} 个号码在 CRM 里对应多个客户，未写入` : "";
+    const tail = result.ambiguous
+      ? `；${result.ambiguous} 个号码在 CRM 里对应多个客户，未写入`
+      : "";
     // 两段式：跟进即时写入（基础信息），AI 总结由 CRM 后台补全。「补全中」必须说出来，
     // 否则用户会以为基础统计就是最终内容。
-    const pendingNote = pendingCount ? `；${pendingCount} 个已入库、AI 进展总结后台补全中（${curationReason || "完成后自动更新跟进"}）` : "";
+    const pendingNote = pendingCount
+      ? `；${pendingCount} 个已入库、AI 进展总结后台补全中（${curationReason || "完成后自动更新跟进"}）`
+      : "";
     const fail = failureCount ? `；${failureCount} 项失败` : "";
     return `${head}${tail}${pendingNote}${fail}（${status}）`;
   }
 
   /** 默认的推送实现：自签 owner 身份 JWT，与插件其它 CRM 调用同一套口径。 */
-  private async dispatch(ownerUserId: string, payload: Parameters<FollowupSyncDispatcher>[0]): Promise<FollowupSyncDispatchResult> {
+  private async dispatch(
+    ownerUserId: string,
+    payload: Parameters<FollowupSyncDispatcher>[0],
+  ): Promise<FollowupSyncDispatchResult> {
     if (this.options.dispatch) return this.options.dispatch(payload);
     if (!this.crmJwtSecret) throw new Error("CRM 服务签名密钥尚未配置");
     const response = await fetch(`${this.crmBaseUrl}/api/whatsapp/followup-sync`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${crmIdentityToken(this.crmJwtSecret, ownerUserId)}` },
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${crmIdentityToken(this.crmJwtSecret, ownerUserId)}`,
+      },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS)
+      signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS),
     });
     const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     if (!response.ok) {
-      const message = typeof data.message === "string" ? data.message : typeof data.error === "string" ? data.error : `HTTP ${response.status}`;
+      const message =
+        typeof data.message === "string"
+          ? data.message
+          : typeof data.error === "string"
+            ? data.error
+            : `HTTP ${response.status}`;
       throw new Error(message);
     }
     return data as unknown as FollowupSyncDispatchResult;

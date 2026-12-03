@@ -6,191 +6,584 @@ import enCountries from "i18n-iso-countries/langs/en.json";
 import zhCountries from "i18n-iso-countries/langs/zh.json";
 import { resolveLeadSearchSources } from "./lead-source-selection";
 import { resolveLeadAiSearchDraft } from "./lead-ai-search";
-import { type MysqlDumpBatch, parseMysqlDump, readMysqlDumpFile, sha256File } from "./mysql-dump-import";
+import {
+  type MysqlDumpBatch,
+  parseMysqlDump,
+  readMysqlDumpFile,
+  sha256File,
+} from "./mysql-dump-import";
 import "./integrations/integration-center"; // 保持依赖加载顺序与拆分前一致
 import {
-  type AgentStep, type AiEngineJobView, type BackgroundResearch, type BackgroundResearchEntity, type Customer,
-  DASHBOARD_LIVE_REFRESH_MS, type DashboardPeriod, type Deal, type DocumentAssetsResponse, EXCHANGE_RATE_REFRESH_MS,
-  type Lead, type LeadFinderJob, type LeadFinderLaunchResult, type LeadProviderStatus, type LfindTask,
-  type LfindTaskResponse, type Memo, type ProspectRunApiRecord, type ProspectRunDetailApiResponse,
-  type ProspectSuperSearchMissionApi, type QuoteHistoryRecord, type Shipment, type TeamSystemSettings, type Todo,
-  type TradeDocument, type TradeDocumentOcrProviderConfig, type User, type WebsiteOpportunity,
-  documentLogoPlacementKey
+  type AgentStep,
+  type AiEngineJobView,
+  type BackgroundResearch,
+  type BackgroundResearchEntity,
+  type Customer,
+  DASHBOARD_LIVE_REFRESH_MS,
+  type DashboardPeriod,
+  type Deal,
+  type DocumentAssetsResponse,
+  EXCHANGE_RATE_REFRESH_MS,
+  type Lead,
+  type LeadFinderJob,
+  type LeadFinderLaunchResult,
+  type LeadProviderStatus,
+  type LfindTask,
+  type LfindTaskResponse,
+  type Memo,
+  type ProspectRunApiRecord,
+  type ProspectRunDetailApiResponse,
+  type ProspectSuperSearchMissionApi,
+  type QuoteHistoryRecord,
+  type Shipment,
+  type TeamSystemSettings,
+  type Todo,
+  type TradeDocument,
+  type TradeDocumentOcrProviderConfig,
+  type User,
+  type WebsiteOpportunity,
+  documentLogoPlacementKey,
 } from "./modules/models";
 import {
-  batchProcessPriorityTasks, filterTodos, loadLeadProviders, loadTenderDaily, refreshAll, refreshDashboardOnly,
-  refreshExchangeTicker, refreshVisibleDashboard, renderDashboard, renderLeaderboardPage, renderTodoInsights,
-  renderTodos, requestDashboardRefresh, resetLeadFilters, tenderDailyCard, updateTodoChips
+  batchProcessPriorityTasks,
+  filterTodos,
+  loadLeadProviders,
+  loadTenderDaily,
+  refreshAll,
+  refreshDashboardOnly,
+  refreshExchangeTicker,
+  refreshVisibleDashboard,
+  renderDashboard,
+  renderLeaderboardPage,
+  renderTodoInsights,
+  renderTodos,
+  requestDashboardRefresh,
+  resetLeadFilters,
+  tenderDailyCard,
+  updateTodoChips,
 } from "./modules/dashboard";
-import { customerContactDetails, customerMapController, reloadCustomerScopes, renderCustomerPool, renderCustomers } from "./modules/customers";
 import {
-  PROSPECT_PAGE_SIZE, applyBriefMode, buildLeadFinderJobDetails, closeProspectRadar, currentLeadFinderResultJob,
-  currentLeadFinderSources, currentLeadFinderSubtitle, currentLeadFinderTitle, destroyProspectRadar,
-  enrichSelectedProspectContacts, fillLeadAiPreview, formatProspectJoinedAt, generateProspectMailDraft,
-  latestContactEnrichment, leadFinderAiReadiness, leadFinderMode, leadFinderScore, populateLeadCountryDatalist,
-  prospectBuyerRoleBadge, prospectEmailEligibilityBadge, prospectFilteredRows, prospectMailGenerateLabel,
-  prospectRadarController, prospectRequestId, prospectResearchRunning, prospectStatusMeta, renderProspectDetail,
-  renderProspectMailPreview, renderSuperAiDiscoveryOption, renderSuperMapSearchOption, renderSuperSearchPreview,
-  renderSuperWebSearchOption, renderWebsiteOpportunities, requestProspectExclusion, researchRunningBadgeHtml,
-  scrollLeadFinderLiveToLatest, selectedProspect, selectedSuperWebProviderIds, sendProspectDevelopmentEmail,
-  setLeadFinderMode, startContactEnrichment, superAiDiscoveryMode, superMapProviders, superMapSearchMode,
-  superWebProviders, superWebSearchMode, syncLeadFinderStartState, syncSelectedProspects, toggleSuperAiDiscovery,
-  toggleSuperMapSearch, toggleSuperWebSearch, updateProspectBatch, websiteContactDisplay, websiteDomain
+  customerContactDetails,
+  customerMapController,
+  reloadCustomerScopes,
+  renderCustomerPool,
+  renderCustomers,
+} from "./modules/customers";
+import {
+  PROSPECT_PAGE_SIZE,
+  applyBriefMode,
+  buildLeadFinderJobDetails,
+  closeProspectRadar,
+  currentLeadFinderResultJob,
+  currentLeadFinderSources,
+  currentLeadFinderSubtitle,
+  currentLeadFinderTitle,
+  destroyProspectRadar,
+  enrichSelectedProspectContacts,
+  fillLeadAiPreview,
+  formatProspectJoinedAt,
+  generateProspectMailDraft,
+  latestContactEnrichment,
+  leadFinderAiReadiness,
+  leadFinderMode,
+  leadFinderScore,
+  populateLeadCountryDatalist,
+  prospectBuyerRoleBadge,
+  prospectEmailEligibilityBadge,
+  prospectFilteredRows,
+  prospectMailGenerateLabel,
+  prospectRadarController,
+  prospectRequestId,
+  prospectResearchRunning,
+  prospectStatusMeta,
+  renderProspectDetail,
+  renderProspectMailPreview,
+  renderSuperAiDiscoveryOption,
+  renderSuperMapSearchOption,
+  renderSuperSearchPreview,
+  renderSuperWebSearchOption,
+  renderWebsiteOpportunities,
+  requestProspectExclusion,
+  researchRunningBadgeHtml,
+  scrollLeadFinderLiveToLatest,
+  selectedProspect,
+  selectedSuperWebProviderIds,
+  sendProspectDevelopmentEmail,
+  setLeadFinderMode,
+  startContactEnrichment,
+  superAiDiscoveryMode,
+  superMapProviders,
+  superMapSearchMode,
+  superWebProviders,
+  superWebSearchMode,
+  syncLeadFinderStartState,
+  syncSelectedProspects,
+  toggleSuperAiDiscovery,
+  toggleSuperMapSearch,
+  toggleSuperWebSearch,
+  updateProspectBatch,
+  websiteContactDisplay,
+  websiteDomain,
 } from "./modules/prospecting";
-import { installIntegrationCenterInteractions, integrationCenterController, prefillLoginCredentials, workspaceTabKey } from "./modules/events";
 import {
-  type DatabaseMaintenanceEvent, type DatabaseMaintenanceJob, type MysqlImportSelection, databaseJobStatusLabel,
-  databaseJobTypeLabel, deleteBankQuestion, exportQuestionBank, formatFileSize, importQuestionBank,
-  mysqlImportHeaders, newQuestionDraft, openExamCategoryModal, openExamCreateModal, openQuestionBankPage,
-  renderQuestionBankRows, saveQuestion, setMysqlImportProgress
+  installIntegrationCenterInteractions,
+  integrationCenterController,
+  prefillLoginCredentials,
+  workspaceTabKey,
+} from "./modules/events";
+import {
+  type DatabaseMaintenanceEvent,
+  type DatabaseMaintenanceJob,
+  type MysqlImportSelection,
+  databaseJobStatusLabel,
+  databaseJobTypeLabel,
+  deleteBankQuestion,
+  exportQuestionBank,
+  formatFileSize,
+  importQuestionBank,
+  mysqlImportHeaders,
+  newQuestionDraft,
+  openExamCategoryModal,
+  openExamCreateModal,
+  openQuestionBankPage,
+  renderQuestionBankRows,
+  saveQuestion,
+  setMysqlImportProgress,
 } from "./modules/exams";
 import {
-  type AppState, type LeadAiParsed, activeTodos, appliedAgentUiSteps, badge, cookieValue, escapeHtml,
-  newAgentConversationId, qs, qsa, renderDashboardCurrentDate, resolvedMemoDrafts, setFieldValue, storage, viewLabels
+  type AppState,
+  type LeadAiParsed,
+  activeTodos,
+  appliedAgentUiSteps,
+  badge,
+  cookieValue,
+  escapeHtml,
+  newAgentConversationId,
+  qs,
+  qsa,
+  renderDashboardCurrentDate,
+  resolvedMemoDrafts,
+  setFieldValue,
+  storage,
+  viewLabels,
 } from "./modules/shared";
 import {
-  activeLeadFinderJobId, applySuperSearchMission, closeLeadFinderVerificationDrawer, collectLeadFinderRows,
-  leadFinderRemovalSummary, leadFinderRemovedTotal, loadIdentityConflicts, loadProspectFeedback,
-  prospectRunActiveStatuses, prospectRunJob, prospectRunStatusLabel, prospectScheduleFrequencyLabel,
-  recordLeadFinderLaunchFailure, refreshLeadFinderOpportunities, renderLeadFinderCleaningLedger, renderLeadFinderJobs,
-  renderLeadFinderSearchLinks, renderLeadTaskDetail, renderProspectSchedules, stopLeadFinderRunPolling,
-  stopLeadTaskEventStream, syncLeadFinderLiveTransport, syncLeadFinderRunPolling, syncLeadTaskDetailClock,
-  updateLeadFinderJob
+  activeLeadFinderJobId,
+  applySuperSearchMission,
+  closeLeadFinderVerificationDrawer,
+  collectLeadFinderRows,
+  leadFinderRemovalSummary,
+  leadFinderRemovedTotal,
+  loadIdentityConflicts,
+  loadProspectFeedback,
+  prospectRunActiveStatuses,
+  prospectRunJob,
+  prospectRunStatusLabel,
+  prospectScheduleFrequencyLabel,
+  recordLeadFinderLaunchFailure,
+  refreshLeadFinderOpportunities,
+  renderLeadFinderCleaningLedger,
+  renderLeadFinderJobs,
+  renderLeadFinderSearchLinks,
+  renderLeadTaskDetail,
+  renderProspectSchedules,
+  stopLeadFinderRunPolling,
+  stopLeadTaskEventStream,
+  syncLeadFinderLiveTransport,
+  syncLeadFinderRunPolling,
+  syncLeadTaskDetailClock,
+  updateLeadFinderJob,
 } from "./modules/lead-finder";
-import { closeCustomerDrawer, hideContactDock, openCustomerDetailPage } from "./modules/customer-detail";
 import {
-  ensureInstantCommunicationLoaded, openDevelopmentEmail, openWhatsAppForContact, renderBackgroundResearch,
-  saveCompanyProfile
+  closeCustomerDrawer,
+  hideContactDock,
+  openCustomerDetailPage,
+} from "./modules/customer-detail";
+import {
+  ensureInstantCommunicationLoaded,
+  openDevelopmentEmail,
+  openWhatsAppForContact,
+  renderBackgroundResearch,
+  saveCompanyProfile,
 } from "./modules/development-email";
 import {
-  aiEngineSourceHint, awaitAiEngineJob, effectiveResearchSource, ensureAiEngineSettings, initAiEngineCliActions,
-  loadAiEngineSettings, renderTeamSystemSettings, saveAiEngineSettings, stopCliWaitTicker
+  aiEngineSourceHint,
+  awaitAiEngineJob,
+  effectiveResearchSource,
+  ensureAiEngineSettings,
+  initAiEngineCliActions,
+  loadAiEngineSettings,
+  renderTeamSystemSettings,
+  saveAiEngineSettings,
+  stopCliWaitTicker,
 } from "./modules/ai-engine-settings";
 import { initWecomPush, loadWecomPushSettings } from "./modules/notify-wecom";
-import { openWhatsAppCustomerPicker, refreshWhatsAppWorkspace, renderWhatsAppThreads, syncWhatsAppRefresh } from "./modules/whatsapp";
 import {
-  agentUiAction, approveAllExternalAgentSteps, closeAgentSkillDetail, controlAgentMission, createAgentPlan,
-  ensureUiLayer, inspectAgentTuning, loadAgentGovernance, loadAgentKnowledge, loadAgentMemories, loadAgentRuns,
-  loadAgentSkills, loadAgentTriggers, openAgentGovernance, openAgentKnowledgeCenter, openAgentMemoryManager,
-  openAgentTriggerManager, openSkillResourceModal, renderAgent, renderAgentSkillList
+  openWhatsAppCustomerPicker,
+  refreshWhatsAppWorkspace,
+  renderWhatsAppThreads,
+  syncWhatsAppRefresh,
+} from "./modules/whatsapp";
+import {
+  agentUiAction,
+  approveAllExternalAgentSteps,
+  closeAgentSkillDetail,
+  controlAgentMission,
+  createAgentPlan,
+  ensureUiLayer,
+  inspectAgentTuning,
+  loadAgentGovernance,
+  loadAgentKnowledge,
+  loadAgentMemories,
+  loadAgentRuns,
+  loadAgentSkills,
+  loadAgentTriggers,
+  openAgentGovernance,
+  openAgentKnowledgeCenter,
+  openAgentMemoryManager,
+  openAgentTriggerManager,
+  openSkillResourceModal,
+  renderAgent,
+  renderAgentSkillList,
 } from "./modules/agent";
 import {
-  type MaintenanceMatrixRow, type MaintenancePresetKey, createSalesDistillationFromUi, loadSalesDistillationWorkspace,
-  maintenanceMatrixPresets, readMaintenanceMatrixInputs
+  type MaintenanceMatrixRow,
+  type MaintenancePresetKey,
+  createSalesDistillationFromUi,
+  loadSalesDistillationWorkspace,
+  maintenanceMatrixPresets,
+  readMaintenanceMatrixInputs,
 } from "./modules/sales-training";
 import { loadAccessControl, loadTrialAccounts } from "./modules/access-control";
-import { refreshApprovalCenter, refreshApprovalWorkflows, refreshPlatformOperations, setupApprovalEvents } from "./modules/platform-approvals";
 import {
-  applyAiProviderPreset, deleteAiConfig, loadOcrCard, newAiConfigDraft, recognizeOcrImage, removeOcrCard,
-  saveAiConfig, testAiConfig, toggleAiConfigEnabled
+  refreshApprovalCenter,
+  refreshApprovalWorkflows,
+  refreshPlatformOperations,
+  setupApprovalEvents,
+} from "./modules/platform-approvals";
+import {
+  applyAiProviderPreset,
+  deleteAiConfig,
+  loadOcrCard,
+  newAiConfigDraft,
+  recognizeOcrImage,
+  removeOcrCard,
+  saveAiConfig,
+  testAiConfig,
+  toggleAiConfigEnabled,
 } from "./modules/tools";
 import { bindMaintenanceCenterEvents, loadMaintenanceCenter } from "./modules/maintenance-center";
 import {
-  bindOutreachBatchesEvents, bindOutreachJourneyToolbar, bindOutreachPlanCreateButton,
-  createLeadOutreachBatchFromSelection, createOutreachBatchFromSelection, loadOutreachBatches,
-  loadOutreachJourneyOverview, loadOutreachPlans, outreachJourneyOverview, renderOutreachCustomerJourneyPage,
-  renderOutreachJourneyPage
+  bindOutreachBatchesEvents,
+  bindOutreachJourneyToolbar,
+  bindOutreachPlanCreateButton,
+  createLeadOutreachBatchFromSelection,
+  createOutreachBatchFromSelection,
+  loadOutreachBatches,
+  loadOutreachJourneyOverview,
+  loadOutreachPlans,
+  outreachJourneyOverview,
+  renderOutreachCustomerJourneyPage,
+  renderOutreachJourneyPage,
 } from "./modules/outreach";
 import { bindExchangeEvents, loadExchangeData } from "./modules/exchange";
 import { bindLeadAdsEvents, loadLeadAdsData } from "./modules/lead-ads";
 import { loadFinanceData, renderFinance } from "./modules/finance";
 import { bindSalesSkillCenterEvents, loadSalesSkillCenter } from "./modules/sales-skill-center";
-import { type ConfirmActionOptions, type ModalOptions, api, setButtonPending, toast } from "./modules/ui";
 import {
-  canAccessWorkspaceView, hasIamCapability, initLocalOneClickLogin, initOfficialWhatsAppEntry, restoreViewAfterExternalJump, isAccessControlView, isPlatformOperator,
-  isSystemAdministrator, loginWithPassword, updateProfileSmtpHints, viewPermissionRequirements
+  type ConfirmActionOptions,
+  type ModalOptions,
+  api,
+  setButtonPending,
+  toast,
+} from "./modules/ui";
+import {
+  canAccessWorkspaceView,
+  hasIamCapability,
+  initLocalOneClickLogin,
+  initOfficialWhatsAppEntry,
+  restoreViewAfterExternalJump,
+  isAccessControlView,
+  isPlatformOperator,
+  isSystemAdministrator,
+  loginWithPassword,
+  updateProfileSmtpHints,
+  viewPermissionRequirements,
 } from "./modules/auth";
 import {
-  changeProfilePassword, checkProfileEmailDomain, clearProfileEmailBinding, clearProfileImapPassword,
-  loadEmailTrackingConfig, loadSenderMailboxes, openSenderMailboxModal, renderProfile, saveEmailTrackingConfig,
-  saveProfileEmailBinding, sendProfileTestEmail, testProfileImap, updateStoredUser
+  changeProfilePassword,
+  checkProfileEmailDomain,
+  clearProfileEmailBinding,
+  clearProfileImapPassword,
+  loadEmailTrackingConfig,
+  loadSenderMailboxes,
+  openSenderMailboxModal,
+  renderProfile,
+  saveEmailTrackingConfig,
+  saveProfileEmailBinding,
+  sendProfileTestEmail,
+  testProfileImap,
+  updateStoredUser,
 } from "./modules/profile";
-import { closeLeadDrawer, createLead, openLead, openLeadAssignModal, openLeadAssignmentsModal, reloadLeads, renderLeads } from "./modules/leads";
 import {
-  closeDealDrawer, formatDateTime, openDealModal, refreshClosedDeals, refreshDealArchive, refreshDealsData,
-  renderPipeline
+  closeLeadDrawer,
+  createLead,
+  openLead,
+  openLeadAssignModal,
+  openLeadAssignmentsModal,
+  reloadLeads,
+  renderLeads,
+} from "./modules/leads";
+import {
+  closeDealDrawer,
+  formatDateTime,
+  openDealModal,
+  refreshClosedDeals,
+  refreshDealArchive,
+  refreshDealsData,
+  renderPipeline,
 } from "./modules/deals";
 import {
-  PEER_PAGE_SIZE_OPTIONS, clearCurrentUserMemoDrafts, clearMemoDraft, closePeerDrawer, closeProblemDrawer,
-  collectMemoEditorDraft, memoRelationText, openCaseModal, openCompetitorModal, openMemoModal, openPeerImportModal,
-  openPeerModal, openPeerShareModal, openProblemModal, openReminderModal, patchSelectedMemo, publishSelectedCase, readMemoDraft,
-  renderMemoRelationOptions, renderPeers, renderProblems, resetPeerFilters, restoreSelectedMemo, setMemoSaveState,
-  switchPeerPoolScope, toggleAllPeerSelection, updatePeerSelectionControls,
-  toggleCompetitorThreat, visibleMemos, writeMemoDraft
+  PEER_PAGE_SIZE_OPTIONS,
+  clearCurrentUserMemoDrafts,
+  clearMemoDraft,
+  closePeerDrawer,
+  closeProblemDrawer,
+  collectMemoEditorDraft,
+  memoRelationText,
+  openCaseModal,
+  openCompetitorModal,
+  openMemoModal,
+  openPeerImportModal,
+  openPeerModal,
+  openPeerShareModal,
+  openProblemModal,
+  openReminderModal,
+  patchSelectedMemo,
+  publishSelectedCase,
+  readMemoDraft,
+  renderMemoRelationOptions,
+  renderPeers,
+  renderProblems,
+  resetPeerFilters,
+  restoreSelectedMemo,
+  setMemoSaveState,
+  switchPeerPoolScope,
+  toggleAllPeerSelection,
+  updatePeerSelectionControls,
+  toggleCompetitorThreat,
+  visibleMemos,
+  writeMemoDraft,
 } from "./modules/workspace";
 import {
-  closeSupplierDrawer, exportSuppliers, filteredSuppliers, loadSuppliers, openSupplierModal, renderSuppliers,
-  resetSupplierFilters, sortedSuppliers
+  closeSupplierDrawer,
+  exportSuppliers,
+  filteredSuppliers,
+  loadSuppliers,
+  openSupplierModal,
+  renderSuppliers,
+  resetSupplierFilters,
+  sortedSuppliers,
 } from "./modules/suppliers";
 import {
-  ensurePackagingPlansLoaded, loadPackagingPlans, openPackagingPlanModal, renderPackagingPlans,
-  resetPackagingPlanFilters
+  ensurePackagingPlansLoaded,
+  loadPackagingPlans,
+  openPackagingPlanModal,
+  renderPackagingPlans,
+  resetPackagingPlanFilters,
 } from "./modules/packaging-plans";
 import {
-  type AdvancedDocumentTemplate, DOC_PINNED_TEMPLATE_STYLES, activeTradeDocument, addDocumentItem, addDocumentPackage,
-  advancedDocumentCategoryLabels, applyDataSource, applyDocumentCustomerDefaults, applyMatchedSellerToEditor,
-  approveActiveDocument, bindDocumentLogoInline, collectDocumentDraft, createDocumentRevision, currentDocumentType,
-  defaultTradeDocument, documentTypeLabel, downloadAdvancedExcel, downloadCustomerTemplate, exportCustomers,
-  exportTradeDocumentPdf, formatDocumentMoney, importCustomersFromFile, loadDocumentHistory, loadQuoteHistory,
-  openDocumentAssetManager, openDocumentConversion, openNewDocument, openProductPicker, openTradeDocumentImport,
-  openTradeDocumentOcr, rejectActiveDocument, renderDocThemeSwatches, renderDocumentPreview, renderTradeDocuments,
-  resetDocumentHistoryFilters, resetQuoteHistoryFilters, saveDocumentDefaults, sendActiveDocument, setDocumentType,
-  fillDocumentPackagesFromItems, setDocumentWorkspaceMode, setQuoteHistoryMode, submitDocumentApproval, syncCustomCFieldsVisibility,
-  syncShippingCostLabel, updateActiveDocument, pickDocumentPackagingPlan, clearDocumentPackagingPlan
+  type AdvancedDocumentTemplate,
+  DOC_PINNED_TEMPLATE_STYLES,
+  activeTradeDocument,
+  addDocumentItem,
+  addDocumentPackage,
+  advancedDocumentCategoryLabels,
+  applyDataSource,
+  applyDocumentCustomerDefaults,
+  applyMatchedSellerToEditor,
+  approveActiveDocument,
+  bindDocumentLogoInline,
+  collectDocumentDraft,
+  createDocumentRevision,
+  currentDocumentType,
+  defaultTradeDocument,
+  documentTypeLabel,
+  downloadAdvancedExcel,
+  downloadCustomerTemplate,
+  exportCustomers,
+  exportTradeDocumentPdf,
+  formatDocumentMoney,
+  importCustomersFromFile,
+  loadDocumentHistory,
+  loadQuoteHistory,
+  openDocumentAssetManager,
+  openDocumentConversion,
+  openNewDocument,
+  openProductPicker,
+  openTradeDocumentImport,
+  openTradeDocumentOcr,
+  rejectActiveDocument,
+  renderDocThemeSwatches,
+  renderDocumentPreview,
+  renderTradeDocuments,
+  resetDocumentHistoryFilters,
+  resetQuoteHistoryFilters,
+  saveDocumentDefaults,
+  sendActiveDocument,
+  setDocumentType,
+  fillDocumentPackagesFromItems,
+  setDocumentWorkspaceMode,
+  setQuoteHistoryMode,
+  submitDocumentApproval,
+  syncCustomCFieldsVisibility,
+  syncShippingCostLabel,
+  updateActiveDocument,
+  pickDocumentPackagingPlan,
+  clearDocumentPackagingPlan,
 } from "./modules/trade-documents";
 import { syncWecomMessages } from "./modules/wecom";
 import { openKnowledgeModal, refreshKnowledgeAssets, renderKnowledge } from "./modules/knowledge";
 import { bindKbTrainingEvents, loadKbTraining, stopKbTrainingPoll } from "./modules/kb-training";
 import {
-  databaseJobEndpoint, databaseLogText, databaseMaintenanceJobs, databaseMaintenanceStatus, downloadDatabaseBackup,
-  downloadDatabaseLog, fitBatchToSchema, refreshDatabaseMaintenance, renderDatabaseStream, renderMysqlImport,
-  splitLargeMysqlImportBatch, waitForMysqlImportRestart
+  databaseJobEndpoint,
+  databaseLogText,
+  databaseMaintenanceJobs,
+  databaseMaintenanceStatus,
+  downloadDatabaseBackup,
+  downloadDatabaseLog,
+  fitBatchToSchema,
+  refreshDatabaseMaintenance,
+  renderDatabaseStream,
+  renderMysqlImport,
+  splitLargeMysqlImportBatch,
+  waitForMysqlImportRestart,
 } from "./modules/database-maintenance";
 import {
-  bulkDeleteProducts, closeProductModal, currentProductVisibleIds, deleteProduct, editingProductId,
-  openProductCategoryManager, openProductCertAlerts, openProductDrawer, openProductModal, renderProducts, saveProduct
+  bulkDeleteProducts,
+  closeProductModal,
+  currentProductVisibleIds,
+  deleteProduct,
+  editingProductId,
+  openProductCategoryManager,
+  openProductCertAlerts,
+  openProductDrawer,
+  openProductModal,
+  renderProducts,
+  saveProduct,
 } from "./modules/products";
 import {
-  addShipmentItemRow, bulkDeleteShipments, currentShipmentVisibleIds, deleteShipment, openShipmentDrawer,
-  renderShipments, saveShipment, searchDeals, shipmentDestinationDefaults, syncAllShipments, syncGlobalRouteDocuments,
-  syncShipmentNow
+  addShipmentItemRow,
+  bulkDeleteShipments,
+  currentShipmentVisibleIds,
+  deleteShipment,
+  openShipmentDrawer,
+  renderShipments,
+  saveShipment,
+  searchDeals,
+  shipmentDestinationDefaults,
+  syncAllShipments,
+  syncGlobalRouteDocuments,
+  syncShipmentNow,
 } from "./modules/shipments";
-import { renderGlobalMap, renderKpiBoard, renderRelationGraph, stopGmTimeline } from "./modules/insights";
+import {
+  renderGlobalMap,
+  renderKpiBoard,
+  renderRelationGraph,
+  stopGmTimeline,
+} from "./modules/insights";
 import { loadLogs, openLogDrawer } from "./modules/logs";
 import {
-  type CliAcquirePayload, canSelectLeadFinderItem, createLeadFinderTodos, exportLeadFinderRows, leadFinderValues,
-  leadSourceBlockedMessage, loadCliAcquireHistory, openCliAcquireModal, openLeadSourceCenter,
-  registerWebsiteReferences, renderLeadFinder, upsertCliAcquireStore
+  type CliAcquirePayload,
+  canSelectLeadFinderItem,
+  createLeadFinderTodos,
+  exportLeadFinderRows,
+  leadFinderValues,
+  leadSourceBlockedMessage,
+  loadCliAcquireHistory,
+  openCliAcquireModal,
+  openLeadSourceCenter,
+  registerWebsiteReferences,
+  renderLeadFinder,
+  upsertCliAcquireStore,
 } from "./modules/lead-sources";
 import {
-  createQuickTodo, exportPlanCsv, openPlanTaskModal, openTodoModal, openWebsiteQualification, pushPlanTasksToTodos,
-  savePlanMemo
+  createQuickTodo,
+  exportPlanCsv,
+  openPlanTaskModal,
+  openTodoModal,
+  openWebsiteQualification,
+  pushPlanTasksToTodos,
+  savePlanMemo,
 } from "./modules/plan-tasks";
 import { openCustomerModal, syncOcrLead } from "./modules/customer-intake";
-import { exportReport, localDateValue, openReportNoteModal, openReportRiskModal, refreshExecutiveReport } from "./modules/reports";
 import {
-  buildDailyDraft, fillDailyReportFromDraft, markAllInternalMessagesRead, nl2br, openDailyReportModal,
-  refreshDailyReports, refreshInternalMessageBadge, refreshInternalMessages
+  exportReport,
+  localDateValue,
+  openReportNoteModal,
+  openReportRiskModal,
+  refreshExecutiveReport,
+} from "./modules/reports";
+import {
+  buildDailyDraft,
+  fillDailyReportFromDraft,
+  markAllInternalMessagesRead,
+  nl2br,
+  openDailyReportModal,
+  refreshDailyReports,
+  refreshInternalMessageBadge,
+  refreshInternalMessages,
 } from "./modules/collaboration";
 import {
-  THEME_DEFAULT, THEME_PRESETS, applyTheme, contrastRatio, getInitialTheme, loadProductConfig,
-  openSecondaryDropdownForView, renderTopbarForView, resolveTopbarSearchView, restoreSession, saveTheme,
-  setThemeStatus, workspaceViewStorageKey
+  THEME_DEFAULT,
+  THEME_PRESETS,
+  applyTheme,
+  contrastRatio,
+  getInitialTheme,
+  loadProductConfig,
+  openSecondaryDropdownForView,
+  renderTopbarForView,
+  resolveTopbarSearchView,
+  restoreSession,
+  saveTheme,
+  setThemeStatus,
+  workspaceViewStorageKey,
 } from "./modules/navigation";
 import { disposeContainerLoad, renderContainerLoad } from "./modules/container-load";
 import { renderEmailReturnFlow } from "./modules/email-return-flow";
-import { MAIL_SECTION_ITEMS, loadMailCenter, mcComposeDraftSaveNow, renderMailSectionNav } from "./modules/mail-center";
+import {
+  MAIL_SECTION_ITEMS,
+  loadMailCenter,
+  mcComposeDraftSaveNow,
+  renderMailSectionNav,
+} from "./modules/mail-center";
 import { loadOrders, openOrderDetail, ordWireList } from "./modules/orders";
 import { bindFileCenterEvents, loadFileCenter } from "./modules/file-center";
-import { renderAutoFlow, renderAutoFlowHistory, startAutoFlowScheduler, stopAutoFlowFeed, stopAutoFlowMonitor } from "./modules/auto-flow";
-
+import {
+  renderAutoFlow,
+  renderAutoFlowHistory,
+  startAutoFlowScheduler,
+  stopAutoFlowFeed,
+  stopAutoFlowMonitor,
+} from "./modules/auto-flow";
 
 isoCountries.registerLocale(enCountries);
 isoCountries.registerLocale(zhCountries);
-export const countryFlagAssets = Object.fromEntries(Object.entries(import.meta.glob(
-  "../../node_modules/flag-icons/flags/4x3/*.svg",
-  { eager: true, query: "?url", import: "default" }
-) as Record<string, string>).map(([file, url]) => [file.split("/").pop()?.replace(/\.svg$/u, "") || "", url]));
+export const countryFlagAssets = Object.fromEntries(
+  Object.entries(
+    import.meta.glob("../../node_modules/flag-icons/flags/4x3/*.svg", {
+      eager: true,
+      query: "?url",
+      import: "default",
+    }) as Record<string, string>,
+  ).map(([file, url]) => [
+    file
+      .split("/")
+      .pop()
+      ?.replace(/\.svg$/u, "") || "",
+    url,
+  ]),
+);
 let advancedExcelEditReturnTemplateId = "";
 
 export const state: AppState = {
@@ -427,11 +820,10 @@ export const state: AppState = {
   identityConflicts: [],
   leadProviders: [],
   selectedLeadSources: [],
-  leadSourceSelectionTouched: false
+  leadSourceSelectionTouched: false,
 };
 
 let memoDirty = false;
-let memoSaving = false;
 let memoSavePromise: Promise<void> | null = null;
 let memoSaveTimer = 0;
 let memoEditRevision = 0;
@@ -449,15 +841,32 @@ let leadAiParseLastError = "";
 let leadAiParseInFlight: Promise<boolean> | null = null;
 let prospectMobileDetailOpen = false;
 let prospectMobileListScrollY = 0;
-export let backgroundResearchSubject: { entityType: BackgroundResearchEntity; entityId: string; company: string; backView: string } | null = null;
+export let backgroundResearchSubject: {
+  entityType: BackgroundResearchEntity;
+  entityId: string;
+  company: string;
+  backView: string;
+} | null = null;
 export let backgroundResearchResult: BackgroundResearch | null = null;
 export let backgroundResearchLoading = false;
 export let backgroundResearchStage = 0;
 let backgroundResearchStageTimer = 0;
 /** 走本机 CLI 时的进度提示（后端作业号 + 机器名），非 CLI 时为空 */
 export let backgroundResearchProgressNote = "";
-export let teamSystemSettings: TeamSystemSettings = { teamId: "", requireDocumentExcelApproval: false, updatedBy: "", updatedAt: "" };
-export let tradeDocumentOcrProvider: TradeDocumentOcrProviderConfig = { provider: "none", enabled: false, hasApiKey: false, hasSecretKey: false, model: "", baseUrl: "" };
+export let teamSystemSettings: TeamSystemSettings = {
+  teamId: "",
+  requireDocumentExcelApproval: false,
+  updatedBy: "",
+  updatedAt: "",
+};
+export let tradeDocumentOcrProvider: TradeDocumentOcrProviderConfig = {
+  provider: "none",
+  enabled: false,
+  hasApiKey: false,
+  hasSecretKey: false,
+  model: "",
+  baseUrl: "",
+};
 export let teamSystemSettingsCanManage = false;
 export let agentOriginView = "dashboard";
 let agentConversationId = "";
@@ -500,7 +909,18 @@ export function applyAgentUiAction(step: AgentStep) {
     return;
   }
   if (action.type === "navigate" && action.view) {
-    const aliases: Record<string, string> = { deals: "pipeline", deal: "pipeline", opportunities: "pipeline", opportunity: "pipeline", communication: "whatsapp", customer: "customers", lead: "leads", "trade-documents": "documents", document: "documents", invoices: "documents" };
+    const aliases: Record<string, string> = {
+      deals: "pipeline",
+      deal: "pipeline",
+      opportunities: "pipeline",
+      opportunity: "pipeline",
+      communication: "whatsapp",
+      customer: "customers",
+      lead: "leads",
+      "trade-documents": "documents",
+      document: "documents",
+      invoices: "documents",
+    };
     const view = aliases[action.view.toLowerCase()] || action.view;
     if (!qs<HTMLElement>(`#${CSS.escape(view)}`)) {
       toast("Agent 返回了未知页面，未执行跳转", "error");
@@ -519,20 +939,44 @@ export function applyAgentUiAction(step: AgentStep) {
     return;
   }
   if (action.type === "open_development_email" && action.entityType && action.entityId) {
-    const entity = action.entityType === "customer"
-      ? state.customers.find((item) => item.id === action.entityId)
-      : state.leads.find((item) => item.id === action.entityId);
-    if (entity) openDevelopmentEmail(action.entityType, action.entityId, entity.company, "ai-agent", action.entityType === "customer" ? customerContactDetails(entity as Customer).whatsapp : (entity as Lead).phone || "");
+    const entity =
+      action.entityType === "customer"
+        ? state.customers.find((item) => item.id === action.entityId)
+        : state.leads.find((item) => item.id === action.entityId);
+    if (entity)
+      openDevelopmentEmail(
+        action.entityType,
+        action.entityId,
+        entity.company,
+        "ai-agent",
+        action.entityType === "customer"
+          ? customerContactDetails(entity as Customer).whatsapp
+          : (entity as Lead).phone || "",
+      );
     return;
   }
   if (action.type === "open_communication" && action.customerId) {
     const customer = state.customers.find((item) => item.id === action.customerId);
-    if (customer) void openWhatsAppForContact({ phone: customerContactDetails(customer).whatsapp, displayName: customer.contact || customer.company });
+    if (customer)
+      void openWhatsAppForContact({
+        phone: customerContactDetails(customer).whatsapp,
+        displayName: customer.contact || customer.company,
+      });
     return;
   }
-  if (action.type === "open_research" && action.entityType && action.entityId && step.result?.research) {
+  if (
+    action.type === "open_research" &&
+    action.entityType &&
+    action.entityId &&
+    step.result?.research
+  ) {
     const research = step.result.research as unknown as BackgroundResearch;
-    backgroundResearchSubject = { entityType: action.entityType, entityId: action.entityId, company: research.company, backView: "ai-agent" };
+    backgroundResearchSubject = {
+      entityType: action.entityType,
+      entityId: action.entityId,
+      company: research.company,
+      backView: "ai-agent",
+    };
     backgroundResearchResult = research;
     backgroundResearchLoading = false;
     activateNavView("ai-research", renderBackgroundResearch);
@@ -542,8 +986,9 @@ export function applyAgentUiAction(step: AgentStep) {
 export function renderAgentSkillFilters() {
   const select = qs<HTMLSelectElement>("#agentSkillsCategoryFilter");
   if (!select) return;
-  const categories = [...new Set(state.agentSkills.map((skill) => skill.category).filter(Boolean))]
-    .sort((left, right) => left.localeCompare(right, "zh-CN"));
+  const categories = [
+    ...new Set(state.agentSkills.map((skill) => skill.category).filter(Boolean)),
+  ].sort((left, right) => left.localeCompare(right, "zh-CN"));
   select.innerHTML = `<option value="all">全部分类</option>${categories.map((category) => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join("")}`;
   select.value = categories.includes(agentSkillCategoryFilter) ? agentSkillCategoryFilter : "all";
   agentSkillCategoryFilter = select.value;
@@ -554,7 +999,9 @@ export let maintenanceMatrixDraft: MaintenanceMatrixRow[] = [];
 
 export function currentMaintenanceMatrixRows() {
   if (!maintenanceMatrixDraft.length) {
-    maintenanceMatrixDraft = maintenanceMatrixPresets[maintenanceMatrixPreset].rows.map((row) => ({ ...row }));
+    maintenanceMatrixDraft = maintenanceMatrixPresets[maintenanceMatrixPreset].rows.map((row) => ({
+      ...row,
+    }));
   }
   return maintenanceMatrixDraft;
 }
@@ -564,13 +1011,18 @@ export function renderMaintenanceMatrix() {
   const presets = qs<HTMLElement>("#maintenanceMatrixPresets");
   const note = qs<HTMLElement>("#maintenanceMatrixNote");
   if (presets) {
-    presets.innerHTML = (Object.keys(maintenanceMatrixPresets) as MaintenancePresetKey[]).map((key) =>
-      `<button class="mt-preset ${key === maintenanceMatrixPreset ? "active" : ""}" type="button" data-maintenance-preset="${key}">${escapeHtml(maintenanceMatrixPresets[key].label)}${key === "balanced" ? "（推荐）" : ""}</button>`
-    ).join("");
+    presets.innerHTML = (Object.keys(maintenanceMatrixPresets) as MaintenancePresetKey[])
+      .map(
+        (key) =>
+          `<button class="mt-preset ${key === maintenanceMatrixPreset ? "active" : ""}" type="button" data-maintenance-preset="${key}">${escapeHtml(maintenanceMatrixPresets[key].label)}${key === "balanced" ? "（推荐）" : ""}</button>`,
+      )
+      .join("");
   }
   if (note) note.textContent = maintenanceMatrixPresets[maintenanceMatrixPreset].note;
   if (body) {
-    body.innerHTML = currentMaintenanceMatrixRows().map((row) => `<tr>
+    body.innerHTML = currentMaintenanceMatrixRows()
+      .map(
+        (row) => `<tr>
       <td><span class="mt-grade">${escapeHtml(row.label)}</span></td>
       <td><input type="number" min="1" max="90" value="${row.inactivityDays}" data-matrix-row="${row.id}" data-matrix-field="inactivityDays"></td>
       <td><input type="number" min="0" max="100" value="${row.healthBelow}" data-matrix-row="${row.id}" data-matrix-field="healthBelow"></td>
@@ -578,34 +1030,49 @@ export function renderMaintenanceMatrix() {
       <td><input type="number" min="1" max="50" value="${row.maxTodosPerRun}" data-matrix-row="${row.id}" data-matrix-field="maxTodosPerRun"></td>
       <td>${escapeHtml(row.intensity)}</td>
       <td>${escapeHtml(row.automation)}</td>
-    </tr>`).join("");
+    </tr>`,
+      )
+      .join("");
   }
-  qsa<HTMLButtonElement>("#maintenanceMatrixPresets [data-maintenance-preset]").forEach((button) => {
-    button.addEventListener("click", () => {
-      readMaintenanceMatrixInputs();
-      maintenanceMatrixPreset = (button.dataset.maintenancePreset || "balanced") as MaintenancePresetKey;
-      maintenanceMatrixDraft = maintenanceMatrixPresets[maintenanceMatrixPreset].rows.map((row) => ({ ...row }));
-      renderMaintenanceMatrix();
-    });
-  });
+  qsa<HTMLButtonElement>("#maintenanceMatrixPresets [data-maintenance-preset]").forEach(
+    (button) => {
+      button.addEventListener("click", () => {
+        readMaintenanceMatrixInputs();
+        maintenanceMatrixPreset = (button.dataset.maintenancePreset ||
+          "balanced") as MaintenancePresetKey;
+        maintenanceMatrixDraft = maintenanceMatrixPresets[maintenanceMatrixPreset].rows.map(
+          (row) => ({ ...row }),
+        );
+        renderMaintenanceMatrix();
+      });
+    },
+  );
 }
 
 export function renderAgentConversations() {
   const list = qs<HTMLElement>("#agentConversationList");
   if (!list) return;
   list.innerHTML = state.agentConversations.length
-    ? state.agentConversations.slice(0, 12).map((item) => `<button type="button" class="agent-conversation-item${item.id === agentConversationId ? " active" : ""}" data-agent-conversation="${escapeHtml(item.id)}"><span>${escapeHtml(item.title)}</span><small>${item.turnCount} 轮 · ${new Date(item.updatedAt).toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" })}</small></button>`).join("")
+    ? state.agentConversations
+        .slice(0, 12)
+        .map(
+          (item) =>
+            `<button type="button" class="agent-conversation-item${item.id === agentConversationId ? " active" : ""}" data-agent-conversation="${escapeHtml(item.id)}"><span>${escapeHtml(item.title)}</span><small>${item.turnCount} 轮 · ${new Date(item.updatedAt).toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" })}</small></button>`,
+        )
+        .join("")
     : `<div class="agent-conversation-empty">暂无历史对话</div>`;
-  qsa<HTMLButtonElement>("[data-agent-conversation]", list).forEach((button) => button.addEventListener("click", () => {
-    agentConversationId = button.dataset.agentConversation || newAgentConversationId();
-    ensureAgentConversationId();
-    state.agentRun = null;
-    state.agentRuns = [];
-    appliedAgentUiSteps.clear();
-    renderAgent(null);
-    renderAgentConversations();
-    void loadAgentRuns();
-  }));
+  qsa<HTMLButtonElement>("[data-agent-conversation]", list).forEach((button) =>
+    button.addEventListener("click", () => {
+      agentConversationId = button.dataset.agentConversation || newAgentConversationId();
+      ensureAgentConversationId();
+      state.agentRun = null;
+      state.agentRuns = [];
+      appliedAgentUiSteps.clear();
+      renderAgent(null);
+      renderAgentConversations();
+      void loadAgentRuns();
+    }),
+  );
 }
 
 let modalDismissHandler: (() => void) | null = null;
@@ -623,22 +1090,58 @@ export function openModal(title: string, body: string, foot: string, options: Mo
   const modalRoot = qs<HTMLElement>("#appModal")!;
   modalCloseOnBackdrop = options.closeOnBackdrop ?? false;
   if (!modalRoot.classList.contains("active")) {
-    modalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modalReturnFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modalBodyOverflow = document.body.style.overflow;
   }
   document.body.style.overflow = "hidden";
   modalRoot.setAttribute("role", "dialog");
   modalRoot.removeAttribute("aria-describedby");
-  qs<HTMLElement>("#appModal .modal")?.classList.remove("customs-workspace-modal", "agent-memory-modal", "agent-knowledge-modal", "confirm-modal", "advanced-excel-modal", "excel-preview-modal", "trade-document-import-modal", "document-asset-editor-modal", "document-asset-manager-modal", "deal-editor-modal", "ac-guide-modal", "outreach-policy-modal", "outreach-plan-detail-modal", "outreach-plan-create-modal", "sender-mailbox-modal", "lead-assignment-modal", "customer-editor-modal", "supplier-editor-modal", "packaging-plan-modal", "packaging-picker-modal", "ord-edit-modal", "od-pick-modal", "af-report-modal");
+  qs<HTMLElement>("#appModal .modal")?.classList.remove(
+    "customs-workspace-modal",
+    "agent-memory-modal",
+    "agent-knowledge-modal",
+    "confirm-modal",
+    "advanced-excel-modal",
+    "excel-preview-modal",
+    "trade-document-import-modal",
+    "document-asset-editor-modal",
+    "document-asset-manager-modal",
+    "deal-editor-modal",
+    "ac-guide-modal",
+    "outreach-policy-modal",
+    "outreach-plan-detail-modal",
+    "outreach-plan-create-modal",
+    "sender-mailbox-modal",
+    "lead-assignment-modal",
+    "customer-editor-modal",
+    "supplier-editor-modal",
+    "packaging-plan-modal",
+    "packaging-picker-modal",
+    "ord-edit-modal",
+    "od-pick-modal",
+    "af-report-modal",
+  );
   if (options.modalClass) qs<HTMLElement>("#appModal .modal")?.classList.add(options.modalClass);
   qs("#modalTitle")!.textContent = title;
-  qs<HTMLElement>("#modalDescription")!.textContent = options.description
-    ?? (title.includes("删除") || title.includes("停用") ? "此操作可能影响现有业务数据" : "填写信息后保存，随时可以关闭此窗口");
+  qs<HTMLElement>("#modalDescription")!.textContent =
+    options.description ??
+    (title.includes("删除") || title.includes("停用")
+      ? "此操作可能影响现有业务数据"
+      : "填写信息后保存，随时可以关闭此窗口");
   qs("#modalBody")!.innerHTML = body;
   qs("#modalFoot")!.innerHTML = foot;
-  qsa("[data-modal-close]", qs("#appModal")!).forEach((node) => node.addEventListener("click", closeModal));
+  qsa("[data-modal-close]", qs("#appModal")!).forEach((node) =>
+    node.addEventListener("click", closeModal),
+  );
   qs("#appModal")!.classList.add("active");
-  window.setTimeout(() => qs<HTMLElement>("#appModal input, #appModal select, #appModal textarea, #appModal [data-modal-cancel], #appModal button:not([data-modal-close])")?.focus(), 50);
+  window.setTimeout(
+    () =>
+      qs<HTMLElement>(
+        "#appModal input, #appModal select, #appModal textarea, #appModal [data-modal-cancel], #appModal button:not([data-modal-close])",
+      )?.focus(),
+    50,
+  );
 }
 
 export function closeModal() {
@@ -663,7 +1166,7 @@ export function confirmAction({
   detailLabel = "本次选择",
   confirmLabel = "确认",
   tone = "danger",
-  verificationText
+  verificationText,
 }: ConfirmActionOptions): Promise<boolean> {
   return new Promise((resolve) => {
     const verification = verificationText
@@ -672,9 +1175,13 @@ export function confirmAction({
     const consequenceList = consequences.length
       ? `<div class="confirm-consequences"><b>确认后将发生</b><ul>${consequences.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul></div>`
       : "";
-    const selection = detail ? `<div class="confirm-selection"><span>${escapeHtml(detailLabel)}</span><strong>${escapeHtml(detail)}</strong></div>` : "";
+    const selection = detail
+      ? `<div class="confirm-selection"><span>${escapeHtml(detailLabel)}</span><strong>${escapeHtml(detail)}</strong></div>`
+      : "";
 
-    openModal(title, `
+    openModal(
+      title,
+      `
       <div class="confirm-dialog confirm-${tone}">
         <div class="confirm-symbol" aria-hidden="true">!</div>
         <div class="confirm-copy">
@@ -684,7 +1191,9 @@ export function confirmAction({
           ${verification}
         </div>
       </div>
-    `, `<button class="btn" data-modal-close data-modal-cancel type="button">取消</button><button class="btn ${tone === "danger" ? "danger" : tone === "warning" ? "warning" : "primary"}" id="confirmActionButton" type="button" ${verificationText ? "disabled" : ""}>${escapeHtml(confirmLabel)}</button>`);
+    `,
+      `<button class="btn" data-modal-close data-modal-cancel type="button">取消</button><button class="btn ${tone === "danger" ? "danger" : tone === "warning" ? "warning" : "primary"}" id="confirmActionButton" type="button" ${verificationText ? "disabled" : ""}>${escapeHtml(confirmLabel)}</button>`,
+    );
 
     const modalRoot = qs<HTMLElement>("#appModal")!;
     modalRoot.setAttribute("role", "alertdialog");
@@ -716,8 +1225,13 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key !== "Tab") return;
-  const focusable = qsa<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex='-1'])", modalRoot)
-    .filter((element) => element.getClientRects().length > 0 && element.getAttribute("aria-hidden") !== "true");
+  const focusable = qsa<HTMLElement>(
+    "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex='-1'])",
+    modalRoot,
+  ).filter(
+    (element) =>
+      element.getClientRects().length > 0 && element.getAttribute("aria-hidden") !== "true",
+  );
   if (!focusable.length) {
     event.preventDefault();
     return;
@@ -755,8 +1269,11 @@ export function syncWorkspaceAccess(user = state.user) {
   });
   openWorkspaceTabs = openWorkspaceTabs.filter((view) => !restrictedViews.has(view));
   workspaceTabHistory = workspaceTabHistory.filter((view) => !restrictedViews.has(view));
-  const activeRestrictedView = [...restrictedViews].find((view) => qs<HTMLElement>(`#${CSS.escape(view)}`)?.classList.contains("active"));
-  if (activeRestrictedView) activateNavView(isPlatformOperator(user) ? "platform-operations" : "dashboard");
+  const activeRestrictedView = [...restrictedViews].find((view) =>
+    qs<HTMLElement>(`#${CSS.escape(view)}`)?.classList.contains("active"),
+  );
+  if (activeRestrictedView)
+    activateNavView(isPlatformOperator(user) ? "platform-operations" : "dashboard");
 }
 
 export async function runBackgroundResearch() {
@@ -785,16 +1302,17 @@ export async function runBackgroundResearch() {
       engine?: string;
     }>("/api/ai-background-research", {
       method: "POST",
-      body: JSON.stringify({ entityType: subject.entityType, entityId: subject.entityId, source })
+      body: JSON.stringify({ entityType: subject.entityType, entityId: subject.entityId, source }),
     });
     if (result.pending && result.engineJob) {
       // 本机 CLI 还在跑：转到轮询，进度实时回显在背调动画下面
       backgroundResearchProgressNote = `已派给 ${result.runnerName || "本机 Runner"}（${result.engine || "CLI"}），正在调研…`;
       renderBackgroundResearch();
       const payload = await awaitAiEngineJob(result.engineJob, (job) => {
-        backgroundResearchProgressNote = job.status === "running"
-          ? `本机 CLI 执行中（${job.engine || "CLI"}），作业号 ${job.id.slice(-8)}…`
-          : backgroundResearchProgressNote;
+        backgroundResearchProgressNote =
+          job.status === "running"
+            ? `本机 CLI 执行中（${job.engine || "CLI"}），作业号 ${job.id.slice(-8)}…`
+            : backgroundResearchProgressNote;
         renderBackgroundResearch();
       });
       backgroundResearchResult = (payload.research || null) as BackgroundResearch | null;
@@ -813,7 +1331,12 @@ export async function runBackgroundResearch() {
   }
 }
 
-export function openBackgroundResearch(entityType: BackgroundResearchEntity, entityId: string, company: string, backView: string) {
+export function openBackgroundResearch(
+  entityType: BackgroundResearchEntity,
+  entityId: string,
+  company: string,
+  backView: string,
+) {
   backgroundResearchSubject = { entityType, entityId, company, backView };
   backgroundResearchResult = null;
   closeLeadDrawer();
@@ -825,7 +1348,11 @@ export function openBackgroundResearch(entityType: BackgroundResearchEntity, ent
 }
 
 async function loadTeamSystemSettings() {
-  const result = await api<{ settings: TeamSystemSettings; ocr: TradeDocumentOcrProviderConfig; canManage: boolean }>("/api/system-settings");
+  const result = await api<{
+    settings: TeamSystemSettings;
+    ocr: TradeDocumentOcrProviderConfig;
+    canManage: boolean;
+  }>("/api/system-settings");
   teamSystemSettings = result.settings;
   tradeDocumentOcrProvider = result.ocr;
   teamSystemSettingsCanManage = result.canManage;
@@ -843,12 +1370,22 @@ async function saveTradeDocumentOcrProvider(button?: HTMLButtonElement) {
   const model = qs<HTMLInputElement>("#tradeDocumentOcrModel")?.value.trim() || "";
   try {
     if (button) setButtonPending(button, true, "保存 OCR 配置", "保存中");
-    const result = await api<{ ocr: TradeDocumentOcrProviderConfig }>("/api/system-settings/ocr", { method: "PUT", body: JSON.stringify({ provider, enabled, apiKey, secretKey, model }) });
+    const result = await api<{ ocr: TradeDocumentOcrProviderConfig }>("/api/system-settings/ocr", {
+      method: "PUT",
+      body: JSON.stringify({ provider, enabled, apiKey, secretKey, model }),
+    });
     tradeDocumentOcrProvider = result.ocr;
-    if (qs<HTMLInputElement>("#tradeDocumentOcrApiKey")) qs<HTMLInputElement>("#tradeDocumentOcrApiKey")!.value = "";
-    if (qs<HTMLInputElement>("#tradeDocumentOcrSecretKey")) qs<HTMLInputElement>("#tradeDocumentOcrSecretKey")!.value = "";
+    if (qs<HTMLInputElement>("#tradeDocumentOcrApiKey"))
+      qs<HTMLInputElement>("#tradeDocumentOcrApiKey")!.value = "";
+    if (qs<HTMLInputElement>("#tradeDocumentOcrSecretKey"))
+      qs<HTMLInputElement>("#tradeDocumentOcrSecretKey")!.value = "";
     renderTeamSystemSettings();
-    toast(tradeDocumentOcrProvider.enabled ? "外部 OCR 已启用，识别时优先使用" : "外部 OCR 已关闭，将使用原 AI 视觉模型", "success");
+    toast(
+      tradeDocumentOcrProvider.enabled
+        ? "外部 OCR 已启用，识别时优先使用"
+        : "外部 OCR 已关闭，将使用原 AI 视觉模型",
+      "success",
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "OCR 配置保存失败", "error");
   } finally {
@@ -858,19 +1395,31 @@ async function saveTradeDocumentOcrProvider(button?: HTMLButtonElement) {
 
 async function saveTeamSystemSettings(button?: HTMLButtonElement) {
   if (!teamSystemSettingsCanManage) return;
-  const requireDocumentExcelApproval = Boolean(qs<HTMLInputElement>("#documentExcelApprovalSetting")?.checked);
+  const requireDocumentExcelApproval = Boolean(
+    qs<HTMLInputElement>("#documentExcelApprovalSetting")?.checked,
+  );
   const policyEl = qs<HTMLSelectElement>("#batteryShipmentPolicySetting");
   const batteryShipmentPolicy = policyEl?.value === "block" ? "block" : "warn";
   const alertDaysEl = qs<HTMLInputElement>("#certificateAlertDaysSetting");
   const parsedDays = Number(alertDaysEl?.value);
   // 后端校验 1..365，脏输入直接按默认 60 处理，避免保存被拒。
-  const certificateAlertDays = Number.isFinite(parsedDays) && parsedDays >= 1 && parsedDays <= 365 ? Math.floor(parsedDays) : 60;
+  const certificateAlertDays =
+    Number.isFinite(parsedDays) && parsedDays >= 1 && parsedDays <= 365
+      ? Math.floor(parsedDays)
+      : 60;
   try {
     if (button) setButtonPending(button, true, "保存设置", "保存中");
-    const result = await api<{ settings: TeamSystemSettings; canManage: boolean }>("/api/system-settings", {
-      method: "PUT",
-      body: JSON.stringify({ requireDocumentExcelApproval, batteryShipmentPolicy, certificateAlertDays })
-    });
+    const result = await api<{ settings: TeamSystemSettings; canManage: boolean }>(
+      "/api/system-settings",
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          requireDocumentExcelApproval,
+          batteryShipmentPolicy,
+          certificateAlertDays,
+        }),
+      },
+    );
     teamSystemSettings = result.settings;
     teamSystemSettingsCanManage = result.canManage;
     renderTeamSystemSettings();
@@ -885,15 +1434,24 @@ async function saveTeamSystemSettings(button?: HTMLButtonElement) {
 
 export function renderMemos(_memos?: Memo[]) {
   const sorted = visibleMemos();
-  if (state.selectedMemoId && !sorted.some((item) => item.id === state.selectedMemoId)) state.selectedMemoId = sorted[0]?.id || null;
+  if (state.selectedMemoId && !sorted.some((item) => item.id === state.selectedMemoId))
+    state.selectedMemoId = sorted[0]?.id || null;
   const list = qs<HTMLElement>("#memos .memo-list");
   if (list) {
-    list.innerHTML = sorted.length ? sorted.map((memo) => `<article class="memo-card ${state.selectedMemoId === memo.id ? "selected" : ""} ${memo.archived ? "archived" : ""}" data-memo-id="${escapeHtml(memo.id)}">
+    list.innerHTML = sorted.length
+      ? sorted
+          .map(
+            (
+              memo,
+            ) => `<article class="memo-card ${state.selectedMemoId === memo.id ? "selected" : ""} ${memo.archived ? "archived" : ""}" data-memo-id="${escapeHtml(memo.id)}">
       <div class="memo-top"><h3>${escapeHtml(memo.title)}</h3>${badge(memo.deletedAt ? "已删除" : memo.archived ? "归档" : memo.pinned ? "置顶" : memo.category, memo.deletedAt || memo.archived ? "" : memo.pinned ? "green" : "amber")}</div>
       <div class="memo-meta"><span>${escapeHtml(memo.category)}</span><span>${escapeHtml(memo.tags || "无标签")}</span><span>${escapeHtml(formatDateTime(memo.updatedAt))}</span></div>
       <p>${escapeHtml(memo.content.slice(0, 82) || "空白备忘")}</p>
       ${memoRelationText(memo) ? `<div class="memo-relation">${escapeHtml(memoRelationText(memo))}</div>` : ""}
-    </article>`).join("") : `<div class="todo-history-empty">暂无备忘</div>`;
+    </article>`,
+          )
+          .join("")
+      : `<div class="todo-history-empty">暂无备忘</div>`;
     qsa<HTMLElement>(".memo-card", list).forEach((card) => {
       card.addEventListener("click", async () => {
         await saveCurrentMemoDraft();
@@ -903,7 +1461,9 @@ export function renderMemos(_memos?: Memo[]) {
       });
     });
   }
-  qsa<HTMLButtonElement>("[data-memo-status]").forEach((button) => button.classList.toggle("active", button.dataset.memoStatus === state.memoStatus));
+  qsa<HTMLButtonElement>("[data-memo-status]").forEach((button) =>
+    button.classList.toggle("active", button.dataset.memoStatus === state.memoStatus),
+  );
   const pinnedOnly = qs<HTMLInputElement>("#memoPinnedOnly");
   if (pinnedOnly) pinnedOnly.checked = state.memoPinnedOnly;
   qs("#memoGrid")?.classList.toggle("detail-open", memoMobileDetailOpen);
@@ -935,7 +1495,9 @@ function renderMemoDetail(memo?: Memo) {
   state.selectedMemoId = memo.id;
   const deleted = Boolean(memo.deletedAt);
   qs("#memo-detail-title")!.textContent = deleted ? "已删除备忘" : "备忘编辑";
-  qs("#memo-detail-meta")!.textContent = deleted ? "恢复后可继续编辑" : `${memo.archived ? "已归档" : "个人私有"} · 输入停止后自动保存`;
+  qs("#memo-detail-meta")!.textContent = deleted
+    ? "恢复后可继续编辑"
+    : `${memo.archived ? "已归档" : "个人私有"} · 输入停止后自动保存`;
   const titleEditor = qs<HTMLInputElement>("#memoTitleEditor");
   const categoryEditor = qs<HTMLSelectElement>("#memoCategoryEditor");
   const tagsEditor = qs<HTMLInputElement>("#memoTagsEditor");
@@ -948,7 +1510,7 @@ function renderMemoDetail(memo?: Memo) {
     tags: memo.tags,
     customerId: memo.customerId,
     dealId: memo.dealId,
-    content: memo.content || ""
+    content: memo.content || "",
   };
   const draft = readMemoDraft(memo);
   if (titleEditor) titleEditor.value = editorValue.title;
@@ -964,7 +1526,8 @@ function renderMemoDetail(memo?: Memo) {
   if (draftRecovery) {
     const recoverableDraft = !deleted && draft && !resolvedMemoDrafts.has(memo.id) ? draft : null;
     draftRecovery.hidden = !recoverableDraft;
-    draftRecovery.innerHTML = recoverableDraft ? `
+    draftRecovery.innerHTML = recoverableDraft
+      ? `
       <div class="memo-draft-recovery-copy">
         <span class="memo-draft-recovery-icon" aria-hidden="true">!</span>
         <div><b>${recoverableDraft.serverUpdatedAt !== memo.updatedAt ? "发现本机草稿，但服务器内容已更新" : "发现尚未同步的本机草稿"}</b><small>草稿保存于 ${escapeHtml(formatDateTime(recoverableDraft.draftAt))}，当前先展示服务器版本。</small></div>
@@ -973,52 +1536,64 @@ function renderMemoDetail(memo?: Memo) {
         <button class="btn" id="memoKeepServerDraftButton" type="button">保留服务器版本</button>
         <button class="btn warning" id="memoRestoreLocalDraftButton" type="button">恢复本机草稿</button>
       </div>
-    ` : "";
+    `
+      : "";
     draftRecovery.setAttribute("role", "status");
-    qs<HTMLButtonElement>("#memoRestoreLocalDraftButton", draftRecovery)?.addEventListener("click", (event) => {
-      if (!recoverableDraft) return;
-      if (titleEditor) titleEditor.value = recoverableDraft.title;
-      if (categoryEditor) categoryEditor.value = recoverableDraft.category;
-      if (tagsEditor) tagsEditor.value = recoverableDraft.tags;
-      renderMemoRelationOptions(recoverableDraft.customerId, recoverableDraft.dealId);
-      if (customerEditor) customerEditor.value = recoverableDraft.customerId;
-      if (dealEditor) dealEditor.value = recoverableDraft.dealId;
-      if (contentEditor) contentEditor.value = recoverableDraft.content;
-      resolvedMemoDrafts.add(memo.id);
-      memoDirty = true;
-      memoEditRevision += 1;
-      setMemoSaveState("仅保存在本机，点击重试", true);
-      draftRecovery.hidden = true;
-      draftRecovery.innerHTML = "";
-      (contentEditor || titleEditor || (event.currentTarget as HTMLButtonElement)).focus();
-    });
-    qs<HTMLButtonElement>("#memoKeepServerDraftButton", draftRecovery)?.addEventListener("click", (event) => {
-      resolvedMemoDrafts.add(memo.id);
-      clearMemoDraft(memo.id);
-      memoDirty = false;
-      setMemoSaveState("已保存到服务器");
-      draftRecovery.hidden = true;
-      draftRecovery.innerHTML = "";
-      (titleEditor || (event.currentTarget as HTMLButtonElement)).focus();
-    });
+    qs<HTMLButtonElement>("#memoRestoreLocalDraftButton", draftRecovery)?.addEventListener(
+      "click",
+      (event) => {
+        if (!recoverableDraft) return;
+        if (titleEditor) titleEditor.value = recoverableDraft.title;
+        if (categoryEditor) categoryEditor.value = recoverableDraft.category;
+        if (tagsEditor) tagsEditor.value = recoverableDraft.tags;
+        renderMemoRelationOptions(recoverableDraft.customerId, recoverableDraft.dealId);
+        if (customerEditor) customerEditor.value = recoverableDraft.customerId;
+        if (dealEditor) dealEditor.value = recoverableDraft.dealId;
+        if (contentEditor) contentEditor.value = recoverableDraft.content;
+        resolvedMemoDrafts.add(memo.id);
+        memoDirty = true;
+        memoEditRevision += 1;
+        setMemoSaveState("仅保存在本机，点击重试", true);
+        draftRecovery.hidden = true;
+        draftRecovery.innerHTML = "";
+        (contentEditor || titleEditor || (event.currentTarget as HTMLButtonElement)).focus();
+      },
+    );
+    qs<HTMLButtonElement>("#memoKeepServerDraftButton", draftRecovery)?.addEventListener(
+      "click",
+      (event) => {
+        resolvedMemoDrafts.add(memo.id);
+        clearMemoDraft(memo.id);
+        memoDirty = false;
+        setMemoSaveState("已保存到服务器");
+        draftRecovery.hidden = true;
+        draftRecovery.innerHTML = "";
+        (titleEditor || (event.currentTarget as HTMLButtonElement)).focus();
+      },
+    );
   }
   const pinButton = qs<HTMLButtonElement>("#memoPinButton");
   const archiveButton = qs<HTMLButtonElement>("#memoArchiveButton");
   const deleteButton = qs<HTMLButtonElement>("#memoDeleteButton");
   if (pinButton) pinButton.textContent = memo.pinned ? "取消置顶" : "置顶";
-  if (archiveButton) archiveButton.textContent = deleted ? "恢复备忘" : memo.archived ? "恢复使用" : "归档";
+  if (archiveButton)
+    archiveButton.textContent = deleted ? "恢复备忘" : memo.archived ? "恢复使用" : "归档";
   if (deleteButton) deleteButton.textContent = deleted ? "永久删除" : "删除";
   if (pinButton) pinButton.disabled = deleted;
   if (archiveButton) archiveButton.disabled = false;
   if (deleteButton) deleteButton.disabled = false;
-  [titleEditor, categoryEditor, tagsEditor, customerEditor, dealEditor, contentEditor].forEach((input) => {
-    if (input) input.disabled = deleted;
-  });
+  [titleEditor, categoryEditor, tagsEditor, customerEditor, dealEditor, contentEditor].forEach(
+    (input) => {
+      if (input) input.disabled = deleted;
+    },
+  );
   if (!deleted) bindMemoEditorEvents();
 }
 
 function bindMemoEditorEvents() {
-  qsa<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("#memoTitleEditor, #memoCategoryEditor, #memoTagsEditor, #memoCustomerEditor, #memoDealEditor, #memoContentEditor").forEach((input) => {
+  qsa<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+    "#memoTitleEditor, #memoCategoryEditor, #memoTagsEditor, #memoCustomerEditor, #memoDealEditor, #memoContentEditor",
+  ).forEach((input) => {
     if (input.dataset.memoBound === "true") return;
     input.dataset.memoBound = "true";
     input.addEventListener("input", () => {
@@ -1035,7 +1610,10 @@ function bindMemoEditorEvents() {
         const customerId = (input as HTMLSelectElement).value;
         const dealEditor = qs<HTMLSelectElement>("#memoDealEditor");
         const currentDeal = state.deals.find((item) => item.id === dealEditor?.value);
-        renderMemoRelationOptions(customerId, currentDeal?.customerId === customerId ? currentDeal.id : "");
+        renderMemoRelationOptions(
+          customerId,
+          currentDeal?.customerId === customerId ? currentDeal.id : "",
+        );
       }
       if (input.id === "memoDealEditor") {
         const deal = state.deals.find((item) => item.id === (input as HTMLSelectElement).value);
@@ -1063,8 +1641,8 @@ export async function saveMemo() {
       tags: qs<HTMLInputElement>("#memoTagsInput")?.value.trim() || "",
       content: qs<HTMLTextAreaElement>("#memoContentInput")?.value.trim() || "",
       customerId: qs<HTMLSelectElement>("#memoCustomerInput")?.value || "",
-      dealId: qs<HTMLSelectElement>("#memoDealInput")?.value || ""
-    })
+      dealId: qs<HTMLSelectElement>("#memoDealInput")?.value || "",
+    }),
   });
   state.memos.unshift(result.memo);
   state.selectedMemoId = result.memo.id;
@@ -1087,7 +1665,6 @@ export async function saveCurrentMemoDraft() {
   if (!memo) return;
   const revision = memoEditRevision;
   const draft = collectMemoEditorDraft(memo);
-  memoSaving = true;
   setMemoSaveState("保存中");
   memoSavePromise = (async () => {
     try {
@@ -1099,8 +1676,8 @@ export async function saveCurrentMemoDraft() {
           tags: draft.tags,
           customerId: draft.customerId,
           dealId: draft.dealId,
-          content: draft.content
-        })
+          content: draft.content,
+        }),
       });
       Object.assign(memo, result.memo);
       if (memoEditRevision === revision) {
@@ -1126,29 +1703,35 @@ export async function saveCurrentMemoDraft() {
   } catch (error) {
     toast(error instanceof Error ? error.message : "备忘保存失败", "error");
   } finally {
-    memoSaving = false;
     memoSavePromise = null;
   }
 }
 
 async function deleteSelectedMemo() {
   if (memoDeleteBusy) return;
-  const memo = [...state.memos, ...state.deletedMemos].find((item) => item.id === state.selectedMemoId);
+  const memo = [...state.memos, ...state.deletedMemos].find(
+    (item) => item.id === state.selectedMemoId,
+  );
   if (!memo) {
     toast("请选择要删除的备忘", "error");
     return;
   }
   if (memo.deletedAt) {
-    if (!await confirmAction({
-      title: "永久删除备忘",
-      message: `将永久删除「${memo.title}」。`,
-      consequences: ["备忘内容和标签会被彻底移除", "删除后无法从“已删除”中恢复"],
-      confirmLabel: "永久删除"
-    })) return;
+    if (
+      !(await confirmAction({
+        title: "永久删除备忘",
+        message: `将永久删除「${memo.title}」。`,
+        consequences: ["备忘内容和标签会被彻底移除", "删除后无法从“已删除”中恢复"],
+        confirmLabel: "永久删除",
+      }))
+    )
+      return;
     memoDeleteBusy = true;
     qs<HTMLButtonElement>("#memoDeleteButton")?.setAttribute("disabled", "true");
     try {
-      await api<{ ok: boolean; id: string }>(`/api/memos/${memo.id}/permanent`, { method: "DELETE" });
+      await api<{ ok: boolean; id: string }>(`/api/memos/${memo.id}/permanent`, {
+        method: "DELETE",
+      });
       state.deletedMemos = state.deletedMemos.filter((item) => item.id !== memo.id);
       clearMemoDraft(memo.id);
       state.selectedMemoId = state.deletedMemos[0]?.id || null;
@@ -1161,20 +1744,28 @@ async function deleteSelectedMemo() {
     }
     return;
   }
-  if (!await confirmAction({
-    title: "移入已删除",
-    message: `将把「${memo.title}」移入“已删除”。`,
-    consequences: ["备忘会从当前列表移除", "之后仍可在“已删除”中恢复"],
-    confirmLabel: "移入已删除",
-    tone: "warning"
-  })) return;
+  if (
+    !(await confirmAction({
+      title: "移入已删除",
+      message: `将把「${memo.title}」移入“已删除”。`,
+      consequences: ["备忘会从当前列表移除", "之后仍可在“已删除”中恢复"],
+      confirmLabel: "移入已删除",
+      tone: "warning",
+    }))
+  )
+    return;
   memoDeleteBusy = true;
   qs<HTMLButtonElement>("#memoDeleteButton")?.setAttribute("disabled", "true");
   try {
     await saveCurrentMemoDraft();
-    const result = await api<{ ok: boolean; memo: Memo }>(`/api/memos/${memo.id}`, { method: "DELETE" });
+    const result = await api<{ ok: boolean; memo: Memo }>(`/api/memos/${memo.id}`, {
+      method: "DELETE",
+    });
     state.memos = state.memos.filter((item) => item.id !== memo.id);
-    state.deletedMemos = [result.memo, ...state.deletedMemos.filter((item) => item.id !== result.memo.id)];
+    state.deletedMemos = [
+      result.memo,
+      ...state.deletedMemos.filter((item) => item.id !== result.memo.id),
+    ];
     clearMemoDraft(memo.id);
     state.memoStatus = "deleted";
     state.selectedMemoId = result.memo.id;
@@ -1189,7 +1780,10 @@ async function deleteSelectedMemo() {
 }
 
 /** 单据编辑里那一行调节器只对真正消费该设置的模板出现（定制B 的 PI / PO） */
-export const DOCUMENT_LOGO_INLINE_KEYS = new Set([documentLogoPlacementKey("custom-b", "PI"), documentLogoPlacementKey("custom-b", "PO")]);
+export const DOCUMENT_LOGO_INLINE_KEYS = new Set([
+  documentLogoPlacementKey("custom-b", "PI"),
+  documentLogoPlacementKey("custom-b", "PO"),
+]);
 
 async function openAdvancedExcelPanel() {
   let current = activeTradeDocument();
@@ -1204,12 +1798,17 @@ async function openAdvancedExcelPanel() {
     current = saved;
   }
   let templates: AdvancedDocumentTemplate[] = [];
-  let assets: DocumentAssetsResponse = { letterheads: [], stamps: [], signatures: [], canManage: false };
+  let assets: DocumentAssetsResponse = {
+    letterheads: [],
+    stamps: [],
+    signatures: [],
+    canManage: false,
+  };
   try {
     const [templateResult, settings, assetResult] = await Promise.all([
       api<{ templates: AdvancedDocumentTemplate[] }>("/api/trade-document-templates"),
       loadTeamSystemSettings(),
-      api<DocumentAssetsResponse>("/api/document-assets")
+      api<DocumentAssetsResponse>("/api/document-assets"),
     ]);
     templates = templateResult.templates || [];
     teamSystemSettings = settings;
@@ -1218,20 +1817,32 @@ async function openAdvancedExcelPanel() {
     toast(error instanceof Error ? error.message : "模板列表加载失败", "error");
     return;
   }
-  const available = templates.filter((template) => template.recommendedTypes.includes(current.type));
-  const selectedLetterheadId = current.letterheadId || assets.letterheads.find((item) => item.enabled && item.isDefault)?.id || "";
-  const cards = templates.map((template) => {
-    const supported = template.recommendedTypes.includes(current.type);
-    const overCapacity = !template.dynamicItems && current.items.length > template.maxItems;
-    const disabled = !supported || overCapacity;
-    const reasons = !supported ? `适用于：${template.recommendedTypes.map(documentTypeLabel).join("、")}` : overCapacity ? `当前 ${current.items.length} 项，超过模板上限 ${template.maxItems} 项` : "可用于当前单据";
-    const capabilities = [
-      template.assetCapabilities.includes("letterhead") ? "抬头" : "",
-      template.assetCapabilities.includes("productImages") ? "产品图" : "",
-      template.assetCapabilities.includes("stamp") ? "盖章" : ""
-      ,template.assetCapabilities.includes("signature") ? "签名" : ""
-    ].filter(Boolean).join(" · ");
-    return `<article class="advanced-excel-card${supported ? " is-supported" : ""}">
+  const available = templates.filter((template) =>
+    template.recommendedTypes.includes(current.type),
+  );
+  const selectedLetterheadId =
+    current.letterheadId ||
+    assets.letterheads.find((item) => item.enabled && item.isDefault)?.id ||
+    "";
+  const cards = templates
+    .map((template) => {
+      const supported = template.recommendedTypes.includes(current.type);
+      const overCapacity = !template.dynamicItems && current.items.length > template.maxItems;
+      const disabled = !supported || overCapacity;
+      const reasons = !supported
+        ? `适用于：${template.recommendedTypes.map(documentTypeLabel).join("、")}`
+        : overCapacity
+          ? `当前 ${current.items.length} 项，超过模板上限 ${template.maxItems} 项`
+          : "可用于当前单据";
+      const capabilities = [
+        template.assetCapabilities.includes("letterhead") ? "抬头" : "",
+        template.assetCapabilities.includes("productImages") ? "产品图" : "",
+        template.assetCapabilities.includes("stamp") ? "盖章" : "",
+        template.assetCapabilities.includes("signature") ? "签名" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return `<article class="advanced-excel-card${supported ? " is-supported" : ""}">
       <div class="advanced-excel-card-head"><span class="advanced-excel-category">${escapeHtml(advancedDocumentCategoryLabels[template.category])}</span><span class="advanced-excel-capacity">${template.dynamicItems ? "明细自动扩展" : `最多 ${template.maxItems} 项`}</span></div>
       <h3>${escapeHtml(template.name)}</h3><p>${escapeHtml(template.description)}</p>
       <div class="advanced-excel-types">${template.recommendedTypes.map((type) => `<span class="${type === current.type ? "is-current" : ""}">${escapeHtml(documentTypeLabel(type))}${type === current.type ? " · 当前" : ""}</span>`).join("")}</div>
@@ -1242,62 +1853,124 @@ async function openAdvancedExcelPanel() {
         <button class="btn${disabled ? "" : " primary"}" type="button" data-advanced-excel-template="${escapeHtml(template.id)}" ${disabled ? "disabled" : ""}>${disabled ? escapeHtml(reasons) : "导出 Excel"}</button>
       </div>
     </article>`;
-  }).join("");
-  openModal("高级 Excel 模式", `<div class="advanced-excel-panel">
+    })
+    .join("");
+  openModal(
+    "高级 Excel 模式",
+    `<div class="advanced-excel-panel">
     <div class="advanced-excel-intro"><div><b>${escapeHtml(current.title)}</b><span>${escapeHtml(current.number)} · ${escapeHtml(documentTypeLabel(current.type))}</span></div><strong>${current.items.length} 项明细</strong></div>
     <section class="advanced-excel-config">
-      <label><span>本次抬头</span><select id="advancedExcelLetterhead"><option value="">使用单据当前卖方资料</option>${assets.letterheads.filter((item) => item.enabled).map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === selectedLetterheadId ? "selected" : ""}>${escapeHtml(item.name)} · ${escapeHtml(item.companyName)}</option>`).join("")}</select></label>
-      <label><span>盖章</span><select id="advancedExcelStamp"><option value="">不盖章</option>${assets.stamps.filter((item) => item.enabled).map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === current.stampId ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}</select></label>
-      <label><span>签名</span><select id="advancedExcelSignature"><option value="">不签名</option>${assets.signatures.filter((item) => item.enabled).map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === current.signatureId ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}</select></label>
+      <label><span>本次抬头</span><select id="advancedExcelLetterhead"><option value="">使用单据当前卖方资料</option>${assets.letterheads
+        .filter((item) => item.enabled)
+        .map(
+          (item) =>
+            `<option value="${escapeHtml(item.id)}" ${item.id === selectedLetterheadId ? "selected" : ""}>${escapeHtml(item.name)} · ${escapeHtml(item.companyName)}</option>`,
+        )
+        .join("")}</select></label>
+      <label><span>盖章</span><select id="advancedExcelStamp"><option value="">不盖章</option>${assets.stamps
+        .filter((item) => item.enabled)
+        .map(
+          (item) =>
+            `<option value="${escapeHtml(item.id)}" ${item.id === current.stampId ? "selected" : ""}>${escapeHtml(item.name)}</option>`,
+        )
+        .join("")}</select></label>
+      <label><span>签名</span><select id="advancedExcelSignature"><option value="">不签名</option>${assets.signatures
+        .filter((item) => item.enabled)
+        .map(
+          (item) =>
+            `<option value="${escapeHtml(item.id)}" ${item.id === current.signatureId ? "selected" : ""}>${escapeHtml(item.name)}</option>`,
+        )
+        .join("")}</select></label>
       <label class="advanced-excel-image-toggle"><input id="advancedExcelProductImages" type="checkbox" ${current.includeProductImages ? "checked" : ""}><span><b>输出产品示例图</b><small>仅嵌入已上传到本系统的产品图</small></span></label>
       ${assets.canManage ? `<button class="btn" type="button" id="advancedExcelManageAssets">管理品牌资产</button>` : ""}
     </section>
     <p class="advanced-excel-note">直接套用 Excel 模板，保留原有工作表、合并单元格、边框、打印区域和公式。印章默认不输出；预览与正式导出使用同一份已保存配置。${teamSystemSettings.requireDocumentExcelApproval ? "预览无需审批；当前团队的正式导出需审批通过。" : "当前团队未启用正式导出审批，保存后即可预览和导出。"}</p>
     <div class="advanced-excel-grid">${cards || `<div class="empty-cell">暂无可用模板</div>`}</div>
-  </div>`, `<button class="btn" data-modal-close>关闭</button>`);
+  </div>`,
+    `<button class="btn" data-modal-close>关闭</button>`,
+  );
   qs<HTMLElement>("#appModal .modal")?.classList.add("advanced-excel-modal");
   const prepare = async () => {
-    const result = await api<{ document: TradeDocument }>(`/api/trade-documents/${encodeURIComponent(current.id)}/excel-options`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        letterheadId: qs<HTMLSelectElement>("#advancedExcelLetterhead")?.value || "",
-        stampId: qs<HTMLSelectElement>("#advancedExcelStamp")?.value || "",
-        signatureId: qs<HTMLSelectElement>("#advancedExcelSignature")?.value || "",
-        includeProductImages: Boolean(qs<HTMLInputElement>("#advancedExcelProductImages")?.checked)
-      })
-    });
+    const result = await api<{ document: TradeDocument }>(
+      `/api/trade-documents/${encodeURIComponent(current.id)}/excel-options`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          letterheadId: qs<HTMLSelectElement>("#advancedExcelLetterhead")?.value || "",
+          stampId: qs<HTMLSelectElement>("#advancedExcelStamp")?.value || "",
+          signatureId: qs<HTMLSelectElement>("#advancedExcelSignature")?.value || "",
+          includeProductImages: Boolean(
+            qs<HTMLInputElement>("#advancedExcelProductImages")?.checked,
+          ),
+        }),
+      },
+    );
     updateActiveDocument(result.document);
     return result.document;
   };
-  qsa<HTMLButtonElement>("[data-advanced-excel-preview]").forEach((button) => button.addEventListener("click", async () => {
-    try { await previewAdvancedExcel(await prepare(), button.dataset.advancedExcelPreview || "", button); }
-    catch (error) { toast(error instanceof Error ? error.message : "Excel 配置保存失败", "error"); }
-  }));
-  qsa<HTMLButtonElement>("[data-advanced-excel-template]").forEach((button) => button.addEventListener("click", async () => {
-    try { await downloadAdvancedExcel(await prepare(), button.dataset.advancedExcelTemplate || "", button); }
-    catch (error) { toast(error instanceof Error ? error.message : "Excel 配置保存失败", "error"); }
-  }));
-  qs<HTMLButtonElement>("#advancedExcelManageAssets")?.addEventListener("click", () => openDocumentAssetManager(assets));
+  qsa<HTMLButtonElement>("[data-advanced-excel-preview]").forEach((button) =>
+    button.addEventListener("click", async () => {
+      try {
+        await previewAdvancedExcel(
+          await prepare(),
+          button.dataset.advancedExcelPreview || "",
+          button,
+        );
+      } catch (error) {
+        toast(error instanceof Error ? error.message : "Excel 配置保存失败", "error");
+      }
+    }),
+  );
+  qsa<HTMLButtonElement>("[data-advanced-excel-template]").forEach((button) =>
+    button.addEventListener("click", async () => {
+      try {
+        await downloadAdvancedExcel(
+          await prepare(),
+          button.dataset.advancedExcelTemplate || "",
+          button,
+        );
+      } catch (error) {
+        toast(error instanceof Error ? error.message : "Excel 配置保存失败", "error");
+      }
+    }),
+  );
+  qs<HTMLButtonElement>("#advancedExcelManageAssets")?.addEventListener("click", () =>
+    openDocumentAssetManager(assets),
+  );
   if (!available.length) toast("当前单据类型暂无匹配模板，请查看支持类型", "info");
 }
 
-async function previewAdvancedExcel(tradeDocument: TradeDocument, templateId: string, button: HTMLButtonElement) {
+async function previewAdvancedExcel(
+  tradeDocument: TradeDocument,
+  templateId: string,
+  button: HTMLButtonElement,
+) {
   if (!templateId) return;
   setButtonPending(button, true, "预览", "生成中");
   try {
-    const response = await fetch(`/api/trade-documents/${encodeURIComponent(tradeDocument.id)}/preview-xlsx`, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json", ...(cookieValue("gj_csrf") ? { "x-csrf-token": cookieValue("gj_csrf") } : {}) },
-      body: JSON.stringify({ templateId })
-    });
+    const response = await fetch(
+      `/api/trade-documents/${encodeURIComponent(tradeDocument.id)}/preview-xlsx`,
+      {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "content-type": "application/json",
+          ...(cookieValue("gj_csrf") ? { "x-csrf-token": cookieValue("gj_csrf") } : {}),
+        },
+        body: JSON.stringify({ templateId }),
+      },
+    );
     if (!response.ok) {
       const body = await response.json().catch(() => ({ message: "Excel 预览失败" }));
       throw new Error(body.message || "Excel 预览失败");
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
-    openModal("Excel 单据预览", `<div class="excel-preview-shell"><div class="excel-preview-meta"><div><b>${escapeHtml(tradeDocument.title)}</b><span>${escapeHtml(tradeDocument.number)} · ${escapeHtml(documentTypeLabel(tradeDocument.type))}</span></div><span>预览由最终 Excel 生成，修改后将重新生成</span></div><iframe class="excel-preview-frame" src="${escapeHtml(url)}" title="${escapeHtml(tradeDocument.number)} Excel 预览"></iframe></div>`, `<button class="btn" type="button" id="excelPreviewEditDocument">修改单据数据</button><button class="btn" type="button" id="excelPreviewRefresh">重新生成预览</button><button class="btn primary" type="button" id="excelPreviewDownload">导出 Excel</button><button class="btn" data-modal-close>关闭预览</button>`);
+    openModal(
+      "Excel 单据预览",
+      `<div class="excel-preview-shell"><div class="excel-preview-meta"><div><b>${escapeHtml(tradeDocument.title)}</b><span>${escapeHtml(tradeDocument.number)} · ${escapeHtml(documentTypeLabel(tradeDocument.type))}</span></div><span>预览由最终 Excel 生成，修改后将重新生成</span></div><iframe class="excel-preview-frame" src="${escapeHtml(url)}" title="${escapeHtml(tradeDocument.number)} Excel 预览"></iframe></div>`,
+      `<button class="btn" type="button" id="excelPreviewEditDocument">修改单据数据</button><button class="btn" type="button" id="excelPreviewRefresh">重新生成预览</button><button class="btn primary" type="button" id="excelPreviewDownload">导出 Excel</button><button class="btn" data-modal-close>关闭预览</button>`,
+    );
     qs<HTMLElement>("#appModal .modal")?.classList.add("excel-preview-modal");
     modalDismissHandler = () => URL.revokeObjectURL(url);
     qs<HTMLButtonElement>("#excelPreviewEditDocument")?.addEventListener("click", () => {
@@ -1305,15 +1978,26 @@ async function previewAdvancedExcel(tradeDocument: TradeDocument, templateId: st
       closeModal();
       state.selectedDocumentId = tradeDocument.id;
       renderTradeDocuments(state.tradeDocuments);
-      qs<HTMLElement>("#documentStudioWorkspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      qs<HTMLElement>("#documentStudioWorkspace")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
       window.setTimeout(() => qs<HTMLInputElement>("#docTitleInput")?.focus(), 200);
       toast("修改后点击“保存配置”，系统会自动重新生成 Excel 预览", "info");
     });
     qs<HTMLButtonElement>("#excelPreviewRefresh")?.addEventListener("click", (event) => {
-      void previewAdvancedExcel(activeTradeDocument(), templateId, event.currentTarget as HTMLButtonElement);
+      void previewAdvancedExcel(
+        activeTradeDocument(),
+        templateId,
+        event.currentTarget as HTMLButtonElement,
+      );
     });
     qs<HTMLButtonElement>("#excelPreviewDownload")?.addEventListener("click", (event) => {
-      void downloadAdvancedExcel(activeTradeDocument(), templateId, event.currentTarget as HTMLButtonElement);
+      void downloadAdvancedExcel(
+        activeTradeDocument(),
+        templateId,
+        event.currentTarget as HTMLButtonElement,
+      );
     });
   } catch (error) {
     setButtonPending(button, false, "预览", "生成中");
@@ -1336,32 +2020,49 @@ export async function saveTradeDocument() {
     toast("请填写每条商品明细的品名", "error");
     return null;
   }
-  const existing = state.tradeDocuments.find((document) => document.id === state.selectedDocumentId);
+  const existing = state.tradeDocuments.find(
+    (document) => document.id === state.selectedDocumentId,
+  );
   let result: {
     document: TradeDocument;
-    dealSync?: { deal: Deal; history: QuoteHistoryRecord; changes: string[]; changed: boolean } | null;
+    dealSync?: {
+      deal: Deal;
+      history: QuoteHistoryRecord;
+      changes: string[];
+      changed: boolean;
+    } | null;
   };
   try {
-    result = await api<typeof result>(existing ? `/api/trade-documents/${existing.id}` : "/api/trade-documents", {
-      method: existing ? "PATCH" : "POST",
-      body: JSON.stringify({ ...draft, status: "ready" })
-    });
+    result = await api<typeof result>(
+      existing ? `/api/trade-documents/${existing.id}` : "/api/trade-documents",
+      {
+        method: existing ? "PATCH" : "POST",
+        body: JSON.stringify({ ...draft, status: "ready" }),
+      },
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "单据保存失败", "error");
     return null;
   }
   state.tradeDocuments = existing
-    ? state.tradeDocuments.map((document) => document.id === result.document.id ? result.document : document)
+    ? state.tradeDocuments.map((document) =>
+        document.id === result.document.id ? result.document : document,
+      )
     : [result.document, ...state.tradeDocuments];
   state.selectedDocumentId = result.document.id;
   renderTradeDocuments(state.tradeDocuments);
   if (result.dealSync?.deal) {
-    state.deals = state.deals.map((deal) => deal.id === result.dealSync!.deal.id ? result.dealSync!.deal : deal);
-    if (!state.deals.some((deal) => deal.id === result.dealSync!.deal.id)) state.deals.unshift(result.dealSync.deal);
+    state.deals = state.deals.map((deal) =>
+      deal.id === result.dealSync!.deal.id ? result.dealSync!.deal : deal,
+    );
+    if (!state.deals.some((deal) => deal.id === result.dealSync!.deal.id))
+      state.deals.unshift(result.dealSync.deal);
     await refreshDealsData(false);
-    toast(result.dealSync.changed
-      ? `单据已保存，商机已同步 ${result.dealSync.deal.items?.length || 0} 项产品及 ${formatDocumentMoney(result.dealSync.deal.amount, result.dealSync.deal.currency)}`
-      : "单据已保存，报价内容未变化，无需重复记录");
+    toast(
+      result.dealSync.changed
+        ? `单据已保存，商机已同步 ${result.dealSync.deal.items?.length || 0} 项产品及 ${formatDocumentMoney(result.dealSync.deal.amount, result.dealSync.deal.currency)}`
+        : "单据已保存，报价内容未变化，无需重复记录",
+    );
   } else {
     toast("单据配置已保存到数据库");
   }
@@ -1386,8 +2087,20 @@ let databaseMaintenancePollTimer = 0;
 let databaseCancelRequested = false;
 export let databaseLogFollow = true;
 
-export function appendDatabaseLocalEvent(stage: string, message: string, level: DatabaseMaintenanceEvent["level"] = "info", table = "") {
-  databaseLocalEvents.push({ id: `dbel_${crypto.randomUUID()}`, at: new Date().toISOString(), level, stage, table, message });
+export function appendDatabaseLocalEvent(
+  stage: string,
+  message: string,
+  level: DatabaseMaintenanceEvent["level"] = "info",
+  table = "",
+) {
+  databaseLocalEvents.push({
+    id: `dbel_${crypto.randomUUID()}`,
+    at: new Date().toISOString(),
+    level,
+    stage,
+    table,
+    message,
+  });
   databaseLocalEvents = databaseLocalEvents.slice(-500);
   renderDatabaseStream();
 }
@@ -1395,21 +2108,50 @@ export function appendDatabaseLocalEvent(stage: string, message: string, level: 
 export function renderDatabaseHistory() {
   const tbody = qs<HTMLElement>("#databaseMaintenanceHistory");
   if (!tbody) return;
-  tbody.innerHTML = databaseMaintenanceJobs.length ? databaseMaintenanceJobs.map((job) => {
-    const rows = job.type === "migration" ? `${Number(job.importedRows || 0).toLocaleString()} 写入` : `${job.processedTables}/${job.totalTables} 张表`;
-    const file = job.fileName ? `${escapeHtml(job.fileName)}${job.fileSize ? `<small>${formatFileSize(job.fileSize)}</small>` : ""}` : "--";
-    const download = job.type === "backup" && job.status === "completed" ? `<button class="btn" data-database-download="${escapeHtml(job.id)}">下载</button>` : "";
-    const remove = job.type === "backup" && !["queued", "running"].includes(job.status) ? `<button class="btn danger" data-database-delete="${escapeHtml(job.id)}" title="删除备份">删除</button>` : "";
-    return `<tr data-database-job="${escapeHtml(job.id)}"><td><b>${escapeHtml(job.fileName || job.id)}</b><small>${escapeHtml(job.id)}</small></td><td>${databaseJobTypeLabel(job.type)}</td><td>${databaseJobStatusLabel(job.status)}</td><td>${rows}</td><td>${file}</td><td>${new Date(job.createdAt).toLocaleString("zh-CN", { hour12: false })}</td><td><div class="database-history-actions"><button class="btn" data-database-open="${escapeHtml(job.id)}">查看</button>${download}${remove}</div></td></tr>`;
-  }).join("") : `<tr><td colspan="7" class="empty-cell">暂无维护记录</td></tr>`;
-  qsa<HTMLButtonElement>("[data-database-open]", tbody).forEach((button) => button.addEventListener("click", () => {
-    databaseCurrentJob = databaseMaintenanceJobs.find((job) => job.id === button.dataset.databaseOpen) || null;
-    databaseLocalEvents = [];
-    renderMysqlImport();
-    if (databaseCurrentJob && ["queued", "running"].includes(databaseCurrentJob.status)) pollDatabaseJob(databaseCurrentJob);
-  }));
-  qsa<HTMLButtonElement>("[data-database-download]", tbody).forEach((button) => button.addEventListener("click", () => void downloadDatabaseBackup(button.dataset.databaseDownload || "")));
-  qsa<HTMLButtonElement>("[data-database-delete]", tbody).forEach((button) => button.addEventListener("click", () => void removeDatabaseBackup(button.dataset.databaseDelete || "")));
+  tbody.innerHTML = databaseMaintenanceJobs.length
+    ? databaseMaintenanceJobs
+        .map((job) => {
+          const rows =
+            job.type === "migration"
+              ? `${Number(job.importedRows || 0).toLocaleString()} 写入`
+              : `${job.processedTables}/${job.totalTables} 张表`;
+          const file = job.fileName
+            ? `${escapeHtml(job.fileName)}${job.fileSize ? `<small>${formatFileSize(job.fileSize)}</small>` : ""}`
+            : "--";
+          const download =
+            job.type === "backup" && job.status === "completed"
+              ? `<button class="btn" data-database-download="${escapeHtml(job.id)}">下载</button>`
+              : "";
+          const remove =
+            job.type === "backup" && !["queued", "running"].includes(job.status)
+              ? `<button class="btn danger" data-database-delete="${escapeHtml(job.id)}" title="删除备份">删除</button>`
+              : "";
+          return `<tr data-database-job="${escapeHtml(job.id)}"><td><b>${escapeHtml(job.fileName || job.id)}</b><small>${escapeHtml(job.id)}</small></td><td>${databaseJobTypeLabel(job.type)}</td><td>${databaseJobStatusLabel(job.status)}</td><td>${rows}</td><td>${file}</td><td>${new Date(job.createdAt).toLocaleString("zh-CN", { hour12: false })}</td><td><div class="database-history-actions"><button class="btn" data-database-open="${escapeHtml(job.id)}">查看</button>${download}${remove}</div></td></tr>`;
+        })
+        .join("")
+    : `<tr><td colspan="7" class="empty-cell">暂无维护记录</td></tr>`;
+  qsa<HTMLButtonElement>("[data-database-open]", tbody).forEach((button) =>
+    button.addEventListener("click", () => {
+      databaseCurrentJob =
+        databaseMaintenanceJobs.find((job) => job.id === button.dataset.databaseOpen) || null;
+      databaseLocalEvents = [];
+      renderMysqlImport();
+      if (databaseCurrentJob && ["queued", "running"].includes(databaseCurrentJob.status))
+        pollDatabaseJob(databaseCurrentJob);
+    }),
+  );
+  qsa<HTMLButtonElement>("[data-database-download]", tbody).forEach((button) =>
+    button.addEventListener(
+      "click",
+      () => void downloadDatabaseBackup(button.dataset.databaseDownload || ""),
+    ),
+  );
+  qsa<HTMLButtonElement>("[data-database-delete]", tbody).forEach((button) =>
+    button.addEventListener(
+      "click",
+      () => void removeDatabaseBackup(button.dataset.databaseDelete || ""),
+    ),
+  );
 }
 
 async function prepareMysqlImportFile(file: File) {
@@ -1426,12 +2168,25 @@ async function prepareMysqlImportFile(file: File) {
     const [sql, sha256] = await Promise.all([readMysqlDumpFile(file), sha256File(file)]);
     const plan = parseMysqlDump(sql);
     mysqlImportSelection = { file, plan, sha256 };
-    appendDatabaseLocalEvent("parse", `解析完成：${Object.keys(plan.tableRows).length} 张表、${plan.rowCount} 条记录`, "success");
-    if (plan.ignoredStatements) appendDatabaseLocalEvent("parse", `已忽略 ${plan.ignoredStatements} 条结构或控制语句`, "warning");
+    appendDatabaseLocalEvent(
+      "parse",
+      `解析完成：${Object.keys(plan.tableRows).length} 张表、${plan.rowCount} 条记录`,
+      "success",
+    );
+    if (plan.ignoredStatements)
+      appendDatabaseLocalEvent(
+        "parse",
+        `已忽略 ${plan.ignoredStatements} 条结构或控制语句`,
+        "warning",
+      );
     setMysqlImportProgress(0, plan.rowCount, "等待迁移");
     renderMysqlImport();
   } catch (error) {
-    appendDatabaseLocalEvent("parse", error instanceof Error ? error.message : "MySQL 文件解析失败", "error");
+    appendDatabaseLocalEvent(
+      "parse",
+      error instanceof Error ? error.message : "MySQL 文件解析失败",
+      "error",
+    );
     setMysqlImportProgress(0, 1, "文件无法解析");
     renderMysqlImport();
     toast(error instanceof Error ? error.message : "MySQL 文件解析失败", "error");
@@ -1455,7 +2210,9 @@ async function startMysqlImport() {
   renderMysqlImport();
   try {
     const headers = mysqlImportHeaders();
-    const schema = await api<{ tables: Record<string, { columns: string[]; primaryKeys: string[] }> }>("/api/system/database-import/schema", { headers });
+    const schema = await api<{
+      tables: Record<string, { columns: string[]; primaryKeys: string[] }>;
+    }>("/api/system/database-import/schema", { headers });
     const created = await api<{ job: DatabaseMaintenanceJob }>("/api/system/database-import/jobs", {
       method: "POST",
       headers,
@@ -1463,10 +2220,13 @@ async function startMysqlImport() {
         fileName: selection.file.name,
         fileSize: selection.file.size,
         fileSha256: selection.sha256,
-        conflictMode: qs<HTMLSelectElement>("#mysqlImportConflict")?.value === "overwrite" ? "overwrite" : "skip",
+        conflictMode:
+          qs<HTMLSelectElement>("#mysqlImportConflict")?.value === "overwrite"
+            ? "overwrite"
+            : "skip",
         tableRows: selection.plan.tableRows,
-        ignoredStatements: selection.plan.ignoredStatements
-      })
+        ignoredStatements: selection.plan.ignoredStatements,
+      }),
     });
     jobId = created.job.id;
     databaseCurrentJob = { ...created.job, type: "migration" } as DatabaseMaintenanceJob;
@@ -1481,22 +2241,34 @@ async function startMysqlImport() {
       if (databaseCancelRequested) throw new Error("迁移已取消");
       const left = (remaining.get(batch.table) || 1) - 1;
       remaining.set(batch.table, left);
-      const response = await api<{ result: { imported: number; skipped: number; failed: number }; job: DatabaseMaintenanceJob }>(`/api/system/database-import/jobs/${encodeURIComponent(jobId)}/batches`, {
+      const response = await api<{
+        result: { imported: number; skipped: number; failed: number };
+        job: DatabaseMaintenanceJob;
+      }>(`/api/system/database-import/jobs/${encodeURIComponent(jobId)}/batches`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ ...batch, tableComplete: left === 0 })
+        body: JSON.stringify({ ...batch, tableComplete: left === 0 }),
       });
       databaseCurrentJob = { ...response.job, type: "migration" };
       renderMysqlImport();
     }
-    const completed = await api<{ job: DatabaseMaintenanceJob; restartScheduled: boolean }>(`/api/system/database-import/jobs/${encodeURIComponent(jobId)}/complete`, {
-      method: "POST",
-      headers,
-      body: "{}"
-    });
+    const completed = await api<{ job: DatabaseMaintenanceJob; restartScheduled: boolean }>(
+      `/api/system/database-import/jobs/${encodeURIComponent(jobId)}/complete`,
+      {
+        method: "POST",
+        headers,
+        body: "{}",
+      },
+    );
     databaseCurrentJob = { ...completed.job, type: "migration" };
-    appendDatabaseLocalEvent("completed", `迁移完成：写入 ${completed.job.importedRows || 0}，跳过 ${completed.job.skippedRows || 0}`, "success");
-    toast(`已写入 ${completed.job.importedRows || 0} 条，跳过 ${completed.job.skippedRows || 0} 条`);
+    appendDatabaseLocalEvent(
+      "completed",
+      `迁移完成：写入 ${completed.job.importedRows || 0}，跳过 ${completed.job.skippedRows || 0}`,
+      "success",
+    );
+    toast(
+      `已写入 ${completed.job.importedRows || 0} 条，跳过 ${completed.job.skippedRows || 0} 条`,
+    );
     await refreshDatabaseMaintenance();
     if (completed.restartScheduled) void waitForMysqlImportRestart();
     else toast("请重启本地后端以载入迁移数据");
@@ -1505,11 +2277,18 @@ async function startMysqlImport() {
       await api(`/api/system/database-import/jobs/${encodeURIComponent(jobId)}/fail`, {
         method: "POST",
         headers: mysqlImportHeaders(),
-        body: JSON.stringify({ message: error instanceof Error ? error.message : "数据库迁移失败" })
+        body: JSON.stringify({
+          message: error instanceof Error ? error.message : "数据库迁移失败",
+        }),
       }).catch(() => null);
     }
-    appendDatabaseLocalEvent(databaseCancelRequested ? "cancelled" : "failed", error instanceof Error ? error.message : "数据库迁移失败", databaseCancelRequested ? "warning" : "error");
-    if (!databaseCancelRequested) toast(error instanceof Error ? error.message : "数据库迁移失败", "error");
+    appendDatabaseLocalEvent(
+      databaseCancelRequested ? "cancelled" : "failed",
+      error instanceof Error ? error.message : "数据库迁移失败",
+      databaseCancelRequested ? "warning" : "error",
+    );
+    if (!databaseCancelRequested)
+      toast(error instanceof Error ? error.message : "数据库迁移失败", "error");
     await refreshDatabaseMaintenance();
   } finally {
     mysqlImportRunning = false;
@@ -1521,7 +2300,9 @@ function pollDatabaseJob(job: DatabaseMaintenanceJob) {
   window.clearInterval(databaseMaintenancePollTimer);
   databaseMaintenancePollTimer = window.setInterval(async () => {
     try {
-      const response = await api<{ job: DatabaseMaintenanceJob }>(databaseJobEndpoint(job), { headers: mysqlImportHeaders() });
+      const response = await api<{ job: DatabaseMaintenanceJob }>(databaseJobEndpoint(job), {
+        headers: mysqlImportHeaders(),
+      });
       databaseCurrentJob = { ...response.job, type: job.type };
       renderMysqlImport();
       if (!["queued", "running"].includes(response.job.status)) {
@@ -1549,12 +2330,19 @@ async function startDatabaseBackup() {
   databaseCancelRequested = false;
   appendDatabaseLocalEvent("queued", "正在创建数据库备份任务");
   try {
-    const response = await api<{ job: DatabaseMaintenanceJob }>("/api/system/database-backups/jobs", { method: "POST", headers: mysqlImportHeaders(), body: "{}" });
+    const response = await api<{ job: DatabaseMaintenanceJob }>(
+      "/api/system/database-backups/jobs",
+      { method: "POST", headers: mysqlImportHeaders(), body: "{}" },
+    );
     databaseCurrentJob = { ...response.job, type: "backup" };
     renderMysqlImport();
     pollDatabaseJob(databaseCurrentJob);
   } catch (error) {
-    appendDatabaseLocalEvent("failed", error instanceof Error ? error.message : "数据库备份启动失败", "error");
+    appendDatabaseLocalEvent(
+      "failed",
+      error instanceof Error ? error.message : "数据库备份启动失败",
+      "error",
+    );
     toast(error instanceof Error ? error.message : "数据库备份启动失败", "error");
   }
 }
@@ -1563,11 +2351,16 @@ async function cancelDatabaseMaintenanceTask() {
   const job = databaseCurrentJob;
   if (!job || !["queued", "running"].includes(job.status)) return;
   databaseCancelRequested = true;
-  const path = job.type === "backup"
-    ? `/api/system/database-backups/jobs/${encodeURIComponent(job.id)}/cancel`
-    : `/api/system/database-import/jobs/${encodeURIComponent(job.id)}/cancel`;
+  const path =
+    job.type === "backup"
+      ? `/api/system/database-backups/jobs/${encodeURIComponent(job.id)}/cancel`
+      : `/api/system/database-import/jobs/${encodeURIComponent(job.id)}/cancel`;
   try {
-    const response = await api<{ job: DatabaseMaintenanceJob }>(path, { method: "POST", headers: mysqlImportHeaders(), body: "{}" });
+    const response = await api<{ job: DatabaseMaintenanceJob }>(path, {
+      method: "POST",
+      headers: mysqlImportHeaders(),
+      body: "{}",
+    });
     databaseCurrentJob = { ...response.job, type: job.type };
     window.clearInterval(databaseMaintenancePollTimer);
     appendDatabaseLocalEvent("cancelled", "任务已停止", "warning");
@@ -1578,14 +2371,20 @@ async function cancelDatabaseMaintenanceTask() {
 }
 
 async function removeDatabaseBackup(id: string) {
-  if (!await confirmAction({
-    title: "删除服务器本地备份",
-    message: "该备份文件将从服务器永久删除。",
-    consequences: ["无法再使用此备份恢复数据库", "删除后无法撤销"],
-    confirmLabel: "永久删除备份"
-  })) return;
+  if (
+    !(await confirmAction({
+      title: "删除服务器本地备份",
+      message: "该备份文件将从服务器永久删除。",
+      consequences: ["无法再使用此备份恢复数据库", "删除后无法撤销"],
+      confirmLabel: "永久删除备份",
+    }))
+  )
+    return;
   try {
-    await api(`/api/system/database-backups/jobs/${encodeURIComponent(id)}`, { method: "DELETE", headers: mysqlImportHeaders() });
+    await api(`/api/system/database-backups/jobs/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: mysqlImportHeaders(),
+    });
     if (databaseCurrentJob?.id === id) databaseCurrentJob = null;
     await refreshDatabaseMaintenance();
     toast("备份已删除");
@@ -1596,7 +2395,6 @@ async function removeDatabaseBackup(id: string) {
 export let productViewMode: "grid" | "list" = "grid";
 
 export let editingShipmentId: string | null = null;
-let pendingTrackingImage: string = "";
 export let pendingTrackingImageUrl: string = "";
 export let logLevelFilterValue = "";
 export let logCategoryFilterValue = "";
@@ -1609,7 +2407,10 @@ export function openShipmentModal(shipment?: Shipment) {
   const modal = qs<HTMLElement>("#shipmentModal");
   const title = qs<HTMLElement>("#shipmentModalTitle");
   if (title) title.textContent = shipment ? "编辑发货单" : "新增发货单";
-  const set = (sel: string, val: string) => { const el = qs<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(sel); if (el) el.value = val || ""; };
+  const set = (sel: string, val: string) => {
+    const el = qs<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(sel);
+    if (el) el.value = val || "";
+  };
   set("#shipmentNo", shipment?.shipmentNo || "");
   set("#shipmentStatus", shipment?.status || "draft");
   set("#shipmentCourier", shipment?.courier || "");
@@ -1624,24 +2425,34 @@ export function openShipmentModal(shipment?: Shipment) {
   if (dealIdEl) dealIdEl.value = shipment?.dealId || "";
   if (dealSearchEl) dealSearchEl.value = shipment?.dealTitle || "";
   if (customerEl) customerEl.value = shipment?.customerName || "";
-  if (hint) { hint.textContent = shipment?.dealTitle ? `已关联：${shipment.dealTitle}` : "未选择"; hint.style.color = "var(--muted)"; }
-  const destinationDefaults = shipmentDestinationDefaults(shipment?.dealId || "", shipment?.customerName || "");
+  if (hint) {
+    hint.textContent = shipment?.dealTitle ? `已关联：${shipment.dealTitle}` : "未选择";
+    hint.style.color = "var(--muted)";
+  }
+  const destinationDefaults = shipmentDestinationDefaults(
+    shipment?.dealId || "",
+    shipment?.customerName || "",
+  );
   set("#shipmentDestinationCountry", shipment?.destinationCountry || destinationDefaults.country);
   set("#shipmentDestinationPort", shipment?.destinationPort || destinationDefaults.port);
   set("#shipmentDestinationAddress", shipment?.destinationAddress || destinationDefaults.address);
 
-  pendingTrackingImage = "";
   pendingTrackingImageUrl = shipment?.trackingImageUrl || "";
   const preview = qs<HTMLElement>("#shipmentOcrPreview");
   const img = qs<HTMLImageElement>("#shipmentOcrImg");
   const ocrHint = qs<HTMLElement>("#shipmentOcrHint");
   if (preview) preview.hidden = !pendingTrackingImageUrl;
-  if (img && pendingTrackingImageUrl) img.src = pendingTrackingImageUrl.startsWith("http") ? pendingTrackingImageUrl : `${location.origin}${pendingTrackingImageUrl}`;
+  if (img && pendingTrackingImageUrl)
+    img.src = pendingTrackingImageUrl.startsWith("http")
+      ? pendingTrackingImageUrl
+      : `${location.origin}${pendingTrackingImageUrl}`;
   if (ocrHint) ocrHint.textContent = "";
 
   const tbody = qs<HTMLElement>("#shipmentItemBody");
   if (tbody) tbody.innerHTML = "";
-  (shipment?.items && shipment.items.length ? shipment.items : []).forEach((it) => addShipmentItemRow(it));
+  (shipment?.items && shipment.items.length ? shipment.items : []).forEach((it) =>
+    addShipmentItemRow(it),
+  );
 
   const del = qs<HTMLButtonElement>("#shipmentDeleteButton");
   if (del) del.hidden = !shipment;
@@ -1653,7 +2464,6 @@ export function closeShipmentModal() {
   const modal = qs<HTMLElement>("#shipmentModal");
   if (modal) modal.classList.remove("active");
   editingShipmentId = null;
-  pendingTrackingImage = "";
   pendingTrackingImageUrl = "";
 }
 
@@ -1662,25 +2472,38 @@ async function runShipmentOcr() {
   const file = fileInput?.files?.[0];
   const hint = qs<HTMLElement>("#shipmentOcrHint");
   const btn = qs<HTMLButtonElement>("#shipmentOcrButton");
-  if (!file) { if (hint) hint.textContent = "请先选择运单号图片"; return; }
+  if (!file) {
+    if (hint) hint.textContent = "请先选择运单号图片";
+    return;
+  }
   const dataUrl = await new Promise<string>((resolve) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = () => resolve("");
     reader.readAsDataURL(file);
   });
-  if (!dataUrl) { if (hint) hint.textContent = "图片读取失败"; return; }
-  pendingTrackingImage = dataUrl;
+  if (!dataUrl) {
+    if (hint) hint.textContent = "图片读取失败";
+    return;
+  }
   const preview = qs<HTMLElement>("#shipmentOcrPreview");
   const img = qs<HTMLImageElement>("#shipmentOcrImg");
   if (preview) preview.hidden = false;
   if (img) img.src = dataUrl;
-  if (btn) { btn.disabled = true; btn.textContent = "识别中…"; }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "识别中…";
+  }
   if (hint) hint.textContent = "AI 正在识别运单号…";
   try {
-    const result = await api<{ ok: boolean; trackingCode: string; imageUrl: string; message?: string }>("/api/tools/shipments/ocr", {
+    const result = await api<{
+      ok: boolean;
+      trackingCode: string;
+      imageUrl: string;
+      message?: string;
+    }>("/api/tools/shipments/ocr", {
       method: "POST",
-      body: JSON.stringify({ image: dataUrl, mime: file.type || "image/png" })
+      body: JSON.stringify({ image: dataUrl, mime: file.type || "image/png" }),
     });
     if (result.ok && result.trackingCode) {
       const codeEl = qs<HTMLInputElement>("#shipmentTrackingCode");
@@ -1691,9 +2514,13 @@ async function runShipmentOcr() {
       if (hint) hint.textContent = (result.message || "未能识别") + "，请手动填写运单号";
     }
   } catch (err) {
-    if (hint) hint.textContent = (err instanceof Error ? err.message : "识别失败") + "，请手动填写运单号";
+    if (hint)
+      hint.textContent = (err instanceof Error ? err.message : "识别失败") + "，请手动填写运单号";
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "AI 识别"; }
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "AI 识别";
+    }
   }
 }
 
@@ -1715,25 +2542,44 @@ export function renderProspectList() {
   const filtered = prospectFilteredRows();
   const pageCount = Math.max(1, Math.ceil(filtered.length / PROSPECT_PAGE_SIZE));
   state.prospectPage = Math.min(Math.max(1, state.prospectPage), pageCount);
-  const pageRows = filtered.slice((state.prospectPage - 1) * PROSPECT_PAGE_SIZE, state.prospectPage * PROSPECT_PAGE_SIZE);
-  state.selectedProspectIds = state.selectedProspectIds.filter((id) => all.some((item) => item.id === id));
-  if (!state.selectedProspectId || !all.some((item) => item.id === state.selectedProspectId)) state.selectedProspectId = pageRows[0]?.id || filtered[0]?.id || null;
-  if (total) total.textContent = filtered.length === all.length ? `${all.length} 条候选` : `${filtered.length} 条显示 · ${all.length} 条总计`;
+  const pageRows = filtered.slice(
+    (state.prospectPage - 1) * PROSPECT_PAGE_SIZE,
+    state.prospectPage * PROSPECT_PAGE_SIZE,
+  );
+  state.selectedProspectIds = state.selectedProspectIds.filter((id) =>
+    all.some((item) => item.id === id),
+  );
+  if (!state.selectedProspectId || !all.some((item) => item.id === state.selectedProspectId))
+    state.selectedProspectId = pageRows[0]?.id || filtered[0]?.id || null;
+  if (total)
+    total.textContent =
+      filtered.length === all.length
+        ? `${all.length} 条候选`
+        : `${filtered.length} 条显示 · ${all.length} 条总计`;
   if (preview) preview.textContent = String(all.filter((item) => item.status === "preview").length);
-  if (contactable) contactable.textContent = String(all.filter((item) => item.status === "contactable").length);
-  if (contacted) contacted.textContent = String(all.filter((item) => item.status === "contacted").length);
+  if (contactable)
+    contactable.textContent = String(all.filter((item) => item.status === "contactable").length);
+  if (contacted)
+    contacted.textContent = String(all.filter((item) => item.status === "contacted").length);
   if (synced) synced.textContent = String(all.filter((item) => item.status === "synced").length);
-  if (excluded) excluded.textContent = String(all.filter((item) => item.status === "excluded").length);
+  if (excluded)
+    excluded.textContent = String(all.filter((item) => item.status === "excluded").length);
   const selectedCount = qs<HTMLElement>("#prospectSelectedCount");
   if (selectedCount) selectedCount.textContent = `已选 ${state.selectedProspectIds.length} 条`;
   const pageSelect = qs<HTMLInputElement>("#prospectSelectPage");
   if (pageSelect) {
-    pageSelect.checked = Boolean(pageRows.length) && pageRows.every((item) => state.selectedProspectIds.includes(item.id));
-    pageSelect.indeterminate = pageRows.some((item) => state.selectedProspectIds.includes(item.id)) && !pageSelect.checked;
+    pageSelect.checked =
+      Boolean(pageRows.length) &&
+      pageRows.every((item) => state.selectedProspectIds.includes(item.id));
+    pageSelect.indeterminate =
+      pageRows.some((item) => state.selectedProspectIds.includes(item.id)) && !pageSelect.checked;
   }
   const pageSummary = qs<HTMLElement>("#prospectPageSummary");
   const pageNumber = qs<HTMLElement>("#prospectPageNumber");
-  if (pageSummary) pageSummary.textContent = filtered.length ? `第 ${(state.prospectPage - 1) * PROSPECT_PAGE_SIZE + 1}-${Math.min(state.prospectPage * PROSPECT_PAGE_SIZE, filtered.length)} 条，共 ${filtered.length} 条` : "0 条结果";
+  if (pageSummary)
+    pageSummary.textContent = filtered.length
+      ? `第 ${(state.prospectPage - 1) * PROSPECT_PAGE_SIZE + 1}-${Math.min(state.prospectPage * PROSPECT_PAGE_SIZE, filtered.length)} 条，共 ${filtered.length} 条`
+      : "0 条结果";
   if (pageNumber) pageNumber.textContent = `${state.prospectPage} / ${pageCount}`;
   const prev = qs<HTMLButtonElement>("#prospectPrevPage");
   const next = qs<HTMLButtonElement>("#prospectNextPage");
@@ -1747,7 +2593,9 @@ export function renderProspectList() {
     assigneeSelect.innerHTML = `<option value="">选择业务员</option>${state.prospectAssignees.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`).join("")}`;
   }
   if (assignButton) assignButton.hidden = !canAssign;
-  qsa<HTMLButtonElement>("[data-prospect-filter]").forEach((button) => button.classList.toggle("active", button.dataset.prospectFilter === state.prospectFilter));
+  qsa<HTMLButtonElement>("[data-prospect-filter]").forEach((button) =>
+    button.classList.toggle("active", button.dataset.prospectFilter === state.prospectFilter),
+  );
   const buyerOnlyToggle = qs<HTMLButtonElement>("#prospectBuyerOnlyToggle");
   if (buyerOnlyToggle) {
     buyerOnlyToggle.classList.toggle("active", state.prospectBuyerOnly);
@@ -1767,13 +2615,16 @@ export function renderProspectList() {
   const sortSelect = qs<HTMLSelectElement>("#prospectSortSelect");
   if (sortSelect) sortSelect.value = state.prospectSort;
   if (rows) {
-    rows.innerHTML = pageRows.length ? pageRows.map((item) => {
-      const score = leadFinderScore(item);
-      const status = prospectStatusMeta(item);
-      const contactDisplay = websiteContactDisplay(item);
-      const contactAttempt = latestContactEnrichment(item);
-      const contactRunning = contactAttempt?.status === "queued" || contactAttempt?.status === "running";
-      return `
+    rows.innerHTML = pageRows.length
+      ? pageRows
+          .map((item) => {
+            const score = leadFinderScore(item);
+            const status = prospectStatusMeta(item);
+            const contactDisplay = websiteContactDisplay(item);
+            const contactAttempt = latestContactEnrichment(item);
+            const contactRunning =
+              contactAttempt?.status === "queued" || contactAttempt?.status === "running";
+            return `
         <article class="prospect-item ${item.id === state.selectedProspectId ? "active" : ""}" data-prospect-id="${escapeHtml(item.id)}">
           <input type="checkbox" data-prospect-select="${escapeHtml(item.id)}" ${state.selectedProspectIds.includes(item.id) ? "checked" : ""} aria-label="选择 ${escapeHtml(item.company)}">
           <div class="prospect-item-main" data-prospect-open="${escapeHtml(item.id)}" role="button" tabindex="0">
@@ -1782,22 +2633,30 @@ export function renderProspectList() {
             <small>${escapeHtml(item.country || "国家待确认")} · ${escapeHtml(websiteDomain(item.website || ""))}</small>
             <div class="prospect-meta-row">${badge(status.label, status.tone)}${prospectBuyerRoleBadge(item)}${prospectEmailEligibilityBadge(item)}${item.lastDevelopmentEmailAt ? badge("已发开发信", "green") : ""}${prospectResearchRunning(item) ? researchRunningBadgeHtml() : ""}</div>
             <div class="prospect-contact-quick-row">
-              ${contactDisplay.tone === "ready"
-                ? `<span class="prospect-contact-ready">已找到 · ${escapeHtml(contactDisplay.value)}</span>`
-                : `<button class="prospect-contact-quick" type="button" data-prospect-contact="${escapeHtml(item.id)}" ${contactRunning ? "disabled" : ""}>${contactRunning ? "查询中" : "查联系方式"}</button>`}
+              ${
+                contactDisplay.tone === "ready"
+                  ? `<span class="prospect-contact-ready">已找到 · ${escapeHtml(contactDisplay.value)}</span>`
+                  : `<button class="prospect-contact-quick" type="button" data-prospect-contact="${escapeHtml(item.id)}" ${contactRunning ? "disabled" : ""}>${contactRunning ? "查询中" : "查联系方式"}</button>`
+              }
             </div>
             <span class="prospect-next-action">下一步：${escapeHtml(status.action)}</span>
             <div class="prospect-joined-at"><span>加入搜客清单</span><time datetime="${escapeHtml(item.shortlistedAt || item.createdAt)}" title="${escapeHtml(formatProspectJoinedAt(item.shortlistedAt || item.createdAt))}">${escapeHtml(formatProspectJoinedAt(item.shortlistedAt || item.createdAt))}</time></div>
           </div>
         </article>
       `;
-    }).join("") : `<div class="empty-cell">${state.prospectBuyerOnly
-      ? "没有带「决策人/采购人邮箱」的候选。CLI 获客已按这个口径入库，历史候选需补到具名邮箱后才会出现在这里。"
-      : "搜客清单暂无匹配记录。请从当前搜索结果中勾选候选加入。"}</div>`;
+          })
+          .join("")
+      : `<div class="empty-cell">${
+          state.prospectBuyerOnly
+            ? "没有带「决策人/采购人邮箱」的候选。CLI 获客已按这个口径入库，历史候选需补到具名邮箱后才会出现在这里。"
+            : "搜客清单暂无匹配记录。请从当前搜索结果中勾选候选加入。"
+        }</div>`;
     qsa<HTMLInputElement>("[data-prospect-select]", rows).forEach((input) => {
       input.addEventListener("change", () => {
         const id = input.dataset.prospectSelect || "";
-        state.selectedProspectIds = input.checked ? [...new Set([...state.selectedProspectIds, id])] : state.selectedProspectIds.filter((item) => item !== id);
+        state.selectedProspectIds = input.checked
+          ? [...new Set([...state.selectedProspectIds, id])]
+          : state.selectedProspectIds.filter((item) => item !== id);
         renderProspectList();
       });
     });
@@ -1823,7 +2682,9 @@ export function renderProspectList() {
     qsa<HTMLButtonElement>("[data-prospect-contact]", rows).forEach((button) => {
       button.addEventListener("click", (event) => {
         event.stopPropagation();
-        const item = state.websiteOpportunities.find((row) => row.id === button.dataset.prospectContact);
+        const item = state.websiteOpportunities.find(
+          (row) => row.id === button.dataset.prospectContact,
+        );
         if (item) {
           state.selectedProspectId = item.id;
           void startContactEnrichment(item, button);
@@ -1852,7 +2713,7 @@ async function runLeadAiParse(): Promise<boolean> {
     try {
       const result = await api<LeadAiParsed>("/api/lead-finder/parse-goal", {
         method: "POST",
-        body: JSON.stringify({ goal })
+        body: JSON.stringify({ goal }),
       });
       leadAiParsed = result;
       leadAiParseLastError = "";
@@ -1863,7 +2724,10 @@ async function runLeadAiParse(): Promise<boolean> {
       clearLeadAiPreview(true);
       const detail = err instanceof Error ? err.message : "模型未返回可用结果";
       leadAiParseLastError = detail;
-      toast(`${detail.startsWith("AI 解析失败") ? detail : `AI 解析失败：${detail}`}，未生成解析结果`, "error");
+      toast(
+        `${detail.startsWith("AI 解析失败") ? detail : `AI 解析失败：${detail}`}，未生成解析结果`,
+        "error",
+      );
       return false;
     } finally {
       if (btn) {
@@ -1884,7 +2748,9 @@ function clearLeadAiPreview(silent = false) {
   const preview = qs<HTMLElement>("#leadAiPreview");
   if (preview) {
     preview.hidden = true;
-    preview.querySelectorAll<HTMLInputElement>("input").forEach((el) => { el.value = ""; });
+    preview.querySelectorAll<HTMLInputElement>("input").forEach((el) => {
+      el.value = "";
+    });
     const ct = qs<HTMLSelectElement>("#leadAiCustomerType");
     if (ct) ct.value = "*";
   }
@@ -1908,21 +2774,28 @@ export function renderLeadFinderResultView() {
   if (reconciliation) {
     const data = report?.summary;
     reconciliation.hidden = !data || removedTotal < 1;
-    reconciliation.innerHTML = data && removedTotal > 0 ? `
+    reconciliation.innerHTML =
+      data && removedTotal > 0
+        ? `
       <div><b>来源返回 ${data.providerRawCount} 条，${data.candidateCount} 条进入候选池，${removedTotal} 条已分流</b><span>${escapeHtml(leadFinderRemovalSummary(report))}</span></div>
       <button type="button" data-lead-open-cleaning>查看处理原因</button>
-    ` : "";
-    qs<HTMLButtonElement>("[data-lead-open-cleaning]", reconciliation)?.addEventListener("click", () => {
-      leadFinderResultView = "cleaning";
-      leadFinderCleaningFilter = "all";
-      renderLeadFinderResultView();
-    });
+    `
+        : "";
+    qs<HTMLButtonElement>("[data-lead-open-cleaning]", reconciliation)?.addEventListener(
+      "click",
+      () => {
+        leadFinderResultView = "cleaning";
+        leadFinderCleaningFilter = "all";
+        renderLeadFinderResultView();
+      },
+    );
   }
-  if (scope) scope.textContent = cleaning
-    ? "逐条追溯当前任务的管线处置"
-    : currentJob
-      ? `当前搜索 · ${currentJob.title}`
-      : "启动搜索后，这里只显示本次结果";
+  if (scope)
+    scope.textContent = cleaning
+      ? "逐条追溯当前任务的管线处置"
+      : currentJob
+        ? `当前搜索 · ${currentJob.title}`
+        : "启动搜索后，这里只显示本次结果";
   qsa<HTMLButtonElement>("[data-lead-result-view]").forEach((button) => {
     const active = button.dataset.leadResultView === leadFinderResultView;
     button.classList.toggle("active", active);
@@ -1942,11 +2815,14 @@ export function createLeadFinderJob(status: LeadFinderJob["status"] = "running")
     channelCount: enabledSources,
     elapsedText: status === "running" ? "刚刚开始" : "待导入",
     progress: status === "running" ? 18 : 35,
-    steps: status === "running" ? ["生成搜索语法", "检索公开API", "等待返回结果"] : ["生成搜索语法", "打开平台入口", "导入官网/询盘链接"],
+    steps:
+      status === "running"
+        ? ["生成搜索语法", "检索公开API", "等待返回结果"]
+        : ["生成搜索语法", "打开平台入口", "导入官网/询盘链接"],
     createdAt: new Date().toISOString(),
     expanded: false,
     resultIds: [],
-    detailLines: buildLeadFinderJobDetails()
+    detailLines: buildLeadFinderJobDetails(),
   };
   leadFinderJobs = [job, ...leadFinderJobs].slice(0, 6);
   renderLeadFinder(state.websiteOpportunities);
@@ -1959,24 +2835,40 @@ export async function loadProspectRuns(quiet = false) {
   try {
     const [list, superList] = await Promise.all([
       api<{ runs: ProspectRunApiRecord[] }>("/api/prospect-runs?limit=20"),
-      api<{ missions: ProspectSuperSearchMissionApi[] }>("/api/prospect-super-search?limit=6")
+      api<{ missions: ProspectSuperSearchMissionApi[] }>("/api/prospect-super-search?limit=6"),
     ]);
-    const superRunIds = new Set(superList.missions.flatMap((mission) => mission.rounds.map((round) => round.runId)));
+    const superRunIds = new Set(
+      superList.missions.flatMap((mission) => mission.rounds.map((round) => round.runId)),
+    );
     const detailResults = await Promise.allSettled(
-      list.runs.filter((run) => !superRunIds.has(run.id)).slice(0, 6).map((run) => api<ProspectRunDetailApiResponse>(`/api/prospect-runs/${encodeURIComponent(run.id)}`))
+      list.runs
+        .filter((run) => !superRunIds.has(run.id))
+        .slice(0, 6)
+        .map((run) =>
+          api<ProspectRunDetailApiResponse>(`/api/prospect-runs/${encodeURIComponent(run.id)}`),
+        ),
     );
     const backendJobs = detailResults
-      .filter((result): result is PromiseFulfilledResult<ProspectRunDetailApiResponse> => result.status === "fulfilled")
+      .filter(
+        (result): result is PromiseFulfilledResult<ProspectRunDetailApiResponse> =>
+          result.status === "fulfilled",
+      )
       .map((result) => prospectRunJob(result.value));
     const superDetails = await Promise.allSettled(
-      superList.missions.map((mission) => mission.currentRunId
-        ? api<ProspectRunDetailApiResponse>(`/api/prospect-runs/${encodeURIComponent(mission.currentRunId)}`)
-        : Promise.reject(new Error("超级搜索尚未创建当前轮次")))
+      superList.missions.map((mission) =>
+        mission.currentRunId
+          ? api<ProspectRunDetailApiResponse>(
+              `/api/prospect-runs/${encodeURIComponent(mission.currentRunId)}`,
+            )
+          : Promise.reject(new Error("超级搜索尚未创建当前轮次")),
+      ),
     );
     const superJobs = superDetails
-      .map((result, index) => result.status === "fulfilled"
-        ? applySuperSearchMission(prospectRunJob(result.value), superList.missions[index])
-        : null)
+      .map((result, index) =>
+        result.status === "fulfilled"
+          ? applySuperSearchMission(prospectRunJob(result.value), superList.missions[index])
+          : null,
+      )
       .filter((job): job is LeadFinderJob => Boolean(job));
     const localJobs = leadFinderJobs.filter((job) => !job.backendRunId);
     // CLI 获客历史：从引擎作业留档重建（终态沉淀 + 在途恢复跟踪），去重后并入队列
@@ -1984,10 +2876,13 @@ export async function loadProspectRuns(quiet = false) {
     leadFinderJobs = [...superJobs, ...backendJobs, ...cliHistoryJobs, ...localJobs]
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
       .slice(0, 6);
-    if ([...backendJobs, ...superJobs].some((job) =>
-      ["running", "done", "partial", "failed"].includes(job.status)
-      || Boolean(job.resultIds?.length)
-    )) {
+    if (
+      [...backendJobs, ...superJobs].some(
+        (job) =>
+          ["running", "done", "partial", "failed"].includes(job.status) ||
+          Boolean(job.resultIds?.length),
+      )
+    ) {
       await refreshLeadFinderOpportunities();
     }
     renderLeadFinderJobs();
@@ -1997,7 +2892,10 @@ export async function loadProspectRuns(quiet = false) {
     syncLeadFinderLiveTransport();
   } catch (error) {
     if (!quiet && state.iamCapabilities?.source !== "platform") {
-      toast(error instanceof Error ? `获客任务加载失败：${error.message}` : "获客任务加载失败", "error");
+      toast(
+        error instanceof Error ? `获客任务加载失败：${error.message}` : "获客任务加载失败",
+        "error",
+      );
     }
     stopLeadFinderRunPolling();
   } finally {
@@ -2006,8 +2904,14 @@ export async function loadProspectRuns(quiet = false) {
 }
 
 /** CLI 获客的「挂起任务」：复用搜客任务流式框的卡片渲染（阶段 / 进度 / 细节行 / 查看详情） */
-export function createCliAcquireJob(payload: CliAcquirePayload, existing?: { id: string; createdAt: string }): LeadFinderJob {
-  const focus = (payload.goal || payload.productKeywords || payload.industry || "CLI 获客").slice(0, 30);
+export function createCliAcquireJob(
+  payload: CliAcquirePayload,
+  existing?: { id: string; createdAt: string },
+): LeadFinderJob {
+  const focus = (payload.goal || payload.productKeywords || payload.industry || "CLI 获客").slice(
+    0,
+    30,
+  );
   const restored = Boolean(existing);
   const job: LeadFinderJob = {
     id: existing?.id || `lf_cli_${Date.now()}`,
@@ -2022,15 +2926,29 @@ export function createCliAcquireJob(payload: CliAcquirePayload, existing?: { id:
     createdAt: existing?.createdAt || new Date().toISOString(),
     expanded: true,
     resultIds: [],
-    detailLines: [restored ? "页面刷新后恢复跟踪：任务仍在本机 CLI 后台执行，结果不会丢" : "后台任务已创建，等待本机 CLI 领取执行…"],
+    detailLines: [
+      restored
+        ? "页面刷新后恢复跟踪：任务仍在本机 CLI 后台执行，结果不会丢"
+        : "后台任务已创建，等待本机 CLI 领取执行…",
+    ],
     progressLabel: "执行进度",
     progressValue: restored ? "恢复跟踪中" : "任务已挂起",
     processPhases: [
       { id: "parse", name: "解析获客目标", status: "succeeded", result: focus },
-      { id: "search", name: "本机 CLI 联网搜寻核实", status: "running", result: restored ? "正在恢复跟踪…" : "等待本机 CLI 领取任务…" },
-      { id: "sync", name: "候选实时入池", status: "pending", result: "搜到一家入池一家，列表实时可见" },
-      { id: "finish", name: "同步完成", status: "pending", result: "" }
-    ]
+      {
+        id: "search",
+        name: "本机 CLI 联网搜寻核实",
+        status: "running",
+        result: restored ? "正在恢复跟踪…" : "等待本机 CLI 领取任务…",
+      },
+      {
+        id: "sync",
+        name: "候选实时入池",
+        status: "pending",
+        result: "搜到一家入池一家，列表实时可见",
+      },
+      { id: "finish", name: "同步完成", status: "pending", result: "" },
+    ],
   };
   leadFinderJobs = [job, ...leadFinderJobs.filter((item) => item.id !== job.id)].slice(0, 6);
   renderLeadFinderJobs();
@@ -2042,7 +2960,7 @@ async function launchProspectRunFromLeadFinder(
   sources: string[],
   limit: number,
   mode: "standard" | "super" = "standard",
-  onStage?: (stage: string) => void
+  onStage?: (stage: string) => void,
 ): Promise<LeadFinderLaunchResult> {
   // 自然语言 / 结构化表单 互斥：仅读取生效的那一组意图，避免叠加互相限制
   let products: string[];
@@ -2056,7 +2974,10 @@ async function launchProspectRunFromLeadFinder(
   if (leadBriefMode === "nl") {
     goalInput = qs<HTMLTextAreaElement>("#leadFinderGoalInput")?.value.trim() || "";
     if (!goalInput) throw new Error("请先在自然语言目标中描述你希望寻找的客户");
-    const setVal = (sel: string, value: string) => { const el = qs<HTMLInputElement>(sel); if (el) el.value = value; };
+    const setVal = (sel: string, value: string) => {
+      const el = qs<HTMLInputElement>(sel);
+      if (el) el.value = value;
+    };
     if (leadAiParsed) {
       // 采用 AI 解析预览里的结构化英文值（尊重用户在面板上的手动修改）
       const resolved = resolveLeadAiSearchDraft({
@@ -2065,7 +2986,7 @@ async function launchProspectRunFromLeadFinder(
         markets: leadFinderValues("#leadAiMarkets"),
         industries: leadFinderValues("#leadAiIndustries"),
         exclusions: leadFinderValues("#leadAiExclusions"),
-        customerType: qs<HTMLSelectElement>("#leadAiCustomerType")?.value || "*"
+        customerType: qs<HTMLSelectElement>("#leadAiCustomerType")?.value || "*",
       });
       ({ products, markets, industries, exclusions, customerType, marketOpen } = resolved);
       // 回填隐藏表单，复用既有提交流程与标题生成
@@ -2095,13 +3016,19 @@ async function launchProspectRunFromLeadFinder(
     `Markets: ${markets.join(", ")}`,
     industries.length ? `Industries: ${industries.join(", ")}` : "",
     customerType === "*" ? "Customer types: all" : `Customer type: ${customerType}`,
-    exclusions.length ? `Exclusions: ${exclusions.join(", ")}` : ""
-  ].filter(Boolean).join("; ");
-  const normalizedSources = [...new Set(sources.map((source) => source.trim().toLocaleLowerCase("en-US")).filter(Boolean))];
+    exclusions.length ? `Exclusions: ${exclusions.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
+  const normalizedSources = [
+    ...new Set(sources.map((source) => source.trim().toLocaleLowerCase("en-US")).filter(Boolean)),
+  ];
   if (!normalizedSources.length) {
-    throw new Error(mode === "super"
-      ? "超级搜索当前没有可执行的数据源，请先选择并启用至少一个来源"
-      : "当前没有可执行的数据源，请先完成配置或启用来源");
+    throw new Error(
+      mode === "super"
+        ? "超级搜索当前没有可执行的数据源，请先选择并启用至少一个来源"
+        : "当前没有可执行的数据源，请先完成配置或启用来源",
+    );
   }
   const strategy = {
     name: `${currentLeadFinderTitle()} · 自动策略`,
@@ -2118,7 +3045,7 @@ async function launchProspectRunFromLeadFinder(
       customerTypes: [],
       exclusionKeywords: exclusions,
       exclusionDomains: [],
-      timeWindow: { mode: "all", from: "", to: "" }
+      timeWindow: { mode: "all", from: "", to: "" },
     },
     providerPlan: normalizedSources.map((providerId, index) => ({
       providerId,
@@ -2128,37 +3055,40 @@ async function launchProspectRunFromLeadFinder(
       pageLimit: 100,
       resultLimit: Math.max(1, Math.min(1000, limit)),
       budgetLimit: null,
-      currency: ""
+      currency: "",
     })),
-    reason: "由自动搜客页面生成"
+    reason: "由自动搜客页面生成",
   };
   const costLimit = Number(qs<HTMLInputElement>("#leadSuperCost")?.value || 0);
-  const superSearch = mode === "super" ? {
-    targetCandidateCount: Number(qs<HTMLInputElement>("#leadSuperTarget")?.value || 300),
-    maxDurationMinutes: Number(qs<HTMLSelectElement>("#leadSuperDuration")?.value || 480),
-    depth: qs<HTMLSelectElement>("#leadSuperDepth")?.value || "deep",
-    costLimit,
-    currency: costLimit > 0 ? "USD" : "",
-    aiMode: "auto",
-    webSearchMode: superWebSearchMode(),
-    mapSearchMode: superMapSearchMode(),
-    aiDiscoveryMode: superAiDiscoveryMode()
-  } : undefined;
-  const schedule = mode === "standard"
-    && qs<HTMLInputElement>("#leadFinderScheduleInput")?.checked
-    ? {
-        frequency: qs<HTMLSelectElement>("#leadFinderScheduleFrequency")?.value || "weekly",
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Shanghai",
-        recurringCostApproved: Boolean(
-          qs<HTMLInputElement>("#leadFinderRecurringCostInput")?.checked
-        )
-      }
-    : undefined;
+  const superSearch =
+    mode === "super"
+      ? {
+          targetCandidateCount: Number(qs<HTMLInputElement>("#leadSuperTarget")?.value || 300),
+          maxDurationMinutes: Number(qs<HTMLSelectElement>("#leadSuperDuration")?.value || 480),
+          depth: qs<HTMLSelectElement>("#leadSuperDepth")?.value || "deep",
+          costLimit,
+          currency: costLimit > 0 ? "USD" : "",
+          aiMode: "auto",
+          webSearchMode: superWebSearchMode(),
+          mapSearchMode: superMapSearchMode(),
+          aiDiscoveryMode: superAiDiscoveryMode(),
+        }
+      : undefined;
+  const schedule =
+    mode === "standard" && qs<HTMLInputElement>("#leadFinderScheduleInput")?.checked
+      ? {
+          frequency: qs<HTMLSelectElement>("#leadFinderScheduleFrequency")?.value || "weekly",
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Shanghai",
+          recurringCostApproved: Boolean(
+            qs<HTMLInputElement>("#leadFinderRecurringCostInput")?.checked,
+          ),
+        }
+      : undefined;
   onStage?.("正在提交策略并启动搜索");
   return api<LeadFinderLaunchResult>("/api/lead-finder/launch", {
     method: "POST",
     headers: {
-      "Idempotency-Key": `lead-finder:${crypto.randomUUID()}`
+      "Idempotency-Key": `lead-finder:${crypto.randomUUID()}`,
     },
     body: JSON.stringify({
       mode,
@@ -2172,13 +3102,13 @@ async function launchProspectRunFromLeadFinder(
           applicationScenarios: industries,
           icpRules: [],
           exclusionRules: exclusions,
-          sourceProviderIds: normalizedSources
-        }
+          sourceProviderIds: normalizedSources,
+        },
       },
       strategy,
       ...(superSearch ? { superSearch } : {}),
-      ...(schedule ? { schedule } : {})
-    })
+      ...(schedule ? { schedule } : {}),
+    }),
   });
 }
 
@@ -2202,14 +3132,16 @@ function buildLfindSearchBody() {
       countries.length ? `Markets: ${countries.join(", ")}` : "",
       industries.length ? `Industries: ${industries.join(", ")}` : "",
       customerType === "*" ? "" : `Customer type: ${customerType}`,
-      exclusions.length ? `Exclusions: ${exclusions.join(", ")}` : ""
-    ].filter(Boolean).join("; "),
+      exclusions.length ? `Exclusions: ${exclusions.join(", ")}` : "",
+    ]
+      .filter(Boolean)
+      .join("; "),
     productKeywords: products.join(", "),
     countries: countries.join(", "),
     industry: industries.join(", "),
     customerType,
     excludeKeywords: exclusions.join(", "),
-    limit: Number(qs<HTMLSelectElement>("#leadLimit")?.value || 12)
+    limit: Number(qs<HTMLSelectElement>("#leadLimit")?.value || 12),
   };
 }
 
@@ -2227,7 +3159,7 @@ async function prepareLfindSearchBody() {
       markets: leadFinderValues("#leadAiMarkets"),
       industries: leadFinderValues("#leadAiIndustries"),
       exclusions: leadFinderValues("#leadAiExclusions"),
-      customerType: qs<HTMLSelectElement>("#leadAiCustomerType")?.value || "*"
+      customerType: qs<HTMLSelectElement>("#leadAiCustomerType")?.value || "*",
     });
     const setVal = (sel: string, value: string) => {
       const el = qs<HTMLInputElement>(sel);
@@ -2273,12 +3205,15 @@ function updateLfindJobFromResponse(job: LeadFinderJob, response: LfindTaskRespo
       ? ["公开来源查询", "候选核验", "同步候选", "等待补全"]
       : ["公开来源查询", "执行失败", "查看原因", "调整后重试"]
     : ["提交本地 Runner", "调用 Lfind Skill", "公开来源核验", "等待结果同步"];
-  const skippedLines = (response.skipped || []).slice(0, 5).map((item) =>
-    `过滤：${item.company} · ${item.reason}`
-  );
-  const failureLines = (response.lfind?.failures || []).slice(0, 4).map((item) =>
-    `失败：${item.stage} · ${item.reason}${item.suggestion ? ` · 建议：${item.suggestion}` : ""}`
-  );
+  const skippedLines = (response.skipped || [])
+    .slice(0, 5)
+    .map((item) => `过滤：${item.company} · ${item.reason}`);
+  const failureLines = (response.lfind?.failures || [])
+    .slice(0, 4)
+    .map(
+      (item) =>
+        `失败：${item.stage} · ${item.reason}${item.suggestion ? ` · 建议：${item.suggestion}` : ""}`,
+    );
   job.detailLines = [
     ...buildLeadFinderJobDetails(job.resultIds),
     `Lfind 任务：${task.id}`,
@@ -2286,7 +3221,7 @@ function updateLfindJobFromResponse(job: LeadFinderJob, response: LfindTaskRespo
     summary?.noResultReason ? `无结果原因：${summary.noResultReason}` : "",
     ...skippedLines,
     ...failureLines,
-    task.errorMessage ? `执行错误：${task.errorMessage}` : ""
+    task.errorMessage ? `执行错误：${task.errorMessage}` : "",
   ].filter(Boolean);
 }
 
@@ -2294,7 +3229,9 @@ async function refreshLfindJob(job: LeadFinderJob) {
   if (!job.lfindTaskId) return;
   try {
     const wasSynced = Boolean(job.lfindSynced);
-    const response = await api<LfindTaskResponse>(`/api/lead-finder/lfind-tasks/${encodeURIComponent(job.lfindTaskId)}`);
+    const response = await api<LfindTaskResponse>(
+      `/api/lead-finder/lfind-tasks/${encodeURIComponent(job.lfindTaskId)}`,
+    );
     updateLfindJobFromResponse(job, response);
     if (response.opportunities?.length) {
       const existing = state.websiteOpportunities
@@ -2302,7 +3239,7 @@ async function refreshLfindJob(job: LeadFinderJob) {
         .map((item) => ({ ...item, selected: false }));
       state.websiteOpportunities = [
         ...response.opportunities.map((item) => ({ ...item, selected: false })),
-        ...existing
+        ...existing,
       ];
       state.leadFinderPage = 1;
       state.selectedLeadFinderId = response.opportunities[0]?.id || state.selectedLeadFinderId;
@@ -2310,7 +3247,10 @@ async function refreshLfindJob(job: LeadFinderJob) {
       renderProspectList();
     }
     renderLeadFinder(state.websiteOpportunities);
-    if (activeLeadFinderJobId === job.id && qs<HTMLElement>(".view.active")?.id === "lead-task-detail") {
+    if (
+      activeLeadFinderJobId === job.id &&
+      qs<HTMLElement>(".view.active")?.id === "lead-task-detail"
+    ) {
       renderLeadTaskDetail();
     }
     if (["done", "partial"].includes(job.status) && response.synced && !wasSynced) {
@@ -2324,16 +3264,14 @@ async function refreshLfindJob(job: LeadFinderJob) {
     job.detailLines = [
       ...buildLeadFinderJobDetails(job.resultIds),
       `Lfind 同步失败：${error instanceof Error ? error.message : "任务结果无法同步"}`,
-      "调整建议：在集成中心查看本地 Runner 任务记录，确认 Codex 最终回复是 goodjob-lfind-v1 JSON。"
+      "调整建议：在集成中心查看本地 Runner 任务记录，确认 Codex 最终回复是 goodjob-lfind-v1 JSON。",
     ];
     renderLeadFinder(state.websiteOpportunities);
   }
 }
 
 function syncLfindTaskPolling() {
-  const active = leadFinderJobs.some((job) =>
-    job.lfindTaskId && job.status === "running"
-  );
+  const active = leadFinderJobs.some((job) => job.lfindTaskId && job.status === "running");
   if (!active) {
     if (lfindTaskPollTimer) window.clearInterval(lfindTaskPollTimer);
     lfindTaskPollTimer = 0;
@@ -2381,21 +3319,24 @@ async function runLfindLeadSearch(button?: HTMLButtonElement) {
       createdAt: new Date().toISOString(),
       expanded: true,
       resultIds: [],
-      detailLines: [...buildLeadFinderJobDetails(), "Lfind 任务：正在创建"]
+      detailLines: [...buildLeadFinderJobDetails(), "Lfind 任务：正在创建"],
     };
     leadFinderJobs = [job, ...leadFinderJobs].slice(0, 6);
     renderLeadFinder(state.websiteOpportunities);
     setBusy("提交 Lfind");
-    const response = await api<{ task: LfindTask; message: string; suggestion: string }>("/api/lead-finder/lfind-tasks", {
-      method: "POST",
-      body: JSON.stringify(body)
-    });
+    const response = await api<{ task: LfindTask; message: string; suggestion: string }>(
+      "/api/lead-finder/lfind-tasks",
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
     job.lfindTaskId = response.task.id;
     job.detailLines = [
       ...buildLeadFinderJobDetails(),
       `Lfind 任务：${response.task.id}`,
       response.message,
-      response.suggestion
+      response.suggestion,
     ];
     toast("Lfind 深入查询已提交，本地 Runner 会异步执行");
     renderLeadFinder(state.websiteOpportunities);
@@ -2428,7 +3369,11 @@ async function runLeadFinder(button?: HTMLButtonElement) {
     button.textContent = originalText;
   };
   const input = qs<HTMLTextAreaElement>("#leadFinderUrlInput");
-  const urls = (input?.value || "").split(/\n|,|，/).map((item) => item.trim()).filter(Boolean).slice(0, Number(qs<HTMLSelectElement>("#leadLimit")?.value || 20));
+  const urls = (input?.value || "")
+    .split(/\n|,|，/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, Number(qs<HTMLSelectElement>("#leadLimit")?.value || 20));
   renderLeadFinderSearchLinks();
   if (!urls.length) await loadLeadProviders();
   let sources: string[] = [];
@@ -2436,7 +3381,7 @@ async function runLeadFinder(button?: HTMLButtonElement) {
     const resolution = resolveLeadSearchSources(
       state.leadProviders,
       state.selectedLeadSources,
-      state.leadSourceSelectionTouched
+      state.leadSourceSelectionTouched,
     );
     if (resolution.requiresSelection) {
       toast("请至少选择一个已启用的数据源", "error");
@@ -2465,7 +3410,10 @@ async function runLeadFinder(button?: HTMLButtonElement) {
       }
       const mapIds = new Set(superMapProviders().map((provider) => provider.id));
       const selectedMapSources = sources.filter((providerId) => mapIds.has(providerId));
-      if (superMapSearchMode() === "google_places" && !selectedMapSources.includes("google_places")) {
+      if (
+        superMapSearchMode() === "google_places" &&
+        !selectedMapSources.includes("google_places")
+      ) {
         renderSuperMapSearchOption();
         openLeadSourceCenter("google_places");
         toast("地图企业搜索尚未配置 Google Places", "error");
@@ -2490,10 +3438,16 @@ async function runLeadFinder(button?: HTMLButtonElement) {
     if (!sources.length) {
       if (leadFinderMode === "super") {
         renderSuperSearchPreview();
-        toast("超级搜索当前没有可执行的数据源，请开启网页、地图或 AI 深度发现，或选择一个企业数据源", "error");
+        toast(
+          "超级搜索当前没有可执行的数据源，请开启网页、地图或 AI 深度发现，或选择一个企业数据源",
+          "error",
+        );
       } else {
         const aiReadiness = leadFinderAiReadiness();
-        toast(`当前没有可执行的数据源。你可以配置 AnySearch、Serper、Brave、SerpApi、Google Places，或启用 AI 搜索。${aiReadiness.ready ? "" : aiReadiness.message}`, "error");
+        toast(
+          `当前没有可执行的数据源。你可以配置 AnySearch、Serper、Brave、SerpApi、Google Places，或启用 AI 搜索。${aiReadiness.ready ? "" : aiReadiness.message}`,
+          "error",
+        );
       }
       return;
     }
@@ -2503,7 +3457,9 @@ async function runLeadFinder(button?: HTMLButtonElement) {
     }
   }
   const limit = Number(qs<HTMLSelectElement>("#leadLimit")?.value || 12);
-  const scheduleEnabled = leadFinderMode === "standard" && Boolean(qs<HTMLInputElement>("#leadFinderScheduleInput")?.checked);
+  const scheduleEnabled =
+    leadFinderMode === "standard" &&
+    Boolean(qs<HTMLInputElement>("#leadFinderScheduleInput")?.checked);
 
   // 先完成自然语言解析，再进入费用确认和后台启动，避免用户看到“解析成功”后
   // 仍不知道是否已经进入启动流程。失焦自动解析与这里的启动解析会复用同一个请求。
@@ -2517,7 +3473,10 @@ async function runLeadFinder(button?: HTMLButtonElement) {
       setStartStage("正在解析搜索目标");
       const parsed = await runLeadAiParse();
       if (!parsed) {
-        recordLeadFinderLaunchFailure("AI 解析", leadAiParseLastError || "AI 未返回可执行的标准搜索条件");
+        recordLeadFinderLaunchFailure(
+          "AI 解析",
+          leadAiParseLastError || "AI 未返回可执行的标准搜索条件",
+        );
         restoreStartButton();
         return;
       }
@@ -2526,32 +3485,50 @@ async function runLeadFinder(button?: HTMLButtonElement) {
 
   // 计费源成本护栏：付费 API 与 AI 搜索都会产生费用，搜索前确认
   if (!urls.length) {
-    const billed = sources.map((id) => state.leadProviders.find((p) => p.id === id)).filter((p): p is LeadProviderStatus => Boolean(p && (p.tier === "paid" || p.tier === "ai")));
-    if (leadFinderMode === "super" && billed.length && Number(qs<HTMLInputElement>("#leadSuperCost")?.value || 0) <= 0) {
+    const billed = sources
+      .map((id) => state.leadProviders.find((p) => p.id === id))
+      .filter((p): p is LeadProviderStatus => Boolean(p && (p.tier === "paid" || p.tier === "ai")));
+    if (
+      leadFinderMode === "super" &&
+      billed.length &&
+      Number(qs<HTMLInputElement>("#leadSuperCost")?.value || 0) <= 0
+    ) {
       toast("超级搜索选择了计费或 AI 来源，请先设置费用上限", "error");
       restoreStartButton();
       return;
     }
     if (billed.length) {
-      const billingSummary = billed.map((p) => p.tier === "ai"
-        ? `${p.name}：消耗你配置的 AI 模型 token`
-        : `${p.name}：约 ${Math.min(limit, 15)} 次调用${p.usage ? `（${p.usage}）` : ""}`).join("；");
-      if (!await confirmAction({
-        title: "确认使用计费数据源",
-        message: "本次搜客会调用可能产生费用的数据源。",
-        detail: billingSummary,
-        detailLabel: "计费来源",
-        consequences: ["第三方 API 或 AI 模型可能产生实际费用", "具体费用以对应服务商账单为准", "任务创建后可在运行记录中查看调用情况"],
-        confirmLabel: "确认并开始",
-        tone: "warning"
-      })) {
+      const billingSummary = billed
+        .map((p) =>
+          p.tier === "ai"
+            ? `${p.name}：消耗你配置的 AI 模型 token`
+            : `${p.name}：约 ${Math.min(limit, 15)} 次调用${p.usage ? `（${p.usage}）` : ""}`,
+        )
+        .join("；");
+      if (
+        !(await confirmAction({
+          title: "确认使用计费数据源",
+          message: "本次搜客会调用可能产生费用的数据源。",
+          detail: billingSummary,
+          detailLabel: "计费来源",
+          consequences: [
+            "第三方 API 或 AI 模型可能产生实际费用",
+            "具体费用以对应服务商账单为准",
+            "任务创建后可在运行记录中查看调用情况",
+          ],
+          confirmLabel: "确认并开始",
+          tone: "warning",
+        }))
+      ) {
         restoreStartButton();
         return;
       }
     }
-    if (scheduleEnabled
-      && billed.length
-      && !qs<HTMLInputElement>("#leadFinderRecurringCostInput")?.checked) {
+    if (
+      scheduleEnabled &&
+      billed.length &&
+      !qs<HTMLInputElement>("#leadFinderRecurringCostInput")?.checked
+    ) {
       toast("定期任务包含计费或 AI 数据源，请单独勾选持续费用确认", "error");
       restoreStartButton();
       return;
@@ -2569,9 +3546,14 @@ async function runLeadFinder(button?: HTMLButtonElement) {
       // 检查失败不阻塞启动，后端兜底校验仍会拦截真正的冲突
     }
     if (activeRuns.length) {
-      const runningDetail = activeRuns.slice(0, 3).map((run) =>
-        `${run.executionSnapshot?.campaign.name || "搜客任务"} · ${prospectRunStatusLabel(run.status)}`
-      ).join("；") + (activeRuns.length > 3 ? ` 等 ${activeRuns.length} 个任务` : "");
+      const runningDetail =
+        activeRuns
+          .slice(0, 3)
+          .map(
+            (run) =>
+              `${run.executionSnapshot?.campaign.name || "搜客任务"} · ${prospectRunStatusLabel(run.status)}`,
+          )
+          .join("；") + (activeRuns.length > 3 ? ` 等 ${activeRuns.length} 个任务` : "");
       const queued = await confirmAction({
         title: "已有搜索任务进行中",
         message: "当前已经有搜索任务在进行中，是否将本次搜索任务进行排队？",
@@ -2580,10 +3562,10 @@ async function runLeadFinder(button?: HTMLButtonElement) {
         consequences: [
           "新任务会立即创建并进入执行队列，等待系统调度执行",
           "排队不会重复扣用已确认的计费来源，费用以实际执行为准",
-          "也可以先取消，等当前任务完成后再启动"
+          "也可以先取消，等当前任务完成后再启动",
         ],
         confirmLabel: "排队执行",
-        tone: "warning"
+        tone: "warning",
       });
       if (!queued) {
         restoreStartButton();
@@ -2609,7 +3591,7 @@ async function runLeadFinder(button?: HTMLButtonElement) {
         sources,
         limit,
         leadFinderMode,
-        (stage) => setStartStage(stage)
+        (stage) => setStartStage(stage),
       );
       setStartStage("搜索已进入队列");
       const backendJob = prospectRunJob(result);
@@ -2617,7 +3599,7 @@ async function runLeadFinder(button?: HTMLButtonElement) {
         const timing = result.launchTimings;
         backendJob.detailLines = [
           ...(backendJob.detailLines || []),
-          `任务准备耗时：${(timing.totalMs / 1000).toFixed(1)} 秒（项目 ${timing.campaignMs}ms、策略 ${Math.round(timing.strategyMs + timing.approvalMs)}ms、启动 ${Math.round(timing.activationMs + timing.runMs + timing.queueMs)}ms）`
+          `任务准备耗时：${(timing.totalMs / 1000).toFixed(1)} 秒（项目 ${timing.campaignMs}ms、策略 ${Math.round(timing.strategyMs + timing.approvalMs)}ms、启动 ${Math.round(timing.activationMs + timing.runMs + timing.queueMs)}ms）`,
         ];
         console.info("Lead finder launch timings", timing);
       }
@@ -2630,18 +3612,21 @@ async function runLeadFinder(button?: HTMLButtonElement) {
           console.error("Unable to enrich super search task card", error);
           backendJob.detailLines = [
             ...(backendJob.detailLines || []),
-            "超级搜索已进入队列，详细轮次正在同步"
+            "超级搜索已进入队列，详细轮次正在同步",
           ];
         }
       }
-      leadFinderJobs = [backendJob, ...leadFinderJobs.filter((item) => item.backendRunId !== backendJob.backendRunId)]
+      leadFinderJobs = [
+        backendJob,
+        ...leadFinderJobs.filter((item) => item.backendRunId !== backendJob.backendRunId),
+      ]
         .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
         .slice(0, 6);
       renderLeadFinder(state.websiteOpportunities);
       if (result.schedule) {
         state.prospectSchedules = [
           result.schedule,
-          ...state.prospectSchedules.filter((item) => item.id !== result.schedule?.id)
+          ...state.prospectSchedules.filter((item) => item.id !== result.schedule?.id),
         ];
         renderProspectSchedules();
       }
@@ -2650,24 +3635,36 @@ async function runLeadFinder(button?: HTMLButtonElement) {
       if (result.scheduleError) {
         toast(`即时获客任务已创建，但定期计划未创建：${result.scheduleError}`, "error");
       } else {
-        toast(result.schedule
-          ? `获客任务已创建，定期计划将在${prospectScheduleFrequencyLabel(result.schedule.frequency)}继续运行`
-          : `获客任务已创建，${result.shards.length} 个数据源正在后台执行`);
+        toast(
+          result.schedule
+            ? `获客任务已创建，定期计划将在${prospectScheduleFrequencyLabel(result.schedule.frequency)}继续运行`
+            : `获客任务已创建，${result.shards.length} 个数据源正在后台执行`,
+        );
       }
       return;
     }
     job = createLeadFinderJob("running");
-    const result = await api<{ opportunities: WebsiteOpportunity[] }>("/api/tools/website-scrape/preview", {
-      method: "POST",
-      body: JSON.stringify({ urls })
-    });
+    const result = await api<{ opportunities: WebsiteOpportunity[] }>(
+      "/api/tools/website-scrape/preview",
+      {
+        method: "POST",
+        body: JSON.stringify({ urls }),
+      },
+    );
     const existing = state.websiteOpportunities
       .filter((item) => !result.opportunities.some((next) => next.website === item.website))
       .map((item) => ({ ...item, selected: false }));
-    state.websiteOpportunities = [...result.opportunities.map((item) => ({ ...item, selected: false })), ...existing];
+    state.websiteOpportunities = [
+      ...result.opportunities.map((item) => ({ ...item, selected: false })),
+      ...existing,
+    ];
     state.leadFinderPage = 1;
     state.selectedLeadFinderId = result.opportunities[0]?.id || state.selectedLeadFinderId;
-    updateLeadFinderJob(job.id, result.opportunities.map((item) => item.id), "done");
+    updateLeadFinderJob(
+      job.id,
+      result.opportunities.map((item) => item.id),
+      "done",
+    );
     renderWebsiteOpportunities(state.websiteOpportunities);
     renderLeadFinder(state.websiteOpportunities);
     renderProspectList();
@@ -2677,7 +3674,10 @@ async function runLeadFinder(button?: HTMLButtonElement) {
     const reason = error instanceof Error ? error.message : "请检查网络、AI 配置和数据源状态后重试";
     if (!job) recordLeadFinderLaunchFailure(launchStage, error);
     if (reason.includes("相同搜索范围")) {
-      toast("当前已有相同搜索范围的搜索任务在进行中，本次未重复启动。可等待该任务完成，或调整搜索条件后再启动", "error");
+      toast(
+        "当前已有相同搜索范围的搜索任务在进行中，本次未重复启动。可等待该任务完成，或调整搜索条件后再启动",
+        "error",
+      );
     } else {
       toast(`搜客任务失败：未启动（${launchStage}）：${reason}`, "error");
     }
@@ -2689,13 +3689,13 @@ async function runLeadFinder(button?: HTMLButtonElement) {
 export async function shortlistLeadFinderRows(
   button?: HTMLButtonElement,
   explicitIds?: string[],
-  sourceRunId?: string
+  sourceRunId?: string,
 ) {
   const ids = explicitIds?.length
     ? [...new Set(explicitIds)]
     : collectLeadFinderRows().map((item) => item.id);
-  const selectedItems = state.websiteOpportunities.filter((item) =>
-    ids.includes(item.id) && canSelectLeadFinderItem(item)
+  const selectedItems = state.websiteOpportunities.filter(
+    (item) => ids.includes(item.id) && canSelectLeadFinderItem(item),
   );
   if (!selectedItems.length) {
     toast("请先勾选需要加入搜客清单的候选", "error");
@@ -2712,10 +3712,13 @@ export async function shortlistLeadFinderRows(
       body: JSON.stringify({
         ids: selectedItems.map((item) => item.id),
         action: "shortlist",
-        sourceRunId: sourceRunId || currentLeadFinderResultJob()?.backendRunId || currentLeadFinderResultJob()?.id,
+        sourceRunId:
+          sourceRunId ||
+          currentLeadFinderResultJob()?.backendRunId ||
+          currentLeadFinderResultJob()?.id,
         requestId: prospectRequestId("prospect-shortlist"),
-        effectiveAt: new Date().toISOString()
-      })
+        effectiveAt: new Date().toISOString(),
+      }),
     });
     result.opportunities.forEach((updated) => {
       const existing = state.websiteOpportunities.find((item) => item.id === updated.id);
@@ -2727,7 +3730,10 @@ export async function shortlistLeadFinderRows(
     toast(`已将 ${result.opportunities.length} 条候选加入搜客清单`);
     return true;
   } catch (error) {
-    toast(`加入搜客清单失败：${error instanceof Error ? error.message : "请检查网络后重试"}`, "error");
+    toast(
+      `加入搜客清单失败：${error instanceof Error ? error.message : "请检查网络后重试"}`,
+      "error",
+    );
     return false;
   } finally {
     if (button) {
@@ -2747,20 +3753,33 @@ function renderDailyAuto(): void {
   if (dateInput && dateInput.value) dailyAutoDate = dateInput.value;
   const dateStr = dailyAutoDate || localDateValue();
   const draft = buildDailyDraft(dateStr);
-  const set = (id: string, html: string) => { const el = qs<HTMLElement>(id); if (el) el.innerHTML = html; };
-  set("#dailyAutoStats", [
-    ["总操作", draft.total], ["新增产品", draft.productCreated + draft.productUpdated],
-    ["发货动态", draft.shipmentCreated + draft.shipmentUpdated + draft.shipmentStatus],
-    ["状态流转", draft.shipmentStatus], ["异常/警告", draft.warnings + draft.errors + draft.exceptions],
-    ["登录次数", draft.logins]
-  ].map(([k, v]) => `<div class="dy-stat"><b>${v}</b><span>${k}</span></div>`).join(""));
-  set("#dailyAutoPreview", `
+  const set = (id: string, html: string) => {
+    const el = qs<HTMLElement>(id);
+    if (el) el.innerHTML = html;
+  };
+  set(
+    "#dailyAutoStats",
+    [
+      ["总操作", draft.total],
+      ["新增产品", draft.productCreated + draft.productUpdated],
+      ["发货动态", draft.shipmentCreated + draft.shipmentUpdated + draft.shipmentStatus],
+      ["状态流转", draft.shipmentStatus],
+      ["异常/警告", draft.warnings + draft.errors + draft.exceptions],
+      ["登录次数", draft.logins],
+    ]
+      .map(([k, v]) => `<div class="dy-stat"><b>${v}</b><span>${k}</span></div>`)
+      .join(""),
+  );
+  set(
+    "#dailyAutoPreview",
+    `
     <div class="dy-sec"><h4>今日完成工作</h4><div class="dy-prose">${nl2br(draft.completedWork)}</div></div>
     <div class="dy-sec"><h4>重点客户进展</h4><div class="dy-prose">${nl2br(draft.customerProgress)}</div></div>
     <div class="dy-sec"><h4>结果与数据</h4><div class="dy-prose">${nl2br(draft.results)}</div></div>
     <div class="dy-sec dy-sec-risk"><h4>风险与阻塞</h4><div class="dy-prose">${nl2br(draft.risks)}</div></div>
     <div class="dy-sec"><h4>下一步计划</h4><div class="dy-prose">${nl2br(draft.nextPlan)}</div></div>
-  `);
+  `,
+  );
   set("#dailyAutoAttention", draft.attentionHtml);
   set("#dailyAutoBreakdown", draft.breakdownHtml);
 }
@@ -2779,25 +3798,27 @@ function installEvents() {
     if (button.dataset.playing === "true") prospectRadarController?.pause();
     else prospectRadarController?.resume();
   });
-  qs<HTMLButtonElement>("#prospectRadarReplayButton")?.addEventListener("click", () => prospectRadarController?.replay());
+  qs<HTMLButtonElement>("#prospectRadarReplayButton")?.addEventListener("click", () =>
+    prospectRadarController?.replay(),
+  );
   qs<HTMLDialogElement>("#prospectRadarDialog")?.addEventListener("close", destroyProspectRadar);
   window.setInterval(refreshVisibleDashboard, DASHBOARD_LIVE_REFRESH_MS);
   window.setInterval(() => {
     if (state.user && document.visibilityState === "visible") void refreshExchangeTicker();
   }, EXCHANGE_RATE_REFRESH_MS);
- window.setInterval(() => {
-   if (state.user && document.visibilityState === "visible") void refreshInternalMessages(false);
- }, 30000);
+  window.setInterval(() => {
+    if (state.user && document.visibilityState === "visible") void refreshInternalMessages(false);
+  }, 30000);
   window.setInterval(() => {
     if (state.user && document.visibilityState === "visible") void refreshInternalMessageBadge();
   }, 5000);
   window.addEventListener("focus", refreshVisibleDashboard);
- window.addEventListener("focus", () => {
+  window.addEventListener("focus", () => {
     if (state.user) {
       void refreshInternalMessages(false);
       void refreshInternalMessageBadge();
     }
- });
+  });
   document.addEventListener("visibilitychange", refreshVisibleDashboard);
   document.addEventListener("visibilitychange", () => {
     const view = qs<HTMLElement>(".view.active")?.id || "";
@@ -2816,31 +3837,43 @@ function installEvents() {
     destroyProspectRadar();
     stopLeadTaskEventStream(false);
   });
-  document.addEventListener("click", (event) => {
-    const target = event.target as HTMLElement;
-    if (target.closest(".todo-actions")) return;
-    if (!state.openTodoMenuId) return;
-    state.openTodoMenuId = null;
-    renderTodos(state.todos);
-  }, true);
-  qs<HTMLButtonElement>("#loginButton")?.addEventListener("click", (event) => {
-    event.stopImmediatePropagation();
-    const email = qs<HTMLInputElement>("#loginEmail")?.value.trim() || "";
-    const password = qs<HTMLInputElement>("#loginPassword")?.value || "";
-    void loginWithPassword(email, password).catch((error) => {
-      toast(error instanceof Error ? error.message : "登录失败", "error");
-    });
-  }, true);
+  document.addEventListener(
+    "click",
+    (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest(".todo-actions")) return;
+      if (!state.openTodoMenuId) return;
+      state.openTodoMenuId = null;
+      renderTodos(state.todos);
+    },
+    true,
+  );
+  qs<HTMLButtonElement>("#loginButton")?.addEventListener(
+    "click",
+    (event) => {
+      event.stopImmediatePropagation();
+      const email = qs<HTMLInputElement>("#loginEmail")?.value.trim() || "";
+      const password = qs<HTMLInputElement>("#loginPassword")?.value || "";
+      void loginWithPassword(email, password).catch((error) => {
+        toast(error instanceof Error ? error.message : "登录失败", "error");
+      });
+    },
+    true,
+  );
   // 默认账号静默内嵌：登录页输入框自动填好默认管理员账号密码，页面上不展示明文提示块。
   // 实际填充见 prefillLoginCredentials()（启动与退出登录时触发）。
   qs<HTMLButtonElement>("#logoutButton")?.addEventListener("click", async () => {
-    if (memoDirty && !await confirmAction({
-      title: "退出并清除本机草稿",
-      message: "当前备忘仍仅保存在本机，尚未同步到服务器。",
-      consequences: ["退出后会清除此账号的本机备忘草稿", "服务器上已经保存的备忘不会受影响"],
-      confirmLabel: "清除草稿并退出",
-      tone: "danger"
-    })) return;
+    if (
+      memoDirty &&
+      !(await confirmAction({
+        title: "退出并清除本机草稿",
+        message: "当前备忘仍仅保存在本机，尚未同步到服务器。",
+        consequences: ["退出后会清除此账号的本机备忘草稿", "服务器上已经保存的备忘不会受影响"],
+        confirmLabel: "清除草稿并退出",
+        tone: "danger",
+      }))
+    )
+      return;
     clearCurrentUserMemoDrafts();
     await api("/api/auth/logout", { method: "POST" }).catch(() => null);
     localStorage.removeItem(storage.user);
@@ -2851,28 +3884,69 @@ function installEvents() {
     void initLocalOneClickLogin({ auto: false });
     toast("已退出登录");
   });
-  qs<HTMLButtonElement>("#profileEntryButton")?.addEventListener("click", () => activateNavView("profile", () => renderProfile()));
-  qs<HTMLButtonElement>("#profileSaveButton")?.addEventListener("click", (event) => void saveProfileEmailBinding(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#profileChangePasswordButton")?.addEventListener("click", (event) => void changeProfilePassword(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#profileClearImapButton")?.addEventListener("click", (event) => void clearProfileImapPassword(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#profileTestImapButton")?.addEventListener("click", (event) => void testProfileImap(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#profileDomainAuthButton")?.addEventListener("click", (event) => void checkProfileEmailDomain(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#companyProfileSaveButton")?.addEventListener("click", () => void saveCompanyProfile());
-  qs<HTMLButtonElement>("#mailboxPoolAddButton")?.addEventListener("click", () => openSenderMailboxModal());
-  qs<HTMLButtonElement>("#trackingSaveButton")?.addEventListener("click", (event) => void saveEmailTrackingConfig(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#mysqlImportPicker")?.addEventListener("click", () => qs<HTMLInputElement>("#mysqlImportFile")?.click());
+  qs<HTMLButtonElement>("#profileEntryButton")?.addEventListener("click", () =>
+    activateNavView("profile", () => renderProfile()),
+  );
+  qs<HTMLButtonElement>("#profileSaveButton")?.addEventListener(
+    "click",
+    (event) => void saveProfileEmailBinding(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#profileChangePasswordButton")?.addEventListener(
+    "click",
+    (event) => void changeProfilePassword(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#profileClearImapButton")?.addEventListener(
+    "click",
+    (event) => void clearProfileImapPassword(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#profileTestImapButton")?.addEventListener(
+    "click",
+    (event) => void testProfileImap(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#profileDomainAuthButton")?.addEventListener(
+    "click",
+    (event) => void checkProfileEmailDomain(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#companyProfileSaveButton")?.addEventListener(
+    "click",
+    () => void saveCompanyProfile(),
+  );
+  qs<HTMLButtonElement>("#mailboxPoolAddButton")?.addEventListener("click", () =>
+    openSenderMailboxModal(),
+  );
+  qs<HTMLButtonElement>("#trackingSaveButton")?.addEventListener(
+    "click",
+    (event) => void saveEmailTrackingConfig(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#mysqlImportPicker")?.addEventListener("click", () =>
+    qs<HTMLInputElement>("#mysqlImportFile")?.click(),
+  );
   qs<HTMLInputElement>("#mysqlImportFile")?.addEventListener("change", (event) => {
     const file = (event.currentTarget as HTMLInputElement).files?.[0];
     if (file) void prepareMysqlImportFile(file);
   });
-  qs<HTMLButtonElement>("#mysqlImportStart")?.addEventListener("click", () => void startMysqlImport());
-  qsa<HTMLButtonElement>("[data-database-mode]").forEach((button) => button.addEventListener("click", () => {
-    databaseMaintenanceMode = button.dataset.databaseMode === "backup" ? "backup" : "migration";
-    renderMysqlImport();
-  }));
-  qs<HTMLButtonElement>("#databaseMaintenanceRefresh")?.addEventListener("click", () => void refreshDatabaseMaintenance());
-  qs<HTMLButtonElement>("#databaseBackupStart")?.addEventListener("click", () => void startDatabaseBackup());
-  qs<HTMLButtonElement>("#databaseTaskCancel")?.addEventListener("click", () => void cancelDatabaseMaintenanceTask());
+  qs<HTMLButtonElement>("#mysqlImportStart")?.addEventListener(
+    "click",
+    () => void startMysqlImport(),
+  );
+  qsa<HTMLButtonElement>("[data-database-mode]").forEach((button) =>
+    button.addEventListener("click", () => {
+      databaseMaintenanceMode = button.dataset.databaseMode === "backup" ? "backup" : "migration";
+      renderMysqlImport();
+    }),
+  );
+  qs<HTMLButtonElement>("#databaseMaintenanceRefresh")?.addEventListener(
+    "click",
+    () => void refreshDatabaseMaintenance(),
+  );
+  qs<HTMLButtonElement>("#databaseBackupStart")?.addEventListener(
+    "click",
+    () => void startDatabaseBackup(),
+  );
+  qs<HTMLButtonElement>("#databaseTaskCancel")?.addEventListener(
+    "click",
+    () => void cancelDatabaseMaintenanceTask(),
+  );
   qs<HTMLButtonElement>("#databaseLogFollow")?.addEventListener("click", () => {
     databaseLogFollow = !databaseLogFollow;
     renderDatabaseStream();
@@ -2886,10 +3960,19 @@ function installEvents() {
     toast("运行记录已复制");
   });
   qs<HTMLButtonElement>("#databaseLogDownload")?.addEventListener("click", downloadDatabaseLog);
-  qs<HTMLButtonElement>("#profileTestSmtpButton")?.addEventListener("click", (event) => void sendProfileTestEmail(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#profileClearEmailButton")?.addEventListener("click", (event) => void clearProfileEmailBinding(event.currentTarget as HTMLButtonElement));
+  qs<HTMLButtonElement>("#profileTestSmtpButton")?.addEventListener(
+    "click",
+    (event) => void sendProfileTestEmail(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#profileClearEmailButton")?.addEventListener(
+    "click",
+    (event) => void clearProfileEmailBinding(event.currentTarget as HTMLButtonElement),
+  );
   // 邮箱设置页的保存键跟个人页的「保存个人资料」是同一个动作（字段本来就是同一套）
-  qs<HTMLButtonElement>("#mailSettingsSaveButton")?.addEventListener("click", (event) => void saveProfileEmailBinding(event.currentTarget as HTMLButtonElement));
+  qs<HTMLButtonElement>("#mailSettingsSaveButton")?.addEventListener(
+    "click",
+    (event) => void saveProfileEmailBinding(event.currentTarget as HTMLButtonElement),
+  );
   // 个人页只留入口：开发信发件配置提醒条 + 「发件身份」指标都能点进邮箱设置
   ["#profileDevelopmentEmailReady", "[data-goto-mail-settings]"].forEach((selector) => {
     const entry = qs<HTMLElement>(selector);
@@ -2903,21 +3986,35 @@ function installEvents() {
       }
     });
   });
-  qs<HTMLInputElement>("#profileSmtpPort")?.addEventListener("input", () => updateProfileSmtpHints());
-  qs<HTMLSelectElement>("#profileSmtpSecure")?.addEventListener("change", () => updateProfileSmtpHints());
+  qs<HTMLInputElement>("#profileSmtpPort")?.addEventListener("input", () =>
+    updateProfileSmtpHints(),
+  );
+  qs<HTMLSelectElement>("#profileSmtpSecure")?.addEventListener("change", () =>
+    updateProfileSmtpHints(),
+  );
   qs<HTMLButtonElement>("#profileRefreshButton")?.addEventListener("click", async () => {
     const result = await api<{ user: User }>("/api/profile");
     updateStoredUser(result.user);
     toast("个人资料已刷新");
   });
-  qs<HTMLButtonElement>("#profileOpenProspectsButton")?.addEventListener("click", () => activateNavView("prospect-list", renderProspectList));
+  qs<HTMLButtonElement>("#profileOpenProspectsButton")?.addEventListener("click", () =>
+    activateNavView("prospect-list", renderProspectList),
+  );
   qs<HTMLButtonElement>("#profileOpenSettingsButton")?.addEventListener("click", () => {
     if (hasIamCapability("system.settings.manage")) activateNavView("settings");
     else toast("当前角色没有公司设置权限", "error");
   });
-  qs<HTMLButtonElement>("#agentSkillsRefreshButton")?.addEventListener("click", () => void loadAgentSkills());
-  qs<HTMLButtonElement>("#agentSkillAddButton")?.addEventListener("click", () => openSkillResourceModal());
-  qs<HTMLButtonElement>("#agentTuningInspectButton")?.addEventListener("click", () => void inspectAgentTuning());
+  qs<HTMLButtonElement>("#agentSkillsRefreshButton")?.addEventListener(
+    "click",
+    () => void loadAgentSkills(),
+  );
+  qs<HTMLButtonElement>("#agentSkillAddButton")?.addEventListener("click", () =>
+    openSkillResourceModal(),
+  );
+  qs<HTMLButtonElement>("#agentTuningInspectButton")?.addEventListener(
+    "click",
+    () => void inspectAgentTuning(),
+  );
   qs<HTMLInputElement>("#agentTuningGoalInput")?.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -2971,48 +4068,81 @@ function installEvents() {
     });
   });
   qsa<HTMLButtonElement>("#todo .section-head .btn").forEach((button) => {
-    if (button.textContent?.includes("新增待办")) button.addEventListener("click", () => openTodoModal());
-    if (button.textContent?.includes("批量完成")) button.addEventListener("click", async (event) => {
-      const target = event.currentTarget as HTMLButtonElement;
-      const pending = filterTodos(activeTodos(state.todos)).filter((todo) => !todo.done);
-      // 提醒规则生成的待办必须逐条记录跟进结果，批量完成只处理普通待办，避免整批被后端驳回。
-      const direct = pending.filter((todo) => !todo.reminderRuleId).slice(0, 5);
-      const skipped = pending.filter((todo) => todo.reminderRuleId).length;
-      if (!direct.length) {
-        toast(skipped ? `${skipped} 条待办由提醒规则生成，请点击左侧圆圈逐条记录跟进结果` : "当前没有可完成的待办", "error");
-        return;
-      }
-      target.disabled = true;
-      try {
-        for (const todo of direct) {
-          const response = await api<{ todo: Todo }>(`/api/todos/${todo.id}`, { method: "PATCH", body: JSON.stringify({ done: true }) });
-          Object.assign(todo, response.todo);
+    if (button.textContent?.includes("新增待办"))
+      button.addEventListener("click", () => openTodoModal());
+    if (button.textContent?.includes("批量完成"))
+      button.addEventListener("click", async (event) => {
+        const target = event.currentTarget as HTMLButtonElement;
+        const pending = filterTodos(activeTodos(state.todos)).filter((todo) => !todo.done);
+        // 提醒规则生成的待办必须逐条记录跟进结果，批量完成只处理普通待办，避免整批被后端驳回。
+        const direct = pending.filter((todo) => !todo.reminderRuleId).slice(0, 5);
+        const skipped = pending.filter((todo) => todo.reminderRuleId).length;
+        if (!direct.length) {
+          toast(
+            skipped
+              ? `${skipped} 条待办由提醒规则生成，请点击左侧圆圈逐条记录跟进结果`
+              : "当前没有可完成的待办",
+            "error",
+          );
+          return;
         }
-        renderTodos(state.todos);
-        updateTodoChips(state.todos);
-        void refreshDashboardOnly();
-        toast(skipped ? `已完成 ${direct.length} 条；${skipped} 条提醒待办需逐条记录跟进结果` : `已完成 ${direct.length} 条待办`);
-      } catch (error) {
-        toast(error instanceof Error ? error.message : "批量完成失败，请稍后重试", "error");
-      } finally {
-        target.disabled = false;
-      }
-    });
+        target.disabled = true;
+        try {
+          for (const todo of direct) {
+            const response = await api<{ todo: Todo }>(`/api/todos/${todo.id}`, {
+              method: "PATCH",
+              body: JSON.stringify({ done: true }),
+            });
+            Object.assign(todo, response.todo);
+          }
+          renderTodos(state.todos);
+          updateTodoChips(state.todos);
+          void refreshDashboardOnly();
+          toast(
+            skipped
+              ? `已完成 ${direct.length} 条；${skipped} 条提醒待办需逐条记录跟进结果`
+              : `已完成 ${direct.length} 条待办`,
+          );
+        } catch (error) {
+          toast(error instanceof Error ? error.message : "批量完成失败，请稍后重试", "error");
+        } finally {
+          target.disabled = false;
+        }
+      });
   });
-  qsa<HTMLButtonElement>("[data-todo-open-dashboard]").forEach((button) => button.addEventListener("click", () => activateNavView("dashboard")));
+  qsa<HTMLButtonElement>("[data-todo-open-dashboard]").forEach((button) =>
+    button.addEventListener("click", () => activateNavView("dashboard")),
+  );
   // 顶栏「待办」：固定在站内信左边，点一下直达待办中心（视图自己的渲染在 activateNavView 里）
   qs<HTMLButtonElement>("#topTodoPill")?.addEventListener("click", () => activateNavView("todo"));
   qs<HTMLButtonElement>("#planTaskNewButton")?.addEventListener("click", () => openPlanTaskModal());
-  qs<HTMLButtonElement>("#planTaskNewButtonInline")?.addEventListener("click", () => openPlanTaskModal());
-  qs<HTMLButtonElement>("#planTaskPushSelectedButton")?.addEventListener("click", (event) => void pushPlanTasksToTodos(state.selectedPlanTaskIds, event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#planMemoButton")?.addEventListener("click", (event) => void savePlanMemo(event.currentTarget as HTMLButtonElement));
+  qs<HTMLButtonElement>("#planTaskNewButtonInline")?.addEventListener("click", () =>
+    openPlanTaskModal(),
+  );
+  qs<HTMLButtonElement>("#planTaskPushSelectedButton")?.addEventListener(
+    "click",
+    (event) =>
+      void pushPlanTasksToTodos(
+        state.selectedPlanTaskIds,
+        event.currentTarget as HTMLButtonElement,
+      ),
+  );
+  qs<HTMLButtonElement>("#planMemoButton")?.addEventListener(
+    "click",
+    (event) => void savePlanMemo(event.currentTarget as HTMLButtonElement),
+  );
   qs<HTMLButtonElement>("#planExportButton")?.addEventListener("click", exportPlanCsv);
-  qs<HTMLButtonElement>("#batchPriorityButton")?.addEventListener("click", (event) => void batchProcessPriorityTasks(event.currentTarget as HTMLButtonElement));
+  qs<HTMLButtonElement>("#batchPriorityButton")?.addEventListener(
+    "click",
+    (event) => void batchProcessPriorityTasks(event.currentTarget as HTMLButtonElement),
+  );
   qsa<HTMLButtonElement>("#customers .page-head .btn.primary").forEach((button) => {
-    if (button.textContent?.includes("新增客户")) button.addEventListener("click", () => openCustomerModal());
+    if (button.textContent?.includes("新增客户"))
+      button.addEventListener("click", () => openCustomerModal());
   });
   qs<HTMLSelectElement>("#customerViewModeSelect")?.addEventListener("change", (event) => {
-    state.customerViewMode = (event.currentTarget as HTMLSelectElement).value as "list" | "map" | "board";
+    state.customerViewMode = (event.currentTarget as HTMLSelectElement).value as
+      "list" | "map" | "board";
     renderCustomers(state.customers);
   });
   qs<HTMLInputElement>("#customerSearchInput")?.addEventListener("input", (event) => {
@@ -3021,7 +4151,8 @@ function installEvents() {
     renderCustomers(state.customers);
   });
   qs<HTMLSelectElement>("#customerQueueFilter")?.addEventListener("change", (event) => {
-    state.customerQueueFilter = (event.currentTarget as HTMLSelectElement).value as AppState["customerQueueFilter"];
+    state.customerQueueFilter = (event.currentTarget as HTMLSelectElement)
+      .value as AppState["customerQueueFilter"];
     state.customerPage = 1;
     renderCustomers(state.customers);
   });
@@ -3036,7 +4167,9 @@ function installEvents() {
     renderCustomers(state.customers);
   });
   qs<HTMLSelectElement>("#customerPageSize")?.addEventListener("change", (event) => {
-    state.customerPageSize = Number((event.currentTarget as HTMLSelectElement).value) as AppState["customerPageSize"];
+    state.customerPageSize = Number(
+      (event.currentTarget as HTMLSelectElement).value,
+    ) as AppState["customerPageSize"];
     state.customerPage = 1;
     renderCustomers(state.customers);
   });
@@ -3049,16 +4182,21 @@ function installEvents() {
     renderCustomers(state.customers);
   });
   // —— 供应商管理：列表筛选 / 分页 / 新增（行内按钮在每次渲染后重绑）——
-  qs<HTMLButtonElement>("#supplierCreateButton")?.addEventListener("click", () => openSupplierModal());
+  qs<HTMLButtonElement>("#supplierCreateButton")?.addEventListener("click", () =>
+    openSupplierModal(),
+  );
   // 表头「导出」导出当前筛选结果，和批量工具条里的导出同一口径，只是不需要先勾选
-  qs<HTMLButtonElement>("#supplierExportButton")?.addEventListener("click", () => exportSuppliers(sortedSuppliers(filteredSuppliers())));
+  qs<HTMLButtonElement>("#supplierExportButton")?.addEventListener("click", () =>
+    exportSuppliers(sortedSuppliers(filteredSuppliers())),
+  );
   qs<HTMLInputElement>("#supplierSearchInput")?.addEventListener("input", (event) => {
     state.supplierSearch = (event.currentTarget as HTMLInputElement).value;
     state.supplierPage = 1;
     renderSuppliers();
   });
   qs<HTMLSelectElement>("#supplierStatusFilter")?.addEventListener("change", (event) => {
-    state.supplierStatusFilter = (event.currentTarget as HTMLSelectElement).value as AppState["supplierStatusFilter"];
+    state.supplierStatusFilter = (event.currentTarget as HTMLSelectElement)
+      .value as AppState["supplierStatusFilter"];
     state.supplierPage = 1;
     renderSuppliers();
   });
@@ -3073,18 +4211,24 @@ function installEvents() {
     renderSuppliers();
   });
   // —— 包装方案：列表筛选 / 分页 / 新增 ——
-  qs<HTMLButtonElement>("#packagingPlanCreateButton")?.addEventListener("click", () => openPackagingPlanModal());
+  qs<HTMLButtonElement>("#packagingPlanCreateButton")?.addEventListener("click", () =>
+    openPackagingPlanModal(),
+  );
   qs<HTMLInputElement>("#packagingPlanSearchInput")?.addEventListener("input", (event) => {
     state.packagingPlanSearch = (event.currentTarget as HTMLInputElement).value;
     state.packagingPlanPage = 1;
     renderPackagingPlans();
   });
   qs<HTMLSelectElement>("#packagingPlanScopeFilter")?.addEventListener("change", (event) => {
-    state.packagingPlanScopeFilter = (event.currentTarget as HTMLSelectElement).value as AppState["packagingPlanScopeFilter"];
+    state.packagingPlanScopeFilter = (event.currentTarget as HTMLSelectElement)
+      .value as AppState["packagingPlanScopeFilter"];
     state.packagingPlanPage = 1;
     renderPackagingPlans();
   });
-  qs<HTMLButtonElement>("#packagingPlanFilterReset")?.addEventListener("click", resetPackagingPlanFilters);
+  qs<HTMLButtonElement>("#packagingPlanFilterReset")?.addEventListener(
+    "click",
+    resetPackagingPlanFilters,
+  );
   qs<HTMLSelectElement>("#packagingPlanPageSize")?.addEventListener("change", (event) => {
     state.packagingPlanPageSize = Number((event.currentTarget as HTMLSelectElement).value) || 20;
     state.packagingPlanPage = 1;
@@ -3099,8 +4243,13 @@ function installEvents() {
     renderPackagingPlans();
   });
   // —— 单据编辑区：包装方案选择（仅定制C 显示） ——
-  qs<HTMLButtonElement>("#docPickPackagingPlanButton")?.addEventListener("click", () => void pickDocumentPackagingPlan());
-  qs<HTMLButtonElement>("#docClearPackagingPlanButton")?.addEventListener("click", () => clearDocumentPackagingPlan());
+  qs<HTMLButtonElement>("#docPickPackagingPlanButton")?.addEventListener(
+    "click",
+    () => void pickDocumentPackagingPlan(),
+  );
+  qs<HTMLButtonElement>("#docClearPackagingPlanButton")?.addEventListener("click", () =>
+    clearDocumentPackagingPlan(),
+  );
   qs<HTMLButtonElement>("#supplierNextPage")?.addEventListener("click", () => {
     state.supplierPage += 1;
     renderSuppliers();
@@ -3111,7 +4260,8 @@ function installEvents() {
     renderCustomerPool();
   });
   qs<HTMLSelectElement>("#customerPoolGradeFilter")?.addEventListener("change", (event) => {
-    state.customerPoolGradeFilter = (event.currentTarget as HTMLSelectElement).value as AppState["customerPoolGradeFilter"];
+    state.customerPoolGradeFilter = (event.currentTarget as HTMLSelectElement)
+      .value as AppState["customerPoolGradeFilter"];
     renderCustomerPool();
   });
   qs<HTMLButtonElement>("#customerPoolResetButton")?.addEventListener("click", () => {
@@ -3136,9 +4286,14 @@ function installEvents() {
     }
   });
   qs("#customerDrawerBackdrop")?.addEventListener("click", closeCustomerDrawer);
-  qs<HTMLButtonElement>("#pipeline .page-head .btn.primary")?.addEventListener("click", () => openDealModal());
+  qs<HTMLButtonElement>("#pipeline .page-head .btn.primary")?.addEventListener("click", () =>
+    openDealModal(),
+  );
   qs("#dealDrawerBackdrop")?.addEventListener("click", closeDealDrawer);
-  qs("#leadFinderVerificationBackdrop")?.addEventListener("click", closeLeadFinderVerificationDrawer);
+  qs("#leadFinderVerificationBackdrop")?.addEventListener(
+    "click",
+    closeLeadFinderVerificationDrawer,
+  );
   qs<HTMLInputElement>("#pipelineSearchInput")?.addEventListener("input", (event) => {
     state.pipelineSearch = (event.currentTarget as HTMLInputElement).value.trim();
     renderPipeline(state.deals);
@@ -3177,8 +4332,12 @@ function installEvents() {
     state.closedDealPage += 1;
     void refreshClosedDeals();
   });
-  qs<HTMLButtonElement>("#pipelineArchiveEntry")?.addEventListener("click", () => activateNavView("deal-archive"));
-  qs<HTMLButtonElement>("#dealArchiveBackButton")?.addEventListener("click", () => activateNavView("pipeline"));
+  qs<HTMLButtonElement>("#pipelineArchiveEntry")?.addEventListener("click", () =>
+    activateNavView("deal-archive"),
+  );
+  qs<HTMLButtonElement>("#dealArchiveBackButton")?.addEventListener("click", () =>
+    activateNavView("pipeline"),
+  );
   qs<HTMLInputElement>("#dealArchiveSearch")?.addEventListener("change", (event) => {
     state.dealArchiveKeyword = (event.currentTarget as HTMLInputElement).value.trim();
     state.dealArchivePage = 1;
@@ -3212,22 +4371,46 @@ function installEvents() {
     state.dealArchivePage += 1;
     void refreshDealArchive();
   });
-  qs<HTMLButtonElement>("#reminders .page-head .btn.primary")?.addEventListener("click", () => openReminderModal());
-  qs<HTMLButtonElement>("#chooseCustomerImportButton")?.addEventListener("click", () => qs<HTMLInputElement>("#customerImportInput")?.click());
+  qs<HTMLButtonElement>("#reminders .page-head .btn.primary")?.addEventListener("click", () =>
+    openReminderModal(),
+  );
+  qs<HTMLButtonElement>("#chooseCustomerImportButton")?.addEventListener("click", () =>
+    qs<HTMLInputElement>("#customerImportInput")?.click(),
+  );
   qs<HTMLInputElement>("#customerImportInput")?.addEventListener("change", (event) => {
     const fileName = (event.currentTarget as HTMLInputElement).files?.[0]?.name || "未选择文件";
     const label = qs<HTMLElement>("#customerImportFileName");
     if (label) label.textContent = fileName;
   });
-  qs<HTMLButtonElement>("#runCustomerImportButton")?.addEventListener("click", (event) => void importCustomersFromFile(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#downloadCustomerTemplateButton")?.addEventListener("click", downloadCustomerTemplate);
-  qs<HTMLButtonElement>("#exportCustomersButton")?.addEventListener("click", () => void exportCustomers());
-  qs<HTMLButtonElement>("#reportExportButton")?.addEventListener("click", () => void exportReport());
-  qs<HTMLButtonElement>("#reportRefreshButton")?.addEventListener("click", () => void refreshExecutiveReport(true));
+  qs<HTMLButtonElement>("#runCustomerImportButton")?.addEventListener(
+    "click",
+    (event) => void importCustomersFromFile(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#downloadCustomerTemplateButton")?.addEventListener(
+    "click",
+    downloadCustomerTemplate,
+  );
+  qs<HTMLButtonElement>("#exportCustomersButton")?.addEventListener(
+    "click",
+    () => void exportCustomers(),
+  );
+  qs<HTMLButtonElement>("#reportExportButton")?.addEventListener(
+    "click",
+    () => void exportReport(),
+  );
+  qs<HTMLButtonElement>("#reportRefreshButton")?.addEventListener(
+    "click",
+    () => void refreshExecutiveReport(true),
+  );
   qs<HTMLButtonElement>("#reportNoteButton")?.addEventListener("click", openReportNoteModal);
   qs<HTMLButtonElement>("#reportRiskDetailButton")?.addEventListener("click", openReportRiskModal);
-  qs<HTMLButtonElement>("#newDailyReportButton")?.addEventListener("click", () => openDailyReportModal());
-  qs<HTMLButtonElement>("#dailyReportRefreshButton")?.addEventListener("click", () => void refreshDailyReports(true));
+  qs<HTMLButtonElement>("#newDailyReportButton")?.addEventListener("click", () =>
+    openDailyReportModal(),
+  );
+  qs<HTMLButtonElement>("#dailyReportRefreshButton")?.addEventListener(
+    "click",
+    () => void refreshDailyReports(true),
+  );
   qs<HTMLButtonElement>("#dailyReportFilterButton")?.addEventListener("click", () => {
     const from = qs<HTMLInputElement>("#dailyReportFromInput")?.value || "";
     const to = qs<HTMLInputElement>("#dailyReportToInput")?.value || "";
@@ -3237,7 +4420,9 @@ function installEvents() {
     }
     state.dailyReportFrom = from;
     state.dailyReportTo = to;
-    state.dailyReportOwnerId = state.dailyReportCanViewTeam ? qs<HTMLSelectElement>("#dailyReportOwnerFilter")?.value || "" : "";
+    state.dailyReportOwnerId = state.dailyReportCanViewTeam
+      ? qs<HTMLSelectElement>("#dailyReportOwnerFilter")?.value || ""
+      : "";
     state.selectedDailyReportId = null;
     void refreshDailyReports(false);
   });
@@ -3261,8 +4446,14 @@ function installEvents() {
     }
   });
   qs<HTMLButtonElement>("#dailyAutoFill")?.addEventListener("click", fillDailyReportFromDraft);
-  qs<HTMLButtonElement>("#inboxRefreshButton")?.addEventListener("click", () => void refreshInternalMessages(true));
-  qs<HTMLButtonElement>("#inboxMarkAllReadButton")?.addEventListener("click", () => void markAllInternalMessagesRead());
+  qs<HTMLButtonElement>("#inboxRefreshButton")?.addEventListener(
+    "click",
+    () => void refreshInternalMessages(true),
+  );
+  qs<HTMLButtonElement>("#inboxMarkAllReadButton")?.addEventListener(
+    "click",
+    () => void markAllInternalMessagesRead(),
+  );
   qs<HTMLButtonElement>("#leadRefreshButton")?.addEventListener("click", async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     setButtonPending(button, true, "刷新", "刷新中");
@@ -3278,69 +4469,150 @@ function installEvents() {
   qs<HTMLButtonElement>("#notificationBellButton")?.addEventListener("click", () => {
     activateNavView("inbox");
   });
-  qs<HTMLButtonElement>("#knowledgeAddButton")?.addEventListener("click", () => openKnowledgeModal());
-  qs<HTMLButtonElement>("#knowledgeRefreshButton")?.addEventListener("click", () => void refreshKnowledgeAssets(true));
+  qs<HTMLButtonElement>("#knowledgeAddButton")?.addEventListener("click", () =>
+    openKnowledgeModal(),
+  );
+  qs<HTMLButtonElement>("#knowledgeRefreshButton")?.addEventListener(
+    "click",
+    () => void refreshKnowledgeAssets(true),
+  );
   bindKbTrainingEvents();
   qs<HTMLInputElement>("#knowledgeSearchInput")?.addEventListener("input", (event) => {
     state.knowledgeSearch = (event.currentTarget as HTMLInputElement).value;
     renderKnowledge();
   });
-  const knowledgeFilters: Array<[string, keyof Pick<AppState, "knowledgeSourceFilter" | "knowledgeStatusFilter" | "knowledgeTypeFilter">]> = [
+  const knowledgeFilters: Array<
+    [
+      string,
+      keyof Pick<
+        AppState,
+        "knowledgeSourceFilter" | "knowledgeStatusFilter" | "knowledgeTypeFilter"
+      >,
+    ]
+  > = [
     ["#knowledgeSourceFilter", "knowledgeSourceFilter"],
     ["#knowledgeStatusFilter", "knowledgeStatusFilter"],
-    ["#knowledgeTypeFilter", "knowledgeTypeFilter"]
+    ["#knowledgeTypeFilter", "knowledgeTypeFilter"],
   ];
-  knowledgeFilters.forEach(([selector, field]) => qs<HTMLSelectElement>(selector)?.addEventListener("change", (event) => {
-    state[field] = (event.currentTarget as HTMLSelectElement).value;
-    renderKnowledge();
-  }));
+  knowledgeFilters.forEach(([selector, field]) =>
+    qs<HTMLSelectElement>(selector)?.addEventListener("change", (event) => {
+      state[field] = (event.currentTarget as HTMLSelectElement).value;
+      renderKnowledge();
+    }),
+  );
   qsa<HTMLButtonElement>("#exam .page-head .btn").forEach((button) => {
-    if (button.textContent?.includes("发布考试")) button.addEventListener("click", () => openExamCreateModal());
-    if (button.textContent?.includes("题库维护")) button.addEventListener("click", () => void openQuestionBankPage());
-    if (button.textContent?.includes("分类目考试维护")) button.addEventListener("click", openExamCategoryModal);
+    if (button.textContent?.includes("发布考试"))
+      button.addEventListener("click", () => openExamCreateModal());
+    if (button.textContent?.includes("题库维护"))
+      button.addEventListener("click", () => void openQuestionBankPage());
+    if (button.textContent?.includes("分类目考试维护"))
+      button.addEventListener("click", openExamCategoryModal);
   });
-  qs<HTMLButtonElement>("#backToExamButton")?.addEventListener("click", () => activateNavView("exam"));
+  qs<HTMLButtonElement>("#backToExamButton")?.addEventListener("click", () =>
+    activateNavView("exam"),
+  );
   qs<HTMLButtonElement>("#newQuestionButton")?.addEventListener("click", newQuestionDraft);
   qsa<HTMLButtonElement>("#saveQuestionButton, #saveQuestionButtonBottom").forEach((button) => {
-    button.addEventListener("click", (event) => void saveQuestion(event.currentTarget as HTMLButtonElement));
+    button.addEventListener(
+      "click",
+      (event) => void saveQuestion(event.currentTarget as HTMLButtonElement),
+    );
   });
-  qs<HTMLButtonElement>("#deleteQuestionButton")?.addEventListener("click", () => void deleteBankQuestion(state.selectedQuestionId || ""));
-  qs<HTMLButtonElement>("#importQuestionButton")?.addEventListener("click", (event) => void importQuestionBank(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#exportQuestionButton")?.addEventListener("click", () => void exportQuestionBank());
+  qs<HTMLButtonElement>("#deleteQuestionButton")?.addEventListener(
+    "click",
+    () => void deleteBankQuestion(state.selectedQuestionId || ""),
+  );
+  qs<HTMLButtonElement>("#importQuestionButton")?.addEventListener(
+    "click",
+    (event) => void importQuestionBank(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#exportQuestionButton")?.addEventListener(
+    "click",
+    () => void exportQuestionBank(),
+  );
   qs<HTMLInputElement>("#questionImportInput")?.addEventListener("change", (event) => {
-    const fileName = (event.currentTarget as HTMLInputElement).files?.[0]?.name || "支持 .xlsx / .xls / .csv 题库";
+    const fileName =
+      (event.currentTarget as HTMLInputElement).files?.[0]?.name || "支持 .xlsx / .xls / .csv 题库";
     const label = qs<HTMLElement>("#questionImportFileName");
     if (label) label.textContent = fileName;
   });
-  ["#questionBankCategoryFilter", "#questionBankTypeFilter", "#questionBankSearchInput"].forEach((selector) => {
-    qs<HTMLElement>(selector)?.addEventListener("input", () => renderQuestionBankRows(state.examQuestions));
-    qs<HTMLElement>(selector)?.addEventListener("change", () => renderQuestionBankRows(state.examQuestions));
-  });
-  qs<HTMLButtonElement>("#wecom .page-head .btn.primary")?.addEventListener("click", () => void syncWecomMessages());
-  qs<HTMLButtonElement>("#aiSaveButton")?.addEventListener("click", (event) => void saveAiConfig(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#aiTestButton")?.addEventListener("click", (event) => void testAiConfig(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#agentPlanButton")?.addEventListener("click", () => void createAgentPlan());
+  ["#questionBankCategoryFilter", "#questionBankTypeFilter", "#questionBankSearchInput"].forEach(
+    (selector) => {
+      qs<HTMLElement>(selector)?.addEventListener("input", () =>
+        renderQuestionBankRows(state.examQuestions),
+      );
+      qs<HTMLElement>(selector)?.addEventListener("change", () =>
+        renderQuestionBankRows(state.examQuestions),
+      );
+    },
+  );
+  qs<HTMLButtonElement>("#wecom .page-head .btn.primary")?.addEventListener(
+    "click",
+    () => void syncWecomMessages(),
+  );
+  qs<HTMLButtonElement>("#aiSaveButton")?.addEventListener(
+    "click",
+    (event) => void saveAiConfig(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#aiTestButton")?.addEventListener(
+    "click",
+    (event) => void testAiConfig(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#agentPlanButton")?.addEventListener(
+    "click",
+    () => void createAgentPlan(),
+  );
   qs<HTMLTextAreaElement>("#agentGoalInput")?.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       void createAgentPlan();
     }
   });
-  qs<HTMLButtonElement>("#agentApproveAllButton")?.addEventListener("click", () => void approveAllExternalAgentSteps());
-  qs<HTMLButtonElement>("#agentPauseButton")?.addEventListener("click", () => void controlAgentMission("pause"));
-  qs<HTMLButtonElement>("#agentResumeButton")?.addEventListener("click", () => void controlAgentMission("resume"));
-  qs<HTMLButtonElement>("#agentCancelButton")?.addEventListener("click", () => void controlAgentMission("cancel"));
-  qs<HTMLButtonElement>("#agentMemoryStatus")?.addEventListener("click", () => void openAgentMemoryManager());
-  qs<HTMLButtonElement>("#agentKnowledgeStatus")?.addEventListener("click", () => void openAgentKnowledgeCenter());
-  qs<HTMLButtonElement>("#agentTriggerStatus")?.addEventListener("click", () => void openAgentTriggerManager());
-  qs<HTMLButtonElement>("#agentGovernanceStatus")?.addEventListener("click", () => void openAgentGovernance());
-  qs<HTMLButtonElement>("#salesDistillationButton")?.addEventListener("click", (event) => void createSalesDistillationFromUi(event.currentTarget as HTMLButtonElement));
+  qs<HTMLButtonElement>("#agentApproveAllButton")?.addEventListener(
+    "click",
+    () => void approveAllExternalAgentSteps(),
+  );
+  qs<HTMLButtonElement>("#agentPauseButton")?.addEventListener(
+    "click",
+    () => void controlAgentMission("pause"),
+  );
+  qs<HTMLButtonElement>("#agentResumeButton")?.addEventListener(
+    "click",
+    () => void controlAgentMission("resume"),
+  );
+  qs<HTMLButtonElement>("#agentCancelButton")?.addEventListener(
+    "click",
+    () => void controlAgentMission("cancel"),
+  );
+  qs<HTMLButtonElement>("#agentMemoryStatus")?.addEventListener(
+    "click",
+    () => void openAgentMemoryManager(),
+  );
+  qs<HTMLButtonElement>("#agentKnowledgeStatus")?.addEventListener(
+    "click",
+    () => void openAgentKnowledgeCenter(),
+  );
+  qs<HTMLButtonElement>("#agentTriggerStatus")?.addEventListener(
+    "click",
+    () => void openAgentTriggerManager(),
+  );
+  qs<HTMLButtonElement>("#agentGovernanceStatus")?.addEventListener(
+    "click",
+    () => void openAgentGovernance(),
+  );
+  qs<HTMLButtonElement>("#salesDistillationButton")?.addEventListener(
+    "click",
+    (event) => void createSalesDistillationFromUi(event.currentTarget as HTMLButtonElement),
+  );
   bindMaintenanceCenterEvents();
   bindFileCenterEvents();
   bindOutreachBatchesEvents();
   bindExchangeEvents();
   bindSalesSkillCenterEvents();
-  qs<HTMLButtonElement>("#salesDistillationRefreshButton")?.addEventListener("click", () => void loadSalesDistillationWorkspace());
+  qs<HTMLButtonElement>("#salesDistillationRefreshButton")?.addEventListener(
+    "click",
+    () => void loadSalesDistillationWorkspace(),
+  );
   qs<HTMLButtonElement>("#agentNewPlanButton")?.addEventListener("click", () => {
     setFieldValue("#agentGoalInput", "");
     startNewAgentConversation();
@@ -3372,7 +4644,8 @@ function installEvents() {
       }
       if (button.dataset.view === "suppliers") {
         // 「全部 / 合作中 / 考察中 / 已停用」是同一个视图的四种入口，和筛选器共享状态
-        state.supplierStatusFilter = (button.dataset.supplierStatus || "all") as AppState["supplierStatusFilter"];
+        state.supplierStatusFilter = (button.dataset.supplierStatus ||
+          "all") as AppState["supplierStatusFilter"];
         state.supplierPage = 1;
       }
       activateNavView(button.dataset.view || "dashboard");
@@ -3399,11 +4672,15 @@ function installEvents() {
     renderPeers();
   });
   // 同行共享池：页签切换 / 整池推送 / 批量推送 / 全选
-  qsa<HTMLButtonElement>("[data-peer-scope]").forEach((button) => button.addEventListener("click", () => {
-    void switchPeerPoolScope(button.dataset.peerScope === "shared" ? "shared" : "mine");
-    updatePeerSelectionControls();
-  }));
-  qs<HTMLButtonElement>("#peerPushAllButton")?.addEventListener("click", () => openPeerShareModal(state.peers, true));
+  qsa<HTMLButtonElement>("[data-peer-scope]").forEach((button) =>
+    button.addEventListener("click", () => {
+      void switchPeerPoolScope(button.dataset.peerScope === "shared" ? "shared" : "mine");
+      updatePeerSelectionControls();
+    }),
+  );
+  qs<HTMLButtonElement>("#peerPushAllButton")?.addEventListener("click", () =>
+    openPeerShareModal(state.peers, true),
+  );
   qs<HTMLButtonElement>("#peerPushSelectedButton")?.addEventListener("click", () => {
     openPeerShareModal(state.peers.filter((peer) => state.selectedPeerIds.includes(peer.id)));
   });
@@ -3411,12 +4688,14 @@ function installEvents() {
     toggleAllPeerSelection((event.target as HTMLInputElement).checked);
   });
   qs<HTMLSelectElement>("#peerRelationFilter")?.addEventListener("change", (event) => {
-    state.peerRelationFilter = ((event.target as HTMLSelectElement).value || "all") as typeof state.peerRelationFilter;
+    state.peerRelationFilter = ((event.target as HTMLSelectElement).value ||
+      "all") as typeof state.peerRelationFilter;
     state.peerPage = 1;
     renderPeers();
   });
   qs<HTMLSelectElement>("#peerSortSelect")?.addEventListener("change", (event) => {
-    state.peerSort = ((event.target as HTMLSelectElement).value || "newest") as typeof state.peerSort;
+    state.peerSort = ((event.target as HTMLSelectElement).value ||
+      "newest") as typeof state.peerSort;
     state.peerPage = 1;
     renderPeers();
   });
@@ -3439,14 +4718,22 @@ function installEvents() {
   qs<HTMLButtonElement>("#peerFilterReset")?.addEventListener("click", resetPeerFilters);
   qs<HTMLElement>("#peerDrawerBackdrop")?.addEventListener("click", closePeerDrawer);
   qs<HTMLButtonElement>("#peerCreateButton")?.addEventListener("click", () => openPeerModal());
-  qs<HTMLButtonElement>("#peerImportButton")?.addEventListener("click", () => openPeerImportModal());
+  qs<HTMLButtonElement>("#peerImportButton")?.addEventListener("click", () =>
+    openPeerImportModal(),
+  );
   qs<HTMLInputElement>("#waThreadSearch")?.addEventListener("input", (event) => {
     state.waThreadSearch = (event.target as HTMLInputElement).value;
     renderWhatsAppThreads();
   });
   qs<HTMLButtonElement>("#waNewChatButton")?.addEventListener("click", openWhatsAppCustomerPicker);
-  qs<HTMLButtonElement>("#waThreadNewButton")?.addEventListener("click", openWhatsAppCustomerPicker);
-  qs<HTMLButtonElement>("#waRefreshButton")?.addEventListener("click", () => void refreshWhatsAppWorkspace());
+  qs<HTMLButtonElement>("#waThreadNewButton")?.addEventListener(
+    "click",
+    openWhatsAppCustomerPicker,
+  );
+  qs<HTMLButtonElement>("#waRefreshButton")?.addEventListener(
+    "click",
+    () => void refreshWhatsAppWorkspace(),
+  );
   qs<HTMLButtonElement>("#leadActiveTab")?.addEventListener("click", () => {
     state.leadView = "active";
     state.leadPage = 1;
@@ -3479,11 +4766,16 @@ function installEvents() {
   qs<HTMLButtonElement>("#leadFilterReset")?.addEventListener("click", resetLeadFilters);
   qs<HTMLButtonElement>("#leadReplyFilterButton")?.addEventListener("click", (event) => {
     state.leadReplyFilter = state.leadReplyFilter === "all" ? "replied" : "all";
-    (event.currentTarget as HTMLButtonElement).classList.toggle("primary", state.leadReplyFilter === "replied");
+    (event.currentTarget as HTMLButtonElement).classList.toggle(
+      "primary",
+      state.leadReplyFilter === "replied",
+    );
     state.leadPage = 1;
     renderLeads();
   });
-  qs<HTMLButtonElement>("#leadCreateOutreachBatchButton")?.addEventListener("click", () => createLeadOutreachBatchFromSelection());
+  qs<HTMLButtonElement>("#leadCreateOutreachBatchButton")?.addEventListener("click", () =>
+    createLeadOutreachBatchFromSelection(),
+  );
   qs<HTMLButtonElement>("#leadAssignButton")?.addEventListener("click", () => {
     if (!state.selectedLeadIds.length) {
       toast("先勾选要指派的线索", "error");
@@ -3491,16 +4783,28 @@ function installEvents() {
     }
     void openLeadAssignModal([...state.selectedLeadIds]);
   });
-  qs<HTMLButtonElement>("#leadAssignmentsButton")?.addEventListener("click", () => void openLeadAssignmentsModal());
+  qs<HTMLButtonElement>("#leadAssignmentsButton")?.addEventListener(
+    "click",
+    () => void openLeadAssignmentsModal(),
+  );
   qs("#leadDrawerBackdrop")?.addEventListener("click", closeLeadDrawer);
-  ["#leadFinderGoalInput", "#leadProductKeywords", "#leadCountries", "#leadIndustryInput", "#leadCustomerTypes", "#leadExcludeKeywords"].forEach((selector) => {
+  [
+    "#leadFinderGoalInput",
+    "#leadProductKeywords",
+    "#leadCountries",
+    "#leadIndustryInput",
+    "#leadCustomerTypes",
+    "#leadExcludeKeywords",
+  ].forEach((selector) => {
     qs<HTMLElement>(selector)?.addEventListener("input", renderLeadFinderSearchLinks);
     qs<HTMLElement>(selector)?.addEventListener("change", renderLeadFinderSearchLinks);
     qs<HTMLElement>(selector)?.addEventListener("input", renderSuperSearchPreview);
     qs<HTMLElement>(selector)?.addEventListener("change", renderSuperSearchPreview);
   });
   qsa<HTMLButtonElement>("[data-lead-search-mode]").forEach((button) => {
-    button.addEventListener("click", () => setLeadFinderMode(button.dataset.leadSearchMode === "super" ? "super" : "standard"));
+    button.addEventListener("click", () =>
+      setLeadFinderMode(button.dataset.leadSearchMode === "super" ? "super" : "standard"),
+    );
   });
   qsa<HTMLButtonElement>("[data-lead-brief-mode]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -3509,8 +4813,13 @@ function installEvents() {
     });
   });
   applyBriefMode();
-  qs<HTMLButtonElement>("#leadAiParseButton")?.addEventListener("click", () => void runLeadAiParse());
-  qs<HTMLButtonElement>("#leadAiClearButton")?.addEventListener("click", () => clearLeadAiPreview());
+  qs<HTMLButtonElement>("#leadAiParseButton")?.addEventListener(
+    "click",
+    () => void runLeadAiParse(),
+  );
+  qs<HTMLButtonElement>("#leadAiClearButton")?.addEventListener("click", () =>
+    clearLeadAiPreview(),
+  );
   qs<HTMLTextAreaElement>("#leadFinderGoalInput")?.addEventListener("input", () => {
     leadAiParseLastError = "";
     if (leadAiParsed) clearLeadAiPreview(true);
@@ -3520,10 +4829,12 @@ function installEvents() {
     if (leadBriefMode === "nl" && !leadAiParsed) void runLeadAiParse();
   });
   populateLeadCountryDatalist();
-  ["#leadSuperTarget", "#leadSuperDuration", "#leadSuperDepth", "#leadSuperCost"].forEach((selector) => {
-    qs<HTMLElement>(selector)?.addEventListener("input", renderSuperSearchPreview);
-    qs<HTMLElement>(selector)?.addEventListener("change", renderSuperSearchPreview);
-  });
+  ["#leadSuperTarget", "#leadSuperDuration", "#leadSuperDepth", "#leadSuperCost"].forEach(
+    (selector) => {
+      qs<HTMLElement>(selector)?.addEventListener("input", renderSuperSearchPreview);
+      qs<HTMLElement>(selector)?.addEventListener("change", renderSuperSearchPreview);
+    },
+  );
   qs<HTMLInputElement>("#leadSuperWebSearch")?.addEventListener("change", (event) => {
     void toggleSuperWebSearch((event.currentTarget as HTMLInputElement).checked);
   });
@@ -3551,19 +4862,46 @@ function installEvents() {
       renderLeadFinderSearchLinks();
     });
   });
-  qs<HTMLButtonElement>("#leadSourceCenterButton")?.addEventListener("click", () => openLeadSourceCenter());
-  qs<HTMLButtonElement>("#leadSourceManageInline")?.addEventListener("click", () => openLeadSourceCenter());
-  qs<HTMLButtonElement>("#leadFinderStartButton")?.addEventListener("click", (event) => void runLeadFinder(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#leadFinderStartButtonInline")?.addEventListener("click", (event) => void runLeadFinder(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#leadFinderLfindButton")?.addEventListener("click", (event) => void runLfindLeadSearch(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#leadFinderLfindInlineButton")?.addEventListener("click", (event) => void runLfindLeadSearch(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#leadFinderCliAcquireButton")?.addEventListener("click", () => openCliAcquireModal());
+  qs<HTMLButtonElement>("#leadSourceCenterButton")?.addEventListener("click", () =>
+    openLeadSourceCenter(),
+  );
+  qs<HTMLButtonElement>("#leadSourceManageInline")?.addEventListener("click", () =>
+    openLeadSourceCenter(),
+  );
+  qs<HTMLButtonElement>("#leadFinderStartButton")?.addEventListener(
+    "click",
+    (event) => void runLeadFinder(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#leadFinderStartButtonInline")?.addEventListener(
+    "click",
+    (event) => void runLeadFinder(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#leadFinderLfindButton")?.addEventListener(
+    "click",
+    (event) => void runLfindLeadSearch(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#leadFinderLfindInlineButton")?.addEventListener(
+    "click",
+    (event) => void runLfindLeadSearch(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#leadFinderCliAcquireButton")?.addEventListener("click", () =>
+    openCliAcquireModal(),
+  );
   // ===== 产品维护事件绑定 =====
   qs<HTMLButtonElement>("#productAddButton")?.addEventListener("click", () => openProductModal());
   qs<HTMLButtonElement>("#productEmptyAdd")?.addEventListener("click", () => openProductModal());
-  qs<HTMLButtonElement>("#productCategoryManageButton")?.addEventListener("click", openProductCategoryManager);
-  qs<HTMLButtonElement>("#productCertAlertsButton")?.addEventListener("click", () => void openProductCertAlerts());
-  qs<HTMLButtonElement>("#productBulkDelete")?.addEventListener("click", () => void bulkDeleteProducts());
+  qs<HTMLButtonElement>("#productCategoryManageButton")?.addEventListener(
+    "click",
+    openProductCategoryManager,
+  );
+  qs<HTMLButtonElement>("#productCertAlertsButton")?.addEventListener(
+    "click",
+    () => void openProductCertAlerts(),
+  );
+  qs<HTMLButtonElement>("#productBulkDelete")?.addEventListener(
+    "click",
+    () => void bulkDeleteProducts(),
+  );
   qs<HTMLInputElement>("#productSelectAll")?.addEventListener("change", (event) => {
     const checked = (event.currentTarget as HTMLInputElement).checked;
     state.selectedProductIds = checked
@@ -3574,11 +4912,23 @@ function installEvents() {
   qs<HTMLButtonElement>("#productModalClose")?.addEventListener("click", closeProductModal);
   qs<HTMLButtonElement>("#productCancelButton")?.addEventListener("click", closeProductModal);
   qs<HTMLButtonElement>("#productSaveButton")?.addEventListener("click", () => void saveProduct());
-  qs<HTMLButtonElement>("#productDeleteButton")?.addEventListener("click", () => { if (editingProductId) void deleteProduct(editingProductId); });
+  qs<HTMLButtonElement>("#productDeleteButton")?.addEventListener("click", () => {
+    if (editingProductId) void deleteProduct(editingProductId);
+  });
   qs<HTMLInputElement>("#productSearch")?.addEventListener("input", renderProducts);
   qs<HTMLSelectElement>("#productCurrencyFilter")?.addEventListener("change", renderProducts);
-  qs<HTMLButtonElement>("#productViewGrid")?.addEventListener("click", () => { productViewMode = "grid"; qs<HTMLElement>("#productViewGrid")?.classList.add("is-active"); qs<HTMLElement>("#productViewList")?.classList.remove("is-active"); renderProducts(); });
-  qs<HTMLButtonElement>("#productViewList")?.addEventListener("click", () => { productViewMode = "list"; qs<HTMLElement>("#productViewList")?.classList.add("is-active"); qs<HTMLElement>("#productViewGrid")?.classList.remove("is-active"); renderProducts(); });
+  qs<HTMLButtonElement>("#productViewGrid")?.addEventListener("click", () => {
+    productViewMode = "grid";
+    qs<HTMLElement>("#productViewGrid")?.classList.add("is-active");
+    qs<HTMLElement>("#productViewList")?.classList.remove("is-active");
+    renderProducts();
+  });
+  qs<HTMLButtonElement>("#productViewList")?.addEventListener("click", () => {
+    productViewMode = "list";
+    qs<HTMLElement>("#productViewList")?.classList.add("is-active");
+    qs<HTMLElement>("#productViewGrid")?.classList.remove("is-active");
+    renderProducts();
+  });
   qs<HTMLElement>("#productGrid")?.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
     const editEl = target.closest<HTMLElement>("[data-product-edit]");
@@ -3590,7 +4940,13 @@ function installEvents() {
     }
     if (dupEl) {
       const product = state.products.find((p) => p.id === dupEl.dataset.productDuplicate);
-      if (product) openProductModal({ ...product, id: `prod_${state.user?.id || ""}_${Date.now()}`, nameZh: `${product.nameZh} (副本)`, updatedAt: new Date().toISOString() });
+      if (product)
+        openProductModal({
+          ...product,
+          id: `prod_${state.user?.id || ""}_${Date.now()}`,
+          nameZh: `${product.nameZh} (副本)`,
+          updatedAt: new Date().toISOString(),
+        });
       return;
     }
     const card = target.closest<HTMLElement>(".pc-card");
@@ -3602,8 +4958,14 @@ function installEvents() {
   // ===== 发货跟踪事件绑定 =====
   qs<HTMLButtonElement>("#shipmentAddButton")?.addEventListener("click", () => openShipmentModal());
   qs<HTMLButtonElement>("#shipmentEmptyAdd")?.addEventListener("click", () => openShipmentModal());
-  qs<HTMLButtonElement>("#shipmentBulkDelete")?.addEventListener("click", () => void bulkDeleteShipments());
-  qs<HTMLButtonElement>("#shipmentSyncAll")?.addEventListener("click", () => void syncAllShipments());
+  qs<HTMLButtonElement>("#shipmentBulkDelete")?.addEventListener(
+    "click",
+    () => void bulkDeleteShipments(),
+  );
+  qs<HTMLButtonElement>("#shipmentSyncAll")?.addEventListener(
+    "click",
+    () => void syncAllShipments(),
+  );
   qs<HTMLInputElement>("#shipmentSelectAll")?.addEventListener("change", (event) => {
     const checked = (event.currentTarget as HTMLInputElement).checked;
     state.selectedShipmentIds = checked
@@ -3613,8 +4975,13 @@ function installEvents() {
   });
   qs<HTMLButtonElement>("#shipmentModalClose")?.addEventListener("click", closeShipmentModal);
   qs<HTMLButtonElement>("#shipmentCancelButton")?.addEventListener("click", closeShipmentModal);
-  qs<HTMLButtonElement>("#shipmentSaveButton")?.addEventListener("click", () => void saveShipment());
-  qs<HTMLButtonElement>("#shipmentDeleteButton")?.addEventListener("click", () => { if (editingShipmentId) void deleteShipment(editingShipmentId); });
+  qs<HTMLButtonElement>("#shipmentSaveButton")?.addEventListener(
+    "click",
+    () => void saveShipment(),
+  );
+  qs<HTMLButtonElement>("#shipmentDeleteButton")?.addEventListener("click", () => {
+    if (editingShipmentId) void deleteShipment(editingShipmentId);
+  });
   qs<HTMLInputElement>("#shipmentSearch")?.addEventListener("input", renderShipments);
 
   // 系统日志：筛选 / 搜索 / 刷新 / 导出 / 详情
@@ -3622,21 +4989,28 @@ function installEvents() {
     const btn = (event.target as HTMLElement).closest<HTMLButtonElement>(".lg-chip");
     if (!btn) return;
     logLevelFilterValue = btn.dataset.level || "";
-    qsa<HTMLElement>("#logLevelChips .lg-chip").forEach((c) => c.classList.toggle("is-active", c === btn));
+    qsa<HTMLElement>("#logLevelChips .lg-chip").forEach((c) =>
+      c.classList.toggle("is-active", c === btn),
+    );
     void loadLogs();
   });
   qs<HTMLElement>("#logCategoryChips")?.addEventListener("click", (event) => {
     const btn = (event.target as HTMLElement).closest<HTMLButtonElement>(".lg-chip");
     if (!btn) return;
     logCategoryFilterValue = btn.dataset.category || "";
-    qsa<HTMLElement>("#logCategoryChips .lg-chip").forEach((c) => c.classList.toggle("is-active", c === btn));
+    qsa<HTMLElement>("#logCategoryChips .lg-chip").forEach((c) =>
+      c.classList.toggle("is-active", c === btn),
+    );
     void loadLogs();
   });
   let logSearchTimer = 0;
   qs<HTMLInputElement>("#logSearch")?.addEventListener("input", (event) => {
     const kw = (event.currentTarget as HTMLInputElement).value.trim();
     if (logSearchTimer) window.clearTimeout(logSearchTimer);
-    logSearchTimer = window.setTimeout(() => { logSearchValue = kw; void loadLogs(); }, 250);
+    logSearchTimer = window.setTimeout(() => {
+      logSearchValue = kw;
+      void loadLogs();
+    }, 250);
   });
   qs<HTMLButtonElement>("#logRefresh")?.addEventListener("click", () => void loadLogs());
   qs<HTMLButtonElement>("#logExport")?.addEventListener("click", () => {
@@ -3663,7 +5037,10 @@ function installEvents() {
     const idEl = qs<HTMLInputElement>("#shipmentDealId");
     if (idEl) idEl.value = "";
     const hint = qs<HTMLElement>("#shipmentDealHint");
-    if (hint) { hint.textContent = "未选择"; hint.style.color = "var(--muted)"; }
+    if (hint) {
+      hint.textContent = "未选择";
+      hint.style.color = "var(--muted)";
+    }
     if (dealSearchTimer) window.clearTimeout(dealSearchTimer);
     dealSearchTimer = window.setTimeout(() => void searchDeals(kw), 250);
   });
@@ -3673,10 +5050,15 @@ function installEvents() {
     const target = event.target as HTMLElement;
     if (!target.closest(".deal-picker")) results.hidden = true;
   });
-  qs<HTMLInputElement>("#shipmentTrackingImage")?.addEventListener("change", () => void runShipmentOcr());
-  qs<HTMLButtonElement>("#shipmentOcrButton")?.addEventListener("click", () => void runShipmentOcr());
+  qs<HTMLInputElement>("#shipmentTrackingImage")?.addEventListener(
+    "change",
+    () => void runShipmentOcr(),
+  );
+  qs<HTMLButtonElement>("#shipmentOcrButton")?.addEventListener(
+    "click",
+    () => void runShipmentOcr(),
+  );
   qs<HTMLButtonElement>("#shipmentOcrClear")?.addEventListener("click", () => {
-    pendingTrackingImage = "";
     pendingTrackingImageUrl = "";
     const fileInput = qs<HTMLInputElement>("#shipmentTrackingImage");
     if (fileInput) fileInput.value = "";
@@ -3706,7 +5088,10 @@ function installEvents() {
       if (shipment) void syncShipmentNow(shipment);
       return;
     }
-    if (delEl) { void deleteShipment(delEl.dataset.shipmentDelete || ""); return; }
+    if (delEl) {
+      void deleteShipment(delEl.dataset.shipmentDelete || "");
+      return;
+    }
     const row = target.closest<HTMLElement>(".sh-row");
     if (row && !target.closest("button") && !target.closest("input")) {
       const shipment = state.shipments.find((s) => s.id === row.dataset.shipmentId);
@@ -3730,18 +5115,23 @@ function installEvents() {
       openCliAcquireModal();
     }
   });
-  qs<HTMLTextAreaElement>("#leadFinderUrlInput")?.addEventListener("input", syncLeadFinderStartState);
+  qs<HTMLTextAreaElement>("#leadFinderUrlInput")?.addEventListener(
+    "input",
+    syncLeadFinderStartState,
+  );
   syncLeadFinderStartState();
   qsa<HTMLButtonElement>("[data-lead-result-view]").forEach((button) => {
     button.addEventListener("click", () => {
-      leadFinderResultView = button.dataset.leadResultView === "cleaning" ? "cleaning" : "candidates";
+      leadFinderResultView =
+        button.dataset.leadResultView === "cleaning" ? "cleaning" : "candidates";
       renderLeadFinderResultView();
     });
   });
   qsa<HTMLButtonElement>("[data-lead-cleaning-filter]").forEach((button) => {
     button.addEventListener("click", () => {
       const filter = button.dataset.leadCleaningFilter;
-      leadFinderCleaningFilter = filter === "merged" || filter === "suppressed" || filter === "rejected" ? filter : "all";
+      leadFinderCleaningFilter =
+        filter === "merged" || filter === "suppressed" || filter === "rejected" ? filter : "all";
       renderLeadFinderCleaningLedger();
     });
   });
@@ -3757,16 +5147,33 @@ function installEvents() {
     }
     recurringLine?.classList.toggle("is-disabled", !enabled);
   });
-  qs<HTMLButtonElement>("#leadFinderSyncButton")?.addEventListener("click", (event) => void shortlistLeadFinderRows(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#leadFinderTodoButton")?.addEventListener("click", (event) => void createLeadFinderTodos(event.currentTarget as HTMLButtonElement));
+  qs<HTMLButtonElement>("#leadFinderSyncButton")?.addEventListener(
+    "click",
+    (event) => void shortlistLeadFinderRows(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#leadFinderTodoButton")?.addEventListener(
+    "click",
+    (event) => void createLeadFinderTodos(event.currentTarget as HTMLButtonElement),
+  );
   qs<HTMLButtonElement>("#leadFinderExportButton")?.addEventListener("click", exportLeadFinderRows);
-  qs<HTMLButtonElement>("#leadFinderSyncButtonSide")?.addEventListener("click", (event) => void shortlistLeadFinderRows(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#leadFinderTodoButtonSide")?.addEventListener("click", (event) => void createLeadFinderTodos(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#leadFinderExportButtonSide")?.addEventListener("click", exportLeadFinderRows);
-  qs<HTMLButtonElement>("#leadFinderAiConfigButtonSide")?.addEventListener("click", () => activateNavView("ai-config", () => {
-    qs<HTMLInputElement>("#gptApiKeyInput")?.focus();
-    toast("已打开 AI 模型配置");
-  }));
+  qs<HTMLButtonElement>("#leadFinderSyncButtonSide")?.addEventListener(
+    "click",
+    (event) => void shortlistLeadFinderRows(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#leadFinderTodoButtonSide")?.addEventListener(
+    "click",
+    (event) => void createLeadFinderTodos(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#leadFinderExportButtonSide")?.addEventListener(
+    "click",
+    exportLeadFinderRows,
+  );
+  qs<HTMLButtonElement>("#leadFinderAiConfigButtonSide")?.addEventListener("click", () =>
+    activateNavView("ai-config", () => {
+      qs<HTMLInputElement>("#gptApiKeyInput")?.focus();
+      toast("已打开 AI 模型配置");
+    }),
+  );
   qsa<HTMLButtonElement>("[data-lead-filter]").forEach((button) => {
     button.addEventListener("click", () => {
       state.leadFinderFilter = (button.dataset.leadFilter || "all") as AppState["leadFinderFilter"];
@@ -3782,10 +5189,12 @@ function installEvents() {
     state.leadFinderPage += 1;
     renderLeadFinder(state.websiteOpportunities);
   });
-  qs<HTMLButtonElement>("#leadFinderAiConfigButton")?.addEventListener("click", () => activateNavView("ai-config", () => {
-    qs<HTMLInputElement>("#gptApiKeyInput")?.focus();
-    toast("已打开 AI 模型配置，保存后回到智能搜客即可启用 AI 解析");
-  }));
+  qs<HTMLButtonElement>("#leadFinderAiConfigButton")?.addEventListener("click", () =>
+    activateNavView("ai-config", () => {
+      qs<HTMLInputElement>("#gptApiKeyInput")?.focus();
+      toast("已打开 AI 模型配置，保存后回到智能搜客即可启用 AI 解析");
+    }),
+  );
   qs<HTMLInputElement>("#prospectSearchInput")?.addEventListener("input", () => {
     state.prospectPage = 1;
     renderProspectList();
@@ -3793,10 +5202,14 @@ function installEvents() {
   qsa<HTMLButtonElement>("[data-prospect-date-filter]").forEach((button) => {
     button.addEventListener("click", () => {
       const range = button.dataset.prospectDateFilter;
-      state.prospectJoinedRange = range === "today" || range === "7d" || range === "30d" || range === "custom" ? range : "all";
+      state.prospectJoinedRange =
+        range === "today" || range === "7d" || range === "30d" || range === "custom"
+          ? range
+          : "all";
       state.prospectPage = 1;
       renderProspectList();
-      if (state.prospectJoinedRange === "custom") qs<HTMLInputElement>("#prospectJoinedFrom")?.focus();
+      if (state.prospectJoinedRange === "custom")
+        qs<HTMLInputElement>("#prospectJoinedFrom")?.focus();
     });
   });
   qs<HTMLInputElement>("#prospectJoinedFrom")?.addEventListener("change", (event) => {
@@ -3810,14 +5223,22 @@ function installEvents() {
     renderProspectList();
   });
   qs<HTMLSelectElement>("#prospectSortSelect")?.addEventListener("change", (event) => {
-    state.prospectSort = (event.currentTarget as HTMLSelectElement).value as AppState["prospectSort"];
+    state.prospectSort = (event.currentTarget as HTMLSelectElement)
+      .value as AppState["prospectSort"];
     state.prospectPage = 1;
     renderProspectList();
   });
-  qs<HTMLButtonElement>("#prospectMobileDetailClose")?.addEventListener("click", closeProspectMobileDetail);
-  qs<HTMLButtonElement>("#prospectOpenFinderButton")?.addEventListener("click", () => activateNavView("lead-finder", () => renderLeadFinder(state.websiteOpportunities)));
+  qs<HTMLButtonElement>("#prospectMobileDetailClose")?.addEventListener(
+    "click",
+    closeProspectMobileDetail,
+  );
+  qs<HTMLButtonElement>("#prospectOpenFinderButton")?.addEventListener("click", () =>
+    activateNavView("lead-finder", () => renderLeadFinder(state.websiteOpportunities)),
+  );
   qs<HTMLButtonElement>("#prospectRefreshButton")?.addEventListener("click", async () => {
-    const result = await api<{ opportunities: WebsiteOpportunity[] }>("/api/tools/website-opportunities");
+    const result = await api<{ opportunities: WebsiteOpportunity[] }>(
+      "/api/tools/website-opportunities",
+    );
     state.websiteOpportunities = result.opportunities;
     prospectMobileDetailOpen = false;
     document.body.classList.remove("prospect-mobile-detail-open");
@@ -3825,23 +5246,54 @@ function installEvents() {
     renderLeadFinder(state.websiteOpportunities);
     toast("搜客清单已刷新");
   });
-  qs<HTMLButtonElement>("#prospectGenerateMailButton")?.addEventListener("click", (event) => void generateProspectMailDraft(event.currentTarget as HTMLButtonElement));
+  qs<HTMLButtonElement>("#prospectGenerateMailButton")?.addEventListener(
+    "click",
+    (event) => void generateProspectMailDraft(event.currentTarget as HTMLButtonElement),
+  );
   qs<HTMLSelectElement>("#prospectMailSourceSelect")?.addEventListener("change", (event) => {
     const select = event.currentTarget as HTMLSelectElement;
     select.title = aiEngineSourceHint(select.value);
     const button = qs<HTMLButtonElement>("#prospectGenerateMailButton");
     if (button && !button.disabled) button.textContent = prospectMailGenerateLabel(select.value);
   });
-  qs<HTMLButtonElement>("#prospectPreviewMailButton")?.addEventListener("click", renderProspectMailPreview);
-  qs<HTMLButtonElement>("#prospectSendMailButton")?.addEventListener("click", (event) => void sendProspectDevelopmentEmail(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#prospectSyncButton")?.addEventListener("click", (event) => void syncSelectedProspects(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#prospectEnrichContactsButton")?.addEventListener("click", (event) => void enrichSelectedProspectContacts(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#prospectBatchCreateButton")?.addEventListener("click", (event) => void createOutreachBatchFromSelection(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#prospectExcludeButton")?.addEventListener("click", (event) => requestProspectExclusion(state.selectedProspectIds, event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#prospectAssignButton")?.addEventListener("click", (event) => void updateProspectBatch("assign", state.selectedProspectIds, event.currentTarget as HTMLButtonElement));
+  qs<HTMLButtonElement>("#prospectPreviewMailButton")?.addEventListener(
+    "click",
+    renderProspectMailPreview,
+  );
+  qs<HTMLButtonElement>("#prospectSendMailButton")?.addEventListener(
+    "click",
+    (event) => void sendProspectDevelopmentEmail(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#prospectSyncButton")?.addEventListener(
+    "click",
+    (event) => void syncSelectedProspects(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#prospectEnrichContactsButton")?.addEventListener(
+    "click",
+    (event) => void enrichSelectedProspectContacts(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#prospectBatchCreateButton")?.addEventListener(
+    "click",
+    (event) => void createOutreachBatchFromSelection(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#prospectExcludeButton")?.addEventListener("click", (event) =>
+    requestProspectExclusion(state.selectedProspectIds, event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#prospectAssignButton")?.addEventListener(
+    "click",
+    (event) =>
+      void updateProspectBatch(
+        "assign",
+        state.selectedProspectIds,
+        event.currentTarget as HTMLButtonElement,
+      ),
+  );
   qs<HTMLInputElement>("#prospectSelectPage")?.addEventListener("change", (event) => {
     const checked = (event.currentTarget as HTMLInputElement).checked;
-    const pageRows = prospectFilteredRows().slice((state.prospectPage - 1) * PROSPECT_PAGE_SIZE, state.prospectPage * PROSPECT_PAGE_SIZE);
+    const pageRows = prospectFilteredRows().slice(
+      (state.prospectPage - 1) * PROSPECT_PAGE_SIZE,
+      state.prospectPage * PROSPECT_PAGE_SIZE,
+    );
     const pageIds = pageRows.map((item) => item.id);
     state.selectedProspectIds = checked
       ? [...new Set([...state.selectedProspectIds, ...pageIds])]
@@ -3857,7 +5309,10 @@ function installEvents() {
     renderProspectList();
   });
   ["#prospectMailTo", "#prospectMailSubject", "#prospectMailBody"].forEach((selector) => {
-    qs<HTMLInputElement | HTMLTextAreaElement>(selector)?.addEventListener("input", renderProspectMailPreview);
+    qs<HTMLInputElement | HTMLTextAreaElement>(selector)?.addEventListener(
+      "input",
+      renderProspectMailPreview,
+    );
   });
   qsa<HTMLButtonElement>("[data-prospect-filter]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -3872,16 +5327,32 @@ function installEvents() {
     renderProspectList();
   });
   qsa<HTMLButtonElement>("#gptSaveButton, #gptSaveButtonTop").forEach((button) => {
-    button.addEventListener("click", (event) => void saveAiConfig(event.currentTarget as HTMLButtonElement));
+    button.addEventListener(
+      "click",
+      (event) => void saveAiConfig(event.currentTarget as HTMLButtonElement),
+    );
   });
   qsa<HTMLButtonElement>("#gptTestButton, #gptTestButtonTop").forEach((button) => {
-    button.addEventListener("click", (event) => void testAiConfig(event.currentTarget as HTMLButtonElement));
+    button.addEventListener(
+      "click",
+      (event) => void testAiConfig(event.currentTarget as HTMLButtonElement),
+    );
   });
-  qs<HTMLButtonElement>("#aiNewConfigButton")?.addEventListener("click", () => newAiConfigDraft(qs<HTMLSelectElement>("#gptProviderSelect")?.value || "openai"));
-  qs<HTMLButtonElement>("#aiToggleEnabledButton")?.addEventListener("click", (event) => void toggleAiConfigEnabled(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#aiDeleteConfigButton")?.addEventListener("click", (event) => void deleteAiConfig(event.currentTarget as HTMLButtonElement));
+  qs<HTMLButtonElement>("#aiNewConfigButton")?.addEventListener("click", () =>
+    newAiConfigDraft(qs<HTMLSelectElement>("#gptProviderSelect")?.value || "openai"),
+  );
+  qs<HTMLButtonElement>("#aiToggleEnabledButton")?.addEventListener(
+    "click",
+    (event) => void toggleAiConfigEnabled(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#aiDeleteConfigButton")?.addEventListener(
+    "click",
+    (event) => void deleteAiConfig(event.currentTarget as HTMLButtonElement),
+  );
   qsa<HTMLElement>("[data-ai-provider]").forEach((button) => {
-    button.addEventListener("click", () => applyAiProviderPreset(button.dataset.aiProvider || "custom"));
+    button.addEventListener("click", () =>
+      applyAiProviderPreset(button.dataset.aiProvider || "custom"),
+    );
   });
   qs<HTMLSelectElement>("#gptProviderSelect")?.addEventListener("change", (event) => {
     applyAiProviderPreset((event.currentTarget as HTMLSelectElement).value);
@@ -3890,7 +5361,8 @@ function installEvents() {
     const input = qs<HTMLInputElement>("#gptApiKeyInput");
     if (!input) return;
     input.type = input.type === "password" ? "text" : "password";
-    (event.currentTarget as HTMLButtonElement).textContent = input.type === "password" ? "显示" : "隐藏";
+    (event.currentTarget as HTMLButtonElement).textContent =
+      input.type === "password" ? "显示" : "隐藏";
   });
   // ---- 顶栏全局搜索：平时只是一个图标，点开才展开，失焦就收起 ----
   // 展开/收起完全由 CSS `:focus-within` 驱动，JS 只负责「把焦点放进去 / 拿出来」。
@@ -3915,7 +5387,9 @@ function installEvents() {
     if (document.activeElement === topSearchField) dismissTopSearch();
     else focusTopSearch();
   });
-  topSearchField?.addEventListener("focus", () => topSearchToggle?.setAttribute("aria-expanded", "true"));
+  topSearchField?.addEventListener("focus", () =>
+    topSearchToggle?.setAttribute("aria-expanded", "true"),
+  );
   topSearchField?.addEventListener("blur", () => {
     topSearchToggle?.setAttribute("aria-expanded", "false");
     topSearchField.tabIndex = -1;
@@ -3942,14 +5416,21 @@ function installEvents() {
     event.preventDefault();
     focusTopSearch();
   });
-  qs<HTMLButtonElement>("#ocrLoadButton")?.addEventListener("click", () => qs<HTMLInputElement>("#ocrFileInput")?.click());
+  qs<HTMLButtonElement>("#ocrLoadButton")?.addEventListener("click", () =>
+    qs<HTMLInputElement>("#ocrFileInput")?.click(),
+  );
   qs<HTMLInputElement>("#ocrFileInput")?.addEventListener("change", (event) => {
     const file = (event.currentTarget as HTMLInputElement).files?.[0];
     if (file) void loadOcrCard(file);
   });
-  qs<HTMLButtonElement>("#ocrRecognizeButton")?.addEventListener("click", () => void recognizeOcrImage());
+  qs<HTMLButtonElement>("#ocrRecognizeButton")?.addEventListener(
+    "click",
+    () => void recognizeOcrImage(),
+  );
   qs<HTMLButtonElement>("#ocrRemoveButton")?.addEventListener("click", () => void removeOcrCard());
-  qs<HTMLButtonElement>("#ocrConfigButton")?.addEventListener("click", () => activateNavView("ai-config"));
+  qs<HTMLButtonElement>("#ocrConfigButton")?.addEventListener("click", () =>
+    activateNavView("ai-config"),
+  );
   qs<HTMLButtonElement>("#websiteReferenceRegisterButton")?.addEventListener("click", (event) => {
     void registerWebsiteReferences(event.currentTarget as HTMLButtonElement);
   });
@@ -3967,35 +5448,121 @@ function installEvents() {
     button.addEventListener("click", () => activateNavView("tools"));
   });
   qs<HTMLButtonElement>("#newDocumentButton")?.addEventListener("click", openNewDocument);
-  qs<HTMLButtonElement>("#documentImportButton")?.addEventListener("click", openTradeDocumentImport);
+  qs<HTMLButtonElement>("#documentImportButton")?.addEventListener(
+    "click",
+    openTradeDocumentImport,
+  );
   qs<HTMLButtonElement>("#documentOcrButton")?.addEventListener("click", openTradeDocumentOcr);
-  qs<HTMLButtonElement>("#documentDefaultsViewButton")?.addEventListener("click", () => setDocumentWorkspaceMode("defaults"));
-  qs<HTMLButtonElement>("#documentDefaultsBackButton")?.addEventListener("click", () => setDocumentWorkspaceMode("studio"));
-  qs<HTMLButtonElement>("#documentDefaultsSaveButton")?.addEventListener("click", () => void saveDocumentDefaults());
-  qs<HTMLButtonElement>("#documentDefaultsManageAssets")?.addEventListener("click", () => openDocumentAssetManager(state.documentAssets));
-  qs<HTMLButtonElement>("#documentSellerProfilesManage")?.addEventListener("click", () => openDocumentAssetManager(state.documentAssets));
+  qs<HTMLButtonElement>("#documentDefaultsViewButton")?.addEventListener("click", () =>
+    setDocumentWorkspaceMode("defaults"),
+  );
+  qs<HTMLButtonElement>("#documentDefaultsBackButton")?.addEventListener("click", () =>
+    setDocumentWorkspaceMode("studio"),
+  );
+  qs<HTMLButtonElement>("#documentDefaultsSaveButton")?.addEventListener(
+    "click",
+    () => void saveDocumentDefaults(),
+  );
+  qs<HTMLButtonElement>("#documentDefaultsManageAssets")?.addEventListener("click", () =>
+    openDocumentAssetManager(state.documentAssets),
+  );
+  qs<HTMLButtonElement>("#documentSellerProfilesManage")?.addEventListener("click", () =>
+    openDocumentAssetManager(state.documentAssets),
+  );
   bindDocumentLogoInline();
-  qs<HTMLButtonElement>("#documentHistoryViewButton")?.addEventListener("click", () => setDocumentWorkspaceMode("history"));
-  qs<HTMLButtonElement>("#documentHistoryBackButton")?.addEventListener("click", () => setDocumentWorkspaceMode("studio"));
-  qs<HTMLButtonElement>("#quoteHistoryViewButton")?.addEventListener("click", () => { state.quoteHistoryFocusId = ""; setQuoteHistoryMode("records", false); setDocumentWorkspaceMode("quote-history"); });
-  qs<HTMLButtonElement>("#quoteHistoryBackButton")?.addEventListener("click", () => setDocumentWorkspaceMode("studio"));
-  qs<HTMLButtonElement>("#quoteHistoryRecordsModeButton")?.addEventListener("click", () => setQuoteHistoryMode("records"));
-  qs<HTMLButtonElement>("#quoteHistoryProductModeButton")?.addEventListener("click", () => setQuoteHistoryMode("product"));
-  qs<HTMLButtonElement>("#documentConvertButton")?.addEventListener("click", openDocumentConversion);
-  qs<HTMLButtonElement>("#selectDocumentProductsButton")?.addEventListener("click", openProductPicker);
-  qs<HTMLButtonElement>("#documentHistorySearchButton")?.addEventListener("click", () => { state.documentHistoryPage = 1; void loadDocumentHistory(); });
-  qs<HTMLButtonElement>("#documentHistoryResetButton")?.addEventListener("click", resetDocumentHistoryFilters);
-  qs<HTMLButtonElement>("#documentHistoryPrevButton")?.addEventListener("click", () => { state.documentHistoryPage = Math.max(1, state.documentHistoryPage - 1); void loadDocumentHistory(); });
-  qs<HTMLButtonElement>("#documentHistoryNextButton")?.addEventListener("click", () => { state.documentHistoryPage = Math.min(state.documentHistoryPageCount, state.documentHistoryPage + 1); void loadDocumentHistory(); });
-  qs<HTMLInputElement>("#documentHistoryKeyword")?.addEventListener("keydown", (event) => { if (event.key === "Enter") { state.documentHistoryPage = 1; void loadDocumentHistory(); } });
-  qs<HTMLButtonElement>("#quoteHistorySearchButton")?.addEventListener("click", () => { state.quoteHistoryFocusId = ""; state.quoteHistoryPage = 1; void loadQuoteHistory(); });
-  qs<HTMLButtonElement>("#quoteHistoryResetButton")?.addEventListener("click", resetQuoteHistoryFilters);
-  qs<HTMLButtonElement>("#quoteHistoryPrevButton")?.addEventListener("click", () => { state.quoteHistoryPage = Math.max(1, state.quoteHistoryPage - 1); void loadQuoteHistory(); });
-  qs<HTMLButtonElement>("#quoteHistoryNextButton")?.addEventListener("click", () => { state.quoteHistoryPage = Math.min(state.quoteHistoryPageCount, state.quoteHistoryPage + 1); void loadQuoteHistory(); });
-  qsa<HTMLInputElement>("#quoteHistoryKeyword, #quoteHistoryProduct, #quoteHistoryCustomer, #quoteHistoryDeal, #quoteHistoryCountry").forEach((input) => input.addEventListener("keydown", (event) => { if (event.key === "Enter") { state.quoteHistoryFocusId = ""; state.quoteHistoryPage = 1; void loadQuoteHistory(); } }));
-  qs<HTMLButtonElement>("#saveDocumentButton")?.addEventListener("click", () => void saveTradeDocument());
-  qs<HTMLButtonElement>("#advancedExcelButton")?.addEventListener("click", () => void openAdvancedExcelPanel());
-  qs<HTMLButtonElement>("#exportDocumentPdfButton")?.addEventListener("click", () => void exportTradeDocumentPdf());
+  qs<HTMLButtonElement>("#documentHistoryViewButton")?.addEventListener("click", () =>
+    setDocumentWorkspaceMode("history"),
+  );
+  qs<HTMLButtonElement>("#documentHistoryBackButton")?.addEventListener("click", () =>
+    setDocumentWorkspaceMode("studio"),
+  );
+  qs<HTMLButtonElement>("#quoteHistoryViewButton")?.addEventListener("click", () => {
+    state.quoteHistoryFocusId = "";
+    setQuoteHistoryMode("records", false);
+    setDocumentWorkspaceMode("quote-history");
+  });
+  qs<HTMLButtonElement>("#quoteHistoryBackButton")?.addEventListener("click", () =>
+    setDocumentWorkspaceMode("studio"),
+  );
+  qs<HTMLButtonElement>("#quoteHistoryRecordsModeButton")?.addEventListener("click", () =>
+    setQuoteHistoryMode("records"),
+  );
+  qs<HTMLButtonElement>("#quoteHistoryProductModeButton")?.addEventListener("click", () =>
+    setQuoteHistoryMode("product"),
+  );
+  qs<HTMLButtonElement>("#documentConvertButton")?.addEventListener(
+    "click",
+    openDocumentConversion,
+  );
+  qs<HTMLButtonElement>("#selectDocumentProductsButton")?.addEventListener(
+    "click",
+    openProductPicker,
+  );
+  qs<HTMLButtonElement>("#documentHistorySearchButton")?.addEventListener("click", () => {
+    state.documentHistoryPage = 1;
+    void loadDocumentHistory();
+  });
+  qs<HTMLButtonElement>("#documentHistoryResetButton")?.addEventListener(
+    "click",
+    resetDocumentHistoryFilters,
+  );
+  qs<HTMLButtonElement>("#documentHistoryPrevButton")?.addEventListener("click", () => {
+    state.documentHistoryPage = Math.max(1, state.documentHistoryPage - 1);
+    void loadDocumentHistory();
+  });
+  qs<HTMLButtonElement>("#documentHistoryNextButton")?.addEventListener("click", () => {
+    state.documentHistoryPage = Math.min(
+      state.documentHistoryPageCount,
+      state.documentHistoryPage + 1,
+    );
+    void loadDocumentHistory();
+  });
+  qs<HTMLInputElement>("#documentHistoryKeyword")?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      state.documentHistoryPage = 1;
+      void loadDocumentHistory();
+    }
+  });
+  qs<HTMLButtonElement>("#quoteHistorySearchButton")?.addEventListener("click", () => {
+    state.quoteHistoryFocusId = "";
+    state.quoteHistoryPage = 1;
+    void loadQuoteHistory();
+  });
+  qs<HTMLButtonElement>("#quoteHistoryResetButton")?.addEventListener(
+    "click",
+    resetQuoteHistoryFilters,
+  );
+  qs<HTMLButtonElement>("#quoteHistoryPrevButton")?.addEventListener("click", () => {
+    state.quoteHistoryPage = Math.max(1, state.quoteHistoryPage - 1);
+    void loadQuoteHistory();
+  });
+  qs<HTMLButtonElement>("#quoteHistoryNextButton")?.addEventListener("click", () => {
+    state.quoteHistoryPage = Math.min(state.quoteHistoryPageCount, state.quoteHistoryPage + 1);
+    void loadQuoteHistory();
+  });
+  qsa<HTMLInputElement>(
+    "#quoteHistoryKeyword, #quoteHistoryProduct, #quoteHistoryCustomer, #quoteHistoryDeal, #quoteHistoryCountry",
+  ).forEach((input) =>
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        state.quoteHistoryFocusId = "";
+        state.quoteHistoryPage = 1;
+        void loadQuoteHistory();
+      }
+    }),
+  );
+  qs<HTMLButtonElement>("#saveDocumentButton")?.addEventListener(
+    "click",
+    () => void saveTradeDocument(),
+  );
+  qs<HTMLButtonElement>("#advancedExcelButton")?.addEventListener(
+    "click",
+    () => void openAdvancedExcelPanel(),
+  );
+  qs<HTMLButtonElement>("#exportDocumentPdfButton")?.addEventListener(
+    "click",
+    () => void exportTradeDocumentPdf(),
+  );
 
   const planetBtn = qs<HTMLButtonElement>("#planetViewButton");
   if (planetBtn && !planetBtn.dataset.planetBound) {
@@ -4011,7 +5578,10 @@ function installEvents() {
       if (history) history.hidden = true;
       if (planetView) planetView.hidden = true;
       planetBtn!.textContent = "星球视图";
-      if (planetHandle) { planetHandle.unmount(); planetHandle = null; }
+      if (planetHandle) {
+        planetHandle.unmount();
+        planetHandle = null;
+      }
     }
     qs<HTMLButtonElement>("#planetCloseButton")?.addEventListener("click", exitPlanet);
     document.addEventListener("keydown", (event) => {
@@ -4028,32 +5598,51 @@ function installEvents() {
         planetView.hidden = false;
         planetMode = true;
         planetBtn!.textContent = "返回列表";
-        void import("./planet").then((mod) => {
-          if (!planetMode || planetView.hidden) return;
-          planetHandle = mod.mountPlanet(planetView, {
-            customers: state.customers,
-            documents: state.tradeDocuments,
-            onSelectDocument: (docId: string) => {
-              exitPlanet();
-              state.selectedDocumentId = docId;
-              renderTradeDocuments(state.tradeDocuments);
-              qs<HTMLElement>(`[data-document-id="${CSS.escape(docId)}"]`)?.scrollIntoView({ block: "center" });
-            }
+        void import("./planet")
+          .then((mod) => {
+            if (!planetMode || planetView.hidden) return;
+            planetHandle = mod.mountPlanet(planetView, {
+              customers: state.customers,
+              documents: state.tradeDocuments,
+              onSelectDocument: (docId: string) => {
+                exitPlanet();
+                state.selectedDocumentId = docId;
+                renderTradeDocuments(state.tradeDocuments);
+                qs<HTMLElement>(`[data-document-id="${CSS.escape(docId)}"]`)?.scrollIntoView({
+                  block: "center",
+                });
+              },
+            });
+          })
+          .catch(() => {
+            exitPlanet();
+            toast("星球视图加载失败，请稍后重试", "error");
           });
-        }).catch(() => {
-          exitPlanet();
-          toast("星球视图加载失败，请稍后重试", "error");
-        });
       } else {
         exitPlanet();
       }
     });
   }
-  qs<HTMLButtonElement>("#documentSubmitApprovalButton")?.addEventListener("click", () => void submitDocumentApproval());
-  qs<HTMLButtonElement>("#documentApproveButton")?.addEventListener("click", () => void approveActiveDocument());
-  qs<HTMLButtonElement>("#documentRejectButton")?.addEventListener("click", () => void rejectActiveDocument());
-  qs<HTMLButtonElement>("#documentSendButton")?.addEventListener("click", () => void sendActiveDocument());
-  qs<HTMLButtonElement>("#documentNewRevisionButton")?.addEventListener("click", () => void createDocumentRevision());
+  qs<HTMLButtonElement>("#documentSubmitApprovalButton")?.addEventListener(
+    "click",
+    () => void submitDocumentApproval(),
+  );
+  qs<HTMLButtonElement>("#documentApproveButton")?.addEventListener(
+    "click",
+    () => void approveActiveDocument(),
+  );
+  qs<HTMLButtonElement>("#documentRejectButton")?.addEventListener(
+    "click",
+    () => void rejectActiveDocument(),
+  );
+  qs<HTMLButtonElement>("#documentSendButton")?.addEventListener(
+    "click",
+    () => void sendActiveDocument(),
+  );
+  qs<HTMLButtonElement>("#documentNewRevisionButton")?.addEventListener(
+    "click",
+    () => void createDocumentRevision(),
+  );
   qs<HTMLSelectElement>("#docCustomerInput")?.addEventListener("change", (event) => {
     const customerId = (event.currentTarget as HTMLSelectElement).value;
     const dealSelect = qs<HTMLSelectElement>("#docDealInput");
@@ -4075,20 +5664,34 @@ function installEvents() {
     applyDocumentCustomerDefaults(deal.customerId || "", deal);
   });
   qs<HTMLSelectElement>("#docCurrencyInput")?.addEventListener("change", () => {
-    const customer = state.customers.find((item) => item.id === qs<HTMLSelectElement>("#docCustomerInput")?.value);
-    const deal = state.deals.find((item) => item.id === qs<HTMLSelectElement>("#docDealInput")?.value);
+    const customer = state.customers.find(
+      (item) => item.id === qs<HTMLSelectElement>("#docCustomerInput")?.value,
+    );
+    const deal = state.deals.find(
+      (item) => item.id === qs<HTMLSelectElement>("#docDealInput")?.value,
+    );
     applyMatchedSellerToEditor(customer, deal);
   });
   qs<HTMLButtonElement>("#addDocumentItemButton")?.addEventListener("click", addDocumentItem);
   qs<HTMLButtonElement>("#addDocumentPackageButton")?.addEventListener("click", addDocumentPackage);
-  qs<HTMLButtonElement>("#fillPackagesFromItemsButton")?.addEventListener("click", fillDocumentPackagesFromItems);
-  qs<HTMLButtonElement>("#refreshDocumentPreviewButton")?.addEventListener("click", () => renderDocumentPreview(collectDocumentDraft()));
+  qs<HTMLButtonElement>("#fillPackagesFromItemsButton")?.addEventListener(
+    "click",
+    fillDocumentPackagesFromItems,
+  );
+  qs<HTMLButtonElement>("#refreshDocumentPreviewButton")?.addEventListener("click", () =>
+    renderDocumentPreview(collectDocumentDraft()),
+  );
   qsa<HTMLButtonElement>("#documentTypeTabs button").forEach((button) => {
     button.addEventListener("click", () => {
-      const newType = (button.dataset.docType || "PI") as "PI" | "CI" | "PO" | "CUSTOMS" | "PL" | "CONTRACT" | "QUOTATION" | "COO" | "SHIPPING";
+      const newType = (button.dataset.docType || "PI") as
+        "PI" | "CI" | "PO" | "CUSTOMS" | "PL" | "CONTRACT" | "QUOTATION" | "COO" | "SHIPPING";
       setDocumentType(newType);
-      const customer = state.customers.find((item) => item.id === qs<HTMLSelectElement>("#docCustomerInput")?.value);
-      const deal = state.deals.find((item) => item.id === qs<HTMLSelectElement>("#docDealInput")?.value);
+      const customer = state.customers.find(
+        (item) => item.id === qs<HTMLSelectElement>("#docCustomerInput")?.value,
+      );
+      const deal = state.deals.find(
+        (item) => item.id === qs<HTMLSelectElement>("#docDealInput")?.value,
+      );
       applyMatchedSellerToEditor(customer, deal, newType);
       const title = qs<HTMLInputElement>("#docTitleInput");
       const number = qs<HTMLInputElement>("#docNumberInput");
@@ -4126,7 +5729,9 @@ function installEvents() {
     const source = (event.currentTarget as HTMLSelectElement).value;
     applyDataSource(source);
   });
-  qsa<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("#documents input, #documents select, #documents textarea").forEach((input) => {
+  qsa<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+    "#documents input, #documents select, #documents textarea",
+  ).forEach((input) => {
     input.addEventListener("input", () => renderDocumentPreview(collectDocumentDraft()));
     input.addEventListener("change", () => renderDocumentPreview(collectDocumentDraft()));
   });
@@ -4134,29 +5739,43 @@ function installEvents() {
     button.addEventListener("click", () => void syncOcrLead(button));
   });
   qsa<HTMLButtonElement>("#competitors .page-head .btn").forEach((button) => {
-    if (button.textContent?.includes("新增竞争公司")) button.addEventListener("click", openCompetitorModal);
-    if (button.textContent?.includes("导出情报")) button.addEventListener("click", () => toast("竞争情报已加入导出任务"));
+    if (button.textContent?.includes("新增竞争公司"))
+      button.addEventListener("click", openCompetitorModal);
+    if (button.textContent?.includes("导出情报"))
+      button.addEventListener("click", () => toast("竞争情报已加入导出任务"));
   });
-  qs<HTMLButtonElement>("#competitorThreatButton")?.addEventListener("click", () => void toggleCompetitorThreat());
+  qs<HTMLButtonElement>("#competitorThreatButton")?.addEventListener(
+    "click",
+    () => void toggleCompetitorThreat(),
+  );
   qsa<HTMLButtonElement>("#cases .page-head .btn").forEach((button) => {
-    if (button.textContent?.includes("新增成功案例")) button.addEventListener("click", openCaseModal);
-    if (button.textContent?.includes("导出案例集")) button.addEventListener("click", () => toast("成功案例集已加入导出任务"));
+    if (button.textContent?.includes("新增成功案例"))
+      button.addEventListener("click", openCaseModal);
+    if (button.textContent?.includes("导出案例集"))
+      button.addEventListener("click", () => toast("成功案例集已加入导出任务"));
   });
-  qs<HTMLButtonElement>("#casePublishButton")?.addEventListener("click", () => void publishSelectedCase());
+  qs<HTMLButtonElement>("#casePublishButton")?.addEventListener(
+    "click",
+    () => void publishSelectedCase(),
+  );
   qsa<HTMLButtonElement>("#problems .page-head .btn").forEach((button) => {
-    if (button.textContent?.includes("新增问题")) button.addEventListener("click", () => openProblemModal());
-    if (button.textContent?.includes("导出复盘")) button.addEventListener("click", () => toast("问题复盘已生成导出任务"));
+    if (button.textContent?.includes("新增问题"))
+      button.addEventListener("click", () => openProblemModal());
+    if (button.textContent?.includes("导出复盘"))
+      button.addEventListener("click", () => toast("问题复盘已生成导出任务"));
   });
   qs<HTMLInputElement>("#problemSearchInput")?.addEventListener("input", (event) => {
     state.problemSearch = (event.currentTarget as HTMLInputElement).value;
     renderProblems(state.problems);
   });
   qs<HTMLSelectElement>("#problemStatusFilter")?.addEventListener("change", (event) => {
-    state.problemStatusFilter = (event.currentTarget as HTMLSelectElement).value as AppState["problemStatusFilter"];
+    state.problemStatusFilter = (event.currentTarget as HTMLSelectElement)
+      .value as AppState["problemStatusFilter"];
     renderProblems(state.problems);
   });
   qs<HTMLSelectElement>("#problemSeverityFilter")?.addEventListener("change", (event) => {
-    state.problemSeverityFilter = (event.currentTarget as HTMLSelectElement).value as AppState["problemSeverityFilter"];
+    state.problemSeverityFilter = (event.currentTarget as HTMLSelectElement)
+      .value as AppState["problemSeverityFilter"];
     renderProblems(state.problems);
   });
   qs<HTMLSelectElement>("#problemCategoryFilter")?.addEventListener("change", (event) => {
@@ -4220,16 +5839,32 @@ function installEvents() {
     const memo = state.memos.find((item) => item.id === state.selectedMemoId);
     if (memo) void patchSelectedMemo({ archived: !memo.archived });
   });
-  qs<HTMLButtonElement>("#memoDeleteButton")?.addEventListener("click", () => void deleteSelectedMemo());
+  qs<HTMLButtonElement>("#memoDeleteButton")?.addEventListener(
+    "click",
+    () => void deleteSelectedMemo(),
+  );
   const systemSettingsSaveButton = qs<HTMLButtonElement>("#systemSettingsSaveButton");
-  systemSettingsSaveButton?.addEventListener("click", () => void saveTeamSystemSettings(systemSettingsSaveButton));
-  qs<HTMLButtonElement>("#tradeDocumentOcrSaveButton")?.addEventListener("click", (event) => void saveTradeDocumentOcrProvider(event.currentTarget as HTMLButtonElement));
+  systemSettingsSaveButton?.addEventListener(
+    "click",
+    () => void saveTeamSystemSettings(systemSettingsSaveButton),
+  );
+  qs<HTMLButtonElement>("#tradeDocumentOcrSaveButton")?.addEventListener(
+    "click",
+    (event) => void saveTradeDocumentOcrProvider(event.currentTarget as HTMLButtonElement),
+  );
   const aiEngineSaveButton = qs<HTMLButtonElement>("#aiEngineSaveButton");
-  aiEngineSaveButton?.addEventListener("click", () => void saveAiEngineSettings(aiEngineSaveButton));
+  aiEngineSaveButton?.addEventListener(
+    "click",
+    () => void saveAiEngineSettings(aiEngineSaveButton),
+  );
   initAiEngineCliActions();
   initWecomPush();
   qs<HTMLSelectElement>("#tradeDocumentOcrProvider")?.addEventListener("change", () => {
-    tradeDocumentOcrProvider = { ...tradeDocumentOcrProvider, provider: (qs<HTMLSelectElement>("#tradeDocumentOcrProvider")?.value || "none") as TradeDocumentOcrProviderConfig["provider"] };
+    tradeDocumentOcrProvider = {
+      ...tradeDocumentOcrProvider,
+      provider: (qs<HTMLSelectElement>("#tradeDocumentOcrProvider")?.value ||
+        "none") as TradeDocumentOcrProviderConfig["provider"],
+    };
     renderTeamSystemSettings();
   });
 }
@@ -4238,13 +5873,18 @@ function rememberWorkspaceTab(view: string) {
   if (!qs<HTMLElement>(`#${CSS.escape(view)}`)) view = "dashboard";
   view = workspaceTabKey(view);
   if (!openWorkspaceTabs.includes(view)) openWorkspaceTabs.push(view);
-  workspaceTabHistory = [view, ...workspaceTabHistory.filter((item) => item !== view && openWorkspaceTabs.includes(item))];
+  workspaceTabHistory = [
+    view,
+    ...workspaceTabHistory.filter((item) => item !== view && openWorkspaceTabs.includes(item)),
+  ];
 }
 
 function closeWorkspaceTab(view: string) {
   if (view === "dashboard") return;
   openWorkspaceTabs = openWorkspaceTabs.filter((item) => item !== view);
-  workspaceTabHistory = workspaceTabHistory.filter((item) => item !== view && openWorkspaceTabs.includes(item));
+  workspaceTabHistory = workspaceTabHistory.filter(
+    (item) => item !== view && openWorkspaceTabs.includes(item),
+  );
   const activeView = qs<HTMLElement>(".view.active")?.id || "dashboard";
   if (workspaceTabKey(activeView) === view) activateNavView(workspaceTabHistory[0] || "dashboard");
   else renderOpenWorkspaceTabs(activeView);
@@ -4261,14 +5901,20 @@ export function renderOpenWorkspaceTabs(activeView: string) {
   }
   openWorkspaceTabs = openWorkspaceTabs.filter((view) => canAccessWorkspaceView(view));
   workspaceTabHistory = workspaceTabHistory.filter((view) => canAccessWorkspaceView(view));
-  if (canAccessWorkspaceView("dashboard") && !openWorkspaceTabs.includes("dashboard")) openWorkspaceTabs.unshift("dashboard");
+  if (canAccessWorkspaceView("dashboard") && !openWorkspaceTabs.includes("dashboard"))
+    openWorkspaceTabs.unshift("dashboard");
   const activeTab = workspaceTabKey(activeView);
-  wrap.innerHTML = openWorkspaceTabs.map((view) => {
-    const label = viewLabels[view] || view;
-    const active = view === activeTab ? " active" : "";
-    const close = view === "dashboard" ? "" : `<span class="top-tab-close" data-close-tab="${view}" aria-label="关闭${label}">×</span>`;
-    return `<button type="button" class="top-tab${active}" data-tab-view="${view}" title="${label}"><span class="top-tab-label">${label}</span>${close}</button>`;
-  }).join("");
+  wrap.innerHTML = openWorkspaceTabs
+    .map((view) => {
+      const label = viewLabels[view] || view;
+      const active = view === activeTab ? " active" : "";
+      const close =
+        view === "dashboard"
+          ? ""
+          : `<span class="top-tab-close" data-close-tab="${view}" aria-label="关闭${label}">×</span>`;
+      return `<button type="button" class="top-tab${active}" data-tab-view="${view}" title="${label}"><span class="top-tab-label">${label}</span>${close}</button>`;
+    })
+    .join("");
   qsa<HTMLButtonElement>("[data-tab-view]", wrap).forEach((button) => {
     button.addEventListener("click", () => activateNavView(button.dataset.tabView || "dashboard"));
   });
@@ -4288,7 +5934,8 @@ function renderThemeView(): void {
   const wrap = qs<HTMLElement>("#themePresets");
   if (!wrap) return;
   const active = getInitialTheme();
-  wrap.innerHTML = THEME_PRESETS.map((t) => `
+  wrap.innerHTML = THEME_PRESETS.map(
+    (t) => `
     <button type="button" class="th-preset ${active === t.id ? "is-active" : ""}" data-theme-pick="${t.id}" title="${t.name}">
       <span class="th-preset-swatches">
         <i style="background:${t.colors[0]}"></i>
@@ -4300,14 +5947,18 @@ function renderThemeView(): void {
         <b>${t.name}${t.id === THEME_DEFAULT ? `<i class="th-preset-badge">系统默认</i>` : ""}</b>
         <small>${t.desc}</small>
       </span>
-    </button>`).join("");
+    </button>`,
+  ).join("");
   qsa<HTMLButtonElement>("[data-theme-pick]", wrap).forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.themePick!;
       themeCurrentSelection = id;
       applyTheme(id);
       qsa(".th-preset", wrap).forEach((n) => n.classList.toggle("is-active", n === btn));
-      setThemeStatus(`已预览「${THEME_PRESETS.find((t) => t.id === id)?.name}」，点「保存主题」生效`, "preview");
+      setThemeStatus(
+        `已预览「${THEME_PRESETS.find((t) => t.id === id)?.name}」，点「保存主题」生效`,
+        "preview",
+      );
     });
   });
   const picker = qs<HTMLInputElement>("#themeCustomColor");
@@ -4320,24 +5971,31 @@ function renderThemeView(): void {
       themeCurrentSelection = `custom:${hex}`;
       applyTheme(themeCurrentSelection);
       const ok = contrastRatio("#ffffff", hex) >= 4.5;
-      if (hint) hint.textContent = ok ? "白字对比度达标，可直接使用" : "该颜色偏浅，已自动加深以满足可读标准";
+      if (hint)
+        hint.textContent = ok
+          ? "白字对比度达标，可直接使用"
+          : "该颜色偏浅，已自动加深以满足可读标准";
       qsa(".th-preset", wrap).forEach((n) => n.classList.remove("is-active"));
       setThemeStatus("自定义预览中，点「保存主题」生效", "preview");
     });
   }
   const saveBtn = qs<HTMLButtonElement>("#themeSave");
-  if (saveBtn) saveBtn.onclick = async () => {
-    await saveTheme(themeCurrentSelection);
-    setThemeStatus("主题已保存并同步到账号", "saved");
-    toast("主题已保存", "success");
-  };
+  if (saveBtn)
+    saveBtn.onclick = async () => {
+      await saveTheme(themeCurrentSelection);
+      setThemeStatus("主题已保存并同步到账号", "saved");
+      toast("主题已保存", "success");
+    };
   const resetBtn = qs<HTMLButtonElement>("#themeReset");
-  if (resetBtn) resetBtn.onclick = () => {
-    themeCurrentSelection = THEME_DEFAULT;
-    applyTheme(THEME_DEFAULT);
-    qsa(".th-preset", wrap).forEach((n) => n.classList.toggle("is-active", (n as HTMLElement).dataset.themePick === THEME_DEFAULT));
-    setThemeStatus("已恢复默认主题（晨白），点「保存主题」生效", "preview");
-  };
+  if (resetBtn)
+    resetBtn.onclick = () => {
+      themeCurrentSelection = THEME_DEFAULT;
+      applyTheme(THEME_DEFAULT);
+      qsa(".th-preset", wrap).forEach((n) =>
+        n.classList.toggle("is-active", (n as HTMLElement).dataset.themePick === THEME_DEFAULT),
+      );
+      setThemeStatus("已恢复默认主题（晨白），点「保存主题」生效", "preview");
+    };
 }
 let mcComposeDraftFlushBound = false;
 
@@ -4366,10 +6024,16 @@ export function activateNavView(view: string, after?: () => void) {
   if (activeView === "container-load") disposeContainerLoad();
   if (activeView === "auto-flow" && view !== "auto-flow") stopAutoFlowFeed();
   // 打开/回复的统一刷新线程只服务自动流与它的归档页；离开这一节就停掉，不留后台轮询
-  if (["auto-flow", "auto-flow-history"].includes(activeView || "") && !["auto-flow", "auto-flow-history"].includes(view)) {
+  if (
+    ["auto-flow", "auto-flow-history"].includes(activeView || "") &&
+    !["auto-flow", "auto-flow-history"].includes(view)
+  ) {
     stopAutoFlowMonitor();
   }
-  if (["lead-finder", "lead-task-detail"].includes(activeView || "") && !["lead-finder", "lead-task-detail"].includes(view)) {
+  if (
+    ["lead-finder", "lead-task-detail"].includes(activeView || "") &&
+    !["lead-finder", "lead-task-detail"].includes(view)
+  ) {
     stopLeadTaskEventStream(false);
   }
   if (view === "ai-agent" && activeView && activeView !== "ai-agent") agentOriginView = activeView;
@@ -4394,28 +6058,36 @@ export function activateNavView(view: string, after?: () => void) {
   qsa<HTMLElement>(".sidebar button[data-view]").forEach((button) => {
     const customerOutcome = button.dataset.customerOutcome;
     const supplierStatus = button.dataset.supplierStatus;
-    const active = button.dataset.view === view
-      && (view !== "customers" || customerOutcome === state.customerOutcomeFilter)
-      && (view !== "suppliers" || (supplierStatus || "all") === state.supplierStatusFilter);
+    const active =
+      button.dataset.view === view &&
+      (view !== "customers" || customerOutcome === state.customerOutcomeFilter) &&
+      (view !== "suppliers" || (supplierStatus || "all") === state.supplierStatusFilter);
     button.classList.toggle("active", active);
   });
   // 自动发信 / 发信明细 / 邮箱设置 都归到「邮件中心」这一节下了（侧栏没有各自的入口），
   // 侧栏必须停在高亮「邮件中心」，否则用户会以为走丢到了别的模块
   if (view !== "mail-center" && MAIL_SECTION_ITEMS.some((item) => item.view === view)) {
-    qsa<HTMLElement>('.sidebar button[data-view="mail-center"]').forEach((button) => button.classList.add("active"));
+    qsa<HTMLElement>('.sidebar button[data-view="mail-center"]').forEach((button) =>
+      button.classList.add("active"),
+    );
   }
   if (view === "business-card" || view === "website-verify") {
-    qsa<HTMLElement>('.sidebar button[data-view="tools"]').forEach((button) => button.classList.add("active"));
+    qsa<HTMLElement>('.sidebar button[data-view="tools"]').forEach((button) =>
+      button.classList.add("active"),
+    );
   }
   // 任务归档是自动流下的子页面（侧栏没有独立入口）：高亮仍停在「自动流获客」
   if (view === "auto-flow-history") {
-    qsa<HTMLElement>('.sidebar button[data-view="auto-flow"]').forEach((button) => button.classList.add("active"));
+    qsa<HTMLElement>('.sidebar button[data-view="auto-flow"]').forEach((button) =>
+      button.classList.add("active"),
+    );
   }
   openSecondaryDropdownForView(view);
   qsa<HTMLElement>(".view").forEach((node) => node.classList.toggle("active", node.id === view));
   renderMailSectionNav();
   const legacyWorkspace = qs<HTMLElement>("main.main > .workspace");
-  if (legacyWorkspace) legacyWorkspace.hidden = !legacyWorkspace.querySelector(":scope > .view.active");
+  if (legacyWorkspace)
+    legacyWorkspace.hidden = !legacyWorkspace.querySelector(":scope > .view.active");
   document.body.classList.toggle("is-whatsapp-view", view === "whatsapp");
   syncLeadTaskDetailClock(view === "lead-task-detail");
   syncWhatsAppRefresh(false);
@@ -4426,14 +6098,17 @@ export function activateNavView(view: string, after?: () => void) {
   // 商机卡片/单据编辑区都要按 id 查方案：进这两页时静默补一次（失败不打断页面）
   if (view === "pipeline" || view === "documents") {
     void ensurePackagingPlansLoaded().then(() => {
-      if (qs<HTMLElement>("#pipeline")?.classList.contains("active") && state.deals.length) renderPipeline(state.deals);
+      if (qs<HTMLElement>("#pipeline")?.classList.contains("active") && state.deals.length)
+        renderPipeline(state.deals);
     });
   }
   if (view === "packaging-plans") {
     renderPackagingPlans();
     void loadPackagingPlans()
       .then(() => renderPackagingPlans())
-      .catch((error) => toast(error instanceof Error ? error.message : "包装方案加载失败", "error"));
+      .catch((error) =>
+        toast(error instanceof Error ? error.message : "包装方案加载失败", "error"),
+      );
   }
   if (view === "suppliers") {
     // 先渲染（可能已有缓存），再按需拉一次；失败必须给出口，否则页面停在「加载中…」
@@ -4449,7 +6124,9 @@ export function activateNavView(view: string, after?: () => void) {
     renderFinance();
     void loadFinanceData()
       .then(() => renderFinance())
-      .catch((error) => toast(error instanceof Error ? error.message : "财务数据加载失败", "error"));
+      .catch((error) =>
+        toast(error instanceof Error ? error.message : "财务数据加载失败", "error"),
+      );
   }
   if (view === "reports") {
     void refreshExecutiveReport();
@@ -4459,10 +6136,14 @@ export function activateNavView(view: string, after?: () => void) {
   }
   if (view === "daily-reports") {
     void refreshDailyReports(false);
-    void loadLogs().then(() => renderDailyAuto()).catch(() => renderDailyAuto());
+    void loadLogs()
+      .then(() => renderDailyAuto())
+      .catch(() => renderDailyAuto());
   }
   if (view === "settings") {
-    void loadTeamSystemSettings().catch((error) => toast(error instanceof Error ? error.message : "系统设置加载失败", "error"));
+    void loadTeamSystemSettings().catch((error) =>
+      toast(error instanceof Error ? error.message : "系统设置加载失败", "error"),
+    );
     void loadTrialAccounts().catch(() => undefined);
     void loadWecomPushSettings({ silent: true });
   }
@@ -4494,10 +6175,14 @@ export function activateNavView(view: string, after?: () => void) {
   }
   if (view === "customer-pool") {
     renderCustomerPool();
-    void reloadCustomerScopes().catch((error) => toast(error instanceof Error ? error.message : "客户公池加载失败", "error"));
+    void reloadCustomerScopes().catch((error) =>
+      toast(error instanceof Error ? error.message : "客户公池加载失败", "error"),
+    );
   }
   if (view === "deal-archive") {
-    void refreshDealArchive().catch((error) => toast(error instanceof Error ? error.message : "归档商机加载失败", "error"));
+    void refreshDealArchive().catch((error) =>
+      toast(error instanceof Error ? error.message : "归档商机加载失败", "error"),
+    );
   }
   if (view === "sales-distillation") {
     void loadSalesDistillationWorkspace();

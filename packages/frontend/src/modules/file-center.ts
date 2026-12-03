@@ -7,7 +7,13 @@
 import { confirmAction, openModal } from "../prototype-api";
 import { cookieValue, escapeHtml, qs, qsa } from "./shared";
 import { api, toast } from "./ui";
-import { loadOrders, openOrderDetail, ordDownloadFile, ordFileSize, ordPreviewFile } from "./orders";
+import {
+  loadOrders,
+  openOrderDetail,
+  ordDownloadFile,
+  ordFileSize,
+  ordPreviewFile,
+} from "./orders";
 
 // ---------------------------------------------------------------------------
 // 文件中心（M3–M6）：台账 / 回收站 / 分享 / 审计 / 打包 / 巡检
@@ -79,9 +85,19 @@ const fileCenterState = {
   deriveFailed: false,
   selected: new Set<string>(),
   loading: false,
-  summary: null as null | { total: number; bytes: number; recycled: number; deriveFailed: number; orphanCount: number },
+  summary: null as null | {
+    total: number;
+    bytes: number;
+    recycled: number;
+    deriveFailed: number;
+    orphanCount: number;
+  },
   disk: null as null | { total: number; free: number },
-  derive: null as null | { pending: number; running: number; capabilities?: Record<string, string> }
+  derive: null as null | {
+    pending: number;
+    running: number;
+    capabilities?: Record<string, string>;
+  },
 };
 
 function fcDate(iso: string) {
@@ -107,7 +123,8 @@ function fcDeriveTag(item: FileCenterItem) {
   if (item.deriveStatus === "processing") return `<span class="fc-tag is-amber">转换中</span>`;
   // 只有「必需的派生件」失败才会把文件标成 failed（PDF 缩略图失败不算），
   // 所以这里就是「这个文件现在打不开」，文案不能再写「需转换」——它已经转过了、失败了
-  if (item.deriveStatus === "failed") return `<span class="fc-tag is-rose" title="${escapeHtml(item.deriveError || "转换失败")}">转换失败</span>`;
+  if (item.deriveStatus === "failed")
+    return `<span class="fc-tag is-rose" title="${escapeHtml(item.deriveError || "转换失败")}">转换失败</span>`;
   return "";
 }
 
@@ -133,14 +150,16 @@ export async function loadFileCenter() {
       const data = await api<{ items: FileCenterShare[] }>("/api/shares");
       fileCenterState.shares = data.items || [];
     } else if (fileCenterState.tab === "audit") {
-      const data = await api<{ total: number; items: FileCenterAuditRow[] }>("/api/files/audit?limit=100");
+      const data = await api<{ total: number; items: FileCenterAuditRow[] }>(
+        "/api/files/audit?limit=100",
+      );
       fileCenterState.audit = data.items || [];
       fileCenterState.auditTotal = data.total || 0;
     } else {
       const params = new URLSearchParams({
         status: fileCenterState.tab,
         limit: String(fileCenterState.pageSize),
-        offset: String(fileCenterState.page * fileCenterState.pageSize)
+        offset: String(fileCenterState.page * fileCenterState.pageSize),
       });
       if (fileCenterState.q) params.set("q", fileCenterState.q);
       if (fileCenterState.ownerId) params.set("ownerId", fileCenterState.ownerId);
@@ -148,7 +167,11 @@ export async function loadFileCenter() {
       if (fileCenterState.deriveFailed) params.set("deriveFailed", "1");
       const [list, dashboard] = await Promise.all([
         api<{ total: number; items: FileCenterItem[] }>(`/api/files?${params.toString()}`),
-        api<{ summary: typeof fileCenterState.summary; disk: typeof fileCenterState.disk; derive: typeof fileCenterState.derive }>("/api/storage/dashboard")
+        api<{
+          summary: typeof fileCenterState.summary;
+          disk: typeof fileCenterState.disk;
+          derive: typeof fileCenterState.derive;
+        }>("/api/storage/dashboard"),
       ]);
       fileCenterState.items = list.items || [];
       fileCenterState.total = list.total || 0;
@@ -157,7 +180,9 @@ export async function loadFileCenter() {
       fileCenterState.derive = dashboard.derive;
       // 选择集只保留当前页仍存在的 id，否则翻页后「已选 3 个」会删到看不见的文件
       const alive = new Set(fileCenterState.items.map((item) => item.id));
-      fileCenterState.selected = new Set([...fileCenterState.selected].filter((id) => alive.has(id)));
+      fileCenterState.selected = new Set(
+        [...fileCenterState.selected].filter((id) => alive.has(id)),
+      );
     }
     renderFileCenter();
   } catch (error) {
@@ -172,11 +197,13 @@ function renderFileCenter() {
   if (metrics) {
     const summary = fileCenterState.summary;
     const disk = fileCenterState.disk;
-    const diskText = disk ? `可用 ${ordFileSize(disk.free)} / 共 ${ordFileSize(disk.total)}` : "磁盘信息不可用";
+    const diskText = disk
+      ? `可用 ${ordFileSize(disk.free)} / 共 ${ordFileSize(disk.total)}`
+      : "磁盘信息不可用";
     metrics.innerHTML = `
       <div class="fc-metric"><span>文件总数</span><b>${summary ? summary.total : "—"}</b><small>在用 ${summary ? Math.max(0, summary.total - summary.recycled) : "—"} · 回收站 ${summary ? summary.recycled : "—"}</small></div>
       <div class="fc-metric"><span>回收站</span><b>${summary ? summary.recycled : "—"}</b><small>可在回收站恢复</small></div>
-      <div class="fc-metric${summary && summary.deriveFailed > 0 ? " is-alert is-clickable" : ""}" ${summary && summary.deriveFailed > 0 ? "data-fc-metric-failed=\"1\" title=\"点击只看转换失败的文件\"" : ""}><span>转换失败</span><b>${summary ? summary.deriveFailed : "—"}</b><small>失败仍可下载原件</small></div>
+      <div class="fc-metric${summary && summary.deriveFailed > 0 ? " is-alert is-clickable" : ""}" ${summary && summary.deriveFailed > 0 ? 'data-fc-metric-failed="1" title="点击只看转换失败的文件"' : ""}><span>转换失败</span><b>${summary ? summary.deriveFailed : "—"}</b><small>失败仍可下载原件</small></div>
       <div class="fc-metric"><span>磁盘</span><b>${disk ? Math.round((disk.free / Math.max(1, disk.total)) * 100) + "%" : "—"}</b><small>${diskText}</small></div>`;
   }
 
@@ -188,7 +215,8 @@ function renderFileCenter() {
   const bulk = qs<HTMLElement>("#fcBulkBar");
   const selectedCount = fileCenterState.selected.size;
   if (bulk) {
-    bulk.hidden = selectedCount === 0 || fileCenterState.tab === "shares" || fileCenterState.tab === "audit";
+    bulk.hidden =
+      selectedCount === 0 || fileCenterState.tab === "shares" || fileCenterState.tab === "audit";
     const counter = qs<HTMLElement>("#fcBulkCount");
     if (counter) counter.textContent = String(selectedCount);
     const recycleButton = qs<HTMLElement>("#fcBulkRecycle");
@@ -216,16 +244,24 @@ function renderFileCenterBody() {
     }
     body.innerHTML = `<table class="fc-table">
       <thead><tr><th></th><th>文件</th><th>模式</th><th>访问</th><th>有效期</th><th>状态</th><th>创建</th><th>操作</th></tr></thead>
-      <tbody>${fileCenterState.shares.map((share) => {
-        const expired = Boolean(share.expiresAt) && new Date(share.expiresAt).getTime() <= Date.now();
-        const exhausted = share.maxViews > 0 && share.viewCount >= share.maxViews;
-        // 顺序即优先级：已撤销 > 文件已删除 > 已过期 > 次数用尽 > 有效
-        const state = share.revokedAt ? "已撤销"
-          : share.fileStatus !== "active" ? "文件已删除"
-          : expired ? "已过期"
-          : exhausted ? "次数用尽" : "有效";
-        const tone = state === "有效" ? "is-green" : state === "文件已删除" ? "is-rose" : "is-amber";
-        return `<tr>
+      <tbody>${fileCenterState.shares
+        .map((share) => {
+          const expired =
+            Boolean(share.expiresAt) && new Date(share.expiresAt).getTime() <= Date.now();
+          const exhausted = share.maxViews > 0 && share.viewCount >= share.maxViews;
+          // 顺序即优先级：已撤销 > 文件已删除 > 已过期 > 次数用尽 > 有效
+          const state = share.revokedAt
+            ? "已撤销"
+            : share.fileStatus !== "active"
+              ? "文件已删除"
+              : expired
+                ? "已过期"
+                : exhausted
+                  ? "次数用尽"
+                  : "有效";
+          const tone =
+            state === "有效" ? "is-green" : state === "文件已删除" ? "is-rose" : "is-amber";
+          return `<tr>
           <td></td>
           <td><div class="fc-name" title="${escapeHtml(share.fileName || share.fileId)}"><b>${escapeHtml(share.fileName || "（文件已删除）")}</b>${share.hasPassword ? `<span class="fc-tag">密码</span>` : ""}</div></td>
           <td>${share.mode === "download" ? "可下载" : "仅预览"}</td>
@@ -239,7 +275,8 @@ function renderFileCenterBody() {
             <button type="button" class="is-danger" data-fc-revoke-share="${escapeHtml(share.id)}" ${share.revokedAt ? "disabled" : ""}>撤销</button>
           </div></td>
         </tr>`;
-      }).join("")}</tbody></table>`;
+        })
+        .join("")}</tbody></table>`;
     return;
   }
 
@@ -249,20 +286,36 @@ function renderFileCenterBody() {
       return;
     }
     const labels: Record<string, string> = {
-      preview: "预览", raw: "下载", share: "创建分享", share_view: "分享访问", share_download: "分享下载",
-      unshare: "撤销分享", recycle: "移入回收站", restore: "恢复", purge: "彻底删除",
-      version: "上传版本", promote: "切换版本", zip: "打包下载", merge: "合并", hold: "设置保留", unhold: "解除保留"
+      preview: "预览",
+      raw: "下载",
+      share: "创建分享",
+      share_view: "分享访问",
+      share_download: "分享下载",
+      unshare: "撤销分享",
+      recycle: "移入回收站",
+      restore: "恢复",
+      purge: "彻底删除",
+      version: "上传版本",
+      promote: "切换版本",
+      zip: "打包下载",
+      merge: "合并",
+      hold: "设置保留",
+      unhold: "解除保留",
     };
     body.innerHTML = `<table class="fc-table fc-audit">
       <thead><tr><th></th><th>时间</th><th>操作人</th><th>动作</th><th>文件</th><th>IP</th></tr></thead>
-      <tbody>${fileCenterState.audit.map((row) => `<tr>
+      <tbody>${fileCenterState.audit
+        .map(
+          (row) => `<tr>
         <td></td>
         <td title="${escapeHtml(row.at)}">${fcDate(row.at)} ${fcRelative(row.at)}</td>
         <td>${escapeHtml(row.userName || (row.userId ? row.userId : "外部访客"))}</td>
         <td>${escapeHtml(labels[row.action] || row.action)}</td>
         <td title="${escapeHtml(row.fileName || row.fileId || "")}">${escapeHtml(row.fileName || row.fileId || "—")}</td>
         <td>${escapeHtml(row.ip || "—")}</td>
-      </tr>`).join("")}</tbody></table>`;
+      </tr>`,
+        )
+        .join("")}</tbody></table>`;
     return;
   }
 
@@ -276,18 +329,20 @@ function renderFileCenterBody() {
       <th><input type="checkbox" id="fcPickAll" /></th>
       <th>文件</th><th>归属</th><th>关联</th><th>大小</th><th>状态</th><th>上传</th><th>操作</th>
     </tr></thead>
-    <tbody>${fileCenterState.items.map((item) => {
-      const checked = fileCenterState.selected.has(item.id);
-      const canShare = item.status === "active";
-      const actionButtons = item.status === "recycled"
-        ? `<button type="button" data-fc-restore="${item.id}">恢复</button>
+    <tbody>${fileCenterState.items
+      .map((item) => {
+        const checked = fileCenterState.selected.has(item.id);
+        const canShare = item.status === "active";
+        const actionButtons =
+          item.status === "recycled"
+            ? `<button type="button" data-fc-restore="${item.id}">恢复</button>
            <button type="button" class="is-danger" data-fc-delete="${item.id}">彻底删除</button>`
-        : `<button type="button" data-fc-preview="${item.id}" ${item.previewable ? "" : `disabled title="该格式不支持在线预览，可下载后查看"`}>预览</button>
+            : `<button type="button" data-fc-preview="${item.id}" ${item.previewable ? "" : `disabled title="该格式不支持在线预览，可下载后查看"`}>预览</button>
            <button type="button" data-fc-download="${item.id}">下载</button>
            <button type="button" data-fc-share="${item.id}" ${canShare ? "" : "disabled"}>分享</button>
            <button type="button" data-fc-versions="${item.id}">版本</button>
            <button type="button" class="is-danger" data-fc-recycle="${item.id}" ${item.legalHold ? `disabled title="合规保留期内不能删除"` : ""}>移入回收站</button>`;
-      return `<tr>
+        return `<tr>
         <td><input type="checkbox" data-fc-pick="${item.id}" ${checked ? "checked" : ""} /></td>
         <td><div class="fc-name"><b title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</b>${fcDeriveTag(item)}</div></td>
         <td>${escapeHtml(item.ownerName || "—")}</td>
@@ -297,7 +352,8 @@ function renderFileCenterBody() {
         <td title="${escapeHtml(item.createdAt)}">${fcDate(item.createdAt)}</td>
         <td><div class="fc-actions">${actionButtons}</div></td>
       </tr>`;
-    }).join("")}</tbody></table>`;
+      })
+      .join("")}</tbody></table>`;
 }
 
 function renderFileCenterPager() {
@@ -308,7 +364,8 @@ function renderFileCenterPager() {
   if (!show) return;
   const pages = Math.max(1, Math.ceil(fileCenterState.total / fileCenterState.pageSize));
   const text = qs<HTMLElement>("#fcPagerText");
-  if (text) text.textContent = `共 ${fileCenterState.total} 个 · 第 ${fileCenterState.page + 1}/${pages} 页`;
+  if (text)
+    text.textContent = `共 ${fileCenterState.total} 个 · 第 ${fileCenterState.page + 1}/${pages} 页`;
   const prev = qs<HTMLButtonElement>("#fcPrevPage");
   const next = qs<HTMLButtonElement>("#fcNextPage");
   if (prev) prev.disabled = fileCenterState.page <= 0;
@@ -356,14 +413,18 @@ export function bindFileCenterEvents() {
     if (revoke) return void revokeFileShare(revoke);
     const copyUrl = target.closest<HTMLElement>("[data-fc-copy-share]")?.dataset.fcCopyShare;
     if (copyUrl) {
-      void navigator.clipboard?.writeText(copyUrl).then(() => toast("链接已复制"), () => toast("复制失败，请手动选中", "error"));
+      void navigator.clipboard?.writeText(copyUrl).then(
+        () => toast("链接已复制"),
+        () => toast("复制失败，请手动选中", "error"),
+      );
       return;
     }
     const openUrl = target.closest<HTMLElement>("[data-fc-open-share]")?.dataset.fcOpenShare;
     if (openUrl) return void window.open(openUrl, "_blank", "noopener");
     if (target.closest("#fcPickAll")) {
       const all = qs<HTMLInputElement>("#fcPickAll");
-      if (all?.checked) fileCenterState.items.forEach((item) => fileCenterState.selected.add(item.id));
+      if (all?.checked)
+        fileCenterState.items.forEach((item) => fileCenterState.selected.add(item.id));
       else fileCenterState.selected.clear();
       renderFileCenter();
       return;
@@ -373,9 +434,12 @@ export function bindFileCenterEvents() {
       renderFileCenter();
       return;
     }
-    if (target.closest("#fcBulkRecycle")) return void batchFileAction("recycle", fileCenterSelectedIds(), "移入回收站");
-    if (target.closest("#fcBulkRestore")) return void batchFileAction("restore", fileCenterSelectedIds(), "恢复");
-    if (target.closest("#fcBulkDelete")) return void batchFileAction("delete", fileCenterSelectedIds(), "彻底删除");
+    if (target.closest("#fcBulkRecycle"))
+      return void batchFileAction("recycle", fileCenterSelectedIds(), "移入回收站");
+    if (target.closest("#fcBulkRestore"))
+      return void batchFileAction("restore", fileCenterSelectedIds(), "恢复");
+    if (target.closest("#fcBulkDelete"))
+      return void batchFileAction("delete", fileCenterSelectedIds(), "彻底删除");
     if (target.closest("#fcPrevPage")) {
       fileCenterState.page = Math.max(0, fileCenterState.page - 1);
       return void loadFileCenter();
@@ -432,9 +496,9 @@ export function bindFileCenterEvents() {
           "content-type": "application/octet-stream",
           "x-file-name": encodeURIComponent(file.name),
           "x-file-type": file.type || "application/octet-stream",
-          "x-client-token": token
+          "x-client-token": token,
         },
-        body: file
+        body: file,
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}) as { message?: string });
@@ -445,19 +509,28 @@ export function bindFileCenterEvents() {
     }
     onProgress(1);
     const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-    const sha256 = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const sha256 = Array.from(new Uint8Array(digest))
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
     const startRes = await fetch("/api/files/uploads", {
       method: "POST",
       credentials: "same-origin",
       headers: { ...base, "content-type": "application/json" },
-      body: JSON.stringify({ fileName: file.name, size: file.size, sha256, clientToken: token, kind: "other" })
+      body: JSON.stringify({
+        fileName: file.name,
+        size: file.size,
+        sha256,
+        clientToken: token,
+        kind: "other",
+      }),
     });
     const started = (await startRes.json().catch(() => ({}))) as {
       message?: string;
       file?: unknown;
       session?: { id: string; chunkSize: number; totalChunks: number; received?: number[] };
     };
-    if (!startRes.ok) throw new Error(started.message || `创建上传会话失败（HTTP ${startRes.status}）`);
+    if (!startRes.ok)
+      throw new Error(started.message || `创建上传会话失败（HTTP ${startRes.status}）`);
     if (started.file) {
       onProgress(100);
       return;
@@ -469,12 +542,15 @@ export function bindFileCenterEvents() {
       if (received.has(index)) continue;
       const begin = index * session.chunkSize;
       const chunk = file.slice(begin, Math.min(file.size, begin + session.chunkSize));
-      const res = await fetch(`/api/files/uploads/${encodeURIComponent(session.id)}/chunks/${index}`, {
-        method: "PUT",
-        credentials: "same-origin",
-        headers: { ...base, "content-type": "application/octet-stream" },
-        body: chunk
-      });
+      const res = await fetch(
+        `/api/files/uploads/${encodeURIComponent(session.id)}/chunks/${index}`,
+        {
+          method: "PUT",
+          credentials: "same-origin",
+          headers: { ...base, "content-type": "application/octet-stream" },
+          body: chunk,
+        },
+      );
       if (!res.ok) {
         const body = await res.json().catch(() => ({}) as { message?: string });
         throw new Error(body.message || `第 ${index + 1} 片上传失败`);
@@ -485,7 +561,7 @@ export function bindFileCenterEvents() {
       method: "POST",
       credentials: "same-origin",
       headers: { ...base, "content-type": "application/json" },
-      body: "{}"
+      body: "{}",
     });
     if (!doneRes.ok) {
       const body = await doneRes.json().catch(() => ({}) as { message?: string });
@@ -550,26 +626,38 @@ export function bindFileCenterEvents() {
   });
 }
 
-async function batchFileAction(action: "recycle" | "restore" | "delete", ids: string[], label: string) {
+async function batchFileAction(
+  action: "recycle" | "restore" | "delete",
+  ids: string[],
+  label: string,
+) {
   if (!ids.length) return;
   const confirmed = await confirmAction({
     title: `${label} ${ids.length} 个文件`,
-    message: action === "delete"
-      ? "彻底删除无法恢复，且只对已在回收站、没有任何引用的文件生效。"
-      : action === "recycle"
-        ? "文件会进入回收站，30 天内可以恢复；处于合规保留期的文件不会被处理。"
-        : "文件会回到原来的位置。",
-    confirmLabel: label
+    message:
+      action === "delete"
+        ? "彻底删除无法恢复，且只对已在回收站、没有任何引用的文件生效。"
+        : action === "recycle"
+          ? "文件会进入回收站，30 天内可以恢复；处于合规保留期的文件不会被处理。"
+          : "文件会回到原来的位置。",
+    confirmLabel: label,
   });
   if (!confirmed) return;
   try {
-    const result = await api<{ okCount: number; failCount: number; results?: Array<{ message: string }> }>("/api/files/batch", {
+    const result = await api<{
+      okCount: number;
+      failCount: number;
+      results?: Array<{ message: string }>;
+    }>("/api/files/batch", {
       method: "POST",
-      body: JSON.stringify({ action, ids: ids.slice(0, 50) })
+      body: JSON.stringify({ action, ids: ids.slice(0, 50) }),
     });
     if (result.failCount > 0) {
       const first = result.results?.find((item) => item.message)?.message || "部分文件未处理";
-      toast(`${label}：成功 ${result.okCount} 个，失败 ${result.failCount} 个（${first}）`, "error");
+      toast(
+        `${label}：成功 ${result.okCount} 个，失败 ${result.failCount} 个（${first}）`,
+        "error",
+      );
     } else {
       toast(`已${label} ${result.okCount} 个文件`);
     }
@@ -581,7 +669,11 @@ async function batchFileAction(action: "recycle" | "restore" | "delete", ids: st
 }
 
 async function revokeFileShare(shareId: string) {
-  const confirmed = await confirmAction({ title: "撤销分享链接", message: "撤销后外部访问立刻失效，且不能恢复。", confirmLabel: "撤销" });
+  const confirmed = await confirmAction({
+    title: "撤销分享链接",
+    message: "撤销后外部访问立刻失效，且不能恢复。",
+    confirmLabel: "撤销",
+  });
   if (!confirmed) return;
   try {
     await api(`/api/share-links/${encodeURIComponent(shareId)}`, { method: "DELETE" });
@@ -602,8 +694,11 @@ function zipSelectedFiles() {
       const response = await fetch("/api/files/zip", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "content-type": "application/json", ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) },
-        body: JSON.stringify({ ids: ids.slice(0, 50) })
+        headers: {
+          "content-type": "application/json",
+          ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
+        },
+        body: JSON.stringify({ ids: ids.slice(0, 50) }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({ message: "打包失败" }));
@@ -619,7 +714,11 @@ function zipSelectedFiles() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-      toast(skipped ? `已打包 ${ids.length - skipped} 个，${skipped} 个无权访问已跳过` : `已打包 ${ids.length} 个文件`);
+      toast(
+        skipped
+          ? `已打包 ${ids.length - skipped} 个，${skipped} 个无权访问已跳过`
+          : `已打包 ${ids.length} 个文件`,
+      );
     } catch (error) {
       toast(error instanceof Error ? error.message : "打包失败", "error");
     }
@@ -628,9 +727,13 @@ function zipSelectedFiles() {
 
 async function runStorageVerify() {
   try {
-    const result = await api<{ checked: number; problems: Array<{ name: string; problem: string }>; ok: boolean }>("/api/storage/verify", {
+    const result = await api<{
+      checked: number;
+      problems: Array<{ name: string; problem: string }>;
+      ok: boolean;
+    }>("/api/storage/verify", {
       method: "POST",
-      body: JSON.stringify({ limit: 50 })
+      body: JSON.stringify({ limit: 50 }),
     });
     if (result.ok) {
       toast(`已巡检 ${result.checked} 个文件，未发现异常`);
@@ -640,9 +743,12 @@ async function runStorageVerify() {
       "完整性巡检发现问题",
       `<p>已巡检 ${result.checked} 个文件，发现 ${result.problems.length} 个异常：</p>
        <ul style="margin:10px 0 0 18px;font-size:13px;line-height:1.8">
-         ${result.problems.slice(0, 30).map((item) => `<li><b>${escapeHtml(item.name)}</b>：${escapeHtml(item.problem)}</li>`).join("")}
+         ${result.problems
+           .slice(0, 30)
+           .map((item) => `<li><b>${escapeHtml(item.name)}</b>：${escapeHtml(item.problem)}</li>`)
+           .join("")}
        </ul>`,
-      `<button type="button" class="btn primary" data-modal-close>知道了</button>`
+      `<button type="button" class="btn primary" data-modal-close>知道了</button>`,
     );
   } catch (error) {
     toast(error instanceof Error ? error.message : "巡检失败", "error");
@@ -675,24 +781,27 @@ async function openStorageSettingsModal() {
     // 安装指引必须跟着**服务器**的平台走，不能一律给 macOS 的 brew：
     // 项目要开源，Windows / Linux 部署同样是正当用法，给错命令比不给更浪费时间。
     const platform = caps?.platform || "darwin";
-    const platformName = platform === "win32" ? "Windows" : platform === "darwin" ? "macOS" : "Linux";
-    const installHints = platform === "win32"
-      ? {
-        office: "pnpm run deps:install-libreoffice（或 winget install TheDocumentFoundation.LibreOffice）",
-        heic: "winget install ImageMagick.ImageMagick",
-        pdf: "winget install oschwartz10612.Poppler"
-      }
-      : platform === "linux"
+    const platformName =
+      platform === "win32" ? "Windows" : platform === "darwin" ? "macOS" : "Linux";
+    const installHints =
+      platform === "win32"
         ? {
-          office: "apt install libreoffice-writer libreoffice-impress libreoffice-calc",
-          heic: "apt install imagemagick",
-          pdf: "apt install poppler-utils"
-        }
-        : {
-          office: "brew install --cask libreoffice",
-          heic: "macOS 自带 sips",
-          pdf: "brew install poppler"
-        };
+            office:
+              "pnpm run deps:install-libreoffice（或 winget install TheDocumentFoundation.LibreOffice）",
+            heic: "winget install ImageMagick.ImageMagick",
+            pdf: "winget install oschwartz10612.Poppler",
+          }
+        : platform === "linux"
+          ? {
+              office: "apt install libreoffice-writer libreoffice-impress libreoffice-calc",
+              heic: "apt install imagemagick",
+              pdf: "apt install poppler-utils",
+            }
+          : {
+              office: "brew install --cask libreoffice",
+              heic: "macOS 自带 sips",
+              pdf: "brew install poppler",
+            };
     const capRow = (label: string, ready: boolean, install: string) => `
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:3px 0">
         <span style="color:#41536b">${label}</span>
@@ -722,7 +831,7 @@ async function openStorageSettingsModal() {
         <div style="margin-top:14px;color:#94a3b6;font-size:12px">改根目录属于运维操作，需要在服务器上改 GOODJOB_FILE_ROOT 并重启后端；界面只读展示，避免一次误点让全公司文件全部失效。</div>
       </div>`,
       `<button type="button" class="btn primary" data-modal-close>关闭</button>`,
-      { description: "以下为只读信息；预览能力显示「缺少组件」时，按提示装好并重启后端。" }
+      { description: "以下为只读信息；预览能力显示「缺少组件」时，按提示装好并重启后端。" },
     );
   } catch (error) {
     toast(error instanceof Error ? error.message : "读取存储设置失败", "error");
@@ -763,7 +872,7 @@ export async function openFileShareModal(fileId: string) {
       <div style="font-size:12px;color:#94a3b6;line-height:1.7">链接一旦生成即可被外部访问。撤销后立即失效，已发出去的链接不会被收回。</div>
     </div>`,
     `<button type="button" class="btn" data-modal-close>关闭</button>
-     <button type="button" class="btn primary" id="fcShareCreate">生成链接</button>`
+     <button type="button" class="btn primary" id="fcShareCreate">生成链接</button>`,
   );
   const createButton = qs<HTMLButtonElement>("#fcShareCreate");
   createButton?.addEventListener("click", async () => {
@@ -777,12 +886,15 @@ export async function openFileShareModal(fileId: string) {
         expiresInHours: hours > 0 ? hours : undefined,
         maxViews: Number(qs<HTMLInputElement>("#fcShareMaxViews")?.value || "0") || 0,
         password: qs<HTMLInputElement>("#fcSharePassword")?.value.trim() || "",
-        watermarkText: qs<HTMLInputElement>("#fcShareWatermark")?.value.trim() || ""
+        watermarkText: qs<HTMLInputElement>("#fcShareWatermark")?.value.trim() || "",
       };
-      const result = await api<{ share: FileCenterShare }>(`/api/files/${encodeURIComponent(fileId)}/shares`, {
-        method: "POST",
-        body: JSON.stringify(payload)
-      });
+      const result = await api<{ share: FileCenterShare }>(
+        `/api/files/${encodeURIComponent(fileId)}/shares`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      );
       const urlInput = qs<HTMLInputElement>("#fcShareUrl");
       if (urlInput) urlInput.value = result.share.url;
       const box = qs<HTMLElement>("#fcShareResult");
@@ -800,7 +912,10 @@ export async function openFileShareModal(fileId: string) {
   qs<HTMLButtonElement>("#fcShareCopy")?.addEventListener("click", () => {
     const url = qs<HTMLInputElement>("#fcShareUrl")?.value || "";
     if (!url) return;
-    void navigator.clipboard?.writeText(url).then(() => toast("链接已复制"), () => toast("复制失败，请手动选中", "error"));
+    void navigator.clipboard?.writeText(url).then(
+      () => toast("链接已复制"),
+      () => toast("复制失败，请手动选中", "error"),
+    );
   });
 }
 
@@ -813,25 +928,42 @@ export async function openFileVersionsModal(fileId: string) {
        <input id="fcVersionInput" type="file" style="display:none" />
        <div style="font-size:12px;color:#94a3b6;margin-top:8px;line-height:1.7">新版本会成为当前版本，但不会自动替换已关联订单里的旧版本 —— 需要让订单改用新版时，在这里点「设为当前」。</div>
      </div>`,
-    `<button type="button" class="btn primary" data-modal-close>关闭</button>`
+    `<button type="button" class="btn primary" data-modal-close>关闭</button>`,
   );
 
   const paint = async () => {
     const host = qs<HTMLElement>("#fcVersionList");
     if (!host) return;
     try {
-      const data = await api<{ currentId: string; items: Array<{ id: string; name: string; size: number; createdAt: string; isCurrent: boolean; status: string }> }>(
-        `/api/files/${encodeURIComponent(fileId)}/versions`
-      );
-      host.innerHTML = data.items.map((item, index) => `<div class="od-file-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft)">
+      const data = await api<{
+        currentId: string;
+        items: Array<{
+          id: string;
+          name: string;
+          size: number;
+          createdAt: string;
+          isCurrent: boolean;
+          status: string;
+        }>;
+      }>(`/api/files/${encodeURIComponent(fileId)}/versions`);
+      host.innerHTML = data.items
+        .map(
+          (
+            item,
+            index,
+          ) => `<div class="od-file-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft)">
         <span class="fc-tag${item.isCurrent ? " is-green" : ""}">${item.isCurrent ? "当前" : `v${data.items.length - index}`}</span>
         <span style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(item.name)}</span>
         <span style="font-size:12px;color:#94a3b6;white-space:nowrap">${ordFileSize(item.size)} · ${fcDate(item.createdAt)}</span>
         <button type="button" class="btn" data-fc-version-preview="${item.id}">预览</button>
         ${item.isCurrent ? "" : `<button type="button" class="btn" data-fc-version-promote="${item.id}">设为当前</button>`}
-      </div>`).join("");
+      </div>`,
+        )
+        .join("");
       qsa<HTMLElement>("[data-fc-version-preview]").forEach((button) => {
-        button.addEventListener("click", () => ordPreviewFile(button.dataset.fcVersionPreview || ""));
+        button.addEventListener("click", () =>
+          ordPreviewFile(button.dataset.fcVersionPreview || ""),
+        );
       });
       qsa<HTMLElement>("[data-fc-version-promote]").forEach((button) => {
         button.addEventListener("click", async () => {
@@ -839,14 +971,17 @@ export async function openFileVersionsModal(fileId: string) {
           const confirmed = await confirmAction({
             title: "设为当前版本",
             message: "同组的其它版本会变成历史版本。是否同时让已关联的订单等业务改用这一版？",
-            confirmLabel: "设为当前并迁移引用"
+            confirmLabel: "设为当前并迁移引用",
           });
           if (!confirmed) return;
           try {
-            await api(`/api/files/${encodeURIComponent(fileId)}/versions/${encodeURIComponent(target)}/promote`, {
-              method: "POST",
-              body: JSON.stringify({ migrateReferences: true })
-            });
+            await api(
+              `/api/files/${encodeURIComponent(fileId)}/versions/${encodeURIComponent(target)}/promote`,
+              {
+                method: "POST",
+                body: JSON.stringify({ migrateReferences: true }),
+              },
+            );
             toast("已切换当前版本");
             await paint();
             void loadFileCenter();
@@ -873,9 +1008,9 @@ export async function openFileVersionsModal(fileId: string) {
         headers: {
           "content-type": "application/octet-stream",
           "x-file-name": encodeURIComponent(file.name),
-          ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+          ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
         },
-        body: file
+        body: file,
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({ message: "上传失败" }));
@@ -892,10 +1027,11 @@ export async function openFileVersionsModal(fileId: string) {
   });
 }
 
-export async function ordUnlinkFile(orderId: string, fileId: string) {  const confirmed = await confirmAction({
+export async function ordUnlinkFile(orderId: string, fileId: string) {
+  const confirmed = await confirmAction({
     title: "移除文件关联",
     message: "只解除订单与这份资料的关联，不会删除文件中心里的原文件。",
-    confirmLabel: "移除关联"
+    confirmLabel: "移除关联",
   });
   if (!confirmed) return;
   try {
@@ -912,7 +1048,10 @@ export async function ordAddNote(orderId: string) {
   const content = input?.value.trim() || "";
   if (!content) return;
   try {
-    await api(`/api/orders/${orderId}/notes`, { method: "POST", body: JSON.stringify({ content }) });
+    await api(`/api/orders/${orderId}/notes`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    });
     if (input) input.value = "";
     toast("已记录");
     void openOrderDetail(orderId);
@@ -923,10 +1062,11 @@ export async function ordAddNote(orderId: string) {
 
 export async function ordBackfill() {
   try {
-    const preview = await api<{ dryRun: boolean; total: number; preview: Array<{ title: string; customerName: string }> }>(
-      "/api/orders/backfill",
-      { method: "POST", body: JSON.stringify({ dryRun: true }) }
-    );
+    const preview = await api<{
+      dryRun: boolean;
+      total: number;
+      preview: Array<{ title: string; customerName: string }>;
+    }>("/api/orders/backfill", { method: "POST", body: JSON.stringify({ dryRun: true }) });
     if (!preview.total) {
       toast("没有需要补建的成交商机");
       return;
@@ -934,14 +1074,21 @@ export async function ordBackfill() {
     const confirmed = await confirmAction({
       title: "补建历史订单",
       message: `有 ${preview.total} 笔已成交商机还没有订单，将按成交时间顺序补建。`,
-      consequences: ["补建单标记为「历史补建」，不改商机阶段", "不写客户跟进记录，不影响业绩考核", "补建后仍可正常推进与挂文件"],
-      detail: preview.preview.slice(0, 6).map((item) => `${item.customerName} · ${item.title}`).join("；"),
-      confirmLabel: `补建 ${preview.total} 张`
+      consequences: [
+        "补建单标记为「历史补建」，不改商机阶段",
+        "不写客户跟进记录，不影响业绩考核",
+        "补建后仍可正常推进与挂文件",
+      ],
+      detail: preview.preview
+        .slice(0, 6)
+        .map((item) => `${item.customerName} · ${item.title}`)
+        .join("；"),
+      confirmLabel: `补建 ${preview.total} 张`,
     });
     if (!confirmed) return;
     const result = await api<{ created: number; skipped: number }>("/api/orders/backfill", {
       method: "POST",
-      body: JSON.stringify({ dryRun: false })
+      body: JSON.stringify({ dryRun: false }),
     });
     toast(`已补建 ${result.created} 张订单${result.skipped ? `，跳过 ${result.skipped} 张` : ""}`);
     void loadOrders();

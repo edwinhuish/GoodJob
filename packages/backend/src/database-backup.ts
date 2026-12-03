@@ -8,7 +8,8 @@ import { createGzip } from "node:zlib";
 import mysql, { type Pool } from "mysql2/promise";
 import { MysqlDataImportError } from "./mysql-data-import.js";
 
-export type DatabaseBackupStatus = "queued" | "running" | "completed" | "failed" | "cancelled" | "expired";
+export type DatabaseBackupStatus =
+  "queued" | "running" | "completed" | "failed" | "cancelled" | "expired";
 
 export interface DatabaseMaintenanceEvent {
   id: string;
@@ -47,7 +48,7 @@ export interface DatabaseBackupJob {
 const INTERNAL_TABLES = new Set([
   "goodjob_data_import_jobs",
   "goodjob_database_backup_jobs",
-  "goodjob_schema_migrations"
+  "goodjob_schema_migrations",
 ]);
 const activeBackups = new Map<string, { cancelled: boolean; child?: ChildProcess }>();
 
@@ -63,7 +64,10 @@ function integerEnv(value: string | undefined, fallback: number, min: number, ma
 
 export function mysqlLocalBackupConfig() {
   const enabled = booleanEnv(process.env.MYSQL_LOCAL_BACKUP_ENABLED, false);
-  const directory = resolve(process.cwd(), process.env.MYSQL_LOCAL_BACKUP_DIR?.trim() || "../backups/database");
+  const directory = resolve(
+    process.cwd(),
+    process.env.MYSQL_LOCAL_BACKUP_DIR?.trim() || "../backups/database",
+  );
   const retentionDays = integerEnv(process.env.MYSQL_LOCAL_BACKUP_RETENTION_DAYS, 7, 0, 3650);
   return { enabled, directory, retentionDays };
 }
@@ -77,13 +81,14 @@ function databaseUrl() {
 function connectionConfig() {
   const url = new URL(databaseUrl());
   const database = decodeURIComponent(url.pathname.replace(/^\//u, ""));
-  if (!database || !/^[A-Za-z0-9_$-]+$/u.test(database)) throw new Error("DATABASE_URL 缺少有效数据库名称");
+  if (!database || !/^[A-Za-z0-9_$-]+$/u.test(database))
+    throw new Error("DATABASE_URL 缺少有效数据库名称");
   return {
     host: url.hostname || "127.0.0.1",
     port: Number(url.port || 3306),
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
-    database
+    database,
   };
 }
 
@@ -128,8 +133,10 @@ function rowToJob(row: Record<string, unknown>): DatabaseBackupJob {
   return {
     id: String(row.id || ""),
     actorId: String(row.actor_id || ""),
-    status: ["queued", "running", "completed", "failed", "cancelled", "expired"].includes(String(row.backup_status))
-      ? String(row.backup_status) as DatabaseBackupStatus
+    status: ["queued", "running", "completed", "failed", "cancelled", "expired"].includes(
+      String(row.backup_status),
+    )
+      ? (String(row.backup_status) as DatabaseBackupStatus)
       : "failed",
     phase: String(row.phase || ""),
     currentTable: String(row.current_table || ""),
@@ -143,13 +150,15 @@ function rowToJob(row: Record<string, unknown>): DatabaseBackupJob {
     tableStats: parseJson(row.table_stats_json, {}),
     events: parseJson(row.events_json, []),
     createdAt: new Date(String(row.created_at)).toISOString(),
-    completedAt: row.completed_at ? new Date(String(row.completed_at)).toISOString() : ""
+    completedAt: row.completed_at ? new Date(String(row.completed_at)).toISOString() : "",
   };
 }
 
 async function getJobRow(pool: Pool, id: string) {
   await ensureBackupSchema(pool);
-  const [rows] = await pool.query("SELECT * FROM goodjob_database_backup_jobs WHERE id=? LIMIT 1", [id]);
+  const [rows] = await pool.query("SELECT * FROM goodjob_database_backup_jobs WHERE id=? LIMIT 1", [
+    id,
+  ]);
   const row = (rows as Array<Record<string, unknown>>)[0];
   if (!row) throw new MysqlDataImportError(404, "数据库备份任务不存在");
   return row;
@@ -170,7 +179,7 @@ export async function listDatabaseBackupJobs(limit = 30) {
     await ensureBackupSchema(pool);
     const [rows] = await pool.query(
       "SELECT * FROM goodjob_database_backup_jobs ORDER BY created_at DESC LIMIT ?",
-      [Math.max(1, Math.min(100, limit))]
+      [Math.max(1, Math.min(100, limit))],
     );
     return (rows as Array<Record<string, unknown>>).map(rowToJob);
   } finally {
@@ -178,18 +187,27 @@ export async function listDatabaseBackupJobs(limit = 30) {
   }
 }
 
-function maintenanceEvent(stage: string, message: string, input: Partial<DatabaseMaintenanceEvent> = {}): DatabaseMaintenanceEvent {
+function maintenanceEvent(
+  stage: string,
+  message: string,
+  input: Partial<DatabaseMaintenanceEvent> = {},
+): DatabaseMaintenanceEvent {
   return {
     id: `dbe_${randomUUID()}`,
     at: new Date().toISOString(),
     level: input.level || "info",
     stage,
     table: input.table || "",
-    message
+    message,
   };
 }
 
-async function updateJob(pool: Pool, id: string, patch: Partial<DatabaseBackupJob>, event?: DatabaseMaintenanceEvent) {
+async function updateJob(
+  pool: Pool,
+  id: string,
+  patch: Partial<DatabaseBackupJob>,
+  event?: DatabaseMaintenanceEvent,
+) {
   const current = rowToJob(await getJobRow(pool, id));
   const events = event ? [...current.events, event].slice(-500) : current.events;
   const tableStats = patch.tableStats || current.tableStats;
@@ -211,16 +229,25 @@ async function updateJob(pool: Pool, id: string, patch: Partial<DatabaseBackupJo
       patch.errorMessage ?? current.errorMessage,
       JSON.stringify(tableStats),
       JSON.stringify(events),
-      patch.completedAt ? new Date(patch.completedAt) : current.completedAt ? new Date(current.completedAt) : null,
-      id
-    ]
+      patch.completedAt
+        ? new Date(patch.completedAt)
+        : current.completedAt
+          ? new Date(current.completedAt)
+          : null,
+      id,
+    ],
   );
 }
 
 async function dumpBinary() {
   const configured = process.env.MYSQLDUMP_BIN?.trim();
-  const candidates = [configured, "/www/server/mysql/bin/mysqldump", "/usr/bin/mysqldump", "/usr/bin/mariadb-dump", "/opt/homebrew/bin/mysqldump"]
-    .filter((item): item is string => Boolean(item));
+  const candidates = [
+    configured,
+    "/www/server/mysql/bin/mysqldump",
+    "/usr/bin/mysqldump",
+    "/usr/bin/mariadb-dump",
+    "/opt/homebrew/bin/mysqldump",
+  ].filter((item): item is string => Boolean(item));
   for (const candidate of candidates) {
     try {
       await access(candidate);
@@ -245,22 +272,29 @@ async function runDump(
   binary: string,
   args: string[],
   password: string,
-  output: NodeJS.WritableStream
+  output: NodeJS.WritableStream,
 ) {
   const control = activeBackups.get(jobId);
   if (!control || control.cancelled) throw new MysqlDataImportError(409, "数据库备份已取消");
   const child = spawn(binary, args, {
     env: { ...process.env, MYSQL_PWD: password },
-    stdio: ["ignore", "pipe", "pipe"]
+    stdio: ["ignore", "pipe", "pipe"],
   });
   control.child = child;
   let stderr = "";
-  child.stderr.on("data", (chunk) => { stderr = `${stderr}${String(chunk)}`.slice(-4_000); });
+  child.stderr.on("data", (chunk) => {
+    stderr = `${stderr}${String(chunk)}`.slice(-4_000);
+  });
   const exited = new Promise<void>((resolveExit, rejectExit) => {
     child.once("error", rejectExit);
     child.once("close", (code, signal) => {
       if (code === 0) resolveExit();
-      else rejectExit(new Error(stderr.trim() || `mysqldump 退出码 ${code ?? "-"}${signal ? `，信号 ${signal}` : ""}`));
+      else
+        rejectExit(
+          new Error(
+            stderr.trim() || `mysqldump 退出码 ${code ?? "-"}${signal ? `，信号 ${signal}` : ""}`,
+          ),
+        );
     });
   });
   for await (const chunk of child.stdout) {
@@ -284,7 +318,12 @@ async function tableInventory(pool: Pool, allowedTables?: string[]) {
   const allowed = allowedTables?.length ? new Set(allowedTables) : undefined;
   return (rows as Array<{ table_name: string; table_rows: number }>)
     .map((row) => ({ table: String(row.table_name), rows: Number(row.table_rows || 0) }))
-    .filter((item) => /^[A-Za-z0-9_]+$/u.test(item.table) && !INTERNAL_TABLES.has(item.table) && (!allowed || allowed.has(item.table)));
+    .filter(
+      (item) =>
+        /^[A-Za-z0-9_]+$/u.test(item.table) &&
+        !INTERNAL_TABLES.has(item.table) &&
+        (!allowed || allowed.has(item.table)),
+    );
 }
 
 async function sha256Path(path: string) {
@@ -300,13 +339,18 @@ async function cleanupExpiredBackups(pool: Pool) {
   const cutoff = new Date(Date.now() - config.retentionDays * 86_400_000);
   const [rows] = await pool.query(
     "SELECT * FROM goodjob_database_backup_jobs WHERE backup_status='completed' AND completed_at < ?",
-    [cutoff]
+    [cutoff],
   );
   for (const row of rows as Array<Record<string, unknown>>) {
     const job = rowToJob(row);
     const path = resolve(config.directory, job.fileName);
     if (path.startsWith(`${config.directory}${sep}`)) await rm(path, { force: true });
-    await updateJob(pool, job.id, { status: "expired", phase: "expired", fileSize: 0 }, maintenanceEvent("expired", "备份已按保留策略清理", { level: "warning" }));
+    await updateJob(
+      pool,
+      job.id,
+      { status: "expired", phase: "expired", fileSize: 0 },
+      maintenanceEvent("expired", "备份已按保留策略清理", { level: "warning" }),
+    );
   }
 }
 
@@ -323,26 +367,37 @@ async function executeDatabaseBackup(jobId: string, allowedTables?: string[]) {
     const connection = connectionConfig();
     const tables = await tableInventory(pool, allowedTables);
     if (!tables.length) throw new Error("当前数据库没有可备份的业务数据表");
-    const timestamp = new Date().toISOString().replace(/[-:]/gu, "").replace(/\.\d{3}Z$/u, "Z");
+    const timestamp = new Date()
+      .toISOString()
+      .replace(/[-:]/gu, "")
+      .replace(/\.\d{3}Z$/u, "Z");
     const fileName = `goodjob-${connection.database}-${timestamp}.sql.gz`;
     finalPath = resolve(config.directory, fileName);
     const tableStats: Record<string, DatabaseBackupTableStat> = Object.fromEntries(
-      tables.map((item) => [item.table, { status: "pending", rows: item.rows, bytes: 0 }])
+      tables.map((item) => [item.table, { status: "pending", rows: item.rows, bytes: 0 }]),
     );
-    await updateJob(pool, jobId, {
-      status: "running",
-      phase: "inventory",
-      totalTables: tables.length,
-      estimatedRows: tables.reduce((sum, item) => sum + item.rows, 0),
-      fileName,
-      tableStats
-    }, maintenanceEvent("inventory", `已识别 ${tables.length} 张业务数据表`, { level: "success" }));
+    await updateJob(
+      pool,
+      jobId,
+      {
+        status: "running",
+        phase: "inventory",
+        totalTables: tables.length,
+        estimatedRows: tables.reduce((sum, item) => sum + item.rows, 0),
+        fileName,
+        tableStats,
+      },
+      maintenanceEvent("inventory", `已识别 ${tables.length} 张业务数据表`, { level: "success" }),
+    );
 
     gzip = createGzip({ level: 6 });
     file = createWriteStream(partialPath, { mode: 0o600 });
     gzip.pipe(file);
     const fileFinished = finished(file);
-    await writeStream(gzip, `-- GoodJob CRM database backup\n-- Created at ${new Date().toISOString()}\nSET FOREIGN_KEY_CHECKS=0;\n`);
+    await writeStream(
+      gzip,
+      `-- GoodJob CRM database backup\n-- Created at ${new Date().toISOString()}\nSET FOREIGN_KEY_CHECKS=0;\n`,
+    );
     const binary = await dumpBinary();
     const common = [
       `--host=${connection.host}`,
@@ -355,12 +410,28 @@ async function executeDatabaseBackup(jobId: string, allowedTables?: string[]) {
       "--skip-lock-tables",
       "--hex-blob",
       "--no-tablespaces",
-      "--skip-comments"
+      "--skip-comments",
     ];
 
-    await updateJob(pool, jobId, { phase: "schema" }, maintenanceEvent("schema", "正在导出数据库结构"));
-    await runDump(jobId, binary, [...common, "--no-data", connection.database, ...tables.map((item) => item.table)], connection.password, gzip);
-    await updateJob(pool, jobId, { phase: "data" }, maintenanceEvent("schema", "数据库结构导出完成", { level: "success" }));
+    await updateJob(
+      pool,
+      jobId,
+      { phase: "schema" },
+      maintenanceEvent("schema", "正在导出数据库结构"),
+    );
+    await runDump(
+      jobId,
+      binary,
+      [...common, "--no-data", connection.database, ...tables.map((item) => item.table)],
+      connection.password,
+      gzip,
+    );
+    await updateJob(
+      pool,
+      jobId,
+      { phase: "data" },
+      maintenanceEvent("schema", "数据库结构导出完成", { level: "success" }),
+    );
 
     for (let index = 0; index < tables.length; index += 1) {
       const control = activeBackups.get(jobId);
@@ -368,12 +439,35 @@ async function executeDatabaseBackup(jobId: string, allowedTables?: string[]) {
       const item = tables[index]!;
       const before = await stat(partialPath).catch(() => ({ size: 0 }));
       tableStats[item.table] = { ...tableStats[item.table]!, status: "running" };
-      await updateJob(pool, jobId, { phase: "data", currentTable: item.table, tableStats }, maintenanceEvent("table", `开始备份 ${item.table}`, { table: item.table }));
+      await updateJob(
+        pool,
+        jobId,
+        { phase: "data", currentTable: item.table, tableStats },
+        maintenanceEvent("table", `开始备份 ${item.table}`, { table: item.table }),
+      );
       await writeStream(gzip, `\n-- GoodJob table: ${item.table}\n`);
-      await runDump(jobId, binary, [...common, "--no-create-info", "--skip-triggers", connection.database, item.table], connection.password, gzip);
+      await runDump(
+        jobId,
+        binary,
+        [...common, "--no-create-info", "--skip-triggers", connection.database, item.table],
+        connection.password,
+        gzip,
+      );
       const after = await stat(partialPath).catch(() => ({ size: before.size }));
-      tableStats[item.table] = { ...tableStats[item.table]!, status: "completed", bytes: Math.max(0, after.size - before.size) };
-      await updateJob(pool, jobId, { processedTables: index + 1, currentTable: item.table, tableStats }, maintenanceEvent("table", `${item.table} 备份完成`, { table: item.table, level: "success" }));
+      tableStats[item.table] = {
+        ...tableStats[item.table]!,
+        status: "completed",
+        bytes: Math.max(0, after.size - before.size),
+      };
+      await updateJob(
+        pool,
+        jobId,
+        { processedTables: index + 1, currentTable: item.table, tableStats },
+        maintenanceEvent("table", `${item.table} 备份完成`, {
+          table: item.table,
+          level: "success",
+        }),
+      );
     }
     await writeStream(gzip, "\nSET FOREIGN_KEY_CHECKS=1;\n");
     gzip.end();
@@ -381,16 +475,23 @@ async function executeDatabaseBackup(jobId: string, allowedTables?: string[]) {
     await rename(partialPath, finalPath);
     const fileInfo = await stat(finalPath);
     const fileSha256 = await sha256Path(finalPath);
-    await updateJob(pool, jobId, {
-      status: "completed",
-      phase: "completed",
-      currentTable: "",
-      processedTables: tables.length,
-      fileSize: fileInfo.size,
-      fileSha256,
-      tableStats,
-      completedAt: new Date().toISOString()
-    }, maintenanceEvent("completed", `备份完成，文件大小 ${fileInfo.size} 字节`, { level: "success" }));
+    await updateJob(
+      pool,
+      jobId,
+      {
+        status: "completed",
+        phase: "completed",
+        currentTable: "",
+        processedTables: tables.length,
+        fileSize: fileInfo.size,
+        fileSha256,
+        tableStats,
+        completedAt: new Date().toISOString(),
+      },
+      maintenanceEvent("completed", `备份完成，文件大小 ${fileInfo.size} 字节`, {
+        level: "success",
+      }),
+    );
     await cleanupExpiredBackups(pool);
   } catch (error) {
     gzip?.destroy();
@@ -399,12 +500,19 @@ async function executeDatabaseBackup(jobId: string, allowedTables?: string[]) {
     if (finalPath) await rm(finalPath, { force: true }).catch(() => undefined);
     const cancelled = error instanceof MysqlDataImportError && error.message.includes("取消");
     const message = error instanceof Error ? error.message : "数据库备份失败";
-    await updateJob(pool, jobId, {
-      status: cancelled ? "cancelled" : "failed",
-      phase: cancelled ? "cancelled" : "failed",
-      errorMessage: message,
-      completedAt: new Date().toISOString()
-    }, maintenanceEvent(cancelled ? "cancelled" : "failed", message, { level: cancelled ? "warning" : "error" })).catch(() => undefined);
+    await updateJob(
+      pool,
+      jobId,
+      {
+        status: cancelled ? "cancelled" : "failed",
+        phase: cancelled ? "cancelled" : "failed",
+        errorMessage: message,
+        completedAt: new Date().toISOString(),
+      },
+      maintenanceEvent(cancelled ? "cancelled" : "failed", message, {
+        level: cancelled ? "warning" : "error",
+      }),
+    ).catch(() => undefined);
   } finally {
     activeBackups.delete(jobId);
     await pool.end();
@@ -413,7 +521,11 @@ async function executeDatabaseBackup(jobId: string, allowedTables?: string[]) {
 
 export async function beginDatabaseBackup(input: { actorId: string; allowedTables?: string[] }) {
   const config = mysqlLocalBackupConfig();
-  if (!config.enabled) throw new MysqlDataImportError(403, "服务器已禁止本地备份；部署者可通过 MYSQL_LOCAL_BACKUP_ENABLED=true 开启");
+  if (!config.enabled)
+    throw new MysqlDataImportError(
+      403,
+      "服务器已禁止本地备份；部署者可通过 MYSQL_LOCAL_BACKUP_ENABLED=true 开启",
+    );
   const pool = createPool();
   try {
     await ensureBackupSchema(pool);
@@ -423,7 +535,7 @@ export async function beginDatabaseBackup(input: { actorId: string; allowedTable
       `INSERT INTO goodjob_database_backup_jobs
        (id,actor_id,backup_status,phase,table_stats_json,events_json,created_at)
        VALUES (?,?,'queued','queued',JSON_OBJECT(),?,NOW(3))`,
-      [id, input.actorId, JSON.stringify(events)]
+      [id, input.actorId, JSON.stringify(events)],
     );
     activeBackups.set(id, { cancelled: false });
     void executeDatabaseBackup(id, input.allowedTables);
@@ -443,7 +555,12 @@ export async function cancelDatabaseBackup(id: string) {
       control.cancelled = true;
       control.child?.kill("SIGTERM");
     }
-    await updateJob(pool, id, { status: "cancelled", phase: "cancelled", completedAt: new Date().toISOString() }, maintenanceEvent("cancelled", "管理员已取消备份", { level: "warning" }));
+    await updateJob(
+      pool,
+      id,
+      { status: "cancelled", phase: "cancelled", completedAt: new Date().toISOString() },
+      maintenanceEvent("cancelled", "管理员已取消备份", { level: "warning" }),
+    );
     return rowToJob(await getJobRow(pool, id));
   } finally {
     await pool.end();
@@ -454,9 +571,11 @@ export async function databaseBackupDownload(id: string) {
   const config = mysqlLocalBackupConfig();
   if (!config.enabled) throw new MysqlDataImportError(403, "服务器已禁止本地备份下载");
   const job = await getDatabaseBackupJob(id);
-  if (job.status !== "completed" || !job.fileName) throw new MysqlDataImportError(409, "备份文件尚未生成");
+  if (job.status !== "completed" || !job.fileName)
+    throw new MysqlDataImportError(409, "备份文件尚未生成");
   const path = resolve(config.directory, job.fileName);
-  if (!path.startsWith(`${config.directory}${sep}`)) throw new MysqlDataImportError(400, "备份文件路径无效");
+  if (!path.startsWith(`${config.directory}${sep}`))
+    throw new MysqlDataImportError(400, "备份文件路径无效");
   await access(path);
   return { job, path };
 }
@@ -467,7 +586,8 @@ export async function deleteDatabaseBackup(id: string) {
   const pool = createPool();
   try {
     const job = rowToJob(await getJobRow(pool, id));
-    if (["queued", "running"].includes(job.status)) throw new MysqlDataImportError(409, "运行中的备份不能删除，请先取消");
+    if (["queued", "running"].includes(job.status))
+      throw new MysqlDataImportError(409, "运行中的备份不能删除，请先取消");
     if (job.fileName) {
       const path = resolve(config.directory, job.fileName);
       if (path.startsWith(`${config.directory}${sep}`)) await unlink(path).catch(() => undefined);

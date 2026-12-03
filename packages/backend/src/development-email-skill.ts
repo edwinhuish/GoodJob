@@ -53,13 +53,13 @@ const STAGE_PLANS: Record<OutreachJourneyStageKey, DevelopmentEmailStagePlan> = 
     mustInclude: [
       "一句说明我们是谁、做什么",
       "一句点明「为什么找你们」（引用对方真实的业务/产品方向）",
-      "一个低门槛的问题式收尾"
+      "一个低门槛的问题式收尾",
     ],
     mustAvoid: ["罗列参数与型号", "报价", "公司发展史", "超过三段的篇幅"],
     cta: "询问是否可以把最相关的产品资料发过去供参考。",
     maxWords: 130,
     subjectRule: "包含对方公司名 + 一句具体价值，不要用 Hi / Hello 这类空主题。",
-    personalizes: true
+    personalizes: true,
   },
   first_touch_sent: {
     key: "first_touch_sent",
@@ -69,13 +69,18 @@ const STAGE_PLANS: Record<OutreachJourneyStageKey, DevelopmentEmailStagePlan> = 
     mustInclude: [
       "一句话表明这是第二次联系（不催促）",
       "一条首封没给过的新信息：规格细节、应用经验或合规方向",
-      "一个体面的退出选项"
+      "一个体面的退出选项",
     ],
-    mustAvoid: ["重复首封内容", "质问为什么没回", "「再次打扰」之类的讨好措辞", "一次性堆三条以上价值点"],
+    mustAvoid: [
+      "重复首封内容",
+      "质问为什么没回",
+      "「再次打扰」之类的讨好措辞",
+      "一次性堆三条以上价值点",
+    ],
     cta: "给两个二选一的轻量回复路径（要资料 / 暂不合适）。",
     maxWords: 140,
     subjectRule: "复用首封主题做 Re: 回复线索，或换成更具体的应用主题。",
-    personalizes: true
+    personalizes: true,
   },
   following_up: {
     key: "following_up",
@@ -87,7 +92,7 @@ const STAGE_PLANS: Record<OutreachJourneyStageKey, DevelopmentEmailStagePlan> = 
     cta: "请对方用一句话确认「相关 / 不相关」。",
     maxWords: 90,
     subjectRule: "短、平和，例如 Closing the loop on ...。",
-    personalizes: true
+    personalizes: true,
   },
   replied_interested: {
     key: "replied_interested",
@@ -99,7 +104,7 @@ const STAGE_PLANS: Record<OutreachJourneyStageKey, DevelopmentEmailStagePlan> = 
     cta: "索取规格、目标价或采购时间表中的一项。",
     maxWords: 170,
     subjectRule: "沿用客户回复的主题（Re:）。",
-    personalizes: true
+    personalizes: true,
   },
   replied_negative: {
     key: "replied_negative",
@@ -111,7 +116,7 @@ const STAGE_PLANS: Record<OutreachJourneyStageKey, DevelopmentEmailStagePlan> = 
     cta: "—",
     maxWords: 0,
     subjectRule: "—",
-    personalizes: false
+    personalizes: false,
   },
   bounced: {
     key: "bounced",
@@ -123,7 +128,7 @@ const STAGE_PLANS: Record<OutreachJourneyStageKey, DevelopmentEmailStagePlan> = 
     cta: "—",
     maxWords: 0,
     subjectRule: "—",
-    personalizes: false
+    personalizes: false,
   },
   converted: {
     key: "converted",
@@ -135,11 +140,13 @@ const STAGE_PLANS: Record<OutreachJourneyStageKey, DevelopmentEmailStagePlan> = 
     cta: "确认当前需求是否有效、对接人是否本人。",
     maxWords: 90,
     subjectRule: "平和的 check-in 主题。",
-    personalizes: false
-  }
+    personalizes: false,
+  },
 };
 
-export function developmentEmailStagePlan(stageKey: OutreachJourneyStageKey | string | undefined): DevelopmentEmailStagePlan {
+export function developmentEmailStagePlan(
+  stageKey: OutreachJourneyStageKey | string | undefined,
+): DevelopmentEmailStagePlan {
   const key = (stageKey || "not_contacted") as OutreachJourneyStageKey;
   return STAGE_PLANS[key] || STAGE_PLANS.not_contacted;
 }
@@ -180,18 +187,90 @@ interface AngleRule {
 }
 
 const ANGLE_RULES: AngleRule[] = [
-  { pattern: /称重|weigh|scale|scales/i, angle: "weighing equipment and weighing systems", keyword: "weighing", short: "weighing equipment", weight: 1 },
-  { pattern: /汽车衡|地磅|weighbridge|truck\s*scale/i, angle: "truck scales and weighbridges for heavy vehicle weighing", keyword: "truck scales", short: "truck scales", weight: 3 },
-  { pattern: /防水|防溅|IP6[5-9]|washdown|wash-down/i, angle: "wash-down and IP-rated weighing for wet or hygienic areas", keyword: "wash-down", short: "wash-down weighing", weight: 3 },
-  { pattern: /防爆|本安|ex-proof|explosion|hazardous/i, angle: "explosion-proof and intrinsically safe weighing for hazardous areas", keyword: "explosion-proof", short: "explosion-proof weighing", weight: 3 },
-  { pattern: /配料|batch|batching|dosing/i, angle: "batching and dosing control for production lines", keyword: "batching", short: "batching systems", weight: 3 },
-  { pattern: /传感|load\s*cell|strain\s*gauge/i, angle: "load cells and weighing sensors", keyword: "load cells", short: "load cells", weight: 3 },
-  { pattern: /仪表|indicator|terminal|controller/i, angle: "weighing indicators and terminals", keyword: "indicators", short: "weighing indicators", weight: 3 },
-  { pattern: /包装|灌装|filling|packaging/i, angle: "packaging and filling line weighing", keyword: "packaging", short: "packaging line weighing", weight: 3 },
-  { pattern: /联网|IoT|remote\s*monitor|connected|networked/i, angle: "networked weighing with remote monitoring", keyword: "networked", short: "networked weighing", weight: 3 },
-  { pattern: /流量计|flow\s*meter/i, angle: "industrial instrumentation and flow measurement", keyword: "instrumentation", short: "flow measurement", weight: 1 },
-  { pattern: /自动控制|automatic\s*control|automation|PLC/i, angle: "industrial automatic control and automation systems", keyword: "automation", short: "automation systems", weight: 1 },
-  { pattern: /校准|calibration|certificat|认证|\bce\b|\biso\b|oiml/i, angle: "calibration support and certification documentation", keyword: "certification", short: "certification support", weight: 3 }
+  {
+    pattern: /称重|weigh|scale|scales/i,
+    angle: "weighing equipment and weighing systems",
+    keyword: "weighing",
+    short: "weighing equipment",
+    weight: 1,
+  },
+  {
+    pattern: /汽车衡|地磅|weighbridge|truck\s*scale/i,
+    angle: "truck scales and weighbridges for heavy vehicle weighing",
+    keyword: "truck scales",
+    short: "truck scales",
+    weight: 3,
+  },
+  {
+    pattern: /防水|防溅|IP6[5-9]|washdown|wash-down/i,
+    angle: "wash-down and IP-rated weighing for wet or hygienic areas",
+    keyword: "wash-down",
+    short: "wash-down weighing",
+    weight: 3,
+  },
+  {
+    pattern: /防爆|本安|ex-proof|explosion|hazardous/i,
+    angle: "explosion-proof and intrinsically safe weighing for hazardous areas",
+    keyword: "explosion-proof",
+    short: "explosion-proof weighing",
+    weight: 3,
+  },
+  {
+    pattern: /配料|batch|batching|dosing/i,
+    angle: "batching and dosing control for production lines",
+    keyword: "batching",
+    short: "batching systems",
+    weight: 3,
+  },
+  {
+    pattern: /传感|load\s*cell|strain\s*gauge/i,
+    angle: "load cells and weighing sensors",
+    keyword: "load cells",
+    short: "load cells",
+    weight: 3,
+  },
+  {
+    pattern: /仪表|indicator|terminal|controller/i,
+    angle: "weighing indicators and terminals",
+    keyword: "indicators",
+    short: "weighing indicators",
+    weight: 3,
+  },
+  {
+    pattern: /包装|灌装|filling|packaging/i,
+    angle: "packaging and filling line weighing",
+    keyword: "packaging",
+    short: "packaging line weighing",
+    weight: 3,
+  },
+  {
+    pattern: /联网|IoT|remote\s*monitor|connected|networked/i,
+    angle: "networked weighing with remote monitoring",
+    keyword: "networked",
+    short: "networked weighing",
+    weight: 3,
+  },
+  {
+    pattern: /流量计|flow\s*meter/i,
+    angle: "industrial instrumentation and flow measurement",
+    keyword: "instrumentation",
+    short: "flow measurement",
+    weight: 1,
+  },
+  {
+    pattern: /自动控制|automatic\s*control|automation|PLC/i,
+    angle: "industrial automatic control and automation systems",
+    keyword: "automation",
+    short: "automation systems",
+    weight: 1,
+  },
+  {
+    pattern: /校准|calibration|certificat|认证|\bce\b|\biso\b|oiml/i,
+    angle: "calibration support and certification documentation",
+    keyword: "certification",
+    short: "certification support",
+    weight: 3,
+  },
 ];
 
 export interface DevelopmentEmailAngle {
@@ -205,7 +284,9 @@ export interface DevelopmentEmailAngle {
  * 从（可含中文的）事实文本里提取英文角度；只提取真正出现过的。
  * 按具体度降序：先给「防爆 / 防水 / 汽车衡」这类具体应用，泛行业词排后。
  */
-export function developmentEmailAngles(...sources: Array<string | undefined | null>): DevelopmentEmailAngle[] {
+export function developmentEmailAngles(
+  ...sources: Array<string | undefined | null>
+): DevelopmentEmailAngle[] {
   const text = sources.filter(Boolean).join(" \n ");
   const hits: Array<DevelopmentEmailAngle & { weight: 1 | 3 }> = [];
   for (const rule of ANGLE_RULES) {
@@ -239,9 +320,18 @@ function capitalize(value: string) {
  */
 export function developmentEmailMarketName(value: string) {
   const markets: Record<string, string> = {
-    中国: "China", 德国: "Germany", 瑞典: "Sweden", 美国: "the United States",
-    日本: "Japan", 阿联酋: "the UAE", 法国: "France", 英国: "the United Kingdom",
-    USA: "the United States", "U.S.": "the United States", "U.S.A.": "the United States", US: "the United States"
+    中国: "China",
+    德国: "Germany",
+    瑞典: "Sweden",
+    美国: "the United States",
+    日本: "Japan",
+    阿联酋: "the UAE",
+    法国: "France",
+    英国: "the United Kingdom",
+    USA: "the United States",
+    "U.S.": "the United States",
+    "U.S.A.": "the United States",
+    US: "the United States",
   };
   const key = (value || "").trim();
   return markets[key] || (key && !containsCjk(key) ? key : "your market");
@@ -252,12 +342,7 @@ export function developmentEmailMarketName(value: string) {
 // ─────────────────────────────────────────────────────────────
 
 export type DevelopmentEmailRecipientRoleKey =
-  | "decision_maker"
-  | "procurement"
-  | "technical"
-  | "commercial"
-  | "general"
-  | "unknown";
+  "decision_maker" | "procurement" | "technical" | "commercial" | "general" | "unknown";
 
 export interface DevelopmentEmailRecipientRole {
   key: DevelopmentEmailRecipientRoleKey;
@@ -271,43 +356,59 @@ export interface DevelopmentEmailRecipientRole {
 const ROLE_RULES: Array<{ key: DevelopmentEmailRecipientRoleKey; pattern: RegExp }> = [
   // ⚠️ 必须用词边界：没有 \b 时 "director" 里的 "cto" 会让「Technical Director」被判成 CEO
   // （已实测踩过，技术总监收到一封"15 分钟谈生意"的老板口吻信）。
-  { key: "decision_maker", pattern: /(\b(ceo|cto|coo|cfo|founder|co-founder|owner|president|managing\s*director|director|general\s*manager)\b|董事长|总经理|老板|总裁|法人)/iu },
-  { key: "procurement", pattern: /(purchas|procure|buyer|sourcing|supply\s*chain|采购|买手|供应链)/iu },
-  { key: "technical", pattern: /(engineer|technical|technician|r\s*&\s*d|quality|inspector|工程师|技术|质检|研发)/iu },
-  { key: "commercial", pattern: /(sales|marketing|business\s*development|account\s*manager|经理|商务|销售|市场)/iu }
+  {
+    key: "decision_maker",
+    pattern:
+      /(\b(ceo|cto|coo|cfo|founder|co-founder|owner|president|managing\s*director|director|general\s*manager)\b|董事长|总经理|老板|总裁|法人)/iu,
+  },
+  {
+    key: "procurement",
+    pattern: /(purchas|procure|buyer|sourcing|supply\s*chain|采购|买手|供应链)/iu,
+  },
+  {
+    key: "technical",
+    pattern: /(engineer|technical|technician|r\s*&\s*d|quality|inspector|工程师|技术|质检|研发)/iu,
+  },
+  {
+    key: "commercial",
+    pattern: /(sales|marketing|business\s*development|account\s*manager|经理|商务|销售|市场)/iu,
+  },
 ];
 
-const ROLE_DETAIL: Record<DevelopmentEmailRecipientRoleKey, Omit<DevelopmentEmailRecipientRole, "key">> = {
+const ROLE_DETAIL: Record<
+  DevelopmentEmailRecipientRoleKey,
+  Omit<DevelopmentEmailRecipientRole, "key">
+> = {
   decision_maker: {
     label: "决策人",
     authority: "对方是决策层，时间稀缺：只讲商业结果与下一步，不铺陈技术细节。",
-    emphasis: "成本、交付确定性、与你现有业务的契合度"
+    emphasis: "成本、交付确定性、与你现有业务的契合度",
   },
   procurement: {
     label: "采购",
     authority: "对方是采购角色：关心可比性、交期、合规与付款条件，而不是技术原理。",
-    emphasis: "规格可比性、交期、合规文件、小批量试单"
+    emphasis: "规格可比性、交期、合规文件、小批量试单",
   },
   technical: {
     label: "技术",
     authority: "对方是技术角色：关心工况适配、精度、接口与认证，反感空泛的销售话术。",
-    emphasis: "工况适配（环境/精度/接口）、认证与校准"
+    emphasis: "工况适配（环境/精度/接口）、认证与校准",
   },
   commercial: {
     label: "商务",
     authority: "对方是商务角色：关心能否补齐产品线、供货稳定性与本地市场竞争力。",
-    emphasis: "产品线互补、供货稳定、OEM/贴牌空间"
+    emphasis: "产品线互补、供货稳定、OEM/贴牌空间",
   },
   general: {
     label: "通用邮箱",
     authority: "通用邮箱（如 info@）：邮件很可能被转呈，务必短、可转发、少附件。",
-    emphasis: "一句话说清来意 + 便于转述"
+    emphasis: "一句话说清来意 + 便于转述",
   },
   unknown: {
     label: "联系人待确认",
     authority: "不知道对方职位：按「需要被转呈」来写，先问对接人，不假设决策权。",
-    emphasis: "先确认对接人与需求归属"
-  }
+    emphasis: "先确认对接人与需求归属",
+  },
 };
 
 /** 从联系人文本 + 邮箱类型推断角色与决策权。 */
@@ -325,14 +426,19 @@ export function classifyRoleByTitle(title: string): DevelopmentEmailRecipientRol
   return "";
 }
 
-export function developmentEmailRecipientRole(contactName: string, email: string): DevelopmentEmailRecipientRole {
+export function developmentEmailRecipientRole(
+  contactName: string,
+  email: string,
+): DevelopmentEmailRecipientRole {
   const contact = (contactName || "").trim();
   const mailbox = (email || "").trim().toLowerCase();
   const local = mailbox.includes("@") ? mailbox.split("@")[0]! : "";
   const probe = `${contact} ${local}`;
   const placeholder = !contact || /待维护|待补充|待核实|未知|^-+$|^n\/?a$/iu.test(contact);
 
-  if (/^(info|sales|contact|hello|support|admin|office|enquiry|inquiry|export|import)$/u.test(local)) {
+  if (
+    /^(info|sales|contact|hello|support|admin|office|enquiry|inquiry|export|import)$/u.test(local)
+  ) {
     return { key: "general", ...ROLE_DETAIL.general };
   }
   for (const rule of ROLE_RULES) {
@@ -399,7 +505,8 @@ export interface DevelopmentEmailPersonalization {
 }
 
 /** 只把「关于这家公司」的事实算作个性化依据；公司名/国家不算（每封都有，等于没差别） */
-const SUBSTANTIVE_FACT = /业务|产品|主营|采购|意向|官网|域名|认证|应用|行业|规模|员工|成立|市场|需求|设备/i;
+const SUBSTANTIVE_FACT =
+  /业务|产品|主营|采购|意向|官网|域名|认证|应用|行业|规模|员工|成立|市场|需求|设备/i;
 
 function englishFactValue(value: string) {
   const text = (value || "").trim();
@@ -414,7 +521,7 @@ function englishFactValue(value: string) {
  * 纯函数：只读 brief 的内容，不查库、不调模型，所以可以放心给两条链路（工坊 / 批次）共用。
  */
 export function buildDevelopmentEmailPersonalization(
-  brief: Omit<DevelopmentEmailBrief, "personalization">
+  brief: Omit<DevelopmentEmailBrief, "personalization">,
 ): DevelopmentEmailPersonalization {
   const { plan, role, recipient, sender, angles, facts } = brief;
   const who = recipient.englishCompany;
@@ -435,22 +542,22 @@ export function buildDevelopmentEmailPersonalization(
     return englishFactValue(business);
   })();
   const hook = primary
-    ? (who
-        ? `I came across ${who} and your work on ${primary.angle}.`
-        : `I came across your work on ${primary.angle}.`)
+    ? who
+      ? `I came across ${who} and your work on ${primary.angle}.`
+      : `I came across your work on ${primary.angle}.`
     : englishBusiness
-      ? (who
-          ? `I came across ${who} and what you do in ${englishBusiness}.`
-          : `I came across what you do in ${englishBusiness}.`)
+      ? who
+        ? `I came across ${who} and what you do in ${englishBusiness}.`
+        : `I came across what you do in ${englishBusiness}.`
       : "";
 
   // ③ 为什么是你们：把「对方的角度」和「我方供给」接起来，不吹牛。
   //    用 "including X" 而不是 "X is the part..."：角度短标签有单复数（truck scales / batching），
   //    拼进 be 动词会写出 "truck scales is" 这种一眼不专业的句子。
   const relevance = primary
-    ? (products
-        ? `We supply ${trimTail(products)}, including ${primary.short}.`
-        : `${capitalize(primary.short)} is exactly the area we work in.`)
+    ? products
+      ? `We supply ${trimTail(products)}, including ${primary.short}.`
+      : `${capitalize(primary.short)} is exactly the area we work in.`
     : "";
 
   // ④ 收尾问题：由「对谁说话」决定，采购问交期、技术问工况、老板问下一步
@@ -485,7 +592,9 @@ export function buildDevelopmentEmailPersonalization(
   if (primary) trace.push(`切入角度：${primary.angle}`);
   if (secondary) trace.push(`次要角度：${secondary.angle}`);
   if (factsUsed.length) {
-    trace.push(`引用背调事实 ${factsUsed.length} 条：${factsUsed.map((fact) => fact.label).join("、")}`);
+    trace.push(
+      `引用背调事实 ${factsUsed.length} 条：${factsUsed.map((fact) => fact.label).join("、")}`,
+    );
   } else {
     trace.push("没有可引用的背调事实 —— 这封只能靠公司名和行业关键词区分");
   }
@@ -493,7 +602,9 @@ export function buildDevelopmentEmailPersonalization(
   const personalized = Boolean(primary || factsUsed.length);
   const difference = personalized
     ? `与同阶段的其他客户相比，这封多引用了${primary ? `「${primary.short}」这个应用角度` : "业务描述"}${
-        factsUsed.length ? `，以及 ${factsUsed.map((fact) => fact.label).join("、")} 共 ${factsUsed.length} 条背调事实` : ""
+        factsUsed.length
+          ? `，以及 ${factsUsed.map((fact) => fact.label).join("、")} 共 ${factsUsed.length} 条背调事实`
+          : ""
       }`
     : "没有背调依据：这封与同阶段其他客户的信只差公司名与称呼";
 
@@ -508,7 +619,7 @@ export function buildDevelopmentEmailPersonalization(
     difference,
     // 逐条理由要等最终正文出来才能写（正文可能被 AI/CLI 重写），此处先留空
     reasons: [],
-    personalized
+    personalized,
   };
 }
 
@@ -581,7 +692,9 @@ export interface DevelopmentEmailBrief {
   missing: string[];
 }
 
-export function assembleDevelopmentEmailBrief(input: DevelopmentEmailBriefInput): DevelopmentEmailBrief {
+export function assembleDevelopmentEmailBrief(
+  input: DevelopmentEmailBriefInput,
+): DevelopmentEmailBrief {
   const plan = developmentEmailStagePlan(input.stageKey);
   const role = developmentEmailRecipientRole(input.recipient.contactName, input.recipient.email);
   const research = input.research || null;
@@ -600,7 +713,7 @@ export function assembleDevelopmentEmailBrief(input: DevelopmentEmailBriefInput)
     input.recipient.context,
     facts.map((fact) => `${fact.label} ${fact.value}`).join(" "),
     opportunities.join(" "),
-    research?.summary
+    research?.summary,
   );
 
   const evidence: string[] = [];
@@ -612,7 +725,8 @@ export function assembleDevelopmentEmailBrief(input: DevelopmentEmailBriefInput)
 
   const contactName = (input.recipient.contactName || "").trim();
   // 中文联系人名（「王磊」）不能进英文信 → 与占位联系人同等处理
-  const placeholderContact = !contactName || containsCjk(contactName) || /待维护|待补充|待核实|未知/iu.test(contactName);
+  const placeholderContact =
+    !contactName || containsCjk(contactName) || /待维护|待补充|待核实|未知/iu.test(contactName);
   const rawCompany = (input.recipient.company || "").trim();
   // 客户/线索里常见中文公司名（如「上海捷弗康贸易有限公司」），绝不能进英文信的主题与正文
   const englishCompany = containsCjk(rawCompany) ? "" : rawCompany;
@@ -636,7 +750,7 @@ export function assembleDevelopmentEmailBrief(input: DevelopmentEmailBriefInput)
       company: input.sender.company.trim(),
       products: input.sender.products.trim(),
       website: input.sender.website.trim(),
-      signature: input.sender.signature.trim()
+      signature: input.sender.signature.trim(),
     },
     recipient: {
       company: rawCompany,
@@ -648,7 +762,7 @@ export function assembleDevelopmentEmailBrief(input: DevelopmentEmailBriefInput)
       email: input.recipient.email.trim(),
       country: input.recipient.country.trim(),
       // 市场名在这里统一归一：工坊传中文国家、批次传英文，两种都要能落到同一句英文里
-      market: developmentEmailMarketName(input.recipient.market || input.recipient.country)
+      market: developmentEmailMarketName(input.recipient.market || input.recipient.country),
     },
     angles,
     facts,
@@ -658,7 +772,7 @@ export function assembleDevelopmentEmailBrief(input: DevelopmentEmailBriefInput)
     researchSummary: (research?.summary || "").trim(),
     researchVerdict: (research?.verdict || "").trim(),
     evidence,
-    missing
+    missing,
   };
   return { ...briefBase, personalization: buildDevelopmentEmailPersonalization(briefBase) };
 }
@@ -729,7 +843,13 @@ export function ensureDevelopmentEmailSignature(body: string, signatureText: str
   const sign = (signatureText || "").trim();
   if (!text || !sign) return text;
   const tail = text.split("\n").slice(-4).join(" ").replace(/\s+/gu, " ").toLowerCase();
-  const signTail = (sign.split("\n").map((line) => line.trim()).filter(Boolean).pop() || "").toLowerCase();
+  const signTail = (
+    sign
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .pop() || ""
+  ).toLowerCase();
   if (signTail && tail.includes(signTail)) return text;
   return `${text}\n\n${sign}`;
 }
@@ -744,7 +864,9 @@ function websiteLine(brief: DevelopmentEmailBrief) {
  * 兜底模板：无 AI（或 AI 不可用）时产出。
  * 目标不是「凑一封」，而是「一封可以直接发出去的、有依据的信」。
  */
-export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): DevelopmentEmailDraftContent {
+export function buildDevelopmentEmailFallback(
+  brief: DevelopmentEmailBrief,
+): DevelopmentEmailDraftContent {
   const { plan, recipient, personalization } = brief;
   // who 为空串 ⇒ 公司名含中文/缺失，主题与正文都不能再带上它
   const who = recipient.englishCompany;
@@ -756,14 +878,17 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
     "固定模板",
     `按阶段「${plan.label}」`,
     `角色「${brief.role.label}」`,
-    brief.evidence.length ? `依据：${brief.evidence.join("、")}` : "未引用背调"
+    brief.evidence.length ? `依据：${brief.evidence.join("、")}` : "未引用背调",
   ].join(" · ");
   const intro = senderIntro(brief);
   const identity = identityLine(brief);
   const angles = angleLine(brief);
   const market = englishOnly(brief.recipient.market, "");
   const subjectAngle = personalization.subjectAngle;
-  const ask = englishOnly(personalization.ask, "Would it be useful if I sent the specification sheet most relevant to your line?");
+  const ask = englishOnly(
+    personalization.ask,
+    "Would it be useful if I sent the specification sheet most relevant to your line?",
+  );
   const hook = personalization.hook;
   const relevance = personalization.relevance;
 
@@ -775,7 +900,7 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
       body,
       basis,
       // 以最终正文（连主题一起）校准，避免「有素材」被说成「已经用上」
-      personalization: finalizePersonalization(personalization, { subject, body }, brief)
+      personalization: finalizePersonalization(personalization, { subject, body }, brief),
     };
   };
 
@@ -786,7 +911,7 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
       `This address is currently marked as "${plan.label}" in our system, so no further email will be sent.`,
       "If our contact details were wrong or your interests have changed, please reply and we will update them.",
       "",
-      close
+      close,
     ]);
   }
 
@@ -794,8 +919,12 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
     case "not_contacted":
       return draft(
         who
-          ? (subjectAngle ? `${who} — ${subjectAngle}` : `${who} — sourcing note`)
-          : (subjectAngle ? `${capitalize(subjectAngle)} from a Chinese supplier` : "A sourcing note"),
+          ? subjectAngle
+            ? `${who} — ${subjectAngle}`
+            : `${who} — sourcing note`
+          : subjectAngle
+            ? `${capitalize(subjectAngle)} from a Chinese supplier`
+            : "A sourcing note",
         [
           `Dear ${recipient.salutation},`,
           "",
@@ -805,19 +934,23 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
           ...(relevance
             ? [relevance]
             : market
-              // 连角度都提取不到时，市场是唯一的差异点，据实写上（不吹产品线）
-              ? [`We work with importers, OEMs and system integrators in ${market} on equipment sourcing and supply.`]
+              ? // 连角度都提取不到时，市场是唯一的差异点，据实写上（不吹产品线）
+                [
+                  `We work with importers, OEMs and system integrators in ${market} on equipment sourcing and supply.`,
+                ]
               : []),
           "",
           ask,
           "",
-          close
-        ]
+          close,
+        ],
       );
 
     case "first_touch_sent":
       return draft(
-        who ? `Re: ${who} — a detail I did not include last time` : "Re: a detail I did not include last time",
+        who
+          ? `Re: ${who} — a detail I did not include last time`
+          : "Re: a detail I did not include last time",
         [
           `Dear ${recipient.salutation},`,
           "",
@@ -829,8 +962,8 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
           "",
           `Would it be useful if I sent the two-page summary? If this is not relevant${atCompany}, just say so and I will close the file.`,
           "",
-          close
-        ]
+          close,
+        ],
       );
 
     case "following_up":
@@ -841,7 +974,7 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
         `Is ${brief.angles[0]?.keyword || "sourcing from a Chinese supplier"} on your roadmap? If yes, tell me and I will send a quotation.`,
         "If not, one word back and I will close the file — no hard feelings.",
         "",
-        close
+        close,
       ]);
 
     case "replied_interested":
@@ -853,14 +986,19 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
           `Thank you for coming back to us — that is helpful.`,
           "",
           brief.angles.length
-            ? `To move this forward on ${brief.angles.slice(0, 2).map((angle) => angle.keyword).join(" and ")}, could you share the specification or target price you are working with?`
+            ? `To move this forward on ${brief.angles
+                .slice(0, 2)
+                .map((angle) => angle.keyword)
+                .join(
+                  " and ",
+                )}, could you share the specification or target price you are working with?`
             : `To move this forward, could you share the specification or target price you are working with?`,
           "Once I have that I will come back with a concrete quotation, including lead time and the documents you will need for import.",
           "",
           `If someone else on your team should be in this thread, feel free to loop them in.`,
           "",
-          close
-        ]
+          close,
+        ],
       );
 
     case "converted":
@@ -872,7 +1010,7 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
           : `You are already in our records, so the follow-up now runs through our normal process.`,
         "Just one quick check: is the requirement still valid, and are you the right contact to continue with?",
         "",
-        close
+        close,
       ]);
 
     default:
@@ -883,7 +1021,7 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
         "",
         ask,
         "",
-        close
+        close,
       ]);
   }
 }
@@ -893,16 +1031,21 @@ export function buildDevelopmentEmailFallback(brief: DevelopmentEmailBrief): Dev
 // ─────────────────────────────────────────────────────────────
 
 /** 背调里的联系方式、注册号、地址这类信息不进写信素材：信里不该出现，也会诱导模型照抄 */
-const DEVELOPMENT_EMAIL_PRIVATE_FACT = /邮箱|电话|手机|传真|whatsapp|wechat|微信|联系|地址|address|phone|e-?mail|fax|cnpj|vat|税号|注册号|registration|统一社会信用|邮编|zip/iu;
+const DEVELOPMENT_EMAIL_PRIVATE_FACT =
+  /邮箱|电话|手机|传真|whatsapp|wechat|微信|联系|地址|address|phone|e-?mail|fax|cnpj|vat|税号|注册号|registration|统一社会信用|邮编|zip/iu;
 
 function developmentEmailWritingFacts(facts: Array<{ label: string; value: string }>) {
-  return facts.filter((fact) =>
-    !DEVELOPMENT_EMAIL_PRIVATE_FACT.test(fact.label)
-    && !/@|https?:\/\/|\+?\d[\d\s().-]{7,}\d/.test(fact.value)
+  return facts.filter(
+    (fact) =>
+      !DEVELOPMENT_EMAIL_PRIVATE_FACT.test(fact.label) &&
+      !/@|https?:\/\/|\+?\d[\d\s().-]{7,}\d/.test(fact.value),
   );
 }
 
-export function buildDevelopmentEmailPrompt(brief: DevelopmentEmailBrief, options: { tone?: string; goal?: string } = {}) {
+export function buildDevelopmentEmailPrompt(
+  brief: DevelopmentEmailBrief,
+  options: { tone?: string; goal?: string } = {},
+) {
   const { plan, role, recipient, sender } = brief;
   // 业务员可以要求更短，但不能更长
   const wordLimit = Math.min(plan.maxWords, 120);
@@ -921,7 +1064,7 @@ export function buildDevelopmentEmailPrompt(brief: DevelopmentEmailBrief, option
     "The research is private preparation. Never mention that you researched them, never quote scores, verdicts, risks or 'according to our research', and never repeat the recipient's own phone numbers, email addresses, street address, registration/tax numbers or website URLs back to them.",
     "Do not add our phone numbers or extra links in the body; the signature already carries contact details.",
     "Do not use filler openings such as 'I hope this email finds you well'.",
-    "Return JSON only: {\"subject\":\"\",\"body\":\"\",\"factsUsed\":[\"label or short quote of every background fact you actually used\"]} with \\n line breaks inside body.",
+    'Return JSON only: {"subject":"","body":"","factsUsed":["label or short quote of every background fact you actually used"]} with \\n line breaks inside body.',
     "",
     "## This email's single objective",
     plan.objective,
@@ -936,7 +1079,9 @@ export function buildDevelopmentEmailPrompt(brief: DevelopmentEmailBrief, option
     "## Subject rule",
     plan.subjectRule,
     ...(brief.personalization.subjectAngle
-      ? [`Suggested subject topic (translate into a natural subject, do not copy verbatim): ${brief.personalization.subjectAngle}`]
+      ? [
+          `Suggested subject topic (translate into a natural subject, do not copy verbatim): ${brief.personalization.subjectAngle}`,
+        ]
       : []),
     "## Salutation",
     `Address the recipient as: Dear ${recipient.salutation},`,
@@ -949,18 +1094,19 @@ export function buildDevelopmentEmailPrompt(brief: DevelopmentEmailBrief, option
       whyWeFitThem: brief.personalization.relevance,
       closingQuestion: brief.personalization.ask,
       applicationAngles: brief.personalization.angles,
-      factsToConsiderUsing: brief.personalization.factsUsed
+      factsToConsiderUsing: brief.personalization.factsUsed,
     }),
     "",
     "## Who is receiving it",
     JSON.stringify({
-      company: recipient.englishCompany || "(name not in Latin letters — refer to them as 'your company')",
+      company:
+        recipient.englishCompany || "(name not in Latin letters — refer to them as 'your company')",
       country: recipient.country,
       market: recipient.market,
       contact: recipient.contactName,
       roleInferred: role.label,
       howToSpeakToThem: role.authority,
-      whatTheyCareAbout: role.emphasis
+      whatTheyCareAbout: role.emphasis,
     }),
     "",
     "## Who is sending it",
@@ -968,7 +1114,7 @@ export function buildDevelopmentEmailPrompt(brief: DevelopmentEmailBrief, option
       name: sender.name,
       company: sender.company,
       products: sender.products,
-      website: sender.website
+      website: sender.website,
     }),
     "",
     "## Verified background research (use the relevant parts, do not dump it)",
@@ -979,14 +1125,16 @@ export function buildDevelopmentEmailPrompt(brief: DevelopmentEmailBrief, option
       opportunities: brief.opportunities,
       talkTracks: brief.talkTracks,
       risks: brief.risks,
-      applicationAngles: brief.angles.map((angle) => angle.angle)
+      applicationAngles: brief.angles.map((angle) => angle.angle),
     }),
     "",
     `## Tone\n${options.tone || "professional"}`,
     options.goal
       ? `## Requirements from the salesperson (follow them for focus, angle, tone and length; they never override facts or the hard limits above)\n${options.goal}`
-      : ""
-  ].filter(Boolean).join("\n");
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1015,8 +1163,27 @@ export interface DevelopmentEmailCheck {
  * 而签名里必定有 `Website: https://…`，于是**每一封**都被判定成"用了背调"。
  */
 const SIGNAL_NOISE = new Set([
-  "https", "http", "www", "com", "net", "org", "html", "htm", "website", "web", "site",
-  "email", "mail", "tel", "phone", "mobile", "fax", "dear", "best", "regards", "sincerely"
+  "https",
+  "http",
+  "www",
+  "com",
+  "net",
+  "org",
+  "html",
+  "htm",
+  "website",
+  "web",
+  "site",
+  "email",
+  "mail",
+  "tel",
+  "phone",
+  "mobile",
+  "fax",
+  "dear",
+  "best",
+  "regards",
+  "sincerely",
 ]);
 
 /** 把一段文本切成可用于判定的英文词：先整段掐掉 URL，再剔掉噪声词 */
@@ -1050,7 +1217,9 @@ export function draftResearchSignals(brief: DevelopmentEmailBrief): string[] {
   // 产品词与行业词高度重合——「weighing」既在卖点里也在客户的采购需求里，
   // 一律删掉会把 "Is weighing on your roadmap?" 这种真的问对了的话判成没问。
   // 产品词是否算数，交给"先剥掉样板行"那一步处理。）
-  for (const word of signalWords(`${brief.sender.company} ${brief.sender.name} ${brief.sender.website}`)) {
+  for (const word of signalWords(
+    `${brief.sender.company} ${brief.sender.name} ${brief.sender.website}`,
+  )) {
     signals.delete(word);
   }
   return [...signals];
@@ -1093,9 +1262,14 @@ function bodyWithoutBoilerplate(body: string, brief: DevelopmentEmailBrief): str
 export function draftUsesResearch(body: string, brief: DevelopmentEmailBrief): boolean {
   if (!String(body || "").trim()) return false;
   const meaningful = bodyWithoutBoilerplate(body, brief).toLowerCase().replace(/\s+/gu, " ");
-  const full = String(body || "").toLowerCase().replace(/\s+/gu, " ");
+  const full = String(body || "")
+    .toLowerCase()
+    .replace(/\s+/gu, " ");
   for (const phrase of [brief.personalization.subjectAngle, ...brief.personalization.angles]) {
-    const clean = String(phrase || "").toLowerCase().replace(/\s+/gu, " ").trim();
+    const clean = String(phrase || "")
+      .toLowerCase()
+      .replace(/\s+/gu, " ")
+      .trim();
     if (clean.split(" ").filter(Boolean).length < 2) continue;
     // 主题行也算正文的一部分：主题里点了对方的角度，同样是个性化
     if (meaningful.includes(clean) || full.includes(clean)) return true;
@@ -1105,7 +1279,9 @@ export function draftUsesResearch(body: string, brief: DevelopmentEmailBrief): b
 
 /** 正文里「称呼之后的第一句」——用来对照开场到底写了什么 */
 function openingSentence(body: string): string {
-  const lines = String(body || "").split(/\n/u).map((line) => line.trim());
+  const lines = String(body || "")
+    .split(/\n/u)
+    .map((line) => line.trim());
   const salutationAt = lines.findIndex((line) => /^dear\b/iu.test(line));
   const rest = (salutationAt >= 0 ? lines.slice(salutationAt + 1) : lines).filter(Boolean);
   const firstLine = rest[0] || "";
@@ -1122,10 +1298,15 @@ function closingQuestion(body: string): string {
 
 /** 这段文字里有没有出现任何一个背调角度（用来判断"开场是不是点了对方"） */
 function mentionsAny(text: string, phrases: string[]): boolean {
-  const hay = String(text || "").toLowerCase().replace(/\s+/gu, " ");
+  const hay = String(text || "")
+    .toLowerCase()
+    .replace(/\s+/gu, " ");
   if (!hay) return false;
   return phrases.some((phrase) => {
-    const clean = String(phrase || "").toLowerCase().replace(/\s+/gu, " ").trim();
+    const clean = String(phrase || "")
+      .toLowerCase()
+      .replace(/\s+/gu, " ")
+      .trim();
     return clean.length >= 4 && hay.includes(clean);
   });
 }
@@ -1164,7 +1345,7 @@ function askReason(roleKey: string, market: string): string {
 export function buildDevelopmentEmailReasons(
   brief: DevelopmentEmailBrief,
   personalization: DevelopmentEmailPersonalization,
-  content: { subject: string; body: string }
+  content: { subject: string; body: string },
 ): DevelopmentEmailReason[] {
   const reasons: DevelopmentEmailReason[] = [];
   const { plan, role, recipient, sender } = brief;
@@ -1174,7 +1355,10 @@ export function buildDevelopmentEmailReasons(
   const words = body.split(/\s+/u).filter(Boolean).length;
   const primary = brief.angles[0];
   const angleLabel = personalization.subjectAngle || primary?.keyword || "";
-  const anglePhrases = [personalization.subjectAngle, ...brief.angles.map((angle) => angle.keyword)].filter(Boolean);
+  const anglePhrases = [
+    personalization.subjectAngle,
+    ...brief.angles.map((angle) => angle.keyword),
+  ].filter(Boolean);
   const products = englishOnly(sender.products, "");
   const market = englishOnly(recipient.market, "");
   const marketKnown = Boolean(market) && market !== "your market";
@@ -1186,7 +1370,7 @@ export function buildDevelopmentEmailReasons(
     reasons.push({
       part: "主题",
       text: subject,
-      why: `这是${plan.label}阶段的确认信：标题只要让对方认出"是我们、什么事"，不用带业务角度——带上反而像在重新推销。`
+      why: `这是${plan.label}阶段的确认信：标题只要让对方认出"是我们、什么事"，不用带业务角度——带上反而像在重新推销。`,
     });
   } else if (angleLabel) {
     const inSubject = subject.toLowerCase().includes(angleLabel.toLowerCase());
@@ -1196,14 +1380,14 @@ export function buildDevelopmentEmailReasons(
       why: inSubject
         ? `标题带上「${angleLabel}」这个对方业务上的词，收件人扫一眼就能判断"这跟我有关"。没用 cooperation / opportunity 这类词——那种标题一看就是群发。`
         : `本来该在标题里带上「${angleLabel}」，实际没带：这一封的标题和同阶段其他人一样，建议补上。`,
-      ...(inSubject ? {} : { weak: true })
+      ...(inSubject ? {} : { weak: true }),
     });
   } else {
     reasons.push({
       part: "主题",
       text: subject,
       why: "没有拿到对方的具体业务，标题只能写通用说法——这是这一封最明显的短板。",
-      weak: true
+      weak: true,
     });
   }
 
@@ -1224,47 +1408,48 @@ export function buildDevelopmentEmailReasons(
         : hits
           ? "第一句先点对方在做什么，而不是先自我介绍。收件人只判断「这跟我有没有关系」，先自报家门的第一段通常被直接划走。"
           : "这一段没有点出对方的具体业务——把公司名换掉，它还能原样发给下一家。",
-      ...(!usable || hits ? {} : { weak: true })
+      ...(!usable || hits ? {} : { weak: true }),
     });
   }
 
   // ③ 为什么是我们：只提交集的那条线，别铺目录。
   //    这一段的理由只在正文里真有这句时才成立 —— 否则引用的"原句"是计划里写的，不是这封信里的。
   const relevance = String(personalization.relevance || "").trim();
-  const relevanceUsed = Boolean(relevance) && bodyNorm.includes(relevance.toLowerCase().replace(/\s+/gu, " "));
+  const relevanceUsed =
+    Boolean(relevance) && bodyNorm.includes(relevance.toLowerCase().replace(/\s+/gu, " "));
   if (!relevanceUsed) {
     reasons.push({
       part: "为什么是我们",
       text: "",
       why: usable
         ? `这封没有单独写"我们是谁、为什么合适"——${plan.label}这一阶段只做一件事：${trimSentenceTail(plan.objective)}，多插一段自我介绍就会被读成群发。`
-        : `${plan.label}不再做自我介绍——对方已经在正式流程里，重复介绍只会显得没在跟进。`
+        : `${plan.label}不再做自我介绍——对方已经在正式流程里，重复介绍只会显得没在跟进。`,
     });
   } else if (primary && products) {
     reasons.push({
       part: "为什么是我们",
       text: relevance,
-      why: `对方做「${primary.angle}」，我们供 ${products}——所以只提交集的那条产品线，不铺全目录。摊得越全，越像一份群发目录。`
+      why: `对方做「${primary.angle}」，我们供 ${products}——所以只提交集的那条产品线，不铺全目录。摊得越全，越像一份群发目录。`,
     });
   } else if (primary) {
     reasons.push({
       part: "为什么是我们",
       text: relevance,
-      why: `对方做「${primary.angle}」，我们主攻的也正是这条线。没有铺开产品清单，是因为"我们什么都做"在第一次接触里等于什么都没说。`
+      why: `对方做「${primary.angle}」，我们主攻的也正是这条线。没有铺开产品清单，是因为"我们什么都做"在第一次接触里等于什么都没说。`,
     });
   } else if (marketKnown) {
     reasons.push({
       part: "为什么是我们",
       text: relevance,
       why: `没有能用的行业角度，只能退回市场（${market}）——这是这封里唯一一句真的属于他的信息。`,
-      weak: true
+      weak: true,
     });
   } else {
     reasons.push({
       part: "为什么是我们",
       text: relevance,
       why: "既没有背调也没有市场信息，这一段只能写通用句：换掉公司名照样能发出去。",
-      weak: true
+      weak: true,
     });
   }
 
@@ -1276,13 +1461,13 @@ export function buildDevelopmentEmailReasons(
     reasons.push({
       part: "收尾问题",
       text: ask,
-      why: askReason(role.key, marketKnown ? market : "")
+      why: askReason(role.key, marketKnown ? market : ""),
     });
   } else if (question) {
     reasons.push({
       part: "收尾问题",
       text: question,
-      why: `这一阶段（${plan.label}）要的是${trimSentenceTail(plan.objective)}；所以收尾没有按角色去要资料，而是把"继续还是结束"交给对方一句话定。`
+      why: `这一阶段（${plan.label}）要的是${trimSentenceTail(plan.objective)}；所以收尾没有按角色去要资料，而是把"继续还是结束"交给对方一句话定。`,
     });
   }
 
@@ -1293,13 +1478,13 @@ export function buildDevelopmentEmailReasons(
       text: `${words} 词`,
       why: `${plan.label}这一阶段只做一件事：${trimSentenceTail(plan.objective)}；所以控制在 ${plan.maxWords} 词上下——${
         plan.personalizes ? "第一次接触就写长信，回复率会掉。" : "确认信写长了反而像在重新推销。"
-      }`
+      }`,
     });
   } else {
     reasons.push({
       part: "篇幅",
       text: `${words} 词`,
-      why: `${plan.label}阶段按规则不再主动推销，所以信里只写"不再打扰 + 留一个改口的出口"。`
+      why: `${plan.label}阶段按规则不再主动推销，所以信里只写"不再打扰 + 留一个改口的出口"。`,
     });
   }
 
@@ -1317,7 +1502,7 @@ export function buildDevelopmentEmailReasons(
 export function finalizePersonalization(
   personalization: DevelopmentEmailPersonalization,
   content: { subject: string; body: string },
-  brief: DevelopmentEmailBrief
+  brief: DevelopmentEmailBrief,
 ): DevelopmentEmailPersonalization {
   const personalized = draftUsesResearch(content.body, brief);
   const bodyLower = String(content.body || "").toLowerCase();
@@ -1351,7 +1536,7 @@ export function finalizePersonalization(
           ? "这是流程确认 / 收尾信，按设计不引用背调——这封只按当前状态写"
           : personalization.personalized
             ? "手上有背调，但这封正文没用上：它和同阶段其他客户的信只差公司名与称呼"
-            : "没有背调依据：这封与同阶段其他客户的信只差公司名与称呼"
+            : "没有背调依据：这封与同阶段其他客户的信只差公司名与称呼",
       };
 
   const reasons = buildDevelopmentEmailReasons(brief, base, content);
@@ -1362,13 +1547,13 @@ export function finalizePersonalization(
             part: "个性化",
             text: "",
             why: "这封正文没有引用任何背调：除了公司名和称呼，它和同阶段其他客户的信完全一样。要真的不一样，得先有这家公司的背调，再按背调重写。",
-            weak: true
+            weak: true,
           }
         : {
             part: "个性化",
             text: "",
-            why: "这个阶段按设计不用背调（流程确认 / 收尾）——不是没做到，是不该做：把已经回复或已经成交的客户当新客户重新开发，反而掉分。"
-          }
+            why: "这个阶段按设计不用背调（流程确认 / 收尾）——不是没做到，是不该做：把已经回复或已经成交的客户当新客户重新开发，反而掉分。",
+          },
     );
   }
   return { ...base, reasons };
@@ -1376,7 +1561,7 @@ export function finalizePersonalization(
 
 export function checkDevelopmentEmailDraft(
   content: { subject: string; body: string },
-  brief: DevelopmentEmailBrief
+  brief: DevelopmentEmailBrief,
 ): DevelopmentEmailCheck {
   const issues: string[] = [];
   const subject = (content.subject || "").trim();
@@ -1396,7 +1581,13 @@ export function checkDevelopmentEmailDraft(
   if (brief.plan.maxWords && words > brief.plan.maxWords + 40) {
     issues.push(`正文 ${words} 词，超出本阶段建议的 ${brief.plan.maxWords} 词，收件人很可能读不完`);
   }
-  if (body && !/[?？]/u.test(body) && !/reply|let me know|tell me|share|confirm|send you|would you|are you|do you|is it|can you/iu.test(body)) {
+  if (
+    body &&
+    !/[?？]/u.test(body) &&
+    !/reply|let me know|tell me|share|confirm|send you|would you|are you|do you|is it|can you/iu.test(
+      body,
+    )
+  ) {
     issues.push("没有提出任何问题或明确的回复请求，收件人没有回复的理由");
   }
   const researchSignals = draftResearchSignals(brief);

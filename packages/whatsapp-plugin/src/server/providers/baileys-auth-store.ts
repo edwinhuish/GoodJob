@@ -4,7 +4,7 @@ import {
   proto,
   type AuthenticationState,
   type SignalDataSet,
-  type SignalDataTypeMap
+  type SignalDataTypeMap,
 } from "@whiskeysockets/baileys";
 import { Repository } from "../db/repository.js";
 import { EncryptionService } from "../security/encryption.js";
@@ -12,7 +12,7 @@ import { EncryptionService } from "../security/encryption.js";
 export async function createEncryptedAuthState(
   accountId: string,
   repository: Repository,
-  encryption: EncryptionService
+  encryption: EncryptionService,
 ): Promise<{ state: AuthenticationState; saveCreds: () => Promise<void> }> {
   const read = async <T>(type: string, id: string): Promise<T | null> => {
     const encrypted = await repository.getSessionValue(accountId, type, id);
@@ -35,11 +35,11 @@ export async function createEncryptedAuthState(
             let value = await read<SignalDataTypeMap[T]>(type, id);
             if (type === "app-state-sync-key" && value) {
               value = proto.Message.AppStateSyncKeyData.fromObject(
-                value as unknown as Record<string, unknown>
+                value as unknown as Record<string, unknown>,
               ) as unknown as SignalDataTypeMap[T];
             }
             if (value) values[id] = value;
-          })
+          }),
         );
         return values;
       },
@@ -52,18 +52,18 @@ export async function createEncryptedAuthState(
             operations.push(
               value
                 ? write(category, id, value)
-                : repository.deleteSessionValue(accountId, category, id)
+                : repository.deleteSessionValue(accountId, category, id),
             );
           }
         }
         await Promise.all(operations);
       },
-      clear: () => repository.deleteSessionValue(accountId)
-    }
+      clear: () => repository.deleteSessionValue(accountId),
+    },
   };
 
   return {
     state,
-    saveCreds: () => write("creds", "main", creds)
+    saveCreds: () => write("creds", "main", creds),
   };
 }

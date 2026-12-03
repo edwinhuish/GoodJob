@@ -3,7 +3,7 @@ import type {
   Customer,
   CustomerOwnershipEvent,
   CustomerOwnershipMutationInput,
-  CustomerOwnershipMutationResult
+  CustomerOwnershipMutationResult,
 } from "./types.js";
 
 export class CustomerOwnershipError extends Error {
@@ -16,18 +16,14 @@ export class CustomerOwnershipError extends Error {
       | "CUSTOMER_POOL_ALREADY_CLAIMED"
       | "CUSTOMER_POOL_VERSION_CONFLICT",
     message: string,
-    public readonly status: number
+    public readonly status: number,
   ) {
     super(message);
     this.name = "CustomerOwnershipError";
   }
 }
 
-function fail(
-  code: CustomerOwnershipError["code"],
-  message: string,
-  status: number
-): never {
+function fail(code: CustomerOwnershipError["code"], message: string, status: number): never {
   throw new CustomerOwnershipError(code, message, status);
 }
 
@@ -35,14 +31,10 @@ export function isPublicCustomer(customer: Customer) {
   return customer.poolStatus === "public";
 }
 
-export function canReleaseCustomer(
-  customer: Customer,
-  input: CustomerOwnershipMutationInput
-) {
+export function canReleaseCustomer(customer: Customer, input: CustomerOwnershipMutationInput) {
   if (input.authorization) return input.authorization.canRelease;
   if (input.actorRole === "sales") {
-    return customer.ownerId === input.actorId
-      && customer.teamId === input.actorTeamId;
+    return customer.ownerId === input.actorId && customer.teamId === input.actorTeamId;
   }
   if (input.actorRole === "manager" || input.actorRole === "admin") {
     return customer.teamId === input.actorTeamId;
@@ -52,14 +44,16 @@ export function canReleaseCustomer(
 
 export function assertCustomerOwnershipMutation(
   store: Pick<CrmStore, "customers" | "deals">,
-  input: CustomerOwnershipMutationInput
+  input: CustomerOwnershipMutationInput,
 ) {
   const customer = store.customers.find((item) => item.id === input.customerId);
   if (!customer) {
     fail("CUSTOMER_NOT_FOUND", "客户不存在", 404);
   }
-  if (typeof input.expectedVersion === "number"
-    && (customer.ownershipVersion || 0) !== input.expectedVersion) {
+  if (
+    typeof input.expectedVersion === "number" &&
+    (customer.ownershipVersion || 0) !== input.expectedVersion
+  ) {
     fail("CUSTOMER_POOL_VERSION_CONFLICT", "客户归属状态已变化，请刷新后重试", 409);
   }
   if (input.action === "release") {
@@ -69,17 +63,18 @@ export function assertCustomerOwnershipMutation(
     if (!canReleaseCustomer(customer, input)) {
       fail("CUSTOMER_POOL_FORBIDDEN", "只能释放本人或本团队负责的客户", 403);
     }
-    const hasActiveDeal = store.deals.some((deal) =>
-      deal.customerId === customer.id
-      && !deal.archivedAt
-      && deal.stage !== "成交"
-      && deal.stage !== "丢单"
+    const hasActiveDeal = store.deals.some(
+      (deal) =>
+        deal.customerId === customer.id &&
+        !deal.archivedAt &&
+        deal.stage !== "成交" &&
+        deal.stage !== "丢单",
     );
     if (hasActiveDeal) {
       fail(
         "CUSTOMER_POOL_ACTIVE_DEAL",
         "该客户仍有活跃商机，请先完成、关闭或移交商机后再释放",
-        409
+        409,
       );
     }
     if (!String(input.reason || "").trim()) {
@@ -104,7 +99,7 @@ export function assertCustomerOwnershipMutation(
 
 export function mutateCustomerOwnershipMemory(
   store: CrmStore,
-  input: CustomerOwnershipMutationInput
+  input: CustomerOwnershipMutationInput,
 ): CustomerOwnershipMutationResult {
   const customer = assertCustomerOwnershipMutation(store, input);
   const now = new Date(input.occurredAt).toISOString();
@@ -116,11 +111,9 @@ export function mutateCustomerOwnershipMemory(
     fromOwnerId: formerOwnerId,
     toOwnerId: input.action === "claim" ? input.actorId : "",
     action: input.action === "release" ? "released" : "claimed",
-    reason: input.action === "release"
-      ? String(input.reason || "").trim()
-      : "从团队公池领取",
+    reason: input.action === "release" ? String(input.reason || "").trim() : "从团队公池领取",
     operatorId: input.actorId,
-    createdAt: now
+    createdAt: now,
   };
   const cancelledTodoIds: string[] = [];
 
@@ -151,6 +144,6 @@ export function mutateCustomerOwnershipMemory(
   return {
     customer: structuredClone(customer),
     event: structuredClone(event),
-    cancelledTodoIds
+    cancelledTodoIds,
   };
 }

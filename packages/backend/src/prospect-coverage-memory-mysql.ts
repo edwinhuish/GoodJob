@@ -1,8 +1,4 @@
-import {
-  createHash,
-  createHmac,
-  hkdfSync
-} from "node:crypto";
+import { createHash, createHmac, hkdfSync } from "node:crypto";
 import mysql from "mysql2/promise";
 import { canonicalJsonStringify } from "./canonical-json.js";
 import {
@@ -11,39 +7,35 @@ import {
   prospectCoverageEventFactHash,
   recordProspectCoverage,
   setTenantProspectDisposition,
-  tenantProspectFactHash
+  tenantProspectFactHash,
 } from "./prospect-coverage-memory.js";
 import type {
   RecordProspectCoveragePersistedInput,
   RecordProspectCoverageResult,
   SetTenantProspectDispositionPersistedInput,
-  SetTenantProspectDispositionResult
+  SetTenantProspectDispositionResult,
 } from "./prospect-coverage-memory.js";
-import {
-  loadOrganizationIdentityState
-} from "./organization-strong-identity-mysql.js";
+import { loadOrganizationIdentityState } from "./organization-strong-identity-mysql.js";
 import {
   convertProspectToCustomer,
   prospectCustomerConversionIds,
-  ProspectCustomerConversionError
+  ProspectCustomerConversionError,
 } from "./prospect-customer-conversion.js";
 import type {
   ConvertProspectToCustomerPersistedInput,
-  ConvertProspectToCustomerResult
+  ConvertProspectToCustomerResult,
 } from "./prospect-customer-conversion.js";
 import {
   convertProspectToLead,
   prospectLeadConversionIds,
   PROSPECT_LEAD_SOURCE_CHANNEL,
-  ProspectLeadConversionError
+  ProspectLeadConversionError,
 } from "./prospect-lead-conversion.js";
 import type {
   ConvertProspectToLeadPersistedInput,
-  ConvertProspectToLeadResult
+  ConvertProspectToLeadResult,
 } from "./prospect-lead-conversion.js";
-import {
-  loadProspectQualificationState
-} from "./prospect-qualification-mysql.js";
+import { loadProspectQualificationState } from "./prospect-qualification-mysql.js";
 import type { CrmStore } from "./store.js";
 import type {
   Customer,
@@ -57,7 +49,7 @@ import type {
   ProspectSearchRun,
   ProspectSourceRawHit,
   ProspectSourceRawRecord,
-  TenantProspect
+  TenantProspect,
 } from "./types.js";
 
 const PERSISTENCE_SCHEMA_VERSION = "prospect-coverage-mysql-v1";
@@ -66,8 +58,7 @@ const HKDF_VERSION = "hkdf-sha256-v1";
 const SCHEMA_LOCK = "goodjob_prospect_coverage_schema_v1";
 const HKDF_SALT = Buffer.from("goodjob-prospect-coverage-v1", "utf8");
 const HASH_PATTERN = /^[a-f0-9]{64}$/u;
-const coverageCacheVersions =
-  new WeakMap<CrmStore, Map<string, number>>();
+const coverageCacheVersions = new WeakMap<CrmStore, Map<string, number>>();
 
 type QuerySource = Pick<mysql.Pool | mysql.PoolConnection, "query">;
 
@@ -84,7 +75,7 @@ export type ProspectCoverageState = {
 
 const EMPTY_STATE: ProspectCoverageState = {
   tenantProspects: [],
-  prospectCoverageEvents: []
+  prospectCoverageEvents: [],
 };
 
 const SCHEMA_SQL = [
@@ -230,7 +221,7 @@ const SCHEMA_SQL = [
     CONSTRAINT chk_pc_event_queue_action CHECK (
       queue_action IN ('enqueue','suppress','none')
     )
-  ) ENGINE=InnoDB`
+  ) ENGINE=InnoDB`,
 ];
 
 function canonical(value: unknown) {
@@ -242,9 +233,7 @@ function canonical(value: unknown) {
 }
 
 function hmac(key: Buffer | string, value: unknown) {
-  return createHmac("sha256", key)
-    .update(canonical(value))
-    .digest("hex");
+  return createHmac("sha256", key).update(canonical(value)).digest("hex");
 }
 
 function sha256(value: unknown) {
@@ -252,17 +241,11 @@ function sha256(value: unknown) {
 }
 
 function integrityError(message: string): never {
-  throw new ProspectCoverageMemoryError(
-    "PROSPECT_COVERAGE_DATA_INTEGRITY_VIOLATION",
-    message
-  );
+  throw new ProspectCoverageMemoryError("PROSPECT_COVERAGE_DATA_INTEGRITY_VIOLATION", message);
 }
 
 function configurationError(message: string): never {
-  throw new ProspectCoverageMemoryError(
-    "PROSPECT_COVERAGE_CONFIGURATION_INVALID",
-    message
-  );
+  throw new ProspectCoverageMemoryError("PROSPECT_COVERAGE_CONFIGURATION_INVALID", message);
 }
 
 function requireSecret(name: string, value: string | undefined) {
@@ -273,37 +256,23 @@ function requireSecret(name: string, value: string | undefined) {
 }
 
 function deriveKey(master: string, info: string) {
-  return Buffer.from(hkdfSync(
-    "sha256",
-    Buffer.from(master, "utf8"),
-    HKDF_SALT,
-    Buffer.from(info, "utf8"),
-    32
-  ));
+  return Buffer.from(
+    hkdfSync("sha256", Buffer.from(master, "utf8"), HKDF_SALT, Buffer.from(info, "utf8"), 32),
+  );
 }
 
 function configuredSecrets(required: boolean): CoverageSecrets | null {
-  const configured = process.env.PROSPECT_COVERAGE_MASTER_SECRET
-    || process.env.ORGANIZATION_IDENTITY_MASTER_SECRET;
+  const configured =
+    process.env.PROSPECT_COVERAGE_MASTER_SECRET || process.env.ORGANIZATION_IDENTITY_MASTER_SECRET;
   if (!configured && !required) return null;
   const master = requireSecret(
-    "PROSPECT_COVERAGE_MASTER_SECRET 或 "
-      + "ORGANIZATION_IDENTITY_MASTER_SECRET",
-    configured
+    "PROSPECT_COVERAGE_MASTER_SECRET 或 " + "ORGANIZATION_IDENTITY_MASTER_SECRET",
+    configured,
   );
   return {
-    stateSecret: deriveKey(
-      master,
-      "prospect-coverage-state-hmac-v1"
-    ).toString("base64url"),
-    rowIntegrityKey: deriveKey(
-      master,
-      "prospect-coverage-row-integrity-hmac-v1"
-    ),
-    metadataKey: deriveKey(
-      master,
-      "prospect-coverage-metadata-hmac-v1"
-    )
+    stateSecret: deriveKey(master, "prospect-coverage-state-hmac-v1").toString("base64url"),
+    rowIntegrityKey: deriveKey(master, "prospect-coverage-row-integrity-hmac-v1"),
+    metadataKey: deriveKey(master, "prospect-coverage-metadata-hmac-v1"),
   };
 }
 
@@ -311,7 +280,7 @@ function keyFingerprint(secret: string) {
   return sha256({
     contract: "prospect-coverage-key-fingerprint-v1",
     keyVersion: "v1",
-    secret
+    secret,
   });
 }
 
@@ -327,11 +296,7 @@ function optionalIso(value: unknown) {
   return value ? iso(value) : "";
 }
 
-async function queryRows<T>(
-  source: QuerySource,
-  sql: string,
-  values: unknown[] = []
-) {
+async function queryRows<T>(source: QuerySource, sql: string, values: unknown[] = []) {
   const [rows] = await source.query(sql, values);
   return rows as T[];
 }
@@ -339,12 +304,12 @@ async function queryRows<T>(
 function rowMac(
   table: string,
   value: TenantProspect | ProspectCoverageEvent,
-  secrets: CoverageSecrets
+  secrets: CoverageSecrets,
 ) {
   return hmac(secrets.rowIntegrityKey, {
     contract: PERSISTENCE_SCHEMA_VERSION,
     table,
-    value
+    value,
   });
 }
 
@@ -358,43 +323,39 @@ function metadataBase(secrets: CoverageSecrets, createdAt: string) {
     hkdf_version: HKDF_VERSION,
     key_fingerprint: keyFingerprint(secrets.stateSecret),
     status: "active",
-    created_at: createdAt
+    created_at: createdAt,
   };
 }
 
-function metadataMac(
-  value: ReturnType<typeof metadataBase>,
-  secrets: CoverageSecrets
-) {
+function metadataMac(value: ReturnType<typeof metadataBase>, secrets: CoverageSecrets) {
   return hmac(secrets.metadataKey, {
     contract: PERSISTENCE_SCHEMA_VERSION,
     row: "contract_metadata",
-    ...value
+    ...value,
   });
 }
 
 async function coverageFactCount(source: QuerySource) {
   const prospects = await queryRows<{ count: number | string }>(
     source,
-    "SELECT COUNT(*) AS count FROM tenant_prospects"
+    "SELECT COUNT(*) AS count FROM tenant_prospects",
   );
   const events = await queryRows<{ count: number | string }>(
     source,
-    "SELECT COUNT(*) AS count FROM prospect_coverage_events"
+    "SELECT COUNT(*) AS count FROM prospect_coverage_events",
   );
-  return Number(prospects[0]?.count || 0)
-    + Number(events[0]?.count || 0);
+  return Number(prospects[0]?.count || 0) + Number(events[0]?.count || 0);
 }
 
 async function validateMetadata(
   source: QuerySource,
   secrets: CoverageSecrets | null,
-  lockForUpdate = false
+  lockForUpdate = false,
 ) {
   const rows = await queryRows<Record<string, unknown>>(
     source,
     `SELECT * FROM prospect_coverage_contract_metadata
-     WHERE id = 1${lockForUpdate ? " FOR UPDATE" : ""}`
+     WHERE id = 1${lockForUpdate ? " FOR UPDATE" : ""}`,
   );
   if (!rows.length) {
     if (await coverageFactCount(source)) {
@@ -415,8 +376,7 @@ async function validateMetadata(
       configurationError("覆盖记忆 Metadata 与当前合同或密钥不一致");
     }
   }
-  if (String(row.metadata_mac || "")
-    !== metadataMac(expected, secrets)) {
+  if (String(row.metadata_mac || "") !== metadataMac(expected, secrets)) {
     integrityError("覆盖记忆 Metadata MAC 校验失败");
   }
   return true;
@@ -425,7 +385,7 @@ async function validateMetadata(
 async function initializeMetadata(
   connection: mysql.PoolConnection,
   secrets: CoverageSecrets,
-  createdAt: string
+  createdAt: string,
 ) {
   if (await validateMetadata(connection, secrets, true)) return;
   const expected = metadataBase(secrets, createdAt);
@@ -446,10 +406,10 @@ async function initializeMetadata(
       expected.key_fingerprint,
       expected.status,
       new Date(expected.created_at),
-      metadataMac(expected, secrets)
-    ]
+      metadataMac(expected, secrets),
+    ],
   );
-  if (!await validateMetadata(connection, secrets, true)) {
+  if (!(await validateMetadata(connection, secrets, true))) {
     integrityError("覆盖记忆 Metadata 初始化失败");
   }
 }
@@ -458,7 +418,7 @@ async function ensureUniqueIndex(
   pool: mysql.Pool,
   table: string,
   index: string,
-  columns: string[]
+  columns: string[],
 ) {
   const rows = await queryRows<{
     columnName: string;
@@ -470,24 +430,22 @@ async function ensureUniqueIndex(
      WHERE table_schema = DATABASE()
        AND table_name = ? AND index_name = ?
      ORDER BY seq_in_index`,
-    [table, index]
+    [table, index],
   );
-  const matches = rows.length === columns.length
-    && rows.every((row, position) =>
-      Number(row.nonUnique) === 0
-      && row.columnName === columns[position]
+  const matches =
+    rows.length === columns.length &&
+    rows.every(
+      (row, position) => Number(row.nonUnique) === 0 && row.columnName === columns[position],
     );
   if (matches) return;
   if (rows.length) {
-    await pool.query(
-      `ALTER TABLE \`${table}\` DROP INDEX \`${index}\``
-    );
+    await pool.query(`ALTER TABLE \`${table}\` DROP INDEX \`${index}\``);
   }
   await pool.query(
     `ALTER TABLE \`${table}\`
      ADD UNIQUE KEY \`${index}\` (
        ${columns.map((column) => `\`${column}\``).join(",")}
-     )`
+     )`,
   );
 }
 
@@ -498,7 +456,7 @@ async function ensureOwnerForeignKey(
     columns: string[];
     referencedTable: string;
     referencedColumns: string[];
-  }
+  },
 ) {
   const rows = await queryRows<{
     columnName: string;
@@ -514,19 +472,21 @@ async function ensureOwnerForeignKey(
        AND table_name = 'prospect_source_raw_hits'
        AND constraint_name = ?
      ORDER BY ordinal_position`,
-    [input.constraint]
+    [input.constraint],
   );
-  const matches = rows.length === input.columns.length
-    && rows.every((row, position) =>
-      row.columnName === input.columns[position]
-      && row.referencedTable === input.referencedTable
-      && row.referencedColumn === input.referencedColumns[position]
+  const matches =
+    rows.length === input.columns.length &&
+    rows.every(
+      (row, position) =>
+        row.columnName === input.columns[position] &&
+        row.referencedTable === input.referencedTable &&
+        row.referencedColumn === input.referencedColumns[position],
     );
   if (matches) return;
   if (rows.length) {
     await pool.query(
       `ALTER TABLE prospect_source_raw_hits
-       DROP FOREIGN KEY \`${input.constraint}\``
+       DROP FOREIGN KEY \`${input.constraint}\``,
     );
   }
   await pool.query(
@@ -536,7 +496,7 @@ async function ensureOwnerForeignKey(
      REFERENCES \`${input.referencedTable}\` (
        ${input.referencedColumns.map((item) => `\`${item}\``).join(",")}
      )
-     ON UPDATE RESTRICT ON DELETE RESTRICT`
+     ON UPDATE RESTRICT ON DELETE RESTRICT`,
   );
 }
 
@@ -550,34 +510,32 @@ async function strengthenRawOwnerSchema(pool: mysql.Pool) {
      INNER JOIN prospect_source_raw_records record
        ON record.team_id = hit.team_id AND record.id = hit.record_id
      WHERE hit.owner_id <> batch.owner_id
-        OR hit.owner_id <> record.owner_id`
+        OR hit.owner_id <> record.owner_id`,
   );
   if (Number(mismatches[0]?.count || 0) > 0) {
     integrityError("Provider Raw Hit 已存在跨 Owner 引用，拒绝升级");
   }
-  await ensureUniqueIndex(
-    pool,
-    "prospect_source_raw_batches",
-    "uk_ps_raw_batch_team_owner_id",
-    ["team_id", "owner_id", "id"]
-  );
-  await ensureUniqueIndex(
-    pool,
-    "prospect_source_raw_hits",
-    "uk_ps_raw_hit_team_owner_id",
-    ["team_id", "owner_id", "id"]
-  );
+  await ensureUniqueIndex(pool, "prospect_source_raw_batches", "uk_ps_raw_batch_team_owner_id", [
+    "team_id",
+    "owner_id",
+    "id",
+  ]);
+  await ensureUniqueIndex(pool, "prospect_source_raw_hits", "uk_ps_raw_hit_team_owner_id", [
+    "team_id",
+    "owner_id",
+    "id",
+  ]);
   await ensureOwnerForeignKey(pool, {
     constraint: "fk_ps_raw_hit_batch",
     columns: ["team_id", "owner_id", "batch_id"],
     referencedTable: "prospect_source_raw_batches",
-    referencedColumns: ["team_id", "owner_id", "id"]
+    referencedColumns: ["team_id", "owner_id", "id"],
   });
   await ensureOwnerForeignKey(pool, {
     constraint: "fk_ps_raw_hit_record",
     columns: ["team_id", "owner_id", "record_id"],
     referencedTable: "prospect_source_raw_records",
-    referencedColumns: ["team_id", "owner_id", "id"]
+    referencedColumns: ["team_id", "owner_id", "id"],
   });
 }
 
@@ -588,7 +546,7 @@ export async function ensureProspectCoverageSchema(pool: mysql.Pool) {
     const lock = await queryRows<{ acquired: number | string }>(
       connection,
       "SELECT GET_LOCK(?, 30) AS acquired",
-      [SCHEMA_LOCK]
+      [SCHEMA_LOCK],
     );
     acquired = Number(lock[0]?.acquired || 0) === 1;
     if (!acquired) configurationError("无法获取覆盖记忆 Schema 锁");
@@ -607,16 +565,13 @@ export async function ensureProspectCoverageSchema(pool: mysql.Pool) {
            'prospect_coverage_team_guards',
            'tenant_prospects',
            'prospect_coverage_events'
-         )`
+         )`,
     );
-    if (engines.length !== 4
-      || engines.some((row) =>
-        String(row.engineName || "").toLowerCase() !== "innodb"
-      )) {
-      configurationError(
-        "覆盖记忆 Schema 必须完整使用 InnoDB，当前为 "
-          + canonical(engines)
-      );
+    if (
+      engines.length !== 4 ||
+      engines.some((row) => String(row.engineName || "").toLowerCase() !== "innodb")
+    ) {
+      configurationError("覆盖记忆 Schema 必须完整使用 InnoDB，当前为 " + canonical(engines));
     }
   } finally {
     if (acquired) {
@@ -633,32 +588,29 @@ function parseHashList(value: unknown, label: string) {
   } catch {
     integrityError(`${label} 不是有效 JSON`);
   }
-  if (!Array.isArray(parsed)
-    || parsed.some((item) =>
-      typeof item !== "string" || !HASH_PATTERN.test(item)
-    )) {
+  if (
+    !Array.isArray(parsed) ||
+    parsed.some((item) => typeof item !== "string" || !HASH_PATTERN.test(item))
+  ) {
     integrityError(`${label} 包含无效摘要`);
   }
   const normalized = [...new Set(parsed)].sort();
-  if (normalized.length !== parsed.length
-    || normalized.some((item, index) => item !== parsed[index])) {
+  if (
+    normalized.length !== parsed.length ||
+    normalized.some((item, index) => item !== parsed[index])
+  ) {
     integrityError(`${label} 必须排序且不可重复`);
   }
   return normalized;
 }
 
-function tenantProspectFromRow(
-  row: Record<string, unknown>,
-  secrets: CoverageSecrets
-) {
+function tenantProspectFromRow(row: Record<string, unknown>, secrets: CoverageSecrets) {
   const prospect: TenantProspect = {
     id: String(row.id),
     teamId: String(row.team_id),
     organizationId: String(row.organization_id),
     status: String(row.lifecycle_status) as TenantProspect["status"],
-    latestClassification: String(
-      row.last_classification
-    ) as TenantProspect["latestClassification"],
+    latestClassification: String(row.last_classification) as TenantProspect["latestClassification"],
     queueState: String(row.queue_state) as TenantProspect["queueState"],
     queueReasonCode: String(row.queue_reason_code || ""),
     firstSeenAt: iso(row.first_seen_at),
@@ -670,20 +622,13 @@ function tenantProspectFromRow(
     hitCount: Number(row.hit_count),
     sourceCount: Number(row.source_count),
     evidenceCount: Number(row.evidence_count),
-    sourceKeyHashes: parseHashList(
-      row.source_key_hashes_json,
-      "来源摘要集合"
-    ),
+    sourceKeyHashes: parseHashList(row.source_key_hashes_json, "来源摘要集合"),
     materialEvidenceKeyHashes: parseHashList(
       row.material_evidence_key_hashes_json,
-      "实质证据摘要集合"
+      "实质证据摘要集合",
     ),
-    exclusionScope: String(
-      row.exclusion_scope
-    ) as TenantProspect["exclusionScope"],
-    exclusionMode: String(
-      row.exclusion_mode
-    ) as TenantProspect["exclusionMode"],
+    exclusionScope: String(row.exclusion_scope) as TenantProspect["exclusionScope"],
+    exclusionMode: String(row.exclusion_mode) as TenantProspect["exclusionMode"],
     exclusionReasonCode: String(row.exclusion_reason_code || ""),
     excludedUntil: optionalIso(row.excluded_until),
     leadId: String(row.lead_id || ""),
@@ -694,23 +639,18 @@ function tenantProspectFromRow(
     eventTailHash: String(row.event_tail_hash),
     prospectHash: String(row.prospect_hash),
     createdAt: iso(row.created_at),
-    updatedAt: iso(row.updated_at)
+    updatedAt: iso(row.updated_at),
   };
-  if (String(row.row_mac || "")
-    !== rowMac("tenant_prospects", prospect, secrets)) {
+  if (String(row.row_mac || "") !== rowMac("tenant_prospects", prospect, secrets)) {
     integrityError("团队候选 Row MAC 校验失败");
   }
-  if (prospect.prospectHash
-    !== tenantProspectFactHash(prospect, secrets.stateSecret)) {
+  if (prospect.prospectHash !== tenantProspectFactHash(prospect, secrets.stateSecret)) {
     integrityError("团队候选事实摘要校验失败");
   }
   return prospect;
 }
 
-function coverageEventFromRow(
-  row: Record<string, unknown>,
-  secrets: CoverageSecrets
-) {
+function coverageEventFromRow(row: Record<string, unknown>, secrets: CoverageSecrets) {
   const event: ProspectCoverageEvent = {
     id: String(row.id),
     prospectId: String(row.prospect_id),
@@ -727,37 +667,25 @@ function coverageEventFromRow(
     sequence: Number(row.sequence_no),
     eventType: String(row.event_type) as ProspectCoverageEvent["eventType"],
     dispositionAction: String(
-      row.disposition_action || ""
+      row.disposition_action || "",
     ) as ProspectCoverageEvent["dispositionAction"],
-    classification: String(
-      row.classification || ""
-    ) as ProspectCoverageEvent["classification"],
-    queueAction: String(
-      row.queue_action
-    ) as ProspectCoverageEvent["queueAction"],
+    classification: String(row.classification || "") as ProspectCoverageEvent["classification"],
+    queueAction: String(row.queue_action) as ProspectCoverageEvent["queueAction"],
     reasonCode: String(row.reason_code),
     processingKeyHash: String(row.processing_key_hash),
     requestHash: String(row.request_hash),
-    newEvidenceKeyHashes: parseHashList(
-      row.new_evidence_key_hashes_json,
-      "事件新增证据摘要"
-    ),
-    newSourceKeyHashes: parseHashList(
-      row.new_source_key_hashes_json,
-      "事件新增来源摘要"
-    ),
+    newEvidenceKeyHashes: parseHashList(row.new_evidence_key_hashes_json, "事件新增证据摘要"),
+    newSourceKeyHashes: parseHashList(row.new_source_key_hashes_json, "事件新增来源摘要"),
     evidenceSnapshotHash: String(row.evidence_snapshot_hash),
     sourceSnapshotHash: String(row.source_snapshot_hash),
     previousEventHash: String(row.previous_event_hash || ""),
     eventHash: String(row.event_hash),
-    createdAt: iso(row.created_at)
+    createdAt: iso(row.created_at),
   };
-  if (String(row.row_mac || "")
-    !== rowMac("prospect_coverage_events", event, secrets)) {
+  if (String(row.row_mac || "") !== rowMac("prospect_coverage_events", event, secrets)) {
     integrityError("覆盖事件 Row MAC 校验失败");
   }
-  if (event.eventHash
-    !== prospectCoverageEventFactHash(event, secrets.stateSecret)) {
+  if (event.eventHash !== prospectCoverageEventFactHash(event, secrets.stateSecret)) {
     integrityError("覆盖事件事实摘要校验失败");
   }
   return event;
@@ -768,22 +696,17 @@ function snapshotHash(
   teamId: string,
   prospectId: string,
   keys: string[],
-  secret: string
+  secret: string,
 ) {
   return hmac(secret, {
-    version: type === "evidence"
-      ? "coverage-evidence-snapshot-v1"
-      : "coverage-source-snapshot-v1",
+    version: type === "evidence" ? "coverage-evidence-snapshot-v1" : "coverage-source-snapshot-v1",
     teamId,
     prospectId,
-    keys
+    keys,
   });
 }
 
-function validateState(
-  state: ProspectCoverageState,
-  secrets: CoverageSecrets
-) {
+function validateState(state: ProspectCoverageState, secrets: CoverageSecrets) {
   const prospectsByKey = new Map<string, TenantProspect>();
   for (const prospect of state.tenantProspects) {
     const key = `${prospect.teamId}\u0000${prospect.organizationId}`;
@@ -801,61 +724,72 @@ function validateState(
   }
   for (const prospect of state.tenantProspects) {
     const key = `${prospect.teamId}\u0000${prospect.id}`;
-    const events = (eventsByProspect.get(key) || [])
-      .sort((left, right) => left.sequence - right.sequence);
+    const events = (eventsByProspect.get(key) || []).sort(
+      (left, right) => left.sequence - right.sequence,
+    );
     const evidence = new Set<string>();
     const sources = new Set<string>();
     let previousHash = "";
     let coverageCount = 0;
     for (let index = 0; index < events.length; index += 1) {
       const event = events[index]!;
-      if (event.sequence !== index + 1
-        || event.previousEventHash !== previousHash
-        || event.organizationId !== prospect.organizationId) {
+      if (
+        event.sequence !== index + 1 ||
+        event.previousEventHash !== previousHash ||
+        event.organizationId !== prospect.organizationId
+      ) {
         integrityError("覆盖事件链序号、前序摘要或企业引用无效");
       }
       if (event.eventType === "coverage_classified") {
         coverageCount += 1;
-        if (!event.resolutionId || !event.rawRecordId
-          || !event.sourceHitId || !event.classification
-          || event.dispositionAction) {
+        if (
+          !event.resolutionId ||
+          !event.rawRecordId ||
+          !event.sourceHitId ||
+          !event.classification ||
+          event.dispositionAction
+        ) {
           integrityError("覆盖分类事件上下文不完整");
         }
-      } else if (event.resolutionId || event.rawRecordId
-        || event.sourceHitId || event.classification
-        || !event.dispositionAction) {
+      } else if (
+        event.resolutionId ||
+        event.rawRecordId ||
+        event.sourceHitId ||
+        event.classification ||
+        !event.dispositionAction
+      ) {
         integrityError("候选处置事件混入了来源私有上下文");
       }
       for (const value of event.newEvidenceKeyHashes) evidence.add(value);
       for (const value of event.newSourceKeyHashes) sources.add(value);
       const evidenceKeys = [...evidence].sort();
       const sourceKeys = [...sources].sort();
-      if (event.evidenceSnapshotHash !== snapshotHash(
-        "evidence",
-        prospect.teamId,
-        prospect.id,
-        evidenceKeys,
-        secrets.stateSecret
-      ) || event.sourceSnapshotHash !== snapshotHash(
-        "source",
-        prospect.teamId,
-        prospect.id,
-        sourceKeys,
-        secrets.stateSecret
-      )) {
+      if (
+        event.evidenceSnapshotHash !==
+          snapshotHash(
+            "evidence",
+            prospect.teamId,
+            prospect.id,
+            evidenceKeys,
+            secrets.stateSecret,
+          ) ||
+        event.sourceSnapshotHash !==
+          snapshotHash("source", prospect.teamId, prospect.id, sourceKeys, secrets.stateSecret)
+      ) {
         integrityError("覆盖事件证据或来源快照摘要无效");
       }
       previousHash = event.eventHash;
     }
-    if (events.length !== prospect.eventCount
-      || prospect.eventCount !== prospect.version
-      || prospect.eventTailHash !== previousHash
-      || coverageCount !== prospect.hitCount
-      || prospect.sourceCount !== sources.size
-      || prospect.evidenceCount !== evidence.size
-      || canonical(prospect.sourceKeyHashes) !== canonical([...sources].sort())
-      || canonical(prospect.materialEvidenceKeyHashes)
-        !== canonical([...evidence].sort())) {
+    if (
+      events.length !== prospect.eventCount ||
+      prospect.eventCount !== prospect.version ||
+      prospect.eventTailHash !== previousHash ||
+      coverageCount !== prospect.hitCount ||
+      prospect.sourceCount !== sources.size ||
+      prospect.evidenceCount !== evidence.size ||
+      canonical(prospect.sourceKeyHashes) !== canonical([...sources].sort()) ||
+      canonical(prospect.materialEvidenceKeyHashes) !== canonical([...evidence].sort())
+    ) {
       integrityError("覆盖投影与不可变事件链不一致");
     }
     eventsByProspect.delete(key);
@@ -867,7 +801,7 @@ function validateState(
 
 export async function loadProspectCoverageState(
   source: QuerySource,
-  teamId?: string
+  teamId?: string,
 ): Promise<ProspectCoverageState> {
   const secrets = configuredSecrets(false);
   const initialized = await validateMetadata(source, secrets);
@@ -879,21 +813,17 @@ export async function loadProspectCoverageState(
     source,
     `SELECT * FROM tenant_prospects${where}
      ORDER BY team_id, organization_id, id`,
-    values
+    values,
   );
   const eventRows = await queryRows<Record<string, unknown>>(
     source,
     `SELECT * FROM prospect_coverage_events${where}
      ORDER BY team_id, prospect_id, sequence_no`,
-    values
+    values,
   );
   const state = {
-    tenantProspects: prospectRows.map((row) =>
-      tenantProspectFromRow(row, secrets)
-    ),
-    prospectCoverageEvents: eventRows.map((row) =>
-      coverageEventFromRow(row, secrets)
-    )
+    tenantProspects: prospectRows.map((row) => tenantProspectFromRow(row, secrets)),
+    prospectCoverageEvents: eventRows.map((row) => coverageEventFromRow(row, secrets)),
   };
   validateState(state, secrets);
   return state;
@@ -907,7 +837,7 @@ async function persistProspectAndEvent(
   connection: mysql.PoolConnection,
   prospect: TenantProspect,
   event: ProspectCoverageEvent,
-  secrets: CoverageSecrets
+  secrets: CoverageSecrets,
 ) {
   await connection.query(
     `INSERT INTO tenant_prospects (
@@ -984,8 +914,8 @@ async function persistProspectAndEvent(
       prospect.prospectHash,
       new Date(prospect.createdAt),
       new Date(prospect.updatedAt),
-      rowMac("tenant_prospects", prospect, secrets)
-    ]
+      rowMac("tenant_prospects", prospect, secrets),
+    ],
   );
   await connection.query(
     `INSERT INTO prospect_coverage_events (
@@ -1027,8 +957,8 @@ async function persistProspectAndEvent(
       event.previousEventHash,
       event.eventHash,
       new Date(event.createdAt),
-      rowMac("prospect_coverage_events", event, secrets)
-    ]
+      rowMac("prospect_coverage_events", event, secrets),
+    ],
   );
 }
 
@@ -1036,41 +966,34 @@ function replaceTeamState(
   store: CrmStore,
   teamId: string,
   state: ProspectCoverageState,
-  version: number
+  version: number,
 ) {
-  const versions = coverageCacheVersions.get(store)
-    || new Map<string, number>();
+  const versions = coverageCacheVersions.get(store) || new Map<string, number>();
   const current = versions.get(teamId) || 0;
   if (version < current) return false;
   store.tenantProspects.splice(
     0,
     store.tenantProspects.length,
     ...store.tenantProspects.filter((item) => item.teamId !== teamId),
-    ...structuredClone(state.tenantProspects)
+    ...structuredClone(state.tenantProspects),
   );
   store.prospectCoverageEvents.splice(
     0,
     store.prospectCoverageEvents.length,
     ...store.prospectCoverageEvents.filter((item) => item.teamId !== teamId),
-    ...structuredClone(state.prospectCoverageEvents)
+    ...structuredClone(state.prospectCoverageEvents),
   );
   versions.set(teamId, version);
   coverageCacheVersions.set(store, versions);
   return true;
 }
 
-async function refreshTeamCache(
-  pool: mysql.Pool,
-  store: CrmStore,
-  teamId: string
-) {
+async function refreshTeamCache(pool: mysql.Pool, store: CrmStore, teamId: string) {
   const connection = await pool.getConnection();
   let transactionStarted = false;
   let destroyed = false;
   try {
-    await connection.query(
-      "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"
-    );
+    await connection.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
     await connection.beginTransaction();
     transactionStarted = true;
     const guards = await queryRows<{ guard_version: number | string }>(
@@ -1078,7 +1001,7 @@ async function refreshTeamCache(
       `SELECT guard_version
        FROM prospect_coverage_team_guards
        WHERE team_id = ? FOR UPDATE`,
-      [teamId]
+      [teamId],
     );
     if (guards.length !== 1) {
       integrityError("刷新覆盖记忆缓存时缺少团队 Guard");
@@ -1099,7 +1022,7 @@ async function refreshTeamCache(
     }
     throw new ProspectCoverageMemoryError(
       "PROSPECT_COVERAGE_CACHE_UNAVAILABLE",
-      "覆盖记忆已保存，但当前实例暂时无法刷新团队缓存，请重试"
+      "覆盖记忆已保存，但当前实例暂时无法刷新团队缓存，请重试",
     );
   } finally {
     if (!destroyed) connection.release();
@@ -1109,7 +1032,7 @@ async function refreshTeamCache(
 export async function ensureProspectCoverageTeamCache(
   pool: mysql.Pool,
   store: CrmStore,
-  teamId: string
+  teamId: string,
 ) {
   let lastError: unknown;
   for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -1123,9 +1046,7 @@ export async function ensureProspectCoverageTeamCache(
   throw lastError;
 }
 
-function rawRecordFromRow(
-  row: Record<string, unknown>
-): ProspectSourceRawRecord {
+function rawRecordFromRow(row: Record<string, unknown>): ProspectSourceRawRecord {
   return {
     id: String(row.id),
     teamId: String(row.team_id),
@@ -1135,20 +1056,16 @@ function rawRecordFromRow(
     endpointCode: String(row.endpoint_code),
     sourceIdentityHash: String(row.source_identity_hash),
     artifactHash: String(row.artifact_hash),
-    envelopeVersion: String(
-      row.envelope_version
-    ) as ProspectSourceRawRecord["envelopeVersion"],
+    envelopeVersion: String(row.envelope_version) as ProspectSourceRawRecord["envelopeVersion"],
     encryptedEnvelope: String(row.encrypted_envelope),
     envelopeHash: String(row.envelope_hash),
     firstObservedAt: iso(row.first_observed_at),
     recordHash: String(row.record_hash),
-    createdAt: iso(row.created_at)
+    createdAt: iso(row.created_at),
   };
 }
 
-function rawHitFromRow(
-  row: Record<string, unknown>
-): ProspectSourceRawHit {
+function rawHitFromRow(row: Record<string, unknown>): ProspectSourceRawHit {
   return {
     id: String(row.id),
     batchId: String(row.batch_id),
@@ -1164,24 +1081,24 @@ function rawHitFromRow(
     ordinal: Number(row.ordinal),
     fetchedAt: iso(row.fetched_at),
     hitHash: String(row.hit_hash),
-    createdAt: iso(row.created_at)
+    createdAt: iso(row.created_at),
   };
 }
 
 async function lockCoverageContext(
   connection: mysql.PoolConnection,
-  input: RecordProspectCoveragePersistedInput
+  input: RecordProspectCoveragePersistedInput,
 ) {
   const hits = await queryRows<Record<string, unknown>>(
     connection,
     `SELECT * FROM prospect_source_raw_hits
      WHERE team_id = ? AND owner_id = ? AND id = ? FOR UPDATE`,
-    [input.teamId, input.ownerId, input.sourceHitId]
+    [input.teamId, input.ownerId, input.sourceHitId],
   );
   if (hits.length !== 1) {
     throw new ProspectCoverageMemoryError(
       "PROSPECT_COVERAGE_INVALID",
-      "Provider 来源命中不存在或不属于当前业务员"
+      "Provider 来源命中不存在或不属于当前业务员",
     );
   }
   const hit = rawHitFromRow(hits[0]!);
@@ -1189,30 +1106,34 @@ async function lockCoverageContext(
     connection,
     `SELECT * FROM prospect_source_raw_records
      WHERE team_id = ? AND owner_id = ? AND id = ? FOR UPDATE`,
-    [input.teamId, input.ownerId, hit.recordId]
+    [input.teamId, input.ownerId, hit.recordId],
   );
   const resolutionRows = await queryRows<{ id: string }>(
     connection,
     `SELECT id FROM organization_identity_resolutions
      WHERE team_id = ? AND owner_id = ? AND id = ? FOR UPDATE`,
-    [input.teamId, input.ownerId, input.resolutionId]
+    [input.teamId, input.ownerId, input.resolutionId],
   );
   const runRows = await queryRows<Record<string, unknown>>(
     connection,
     `SELECT id,team_id,owner_id,campaign_id,strategy_id
      FROM prospect_search_runs
      WHERE team_id = ? AND owner_id = ? AND id = ? FOR UPDATE`,
-    [input.teamId, input.ownerId, hit.runId]
+    [input.teamId, input.ownerId, hit.runId],
   );
   const shardRows = await queryRows<Record<string, unknown>>(
     connection,
     `SELECT id,team_id,run_id
      FROM prospect_run_shards
      WHERE team_id = ? AND run_id = ? AND id = ? FOR UPDATE`,
-    [input.teamId, hit.runId, hit.shardId]
+    [input.teamId, hit.runId, hit.shardId],
   );
-  if (rawRows.length !== 1 || resolutionRows.length !== 1
-    || runRows.length !== 1 || shardRows.length !== 1) {
+  if (
+    rawRows.length !== 1 ||
+    resolutionRows.length !== 1 ||
+    runRows.length !== 1 ||
+    shardRows.length !== 1
+  ) {
     integrityError("覆盖记忆来源、身份或搜索运行上下文不完整");
   }
   return {
@@ -1223,54 +1144,49 @@ async function lockCoverageContext(
       teamId: String(runRows[0]!.team_id),
       ownerId: String(runRows[0]!.owner_id),
       campaignId: String(runRows[0]!.campaign_id),
-      strategyId: String(runRows[0]!.strategy_id)
+      strategyId: String(runRows[0]!.strategy_id),
     } as unknown as ProspectSearchRun,
     shard: {
       id: String(shardRows[0]!.id),
       teamId: String(shardRows[0]!.team_id),
-      runId: String(shardRows[0]!.run_id)
-    } as unknown as ProspectRunShard
+      runId: String(shardRows[0]!.run_id),
+    } as unknown as ProspectRunShard,
   };
 }
 
 function transactionStore(
   store: CrmStore,
   coverageState: ProspectCoverageState,
-  overrides: Partial<CrmStore> = {}
+  overrides: Partial<CrmStore> = {},
 ): CrmStore {
   return {
     ...store,
     ...overrides,
     mode: "memory",
     tenantProspects: structuredClone(coverageState.tenantProspects),
-    prospectCoverageEvents:
-      structuredClone(coverageState.prospectCoverageEvents),
+    prospectCoverageEvents: structuredClone(coverageState.prospectCoverageEvents),
     async persist() {
       // Dedicated transaction persists the generated event and projection.
     },
     async readBarrier() {
       // Transaction-local snapshot is already consistent.
-    }
+    },
   };
 }
 
-async function lockTeamGuard(
-  connection: mysql.PoolConnection,
-  teamId: string,
-  at: string
-) {
+async function lockTeamGuard(connection: mysql.PoolConnection, teamId: string, at: string) {
   await connection.query(
     `INSERT INTO prospect_coverage_team_guards (
        team_id,guard_version,updated_at
      ) VALUES (?,1,?)
      ON DUPLICATE KEY UPDATE team_id = VALUES(team_id)`,
-    [teamId, new Date(at)]
+    [teamId, new Date(at)],
   );
   const rows = await queryRows<{ guard_version: number | string }>(
     connection,
     `SELECT guard_version FROM prospect_coverage_team_guards
      WHERE team_id = ? FOR UPDATE`,
-    [teamId]
+    [teamId],
   );
   if (rows.length !== 1) integrityError("无法锁定团队覆盖记忆 Guard");
 }
@@ -1284,9 +1200,7 @@ function mysqlErrorNumber(error: unknown) {
   return 0;
 }
 
-function normalizeRecordInput(
-  input: RecordProspectCoveragePersistedInput
-) {
+function normalizeRecordInput(input: RecordProspectCoveragePersistedInput) {
   const normalized = structuredClone(input);
   normalized.coveredAt = iso(normalized.coveredAt);
   if (normalized.nextReviewAt) {
@@ -1295,14 +1209,12 @@ function normalizeRecordInput(
   normalized.evidence = normalized.evidence?.map((item) => ({
     ...item,
     observedAt: iso(item.observedAt),
-    expiresAt: item.expiresAt ? iso(item.expiresAt) : undefined
+    expiresAt: item.expiresAt ? iso(item.expiresAt) : undefined,
   }));
   return normalized;
 }
 
-function normalizeDispositionInput(
-  input: SetTenantProspectDispositionPersistedInput
-) {
+function normalizeDispositionInput(input: SetTenantProspectDispositionPersistedInput) {
   const normalized = structuredClone(input);
   normalized.effectiveAt = iso(normalized.effectiveAt);
   if (normalized.excludedUntil) {
@@ -1317,7 +1229,7 @@ function normalizeDispositionInput(
 export async function recordProspectCoverageMysql(
   pool: mysql.Pool,
   store: CrmStore,
-  rawInput: RecordProspectCoveragePersistedInput
+  rawInput: RecordProspectCoveragePersistedInput,
 ): Promise<RecordProspectCoverageResult> {
   const input = normalizeRecordInput(rawInput);
   const secrets = configuredSecrets(true)!;
@@ -1327,46 +1239,36 @@ export async function recordProspectCoverageMysql(
     let commitStarted = false;
     let destroyed = false;
     try {
-      await connection.query(
-        "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"
-      );
+      await connection.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
       await connection.beginTransaction();
       transactionStarted = true;
       await initializeMetadata(connection, secrets, input.coveredAt);
       await lockTeamGuard(connection, input.teamId, input.coveredAt);
       const context = await lockCoverageContext(connection, input);
-      const coverageState = await loadProspectCoverageState(
-        connection,
-        input.teamId
-      );
+      const coverageState = await loadProspectCoverageState(connection, input.teamId);
       const identityState = await loadOrganizationIdentityState(
         connection,
         undefined,
-        input.teamId
+        input.teamId,
       );
       const local = transactionStore(store, coverageState, {
         ...identityState,
         prospectSourceRawRecords: [context.rawRecord],
         prospectSourceRawHits: [context.hit],
         prospectSearchRuns: [context.run],
-        prospectRunShards: [context.shard]
+        prospectRunShards: [context.shard],
       });
       const result = recordProspectCoverage(local, {
         ...input,
-        coverageSecret: secrets.stateSecret
+        coverageSecret: secrets.stateSecret,
       });
       if (!result.idempotent) {
-        await persistProspectAndEvent(
-          connection,
-          result.prospect,
-          result.event,
-          secrets
-        );
+        await persistProspectAndEvent(connection, result.prospect, result.event, secrets);
         await connection.query(
           `UPDATE prospect_coverage_team_guards
            SET guard_version = guard_version + 1, updated_at = ?
            WHERE team_id = ?`,
-          [new Date(input.coveredAt), input.teamId]
+          [new Date(input.coveredAt), input.teamId],
         );
       }
       commitStarted = true;
@@ -1381,7 +1283,7 @@ export async function recordProspectCoverageMysql(
         if (attempt < 3) continue;
         throw new ProspectCoverageMemoryError(
           "PROSPECT_COVERAGE_COMMIT_OUTCOME_UNKNOWN",
-          "覆盖记忆事务 COMMIT 结果无法确认"
+          "覆盖记忆事务 COMMIT 结果无法确认",
         );
       }
       if (transactionStarted) {
@@ -1397,7 +1299,7 @@ export async function recordProspectCoverageMysql(
         if (attempt < 3) continue;
         throw new ProspectCoverageMemoryError(
           "PROSPECT_COVERAGE_CONCURRENCY_RETRY_EXHAUSTED",
-          "覆盖记忆并发重试次数已耗尽"
+          "覆盖记忆并发重试次数已耗尽",
         );
       }
       throw error;
@@ -1410,38 +1312,35 @@ export async function recordProspectCoverageMysql(
 
 async function crmReferenceRows(
   connection: mysql.PoolConnection,
-  input: SetTenantProspectDispositionPersistedInput
+  input: SetTenantProspectDispositionPersistedInput,
 ) {
-  const load = async (
-    table: "leads" | "customers" | "deals",
-    id: string | undefined
-  ) => {
+  const load = async (table: "leads" | "customers" | "deals", id: string | undefined) => {
     if (!id) return [];
     return await queryRows<{ id: string; team_id: string }>(
       connection,
       `SELECT id,team_id FROM \`${table}\`
        WHERE team_id = ? AND id = ? FOR UPDATE`,
-      [input.teamId, id]
+      [input.teamId, id],
     );
   };
   const [leads, customers, deals] = await Promise.all([
     load("leads", input.leadId),
     load("customers", input.customerId),
-    load("deals", input.dealId)
+    load("deals", input.dealId),
   ]);
   return {
     leads: leads.map((row) => ({
       id: row.id,
-      teamId: row.team_id
+      teamId: row.team_id,
     })) as CrmStore["leads"],
     customers: customers.map((row) => ({
       id: row.id,
-      teamId: row.team_id
+      teamId: row.team_id,
     })) as CrmStore["customers"],
     deals: deals.map((row) => ({
       id: row.id,
-      teamId: row.team_id
-    })) as CrmStore["deals"]
+      teamId: row.team_id,
+    })) as CrmStore["deals"],
   };
 }
 
@@ -1478,37 +1377,30 @@ function conversionLeadFromRow(row: Record<string, unknown>): Lead {
     deletedBy: String(row.deleted_by || ""),
     purgeAt: optionalIso(row.purge_at),
     statusBeforeDelete: row.status_before_delete
-      ? String(row.status_before_delete) as Lead["status"]
-      : undefined
+      ? (String(row.status_before_delete) as Lead["status"])
+      : undefined,
   };
 }
 
-function conversionSourceEventFromRow(
-  row: Record<string, unknown>
-): LeadSourceEvent {
+function conversionSourceEventFromRow(row: Record<string, unknown>): LeadSourceEvent {
   return {
     id: String(row.id),
     leadId: String(row.lead_id),
-    sourceType: String(
-      row.source_type || "outbound"
-    ) as LeadSourceEvent["sourceType"],
+    sourceType: String(row.source_type || "outbound") as LeadSourceEvent["sourceType"],
     channel: String(row.channel || ""),
     campaign: String(row.campaign || ""),
     externalId: String(row.external_id || ""),
     sourceUrl: String(row.source_url || ""),
     occurredAt: iso(row.occurred_at),
     receivedAt: iso(row.received_at),
-    rawPayload: typeof row.raw_payload === "string"
-      ? row.raw_payload
-      : JSON.stringify(row.raw_payload || {}),
+    rawPayload:
+      typeof row.raw_payload === "string" ? row.raw_payload : JSON.stringify(row.raw_payload || {}),
     ownerId: String(row.owner_id),
-    teamId: String(row.team_id)
+    teamId: String(row.team_id),
   };
 }
 
-function conversionActivityFromRow(
-  row: Record<string, unknown>
-): LeadActivity {
+function conversionActivityFromRow(row: Record<string, unknown>): LeadActivity {
   return {
     id: String(row.id),
     leadId: String(row.lead_id),
@@ -1516,33 +1408,33 @@ function conversionActivityFromRow(
     content: String(row.content || ""),
     operatorId: String(row.operator_id || ""),
     nextFollowAt: String(row.next_follow_at || ""),
-    createdAt: iso(row.created_at)
+    createdAt: iso(row.created_at),
   };
 }
 
 async function lockProspectQualificationGuard(
   connection: mysql.PoolConnection,
   teamId: string,
-  at: string
+  at: string,
 ) {
   await connection.query(
     `INSERT INTO prospect_qualification_team_guards (
        team_id,guard_version,updated_at
      ) VALUES (?,1,?)
      ON DUPLICATE KEY UPDATE team_id = VALUES(team_id)`,
-    [teamId, new Date(at)]
+    [teamId, new Date(at)],
   );
   const rows = await queryRows<{ guard_version: number | string }>(
     connection,
     `SELECT guard_version FROM prospect_qualification_team_guards
      WHERE team_id = ? FOR UPDATE`,
-    [teamId]
+    [teamId],
   );
   if (rows.length !== 1) {
     throw new ProspectLeadConversionError(
       "PROSPECT_LEAD_CONVERSION_DATA_INTEGRITY",
       "无法锁定候选资格团队 Guard",
-      500
+      500,
     );
   }
 }
@@ -1550,7 +1442,7 @@ async function lockProspectQualificationGuard(
 async function lockProspectLeadConversionRows(
   connection: mysql.PoolConnection,
   input: ConvertProspectToLeadPersistedInput,
-  ids: ReturnType<typeof prospectLeadConversionIds>
+  ids: ReturnType<typeof prospectLeadConversionIds>,
 ) {
   const sourceRows = await queryRows<Record<string, unknown>>(
     connection,
@@ -1565,40 +1457,39 @@ async function lockProspectLeadConversionRows(
       input.teamId,
       input.ownerId,
       PROSPECT_LEAD_SOURCE_CHANNEL,
-      input.prospectId
-    ]
+      input.prospectId,
+    ],
   );
   const sourceEvents = sourceRows.map(conversionSourceEventFromRow);
-  const leadIds = [...new Set([
-    ids.leadId,
-    input.existingLeadId,
-    ...sourceEvents.map((item) => item.leadId)
-  ].filter(Boolean))];
+  const leadIds = [
+    ...new Set(
+      [ids.leadId, input.existingLeadId, ...sourceEvents.map((item) => item.leadId)].filter(
+        Boolean,
+      ),
+    ),
+  ];
   const leadRows = leadIds.length
     ? await queryRows<Record<string, unknown>>(
         connection,
         `SELECT * FROM leads
          WHERE id IN (${leadIds.map(() => "?").join(",")})
          FOR UPDATE`,
-        leadIds
+        leadIds,
       )
     : [];
   const activityRows = await queryRows<Record<string, unknown>>(
     connection,
     "SELECT * FROM lead_activities WHERE id = ? FOR UPDATE",
-    [ids.activityId]
+    [ids.activityId],
   );
   return {
     leads: leadRows.map(conversionLeadFromRow),
     leadSourceEvents: sourceEvents,
-    leadActivities: activityRows.map(conversionActivityFromRow)
+    leadActivities: activityRows.map(conversionActivityFromRow),
   };
 }
 
-async function insertConvertedLead(
-  connection: mysql.PoolConnection,
-  lead: Lead
-) {
+async function insertConvertedLead(connection: mysql.PoolConnection, lead: Lead) {
   await connection.query(
     `INSERT INTO leads (
        id,company,contact,country,email,phone,wechat,source,source_type,
@@ -1638,15 +1529,15 @@ async function insertConvertedLead(
       lead.deletedBy || "",
       lead.purgeAt ? new Date(lead.purgeAt) : null,
       lead.statusBeforeDelete || "",
-      new Date(lead.createdAt)
-    ]
+      new Date(lead.createdAt),
+    ],
   );
 }
 
 async function insertLeadConversionAudit(
   connection: mysql.PoolConnection,
   sourceEvent: LeadSourceEvent,
-  activity: LeadActivity
+  activity: LeadActivity,
 ) {
   await connection.query(
     `INSERT INTO lead_source_events (
@@ -1665,8 +1556,8 @@ async function insertLeadConversionAudit(
       new Date(sourceEvent.receivedAt),
       sourceEvent.rawPayload,
       sourceEvent.ownerId,
-      sourceEvent.teamId
-    ]
+      sourceEvent.teamId,
+    ],
   );
   await connection.query(
     `INSERT INTO lead_activities (
@@ -1679,14 +1570,12 @@ async function insertLeadConversionAudit(
       activity.content,
       activity.operatorId,
       activity.nextFollowAt,
-      new Date(activity.createdAt)
-    ]
+      new Date(activity.createdAt),
+    ],
   );
 }
 
-function conversionCustomerFromRow(
-  row: Record<string, unknown>
-): Customer {
+function conversionCustomerFromRow(row: Record<string, unknown>): Customer {
   return {
     id: String(row.id),
     company: String(row.company || ""),
@@ -1708,13 +1597,11 @@ function conversionCustomerFromRow(
     website: String(row.website || ""),
     defaultPortDischarge: String(row.default_port_discharge || ""),
     defaultIncoterm: String(row.default_incoterm || ""),
-    defaultPaymentTerm: String(row.default_payment_term || "")
+    defaultPaymentTerm: String(row.default_payment_term || ""),
   };
 }
 
-function conversionCustomerActivityFromRow(
-  row: Record<string, unknown>
-): CustomerActivity {
+function conversionCustomerActivityFromRow(row: Record<string, unknown>): CustomerActivity {
   return {
     id: String(row.id),
     customerId: String(row.customer_id),
@@ -1726,12 +1613,12 @@ function conversionCustomerActivityFromRow(
     // 编辑留痕（2026-10-14）。转换流程读出来的记录也要带上，
     // 否则同一条 activity 走不同路径读出来字段不一致。
     updatedAt: row.updated_at ? iso(row.updated_at) : undefined,
-    editedBy: row.edited_by ? String(row.edited_by) : undefined
+    editedBy: row.edited_by ? String(row.edited_by) : undefined,
   };
 }
 
 function conversionCustomerSourceFromRow(
-  row: Record<string, unknown>
+  row: Record<string, unknown>,
 ): CustomerAcquisitionSourceEvent {
   return {
     id: String(row.id),
@@ -1745,12 +1632,10 @@ function conversionCustomerSourceFromRow(
     sourceChannel: String(row.source_channel || ""),
     sourceCampaign: String(row.source_campaign || ""),
     sourceUrl: String(row.source_url || ""),
-    mode: String(
-      row.conversion_mode
-    ) as CustomerAcquisitionSourceEvent["mode"],
+    mode: String(row.conversion_mode) as CustomerAcquisitionSourceEvent["mode"],
     processingKeyHash: String(row.processing_key_hash),
     requestHash: String(row.request_hash),
-    createdAt: iso(row.created_at)
+    createdAt: iso(row.created_at),
   };
 }
 
@@ -1758,7 +1643,7 @@ async function lockProspectCustomerConversionRows(
   connection: mysql.PoolConnection,
   input: ConvertProspectToCustomerPersistedInput,
   ids: ReturnType<typeof prospectCustomerConversionIds>,
-  organizationId: string
+  organizationId: string,
 ) {
   const sourceRows = await queryRows<Record<string, unknown>>(
     connection,
@@ -1766,18 +1651,12 @@ async function lockProspectCustomerConversionRows(
      WHERE team_id = ? AND owner_id = ? AND lead_id = ?
        AND channel = ? AND external_id = ?
      FOR UPDATE`,
-    [
-      input.teamId,
-      input.ownerId,
-      input.leadId,
-      PROSPECT_LEAD_SOURCE_CHANNEL,
-      input.prospectId
-    ]
+    [input.teamId, input.ownerId, input.leadId, PROSPECT_LEAD_SOURCE_CHANNEL, input.prospectId],
   );
   const leadRows = await queryRows<Record<string, unknown>>(
     connection,
     "SELECT * FROM leads WHERE id = ? FOR UPDATE",
-    [input.leadId]
+    [input.leadId],
   );
   const acquisitionRows = await queryRows<Record<string, unknown>>(
     connection,
@@ -1801,52 +1680,49 @@ async function lockProspectCustomerConversionRows(
       organizationId,
       input.teamId,
       input.ownerId,
-      input.leadId
-    ]
+      input.leadId,
+    ],
   );
-  const acquisitionEvents = acquisitionRows.map(
-    conversionCustomerSourceFromRow
-  );
-  const customerIds = [...new Set([
-    ids.customerId,
-    input.existingCustomerId,
-    ...acquisitionEvents.map((item) => item.customerId)
-  ].filter(Boolean))];
+  const acquisitionEvents = acquisitionRows.map(conversionCustomerSourceFromRow);
+  const customerIds = [
+    ...new Set(
+      [
+        ids.customerId,
+        input.existingCustomerId,
+        ...acquisitionEvents.map((item) => item.customerId),
+      ].filter(Boolean),
+    ),
+  ];
   const customerRows = customerIds.length
     ? await queryRows<Record<string, unknown>>(
         connection,
         `SELECT * FROM customers
          WHERE id IN (${customerIds.map(() => "?").join(",")})
          FOR UPDATE`,
-        customerIds
+        customerIds,
       )
     : [];
   const customerActivityRows = await queryRows<Record<string, unknown>>(
     connection,
     "SELECT * FROM customer_activities WHERE id = ? FOR UPDATE",
-    [ids.customerActivityId]
+    [ids.customerActivityId],
   );
   const leadActivityRows = await queryRows<Record<string, unknown>>(
     connection,
     "SELECT * FROM lead_activities WHERE id = ? FOR UPDATE",
-    [ids.leadActivityId]
+    [ids.leadActivityId],
   );
   return {
     leads: leadRows.map(conversionLeadFromRow),
     leadSourceEvents: sourceRows.map(conversionSourceEventFromRow),
     customers: customerRows.map(conversionCustomerFromRow),
-    customerActivities: customerActivityRows.map(
-      conversionCustomerActivityFromRow
-    ),
+    customerActivities: customerActivityRows.map(conversionCustomerActivityFromRow),
     customerAcquisitionSourceEvents: acquisitionEvents,
-    leadActivities: leadActivityRows.map(conversionActivityFromRow)
+    leadActivities: leadActivityRows.map(conversionActivityFromRow),
   };
 }
 
-async function insertConvertedCustomer(
-  connection: mysql.PoolConnection,
-  customer: Customer
-) {
+async function insertConvertedCustomer(connection: mysql.PoolConnection, customer: Customer) {
   await connection.query(
     `INSERT INTO customers (
        id,company,country,contact,whatsapp,owner_id,team_id,stage,amount,health,
@@ -1872,8 +1748,8 @@ async function insertConvertedCustomer(
       customer.documentContact,
       customer.defaultPortDischarge,
       customer.defaultIncoterm,
-      customer.defaultPaymentTerm
-    ]
+      customer.defaultPaymentTerm,
+    ],
   );
 }
 
@@ -1881,7 +1757,7 @@ async function insertCustomerConversionAudit(
   connection: mysql.PoolConnection,
   sourceEvent: CustomerAcquisitionSourceEvent,
   customerActivity: CustomerActivity,
-  leadActivity: LeadActivity
+  leadActivity: LeadActivity,
 ) {
   await connection.query(
     `INSERT INTO customer_acquisition_source_events (
@@ -1905,8 +1781,8 @@ async function insertCustomerConversionAudit(
       sourceEvent.mode,
       sourceEvent.processingKeyHash,
       sourceEvent.requestHash,
-      new Date(sourceEvent.createdAt)
-    ]
+      new Date(sourceEvent.createdAt),
+    ],
   );
   await connection.query(
     `INSERT INTO customer_activities (
@@ -1919,8 +1795,8 @@ async function insertCustomerConversionAudit(
       customerActivity.content,
       customerActivity.operatorId,
       customerActivity.nextReminder,
-      new Date(customerActivity.createdAt)
-    ]
+      new Date(customerActivity.createdAt),
+    ],
   );
   await connection.query(
     `INSERT INTO lead_activities (
@@ -1933,8 +1809,8 @@ async function insertCustomerConversionAudit(
       leadActivity.content,
       leadActivity.operatorId,
       leadActivity.nextFollowAt,
-      new Date(leadActivity.createdAt)
-    ]
+      new Date(leadActivity.createdAt),
+    ],
   );
 }
 
@@ -1942,7 +1818,7 @@ async function updateConvertedCustomerLead(
   connection: mysql.PoolConnection,
   lead: Lead,
   expectedOwnerId: string,
-  expectedTeamId: string
+  expectedTeamId: string,
 ) {
   const [result] = await connection.query(
     `UPDATE leads
@@ -1956,21 +1832,18 @@ async function updateConvertedCustomerLead(
       lead.lastActivityAt,
       lead.id,
       expectedTeamId,
-      expectedOwnerId
-    ]
+      expectedOwnerId,
+    ],
   );
   if ((result as mysql.ResultSetHeader).affectedRows !== 1) {
     throw new ProspectCustomerConversionError(
       "PROSPECT_CUSTOMER_CONVERSION_CUSTOMER_BINDING_CONFLICT",
-      "线索客户绑定已发生变化"
+      "线索客户绑定已发生变化",
     );
   }
 }
 
-function upsertConversionCache<T extends { id: string }>(
-  target: T[],
-  value: T
-) {
+function upsertConversionCache<T extends { id: string }>(target: T[], value: T) {
   const index = target.findIndex((item) => item.id === value.id);
   if (index >= 0) {
     target.splice(index, 1, structuredClone(value));
@@ -1982,24 +1855,20 @@ function upsertConversionCache<T extends { id: string }>(
 export async function convertProspectToLeadMysql(
   pool: mysql.Pool,
   store: CrmStore,
-  rawInput: ConvertProspectToLeadPersistedInput
+  rawInput: ConvertProspectToLeadPersistedInput,
 ): Promise<ConvertProspectToLeadResult> {
   const conversionDate = new Date(rawInput.convertedAt);
   if (!Number.isFinite(conversionDate.getTime())) {
-    throw new ProspectLeadConversionError(
-      "PROSPECT_LEAD_CONVERSION_INVALID",
-      "转换时间无效",
-      400
-    );
+    throw new ProspectLeadConversionError("PROSPECT_LEAD_CONVERSION_INVALID", "转换时间无效", 400);
   }
   const input = {
     ...structuredClone(rawInput),
-    convertedAt: conversionDate.toISOString()
+    convertedAt: conversionDate.toISOString(),
   };
   const secrets = configuredSecrets(true)!;
   const securedInput = {
     ...input,
-    coverageSecret: secrets.stateSecret
+    coverageSecret: secrets.stateSecret,
   };
   const ids = prospectLeadConversionIds(securedInput);
 
@@ -2009,40 +1878,24 @@ export async function convertProspectToLeadMysql(
     let commitStarted = false;
     let destroyed = false;
     try {
-      await connection.query(
-        "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"
-      );
+      await connection.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
       await connection.beginTransaction();
       transactionStarted = true;
       await initializeMetadata(connection, secrets, input.convertedAt);
       await lockTeamGuard(connection, input.teamId, input.convertedAt);
-      await lockProspectQualificationGuard(
-        connection,
-        input.teamId,
-        input.convertedAt
-      );
-      const coverageState = await loadProspectCoverageState(
-        connection,
-        input.teamId
-      );
-      const qualificationState = await loadProspectQualificationState(
-        connection,
-        input.teamId
-      );
+      await lockProspectQualificationGuard(connection, input.teamId, input.convertedAt);
+      const coverageState = await loadProspectCoverageState(connection, input.teamId);
+      const qualificationState = await loadProspectQualificationState(connection, input.teamId);
       const identityState = await loadOrganizationIdentityState(
         connection,
         undefined,
-        input.teamId
+        input.teamId,
       );
-      const crmState = await lockProspectLeadConversionRows(
-        connection,
-        input,
-        ids
-      );
+      const crmState = await lockProspectLeadConversionRows(connection, input, ids);
       const local = transactionStore(store, coverageState, {
         ...identityState,
         ...qualificationState,
-        ...crmState
+        ...crmState,
       });
       const result = convertProspectToLead(local, securedInput);
 
@@ -2050,22 +1903,13 @@ export async function convertProspectToLeadMysql(
         if (result.created) {
           await insertConvertedLead(connection, result.lead);
         }
-        await insertLeadConversionAudit(
-          connection,
-          result.sourceEvent,
-          result.activity
-        );
-        await persistProspectAndEvent(
-          connection,
-          result.prospect,
-          result.coverageEvent,
-          secrets
-        );
+        await insertLeadConversionAudit(connection, result.sourceEvent, result.activity);
+        await persistProspectAndEvent(connection, result.prospect, result.coverageEvent, secrets);
         await connection.query(
           `UPDATE prospect_coverage_team_guards
            SET guard_version = guard_version + 1,updated_at = ?
            WHERE team_id = ?`,
-          [new Date(input.convertedAt), input.teamId]
+          [new Date(input.convertedAt), input.teamId],
         );
       }
 
@@ -2085,7 +1929,7 @@ export async function convertProspectToLeadMysql(
         throw new ProspectLeadConversionError(
           "PROSPECT_LEAD_CONVERSION_COMMIT_OUTCOME_UNKNOWN",
           "候选转线索事务 COMMIT 结果无法确认",
-          503
+          503,
         );
       }
       if (transactionStarted) {
@@ -2097,7 +1941,7 @@ export async function convertProspectToLeadMysql(
           throw new ProspectLeadConversionError(
             "PROSPECT_LEAD_CONVERSION_DATA_INTEGRITY",
             "候选转线索事务回滚结果无法确认",
-            500
+            500,
           );
         }
       }
@@ -2106,7 +1950,7 @@ export async function convertProspectToLeadMysql(
         throw new ProspectLeadConversionError(
           "PROSPECT_LEAD_CONVERSION_CONCURRENCY_RETRY_EXHAUSTED",
           "候选转线索并发重试次数已耗尽",
-          503
+          503,
         );
       }
       throw error;
@@ -2117,31 +1961,31 @@ export async function convertProspectToLeadMysql(
   throw new ProspectLeadConversionError(
     "PROSPECT_LEAD_CONVERSION_DATA_INTEGRITY",
     "候选转线索事务未返回结果",
-    500
+    500,
   );
 }
 
 export async function convertProspectToCustomerMysql(
   pool: mysql.Pool,
   store: CrmStore,
-  rawInput: ConvertProspectToCustomerPersistedInput
+  rawInput: ConvertProspectToCustomerPersistedInput,
 ): Promise<ConvertProspectToCustomerResult> {
   const conversionDate = new Date(rawInput.convertedAt);
   if (!Number.isFinite(conversionDate.getTime())) {
     throw new ProspectCustomerConversionError(
       "PROSPECT_CUSTOMER_CONVERSION_INVALID",
       "转换时间无效",
-      400
+      400,
     );
   }
   const input = {
     ...structuredClone(rawInput),
-    convertedAt: conversionDate.toISOString()
+    convertedAt: conversionDate.toISOString(),
   };
   const secrets = configuredSecrets(true)!;
   const securedInput = {
     ...input,
-    coverageSecret: secrets.stateSecret
+    coverageSecret: secrets.stateSecret,
   };
   const ids = prospectCustomerConversionIds(securedInput);
 
@@ -2151,32 +1995,25 @@ export async function convertProspectToCustomerMysql(
     let commitStarted = false;
     let destroyed = false;
     try {
-      await connection.query(
-        "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"
-      );
+      await connection.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
       await connection.beginTransaction();
       transactionStarted = true;
       await initializeMetadata(connection, secrets, input.convertedAt);
       await lockTeamGuard(connection, input.teamId, input.convertedAt);
-      const coverageState = await loadProspectCoverageState(
-        connection,
-        input.teamId
-      );
-      const prospect = coverageState.tenantProspects.find((item) =>
-        item.id === input.prospectId
-      );
+      const coverageState = await loadProspectCoverageState(connection, input.teamId);
+      const prospect = coverageState.tenantProspects.find((item) => item.id === input.prospectId);
       if (!prospect) {
         throw new ProspectCustomerConversionError(
           "PROSPECT_CUSTOMER_CONVERSION_NOT_FOUND",
           "候选客户不存在或无权访问",
-          404
+          404,
         );
       }
       const crmState = await lockProspectCustomerConversionRows(
         connection,
         input,
         ids,
-        prospect.organizationId
+        prospect.organizationId,
       );
       const local = transactionStore(store, coverageState, crmState);
       const result = convertProspectToCustomer(local, securedInput);
@@ -2189,25 +2026,15 @@ export async function convertProspectToCustomerMysql(
           connection,
           result.sourceEvent,
           result.customerActivity,
-          result.leadActivity
+          result.leadActivity,
         );
-        await updateConvertedCustomerLead(
-          connection,
-          result.lead,
-          input.ownerId,
-          input.teamId
-        );
-        await persistProspectAndEvent(
-          connection,
-          result.prospect,
-          result.coverageEvent,
-          secrets
-        );
+        await updateConvertedCustomerLead(connection, result.lead, input.ownerId, input.teamId);
+        await persistProspectAndEvent(connection, result.prospect, result.coverageEvent, secrets);
         await connection.query(
           `UPDATE prospect_coverage_team_guards
            SET guard_version = guard_version + 1,updated_at = ?
            WHERE team_id = ?`,
-          [new Date(input.convertedAt), input.teamId]
+          [new Date(input.convertedAt), input.teamId],
         );
       }
 
@@ -2215,14 +2042,8 @@ export async function convertProspectToCustomerMysql(
       await connection.commit();
       transactionStarted = false;
       upsertConversionCache(store.customers, result.customer);
-      upsertConversionCache(
-        store.customerAcquisitionSourceEvents,
-        result.sourceEvent
-      );
-      upsertConversionCache(
-        store.customerActivities,
-        result.customerActivity
-      );
+      upsertConversionCache(store.customerAcquisitionSourceEvents, result.sourceEvent);
+      upsertConversionCache(store.customerActivities, result.customerActivity);
       upsertConversionCache(store.leads, result.lead);
       upsertConversionCache(store.leadActivities, result.leadActivity);
       await ensureProspectCoverageTeamCache(pool, store, input.teamId);
@@ -2235,7 +2056,7 @@ export async function convertProspectToCustomerMysql(
         throw new ProspectCustomerConversionError(
           "PROSPECT_CUSTOMER_CONVERSION_COMMIT_OUTCOME_UNKNOWN",
           "候选转客户事务 COMMIT 结果无法确认",
-          503
+          503,
         );
       }
       if (transactionStarted) {
@@ -2247,7 +2068,7 @@ export async function convertProspectToCustomerMysql(
           throw new ProspectCustomerConversionError(
             "PROSPECT_CUSTOMER_CONVERSION_DATA_INTEGRITY",
             "候选转客户事务回滚结果无法确认",
-            500
+            500,
           );
         }
       }
@@ -2256,7 +2077,7 @@ export async function convertProspectToCustomerMysql(
         throw new ProspectCustomerConversionError(
           "PROSPECT_CUSTOMER_CONVERSION_CONCURRENCY_RETRY_EXHAUSTED",
           "候选转客户并发重试次数已耗尽",
-          503
+          503,
         );
       }
       throw error;
@@ -2267,14 +2088,14 @@ export async function convertProspectToCustomerMysql(
   throw new ProspectCustomerConversionError(
     "PROSPECT_CUSTOMER_CONVERSION_DATA_INTEGRITY",
     "候选转客户事务未返回结果",
-    500
+    500,
   );
 }
 
 export async function setTenantProspectDispositionMysql(
   pool: mysql.Pool,
   store: CrmStore,
-  rawInput: SetTenantProspectDispositionPersistedInput
+  rawInput: SetTenantProspectDispositionPersistedInput,
 ): Promise<SetTenantProspectDispositionResult> {
   const input = normalizeDispositionInput(rawInput);
   const secrets = configuredSecrets(true)!;
@@ -2284,35 +2105,25 @@ export async function setTenantProspectDispositionMysql(
     let commitStarted = false;
     let destroyed = false;
     try {
-      await connection.query(
-        "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"
-      );
+      await connection.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
       await connection.beginTransaction();
       transactionStarted = true;
       await initializeMetadata(connection, secrets, input.effectiveAt);
       await lockTeamGuard(connection, input.teamId, input.effectiveAt);
-      const coverageState = await loadProspectCoverageState(
-        connection,
-        input.teamId
-      );
+      const coverageState = await loadProspectCoverageState(connection, input.teamId);
       const crm = await crmReferenceRows(connection, input);
       const local = transactionStore(store, coverageState, crm);
       const result = setTenantProspectDisposition(local, {
         ...input,
-        coverageSecret: secrets.stateSecret
+        coverageSecret: secrets.stateSecret,
       });
       if (!result.idempotent) {
-        await persistProspectAndEvent(
-          connection,
-          result.prospect,
-          result.event,
-          secrets
-        );
+        await persistProspectAndEvent(connection, result.prospect, result.event, secrets);
         await connection.query(
           `UPDATE prospect_coverage_team_guards
            SET guard_version = guard_version + 1, updated_at = ?
            WHERE team_id = ?`,
-          [new Date(input.effectiveAt), input.teamId]
+          [new Date(input.effectiveAt), input.teamId],
         );
       }
       commitStarted = true;
@@ -2327,7 +2138,7 @@ export async function setTenantProspectDispositionMysql(
         if (attempt < 3) continue;
         throw new ProspectCoverageMemoryError(
           "PROSPECT_COVERAGE_COMMIT_OUTCOME_UNKNOWN",
-          "候选处置事务 COMMIT 结果无法确认"
+          "候选处置事务 COMMIT 结果无法确认",
         );
       }
       if (transactionStarted) {
@@ -2343,7 +2154,7 @@ export async function setTenantProspectDispositionMysql(
         if (attempt < 3) continue;
         throw new ProspectCoverageMemoryError(
           "PROSPECT_COVERAGE_CONCURRENCY_RETRY_EXHAUSTED",
-          "候选处置并发重试次数已耗尽"
+          "候选处置并发重试次数已耗尽",
         );
       }
       throw error;

@@ -26,7 +26,7 @@ export const META_SCOPES = [
   "pages_manage_metadata",
   "leads_retrieval",
   "ads_read",
-  "business_management"
+  "business_management",
 ];
 
 export interface MetaAppSettings {
@@ -106,7 +106,8 @@ export function metaDialogBase() {
 }
 
 // ---------- 加密 ----------
-export const encryptMetaSecret = (teamId: string, kind: string, value: string) => encryptSecretValue("meta-social", `${teamId}|${kind}`, value);
+export const encryptMetaSecret = (teamId: string, kind: string, value: string) =>
+  encryptSecretValue("meta-social", `${teamId}|${kind}`, value);
 export function decryptMetaSecret(teamId: string, kind: string, value: string) {
   try {
     return decryptSecretValue("meta-social", `${teamId}|${kind}`, value);
@@ -144,19 +145,28 @@ export async function readLeadgenLog(teamId: string) {
   return readJsonSetting<MetaLeadgenLogEntry[]>(leadgenLogKey(teamId), []);
 }
 
-export async function appendLeadgenLog(teamId: string, entry: Omit<MetaLeadgenLogEntry, "id" | "at">) {
+export async function appendLeadgenLog(
+  teamId: string,
+  entry: Omit<MetaLeadgenLogEntry, "id" | "at">,
+) {
   const log = await readLeadgenLog(teamId);
   log.unshift({ id: `mlg_${randomUUID()}`, at: new Date().toISOString(), ...entry });
   await writeJsonSetting(leadgenLogKey(teamId), log.slice(0, 300));
 }
 
-export async function recordDeletionRequest(code: string, value: { teamId: string; fbUserId: string; removed: number; at: string }) {
+export async function recordDeletionRequest(
+  code: string,
+  value: { teamId: string; fbUserId: string; removed: number; at: string },
+) {
   await writeJsonSetting(deletionKey(code), value);
 }
 
 export async function readDeletionRequest(code: string) {
   if (!/^[A-Za-z0-9]{8,64}$/u.test(code)) return null;
-  return readJsonSetting<{ teamId: string; fbUserId: string; removed: number; at: string } | null>(deletionKey(code), null);
+  return readJsonSetting<{ teamId: string; fbUserId: string; removed: number; at: string } | null>(
+    deletionKey(code),
+    null,
+  );
 }
 
 export function newHookId() {
@@ -168,7 +178,10 @@ export function newVerifyToken() {
 }
 
 // ---------- OAuth state（10 分钟、一次性） ----------
-const oauthStates = new Map<string, { teamId: string; userId: string; returnTo: string; expiresAt: number }>();
+const oauthStates = new Map<
+  string,
+  { teamId: string; userId: string; returnTo: string; expiresAt: number }
+>();
 
 export function createOAuthState(teamId: string, userId: string, returnTo: string) {
   const now = Date.now();
@@ -187,14 +200,20 @@ export function consumeOAuthState(state: string) {
 
 // ---------- Graph API ----------
 export class MetaGraphError extends Error {
-  constructor(message: string, readonly code: number, readonly subcode: number, readonly status: number) {
+  constructor(
+    message: string,
+    readonly code: number,
+    readonly subcode: number,
+    readonly status: number,
+  ) {
     super(message);
   }
 }
 
 /** Graph 常见错误翻成人话（附处理办法） */
 export function metaErrorText(code: number, subcode: number, message: string) {
-  if (code === 190) return "Facebook 授权已失效（可能改了密码、撤销了授权或令牌过期），请重新连接这个账号";
+  if (code === 190)
+    return "Facebook 授权已失效（可能改了密码、撤销了授权或令牌过期），请重新连接这个账号";
   if (code === 10 || code === 200 || (code >= 200 && code <= 299)) {
     return `Facebook 没有授予这项权限：${message}。请重新连接并在授权页勾选全部权限；对外开放前需要在 Meta 应用后台提交权限审核`;
   }
@@ -211,7 +230,12 @@ export function appSecretProof(accessToken: string, appSecret: string) {
 export async function metaGraph<T = Record<string, unknown>>(
   version: string,
   path: string,
-  options: { token?: string; appSecret?: string; params?: Record<string, string | number | undefined>; method?: "GET" | "POST" | "DELETE" } = {}
+  options: {
+    token?: string;
+    appSecret?: string;
+    params?: Record<string, string | number | undefined>;
+    method?: "GET" | "POST" | "DELETE";
+  } = {},
 ): Promise<T> {
   const url = new URL(`${metaGraphBase()}/${version}/${path.replace(/^\/+/u, "")}`);
   for (const [key, value] of Object.entries(options.params || {})) {
@@ -219,27 +243,45 @@ export async function metaGraph<T = Record<string, unknown>>(
   }
   if (options.token) {
     url.searchParams.set("access_token", options.token);
-    if (options.appSecret) url.searchParams.set("appsecret_proof", appSecretProof(options.token, options.appSecret));
+    if (options.appSecret)
+      url.searchParams.set("appsecret_proof", appSecretProof(options.token, options.appSecret));
   }
-  const response = await fetch(url, { method: options.method || "GET", signal: AbortSignal.timeout(15_000) });
-  const body = await response.json().catch(() => ({})) as Record<string, unknown>;
-  const error = body.error as { message?: string; code?: number; error_subcode?: number } | undefined;
+  const response = await fetch(url, {
+    method: options.method || "GET",
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  const error = body.error as
+    { message?: string; code?: number; error_subcode?: number } | undefined;
   if (!response.ok || error) {
     const code = Number(error?.code || 0);
     const subcode = Number(error?.error_subcode || 0);
-    throw new MetaGraphError(metaErrorText(code, subcode, String(error?.message || `HTTP ${response.status}`)), code, subcode, response.status);
+    throw new MetaGraphError(
+      metaErrorText(code, subcode, String(error?.message || `HTTP ${response.status}`)),
+      code,
+      subcode,
+      response.status,
+    );
   }
   return body as T;
 }
 
 /** 翻页读取（最多 maxPages 页），用于主页 / 广告账户 / 表单 / 线索列表 */
-export async function metaGraphAll<T>(version: string, path: string, options: Parameters<typeof metaGraph>[2], maxPages = 5): Promise<T[]> {
+export async function metaGraphAll<T>(
+  version: string,
+  path: string,
+  options: Parameters<typeof metaGraph>[2],
+  maxPages = 5,
+): Promise<T[]> {
   const items: T[] = [];
   let after = "";
   for (let page = 0; page < maxPages; page += 1) {
-    const body = await metaGraph<{ data?: T[]; paging?: { cursors?: { after?: string }; next?: string } }>(version, path, {
+    const body = await metaGraph<{
+      data?: T[];
+      paging?: { cursors?: { after?: string }; next?: string };
+    }>(version, path, {
       ...options,
-      params: { ...(options?.params || {}), ...(after ? { after } : {}) }
+      params: { ...(options?.params || {}), ...(after ? { after } : {}) },
     });
     items.push(...(body.data || []));
     after = body.paging?.next ? String(body.paging?.cursors?.after || "") : "";
@@ -249,7 +291,11 @@ export async function metaGraphAll<T>(version: string, path: string, options: Pa
 }
 
 // ---------- Webhook 签名 / signed_request ----------
-export function verifyMetaSignature(rawBody: Buffer | undefined, header: string, appSecret: string) {
+export function verifyMetaSignature(
+  rawBody: Buffer | undefined,
+  header: string,
+  appSecret: string,
+) {
   if (!rawBody || !appSecret) return false;
   const match = /^sha256=([a-f0-9]{64})$/iu.exec(String(header || "").trim());
   if (!match) return false;
@@ -259,14 +305,19 @@ export function verifyMetaSignature(rawBody: Buffer | undefined, header: string,
 }
 
 /** 解析 Meta 的 signed_request（取消授权 / 数据删除回调都用它） */
-export function parseSignedRequest(signedRequest: string, appSecret: string): { user_id?: string; algorithm?: string } | null {
+export function parseSignedRequest(
+  signedRequest: string,
+  appSecret: string,
+): { user_id?: string; algorithm?: string } | null {
   const [signature, payload] = String(signedRequest || "").split(".", 2);
   if (!signature || !payload || !appSecret) return null;
   const expected = createHmac("sha256", appSecret).update(payload).digest();
   const supplied = Buffer.from(signature.replace(/-/g, "+").replace(/_/g, "/"), "base64");
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")) as { user_id?: string; algorithm?: string };
+    const data = JSON.parse(
+      Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"),
+    ) as { user_id?: string; algorithm?: string };
     return String(data.algorithm || "").toUpperCase() === "HMAC-SHA256" ? data : null;
   } catch {
     return null;
@@ -293,18 +344,37 @@ export interface MetaGraphAdAccountRow {
 }
 
 /** 用用户令牌拉一遍：本人资料、授权情况、能管理的主页（含主页令牌）、广告账户 */
-export async function fetchMetaProfile(teamId: string, version: string, appSecret: string, userToken: string) {
-  const me = await metaGraph<{ id: string; name?: string; picture?: { data?: { url?: string } } }>(version, "me", {
-    token: userToken, appSecret, params: { fields: "id,name,picture.type(small)" }
-  });
-  const permissions = await metaGraph<{ data?: Array<{ permission: string; status: string }> }>(version, "me/permissions", { token: userToken, appSecret });
+export async function fetchMetaProfile(
+  teamId: string,
+  version: string,
+  appSecret: string,
+  userToken: string,
+) {
+  const me = await metaGraph<{ id: string; name?: string; picture?: { data?: { url?: string } } }>(
+    version,
+    "me",
+    {
+      token: userToken,
+      appSecret,
+      params: { fields: "id,name,picture.type(small)" },
+    },
+  );
+  const permissions = await metaGraph<{ data?: Array<{ permission: string; status: string }> }>(
+    version,
+    "me/permissions",
+    { token: userToken, appSecret },
+  );
   const pages = await metaGraphAll<MetaGraphPageRow>(version, "me/accounts", {
-    token: userToken, appSecret, params: { fields: "id,name,category,access_token,tasks,picture.type(small)", limit: 100 }
+    token: userToken,
+    appSecret,
+    params: { fields: "id,name,category,access_token,tasks,picture.type(small)", limit: 100 },
   });
   let adAccounts: MetaGraphAdAccountRow[] = [];
   try {
     adAccounts = await metaGraphAll<MetaGraphAdAccountRow>(version, "me/adaccounts", {
-      token: userToken, appSecret, params: { fields: "id,account_id,name,currency,account_status,business{name}", limit: 100 }
+      token: userToken,
+      appSecret,
+      params: { fields: "id,account_id,name,currency,account_status,business{name}", limit: 100 },
     });
   } catch {
     // 没授权 ads_read 时主页照样能用，广告区显示提示
@@ -312,16 +382,22 @@ export async function fetchMetaProfile(teamId: string, version: string, appSecre
   }
   return {
     me,
-    granted: (permissions.data || []).filter((item) => item.status === "granted").map((item) => item.permission),
-    declined: (permissions.data || []).filter((item) => item.status !== "granted").map((item) => item.permission),
+    granted: (permissions.data || [])
+      .filter((item) => item.status === "granted")
+      .map((item) => item.permission),
+    declined: (permissions.data || [])
+      .filter((item) => item.status !== "granted")
+      .map((item) => item.permission),
     pages: pages.map((page): MetaPage => ({
       id: page.id,
       name: page.name,
       category: page.category || "",
       pictureUrl: page.picture?.data?.url || "",
-      tokenEnc: page.access_token ? encryptMetaSecret(teamId, `page:${page.id}`, page.access_token) : "",
+      tokenEnc: page.access_token
+        ? encryptMetaSecret(teamId, `page:${page.id}`, page.access_token)
+        : "",
       tasks: page.tasks || [],
-      leadgenSubscribed: false
+      leadgenSubscribed: false,
     })),
     adAccounts: adAccounts.map((account): MetaAdAccount => ({
       id: account.id,
@@ -329,8 +405,8 @@ export async function fetchMetaProfile(teamId: string, version: string, appSecre
       name: account.name || account.id,
       currency: account.currency || "",
       status: Number(account.account_status || 0),
-      business: account.business?.name || ""
-    }))
+      business: account.business?.name || "",
+    })),
   };
 }
 

@@ -3,7 +3,7 @@ import {
   ProviderContractError,
   normalizeProviderTradePage,
   normalizeTradeQuery,
-  providerErrorFromUnknown
+  providerErrorFromUnknown,
 } from "./provider-contract.js";
 import { createProviderHttpClient, setProviderHttpTestTransport } from "./provider-http-client.js";
 import { createDefaultProviderCatalog } from "./provider-catalog.js";
@@ -19,12 +19,12 @@ const baseQuery = normalizeTradeQuery({
   commodityCodes: ["940542"],
   periods: ["2023"],
   frequency: "annual",
-  limit: 5
+  limit: 5,
 });
 
 function tools() {
   return {
-    http: createProviderHttpClient(UN_COMTRADE_PROVIDER.networkPolicy)
+    http: createProviderHttpClient(UN_COMTRADE_PROVIDER.networkPolicy),
   };
 }
 
@@ -49,26 +49,29 @@ function comtradeRecord(overrides: Record<string, unknown> = {}) {
     isReported: true,
     isOriginalClassification: true,
     aggregateLevel: 6,
-    ...overrides
+    ...overrides,
   };
 }
 
 let requestedUrl = "";
 setProviderHttpTestTransport(async (url) => {
   requestedUrl = url;
-  return new Response(JSON.stringify({
-    count: 1,
-    data: [comtradeRecord()]
-  }), {
-    status: 200,
-    headers: { "content-type": "application/json" }
-  });
+  return new Response(
+    JSON.stringify({
+      count: 1,
+      data: [comtradeRecord()],
+    }),
+    {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    },
+  );
 });
 
 const previewAdapterPage = await UN_COMTRADE_PROVIDER.trade(
   { query: baseQuery, cursor: "" },
   { apiKey: "" },
-  tools()
+  tools(),
 );
 const previewUrl = new URL(requestedUrl);
 assert.equal(previewUrl.origin, "https://comtradeapi.un.org");
@@ -84,7 +87,7 @@ assert.equal(previewUrl.searchParams.has("subscription-key"), false);
 
 const previewPage = normalizeProviderTradePage({
   provider: UN_COMTRADE_PROVIDER,
-  page: previewAdapterPage
+  page: previewAdapterPage,
 });
 assert.equal(previewPage.status, "partial_success");
 assert.equal(previewPage.validCount, 1);
@@ -101,49 +104,57 @@ assert.equal(previewPage.observations[0]?.isAggregate, true);
 assert.match(previewPage.warnings[0] || "", /HS2022->HS2017/);
 assert.equal(previewPage.exhausted, true);
 
-setProviderHttpTestTransport(async () =>
-  new Response(JSON.stringify({
-    count: 1,
-    data: [comtradeRecord({ classificationCode: "H7" })]
-  }), { status: 200 })
+setProviderHttpTestTransport(
+  async () =>
+    new Response(
+      JSON.stringify({
+        count: 1,
+        data: [comtradeRecord({ classificationCode: "H7" })],
+      }),
+      { status: 200 },
+    ),
 );
 const limitedQuery = normalizeTradeQuery({
   ...baseQuery,
-  limit: 1
+  limit: 1,
 });
 const limitedAdapterPage = await UN_COMTRADE_PROVIDER.trade(
   { query: limitedQuery, cursor: "" },
   { apiKey: "" },
-  tools()
+  tools(),
 );
 assert.equal(limitedAdapterPage.exhausted, false);
 assert.match(limitedAdapterPage.warnings?.join("\n") || "", /数据可能不完整/);
 
 const validationQuery = normalizeTradeQuery({
   ...baseQuery,
-  limit: 20
+  limit: 20,
 });
-setProviderHttpTestTransport(async () =>
-  new Response(JSON.stringify({
-    count: 10,
-    data: [
-      comtradeRecord({ classificationCode: "H7" }),
-      comtradeRecord({ reporterCode: 156 }),
-      comtradeRecord({ partnerCode: 156 }),
-      comtradeRecord({ cmdCode: "940541" }),
-      comtradeRecord({ period: "2022" }),
-      comtradeRecord({ flowCode: "X" }),
-      comtradeRecord({ flowCode: "UNKNOWN" }),
-      comtradeRecord({ primaryValue: -1 }),
-      comtradeRecord({ netWgt: -1 }),
-      comtradeRecord({ qty: -1 })
-    ]
-  }), { status: 200 })
+setProviderHttpTestTransport(
+  async () =>
+    new Response(
+      JSON.stringify({
+        count: 10,
+        data: [
+          comtradeRecord({ classificationCode: "H7" }),
+          comtradeRecord({ reporterCode: 156 }),
+          comtradeRecord({ partnerCode: 156 }),
+          comtradeRecord({ cmdCode: "940541" }),
+          comtradeRecord({ period: "2022" }),
+          comtradeRecord({ flowCode: "X" }),
+          comtradeRecord({ flowCode: "UNKNOWN" }),
+          comtradeRecord({ primaryValue: -1 }),
+          comtradeRecord({ netWgt: -1 }),
+          comtradeRecord({ qty: -1 }),
+        ],
+      }),
+      { status: 200 },
+    ),
 );
 const validatedAdapterPage = await UN_COMTRADE_PROVIDER.trade(
   { query: validationQuery, cursor: "" },
   { apiKey: "" },
-  tools()
+  tools(),
 );
 assert.equal(validatedAdapterPage.observations.length, 1);
 assert.equal(validatedAdapterPage.invalidCount, 9);
@@ -156,30 +167,35 @@ assert.match(validatedAdapterPage.warnings?.join("\n") || "", /9 条 UN Comtrade
 
 setProviderHttpTestTransport(async (url) => {
   requestedUrl = url;
-  return new Response(JSON.stringify({
-    count: 1,
-    data: [comtradeRecord({
-      classificationCode: "H7",
-      primaryValue: null,
-      netWgt: null,
-      qty: null,
-      qtyUnitAbbr: null,
-      isReported: false
-    })]
-  }), { status: 200 });
+  return new Response(
+    JSON.stringify({
+      count: 1,
+      data: [
+        comtradeRecord({
+          classificationCode: "H7",
+          primaryValue: null,
+          netWgt: null,
+          qty: null,
+          qtyUnitAbbr: null,
+          isReported: false,
+        }),
+      ],
+    }),
+    { status: 200 },
+  );
 });
 
 const keyedAdapterPage = await UN_COMTRADE_PROVIDER.trade(
   { query: baseQuery, cursor: "" },
   { apiKey: "private-test-key" },
-  tools()
+  tools(),
 );
 const keyedUrl = new URL(requestedUrl);
 assert.equal(keyedUrl.pathname, "/data/v1/get/C/A/HS");
 assert.equal(keyedUrl.searchParams.get("subscription-key"), "private-test-key");
 const keyedPage = normalizeProviderTradePage({
   provider: UN_COMTRADE_PROVIDER,
-  page: keyedAdapterPage
+  page: keyedAdapterPage,
 });
 assert.equal(keyedPage.status, "success");
 assert.equal(keyedPage.warnings.length, 0);
@@ -193,82 +209,98 @@ assert.deepEqual(keyedPage.observations[0]?.statusFlags, [
   "NOT_REPORTED",
   "TRADE_VALUE_MISSING",
   "NET_WEIGHT_MISSING",
-  "QUANTITY_MISSING"
+  "QUANTITY_MISSING",
 ]);
 
-assert.throws(() => normalizeTradeQuery({
-  reporterCodes: ["842"],
-  partnerCodes: ["0"],
-  flow: "import",
-  hsVersion: "HS2022",
-  commodityCodes: ["940542"],
-  periods: ["202301"],
-  frequency: "annual"
-}));
-assert.throws(() => normalizeTradeQuery({
-  ...baseQuery,
-  periods: ["202500"],
-  frequency: "monthly"
-}));
-assert.throws(() => normalizeTradeQuery({
-  ...baseQuery,
-  periods: ["202513"],
-  frequency: "monthly"
-}));
-assert.deepEqual(normalizeTradeQuery({
-  ...baseQuery,
-  periods: ["202501"],
-  frequency: "monthly"
-}).periods, ["202501"]);
+assert.throws(() =>
+  normalizeTradeQuery({
+    reporterCodes: ["842"],
+    partnerCodes: ["0"],
+    flow: "import",
+    hsVersion: "HS2022",
+    commodityCodes: ["940542"],
+    periods: ["202301"],
+    frequency: "annual",
+  }),
+);
+assert.throws(() =>
+  normalizeTradeQuery({
+    ...baseQuery,
+    periods: ["202500"],
+    frequency: "monthly",
+  }),
+);
+assert.throws(() =>
+  normalizeTradeQuery({
+    ...baseQuery,
+    periods: ["202513"],
+    frequency: "monthly",
+  }),
+);
+assert.deepEqual(
+  normalizeTradeQuery({
+    ...baseQuery,
+    periods: ["202501"],
+    frequency: "monthly",
+  }).periods,
+  ["202501"],
+);
 
 setProviderHttpTestTransport(async () => new Response("bad request", { status: 400 }));
 await assert.rejects(
-  UN_COMTRADE_PROVIDER.trade(
-    { query: baseQuery, cursor: "" },
-    { apiKey: "" },
-    tools()
-  ).catch((error) => {
-    throw providerErrorFromUnknown(error, "trade");
-  }),
-  (error: unknown) => error instanceof ProviderContractError
-    && error.code === "PROVIDER_SCHEMA_CHANGED"
-    && error.httpStatus === 400
-);
-
-setProviderHttpTestTransport(async () => new Response("rate limited", {
-  status: 429,
-  headers: { "retry-after": "60" }
-}));
-await assert.rejects(
-  UN_COMTRADE_PROVIDER.trade(
-    { query: baseQuery, cursor: "" },
-    { apiKey: "" },
-    tools()
-  ).catch((error) => {
-    throw providerErrorFromUnknown(error, "trade");
-  }),
-  (error: unknown) => error instanceof ProviderContractError
-    && error.code === "PROVIDER_RATE_LIMITED"
-    && error.retryable
-    && Boolean(error.retryAfterAt)
-);
-
-setProviderHttpTestTransport(async () => new Response(JSON.stringify({
-  data: [comtradeRecord({ primaryValue: "not-a-number" })]
-}), { status: 200 }));
-await assert.rejects(
-  UN_COMTRADE_PROVIDER.trade(
-    { query: baseQuery, cursor: "" },
-    { apiKey: "" },
-    tools()
+  UN_COMTRADE_PROVIDER.trade({ query: baseQuery, cursor: "" }, { apiKey: "" }, tools()).catch(
+    (error) => {
+      throw providerErrorFromUnknown(error, "trade");
+    },
   ),
-  (error: unknown) => error instanceof ProviderContractError
-    && error.code === "PROVIDER_SCHEMA_CHANGED"
-    && error.phase === "trade"
+  (error: unknown) =>
+    error instanceof ProviderContractError &&
+    error.code === "PROVIDER_SCHEMA_CHANGED" &&
+    error.httpStatus === 400,
+);
+
+setProviderHttpTestTransport(
+  async () =>
+    new Response("rate limited", {
+      status: 429,
+      headers: { "retry-after": "60" },
+    }),
+);
+await assert.rejects(
+  UN_COMTRADE_PROVIDER.trade({ query: baseQuery, cursor: "" }, { apiKey: "" }, tools()).catch(
+    (error) => {
+      throw providerErrorFromUnknown(error, "trade");
+    },
+  ),
+  (error: unknown) =>
+    error instanceof ProviderContractError &&
+    error.code === "PROVIDER_RATE_LIMITED" &&
+    error.retryable &&
+    Boolean(error.retryAfterAt),
+);
+
+setProviderHttpTestTransport(
+  async () =>
+    new Response(
+      JSON.stringify({
+        data: [comtradeRecord({ primaryValue: "not-a-number" })],
+      }),
+      { status: 200 },
+    ),
+);
+await assert.rejects(
+  UN_COMTRADE_PROVIDER.trade({ query: baseQuery, cursor: "" }, { apiKey: "" }, tools()),
+  (error: unknown) =>
+    error instanceof ProviderContractError &&
+    error.code === "PROVIDER_SCHEMA_CHANGED" &&
+    error.phase === "trade",
 );
 
 assert.equal(TRADE_PROVIDERS.includes(UN_COMTRADE_PROVIDER), true);
-assert.equal(LEAD_PROVIDERS.some((provider) => provider.id === UN_COMTRADE_PROVIDER.id), false);
+assert.equal(
+  LEAD_PROVIDERS.some((provider) => provider.id === UN_COMTRADE_PROVIDER.id),
+  false,
+);
 assert.equal("search" in UN_COMTRADE_PROVIDER, false);
 assert.equal(UN_COMTRADE_PROVIDER.adapterVersion, "1.1.0");
 const catalogItem = createDefaultProviderCatalog().find((item) => item.code === "un_comtrade");

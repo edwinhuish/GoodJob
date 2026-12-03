@@ -4,7 +4,7 @@ import {
   currentContactabilityDecision,
   listOwnerProspectQualification,
   ProspectQualificationError,
-  validateProspectQualificationState
+  validateProspectQualificationState,
 } from "./prospect-qualification.js";
 import { buildProspectScorecard } from "./prospect-scorecard.js";
 import { getStore } from "./store.js";
@@ -14,14 +14,13 @@ import type {
   ProspectCampaign,
   ProspectCampaignVersion,
   TenantProspect,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 
 process.env.PROSPECT_QUALIFICATION_MASTER_SECRET =
   "prospect-qualification-test-master-secret-v1-".repeat(2);
 
-const at = (minute: number) =>
-  new Date(Date.UTC(2026, 6, 15, 8, minute)).toISOString();
+const at = (minute: number) => new Date(Date.UTC(2026, 6, 15, 8, minute)).toISOString();
 const hash = (seed: number) => seed.toString(16).padStart(64, "0");
 
 const base = getStore();
@@ -53,7 +52,7 @@ const store: CrmStore = {
   },
   async readBarrier() {
     // Isolated contract test.
-  }
+  },
 };
 
 const teamId = "team-qualification-a";
@@ -72,7 +71,7 @@ const organization: Organization = {
   legalName: "Qualification Test GmbH",
   normalizedName: "qualification test gmbh",
   organizationHash: hash(1),
-  createdAt: at(0)
+  createdAt: at(0),
 };
 const prospect: TenantProspect = {
   id: prospectId,
@@ -105,7 +104,7 @@ const prospect: TenantProspect = {
   eventTailHash: hash(3),
   prospectHash: hash(4),
   createdAt: at(0),
-  updatedAt: at(0)
+  updatedAt: at(0),
 };
 const campaign: ProspectCampaign = {
   id: campaignId,
@@ -118,7 +117,7 @@ const campaign: ProspectCampaign = {
   createdBy: ownerId,
   createdAt: at(0),
   updatedAt: at(0),
-  archivedAt: ""
+  archivedAt: "",
 };
 const campaignVersion: ProspectCampaignVersion = {
   id: "campaign-version-qualification-a",
@@ -133,12 +132,12 @@ const campaignVersion: ProspectCampaignVersion = {
     applicationScenarios: ["industrial retrofit"],
     icpRules: ["public industrial catalog"],
     exclusionRules: [],
-    sourceProviderIds: ["companies-house"]
+    sourceProviderIds: ["companies-house"],
   },
   contentHash: hash(5),
   changeSummary: "Initial qualification test version",
   createdBy: ownerId,
-  createdAt: at(0)
+  createdAt: at(0),
 };
 store.organizations.push(organization);
 store.tenantProspects.push(prospect);
@@ -149,7 +148,7 @@ const protectedCounts = {
   leads: store.leads.length,
   customers: store.customers.length,
   deals: store.deals.length,
-  websiteOpportunities: store.websiteOpportunities.length
+  websiteOpportunities: store.websiteOpportunities.length,
 };
 
 const registrationCommand = {
@@ -168,25 +167,20 @@ const registrationCommand = {
   authorityCode: "DE-HRB",
   observedAt: at(1),
   expiresAt: at(120),
-  createdAt: at(1)
+  createdAt: at(1),
 };
-const registration = applyProspectQualificationCommand(
-  store,
-  registrationCommand
-);
+const registration = applyProspectQualificationCommand(store, registrationCommand);
 assert.equal(registration.replayed, false);
-assert.equal(
-  applyProspectQualificationCommand(store, registrationCommand).replayed,
-  true
-);
+assert.equal(applyProspectQualificationCommand(store, registrationCommand).replayed, true);
 assert.throws(
-  () => applyProspectQualificationCommand(store, {
-    ...registrationCommand,
-    value: "HRB 999999"
-  }),
+  () =>
+    applyProspectQualificationCommand(store, {
+      ...registrationCommand,
+      value: "HRB 999999",
+    }),
   (error: unknown) =>
-    error instanceof ProspectQualificationError
-    && error.code === "QUALIFICATION_IDEMPOTENCY_CONFLICT"
+    error instanceof ProspectQualificationError &&
+    error.code === "QUALIFICATION_IDEMPOTENCY_CONFLICT",
 );
 
 const activeStatus = applyProspectQualificationCommand(store, {
@@ -205,7 +199,7 @@ const activeStatus = applyProspectQualificationCommand(store, {
   authorityCode: "DE-HRB",
   observedAt: at(2),
   expiresAt: at(120),
-  createdAt: at(2)
+  createdAt: at(2),
 });
 const productEvidence = applyProspectQualificationCommand(store, {
   kind: "append_evidence",
@@ -222,7 +216,7 @@ const productEvidence = applyProspectQualificationCommand(store, {
   sourceRef: "https://qualification.example/products",
   observedAt: at(3),
   expiresAt: at(120),
-  createdAt: at(3)
+  createdAt: at(3),
 });
 const contactEvidence = applyProspectQualificationCommand(store, {
   kind: "append_evidence",
@@ -239,7 +233,7 @@ const contactEvidence = applyProspectQualificationCommand(store, {
   sourceRef: "https://qualification.example/contact",
   observedAt: at(4),
   expiresAt: at(120),
-  createdAt: at(4)
+  createdAt: at(4),
 });
 
 const companyVerification = applyProspectQualificationCommand(store, {
@@ -249,18 +243,13 @@ const companyVerification = applyProspectQualificationCommand(store, {
   actorId: ownerId,
   prospectId,
   idempotencyKey: "company-verification-v1",
-  evidenceIds: [
-    registration.record.id,
-    activeStatus.record.id
-  ],
+  evidenceIds: [registration.record.id, activeStatus.record.id],
   validUntil: at(110),
-  createdAt: at(5)
+  createdAt: at(5),
 });
 assert.equal(
-  "status" in companyVerification.record
-    ? companyVerification.record.status
-    : "",
-  "verified_active"
+  "status" in companyVerification.record ? companyVerification.record.status : "",
+  "verified_active",
 );
 
 const policy = applyProspectQualificationCommand(store, {
@@ -273,7 +262,7 @@ const policy = applyProspectQualificationCommand(store, {
   campaignId,
   campaignVersion: 1,
   hardExclusions: ["sanctioned-country"],
-  createdAt: at(6)
+  createdAt: at(6),
 });
 assert.ok("policyHash" in policy.record);
 
@@ -292,18 +281,12 @@ const assessment = applyProspectQualificationCommand(store, {
     companyAuthenticity: 15,
     purchasingChannelCapability: 12,
     contactability: 8,
-    freshness: 5
+    freshness: 5,
   },
-  evidenceIds: [
-    registration.record.id,
-    productEvidence.record.id
-  ],
-  createdAt: at(7)
+  evidenceIds: [registration.record.id, productEvidence.record.id],
+  createdAt: at(7),
 });
-assert.equal(
-  "result" in assessment.record ? assessment.record.result : "",
-  "qualified"
-);
+assert.equal("result" in assessment.record ? assessment.record.result : "", "qualified");
 const approvedAssessment = applyProspectQualificationCommand(store, {
   kind: "review_icp",
   teamId,
@@ -313,13 +296,11 @@ const approvedAssessment = applyProspectQualificationCommand(store, {
   idempotencyKey: "icp-assessment-approval-v1",
   assessmentId: assessment.record.id,
   decision: "approved",
-  createdAt: at(8)
+  createdAt: at(8),
 });
 assert.equal(
-  "reviewStatus" in approvedAssessment.record
-    ? approvedAssessment.record.reviewStatus
-    : "",
-  "approved"
+  "reviewStatus" in approvedAssessment.record ? approvedAssessment.record.reviewStatus : "",
+  "approved",
 );
 
 const contact = applyProspectQualificationCommand(store, {
@@ -333,7 +314,7 @@ const contact = applyProspectQualificationCommand(store, {
   department: "Sales",
   identityStatus: "source_confirmed",
   sourceEvidenceId: contactEvidence.record.id,
-  createdAt: at(9)
+  createdAt: at(9),
 });
 const channel = applyProspectQualificationCommand(store, {
   kind: "add_contact_channel",
@@ -347,10 +328,9 @@ const channel = applyProspectQualificationCommand(store, {
   value: "Sales@Qualification.Example",
   sourceEvidenceId: contactEvidence.record.id,
   acquiredAt: at(4),
-  createdAt: at(10)
+  createdAt: at(10),
 });
-assert.equal("value" in channel.record ? channel.record.value : "", 
-  "sales@qualification.example");
+assert.equal("value" in channel.record ? channel.record.value : "", "sales@qualification.example");
 
 // 同一公司不同联系人共用同一邮箱：渠道不得被判重到第一个联系人名下
 const secondContact = applyProspectQualificationCommand(store, {
@@ -366,7 +346,7 @@ const secondContact = applyProspectQualificationCommand(store, {
   title: "Purchasing Manager",
   identityStatus: "source_confirmed",
   sourceEvidenceId: contactEvidence.record.id,
-  createdAt: at(10)
+  createdAt: at(10),
 });
 const secondChannel = applyProspectQualificationCommand(store, {
   kind: "add_contact_channel",
@@ -380,13 +360,18 @@ const secondChannel = applyProspectQualificationCommand(store, {
   value: "Sales@Qualification.Example",
   sourceEvidenceId: contactEvidence.record.id,
   acquiredAt: at(4),
-  createdAt: at(10)
+  createdAt: at(10),
 });
-assert.notEqual(secondChannel.record.id, channel.record.id,
-  "共享邮箱的两个联系人各自拥有独立渠道，不得判重");
-assert.equal("contactId" in secondChannel.record ? secondChannel.record.contactId : "",
+assert.notEqual(
+  secondChannel.record.id,
+  channel.record.id,
+  "共享邮箱的两个联系人各自拥有独立渠道，不得判重",
+);
+assert.equal(
+  "contactId" in secondChannel.record ? secondChannel.record.contactId : "",
   secondContact.record.id,
-  "第二个渠道必须挂在第二个联系人名下");
+  "第二个渠道必须挂在第二个联系人名下",
+);
 
 applyProspectQualificationCommand(store, {
   kind: "verify_contact_channel",
@@ -400,7 +385,7 @@ applyProspectQualificationCommand(store, {
   providerCode: "email-verifier",
   verifiedAt: at(11),
   expiresAt: at(100),
-  createdAt: at(11)
+  createdAt: at(11),
 });
 const blockedBeforeVerification = applyProspectQualificationCommand(store, {
   kind: "evaluate_contactability",
@@ -412,13 +397,11 @@ const blockedBeforeVerification = applyProspectQualificationCommand(store, {
   campaignId,
   campaignVersion: 1,
   channelId: channel.record.id,
-  createdAt: at(12)
+  createdAt: at(12),
 });
 assert.equal(
-  "status" in blockedBeforeVerification.record
-    ? blockedBeforeVerification.record.status
-    : "",
-  "blocked"
+  "status" in blockedBeforeVerification.record ? blockedBeforeVerification.record.status : "",
+  "blocked",
 );
 
 applyProspectQualificationCommand(store, {
@@ -433,7 +416,7 @@ applyProspectQualificationCommand(store, {
   providerCode: "email-verifier",
   verifiedAt: at(13),
   expiresAt: at(100),
-  createdAt: at(13)
+  createdAt: at(13),
 });
 const eligible = applyProspectQualificationCommand(store, {
   kind: "evaluate_contactability",
@@ -445,12 +428,9 @@ const eligible = applyProspectQualificationCommand(store, {
   campaignId,
   campaignVersion: 1,
   channelId: channel.record.id,
-  createdAt: at(14)
+  createdAt: at(14),
 });
-assert.equal(
-  "status" in eligible.record ? eligible.record.status : "",
-  "eligible"
-);
+assert.equal("status" in eligible.record ? eligible.record.status : "", "eligible");
 const approved = applyProspectQualificationCommand(store, {
   kind: "approve_contactability",
   teamId,
@@ -459,24 +439,23 @@ const approved = applyProspectQualificationCommand(store, {
   prospectId,
   idempotencyKey: "gate-approved",
   decisionId: eligible.record.id,
-  createdAt: at(15)
+  createdAt: at(15),
 });
+assert.equal("status" in approved.record ? approved.record.status : "", "approved_contactable");
 assert.equal(
-  "status" in approved.record ? approved.record.status : "",
-  "approved_contactable"
+  currentContactabilityDecision(store, {
+    teamId,
+    ownerId,
+    prospectId,
+    campaignId,
+    campaignVersion: 1,
+    channelId: channel.record.id,
+    at: at(16),
+  })?.status,
+  "approved_contactable",
 );
-assert.equal(currentContactabilityDecision(store, {
-  teamId,
-  ownerId,
-  prospectId,
-  campaignId,
-  campaignVersion: 1,
-  channelId: channel.record.id,
-  at: at(16)
-})?.status, "approved_contactable");
 
-if (!("contractVersion" in approved.record)
-  || !("dependencyHash" in approved.record)) {
+if (!("contractVersion" in approved.record) || !("dependencyHash" in approved.record)) {
   throw new Error("approved contactability record is missing version fields");
 }
 const currentContractVersion = approved.record.contractVersion;
@@ -490,13 +469,10 @@ const legacyApproval = currentContactabilityDecision(store, {
   campaignId,
   campaignVersion: 1,
   channelId: channel.record.id,
-  at: at(16)
+  at: at(16),
 });
 assert.equal(legacyApproval?.status, "stale");
-assert.equal(
-  legacyApproval?.reasonCodes.includes("QUALIFICATION_CONTRACT_CHANGED"),
-  true
-);
+assert.equal(legacyApproval?.reasonCodes.includes("QUALIFICATION_CONTRACT_CHANGED"), true);
 approved.record.contractVersion = currentContractVersion;
 approved.record.dependencyHash = currentDependencyHash;
 
@@ -514,13 +490,9 @@ const qualifiedCandidate: WebsiteOpportunity = {
   status: "contactable",
   tenantProspectId: prospectId,
   organizationId,
-  createdAt: at(0)
+  createdAt: at(0),
 };
-const qualifiedScorecard = buildProspectScorecard(
-  store,
-  qualifiedCandidate,
-  at(16)
-);
+const qualifiedScorecard = buildProspectScorecard(store, qualifiedCandidate, at(16));
 assert.equal(qualifiedScorecard.enterpriseConfidence.score, 100);
 assert.equal(qualifiedScorecard.icpMatch.score, 86);
 assert.equal(qualifiedScorecard.contactReadiness.score, 100);
@@ -529,27 +501,27 @@ assert.equal(qualifiedScorecard.vqa.qualified, true);
 const otherOwnerView = listOwnerProspectQualification(store, {
   teamId,
   ownerId: otherOwnerId,
-  prospectId
+  prospectId,
 });
 assert.equal(otherOwnerView.contacts.length, 0);
 assert.equal(otherOwnerView.channels.length, 0);
 assert.throws(
-  () => applyProspectQualificationCommand(store, {
-    kind: "verify_contact_channel",
-    teamId,
-    ownerId: otherOwnerId,
-    actorId: otherOwnerId,
-    prospectId,
-    idempotencyKey: "cross-owner-channel-access",
-    channelId: channel.record.id,
-    status: "verified",
-    providerCode: "email-verifier",
-    verifiedAt: at(17),
-    createdAt: at(17)
-  }),
+  () =>
+    applyProspectQualificationCommand(store, {
+      kind: "verify_contact_channel",
+      teamId,
+      ownerId: otherOwnerId,
+      actorId: otherOwnerId,
+      prospectId,
+      idempotencyKey: "cross-owner-channel-access",
+      channelId: channel.record.id,
+      status: "verified",
+      providerCode: "email-verifier",
+      verifiedAt: at(17),
+      createdAt: at(17),
+    }),
   (error: unknown) =>
-    error instanceof ProspectQualificationError
-    && error.code === "CONTACT_CHANNEL_NOT_FOUND"
+    error instanceof ProspectQualificationError && error.code === "CONTACT_CHANNEL_NOT_FOUND",
 );
 
 applyProspectQualificationCommand(store, {
@@ -563,17 +535,20 @@ applyProspectQualificationCommand(store, {
   action: "imposed",
   reasonCode: "OPTED_OUT",
   effectiveAt: at(18),
-  createdAt: at(18)
+  createdAt: at(18),
 });
-assert.equal(currentContactabilityDecision(store, {
-  teamId,
-  ownerId,
-  prospectId,
-  campaignId,
-  campaignVersion: 1,
-  channelId: channel.record.id,
-  at: at(19)
-})?.status, "stale");
+assert.equal(
+  currentContactabilityDecision(store, {
+    teamId,
+    ownerId,
+    prospectId,
+    campaignId,
+    campaignVersion: 1,
+    channelId: channel.record.id,
+    at: at(19),
+  })?.status,
+  "stale",
+);
 const blockedAfterSuppression = applyProspectQualificationCommand(store, {
   kind: "evaluate_contactability",
   teamId,
@@ -584,32 +559,28 @@ const blockedAfterSuppression = applyProspectQualificationCommand(store, {
   campaignId,
   campaignVersion: 1,
   channelId: channel.record.id,
-  createdAt: at(19)
+  createdAt: at(19),
 });
 assert.equal(
   "reasonCodes" in blockedAfterSuppression.record
     ? blockedAfterSuppression.record.reasonCodes.includes("SUPPRESSED")
     : false,
-  true
+  true,
 );
-const suppressedScorecard = buildProspectScorecard(
-  store,
-  qualifiedCandidate,
-  at(20)
-);
+const suppressedScorecard = buildProspectScorecard(store, qualifiedCandidate, at(20));
 assert.equal(suppressedScorecard.contactReadiness.status, "blocked");
 assert.equal(suppressedScorecard.vqa.qualified, false);
-assert.equal(
-  suppressedScorecard.vqa.reasonCodes.includes("COMPLIANCE_BLOCKED"),
-  true
-);
+assert.equal(suppressedScorecard.vqa.reasonCodes.includes("COMPLIANCE_BLOCKED"), true);
 
 validateProspectQualificationState(store);
-assert.deepEqual({
-  leads: store.leads.length,
-  customers: store.customers.length,
-  deals: store.deals.length,
-  websiteOpportunities: store.websiteOpportunities.length
-}, protectedCounts);
+assert.deepEqual(
+  {
+    leads: store.leads.length,
+    customers: store.customers.length,
+    deals: store.deals.length,
+    websiteOpportunities: store.websiteOpportunities.length,
+  },
+  protectedCounts,
+);
 
 console.log("Prospect qualification gate tests passed");

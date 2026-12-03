@@ -19,13 +19,14 @@ export interface BinlogStatus {
 }
 
 export const BINLOG_DISABLED_HINT =
-  "请在 mysqld 启动参数中加入 --disable-log-bin（Docker 部署见 deploy/docker/docker-compose.yml），"
-  + "或在 my.cnf 的 [mysqld] 段加入 skip-log-bin，然后重启 MySQL。";
+  "请在 mysqld 启动参数中加入 --disable-log-bin（Docker 部署见 deploy/docker/docker-compose.yml），" +
+  "或在 my.cnf 的 [mysqld] 段加入 skip-log-bin，然后重启 MySQL。";
 
 export async function readBinlogStatus(pool: BinlogQueryable): Promise<BinlogStatus> {
   const result = await pool.query("SELECT @@log_bin AS log_bin, @@version AS version");
   const rows = Array.isArray(result) ? result[0] : result;
-  const row = (Array.isArray(rows) ? rows[0] : undefined) as { log_bin?: unknown; version?: unknown } | undefined;
+  const row = (Array.isArray(rows) ? rows[0] : undefined) as
+    { log_bin?: unknown; version?: unknown } | undefined;
   if (!row) throw new Error("无法读取 MySQL @@log_bin");
   const raw = row.log_bin;
   const logBin = raw === 1 || raw === "1" || raw === true || String(raw).toUpperCase() === "ON";
@@ -34,7 +35,7 @@ export async function readBinlogStatus(pool: BinlogQueryable): Promise<BinlogSta
 
 export async function assertBinlogDisabled(
   pool: BinlogQueryable,
-  options: { env?: NodeJS.ProcessEnv; warn?: (message: string) => void } = {}
+  options: { env?: NodeJS.ProcessEnv; warn?: (message: string) => void } = {},
 ): Promise<BinlogStatus> {
   const env = options.env ?? process.env;
   const warn = options.warn ?? ((message: string) => console.warn(message));

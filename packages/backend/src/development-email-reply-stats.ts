@@ -43,7 +43,7 @@ export interface ReplyStatsResult {
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-export function dayKeyOf(value: string, now: Date = new Date()): string {
+export function dayKeyOf(value: string, _now: Date = new Date()): string {
   const date = new Date(value);
   return Number.isFinite(date.getTime())
     ? `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -51,7 +51,17 @@ export function dayKeyOf(value: string, now: Date = new Date()): string {
 }
 
 function makeBucket(key: string): ReplyStatsBucket {
-  return { key, sent: 0, replied: 0, bounced: 0, opened: 0, clicked: 0, replyRate: 0, bounceRate: 0, openRate: 0 };
+  return {
+    key,
+    sent: 0,
+    replied: 0,
+    bounced: 0,
+    opened: 0,
+    clicked: 0,
+    replyRate: 0,
+    bounceRate: 0,
+    openRate: 0,
+  };
 }
 
 function withRates(bucket: ReplyStatsBucket): ReplyStatsBucket {
@@ -59,21 +69,24 @@ function withRates(bucket: ReplyStatsBucket): ReplyStatsBucket {
     ...bucket,
     replyRate: bucket.sent ? Number((bucket.replied / bucket.sent).toFixed(4)) : 0,
     bounceRate: bucket.sent ? Number((bucket.bounced / bucket.sent).toFixed(4)) : 0,
-    openRate: bucket.sent ? Number((bucket.opened / bucket.sent).toFixed(4)) : 0
+    openRate: bucket.sent ? Number((bucket.opened / bucket.sent).toFixed(4)) : 0,
   };
 }
 
 export function aggregateReplyStats(
   logs: OutboundEmailLog[],
   days: number,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): ReplyStatsResult {
   const rangeDays = Math.min(Math.max(Math.floor(days) || 90, 7), 365);
   const fromMs = now.getTime() - rangeDays * 86_400_000;
 
   const daily = new Map<string, ReplyStatsBucket>();
   const monthly = new Map<string, ReplyStatsBucket>();
-  const mailboxes = new Map<string, ReplyStatsBucket & { lastSentAt: string; peakDay: string; peakDaySent: number }>();
+  const mailboxes = new Map<
+    string,
+    ReplyStatsBucket & { lastSentAt: string; peakDay: string; peakDaySent: number }
+  >();
   const mailboxDayCounts = new Map<string, Map<string, number>>();
 
   for (const log of logs) {
@@ -85,7 +98,12 @@ export function aggregateReplyStats(
     const sender = (log.senderEmail || "").trim().toLowerCase() || "（未记录发件邮箱）";
     const bucket = daily.get(day) || makeBucket(day);
     const monthBucket = monthly.get(day.slice(0, 7)) || makeBucket(day.slice(0, 7));
-    const mailbox = mailboxes.get(sender) || { ...makeBucket(sender), lastSentAt: "", peakDay: "", peakDaySent: 0 };
+    const mailbox = mailboxes.get(sender) || {
+      ...makeBucket(sender),
+      lastSentAt: "",
+      peakDay: "",
+      peakDaySent: 0,
+    };
     for (const target of [bucket, monthBucket, mailbox]) {
       target.sent += 1;
       if (log.repliedAt) target.replied += 1;
@@ -145,37 +163,56 @@ export function aggregateReplyStats(
     totalsInput.clicked += bucket.clicked;
   }
 
-  const mailboxRows: ReplyStatsMailbox[] = [...mailboxes.values()].map((mailbox) => {
-    const rates = withRates(mailbox);
-    const reasons: string[] = [];
-    let risk: "low" | "watch" | "high" = "low";
-    if (rates.bounceRate >= 0.05) {
-      risk = "high";
-      reasons.push(`退信率 ${(rates.bounceRate * 100).toFixed(1)}% ≥ 5%，收件方容易把该域名判为营销/垃圾`);
-    } else if (rates.bounceRate >= 0.02) {
-      if (risk === "low") risk = "watch";
-      reasons.push(`退信率 ${(rates.bounceRate * 100).toFixed(1)}% 偏高（≥2%），建议放慢发送节奏`);
-    }
-    if (rates.sent >= 50 && rates.replyRate < 0.01) {
-      if (risk === "low") risk = "watch";
-      reasons.push(`已发 ${rates.sent} 封但回复率 ${(rates.replyRate * 100).toFixed(1)}% < 1%，内容或名单质量存疑`);
-    }
-    if (rates.sent >= 30 && rates.openRate < 0.05) {
-      if (risk === "low") risk = "watch";
-      reasons.push(`已发 ${rates.sent} 封但打开率 ${(rates.openRate * 100).toFixed(1)}% < 5%，邮件大概率进了垃圾箱或被网关拦截`);
-    }
-    if (mailbox.peakDaySent >= 40) {
-      if (risk === "low") risk = "watch";
-      reasons.push(`单日峰值 ${mailbox.peakDaySent} 封（${mailbox.peakDay}），发送模式像批量营销`);
-    }
-    return { ...rates, lastSentAt: mailbox.lastSentAt, peakDay: mailbox.peakDay, peakDaySent: mailbox.peakDaySent, risk, riskReasons: reasons };
-  }).sort((a, b) => b.sent - a.sent);
+  const mailboxRows: ReplyStatsMailbox[] = [...mailboxes.values()]
+    .map((mailbox) => {
+      const rates = withRates(mailbox);
+      const reasons: string[] = [];
+      let risk: "low" | "watch" | "high" = "low";
+      if (rates.bounceRate >= 0.05) {
+        risk = "high";
+        reasons.push(
+          `退信率 ${(rates.bounceRate * 100).toFixed(1)}% ≥ 5%，收件方容易把该域名判为营销/垃圾`,
+        );
+      } else if (rates.bounceRate >= 0.02) {
+        if (risk === "low") risk = "watch";
+        reasons.push(
+          `退信率 ${(rates.bounceRate * 100).toFixed(1)}% 偏高（≥2%），建议放慢发送节奏`,
+        );
+      }
+      if (rates.sent >= 50 && rates.replyRate < 0.01) {
+        if (risk === "low") risk = "watch";
+        reasons.push(
+          `已发 ${rates.sent} 封但回复率 ${(rates.replyRate * 100).toFixed(1)}% < 1%，内容或名单质量存疑`,
+        );
+      }
+      if (rates.sent >= 30 && rates.openRate < 0.05) {
+        if (risk === "low") risk = "watch";
+        reasons.push(
+          `已发 ${rates.sent} 封但打开率 ${(rates.openRate * 100).toFixed(1)}% < 5%，邮件大概率进了垃圾箱或被网关拦截`,
+        );
+      }
+      if (mailbox.peakDaySent >= 40) {
+        if (risk === "low") risk = "watch";
+        reasons.push(
+          `单日峰值 ${mailbox.peakDaySent} 封（${mailbox.peakDay}），发送模式像批量营销`,
+        );
+      }
+      return {
+        ...rates,
+        lastSentAt: mailbox.lastSentAt,
+        peakDay: mailbox.peakDay,
+        peakDaySent: mailbox.peakDaySent,
+        risk,
+        riskReasons: reasons,
+      };
+    })
+    .sort((a, b) => b.sent - a.sent);
 
   return {
     range: { days: rangeDays, from: new Date(fromMs).toISOString(), to: now.toISOString() },
     totals: withRates(totalsInput),
     daily: dailyRows,
     monthly: monthlyRows,
-    mailboxes: mailboxRows
+    mailboxes: mailboxRows,
   };
 }

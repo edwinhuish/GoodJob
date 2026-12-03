@@ -4,32 +4,32 @@ import {
   ProviderContractError,
   defineProvider,
   providerHttpStatusError,
-  type LeadProvider
+  type LeadProvider,
 } from "./provider-contract.js";
 import {
   assertProviderBaseUrlAllowed,
   assertProviderRedirectAllowed,
   assertProviderRequestAllowed,
   createProviderHttpClient,
-  setProviderHttpTestTransport
+  setProviderHttpTestTransport,
 } from "./provider-http-client.js";
 import {
   createProviderExecutionContext,
   executeProviderEnrich,
   executeProviderHealth,
-  executeProviderSearch
+  executeProviderSearch,
 } from "./provider-runtime.js";
 import {
   providerRequestFingerprint,
   recordProviderHttpResult,
-  withProviderRequestLogging
+  withProviderRequestLogging,
 } from "./provider-request-logging.js";
 import {
   DEFAULT_LEAD_SEARCH_PROVIDER_IDS,
   decisionMakerTier,
   defaultSearchProviderIdsFor,
   getProvider,
-  providerMeta
+  providerMeta,
 } from "./lead-providers.js";
 import type { ProviderCatalogItem, ProviderConnection, ProviderRequestLog } from "./types.js";
 
@@ -40,12 +40,12 @@ const query = {
   industry: "automation",
   customerType: "distributor",
   excludeKeywords: "consumer",
-  limit: 5
+  limit: 5,
 };
 
 function catalog(
   provider: LeadProvider,
-  overrides: Partial<ProviderCatalogItem> = {}
+  overrides: Partial<ProviderCatalogItem> = {},
 ): ProviderCatalogItem {
   const now = "2026-07-13T00:00:00.000Z";
   return {
@@ -69,10 +69,10 @@ function catalog(
       "confidence",
       "sourceUrl",
       "evidenceSummary",
-      "matchedFields"
+      "matchedFields",
     ],
     licensePolicy: {
-      requiresKey: provider.requiresKey
+      requiresKey: provider.requiresKey,
     },
     defaultRatePolicy: {},
     retentionPolicy: { mode: "provider_terms" },
@@ -81,7 +81,7 @@ function catalog(
     reviewedAt: now,
     createdAt: now,
     updatedAt: now,
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -92,13 +92,13 @@ function context(providerId: string) {
     runId: "run_provider_test",
     providerId,
     operation: "search",
-    purpose: "provider_contract_test"
+    purpose: "provider_contract_test",
   });
 }
 
 function connection(
   providerId: string,
-  overrides: Partial<ProviderConnection> = {}
+  overrides: Partial<ProviderConnection> = {},
 ): ProviderConnection {
   const now = "2026-07-13T00:00:00.000Z";
   const identity = {
@@ -106,7 +106,7 @@ function connection(
     providerId,
     ownerId: "owner_a",
     teamId: "team_a",
-    ...overrides
+    ...overrides,
   };
   return {
     ...identity,
@@ -114,7 +114,7 @@ function connection(
     credentialRef: `credential_${providerId}`,
     configurationEncrypted: encryptProviderConfiguration(identity, {
       apiKey: "secret-key",
-      baseUrl: "https://example.com/api"
+      baseUrl: "https://example.com/api",
     }),
     status: "active" as const,
     quotaPolicy: {},
@@ -127,7 +127,7 @@ function connection(
     createdBy: identity.ownerId,
     createdAt: now,
     updatedAt: now,
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -140,7 +140,7 @@ function adapterConnection(provider: LeadProvider, apiKey = "test-key"): Provide
     id: `connection_${provider.id}`,
     providerId: provider.id,
     ownerId: "owner_a",
-    teamId: "team_a"
+    teamId: "team_a",
   };
   return {
     ...identity,
@@ -157,14 +157,18 @@ function adapterConnection(provider: LeadProvider, apiKey = "test-key"): Provide
     usage: "",
     createdBy: identity.ownerId,
     createdAt: "2026-07-13T00:00:00.000Z",
-    updatedAt: "2026-07-13T00:00:00.000Z"
+    updatedAt: "2026-07-13T00:00:00.000Z",
   };
 }
 
 function provider(
   id: string,
   search: NonNullable<LeadProvider["search"]>,
-  options: { requiresKey?: boolean; category?: LeadProvider["category"]; capabilities?: string[] } = {}
+  options: {
+    requiresKey?: boolean;
+    category?: LeadProvider["category"];
+    capabilities?: string[];
+  } = {},
 ) {
   return defineProvider({
     id,
@@ -180,33 +184,36 @@ function provider(
     networkPolicy: {
       allowedHosts: ["example.com"],
       allowedPathPrefixes: ["/api/"],
-      allowedMethods: ["GET"]
+      allowedMethods: ["GET"],
     },
     search,
     async health() {
       return { ok: true, message: "ok" };
-    }
+    },
   });
 }
 
 async function expectCode(operation: Promise<unknown>, code: ProviderContractError["code"]) {
-  await assert.rejects(operation, (error: unknown) =>
-    error instanceof ProviderContractError && error.code === code
+  await assert.rejects(
+    operation,
+    (error: unknown) => error instanceof ProviderContractError && error.code === code,
   );
 }
 
 const successProvider = provider("success_provider", async () => ({
-  records: [{
-    company: "Acme GmbH",
-    officialWebsite: "https://acme.example",
-    sourceUrl: "https://registry.example/acme",
-    providerRecordId: "DE-1",
-    recordType: "identity_evidence",
-    evidenceSummary: "Registry identity",
-    matchedFields: ["company", "country"],
-    country: "DE"
-  }],
-  exhausted: true
+  records: [
+    {
+      company: "Acme GmbH",
+      officialWebsite: "https://acme.example",
+      sourceUrl: "https://registry.example/acme",
+      providerRecordId: "DE-1",
+      recordType: "identity_evidence",
+      evidenceSummary: "Registry identity",
+      matchedFields: ["company", "country"],
+      country: "DE",
+    },
+  ],
+  exhausted: true,
 }));
 const successPage = await executeProviderSearch({
   provider: successProvider,
@@ -214,7 +221,7 @@ const successPage = await executeProviderSearch({
   context: context(successProvider.id),
   credential: { apiKey: "" },
   query,
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(successPage.status, "success");
 assert.equal(successPage.records[0]?.providerRecordId, "DE-1");
@@ -229,14 +236,14 @@ const emptyPage = await executeProviderSearch({
   context: context(emptyProvider.id),
   credential: { apiKey: "" },
   query,
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(emptyPage.status, "success_empty");
 
 const partialProvider = provider("partial_provider", async () => ({
   records: [{ company: "Valid Company" }],
   invalidCount: 2,
-  warnings: ["two records rejected"]
+  warnings: ["two records rejected"],
 }));
 const partialPage = await executeProviderSearch({
   provider: partialProvider,
@@ -244,7 +251,7 @@ const partialPage = await executeProviderSearch({
   context: context(partialProvider.id),
   credential: { apiKey: "" },
   query,
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(partialPage.status, "partial_success");
 assert.equal(partialPage.invalidCount, 2);
@@ -255,7 +262,7 @@ const blockedFieldsPage = await executeProviderSearch({
   context: context(successProvider.id),
   credential: { apiKey: "" },
   query,
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(blockedFieldsPage.records[0]?.officialWebsite, "");
 assert.equal(blockedFieldsPage.records[0]?.sourceUrl, "");
@@ -263,12 +270,14 @@ assert.equal(blockedFieldsPage.records[0]?.evidenceSummary, "");
 assert.deepEqual(blockedFieldsPage.records[0]?.matchedFields, []);
 
 const privateEvidenceProvider = provider("private_evidence_provider", async () => ({
-  records: [{
-    company: "Unsafe Evidence",
-    officialWebsite: "https://127.0.0.1/internal",
-    sourceUrl: "https://169.254.169.254/latest/meta-data",
-    recordType: "identity_evidence"
-  }]
+  records: [
+    {
+      company: "Unsafe Evidence",
+      officialWebsite: "https://127.0.0.1/internal",
+      sourceUrl: "https://169.254.169.254/latest/meta-data",
+      recordType: "identity_evidence",
+    },
+  ],
 }));
 const privateEvidencePage = await executeProviderSearch({
   provider: privateEvidenceProvider,
@@ -276,51 +285,65 @@ const privateEvidencePage = await executeProviderSearch({
   context: context(privateEvidenceProvider.id),
   credential: { apiKey: "" },
   query,
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(privateEvidencePage.records[0]?.officialWebsite, "");
 assert.equal(privateEvidencePage.records[0]?.sourceUrl, "");
 
-await expectCode(executeProviderSearch({
-  provider: successProvider,
-  catalog: catalog(successProvider, { status: "disabled" }),
-  context: context(successProvider.id),
-  credential: { apiKey: "" },
-  query,
-  onLogs() {}
-}), "PROVIDER_DISABLED");
+await expectCode(
+  executeProviderSearch({
+    provider: successProvider,
+    catalog: catalog(successProvider, { status: "disabled" }),
+    context: context(successProvider.id),
+    credential: { apiKey: "" },
+    query,
+    onLogs() {},
+  }),
+  "PROVIDER_DISABLED",
+);
 
-await expectCode(executeProviderSearch({
-  provider: successProvider,
-  catalog: catalog(successProvider, { capabilities: ["web"] }),
-  context: context(successProvider.id),
-  credential: { apiKey: "" },
-  query,
-  onLogs() {}
-}), "PROVIDER_POLICY_BLOCKED");
+await expectCode(
+  executeProviderSearch({
+    provider: successProvider,
+    catalog: catalog(successProvider, { capabilities: ["web"] }),
+    context: context(successProvider.id),
+    credential: { apiKey: "" },
+    query,
+    onLogs() {},
+  }),
+  "PROVIDER_POLICY_BLOCKED",
+);
 
-const keyedProvider = provider("keyed_provider", async () => ({ records: [] }), { requiresKey: true });
+const keyedProvider = provider("keyed_provider", async () => ({ records: [] }), {
+  requiresKey: true,
+});
 const invalidConnectionLogs: ProviderRequestLog[] = [];
-await expectCode(executeProviderSearch({
-  provider: keyedProvider,
-  catalog: catalog(keyedProvider),
-  context: context(keyedProvider.id),
-  connection: connection(keyedProvider.id, { ownerId: "owner_b" }),
-  query,
-  onLogs(items) {
-    invalidConnectionLogs.push(...items);
-  }
-}), "PROVIDER_CONNECTION_INVALID");
+await expectCode(
+  executeProviderSearch({
+    provider: keyedProvider,
+    catalog: catalog(keyedProvider),
+    context: context(keyedProvider.id),
+    connection: connection(keyedProvider.id, { ownerId: "owner_b" }),
+    query,
+    onLogs(items) {
+      invalidConnectionLogs.push(...items);
+    },
+  }),
+  "PROVIDER_CONNECTION_INVALID",
+);
 assert.equal(invalidConnectionLogs.length, 1);
 assert.equal(invalidConnectionLogs[0]?.errorCode, "provider_connection_invalid");
-await expectCode(executeProviderSearch({
-  provider: keyedProvider,
-  catalog: catalog(keyedProvider),
-  context: context(keyedProvider.id),
-  connection: connection(keyedProvider.id, { scope: "team" }),
-  query,
-  onLogs() {}
-}), "PROVIDER_CONNECTION_INVALID");
+await expectCode(
+  executeProviderSearch({
+    provider: keyedProvider,
+    catalog: catalog(keyedProvider),
+    context: context(keyedProvider.id),
+    connection: connection(keyedProvider.id, { scope: "team" }),
+    query,
+    onLogs() {},
+  }),
+  "PROVIDER_CONNECTION_INVALID",
+);
 
 const freeWithoutConnection = await executeProviderSearch({
   provider: emptyProvider,
@@ -328,65 +351,85 @@ const freeWithoutConnection = await executeProviderSearch({
   context: context(emptyProvider.id),
   credential: { apiKey: "" },
   query,
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(freeWithoutConnection.status, "success_empty");
 
-await expectCode(executeProviderHealth({
-  provider: successProvider,
-  catalog: catalog(successProvider, { status: "disabled" }),
-  context: { ...context(successProvider.id), operation: "health" },
-  credential: { apiKey: "" },
-  onLogs() {}
-}), "PROVIDER_DISABLED");
+await expectCode(
+  executeProviderHealth({
+    provider: successProvider,
+    catalog: catalog(successProvider, { status: "disabled" }),
+    context: { ...context(successProvider.id), operation: "health" },
+    credential: { apiKey: "" },
+    onLogs() {},
+  }),
+  "PROVIDER_DISABLED",
+);
 
-for (const [status, expectedCode] of [[401, "PROVIDER_AUTH_FAILED"], [429, "PROVIDER_RATE_LIMITED"]] as const) {
+for (const [status, expectedCode] of [
+  [401, "PROVIDER_AUTH_FAILED"],
+  [429, "PROVIDER_RATE_LIMITED"],
+] as const) {
   const failingProvider = provider(`http_${status}`, async () => {
     throw providerHttpStatusError(new Response("", { status }), "Typed Provider");
   });
-  await expectCode(executeProviderSearch({
-    provider: failingProvider,
-    catalog: catalog(failingProvider),
-    context: context(failingProvider.id),
-    credential: { apiKey: "" },
-    query,
-    onLogs() {}
-  }), expectedCode);
+  await expectCode(
+    executeProviderSearch({
+      provider: failingProvider,
+      catalog: catalog(failingProvider),
+      context: context(failingProvider.id),
+      credential: { apiKey: "" },
+      query,
+      onLogs() {},
+    }),
+    expectedCode,
+  );
 }
 
 const typedRateLimitProvider = provider("typed_rate_limit", async () => {
-  throw providerHttpStatusError(new Response("", {
-    status: 429,
-    headers: { "retry-after": "60" }
-  }), "Typed Provider");
+  throw providerHttpStatusError(
+    new Response("", {
+      status: 429,
+      headers: { "retry-after": "60" },
+    }),
+    "Typed Provider",
+  );
 });
-await assert.rejects(executeProviderSearch({
-  provider: typedRateLimitProvider,
-  catalog: catalog(typedRateLimitProvider),
-  context: context(typedRateLimitProvider.id),
-  credential: { apiKey: "" },
-  query,
-  onLogs() {}
-}), (error: unknown) =>
-  error instanceof ProviderContractError
-  && error.code === "PROVIDER_RATE_LIMITED"
-  && Boolean(error.retryAfterAt)
+await assert.rejects(
+  executeProviderSearch({
+    provider: typedRateLimitProvider,
+    catalog: catalog(typedRateLimitProvider),
+    context: context(typedRateLimitProvider.id),
+    credential: { apiKey: "" },
+    query,
+    onLogs() {},
+  }),
+  (error: unknown) =>
+    error instanceof ProviderContractError &&
+    error.code === "PROVIDER_RATE_LIMITED" &&
+    Boolean(error.retryAfterAt),
 );
 
-const aiProvider = provider("ai_contract", async () => ({
-  records: [{
-    company: "Suggested Co",
-    recordType: "assisted_suggestion",
-    evidenceSummary: "AI suggestion, unverified"
-  }]
-}), { category: "ai", capabilities: ["ai", "company"] });
+const aiProvider = provider(
+  "ai_contract",
+  async () => ({
+    records: [
+      {
+        company: "Suggested Co",
+        recordType: "assisted_suggestion",
+        evidenceSummary: "AI suggestion, unverified",
+      },
+    ],
+  }),
+  { category: "ai", capabilities: ["ai", "company"] },
+);
 const aiPage = await executeProviderSearch({
   provider: aiProvider,
   catalog: catalog(aiProvider),
   context: context(aiProvider.id),
   credential: { apiKey: "" },
   query,
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(aiPage.records[0]?.recordType, "assisted_suggestion");
 assert.equal(aiPage.records[0]?.sourceUrl, "");
@@ -405,7 +448,7 @@ const enrichmentProvider = defineProvider({
   networkPolicy: {
     allowedHosts: ["example.com"],
     allowedPathPrefixes: ["/api/"],
-    allowedMethods: ["GET"]
+    allowedMethods: ["GET"],
   },
   async health() {
     return { ok: true, message: "healthy" };
@@ -419,9 +462,9 @@ const enrichmentProvider = defineProvider({
       providerRecordId: `${domain}:buyer`,
       evidenceSummary: "Public contact record",
       matchedFields: ["officialWebsite", "contact", "contactInfo"],
-      confidence: 82
+      confidence: 82,
     };
-  }
+  },
 });
 const enrichmentResult = await executeProviderEnrich({
   provider: enrichmentProvider,
@@ -429,7 +472,7 @@ const enrichmentResult = await executeProviderEnrich({
   context: { ...context(enrichmentProvider.id), operation: "enrich" },
   credential: { apiKey: "" },
   domain: "acme.example",
-  onLogs() {}
+  onLogs() {},
 });
 assert.equal(enrichmentResult?.contactInfo, "buyer@acme.example");
 assert.equal(enrichmentResult?.confidence, 82);
@@ -442,38 +485,46 @@ const invalidEnrichmentProvider = {
   id: "invalid_enrichment_provider",
   async enrich() {
     return {} as never;
-  }
+  },
 };
-await expectCode(executeProviderEnrich({
-  provider: invalidEnrichmentProvider,
-  catalog: catalog(invalidEnrichmentProvider),
-  context: { ...context(invalidEnrichmentProvider.id), operation: "enrich" },
-  credential: { apiKey: "" },
-  domain: "acme.example",
-  onLogs() {}
-}), "PROVIDER_SCHEMA_CHANGED");
+await expectCode(
+  executeProviderEnrich({
+    provider: invalidEnrichmentProvider,
+    catalog: catalog(invalidEnrichmentProvider),
+    context: { ...context(invalidEnrichmentProvider.id), operation: "enrich" },
+    credential: { apiKey: "" },
+    domain: "acme.example",
+    onLogs() {},
+  }),
+  "PROVIDER_SCHEMA_CHANGED",
+);
 
 const rateLimitedEnrichmentProvider = {
   ...enrichmentProvider,
   id: "rate_limited_enrichment_provider",
   async enrich() {
-    throw providerHttpStatusError(new Response("", {
-      status: 429,
-      headers: { "retry-after": "30" }
-    }), "Enrichment Provider");
-  }
+    throw providerHttpStatusError(
+      new Response("", {
+        status: 429,
+        headers: { "retry-after": "30" },
+      }),
+      "Enrichment Provider",
+    );
+  },
 };
-await assert.rejects(executeProviderEnrich({
-  provider: rateLimitedEnrichmentProvider,
-  catalog: catalog(rateLimitedEnrichmentProvider),
-  context: { ...context(rateLimitedEnrichmentProvider.id), operation: "enrich" },
-  credential: { apiKey: "" },
-  domain: "acme.example",
-  onLogs() {}
-}), (error: unknown) =>
-  error instanceof ProviderContractError
-  && error.code === "PROVIDER_RATE_LIMITED"
-  && Boolean(error.retryAfterAt)
+await assert.rejects(
+  executeProviderEnrich({
+    provider: rateLimitedEnrichmentProvider,
+    catalog: catalog(rateLimitedEnrichmentProvider),
+    context: { ...context(rateLimitedEnrichmentProvider.id), operation: "enrich" },
+    credential: { apiKey: "" },
+    domain: "acme.example",
+    onLogs() {},
+  }),
+  (error: unknown) =>
+    error instanceof ProviderContractError &&
+    error.code === "PROVIDER_RATE_LIMITED" &&
+    Boolean(error.retryAfterAt),
 );
 
 const invalidHealthProvider = {
@@ -481,67 +532,96 @@ const invalidHealthProvider = {
   id: "invalid_health_provider",
   async health() {
     return { ok: true, message: "" };
-  }
+  },
 };
-await expectCode(executeProviderHealth({
-  provider: invalidHealthProvider,
-  catalog: catalog(invalidHealthProvider),
-  context: { ...context(invalidHealthProvider.id), operation: "health" },
-  credential: { apiKey: "" },
-  onLogs() {}
-}), "PROVIDER_SCHEMA_CHANGED");
+await expectCode(
+  executeProviderHealth({
+    provider: invalidHealthProvider,
+    catalog: catalog(invalidHealthProvider),
+    context: { ...context(invalidHealthProvider.id), operation: "health" },
+    credential: { apiKey: "" },
+    onLogs() {},
+  }),
+  "PROVIDER_SCHEMA_CHANGED",
+);
 
 const networkPolicy = {
   allowedHosts: ["api.example.com"],
   allowedPathPrefixes: ["/v1/"],
   allowedMethods: ["GET"] as Array<"GET" | "POST">,
-  redirectHosts: ["download.example.com"]
+  redirectHosts: ["download.example.com"],
 };
-assert.doesNotThrow(() => assertProviderBaseUrlAllowed("https://api.example.com/v1", networkPolicy));
+assert.doesNotThrow(() =>
+  assertProviderBaseUrlAllowed("https://api.example.com/v1", networkPolicy),
+);
 assert.throws(() => assertProviderBaseUrlAllowed("https://evil.example/v1", networkPolicy));
-assert.throws(() => assertProviderBaseUrlAllowed("https://api.example.com/v1?token=secret", networkPolicy));
-assert.doesNotThrow(() => assertProviderRequestAllowed("https://api.example.com/v1/search", "GET", networkPolicy));
-assert.throws(() => assertProviderRequestAllowed("https://api.example.com/admin", "GET", networkPolicy));
-assert.throws(() => assertProviderRequestAllowed("https://api.example.com/v1/search", "POST", networkPolicy));
-assert.throws(() => assertProviderRedirectAllowed(
-  "https://api.example.com/v1/search",
-  "https://unknown.example/v1/result",
-  networkPolicy
-));
-assert.doesNotThrow(() => assertProviderRedirectAllowed(
-  "https://api.example.com/v1/search",
-  "https://download.example.com/v1/result",
-  { ...networkPolicy, allowedPathPrefixes: ["/v1/"] }
-));
-assert.doesNotThrow(() => assertProviderRedirectAllowed(
-  "https://api.example.com/v1/search",
-  "https://api.example.com/en-US/search",
-  { ...networkPolicy, redirectPathPrefixes: ["/"] }
-));
-assert.throws(() => assertProviderRedirectAllowed(
-  "https://api.example.com/v1/search",
-  "https://api.example.com/admin",
-  networkPolicy
-));
-assert.throws(() => assertProviderRedirectAllowed(
-  "https://api.example.com/v1/search",
-  "https://download.example.com/v1/result",
-  networkPolicy,
-  true
-));
+assert.throws(() =>
+  assertProviderBaseUrlAllowed("https://api.example.com/v1?token=secret", networkPolicy),
+);
+assert.doesNotThrow(() =>
+  assertProviderRequestAllowed("https://api.example.com/v1/search", "GET", networkPolicy),
+);
+assert.throws(() =>
+  assertProviderRequestAllowed("https://api.example.com/admin", "GET", networkPolicy),
+);
+assert.throws(() =>
+  assertProviderRequestAllowed("https://api.example.com/v1/search", "POST", networkPolicy),
+);
+assert.throws(() =>
+  assertProviderRedirectAllowed(
+    "https://api.example.com/v1/search",
+    "https://unknown.example/v1/result",
+    networkPolicy,
+  ),
+);
+assert.doesNotThrow(() =>
+  assertProviderRedirectAllowed(
+    "https://api.example.com/v1/search",
+    "https://download.example.com/v1/result",
+    { ...networkPolicy, allowedPathPrefixes: ["/v1/"] },
+  ),
+);
+assert.doesNotThrow(() =>
+  assertProviderRedirectAllowed(
+    "https://api.example.com/v1/search",
+    "https://api.example.com/en-US/search",
+    { ...networkPolicy, redirectPathPrefixes: ["/"] },
+  ),
+);
+assert.throws(() =>
+  assertProviderRedirectAllowed(
+    "https://api.example.com/v1/search",
+    "https://api.example.com/admin",
+    networkPolicy,
+  ),
+);
+assert.throws(() =>
+  assertProviderRedirectAllowed(
+    "https://api.example.com/v1/search",
+    "https://download.example.com/v1/result",
+    networkPolicy,
+    true,
+  ),
+);
 
 let redirectTransportCalls = 0;
 setProviderHttpTestTransport(async (url) => {
   redirectTransportCalls += 1;
   return url.includes("api.example.com")
-    ? new Response("", { status: 302, headers: { location: "https://download.example.com/v1/result" } })
+    ? new Response("", {
+        status: 302,
+        headers: { location: "https://download.example.com/v1/result" },
+      })
     : new Response("ok", { status: 200 });
 });
 try {
   const redirectClient = createProviderHttpClient(networkPolicy);
-  await expectCode(redirectClient.fetch("https://api.example.com/v1/search", {
-    headers: { "Api-Key": "custom-provider-secret" }
-  }), "PROVIDER_POLICY_BLOCKED");
+  await expectCode(
+    redirectClient.fetch("https://api.example.com/v1/search", {
+      headers: { "Api-Key": "custom-provider-secret" },
+    }),
+    "PROVIDER_POLICY_BLOCKED",
+  );
   assert.equal(redirectTransportCalls, 1);
 } finally {
   setProviderHttpTestTransport(null);
@@ -550,7 +630,10 @@ try {
 setProviderHttpTestTransport(async (url) => {
   await new Promise((resolve) => setTimeout(resolve, 50));
   return url.includes("api.example.com")
-    ? new Response("", { status: 302, headers: { location: "https://download.example.com/v1/result" } })
+    ? new Response("", {
+        status: 302,
+        headers: { location: "https://download.example.com/v1/result" },
+      })
     : new Response("ok", { status: 200 });
 });
 try {
@@ -567,16 +650,16 @@ setProviderHttpTestTransport(async (url) => {
   sameHostLocaleRedirectCalls += 1;
   return url.endsWith("/v1/search")
     ? new Response("", {
-      status: 302,
-      headers: { location: "https://api.example.com/en-US/search" }
-    })
+        status: 302,
+        headers: { location: "https://api.example.com/en-US/search" },
+      })
     : new Response("ok", { status: 200 });
 });
 try {
   const localeRedirectClient = createProviderHttpClient({
     ...networkPolicy,
     redirectPathPrefixes: ["/"],
-    maxRedirects: 1
+    maxRedirects: 1,
   });
   const localeResponse = await localeRedirectClient.fetch("https://api.example.com/v1/search");
   assert.equal(localeResponse.status, 200);
@@ -590,34 +673,43 @@ for (const privateUrl of ["https://127.0.0.1/", "https://[::1]/", "https://[::ff
   const client = createProviderHttpClient({
     allowedHosts: [privateHost],
     allowedPathPrefixes: ["/"],
-    allowedMethods: ["GET"]
+    allowedMethods: ["GET"],
   });
   await expectCode(client.fetch(privateUrl), "PROVIDER_POLICY_BLOCKED");
 }
 const headerClient = createProviderHttpClient({
   allowedHosts: ["api.example.com"],
   allowedPathPrefixes: ["/"],
-  allowedMethods: ["GET"]
+  allowedMethods: ["GET"],
 });
-await expectCode(headerClient.fetch("https://api.example.com/", {
-  headers: { host: "evil.example" }
-}), "PROVIDER_POLICY_BLOCKED");
+await expectCode(
+  headerClient.fetch("https://api.example.com/", {
+    headers: { host: "evil.example" },
+  }),
+  "PROVIDER_POLICY_BLOCKED",
+);
 
 const policyLogs: ProviderRequestLog[] = [];
-const blockedNetworkProvider = provider("blocked_network_provider", async (_request, _credential, tools) => {
-  await tools.http.fetch("https://evil.example/api/search");
-  return { records: [] };
-});
-await expectCode(executeProviderSearch({
-  provider: blockedNetworkProvider,
-  catalog: catalog(blockedNetworkProvider),
-  context: context(blockedNetworkProvider.id),
-  credential: { apiKey: "" },
-  query,
-  onLogs(items) {
-    policyLogs.push(...items);
-  }
-}), "PROVIDER_POLICY_BLOCKED");
+const blockedNetworkProvider = provider(
+  "blocked_network_provider",
+  async (_request, _credential, tools) => {
+    await tools.http.fetch("https://evil.example/api/search");
+    return { records: [] };
+  },
+);
+await expectCode(
+  executeProviderSearch({
+    provider: blockedNetworkProvider,
+    catalog: catalog(blockedNetworkProvider),
+    context: context(blockedNetworkProvider.id),
+    credential: { apiKey: "" },
+    query,
+    onLogs(items) {
+      policyLogs.push(...items);
+    },
+  }),
+  "PROVIDER_POLICY_BLOCKED",
+);
 assert.equal(policyLogs.length, 1);
 assert.equal(policyLogs[0]?.httpStatus, 0);
 assert.equal(policyLogs[0]?.errorCode, "provider_policy_blocked");
@@ -625,24 +717,28 @@ assert.equal(policyLogs[0]?.errorCode, "provider_policy_blocked");
 const logs: ProviderRequestLog[] = [];
 const secret = "provider-key-should-never-appear";
 const email = "buyer@example.com";
-await withProviderRequestLogging({
-  teamId: "team_a",
-  ownerId: "owner_a",
-  providerId: "log_provider",
-  connectionId: "connection_log",
-  runId: "run_log",
-  runShardId: "run_log_provider",
-  requestFingerprint: providerRequestFingerprint({ secret, email }),
-  endpointCode: "search"
-}, async () => {
-  recordProviderHttpResult({
-    httpStatus: 200,
-    durationMs: 12,
-    responseSize: 128,
-    errorCode: "",
-    requestedAt: new Date().toISOString()
-  });
-}, (items) => logs.push(...items));
+await withProviderRequestLogging(
+  {
+    teamId: "team_a",
+    ownerId: "owner_a",
+    providerId: "log_provider",
+    connectionId: "connection_log",
+    runId: "run_log",
+    runShardId: "run_log_provider",
+    requestFingerprint: providerRequestFingerprint({ secret, email }),
+    endpointCode: "search",
+  },
+  async () => {
+    recordProviderHttpResult({
+      httpStatus: 200,
+      durationMs: 12,
+      responseSize: 128,
+      errorCode: "",
+      requestedAt: new Date().toISOString(),
+    });
+  },
+  (items) => logs.push(...items),
+);
 assert.equal(logs.length, 1);
 const serializedLogs = JSON.stringify(logs);
 assert.equal(serializedLogs.includes(secret), false);
@@ -677,12 +773,60 @@ assert.equal(providerMeta(getProvider("pdl")!).searchCapable, true);
 
 // 默认链资格：免费推荐源 + 已配置凭据的联系方式源；未配置/未启用/手动源/纯补全源一律排除
 const providerStatuses = [
-  { id: "anysearch", recommended: true, contactCapable: false, searchCapable: true, enabled: true, ready: true, accessMode: "api" },
-  { id: "hunter", recommended: false, contactCapable: true, searchCapable: false, enabled: true, ready: true, accessMode: "api" },
-  { id: "apollo", recommended: false, contactCapable: true, searchCapable: true, enabled: true, ready: true, accessMode: "api" },
-  { id: "pdl", recommended: false, contactCapable: true, searchCapable: true, enabled: true, ready: false, accessMode: "api" },
-  { id: "ai_search", recommended: false, contactCapable: true, searchCapable: true, enabled: true, ready: true, accessMode: "api" },
-  { id: "manual_source", recommended: true, contactCapable: false, searchCapable: true, enabled: true, ready: true, accessMode: "manual" }
+  {
+    id: "anysearch",
+    recommended: true,
+    contactCapable: false,
+    searchCapable: true,
+    enabled: true,
+    ready: true,
+    accessMode: "api",
+  },
+  {
+    id: "hunter",
+    recommended: false,
+    contactCapable: true,
+    searchCapable: false,
+    enabled: true,
+    ready: true,
+    accessMode: "api",
+  },
+  {
+    id: "apollo",
+    recommended: false,
+    contactCapable: true,
+    searchCapable: true,
+    enabled: true,
+    ready: true,
+    accessMode: "api",
+  },
+  {
+    id: "pdl",
+    recommended: false,
+    contactCapable: true,
+    searchCapable: true,
+    enabled: true,
+    ready: false,
+    accessMode: "api",
+  },
+  {
+    id: "ai_search",
+    recommended: false,
+    contactCapable: true,
+    searchCapable: true,
+    enabled: true,
+    ready: true,
+    accessMode: "api",
+  },
+  {
+    id: "manual_source",
+    recommended: true,
+    contactCapable: false,
+    searchCapable: true,
+    enabled: true,
+    ready: true,
+    accessMode: "manual",
+  },
 ];
 assert.deepEqual(defaultSearchProviderIdsFor(providerStatuses), ["anysearch", "apollo"]);
 
@@ -690,19 +834,34 @@ assert.deepEqual(defaultSearchProviderIdsFor(providerStatuses), ["anysearch", "a
 const hunterProvider = getProvider("hunter")!;
 setProviderHttpTestTransport(async (url) =>
   url.includes("/v2/domain-search")
-    ? new Response(JSON.stringify({
-      data: {
-        domain: "acme.example",
-        organization: "Acme GmbH",
-        country: "Germany",
-        emails: [
-          { value: "info@acme.example", position: "sales", confidence: 96 },
-          { value: "purchase@acme.example", first_name: "Pia", last_name: "Kaufmann", position: "Purchasing Manager", confidence: 70 },
-          { value: "ceo@acme.example", first_name: "Cara", last_name: "Chef", position: "CEO", confidence: 52 }
-        ]
-      }
-    }), { status: 200, headers: { "content-type": "application/json" } })
-    : new Response("", { status: 404 })
+    ? new Response(
+        JSON.stringify({
+          data: {
+            domain: "acme.example",
+            organization: "Acme GmbH",
+            country: "Germany",
+            emails: [
+              { value: "info@acme.example", position: "sales", confidence: 96 },
+              {
+                value: "purchase@acme.example",
+                first_name: "Pia",
+                last_name: "Kaufmann",
+                position: "Purchasing Manager",
+                confidence: 70,
+              },
+              {
+                value: "ceo@acme.example",
+                first_name: "Cara",
+                last_name: "Chef",
+                position: "CEO",
+                confidence: 52,
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      )
+    : new Response("", { status: 404 }),
 );
 try {
   const hunterEnrich = await executeProviderEnrich({
@@ -712,7 +871,7 @@ try {
     connection: adapterConnection(hunterProvider),
     credential: { apiKey: "test-key" },
     domain: "acme.example",
-    onLogs() {}
+    onLogs() {},
   });
   // CEO（tier 3）应压过 confidence 更高的 info@ sales（tier 0）
   assert.equal(hunterEnrich?.contact, "Cara Chef");
@@ -727,17 +886,43 @@ try {
 const apolloProvider = getProvider("apollo")!;
 setProviderHttpTestTransport(async (url) => {
   if (url.includes("mixed_companies/search")) {
-    return new Response(JSON.stringify({
-      organizations: [{ id: "org1", name: "Acme GmbH", primary_domain: "acme.example", country: "Germany", industry: "automation" }]
-    }), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(
+      JSON.stringify({
+        organizations: [
+          {
+            id: "org1",
+            name: "Acme GmbH",
+            primary_domain: "acme.example",
+            country: "Germany",
+            industry: "automation",
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
   }
   if (url.includes("mixed_people/search")) {
-    return new Response(JSON.stringify({
-      people: [
-        { id: "p1", name: "Sam Sales", title: "Sales Manager", email: "sam@acme.example", organization: { name: "Acme GmbH", primary_domain: "acme.example" } },
-        { id: "p2", name: "Paula Buyer", title: "Head of Purchasing", email: "paula@acme.example", organization: { name: "Acme GmbH", primary_domain: "acme.example" } }
-      ]
-    }), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(
+      JSON.stringify({
+        people: [
+          {
+            id: "p1",
+            name: "Sam Sales",
+            title: "Sales Manager",
+            email: "sam@acme.example",
+            organization: { name: "Acme GmbH", primary_domain: "acme.example" },
+          },
+          {
+            id: "p2",
+            name: "Paula Buyer",
+            title: "Head of Purchasing",
+            email: "paula@acme.example",
+            organization: { name: "Acme GmbH", primary_domain: "acme.example" },
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
   }
   return new Response("", { status: 404 });
 });
@@ -749,14 +934,20 @@ try {
     connection: adapterConnection(apolloProvider),
     credential: { apiKey: "test-key" },
     query,
-    onLogs() {}
+    onLogs() {},
   });
   assert.ok(apolloPage.records.length >= 2, "Apollo 应同时返回人员与公司候选");
   assert.equal(apolloPage.records[0]?.recordType, "contact_evidence");
   assert.equal(apolloPage.records[0]?.contact, "Paula Buyer");
   assert.equal(apolloPage.records[0]?.contactInfo, "paula@acme.example");
-  assert.equal(apolloPage.records.some((item) => item.contact === "Sam Sales"), true);
-  assert.equal(apolloPage.records.some((item) => item.recordType === "company_candidate"), true);
+  assert.equal(
+    apolloPage.records.some((item) => item.contact === "Sam Sales"),
+    true,
+  );
+  assert.equal(
+    apolloPage.records.some((item) => item.recordType === "company_candidate"),
+    true,
+  );
 } finally {
   setProviderHttpTestTransport(null);
 }
@@ -764,10 +955,20 @@ try {
 // Apollo enrich：按域名锁定公司后返回决策人邮箱
 setProviderHttpTestTransport(async (url) =>
   url.includes("mixed_people/search")
-    ? new Response(JSON.stringify({
-      people: [{ id: "p2", name: "Paula Buyer", title: "Purchasing Manager", email: "paula@acme.example" }]
-    }), { status: 200, headers: { "content-type": "application/json" } })
-    : new Response("", { status: 404 })
+    ? new Response(
+        JSON.stringify({
+          people: [
+            {
+              id: "p2",
+              name: "Paula Buyer",
+              title: "Purchasing Manager",
+              email: "paula@acme.example",
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      )
+    : new Response("", { status: 404 }),
 );
 try {
   const apolloEnrich = await executeProviderEnrich({
@@ -777,7 +978,7 @@ try {
     connection: adapterConnection(apolloProvider),
     credential: { apiKey: "test-key" },
     domain: "acme.example",
-    onLogs() {}
+    onLogs() {},
   });
   assert.equal(apolloEnrich?.contact, "Paula Buyer");
   assert.equal(apolloEnrich?.contactInfo, "paula@acme.example");
@@ -790,22 +991,37 @@ try {
 const pdlProvider = getProvider("pdl")!;
 setProviderHttpTestTransport(async (url) => {
   if (url.includes("/v5/company/search")) {
-    return new Response(JSON.stringify({
-      data: [{ id: "pdl_org", display_name: "Acme GmbH", website: "acme.example", industry: "automation" }]
-    }), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(
+      JSON.stringify({
+        data: [
+          {
+            id: "pdl_org",
+            display_name: "Acme GmbH",
+            website: "acme.example",
+            industry: "automation",
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
   }
   if (url.includes("/v5/person/search")) {
-    return new Response(JSON.stringify({
-      data: [{
-        id: "pdl_person",
-        full_name: "Uwe Einkauf",
-        job_title: "Procurement Director",
-        job_company_name: "Acme GmbH",
-        job_company_website: "acme.example",
-        work_email: "uwe@acme.example",
-        location_country: "germany"
-      }]
-    }), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(
+      JSON.stringify({
+        data: [
+          {
+            id: "pdl_person",
+            full_name: "Uwe Einkauf",
+            job_title: "Procurement Director",
+            job_company_name: "Acme GmbH",
+            job_company_website: "acme.example",
+            work_email: "uwe@acme.example",
+            location_country: "germany",
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
   }
   return new Response("", { status: 404 });
 });
@@ -817,12 +1033,15 @@ try {
     connection: adapterConnection(pdlProvider),
     credential: { apiKey: "test-key" },
     query,
-    onLogs() {}
+    onLogs() {},
   });
   assert.equal(pdlPage.records[0]?.recordType, "contact_evidence");
   assert.equal(pdlPage.records[0]?.contact, "Uwe Einkauf");
   assert.equal(pdlPage.records[0]?.contactInfo, "uwe@acme.example");
-  assert.equal(pdlPage.records.some((item) => item.recordType === "company_candidate"), true);
+  assert.equal(
+    pdlPage.records.some((item) => item.recordType === "company_candidate"),
+    true,
+  );
 } finally {
   setProviderHttpTestTransport(null);
 }
@@ -830,13 +1049,23 @@ try {
 // 人员搜索失败不能拖垮公司候选：降级为公司候选 + warning
 setProviderHttpTestTransport(async (url) =>
   url.includes("/v5/company/search")
-    ? new Response(JSON.stringify({
-      data: [{ id: "pdl_org", display_name: "Acme GmbH", website: "acme.example", industry: "automation" }]
-    }), { status: 200, headers: { "content-type": "application/json" } })
+    ? new Response(
+        JSON.stringify({
+          data: [
+            {
+              id: "pdl_org",
+              display_name: "Acme GmbH",
+              website: "acme.example",
+              industry: "automation",
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      )
     : new Response(JSON.stringify({ error: { message: "quota exceeded" } }), {
-      status: 429,
-      headers: { "content-type": "application/json", "retry-after": "30" }
-    })
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": "30" },
+      }),
 );
 try {
   const degradedPage = await executeProviderSearch({
@@ -846,11 +1075,14 @@ try {
     connection: adapterConnection(pdlProvider),
     credential: { apiKey: "test-key" },
     query,
-    onLogs() {}
+    onLogs() {},
   });
   assert.equal(degradedPage.records.length, 1);
   assert.equal(degradedPage.records[0]?.recordType, "company_candidate");
-  assert.equal(degradedPage.warnings.some((item) => item.includes("PDL 人员搜索降级")), true);
+  assert.equal(
+    degradedPage.warnings.some((item) => item.includes("PDL 人员搜索降级")),
+    true,
+  );
 } finally {
   setProviderHttpTestTransport(null);
 }

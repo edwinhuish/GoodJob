@@ -215,25 +215,51 @@ export interface KbTrainingCandidateInput {
  * 被判成两条，库立刻出现肉眼分不清的重复。
  */
 export function candidateFingerprint(kind: string, question: string, answer: string): string {
-  const normalize = (value: string): string => String(value ?? "").replace(/\s+/gu, " ").trim().toLowerCase();
+  const normalize = (value: string): string =>
+    String(value ?? "")
+      .replace(/\s+/gu, " ")
+      .trim()
+      .toLowerCase();
   const normalized = [kind, normalize(question), normalize(answer)].join("\u0000");
   return createHash("sha256").update(normalized).digest("hex").slice(0, 32);
 }
 
 const EMPTY_STATS: KbTrainingStats = {
-  segments: 0, candidates: 0, duplicates: 0, skipped: 0, cliCalls: 0, invented: 0
+  segments: 0,
+  candidates: 0,
+  duplicates: 0,
+  skipped: 0,
+  cliCalls: 0,
+  invented: 0,
 };
 
 interface RunRow extends RowDataPacket {
-  id: string; team_id: string; owner_id: string; kb_id: string | null; sources_json: unknown; status: string;
-  engine: string; model: string | null; stats_json: unknown; error_message: string | null;
-  progress_json?: unknown; cancel_requested?: number | null; pending_count?: number | string | null;
-  created_at: Date; finished_at: Date | null;
+  id: string;
+  team_id: string;
+  owner_id: string;
+  kb_id: string | null;
+  sources_json: unknown;
+  status: string;
+  engine: string;
+  model: string | null;
+  stats_json: unknown;
+  error_message: string | null;
+  progress_json?: unknown;
+  cancel_requested?: number | null;
+  pending_count?: number | string | null;
+  created_at: Date;
+  finished_at: Date | null;
 }
 
 interface KnowledgeBaseRow extends RowDataPacket {
-  id: string; team_id: string; owner_id: string; name: string; visibility: string;
-  run_id: string | null; created_at: Date; updated_at: Date;
+  id: string;
+  team_id: string;
+  owner_id: string;
+  name: string;
+  visibility: string;
+  run_id: string | null;
+  created_at: Date;
+  updated_at: Date;
 }
 
 /** 列表查询行：知识库 + 观众视角的派生列（JOIN users 取名、子查询数条目）。 */
@@ -244,17 +270,37 @@ interface KnowledgeBaseViewRow extends KnowledgeBaseRow {
 }
 
 interface CandidateRow extends RowDataPacket {
-  id: string; run_id: string; team_id: string; owner_id: string; kind: string;
-  question: string | null; answer: string | null; tags_json: unknown; languages_json: unknown;
-  confidence: string | number | null; source_type: string; source_ref_json: unknown;
-  rationale: string | null; gap_flag: number; fingerprint: string; status: string;
-  published_entry_id: string | null; reviewed_by: string | null; reviewed_at: Date | null;
+  id: string;
+  run_id: string;
+  team_id: string;
+  owner_id: string;
+  kind: string;
+  question: string | null;
+  answer: string | null;
+  tags_json: unknown;
+  languages_json: unknown;
+  confidence: string | number | null;
+  source_type: string;
+  source_ref_json: unknown;
+  rationale: string | null;
+  gap_flag: number;
+  fingerprint: string;
+  status: string;
+  published_entry_id: string | null;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
   created_at: Date;
 }
 
 interface GoldenRow extends RowDataPacket {
-  id: string; team_id: string; owner_id: string; question: string; expect_kinds: string | null;
-  expect_source_ref_json: unknown; enabled: number; created_at: Date;
+  id: string;
+  team_id: string;
+  owner_id: string;
+  question: string;
+  expect_kinds: string | null;
+  expect_source_ref_json: unknown;
+  enabled: number;
+  created_at: Date;
 }
 
 function iso(value: Date | string | null): string {
@@ -284,7 +330,10 @@ function mapRun(row: RunRow): KbTrainingRun {
     teamId: row.team_id,
     ownerId: row.owner_id,
     kbId: row.kb_id || "",
-    sourcesJson: typeof row.sources_json === "string" ? row.sources_json : JSON.stringify(row.sources_json ?? {}),
+    sourcesJson:
+      typeof row.sources_json === "string"
+        ? row.sources_json
+        : JSON.stringify(row.sources_json ?? {}),
     status: (row.status || "running") as KbTrainingRunStatus,
     engine: (row.engine || "none") as KbTrainingEngine,
     model: row.model || "",
@@ -293,7 +342,7 @@ function mapRun(row: RunRow): KbTrainingRun {
     pendingCount: Number(row.pending_count ?? 0),
     errorMessage: row.error_message || "",
     createdAt: iso(row.created_at),
-    finishedAt: iso(row.finished_at)
+    finishedAt: iso(row.finished_at),
   };
 }
 
@@ -311,7 +360,7 @@ function mapKnowledgeBase(row: KnowledgeBaseRow): KbKnowledgeBase {
     visibility: normalizeKbVisibility(row.visibility),
     runId: row.run_id || "",
     createdAt: iso(row.created_at),
-    updatedAt: iso(row.updated_at)
+    updatedAt: iso(row.updated_at),
   };
 }
 
@@ -336,7 +385,7 @@ function mapCandidate(row: CandidateRow): KbTrainingCandidate {
     publishedEntryId: row.published_entry_id || "",
     reviewedBy: row.reviewed_by || "",
     reviewedAt: iso(row.reviewed_at),
-    createdAt: iso(row.created_at)
+    createdAt: iso(row.created_at),
   };
 }
 
@@ -349,7 +398,7 @@ function mapGolden(row: GoldenRow): KbGoldenQuery {
     expectKinds: row.expect_kinds || "",
     expectSourceRef: parseJson<KbTrainingSourceRef | null>(row.expect_source_ref_json, null),
     enabled: row.enabled === 1,
-    createdAt: iso(row.created_at)
+    createdAt: iso(row.created_at),
   };
 }
 
@@ -358,22 +407,32 @@ function mapGolden(row: GoldenRow): KbGoldenQuery {
  * 所以要自己查 information_schema；直接 ALTER 会在第二次启动时抛 1060，
  * 那会让整个后端起不来（建表钩子在启动路径上）。
  */
-async function ensureKbColumn(pool: Pool, table: string, column: string, definition: string): Promise<void> {
+async function ensureKbColumn(
+  pool: Pool,
+  table: string,
+  column: string,
+  definition: string,
+): Promise<void> {
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT COUNT(*) AS count FROM information_schema.columns
      WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
-    [table, column]
+    [table, column],
   );
   if (Number(rows[0]?.count ?? 0) === 0) {
     await pool.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
   }
 }
 
-async function ensureKbIndex(pool: Pool, table: string, index: string, columns: string): Promise<void> {
+async function ensureKbIndex(
+  pool: Pool,
+  table: string,
+  index: string,
+  columns: string,
+): Promise<void> {
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT COUNT(*) AS count FROM information_schema.statistics
      WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?`,
-    [table, index]
+    [table, index],
   );
   if (Number(rows[0]?.count ?? 0) === 0) {
     await pool.query(`CREATE INDEX \`${index}\` ON \`${table}\` (${columns})`);
@@ -449,7 +508,12 @@ export async function ensureKbTrainingSchema(pool: Pool): Promise<void> {
   // 运行中进度 + 取消标记。长资料（200 段 ≈ 10 次 CLI 调用）不能只显示「运行中」：
   // 没有进度，用户分不清「在跑」和「卡死」，也就无法决定是否取消。
   await ensureKbColumn(pool, "kb_training_runs", "progress_json", "JSON NULL");
-  await ensureKbColumn(pool, "kb_training_runs", "cancel_requested", "TINYINT(1) NOT NULL DEFAULT 0");
+  await ensureKbColumn(
+    pool,
+    "kb_training_runs",
+    "cancel_requested",
+    "TINYINT(1) NOT NULL DEFAULT 0",
+  );
   // 知识库（训练成果的资产形态）。
   await pool.query(`
     CREATE TABLE IF NOT EXISTS kb_knowledge_bases (
@@ -497,15 +561,17 @@ export class MysqlKbTrainingRepository {
    */
   async createKnowledgeBase(input: KbKnowledgeBaseInput): Promise<KbKnowledgeBase> {
     const now = new Date();
-    const id = input.runId ? `kb_${input.runId.replace(/^kbr_/u, "")}` : `kb_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
+    const id = input.runId
+      ? `kb_${input.runId.replace(/^kbr_/u, "")}`
+      : `kb_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
     await this.pool.query(
       `INSERT INTO kb_knowledge_bases (id, team_id, owner_id, name, visibility, run_id, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, input.teamId, input.ownerId, input.name, input.visibility, input.runId, now, now]
+      [id, input.teamId, input.ownerId, input.name, input.visibility, input.runId, now, now],
     );
     await this.pool.query(
       `INSERT IGNORE INTO kb_user_knowledge_bases (user_id, team_id, kb_id, created_at) VALUES (?, ?, ?, ?)`,
-      [input.ownerId, input.teamId, id, now]
+      [input.ownerId, input.teamId, id, now],
     );
     return {
       id,
@@ -515,14 +581,14 @@ export class MysqlKbTrainingRepository {
       visibility: input.visibility,
       runId: input.runId,
       createdAt: now.toISOString(),
-      updatedAt: now.toISOString()
+      updatedAt: now.toISOString(),
     };
   }
 
   async getKnowledgeBase(id: string, teamId: string): Promise<KbKnowledgeBase | null> {
     const [rows] = await this.pool.query<KnowledgeBaseRow[]>(
       "SELECT * FROM kb_knowledge_bases WHERE id = ? AND team_id = ? LIMIT 1",
-      [id, teamId]
+      [id, teamId],
     );
     return rows[0] ? mapKnowledgeBase(rows[0]) : null;
   }
@@ -550,7 +616,7 @@ export class MysqlKbTrainingRepository {
         WHERE kb.team_id = ? AND (kb.owner_id = ? OR kb.visibility = 'team')
         ORDER BY kb.updated_at DESC
         LIMIT 200`,
-      [viewerId, teamId, viewerId]
+      [viewerId, teamId, viewerId],
     );
     return rows.map((row) => ({
       ...mapKnowledgeBase(row),
@@ -558,7 +624,7 @@ export class MysqlKbTrainingRepository {
       isOwner: row.owner_id === viewerId,
       enabled: Number(row.enabled_count ?? 0) > 0,
       entryCount: Number(row.entry_count ?? 0),
-      pendingCount: Number(row.pending_count ?? 0)
+      pendingCount: Number(row.pending_count ?? 0),
     }));
   }
 
@@ -570,7 +636,7 @@ export class MysqlKbTrainingRepository {
     id: string,
     teamId: string,
     ownerId: string,
-    patch: { name?: string; visibility?: KbKnowledgeBaseVisibility }
+    patch: { name?: string; visibility?: KbKnowledgeBaseVisibility },
   ): Promise<boolean> {
     const sets: string[] = [];
     const values: unknown[] = [];
@@ -587,7 +653,7 @@ export class MysqlKbTrainingRepository {
     values.push(new Date(), id, teamId, ownerId);
     const [result] = await this.pool.query<ResultSetHeader>(
       `UPDATE kb_knowledge_bases SET ${sets.join(", ")} WHERE id = ? AND team_id = ? AND owner_id = ?`,
-      values
+      values,
     );
     return Number(result.affectedRows ?? 0) > 0;
   }
@@ -596,10 +662,15 @@ export class MysqlKbTrainingRepository {
    * 回填「本库由哪一批训练产生」。仅创建者可写（与改名同判据），
    * 避免别人拿一个批次 id 把你的库认领走。
    */
-  async attachKnowledgeBaseRun(id: string, runId: string, teamId: string, ownerId: string): Promise<boolean> {
+  async attachKnowledgeBaseRun(
+    id: string,
+    runId: string,
+    teamId: string,
+    ownerId: string,
+  ): Promise<boolean> {
     const [result] = await this.pool.query<ResultSetHeader>(
       "UPDATE kb_knowledge_bases SET run_id = ?, updated_at = ? WHERE id = ? AND team_id = ? AND owner_id = ?",
-      [runId, new Date(), id, teamId, ownerId]
+      [runId, new Date(), id, teamId, ownerId],
     );
     return Number(result.affectedRows ?? 0) > 0;
   }
@@ -616,19 +687,23 @@ export class MysqlKbTrainingRepository {
       `SELECT c.published_entry_id FROM kb_training_candidates c
          JOIN kb_training_runs r ON r.id = c.run_id AND r.team_id = c.team_id
         WHERE c.team_id = ? AND r.kb_id = ? AND c.status = 'published' AND c.published_entry_id <> ''`,
-      [teamId, kbId]
+      [teamId, kbId],
     );
     return rows.map((row) => String(row.published_entry_id || "")).filter(Boolean);
   }
 
   /** 删除库后把该库候选退回 `approved`：与单条撤回同语义（插件侧已归档、CRM 保留留痕）。 */
-  async markCandidatesRevokedByKnowledgeBase(teamId: string, kbId: string, reviewedBy: string): Promise<void> {
+  async markCandidatesRevokedByKnowledgeBase(
+    teamId: string,
+    kbId: string,
+    reviewedBy: string,
+  ): Promise<void> {
     await this.pool.query(
       `UPDATE kb_training_candidates c
          JOIN kb_training_runs r ON r.id = c.run_id AND r.team_id = c.team_id
           SET c.status = 'approved', c.reviewed_by = ?, c.reviewed_at = ?
         WHERE c.team_id = ? AND r.kb_id = ? AND c.status = 'published'`,
-      [reviewedBy, new Date(), teamId, kbId]
+      [reviewedBy, new Date(), teamId, kbId],
     );
   }
 
@@ -642,14 +717,14 @@ export class MysqlKbTrainingRepository {
   async deleteKnowledgeBase(
     id: string,
     teamId: string,
-    ownerId: string
+    ownerId: string,
   ): Promise<{ deleted: boolean; runsDetached: number }> {
     const connection = await this.pool.getConnection();
     try {
       await connection.beginTransaction();
       const [rows] = await connection.query<RowDataPacket[]>(
         "SELECT owner_id FROM kb_knowledge_bases WHERE id = ? AND team_id = ? FOR UPDATE",
-        [id, teamId]
+        [id, teamId],
       );
       // 只有创建者能删：别人的公开库可以勾选启用，但不能被你删掉。
       if (!rows[0] || String(rows[0].owner_id) !== ownerId) {
@@ -659,9 +734,12 @@ export class MysqlKbTrainingRepository {
       await connection.query("DELETE FROM kb_user_knowledge_bases WHERE kb_id = ?", [id]);
       const [detached] = await connection.query<ResultSetHeader>(
         "UPDATE kb_training_runs SET kb_id = '' WHERE team_id = ? AND kb_id = ?",
-        [teamId, id]
+        [teamId, id],
       );
-      await connection.query("DELETE FROM kb_knowledge_bases WHERE id = ? AND team_id = ?", [id, teamId]);
+      await connection.query("DELETE FROM kb_knowledge_bases WHERE id = ? AND team_id = ?", [
+        id,
+        teamId,
+      ]);
       await connection.commit();
       return { deleted: true, runsDetached: Number(detached.affectedRows ?? 0) };
     } catch (error) {
@@ -673,9 +751,10 @@ export class MysqlKbTrainingRepository {
   }
 
   /** 当前账号的启用清单（顺序稳定，便于前端 diff）。 */
-  async listEnabledKnowledgeBaseIds(userId: string): Promise<string[]> {    const [rows] = await this.pool.query<RowDataPacket[]>(
+  async listEnabledKnowledgeBaseIds(userId: string): Promise<string[]> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT kb_id FROM kb_user_knowledge_bases WHERE user_id = ? ORDER BY created_at, kb_id",
-      [userId]
+      [userId],
     );
     return rows.map((row) => String(row.kb_id));
   }
@@ -688,7 +767,11 @@ export class MysqlKbTrainingRepository {
    *
    * 空清单是合法状态（= 不用任何知识库出稿），此时**仍会清空**，由 CRM 决定要不要提示。
    */
-  async setEnabledKnowledgeBases(userId: string, teamId: string, kbIds: string[]): Promise<string[]> {
+  async setEnabledKnowledgeBases(
+    userId: string,
+    teamId: string,
+    kbIds: string[],
+  ): Promise<string[]> {
     const unique = [...new Set(kbIds.filter(Boolean))];
     const now = new Date();
     const connection = await this.pool.getConnection();
@@ -698,7 +781,7 @@ export class MysqlKbTrainingRepository {
       for (const kbId of unique) {
         await connection.query(
           "INSERT IGNORE INTO kb_user_knowledge_bases (user_id, team_id, kb_id, created_at) VALUES (?, ?, ?, ?)",
-          [userId, teamId, kbId, now]
+          [userId, teamId, kbId, now],
         );
       }
       await connection.commit();
@@ -731,14 +814,25 @@ export class MysqlKbTrainingRepository {
       pendingCount: 0,
       errorMessage: "",
       createdAt: now.toISOString(),
-      finishedAt: ""
+      finishedAt: "",
     };
     await this.pool.query(
       `INSERT INTO kb_training_runs
         (id, team_id, owner_id, kb_id, sources_json, status, engine, model, stats_json, error_message, created_at, finished_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-      [run.id, run.teamId, run.ownerId, run.kbId, run.sourcesJson, run.status, run.engine, run.model,
-        JSON.stringify(run.stats), run.errorMessage, now]
+      [
+        run.id,
+        run.teamId,
+        run.ownerId,
+        run.kbId,
+        run.sourcesJson,
+        run.status,
+        run.engine,
+        run.model,
+        JSON.stringify(run.stats),
+        run.errorMessage,
+        now,
+      ],
     );
     return run;
   }
@@ -746,12 +840,26 @@ export class MysqlKbTrainingRepository {
   /** 收尾：把**实际生效**的引擎/模型与账本落库。降级不隐藏，engine='none' 也要如实写。 */
   async finishRun(
     id: string,
-    patch: { status: KbTrainingRunStatus; engine: KbTrainingEngine; model: string; stats: KbTrainingStats; errorMessage?: string }
+    patch: {
+      status: KbTrainingRunStatus;
+      engine: KbTrainingEngine;
+      model: string;
+      stats: KbTrainingStats;
+      errorMessage?: string;
+    },
   ): Promise<void> {
     await this.pool.query(
       `UPDATE kb_training_runs SET status = ?, engine = ?, model = ?, stats_json = ?, error_message = ?, finished_at = ?
        WHERE id = ?`,
-      [patch.status, patch.engine, patch.model, JSON.stringify(patch.stats), patch.errorMessage || "", new Date(), id]
+      [
+        patch.status,
+        patch.engine,
+        patch.model,
+        JSON.stringify(patch.stats),
+        patch.errorMessage || "",
+        new Date(),
+        id,
+      ],
     );
   }
 
@@ -763,7 +871,7 @@ export class MysqlKbTrainingRepository {
       `SELECT r.*, (SELECT COUNT(*) FROM kb_training_candidates c
                     WHERE c.run_id = r.id AND c.team_id = r.team_id AND c.status = 'pending') AS pending_count
        FROM kb_training_runs r WHERE r.team_id = ? ORDER BY r.created_at DESC LIMIT ${capped}`,
-      [teamId]
+      [teamId],
     );
     return rows.map(mapRun);
   }
@@ -773,7 +881,7 @@ export class MysqlKbTrainingRepository {
       `SELECT r.*, (SELECT COUNT(*) FROM kb_training_candidates c
                     WHERE c.run_id = r.id AND c.team_id = r.team_id AND c.status = 'pending') AS pending_count
        FROM kb_training_runs r WHERE r.id = ? AND r.team_id = ? LIMIT 1`,
-      [id, teamId]
+      [id, teamId],
     );
     return rows[0] ? mapRun(rows[0]) : null;
   }
@@ -784,7 +892,8 @@ export class MysqlKbTrainingRepository {
    */
   async saveRunProgress(id: string, progress: KbTrainingProgress): Promise<void> {
     await this.pool.query("UPDATE kb_training_runs SET progress_json = ? WHERE id = ?", [
-      JSON.stringify(progress), id
+      JSON.stringify(progress),
+      id,
     ]);
   }
 
@@ -792,7 +901,7 @@ export class MysqlKbTrainingRepository {
   async requestRunCancel(id: string, teamId: string): Promise<boolean> {
     const [result] = await this.pool.query<ResultSetHeader>(
       "UPDATE kb_training_runs SET cancel_requested = 1 WHERE id = ? AND team_id = ? AND status = 'running'",
-      [id, teamId]
+      [id, teamId],
     );
     return result.affectedRows > 0;
   }
@@ -800,20 +909,24 @@ export class MysqlKbTrainingRepository {
   async isRunCancelRequested(id: string): Promise<boolean> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT cancel_requested FROM kb_training_runs WHERE id = ? LIMIT 1",
-      [id]
+      [id],
     );
     return Number(rows[0]?.cancel_requested ?? 0) === 1;
   }
 
   /** 某个知识库里**已发布**的条目（知识库详情弹窗用）：逐条可撤回，不再只能看一个总数。 */
-  async listPublishedCandidatesByKnowledgeBase(teamId: string, kbId: string, limit = 200): Promise<KbTrainingCandidate[]> {
+  async listPublishedCandidatesByKnowledgeBase(
+    teamId: string,
+    kbId: string,
+    limit = 200,
+  ): Promise<KbTrainingCandidate[]> {
     const capped = Math.min(Math.max(limit, 1), 500);
     const [rows] = await this.pool.query<CandidateRow[]>(
       `SELECT c.* FROM kb_training_candidates c
        JOIN kb_training_runs r ON r.id = c.run_id AND r.team_id = c.team_id
        WHERE c.team_id = ? AND r.kb_id = ? AND c.status = 'published'
        ORDER BY c.created_at DESC LIMIT ${capped}`,
-      [teamId, kbId]
+      [teamId, kbId],
     );
     return rows.map(mapCandidate);
   }
@@ -828,7 +941,7 @@ export class MysqlKbTrainingRepository {
     const placeholders = ids.map(() => "?").join(", ");
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT id, kb_id FROM kb_training_runs WHERE team_id = ? AND id IN (${placeholders})`,
-      [teamId, ...ids]
+      [teamId, ...ids],
     );
     return new Map(rows.map((row) => [String(row.id), String(row.kb_id || "")]));
   }
@@ -841,7 +954,9 @@ export class MysqlKbTrainingRepository {
    * 入池。撞 `(team_id, fingerprint)` 时返回既有那条 —— 反复训练同一份资料
    * 不该让库膨胀（与插件侧 save() 的幂等姿态一致）。
    */
-  async insertCandidate(input: KbTrainingCandidateInput): Promise<{ candidate: KbTrainingCandidate; duplicate: boolean }> {
+  async insertCandidate(
+    input: KbTrainingCandidateInput,
+  ): Promise<{ candidate: KbTrainingCandidate; duplicate: boolean }> {
     const existing = await this.findCandidateByFingerprint(input.teamId, input.fingerprint);
     if (existing) return { candidate: existing, duplicate: true };
     const now = new Date();
@@ -852,10 +967,25 @@ export class MysqlKbTrainingRepository {
          source_type, source_ref_json, rationale, gap_flag, fingerprint, status, published_entry_id,
          reviewed_by, reviewed_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', NULL, ?)`,
-      [id, input.runId, input.teamId, input.ownerId, input.kind, input.question, input.answer,
-        JSON.stringify(input.tags), JSON.stringify(input.languages), input.confidence,
-        input.sourceType, input.sourceRef ? JSON.stringify(input.sourceRef) : null, input.rationale,
-        input.gapFlag ? 1 : 0, input.fingerprint, input.status, now]
+      [
+        id,
+        input.runId,
+        input.teamId,
+        input.ownerId,
+        input.kind,
+        input.question,
+        input.answer,
+        JSON.stringify(input.tags),
+        JSON.stringify(input.languages),
+        input.confidence,
+        input.sourceType,
+        input.sourceRef ? JSON.stringify(input.sourceRef) : null,
+        input.rationale,
+        input.gapFlag ? 1 : 0,
+        input.fingerprint,
+        input.status,
+        now,
+      ],
     );
     const created = await this.getCandidate(id, input.teamId);
     // 理论上不会为空；真为空说明写库与回读之间发生了竞态，此处如实抛错而不是返回假对象。
@@ -863,10 +993,13 @@ export class MysqlKbTrainingRepository {
     return { candidate: created, duplicate: false };
   }
 
-  async findCandidateByFingerprint(teamId: string, fingerprint: string): Promise<KbTrainingCandidate | null> {
+  async findCandidateByFingerprint(
+    teamId: string,
+    fingerprint: string,
+  ): Promise<KbTrainingCandidate | null> {
     const [rows] = await this.pool.query<CandidateRow[]>(
       "SELECT * FROM kb_training_candidates WHERE team_id = ? AND fingerprint = ? LIMIT 1",
-      [teamId, fingerprint]
+      [teamId, fingerprint],
     );
     return rows[0] ? mapCandidate(rows[0]) : null;
   }
@@ -874,27 +1007,43 @@ export class MysqlKbTrainingRepository {
   async getCandidate(id: string, teamId: string): Promise<KbTrainingCandidate | null> {
     const [rows] = await this.pool.query<CandidateRow[]>(
       "SELECT * FROM kb_training_candidates WHERE id = ? AND team_id = ? LIMIT 1",
-      [id, teamId]
+      [id, teamId],
     );
     return rows[0] ? mapCandidate(rows[0]) : null;
   }
 
   async listCandidates(
     teamId: string,
-    filter: { status?: string; runId?: string; kind?: string; gapOnly?: boolean; limit?: number; offset?: number } = {}
+    filter: {
+      status?: string;
+      runId?: string;
+      kind?: string;
+      gapOnly?: boolean;
+      limit?: number;
+      offset?: number;
+    } = {},
   ): Promise<KbTrainingCandidate[]> {
     const conditions = ["team_id = ?"];
     const params: unknown[] = [teamId];
-    if (filter.status && filter.status !== "all") { conditions.push("status = ?"); params.push(filter.status); }
-    if (filter.runId) { conditions.push("run_id = ?"); params.push(filter.runId); }
-    if (filter.kind && filter.kind !== "all") { conditions.push("kind = ?"); params.push(filter.kind); }
+    if (filter.status && filter.status !== "all") {
+      conditions.push("status = ?");
+      params.push(filter.status);
+    }
+    if (filter.runId) {
+      conditions.push("run_id = ?");
+      params.push(filter.runId);
+    }
+    if (filter.kind && filter.kind !== "all") {
+      conditions.push("kind = ?");
+      params.push(filter.kind);
+    }
     if (filter.gapOnly) conditions.push("gap_flag = 1");
     const limit = Math.min(Math.max(filter.limit ?? 20, 1), 100);
     const offset = Math.max(filter.offset ?? 0, 0);
     const [rows] = await this.pool.query<CandidateRow[]>(
       `SELECT * FROM kb_training_candidates WHERE ${conditions.join(" AND ")}
        ORDER BY (confidence IS NULL), confidence DESC, created_at DESC LIMIT ${limit} OFFSET ${offset}`,
-      params
+      params,
     );
     return rows.map(mapCandidate);
   }
@@ -906,15 +1055,21 @@ export class MysqlKbTrainingRepository {
     const placeholders = unique.map(() => "?").join(", ");
     const [rows] = await this.pool.query<CandidateRow[]>(
       `SELECT * FROM kb_training_candidates WHERE team_id = ? AND id IN (${placeholders})`,
-      [teamId, ...unique]
+      [teamId, ...unique],
     );
     return rows.map(mapCandidate);
   }
 
   async countCandidatesByRun(
     teamId: string,
-    runId: string
-  ): Promise<{ total: number; pending: number; approved: number; rejected: number; published: number }> {
+    runId: string,
+  ): Promise<{
+    total: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+    published: number;
+  }> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT COUNT(*) AS total,
               SUM(status = 'pending') AS pending,
@@ -922,15 +1077,17 @@ export class MysqlKbTrainingRepository {
               SUM(status = 'rejected') AS rejected,
               SUM(status = 'published') AS published
        FROM kb_training_candidates WHERE team_id = ? AND run_id = ?`,
-      [teamId, runId]
+      [teamId, runId],
     );
-    const row = rows[0] as {
-      total?: number;
-      pending?: number | null;
-      approved?: number | null;
-      rejected?: number | null;
-      published?: number | null;
-    } | undefined;
+    const row = rows[0] as
+      | {
+          total?: number;
+          pending?: number | null;
+          approved?: number | null;
+          rejected?: number | null;
+          published?: number | null;
+        }
+      | undefined;
     // 四态全给：界面那行「待确认 / 已确认 / 已发布 / 已丢弃」按状态数对齐，
     // 少给一个就会让界面上的数字恒为 0（曾经只给了 pending/published）。
     return {
@@ -938,7 +1095,7 @@ export class MysqlKbTrainingRepository {
       pending: Number(row?.pending ?? 0),
       approved: Number(row?.approved ?? 0),
       rejected: Number(row?.rejected ?? 0),
-      published: Number(row?.published ?? 0)
+      published: Number(row?.published ?? 0),
     };
   }
 
@@ -948,7 +1105,7 @@ export class MysqlKbTrainingRepository {
     ids: string[],
     action: "confirm" | "drop",
     edits: Array<{ id: string; question?: string; answer?: string; tags?: string[] }>,
-    reviewedBy: string
+    reviewedBy: string,
   ): Promise<KbTrainingCandidate[]> {
     const targets = await this.listCandidatesByIds(teamId, ids);
     const editMap = new Map(edits.map((edit) => [edit.id, edit]));
@@ -969,7 +1126,17 @@ export class MysqlKbTrainingRepository {
       await this.pool.query(
         `UPDATE kb_training_candidates SET question = ?, answer = ?, tags_json = ?, fingerprint = ?,
            status = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ? AND team_id = ?`,
-        [question, answer, JSON.stringify(tags), fingerprint, status, reviewedBy, new Date(), target.id, teamId]
+        [
+          question,
+          answer,
+          JSON.stringify(tags),
+          fingerprint,
+          status,
+          reviewedBy,
+          new Date(),
+          target.id,
+          teamId,
+        ],
       );
       const fresh = await this.getCandidate(target.id, teamId);
       if (fresh) updated.push(fresh);
@@ -977,11 +1144,16 @@ export class MysqlKbTrainingRepository {
     return updated;
   }
 
-  async markCandidatePublished(id: string, teamId: string, publishedEntryId: string, reviewedBy: string): Promise<void> {
+  async markCandidatePublished(
+    id: string,
+    teamId: string,
+    publishedEntryId: string,
+    reviewedBy: string,
+  ): Promise<void> {
     await this.pool.query(
       `UPDATE kb_training_candidates SET status = 'published', published_entry_id = ?, reviewed_by = ?, reviewed_at = ?
        WHERE id = ? AND team_id = ?`,
-      [publishedEntryId, reviewedBy, new Date(), id, teamId]
+      [publishedEntryId, reviewedBy, new Date(), id, teamId],
     );
   }
 
@@ -990,7 +1162,7 @@ export class MysqlKbTrainingRepository {
     await this.pool.query(
       `UPDATE kb_training_candidates SET status = 'approved', reviewed_by = ?, reviewed_at = ?
        WHERE id = ? AND team_id = ?`,
-      [reviewedBy, new Date(), id, teamId]
+      [reviewedBy, new Date(), id, teamId],
     );
   }
 
@@ -1001,19 +1173,32 @@ export class MysqlKbTrainingRepository {
   async listGolden(teamId: string, enabledOnly = true): Promise<KbGoldenQuery[]> {
     const [rows] = await this.pool.query<GoldenRow[]>(
       `SELECT * FROM kb_golden_queries WHERE team_id = ?${enabledOnly ? " AND enabled = 1" : ""} ORDER BY created_at ASC`,
-      [teamId]
+      [teamId],
     );
     return rows.map(mapGolden);
   }
 
-  async insertGolden(input: { teamId: string; ownerId: string; question: string; expectKinds: string; expectSourceRef?: KbTrainingSourceRef | null }): Promise<KbGoldenQuery> {
+  async insertGolden(input: {
+    teamId: string;
+    ownerId: string;
+    question: string;
+    expectKinds: string;
+    expectSourceRef?: KbTrainingSourceRef | null;
+  }): Promise<KbGoldenQuery> {
     const now = new Date();
     const id = `kbg_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
     await this.pool.query(
       `INSERT INTO kb_golden_queries (id, team_id, owner_id, question, expect_kinds, expect_source_ref_json, enabled, created_at)
        VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
-      [id, input.teamId, input.ownerId, input.question, input.expectKinds || "",
-        input.expectSourceRef ? JSON.stringify(input.expectSourceRef) : null, now]
+      [
+        id,
+        input.teamId,
+        input.ownerId,
+        input.question,
+        input.expectKinds || "",
+        input.expectSourceRef ? JSON.stringify(input.expectSourceRef) : null,
+        now,
+      ],
     );
     return {
       id,
@@ -1023,7 +1208,7 @@ export class MysqlKbTrainingRepository {
       expectKinds: input.expectKinds || "",
       expectSourceRef: input.expectSourceRef ?? null,
       enabled: true,
-      createdAt: now.toISOString()
+      createdAt: now.toISOString(),
     };
   }
 }

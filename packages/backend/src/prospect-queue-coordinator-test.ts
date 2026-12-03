@@ -5,7 +5,7 @@ import {
   type ProspectQueueBackend,
   type ProspectQueueEnqueueOptions,
   type ProspectQueueSignal,
-  type ProspectQueueSignalKind
+  type ProspectQueueSignalKind,
 } from "./prospect-queue-coordinator.js";
 import type { CrmStore } from "./store.js";
 
@@ -19,16 +19,11 @@ class FakeQueueBackend implements ProspectQueueBackend {
   readonly mode = "fake_bullmq";
   readonly enqueued: EnqueuedSignal[] = [];
   failAgentJobId = "";
-  private handler: ((
-    signal: ProspectQueueSignal,
-    kind: ProspectQueueSignalKind
-  ) => Promise<void>) | null = null;
+  private handler:
+    ((signal: ProspectQueueSignal, kind: ProspectQueueSignalKind) => Promise<void>) | null = null;
 
   async start(
-    handler: (
-      signal: ProspectQueueSignal,
-      kind: ProspectQueueSignalKind
-    ) => Promise<void>
+    handler: (signal: ProspectQueueSignal, kind: ProspectQueueSignalKind) => Promise<void>,
   ) {
     this.handler = handler;
   }
@@ -36,7 +31,7 @@ class FakeQueueBackend implements ProspectQueueBackend {
   async enqueue(
     kind: ProspectQueueSignalKind,
     signal: ProspectQueueSignal,
-    options: ProspectQueueEnqueueOptions
+    options: ProspectQueueEnqueueOptions,
   ) {
     if (signal.agentJobId === this.failAgentJobId) {
       const error = new Error("queue unavailable");
@@ -46,14 +41,11 @@ class FakeQueueBackend implements ProspectQueueBackend {
     this.enqueued.push({
       kind,
       signal: { ...signal },
-      options: { ...options }
+      options: { ...options },
     });
   }
 
-  async emit(
-    signal: ProspectQueueSignal,
-    kind: ProspectQueueSignalKind = "execution"
-  ) {
+  async emit(signal: ProspectQueueSignal, kind: ProspectQueueSignalKind = "execution") {
     await this.handler?.(signal, kind);
   }
 
@@ -73,40 +65,40 @@ const store = {
       id: "run_ready",
       teamId,
       ownerId,
-      status: "queued"
+      status: "queued",
     },
     {
       id: "run_delayed",
       teamId,
       ownerId,
-      status: "running"
+      status: "running",
     },
     {
       id: "run_dead",
       teamId,
       ownerId,
-      status: "failed"
-    }
+      status: "failed",
+    },
   ],
   prospectRunShards: [
     {
       id: "shard_ready",
       teamId,
       runId: "run_ready",
-      status: "queued"
+      status: "queued",
     },
     {
       id: "shard_delayed",
       teamId,
       runId: "run_delayed",
-      status: "retry_scheduled"
+      status: "retry_scheduled",
     },
     {
       id: "shard_dead",
       teamId,
       runId: "run_dead",
-      status: "failed"
-    }
+      status: "failed",
+    },
   ],
   agentJobs: [
     {
@@ -117,7 +109,7 @@ const store = {
       attemptCount: 0,
       nextAttemptAt: "",
       finishedAt: "",
-      createdAt: now
+      createdAt: now,
     },
     {
       id: "job_delayed",
@@ -127,7 +119,7 @@ const store = {
       attemptCount: 2,
       nextAttemptAt: delayedAt,
       finishedAt: "",
-      createdAt: now
+      createdAt: now,
     },
     {
       id: "job_dead",
@@ -137,8 +129,8 @@ const store = {
       attemptCount: 5,
       nextAttemptAt: "",
       finishedAt: delayedAt,
-      createdAt: now
-    }
+      createdAt: now,
+    },
   ],
   prospectRunQueueChildBindings: [
     {
@@ -146,26 +138,26 @@ const store = {
       ownerId,
       runId: "run_ready",
       shardId: "shard_ready",
-      jobId: "job_ready"
+      jobId: "job_ready",
     },
     {
       teamId,
       ownerId,
       runId: "run_delayed",
       shardId: "shard_delayed",
-      jobId: "job_delayed"
+      jobId: "job_delayed",
     },
     {
       teamId,
       ownerId,
       runId: "run_dead",
       shardId: "shard_dead",
-      jobId: "job_dead"
-    }
+      jobId: "job_dead",
+    },
   ],
   async readBarrier() {
     // The fake store has no persistence queue.
-  }
+  },
 } as unknown as CrmStore;
 
 const backend = new FakeQueueBackend();
@@ -177,21 +169,15 @@ const coordinator = new ProspectQueueCoordinator({
   syncIntervalMs: 60_000,
   onWake(agentJobId) {
     woken.push(agentJobId);
-  }
+  },
 });
 
 await coordinator.start();
 
 assert.equal(backend.enqueued.length, 3);
-const ready = backend.enqueued.find((item) =>
-  item.signal.agentJobId === "job_ready"
-);
-const delayed = backend.enqueued.find((item) =>
-  item.signal.agentJobId === "job_delayed"
-);
-const dead = backend.enqueued.find((item) =>
-  item.signal.agentJobId === "job_dead"
-);
+const ready = backend.enqueued.find((item) => item.signal.agentJobId === "job_ready");
+const delayed = backend.enqueued.find((item) => item.signal.agentJobId === "job_delayed");
+const dead = backend.enqueued.find((item) => item.signal.agentJobId === "job_dead");
 assert.ok(ready);
 assert.ok(delayed);
 assert.ok(dead);
@@ -208,13 +194,11 @@ for (const item of backend.enqueued) {
   assert.ok(!JSON.stringify(item).includes(ownerId));
 }
 
-const firstSignalIds = backend.enqueued.map((item) =>
-  item.options.signalId
-);
+const firstSignalIds = backend.enqueued.map((item) => item.options.signalId);
 await coordinator.synchronize();
 assert.deepEqual(
   backend.enqueued.slice(3).map((item) => item.options.signalId),
-  firstSignalIds
+  firstSignalIds,
 );
 
 await backend.emit({ agentJobId: "unknown_job" });
@@ -223,46 +207,30 @@ assert.deepEqual(woken, []);
 await backend.emit({ agentJobId: "job_ready" });
 assert.deepEqual(woken, ["job_ready"]);
 
-store.agentJobs.find((item) => item.id === "job_ready")!.status =
-  "succeeded";
+store.agentJobs.find((item) => item.id === "job_ready")!.status = "succeeded";
 await backend.emit({ agentJobId: "job_ready" });
 assert.deepEqual(woken, ["job_ready"]);
 
 backend.failAgentJobId = "job_delayed";
 await coordinator.synchronize();
 assert.equal(coordinator.status().degraded, true);
-assert.equal(
-  coordinator.status().lastErrorCode,
-  "TEST_QUEUE_UNAVAILABLE"
-);
+assert.equal(coordinator.status().lastErrorCode, "TEST_QUEUE_UNAVAILABLE");
 backend.failAgentJobId = "";
 await coordinator.synchronize();
 assert.equal(coordinator.status().degraded, false);
 assert.equal(coordinator.status().lastErrorCode, "");
 
-assert.equal(
-  validateProspectRedisUrl("redis://127.0.0.1:6379/0"),
-  "redis://127.0.0.1:6379/0"
-);
+assert.equal(validateProspectRedisUrl("redis://127.0.0.1:6379/0"), "redis://127.0.0.1:6379/0");
 assert.equal(
   validateProspectRedisUrl("rediss://user:password@example.test:6380/2"),
-  "rediss://user:password@example.test:6380/2"
+  "rediss://user:password@example.test:6380/2",
 );
-assert.throws(
-  () => validateProspectRedisUrl("https://example.test"),
-  /redis/
-);
-assert.throws(
-  () => validateProspectRedisUrl("redis://127.0.0.1/1/2"),
-  /REDIS_URL/
-);
+assert.throws(() => validateProspectRedisUrl("https://example.test"), /redis/);
+assert.throws(() => validateProspectRedisUrl("redis://127.0.0.1/1/2"), /REDIS_URL/);
 
 // 空转短路：没有任何 queued/running 运行时，synchronize 不得触发 readBarrier
 // （readBarrier = 搜索执行状态 24 张表整块重读 + 整个 store 深拷贝）
-const savedRuns = store.prospectSearchRuns.splice(
-  0,
-  store.prospectSearchRuns.length
-);
+const savedRuns = store.prospectSearchRuns.splice(0, store.prospectSearchRuns.length);
 let barrierCalls = 0;
 const originalBarrier = store.readBarrier;
 store.readBarrier = async () => {
@@ -279,11 +247,7 @@ await coordinator.synchronize();
 assert.ok(barrierCalls >= 1, "存在 running 运行时必须重载搜索执行状态");
 
 store.readBarrier = originalBarrier;
-store.prospectSearchRuns.splice(
-  0,
-  store.prospectSearchRuns.length,
-  ...savedRuns
-);
+store.prospectSearchRuns.splice(0, store.prospectSearchRuns.length, ...savedRuns);
 
 await coordinator.stop();
 

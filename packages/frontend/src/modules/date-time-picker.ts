@@ -17,7 +17,7 @@ const WEEK_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
 const QUICK_DAYS = [
   { label: "今天", offset: 0 },
   { label: "明天", offset: 1 },
-  { label: "后天", offset: 2 }
+  { label: "后天", offset: 2 },
 ];
 
 function pad(value: number) {
@@ -70,20 +70,32 @@ export function parseReminderValue(raw: string, now = new Date()): Date | null {
       Number(full[4] || 9),
       Number(full[5] || 0),
       0,
-      0
+      0,
     );
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
   const shortDate = text.match(/^(\d{1,2})[-/.](\d{1,2})\s+(\d{1,2}):(\d{1,2})/u);
   if (shortDate) {
-    const date = new Date(now.getFullYear(), Number(shortDate[1]) - 1, Number(shortDate[2]), Number(shortDate[3]), Number(shortDate[4]), 0, 0);
+    const date = new Date(
+      now.getFullYear(),
+      Number(shortDate[1]) - 1,
+      Number(shortDate[2]),
+      Number(shortDate[3]),
+      Number(shortDate[4]),
+      0,
+      0,
+    );
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
-  const relative = text.match(/^(今天|明天|后天|大后天)\s*(?:上午|下午|晚上|中午)?\s*(\d{1,2})\s*[:：点]\s*(\d{1,2})?/u);
+  const relative = text.match(
+    /^(今天|明天|后天|大后天)\s*(?:上午|下午|晚上|中午)?\s*(\d{1,2})\s*[:：点]\s*(\d{1,2})?/u,
+  );
   if (relative) {
-    const offset = { 今天: 0, 明天: 1, 后天: 2, 大后天: 3 }[relative[1] as "今天" | "明天" | "后天" | "大后天"];
+    const offset = { 今天: 0, 明天: 1, 后天: 2, 大后天: 3 }[
+      relative[1] as "今天" | "明天" | "后天" | "大后天"
+    ];
     const date = startOfDay(now);
     date.setDate(date.getDate() + offset);
     const isAfternoon = /下午|晚上/u.test(text);
@@ -113,7 +125,8 @@ export function formatReminderDisplay(raw: string, now = new Date()) {
   if (diff === 2) return `后天 ${time}`;
   if (diff === -1) return `昨天 ${time}`;
   if (diff > 2 && diff < 7) return `周${WEEK_LABELS[(date.getDay() + 6) % 7]} ${time}`;
-  if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`;
+  if (date.getFullYear() === now.getFullYear())
+    return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`;
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${time}`;
 }
 
@@ -181,7 +194,7 @@ export function openDateTimePicker(anchor: HTMLElement, options: DateTimePickerO
     view: new Date(initial.getFullYear(), initial.getMonth(), 1),
     selected: options.value === "" ? null : initial,
     hours: initial.getHours(),
-    minutes: initial.getMinutes()
+    minutes: initial.getMinutes(),
   };
 
   const popover = document.createElement("div");
@@ -197,7 +210,10 @@ export function openDateTimePicker(anchor: HTMLElement, options: DateTimePickerO
     return [...values].sort((left, right) => left - right);
   };
 
-  const selectedDayKey = () => (picker.selected ? `${picker.selected.getFullYear()}-${picker.selected.getMonth()}-${picker.selected.getDate()}` : "");
+  const selectedDayKey = () =>
+    picker.selected
+      ? `${picker.selected.getFullYear()}-${picker.selected.getMonth()}-${picker.selected.getDate()}`
+      : "";
 
   function render() {
     const year = picker.view.getFullYear();
@@ -212,14 +228,17 @@ export function openDateTimePicker(anchor: HTMLElement, options: DateTimePickerO
       const otherMonth = date.getMonth() !== month;
       const isToday = date.getTime() === today.getTime();
       const isPast = date.getTime() < today.getTime();
-      const isSelected = selectedDayKey() === `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+      const isSelected =
+        selectedDayKey() === `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
       const classes = [
         "dtp-cell",
         otherMonth ? "is-outside" : "",
         isToday ? "is-today" : "",
         isPast && !otherMonth ? "is-past" : "",
-        isSelected ? "is-selected" : ""
-      ].filter(Boolean).join(" ");
+        isSelected ? "is-selected" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
       return `<button type="button" class="${classes}" data-day="${formatReminderValue(date).slice(0, 10)}" ${otherMonth ? 'tabindex="-1"' : ""} aria-pressed="${isSelected}">${date.getDate()}</button>`;
     }).join("");
 
@@ -229,7 +248,10 @@ export function openDateTimePicker(anchor: HTMLElement, options: DateTimePickerO
 
     // 快捷按钮的高亮：选中的日期正好是「今天 / 明天 / 后天 / 下周一」时就点亮，一眼能看出当前落点。
     const chipHtml = (value: string, label: string) => {
-      const active = picker.selected ? formatReminderValue(quickDate(value)).slice(0, 10) === formatReminderValue(picker.selected).slice(0, 10) : false;
+      const active = picker.selected
+        ? formatReminderValue(quickDate(value)).slice(0, 10) ===
+          formatReminderValue(picker.selected).slice(0, 10)
+        : false;
       return `<button type="button" class="dtp-chip${active ? " is-active" : ""}" data-quick="${value}" aria-pressed="${active}">${label}</button>`;
     };
 
@@ -253,7 +275,12 @@ export function openDateTimePicker(anchor: HTMLElement, options: DateTimePickerO
           </select>
           <i>:</i>
           <select class="dtp-select" data-time="minute" aria-label="分钟">
-            ${minuteOptions().map((minute) => `<option value="${minute}" ${minute === picker.minutes ? "selected" : ""}>${pad(minute)}</option>`).join("")}
+            ${minuteOptions()
+              .map(
+                (minute) =>
+                  `<option value="${minute}" ${minute === picker.minutes ? "selected" : ""}>${pad(minute)}</option>`,
+              )
+              .join("")}
           </select>
         </div>
         <button type="button" class="dtp-now" data-now>此刻</button>
@@ -277,14 +304,17 @@ export function openDateTimePicker(anchor: HTMLElement, options: DateTimePickerO
     const viewportHeight = window.innerHeight;
     const left = Math.min(Math.max(8, rect.left), Math.max(8, viewportWidth - width - 8));
     let top = rect.bottom + gap;
-    if (top + height > viewportHeight - 8 && rect.top - gap - height > 8) top = rect.top - gap - height;
+    if (top + height > viewportHeight - 8 && rect.top - gap - height > 8)
+      top = rect.top - gap - height;
     popover.style.left = `${Math.round(left)}px`;
     popover.style.top = `${Math.round(Math.max(8, top))}px`;
     anchor.classList.add("is-open");
   }
 
   function commit() {
-    const target = picker.selected ? withTime(picker.selected, picker.hours, picker.minutes) : withTime(new Date(), picker.hours, picker.minutes);
+    const target = picker.selected
+      ? withTime(picker.selected, picker.hours, picker.minutes)
+      : withTime(new Date(), picker.hours, picker.minutes);
     options.onConfirm(formatReminderValue(target));
     close();
   }
@@ -323,7 +353,11 @@ export function openDateTimePicker(anchor: HTMLElement, options: DateTimePickerO
     const target = event.target as HTMLElement;
     const nav = target.closest<HTMLElement>("[data-nav]");
     if (nav) {
-      picker.view = new Date(picker.view.getFullYear(), picker.view.getMonth() + Number(nav.dataset.nav || 1), 1);
+      picker.view = new Date(
+        picker.view.getFullYear(),
+        picker.view.getMonth() + Number(nav.dataset.nav || 1),
+        1,
+      );
       render();
       return;
     }
@@ -421,7 +455,7 @@ export function bindDateTimeField(trigger: HTMLElement | null, input: HTMLInputE
       onClear: () => {
         input.value = "";
         sync();
-      }
+      },
     });
   });
   sync();

@@ -10,9 +10,11 @@ import { spawn } from "node:child_process";
 
 // 仓库根目录：本文件位于 build/，向上一级即根。
 export const PROJECT_ROOT =
-  process.env.GOODJOB_PROJECT_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  process.env.GOODJOB_PROJECT_ROOT ||
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const DIST_DIR = path.join(PROJECT_ROOT, "dist-packages");
-export const CACHE_ROOT = process.env.GOODJOB_RUNTIME_CACHE || path.join(PROJECT_ROOT, ".runtime-cache");
+export const CACHE_ROOT =
+  process.env.GOODJOB_RUNTIME_CACHE || path.join(PROJECT_ROOT, ".runtime-cache");
 export const NODE_BIN = process.env.GOODJOB_NODE_BIN || "node";
 export const PNPM_BIN = process.env.GOODJOB_PNPM_BIN || "pnpm";
 export const NPM_BIN = process.env.GOODJOB_NPM_BIN || "npm";
@@ -42,7 +44,10 @@ function positionalArgs(argv = process.argv.slice(2)) {
 function spawnSpec(command, args) {
   if (process.platform === "win32" && /\.(cmd|bat)$/iu.test(command)) {
     const quote = (value) => (/[\s"]/u.test(value) ? `"${value.replace(/"/gu, '""')}"` : value);
-    return [process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", [command, ...args].map(quote).join(" ")]];
+    return [
+      process.env.ComSpec || "cmd.exe",
+      ["/d", "/s", "/c", [command, ...args].map(quote).join(" ")],
+    ];
   }
   return [command, args];
 }
@@ -90,7 +95,11 @@ async function walkEntries(root) {
     entries.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
     for (const entry of entries) {
       const full = path.join(dir, entry.name);
-      result.push({ full, name: path.relative(root, full).split(path.sep).join("/"), dirent: entry });
+      result.push({
+        full,
+        name: path.relative(root, full).split(path.sep).join("/"),
+        dirent: entry,
+      });
       if (entry.isDirectory()) await visit(full);
     }
   };
@@ -142,7 +151,15 @@ async function downloadCached(url, targetFile, expectedSha) {
 }
 
 // 需要剔除的目录名（测试、文档、示例等发布无关内容）。
-const STRIPPED_DIR_NAMES = new Set(["test", "tests", "__tests__", "docs", "examples", "coverage", ".github"]);
+const STRIPPED_DIR_NAMES = new Set([
+  "test",
+  "tests",
+  "__tests__",
+  "docs",
+  "examples",
+  "coverage",
+  ".github",
+]);
 // 需要剔除的文件名后缀/精确名。
 const STRIPPED_FILE_PATTERNS = [
   /\.map$/u,

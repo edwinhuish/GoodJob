@@ -1,19 +1,16 @@
 import assert from "node:assert/strict";
 import { publicUser, signToken } from "./auth.js";
-import {
-  createCredentialRef,
-  encryptProviderConfiguration
-} from "./credential-security.js";
+import { createCredentialRef, encryptProviderConfiguration } from "./credential-security.js";
 import {
   createProspectCampaign,
   prospectCampaignEtag,
   transitionProspectCampaign,
-  updateProspectCampaign
+  updateProspectCampaign,
 } from "./prospect-campaigns.js";
 import {
   normalizeProspectStrategyProviderPlan,
   normalizeProspectStrategyQuery,
-  prospectStrategyFingerprint
+  prospectStrategyFingerprint,
 } from "./prospect-strategies.js";
 import { app } from "./server.js";
 import { getStore } from "./store.js";
@@ -30,7 +27,7 @@ function testUser(id: string, teamId: string, role: Role): User {
     teamId,
     avatar: id.slice(0, 2).toUpperCase(),
     status: "active",
-    authVersion: 1
+    authVersion: 1,
   };
 }
 
@@ -46,7 +43,7 @@ const original = {
   providerConnections: [...store.providerConnections],
   aiModelConfigs: [...store.aiModelConfigs],
   persist: store.persist,
-  persistMutation: store.persistMutation
+  persistMutation: store.persistMutation,
 };
 const salesA = testUser("strategy_sales_a", "strategy_team_a", "sales");
 const salesA2 = testUser("strategy_sales_a_2", "strategy_team_a", "sales");
@@ -63,8 +60,10 @@ store.providerConnections.splice(0);
 store.aiModelConfigs.splice(0);
 
 const tokens = Object.fromEntries(
-  [salesA, salesA2, managerA, managerB, superAdmin]
-    .map((user) => [user.id, signToken(publicUser(user))])
+  [salesA, salesA2, managerA, managerB, superAdmin].map((user) => [
+    user.id,
+    signToken(publicUser(user)),
+  ]),
 );
 const server = app.listen(0);
 const address = server.address();
@@ -87,11 +86,11 @@ async function request(input: {
   const response = await fetch(`${baseUrl}${input.path}`, {
     method: input.method || "GET",
     headers,
-    body: input.body === undefined ? undefined : JSON.stringify(input.body)
+    body: input.body === undefined ? undefined : JSON.stringify(input.body),
   });
   return {
     response,
-    json: await response.json().catch(() => ({}))
+    json: await response.json().catch(() => ({})),
   };
 }
 
@@ -103,7 +102,7 @@ const fullSnapshot = {
   applicationScenarios: ["Warehouse project"],
   icpRules: [],
   exclusionRules: [],
-  sourceProviderIds: ["gleif"]
+  sourceProviderIds: ["gleif"],
 };
 
 try {
@@ -112,54 +111,52 @@ try {
     user: publicUser(salesA),
     body: {
       name: "德国照明策略项目",
-      snapshot: fullSnapshot
+      snapshot: fullSnapshot,
     },
-    requestId: "strategy-campaign-create"
+    requestId: "strategy-campaign-create",
   });
   const campaignId = created.campaign.id;
-  const defaultStrategy = store.prospectStrategies.find(
-    (item) => item.campaignId === campaignId
-  );
+  const defaultStrategy = store.prospectStrategies.find((item) => item.campaignId === campaignId);
   assert.ok(defaultStrategy);
   assert.equal(defaultStrategy.status, "draft");
   assert.equal(defaultStrategy.campaignVersion, 1);
   assert.equal(store.prospectStrategyEvents.length, 1);
 
   const anonymous = await request({
-    path: `/api/prospect-campaigns/${campaignId}/strategies`
+    path: `/api/prospect-campaigns/${campaignId}/strategies`,
   });
   assert.equal(anonymous.response.status, 401);
 
   const superList = await request({
     path: `/api/prospect-campaigns/${campaignId}/strategies`,
-    user: superAdmin
+    user: superAdmin,
   });
   assert.equal(superList.response.status, 403);
   assert.equal(superList.json.permissionCode, "prospect.read");
 
   const otherSalesList = await request({
     path: `/api/prospect-campaigns/${campaignId}/strategies`,
-    user: salesA2
+    user: salesA2,
   });
   assert.equal(otherSalesList.response.status, 404);
 
   const managerList = await request({
     path: `/api/prospect-campaigns/${campaignId}/strategies`,
-    user: managerA
+    user: managerA,
   });
   assert.equal(managerList.response.status, 200);
   assert.equal(managerList.json.total, 1);
 
   const crossTeamList = await request({
     path: `/api/prospect-campaigns/${campaignId}/strategies`,
-    user: managerB
+    user: managerB,
   });
   assert.equal(crossTeamList.response.status, 404);
   assert.deepEqual(crossTeamList.json, otherSalesList.json);
 
   const detail = await request({
     path: `/api/prospect-strategies/${defaultStrategy.id}`,
-    user: salesA
+    user: salesA,
   });
   assert.equal(detail.response.status, 200);
   const strategyEtag1 = detail.response.headers.get("etag");
@@ -169,12 +166,10 @@ try {
     path: `/api/prospect-strategies/${defaultStrategy.id}/preview`,
     method: "POST",
     user: salesA,
-    body: {}
+    body: {},
   });
   assert.equal(emptyPreview.response.status, 200);
-  assert.deepEqual(emptyPreview.json.resolvedQuery.positiveKeywords, [
-    "led flood light"
-  ]);
+  assert.deepEqual(emptyPreview.json.resolvedQuery.positiveKeywords, ["led flood light"]);
   assert.deepEqual(emptyPreview.json.resolvedQuery.countries, ["germany"]);
   assert.deepEqual(emptyPreview.json.resolvedQuery.customerTypes, ["importer"]);
   assert.equal(emptyPreview.json.readyForApproval, false);
@@ -186,56 +181,56 @@ try {
     user: publicUser(salesA),
     body: {
       name: "本人重复范围项目",
-      snapshot: fullSnapshot
+      snapshot: fullSnapshot,
     },
-    requestId: "strategy-visible-duplicate"
+    requestId: "strategy-visible-duplicate",
   });
   const visibleDuplicatePreview = await request({
     path: `/api/prospect-strategies/${defaultStrategy.id}/preview`,
     method: "POST",
     user: salesA,
-    body: {}
+    body: {},
   });
   assert.equal(visibleDuplicatePreview.response.status, 200);
   assert.equal(visibleDuplicatePreview.json.duplicate.exists, true);
   assert.equal(
     visibleDuplicatePreview.json.duplicate.strategyId,
     store.prospectStrategies.find(
-      (item) => item.campaignId === visibleDuplicateCampaign.campaign.id
-    )?.id
+      (item) => item.campaignId === visibleDuplicateCampaign.campaign.id,
+    )?.id,
   );
 
   const isolatedSnapshot = {
     ...fullSnapshot,
     products: ["industrial valve"],
-    markets: ["canada"]
+    markets: ["canada"],
   };
   const isolatedOwnerCampaign = await createProspectCampaign({
     store,
     user: publicUser(salesA),
     body: {
       name: "隔离范围本人项目",
-      snapshot: isolatedSnapshot
+      snapshot: isolatedSnapshot,
     },
-    requestId: "strategy-isolated-owner"
+    requestId: "strategy-isolated-owner",
   });
   const isolatedOwnerStrategy = store.prospectStrategies.find(
-    (item) => item.campaignId === isolatedOwnerCampaign.campaign.id
+    (item) => item.campaignId === isolatedOwnerCampaign.campaign.id,
   )!;
   await createProspectCampaign({
     store,
     user: publicUser(managerB),
     body: {
       name: "跨团队相同范围项目",
-      snapshot: isolatedSnapshot
+      snapshot: isolatedSnapshot,
     },
-    requestId: "strategy-cross-team-duplicate"
+    requestId: "strategy-cross-team-duplicate",
   });
   const crossTeamDuplicatePreview = await request({
     path: `/api/prospect-strategies/${isolatedOwnerStrategy.id}/preview`,
     method: "POST",
     user: salesA,
-    body: {}
+    body: {},
   });
   assert.equal(crossTeamDuplicatePreview.response.status, 200);
   assert.equal(crossTeamDuplicatePreview.json.duplicate.exists, false);
@@ -246,15 +241,15 @@ try {
     body: {
       name: "团队他人相同范围项目",
       ownerId: salesA2.id,
-      snapshot: isolatedSnapshot
+      snapshot: isolatedSnapshot,
     },
-    requestId: "strategy-team-duplicate"
+    requestId: "strategy-team-duplicate",
   });
   const hiddenTeamDuplicatePreview = await request({
     path: `/api/prospect-strategies/${isolatedOwnerStrategy.id}/preview`,
     method: "POST",
     user: salesA,
-    body: {}
+    body: {},
   });
   assert.equal(hiddenTeamDuplicatePreview.response.status, 200);
   assert.equal(hiddenTeamDuplicatePreview.json.duplicate.exists, false);
@@ -262,22 +257,21 @@ try {
     path: `/api/prospect-strategies/${isolatedOwnerStrategy.id}/preview`,
     method: "POST",
     user: managerA,
-    body: {}
+    body: {},
   });
   assert.equal(managerTeamDuplicatePreview.response.status, 200);
   assert.equal(managerTeamDuplicatePreview.json.duplicate.exists, true);
   assert.equal(
     managerTeamDuplicatePreview.json.duplicate.strategyId,
-    store.prospectStrategies.find(
-      (item) => item.campaignId === teamDuplicateCampaign.campaign.id
-    )?.id
+    store.prospectStrategies.find((item) => item.campaignId === teamDuplicateCampaign.campaign.id)
+      ?.id,
   );
 
   const missingIfMatch = await request({
     path: `/api/prospect-strategies/${defaultStrategy.id}`,
     method: "PATCH",
     user: salesA,
-    body: { name: "No ETag" }
+    body: { name: "No ETag" },
   });
   assert.equal(missingIfMatch.response.status, 428);
 
@@ -287,11 +281,8 @@ try {
     user: salesA,
     ifMatch: strategyEtag1!,
     body: {
-      providerPlan: [
-        { providerId: "gleif" },
-        { providerId: "GLEIF" }
-      ]
-    }
+      providerPlan: [{ providerId: "gleif" }, { providerId: "GLEIF" }],
+    },
   });
   assert.equal(duplicateProviders.response.status, 400);
 
@@ -304,24 +295,23 @@ try {
       name: "德国进口商搜索",
       query: {
         synonyms: ["Floodlight", " floodlight "],
-        exclusionDomains: ["Example.COM"]
+        exclusionDomains: ["Example.COM"],
       },
-      providerPlan: [{
-        providerId: "GLEIF",
-        priority: 10,
-        pageLimit: 2,
-        resultLimit: 40,
-        budgetLimit: null,
-        currency: ""
-      }]
-    }
+      providerPlan: [
+        {
+          providerId: "GLEIF",
+          priority: 10,
+          pageLimit: 2,
+          resultLimit: 40,
+          budgetLimit: null,
+          currency: "",
+        },
+      ],
+    },
   });
   assert.equal(updated.response.status, 200);
   assert.deepEqual(updated.json.strategy.query.synonyms, ["floodlight"]);
-  assert.deepEqual(
-    updated.json.strategy.query.exclusionDomains,
-    ["example.com"]
-  );
+  assert.deepEqual(updated.json.strategy.query.exclusionDomains, ["example.com"]);
   assert.equal(updated.json.strategy.providerPlan[0].providerId, "gleif");
   const fingerprintBeforeLimitChange = updated.json.strategy.queryFingerprint;
   const strategyEtag2 = updated.response.headers.get("etag")!;
@@ -332,28 +322,27 @@ try {
     user: salesA,
     ifMatch: strategyEtag2,
     body: {
-      providerPlan: [{
-        providerId: "gleif",
-        priority: 80,
-        pageLimit: 9,
-        resultLimit: 300,
-        budgetLimit: 50,
-        currency: "USD"
-      }]
-    }
+      providerPlan: [
+        {
+          providerId: "gleif",
+          priority: 80,
+          pageLimit: 9,
+          resultLimit: 300,
+          budgetLimit: 50,
+          currency: "USD",
+        },
+      ],
+    },
   });
   assert.equal(limitOnlyUpdate.response.status, 200);
-  assert.equal(
-    limitOnlyUpdate.json.strategy.queryFingerprint,
-    fingerprintBeforeLimitChange
-  );
+  assert.equal(limitOnlyUpdate.json.strategy.queryFingerprint, fingerprintBeforeLimitChange);
   const strategyEtag3 = limitOnlyUpdate.response.headers.get("etag")!;
 
   const readyPreview = await request({
     path: `/api/prospect-strategies/${defaultStrategy.id}/preview`,
     method: "POST",
     user: salesA,
-    body: {}
+    body: {},
   });
   assert.equal(readyPreview.response.status, 200);
   assert.equal(readyPreview.json.readyForApproval, true);
@@ -364,7 +353,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: strategyEtag2,
-    body: {}
+    body: {},
   });
   assert.equal(staleApprove.response.status, 412);
 
@@ -373,7 +362,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: strategyEtag3,
-    body: { reason: "关键词和数据源已确认" }
+    body: { reason: "关键词和数据源已确认" },
   });
   assert.equal(approved.response.status, 200);
   assert.equal(approved.json.strategy.status, "approved");
@@ -385,7 +374,7 @@ try {
     method: "PATCH",
     user: salesA,
     ifMatch: approvedEtag,
-    body: { name: "Cannot Change" }
+    body: { name: "Cannot Change" },
   });
   assert.equal(mutateApproved.response.status, 409);
   assert.equal(mutateApproved.json.errorCode, "STRATEGY_READ_ONLY");
@@ -397,14 +386,14 @@ try {
     ifMatch: prospectCampaignEtag(store.prospectCampaigns[0]!),
     body: {
       name: "重复策略验证",
-      copyFromStrategyId: defaultStrategy.id
-    }
+      copyFromStrategyId: defaultStrategy.id,
+    },
   });
   assert.equal(copied.response.status, 201);
   assert.equal(store.prospectCampaigns[0]?.revision, 2);
   assert.equal(
     copied.response.headers.get("x-campaign-etag"),
-    prospectCampaignEtag(store.prospectCampaigns[0]!)
+    prospectCampaignEtag(store.prospectCampaigns[0]!),
   );
   const copiedEtag = copied.response.headers.get("etag")!;
 
@@ -413,20 +402,17 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: copiedEtag,
-    body: {}
+    body: {},
   });
   assert.equal(duplicateApprove.response.status, 409);
-  assert.equal(
-    duplicateApprove.json.errorCode,
-    "STRATEGY_DUPLICATE_APPROVED"
-  );
+  assert.equal(duplicateApprove.json.errorCode, "STRATEGY_DUPLICATE_APPROVED");
 
   const disabledCopy = await request({
     path: `/api/prospect-strategies/${copied.json.strategy.id}/disable`,
     method: "POST",
     user: salesA,
     ifMatch: copiedEtag,
-    body: { reason: "重复草稿不再使用" }
+    body: { reason: "重复草稿不再使用" },
   });
   assert.equal(disabledCopy.response.status, 200);
   assert.equal(disabledCopy.json.strategy.status, "disabled");
@@ -437,7 +423,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: prospectCampaignEtag(store.prospectCampaigns[0]!),
-    body: {}
+    body: {},
   });
   assert.equal(activated.response.status, 200);
   assert.equal(activated.json.campaign.status, "active");
@@ -449,7 +435,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: activeCampaignEtag,
-    body: { name: "Active Create Forbidden" }
+    body: { name: "Active Create Forbidden" },
   });
   assert.equal(createWhileActive.response.status, 409);
 
@@ -458,7 +444,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: approvedEtag,
-    body: {}
+    body: {},
   });
   assert.equal(disableLastApproved.response.status, 409);
   assert.equal(disableLastApproved.json.errorCode, "STRATEGY_LAST_APPROVED");
@@ -470,7 +456,7 @@ try {
     ifMatch: activeCampaignEtag,
     targetStatus: "paused",
     reason: "补充第二条策略",
-    requestId: "strategy-pause"
+    requestId: "strategy-pause",
   });
   assert.equal(paused.campaign.status, "paused");
 
@@ -483,10 +469,10 @@ try {
       name: "仓库项目买家",
       query: {
         keywordMode: "specific",
-        positiveKeywords: ["warehouse lighting buyer"]
+        positiveKeywords: ["warehouse lighting buyer"],
       },
-      providerPlan: [{ providerId: "gleif" }]
-    }
+      providerPlan: [{ providerId: "gleif" }],
+    },
   });
   assert.equal(secondCreated.response.status, 201);
   const secondApproved = await request({
@@ -494,7 +480,7 @@ try {
     method: "POST",
     user: managerA,
     ifMatch: secondCreated.response.headers.get("etag")!,
-    body: { reason: "经理复核" }
+    body: { reason: "经理复核" },
   });
   assert.equal(secondApproved.response.status, 200);
   assert.equal(secondApproved.json.strategy.approvedBy, managerA.id);
@@ -504,7 +490,7 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: prospectCampaignEtag(store.prospectCampaigns[0]!),
-    body: {}
+    body: {},
   });
   assert.equal(reactivated.response.status, 200);
 
@@ -513,12 +499,12 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: approvedEtag,
-    body: { reason: "切换为更精确的买家词" }
+    body: { reason: "切换为更精确的买家词" },
   });
   assert.equal(disableOneOfTwo.response.status, 200);
 
   const secondStrategyBeforeTransfer = store.prospectStrategies.find(
-    (item) => item.id === secondCreated.json.strategy.id
+    (item) => item.id === secondCreated.json.strategy.id,
   )!;
   const secondRevisionBeforeTransfer = secondStrategyBeforeTransfer.revision;
   const transferred = await updateProspectCampaign({
@@ -528,30 +514,28 @@ try {
     ifMatch: prospectCampaignEtag(store.prospectCampaigns[0]!),
     body: {
       ownerId: salesA2.id,
-      reason: "业务负责人调整"
+      reason: "业务负责人调整",
     },
-    requestId: "strategy-owner-transfer"
+    requestId: "strategy-owner-transfer",
   });
   assert.equal(transferred.campaign.ownerId, salesA2.id);
   assert.ok(
     store.prospectStrategies
       .filter((item) => item.campaignId === campaignId)
-      .every((item) => item.ownerId === salesA2.id)
+      .every((item) => item.ownerId === salesA2.id),
   );
   assert.equal(
-    store.prospectStrategies.find(
-      (item) => item.id === secondStrategyBeforeTransfer.id
-    )?.revision,
-    secondRevisionBeforeTransfer + 1
+    store.prospectStrategies.find((item) => item.id === secondStrategyBeforeTransfer.id)?.revision,
+    secondRevisionBeforeTransfer + 1,
   );
 
   const oldOwnerDetail = await request({
     path: `/api/prospect-strategies/${secondStrategyBeforeTransfer.id}`,
-    user: salesA
+    user: salesA,
   });
   const newOwnerDetail = await request({
     path: `/api/prospect-strategies/${secondStrategyBeforeTransfer.id}`,
-    user: salesA2
+    user: salesA2,
   });
   assert.equal(oldOwnerDetail.response.status, 404);
   assert.equal(newOwnerDetail.response.status, 200);
@@ -561,15 +545,15 @@ try {
     user: publicUser(salesA),
     body: {
       name: "负责人一致性回滚",
-      snapshot: fullSnapshot
+      snapshot: fullSnapshot,
     },
-    requestId: "strategy-owner-consistency-create"
+    requestId: "strategy-owner-consistency-create",
   });
   const inconsistentCampaignRecord = store.prospectCampaigns.find(
-    (item) => item.id === inconsistentCampaign.campaign.id
+    (item) => item.id === inconsistentCampaign.campaign.id,
   )!;
   const inconsistentStrategy = store.prospectStrategies.find(
-    (item) => item.campaignId === inconsistentCampaignRecord.id
+    (item) => item.campaignId === inconsistentCampaignRecord.id,
   )!;
   inconsistentStrategy.ownerId = salesA2.id;
   const inconsistentCampaignBefore = structuredClone(inconsistentCampaignRecord);
@@ -583,12 +567,12 @@ try {
     ifMatch: prospectCampaignEtag(inconsistentCampaignRecord),
     body: {
       ownerId: salesA2.id,
-      reason: "验证异常历史数据不会产生部分转交"
+      reason: "验证异常历史数据不会产生部分转交",
     },
-    requestId: "strategy-owner-consistency-transfer"
+    requestId: "strategy-owner-consistency-transfer",
   }).then(
     () => null,
-    (error) => error
+    (error) => error,
   );
   assert.ok(inconsistentTransfer instanceof Error);
   assert.deepEqual(inconsistentCampaignRecord, inconsistentCampaignBefore);
@@ -598,47 +582,51 @@ try {
   inconsistentStrategy.ownerId = salesA.id;
 
   const directVersion = store.prospectCampaignVersions.find(
-    (item) => item.campaignId === campaignId && item.version === 1
+    (item) => item.campaignId === campaignId && item.version === 1,
   )!;
   const normalizedQueryA = normalizeProspectStrategyQuery({
     keywordMode: "specific",
     positiveKeywords: ["B", "Ａ", "b"],
     countryMode: "global",
-    customerTypeMode: "all"
+    customerTypeMode: "all",
   });
   const normalizedQueryB = normalizeProspectStrategyQuery({
     keywordMode: "specific",
     positiveKeywords: ["a", "b"],
     countryMode: "global",
-    customerTypeMode: "all"
+    customerTypeMode: "all",
   });
-  const planA = normalizeProspectStrategyProviderPlan([{
-    providerId: "gleif",
-    priority: 99,
-    pageLimit: 20,
-    resultLimit: 500,
-    budgetLimit: 100,
-    currency: "USD"
-  }]);
-  const planB = normalizeProspectStrategyProviderPlan([{
-    providerId: "gleif",
-    priority: 1,
-    pageLimit: 1,
-    resultLimit: 1,
-    budgetLimit: null,
-    currency: ""
-  }]);
+  const planA = normalizeProspectStrategyProviderPlan([
+    {
+      providerId: "gleif",
+      priority: 99,
+      pageLimit: 20,
+      resultLimit: 500,
+      budgetLimit: 100,
+      currency: "USD",
+    },
+  ]);
+  const planB = normalizeProspectStrategyProviderPlan([
+    {
+      providerId: "gleif",
+      priority: 1,
+      pageLimit: 1,
+      resultLimit: 1,
+      budgetLimit: null,
+      currency: "",
+    },
+  ]);
   assert.equal(
     prospectStrategyFingerprint({
       version: directVersion,
       query: normalizedQueryA,
-      providerPlan: planA
+      providerPlan: planA,
     }),
     prospectStrategyFingerprint({
       version: directVersion,
       query: normalizedQueryB,
-      providerPlan: planB
-    })
+      providerPlan: planB,
+    }),
   );
 
   const keyCampaign = await createProspectCampaign({
@@ -648,27 +636,27 @@ try {
       name: "需 Key 数据源项目",
       snapshot: {
         ...fullSnapshot,
-        sourceProviderIds: ["serper"]
-      }
+        sourceProviderIds: ["serper"],
+      },
     },
-    requestId: "strategy-key-campaign"
+    requestId: "strategy-key-campaign",
   });
   const keyStrategy = store.prospectStrategies.find(
-    (item) => item.campaignId === keyCampaign.campaign.id
+    (item) => item.campaignId === keyCampaign.campaign.id,
   )!;
   const keyUpdate = await request({
     path: `/api/prospect-strategies/${keyStrategy.id}`,
     method: "PATCH",
     user: salesA,
     ifMatch: `"${keyStrategy.id}:${keyStrategy.revision}"`,
-    body: { providerPlan: [{ providerId: "serper" }] }
+    body: { providerPlan: [{ providerId: "serper" }] },
   });
   const keyApproved = await request({
     path: `/api/prospect-strategies/${keyStrategy.id}/approve`,
     method: "POST",
     user: salesA,
     ifMatch: keyUpdate.response.headers.get("etag")!,
-    body: {}
+    body: {},
   });
   assert.equal(keyApproved.response.status, 200);
   const keyActivation = await request({
@@ -676,21 +664,14 @@ try {
     method: "POST",
     user: salesA,
     ifMatch: prospectCampaignEtag(
-      store.prospectCampaigns.find(
-        (item) => item.id === keyCampaign.campaign.id
-      )!
+      store.prospectCampaigns.find((item) => item.id === keyCampaign.campaign.id)!,
     ),
-    body: {}
+    body: {},
   });
   assert.equal(keyActivation.response.status, 422);
-  assert.equal(
-    keyActivation.json.errorCode,
-    "CAMPAIGN_PROVIDER_NOT_READY"
-  );
+  assert.equal(keyActivation.json.errorCode, "CAMPAIGN_PROVIDER_NOT_READY");
   assert.ok(
-    keyActivation.json.issues.some(
-      (item: any) => item.code === "PROVIDER_CONNECTION_REQUIRED"
-    )
+    keyActivation.json.issues.some((item: any) => item.code === "PROVIDER_CONNECTION_REQUIRED"),
   );
 
   const legacyConnectionId = "pc_strategy_legacy_team_scope";
@@ -699,15 +680,18 @@ try {
     providerId: "serper",
     scope: "team",
     credentialRef: createCredentialRef(),
-    configurationEncrypted: encryptProviderConfiguration({
-      id: legacyConnectionId,
-      providerId: "serper",
-      ownerId: salesA.id,
-      teamId: salesA.teamId
-    }, {
-      apiKey: "legacy-team-key",
-      baseUrl: ""
-    }),
+    configurationEncrypted: encryptProviderConfiguration(
+      {
+        id: legacyConnectionId,
+        providerId: "serper",
+        ownerId: salesA.id,
+        teamId: salesA.teamId,
+      },
+      {
+        apiKey: "legacy-team-key",
+        baseUrl: "",
+      },
+    ),
     status: "active",
     quotaPolicy: {},
     budgetPolicy: {},
@@ -720,33 +704,29 @@ try {
     teamId: salesA.teamId,
     createdBy: salesA.id,
     createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    updatedAt: new Date().toISOString(),
   });
   const legacyScopeActivation = await request({
     path: `/api/prospect-campaigns/${keyCampaign.campaign.id}/activate`,
     method: "POST",
     user: salesA,
     ifMatch: prospectCampaignEtag(
-      store.prospectCampaigns.find(
-        (item) => item.id === keyCampaign.campaign.id
-      )!
+      store.prospectCampaigns.find((item) => item.id === keyCampaign.campaign.id)!,
     ),
-    body: {}
+    body: {},
   });
   assert.equal(legacyScopeActivation.response.status, 422);
   assert.ok(
     legacyScopeActivation.json.issues.some(
-      (item: any) => item.code === "PROVIDER_CONNECTION_REQUIRED"
-    )
+      (item: any) => item.code === "PROVIDER_CONNECTION_REQUIRED",
+    ),
   );
   store.providerConnections.splice(
     store.providerConnections.findIndex((item) => item.id === legacyConnectionId),
-    1
+    1,
   );
 
-  const gleifCatalog = store.providerCatalog.find(
-    (item) => item.code === "gleif"
-  )!;
+  const gleifCatalog = store.providerCatalog.find((item) => item.code === "gleif")!;
   const originalGleifAccessMode = gleifCatalog.accessMode;
   gleifCatalog.accessMode = "manual_assisted";
   const manualCampaign = await createProspectCampaign({
@@ -754,32 +734,30 @@ try {
     user: publicUser(salesA),
     body: {
       name: "人工模式 Provider 门禁",
-      snapshot: fullSnapshot
+      snapshot: fullSnapshot,
     },
-    requestId: "strategy-manual-provider-create"
+    requestId: "strategy-manual-provider-create",
   });
   const manualStrategy = store.prospectStrategies.find(
-    (item) => item.campaignId === manualCampaign.campaign.id
+    (item) => item.campaignId === manualCampaign.campaign.id,
   )!;
   const manualUpdated = await request({
     path: `/api/prospect-strategies/${manualStrategy.id}`,
     method: "PATCH",
     user: salesA,
     ifMatch: `"${manualStrategy.id}:${manualStrategy.revision}"`,
-    body: { providerPlan: [{ providerId: "gleif" }] }
+    body: { providerPlan: [{ providerId: "gleif" }] },
   });
   const manualApproval = await request({
     path: `/api/prospect-strategies/${manualStrategy.id}/approve`,
     method: "POST",
     user: salesA,
     ifMatch: manualUpdated.response.headers.get("etag")!,
-    body: {}
+    body: {},
   });
   assert.equal(manualApproval.response.status, 422);
   assert.ok(
-    manualApproval.json.issues.some(
-      (item: any) => item.code === "PROVIDER_RUNTIME_POLICY_INVALID"
-    )
+    manualApproval.json.issues.some((item: any) => item.code === "PROVIDER_RUNTIME_POLICY_INVALID"),
   );
   gleifCatalog.accessMode = originalGleifAccessMode;
 
@@ -787,7 +765,7 @@ try {
     ...structuredClone(gleifCatalog),
     id: "provider_strategy_ghost",
     code: "strategy_ghost",
-    name: "未安装适配器的数据源"
+    name: "未安装适配器的数据源",
   };
   store.providerCatalog.push(ghostCatalog);
   const ghostCampaign = await createProspectCampaign({
@@ -797,37 +775,35 @@ try {
       name: "缺失适配器 Provider 门禁",
       snapshot: {
         ...fullSnapshot,
-        sourceProviderIds: ["strategy_ghost"]
-      }
+        sourceProviderIds: ["strategy_ghost"],
+      },
     },
-    requestId: "strategy-ghost-provider-create"
+    requestId: "strategy-ghost-provider-create",
   });
   const ghostStrategy = store.prospectStrategies.find(
-    (item) => item.campaignId === ghostCampaign.campaign.id
+    (item) => item.campaignId === ghostCampaign.campaign.id,
   )!;
   const ghostUpdated = await request({
     path: `/api/prospect-strategies/${ghostStrategy.id}`,
     method: "PATCH",
     user: salesA,
     ifMatch: `"${ghostStrategy.id}:${ghostStrategy.revision}"`,
-    body: { providerPlan: [{ providerId: "strategy_ghost" }] }
+    body: { providerPlan: [{ providerId: "strategy_ghost" }] },
   });
   const ghostApproval = await request({
     path: `/api/prospect-strategies/${ghostStrategy.id}/approve`,
     method: "POST",
     user: salesA,
     ifMatch: ghostUpdated.response.headers.get("etag")!,
-    body: {}
+    body: {},
   });
   assert.equal(ghostApproval.response.status, 422);
   assert.ok(
-    ghostApproval.json.issues.some(
-      (item: any) => item.code === "PROVIDER_ADAPTER_MISSING"
-    )
+    ghostApproval.json.issues.some((item: any) => item.code === "PROVIDER_ADAPTER_MISSING"),
   );
   store.providerCatalog.splice(
     store.providerCatalog.findIndex((item) => item.code === "strategy_ghost"),
-    1
+    1,
   );
 
   const emailOnlyCampaign = await createProspectCampaign({
@@ -837,33 +813,31 @@ try {
       name: "邮箱补全 Provider 门禁",
       snapshot: {
         ...fullSnapshot,
-        sourceProviderIds: ["hunter"]
-      }
+        sourceProviderIds: ["hunter"],
+      },
     },
-    requestId: "strategy-email-provider-create"
+    requestId: "strategy-email-provider-create",
   });
   const emailOnlyStrategy = store.prospectStrategies.find(
-    (item) => item.campaignId === emailOnlyCampaign.campaign.id
+    (item) => item.campaignId === emailOnlyCampaign.campaign.id,
   )!;
   const emailOnlyUpdated = await request({
     path: `/api/prospect-strategies/${emailOnlyStrategy.id}`,
     method: "PATCH",
     user: salesA,
     ifMatch: `"${emailOnlyStrategy.id}:${emailOnlyStrategy.revision}"`,
-    body: { providerPlan: [{ providerId: "hunter" }] }
+    body: { providerPlan: [{ providerId: "hunter" }] },
   });
   const emailOnlyApproval = await request({
     path: `/api/prospect-strategies/${emailOnlyStrategy.id}/approve`,
     method: "POST",
     user: salesA,
     ifMatch: emailOnlyUpdated.response.headers.get("etag")!,
-    body: {}
+    body: {},
   });
   assert.equal(emailOnlyApproval.response.status, 422);
   assert.ok(
-    emailOnlyApproval.json.issues.some(
-      (item: any) => item.code === "PROVIDER_CAPABILITY_INVALID"
-    )
+    emailOnlyApproval.json.issues.some((item: any) => item.code === "PROVIDER_CAPABILITY_INVALID"),
   );
 
   const strategyCountBeforeFailure = store.prospectStrategies.length;
@@ -876,43 +850,37 @@ try {
     user: publicUser(salesA),
     body: {
       name: "策略原子回滚",
-      snapshot: fullSnapshot
+      snapshot: fullSnapshot,
     },
-    requestId: "strategy-rollback"
+    requestId: "strategy-rollback",
   }).then(
     () => null,
-    (error) => error
+    (error) => error,
   );
   assert.ok(failedCreate instanceof Error);
   assert.equal(store.prospectStrategies.length, strategyCountBeforeFailure);
   assert.equal(store.prospectStrategyEvents.length, eventCountBeforeFailure);
   assert.equal(
     store.prospectCampaigns.some((item) => item.name === "策略原子回滚"),
-    false
+    false,
   );
   store.persist = original.persist;
 
   const openApi = createOpenApiDocument(app) as any;
-  const createStrategy = openApi.paths[
-    "/api/prospect-campaigns/{id}/strategies"
-  ]?.post;
+  const createStrategy = openApi.paths["/api/prospect-campaigns/{id}/strategies"]?.post;
   const patchStrategy = openApi.paths["/api/prospect-strategies/{id}"]?.patch;
-  const previewStrategy = openApi.paths[
-    "/api/prospect-strategies/{id}/preview"
-  ]?.post;
-  const approveStrategy = openApi.paths[
-    "/api/prospect-strategies/{id}/approve"
-  ]?.post;
+  const previewStrategy = openApi.paths["/api/prospect-strategies/{id}/preview"]?.post;
+  const approveStrategy = openApi.paths["/api/prospect-strategies/{id}/approve"]?.post;
   assert.ok(createStrategy);
   assert.ok(
     createStrategy.parameters.some(
-      (item: any) => item.name === "If-Match" && item.required === true
-    )
+      (item: any) => item.name === "If-Match" && item.required === true,
+    ),
   );
   assert.ok(
     patchStrategy.parameters.some(
-      (item: any) => item.name === "If-Match" && item.required === true
-    )
+      (item: any) => item.name === "If-Match" && item.required === true,
+    ),
   );
   assert.ok(previewStrategy);
   assert.ok(approveStrategy.responses["422"]);
@@ -924,46 +892,30 @@ try {
 } finally {
   server.close();
   store.users.splice(0, store.users.length, ...original.users);
-  store.prospectCampaigns.splice(
-    0,
-    store.prospectCampaigns.length,
-    ...original.campaigns
-  );
+  store.prospectCampaigns.splice(0, store.prospectCampaigns.length, ...original.campaigns);
   store.prospectCampaignVersions.splice(
     0,
     store.prospectCampaignVersions.length,
-    ...original.versions
+    ...original.versions,
   );
   store.prospectCampaignEvents.splice(
     0,
     store.prospectCampaignEvents.length,
-    ...original.campaignEvents
+    ...original.campaignEvents,
   );
-  store.prospectStrategies.splice(
-    0,
-    store.prospectStrategies.length,
-    ...original.strategies
-  );
+  store.prospectStrategies.splice(0, store.prospectStrategies.length, ...original.strategies);
   store.prospectStrategyEvents.splice(
     0,
     store.prospectStrategyEvents.length,
-    ...original.strategyEvents
+    ...original.strategyEvents,
   );
-  store.providerCatalog.splice(
-    0,
-    store.providerCatalog.length,
-    ...original.providerCatalog
-  );
+  store.providerCatalog.splice(0, store.providerCatalog.length, ...original.providerCatalog);
   store.providerConnections.splice(
     0,
     store.providerConnections.length,
-    ...original.providerConnections
+    ...original.providerConnections,
   );
-  store.aiModelConfigs.splice(
-    0,
-    store.aiModelConfigs.length,
-    ...original.aiModelConfigs
-  );
+  store.aiModelConfigs.splice(0, store.aiModelConfigs.length, ...original.aiModelConfigs);
   store.persist = original.persist;
   store.persistMutation = original.persistMutation;
 }

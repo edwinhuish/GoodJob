@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   discoverProspectWebsite,
-  rankProspectWebsiteCandidates
+  rankProspectWebsiteCandidates,
 } from "./prospect-website-discovery.js";
 import type { ProviderRecord } from "./provider-contract.js";
 import type { WebsiteOpportunity } from "./types.js";
@@ -24,15 +24,11 @@ function candidate(id: string, website = ""): WebsiteOpportunity {
     ownerId: "website-owner",
     teamId: "website-team",
     status: "preview",
-    createdAt: "2026-08-15T00:00:00.000Z"
+    createdAt: "2026-08-15T00:00:00.000Z",
   };
 }
 
-function record(input: {
-  company: string;
-  website: string;
-  country?: string;
-}): ProviderRecord {
+function record(input: { company: string; website: string; country?: string }): ProviderRecord {
   return {
     company: input.company,
     officialWebsite: input.website,
@@ -53,13 +49,16 @@ function record(input: {
     adapterVersion: "website-discovery-test-v1",
     catalogPolicyVersion: "website-discovery-test-v1",
     sourceLevel: "discovery",
-    retentionPolicyRef: "test"
+    retentionPolicyRef: "test",
   };
 }
 
 const ranked = rankProspectWebsiteCandidates(candidate("rank"), [
   record({ company: "Unrelated Corporation", website: "https://unrelated.example" }),
-  record({ company: "Northstar Lighting | Official Site", website: "https://northstar-lighting.com" })
+  record({
+    company: "Northstar Lighting | Official Site",
+    website: "https://northstar-lighting.com",
+  }),
 ]);
 assert.equal(ranked[0]?.website, "https://northstar-lighting.com");
 assert.ok((ranked[0]?.score || 0) >= 55);
@@ -74,7 +73,9 @@ const sourceAttempt = await discoverProspectWebsite({
     searchCalls += 1;
     return { providerId: "serper", records: [] };
   },
-  persist: async () => { persistCalls += 1; }
+  persist: async () => {
+    persistCalls += 1;
+  },
 });
 assert.equal(sourceAttempt.outcome, "source_provided");
 assert.equal(sourceAttempt.selectedWebsite, "https://source-provided.example");
@@ -86,24 +87,28 @@ const discoveredAttempt = await discoverProspectWebsite({
   runId: "website-run-discovered",
   search: async () => ({
     providerId: "serper",
-    records: [record({
-      company: "Northstar Lighting - Official Website",
-      website: "https://northstar-lighting.com"
-    })]
+    records: [
+      record({
+        company: "Northstar Lighting - Official Website",
+        website: "https://northstar-lighting.com",
+      }),
+    ],
   }),
-  persist: async () => { persistCalls += 1; }
+  persist: async () => {
+    persistCalls += 1;
+  },
 });
 assert.equal(discoveredAttempt.outcome, "discovered");
 assert.equal(discoveredCandidate.website, "https://northstar-lighting.com");
-assert.ok(discoveredAttempt.events.some((item) =>
-  item.message.includes("已确认官网")
-));
+assert.ok(discoveredAttempt.events.some((item) => item.message.includes("已确认官网")));
 
 const unavailableCandidate = candidate("unavailable");
 const unavailableAttempt = await discoverProspectWebsite({
   candidate: unavailableCandidate,
   runId: "website-run-unavailable",
-  persist: async () => { persistCalls += 1; }
+  persist: async () => {
+    persistCalls += 1;
+  },
 });
 assert.equal(unavailableAttempt.outcome, "provider_unavailable");
 assert.equal(unavailableAttempt.reasonCode, "WEBSITE_SEARCH_PROVIDER_UNAVAILABLE");
@@ -116,12 +121,16 @@ const retriedAttempt = await discoverProspectWebsite({
   retryExisting: true,
   search: async () => ({
     providerId: "openai_web_search",
-    records: [record({
-      company: "Northstar Lighting | Official Site",
-      website: "https://northstar-lighting.com"
-    })]
+    records: [
+      record({
+        company: "Northstar Lighting | Official Site",
+        website: "https://northstar-lighting.com",
+      }),
+    ],
   }),
-  persist: async () => { persistCalls += 1; }
+  persist: async () => {
+    persistCalls += 1;
+  },
 });
 assert.equal(retriedAttempt.outcome, "discovered");
 assert.equal(retriedAttempt.providerId, "openai_web_search");

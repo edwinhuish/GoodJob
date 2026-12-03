@@ -13,14 +13,16 @@ export class DemoProvider implements ChannelProvider {
     private readonly realtime: RealtimeHub,
     private readonly translation: TranslationService,
     /** 入站消息落库后的扩展点：自动聊在这里决定是否生成草稿。 */
-    private readonly onInbound?: (message: ChatMessage) => void
+    private readonly onInbound?: (message: ChatMessage) => void,
   ) {}
 
   async connect(accountId: string): Promise<void> {
     const account = await this.repository.getAccount(accountId);
     if (!account) throw new Error("Account not found");
     this.connected.add(accountId);
-    const updated = await this.repository.updateAccountStatus(accountId, "connected", { phone: account.phone });
+    const updated = await this.repository.updateAccountStatus(accountId, "connected", {
+      phone: account.phone,
+    });
     this.realtime.publish("account.connection.changed", accountId, updated);
   }
 
@@ -33,13 +35,18 @@ export class DemoProvider implements ChannelProvider {
   async sendMessage(command: SendMessageCommand): Promise<ChatMessage> {
     const account = await this.repository.getAccount(command.accountId);
     const conversation = await this.repository.getConversation(command.conversationId);
-    if (!account || account.status !== "connected") throw new Error("Selected account is not connected");
+    if (!account || account.status !== "connected")
+      throw new Error("Selected account is not connected");
     if (!conversation || conversation.accountId !== command.accountId) {
       throw new Error("Account and conversation do not match");
     }
     // 与 sendMedia / Baileys / Meta 三条通道保持同一幂等口径：同一 clientMessageId
     // 重复提交只落一条。此处原先漏了这层查重，前端重试会插出第二条一样的消息。
-    const existing = await this.repository.findMessageByIdempotency(command.accountId, undefined, command.clientMessageId);
+    const existing = await this.repository.findMessageByIdempotency(
+      command.accountId,
+      undefined,
+      command.clientMessageId,
+    );
     if (existing) return existing;
     const message = await this.repository.createMessage({
       accountId: command.accountId,
@@ -49,7 +56,7 @@ export class DemoProvider implements ChannelProvider {
       direction: "outbound",
       body: command.body,
       status: "delivered",
-      sourceLanguage: detectLanguage(command.body)
+      sourceLanguage: detectLanguage(command.body),
     });
     this.realtime.publish("message.accepted", command.accountId, message);
     this.realtime.publish("message.status.changed", command.accountId, message);
@@ -66,11 +73,16 @@ export class DemoProvider implements ChannelProvider {
   async sendMedia(command: SendMediaCommand): Promise<ChatMessage> {
     const account = await this.repository.getAccount(command.accountId);
     const conversation = await this.repository.getConversation(command.conversationId);
-    if (!account || account.status !== "connected") throw new Error("Selected account is not connected");
+    if (!account || account.status !== "connected")
+      throw new Error("Selected account is not connected");
     if (!conversation || conversation.accountId !== command.accountId) {
       throw new Error("Account and conversation do not match");
     }
-    const existing = await this.repository.findMessageByIdempotency(command.accountId, undefined, command.clientMessageId);
+    const existing = await this.repository.findMessageByIdempotency(
+      command.accountId,
+      undefined,
+      command.clientMessageId,
+    );
     if (existing) return existing;
     const caption = command.caption.trim();
     const message = await this.repository.createMessage({
@@ -83,7 +95,11 @@ export class DemoProvider implements ChannelProvider {
       body: caption || command.fileName,
       status: "delivered",
       sourceLanguage: caption ? detectLanguage(caption) : null,
-      media: { fileName: command.fileName, mimeType: command.mimeType, sizeBytes: command.buffer.byteLength }
+      media: {
+        fileName: command.fileName,
+        mimeType: command.mimeType,
+        sizeBytes: command.buffer.byteLength,
+      },
     });
     this.realtime.publish("message.accepted", command.accountId, message);
     this.realtime.publish("message.status.changed", command.accountId, message);
@@ -92,7 +108,10 @@ export class DemoProvider implements ChannelProvider {
 
   async syncContacts(accountId: string): Promise<{ count: number }> {
     const contacts = await this.repository.listContacts(accountId);
-    this.realtime.publish("contact.sync.progress", accountId, { status: "completed", count: contacts.length });
+    this.realtime.publish("contact.sync.progress", accountId, {
+      status: "completed",
+      count: contacts.length,
+    });
     return { count: contacts.length };
   }
 
@@ -128,12 +147,12 @@ export class DemoProvider implements ChannelProvider {
       displayName: input.displayName,
       phone,
       source: "demo",
-      origin: "inbound_message"
+      origin: "inbound_message",
     });
     const conversation = await this.repository.upsertConversation({
       accountId: input.accountId,
       contactId: contact.id,
-      providerConversationId: providerContactId
+      providerConversationId: providerContactId,
     });
     const message = await this.repository.createMessage({
       accountId: input.accountId,
@@ -142,14 +161,16 @@ export class DemoProvider implements ChannelProvider {
       direction: "inbound",
       body: input.body,
       status: "delivered",
-      sourceLanguage: detectLanguage(input.body)
+      sourceLanguage: detectLanguage(input.body),
     });
     this.realtime.publish("contact.upserted", input.accountId, contact);
     this.realtime.publish("conversation.upserted", input.accountId, conversation);
     this.realtime.publish("message.received", input.accountId, message);
 
     const accountOwner = await this.repository.getAccount(input.accountId);
-    const preference = await this.repository.getTranslationPreference(accountOwner?.ownerUserId ?? undefined);
+    const preference = await this.repository.getTranslationPreference(
+      accountOwner?.ownerUserId ?? undefined,
+    );
     if (preference.crmAutoCreate && !contact.crmContactId) {
       const crmContact = await this.repository.createCrmContact(contact.id);
       this.realtime.publish("crm.contact.created", input.accountId, crmContact);
@@ -165,7 +186,7 @@ export class DemoProvider implements ChannelProvider {
     this.realtime.publish("provider.event.failed", accountId, {
       provider: "demo",
       event: "translation.processIncoming",
-      error: "Automatic translation failed"
+      error: "Automatic translation failed",
     });
   }
 }

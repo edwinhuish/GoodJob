@@ -5,11 +5,11 @@ import {
   assertProspectStrategyOwnerConsistency,
   createDefaultProspectStrategyRecords,
   prospectStrategyActivationIssues,
-  transferProspectStrategyOwners
+  transferProspectStrategyOwners,
 } from "./prospect-strategies.js";
 import {
   activeProspectRunsForCampaign,
-  pauseQueuedProspectRunsForCampaign
+  pauseQueuedProspectRunsForCampaign,
 } from "./prospect-run-guards.js";
 import { ProspectRunQueueBridgeIntegrityError } from "./prospect-run-queue-bridge.js";
 import { canSeeOwner, hasIamPermission, isPlatformIdentity } from "./auth.js";
@@ -21,12 +21,14 @@ import type {
   ProspectCampaignVersion,
   ProspectCampaignVersionSnapshot,
   SessionUser,
-  User
+  User,
 } from "./types.js";
 
-const formalCampaignIdPattern = /^pc_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const formalCampaignIdPattern =
+  /^pc_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export const prospectCampaignIdSchema = z.string()
+export const prospectCampaignIdSchema = z
+  .string()
   .trim()
   .min(1)
   .max(80)
@@ -34,39 +36,57 @@ export const prospectCampaignIdSchema = z.string()
 
 const stringListSchema = z.array(z.string().trim().min(1).max(200)).max(100);
 
-export const prospectCampaignSnapshotSchema = z.object({
-  goal: z.string().trim().max(1000).default(""),
-  products: stringListSchema.default([]),
-  markets: stringListSchema.default([]),
-  customerTypes: stringListSchema.default([]),
-  applicationScenarios: stringListSchema.default([]),
-  icpRules: stringListSchema.default([]),
-  exclusionRules: stringListSchema.default([]),
-  sourceProviderIds: z.array(
-    z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9._-]+$/)
-  ).max(100).default([])
-}).strict();
+export const prospectCampaignSnapshotSchema = z
+  .object({
+    goal: z.string().trim().max(1000).default(""),
+    products: stringListSchema.default([]),
+    markets: stringListSchema.default([]),
+    customerTypes: stringListSchema.default([]),
+    applicationScenarios: stringListSchema.default([]),
+    icpRules: stringListSchema.default([]),
+    exclusionRules: stringListSchema.default([]),
+    sourceProviderIds: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(80)
+          .regex(/^[A-Za-z0-9._-]+$/),
+      )
+      .max(100)
+      .default([]),
+  })
+  .strict();
 
-export const createProspectCampaignSchema = z.object({
-  name: z.string().trim().min(1).max(160),
-  ownerId: z.string().trim().min(1).max(64).optional(),
-  snapshot: prospectCampaignSnapshotSchema.partial().optional()
-}).strict();
+export const createProspectCampaignSchema = z
+  .object({
+    name: z.string().trim().min(1).max(160),
+    ownerId: z.string().trim().min(1).max(64).optional(),
+    snapshot: prospectCampaignSnapshotSchema.partial().optional(),
+  })
+  .strict();
 
-export const updateProspectCampaignSchema = z.object({
-  name: z.string().trim().min(1).max(160).optional(),
-  ownerId: z.string().trim().min(1).max(64).optional(),
-  reason: z.string().trim().max(500).optional()
-}).strict();
+export const updateProspectCampaignSchema = z
+  .object({
+    name: z.string().trim().min(1).max(160).optional(),
+    ownerId: z.string().trim().min(1).max(64).optional(),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict();
 
-export const createProspectCampaignVersionSchema = z.object({
-  snapshot: prospectCampaignSnapshotSchema.partial(),
-  changeSummary: z.string().trim().max(500).optional()
-}).strict();
+export const createProspectCampaignVersionSchema = z
+  .object({
+    snapshot: prospectCampaignSnapshotSchema.partial(),
+    changeSummary: z.string().trim().max(500).optional(),
+  })
+  .strict();
 
-export const prospectCampaignActionSchema = z.object({
-  reason: z.string().trim().max(500).optional()
-}).strict();
+export const prospectCampaignActionSchema = z
+  .object({
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict();
 
 export class ProspectCampaignRequestError extends Error {
   readonly status: number;
@@ -77,7 +97,7 @@ export class ProspectCampaignRequestError extends Error {
     status: number,
     code: string,
     message: string,
-    details: Record<string, unknown> = {}
+    details: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = "ProspectCampaignRequestError";
@@ -88,12 +108,13 @@ export class ProspectCampaignRequestError extends Error {
 }
 
 function normalizeList(values: string[]) {
-  return [...new Set(values.map((value) => value.trim()).filter(Boolean))]
-    .sort((left, right) => left.localeCompare(right));
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((left, right) =>
+    left.localeCompare(right),
+  );
 }
 
 export function normalizeProspectCampaignSnapshot(
-  value: Partial<ProspectCampaignVersionSnapshot> = {}
+  value: Partial<ProspectCampaignVersionSnapshot> = {},
 ): ProspectCampaignVersionSnapshot {
   const parsed = prospectCampaignSnapshotSchema.parse(value);
   return {
@@ -104,21 +125,17 @@ export function normalizeProspectCampaignSnapshot(
     applicationScenarios: normalizeList(parsed.applicationScenarios),
     icpRules: normalizeList(parsed.icpRules),
     exclusionRules: normalizeList(parsed.exclusionRules),
-    sourceProviderIds: normalizeList(parsed.sourceProviderIds)
+    sourceProviderIds: normalizeList(parsed.sourceProviderIds),
   };
 }
 
-export function prospectCampaignSnapshotHash(
-  snapshot: ProspectCampaignVersionSnapshot
-) {
+export function prospectCampaignSnapshotHash(snapshot: ProspectCampaignVersionSnapshot) {
   return createHash("sha256")
     .update(JSON.stringify(normalizeProspectCampaignSnapshot(snapshot)))
     .digest("hex");
 }
 
-export function prospectCampaignEtag(
-  campaign: Pick<ProspectCampaign, "id" | "revision">
-) {
+export function prospectCampaignEtag(campaign: Pick<ProspectCampaign, "id" | "revision">) {
   return `"${campaign.id}:${campaign.revision}"`;
 }
 
@@ -142,7 +159,7 @@ function assertCampaignCrudRole(user: SessionUser) {
     throw new ProspectCampaignRequestError(
       403,
       "CAMPAIGN_CRUD_FORBIDDEN",
-      "超级管理员默认不能访问团队业务项目"
+      "超级管理员默认不能访问团队业务项目",
     );
   }
 }
@@ -151,19 +168,11 @@ function canReadCampaign(user: SessionUser, campaign: ProspectCampaign) {
   return canSeeOwner(user, campaign.ownerId, campaign.teamId);
 }
 
-function findVisibleCampaign(
-  store: CrmStore,
-  user: SessionUser,
-  campaignId: string
-) {
+function findVisibleCampaign(store: CrmStore, user: SessionUser, campaignId: string) {
   assertCampaignCrudRole(user);
   const campaign = store.prospectCampaigns.find((item) => item.id === campaignId);
   if (!campaign || !canReadCampaign(user, campaign)) {
-    throw new ProspectCampaignRequestError(
-      404,
-      "CAMPAIGN_NOT_FOUND",
-      "获客项目不存在或无权访问"
-    );
+    throw new ProspectCampaignRequestError(404, "CAMPAIGN_NOT_FOUND", "获客项目不存在或无权访问");
   }
   return campaign;
 }
@@ -173,7 +182,7 @@ function assertIfMatch(campaign: ProspectCampaign, ifMatch?: string) {
     throw new ProspectCampaignRequestError(
       428,
       "PRECONDITION_REQUIRED",
-      "修改获客项目必须提供 If-Match"
+      "修改获客项目必须提供 If-Match",
     );
   }
   if (ifMatch.trim() !== prospectCampaignEtag(campaign)) {
@@ -181,35 +190,32 @@ function assertIfMatch(campaign: ProspectCampaign, ifMatch?: string) {
       412,
       "CAMPAIGN_REVISION_CONFLICT",
       "获客项目已被其他操作更新，请刷新后重试",
-      { revision: campaign.revision, etag: prospectCampaignEtag(campaign) }
+      { revision: campaign.revision, etag: prospectCampaignEtag(campaign) },
     );
   }
 }
 
-function resolveOwner(
-  store: CrmStore,
-  user: SessionUser,
-  requestedOwnerId?: string
-): User {
+function resolveOwner(store: CrmStore, user: SessionUser, requestedOwnerId?: string): User {
   const ownerId = requestedOwnerId || user.id;
   if (ownerId !== user.id && !hasIamPermission(user, "lead.assign")) {
     throw new ProspectCampaignRequestError(
       403,
       "CAMPAIGN_OWNER_FORBIDDEN",
-      "业务员不能把项目分配给其他账号"
+      "业务员不能把项目分配给其他账号",
     );
   }
-  const owner = store.users.find((item) =>
-    item.id === ownerId
-    && item.teamId === user.teamId
-    && item.status === "active"
-    && item.teamId !== "all"
+  const owner = store.users.find(
+    (item) =>
+      item.id === ownerId &&
+      item.teamId === user.teamId &&
+      item.status === "active" &&
+      item.teamId !== "all",
   );
   if (!owner) {
     throw new ProspectCampaignRequestError(
       404,
       "CAMPAIGN_OWNER_NOT_FOUND",
-      "负责人不存在、已停用或不属于当前团队"
+      "负责人不存在、已停用或不属于当前团队",
     );
   }
   return owner;
@@ -217,17 +223,16 @@ function resolveOwner(
 
 function campaignVersions(store: CrmStore, campaign: ProspectCampaign) {
   return store.prospectCampaignVersions
-    .filter((item) =>
-      item.teamId === campaign.teamId && item.campaignId === campaign.id
-    )
+    .filter((item) => item.teamId === campaign.teamId && item.campaignId === campaign.id)
     .sort((left, right) => right.version - left.version);
 }
 
 function currentVersion(store: CrmStore, campaign: ProspectCampaign) {
-  const version = store.prospectCampaignVersions.find((item) =>
-    item.teamId === campaign.teamId
-    && item.campaignId === campaign.id
-    && item.version === campaign.currentVersion
+  const version = store.prospectCampaignVersions.find(
+    (item) =>
+      item.teamId === campaign.teamId &&
+      item.campaignId === campaign.id &&
+      item.version === campaign.currentVersion,
   );
   if (!version) {
     throw new Error("获客项目当前版本不存在");
@@ -242,11 +247,9 @@ function campaignDetail(store: CrmStore, campaign: ProspectCampaign) {
     currentVersion: publicVersion(currentVersion(store, campaign)),
     versions: versions.map(publicVersion),
     events: store.prospectCampaignEvents
-      .filter((item) =>
-        item.teamId === campaign.teamId && item.campaignId === campaign.id
-      )
+      .filter((item) => item.teamId === campaign.teamId && item.campaignId === campaign.id)
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-      .map(publicEvent)
+      .map(publicEvent),
   };
 }
 
@@ -262,80 +265,49 @@ function snapshotCampaignState(store: CrmStore) {
     runEvents: structuredClone(store.prospectRunEvents),
     jobs: structuredClone(store.agentJobs),
     jobAliases: structuredClone(store.agentJobIdempotencyAliases),
-    runQueueParentBindings: structuredClone(
-      store.prospectRunQueueParentBindings
-    ),
-    runQueueChildBindings: structuredClone(
-      store.prospectRunQueueChildBindings
-    )
+    runQueueParentBindings: structuredClone(store.prospectRunQueueParentBindings),
+    runQueueChildBindings: structuredClone(store.prospectRunQueueChildBindings),
   };
 }
 
-function restoreCampaignState(
-  store: CrmStore,
-  snapshot: ReturnType<typeof snapshotCampaignState>
-) {
-  store.prospectCampaigns.splice(
-    0,
-    store.prospectCampaigns.length,
-    ...snapshot.campaigns
-  );
+function restoreCampaignState(store: CrmStore, snapshot: ReturnType<typeof snapshotCampaignState>) {
+  store.prospectCampaigns.splice(0, store.prospectCampaigns.length, ...snapshot.campaigns);
   store.prospectCampaignVersions.splice(
     0,
     store.prospectCampaignVersions.length,
-    ...snapshot.versions
+    ...snapshot.versions,
   );
-  store.prospectCampaignEvents.splice(
-    0,
-    store.prospectCampaignEvents.length,
-    ...snapshot.events
-  );
-  store.prospectStrategies.splice(
-    0,
-    store.prospectStrategies.length,
-    ...snapshot.strategies
-  );
+  store.prospectCampaignEvents.splice(0, store.prospectCampaignEvents.length, ...snapshot.events);
+  store.prospectStrategies.splice(0, store.prospectStrategies.length, ...snapshot.strategies);
   store.prospectStrategyEvents.splice(
     0,
     store.prospectStrategyEvents.length,
-    ...snapshot.strategyEvents
+    ...snapshot.strategyEvents,
   );
-  store.prospectSearchRuns.splice(
-    0,
-    store.prospectSearchRuns.length,
-    ...snapshot.runs
-  );
-  store.prospectRunShards.splice(
-    0,
-    store.prospectRunShards.length,
-    ...snapshot.runShards
-  );
-  store.prospectRunEvents.splice(
-    0,
-    store.prospectRunEvents.length,
-    ...snapshot.runEvents
-  );
+  store.prospectSearchRuns.splice(0, store.prospectSearchRuns.length, ...snapshot.runs);
+  store.prospectRunShards.splice(0, store.prospectRunShards.length, ...snapshot.runShards);
+  store.prospectRunEvents.splice(0, store.prospectRunEvents.length, ...snapshot.runEvents);
   store.agentJobs.splice(0, store.agentJobs.length, ...snapshot.jobs);
   store.agentJobIdempotencyAliases.splice(
     0,
     store.agentJobIdempotencyAliases.length,
-    ...snapshot.jobAliases
+    ...snapshot.jobAliases,
   );
   store.prospectRunQueueParentBindings.splice(
     0,
     store.prospectRunQueueParentBindings.length,
-    ...snapshot.runQueueParentBindings
+    ...snapshot.runQueueParentBindings,
   );
   store.prospectRunQueueChildBindings.splice(
     0,
     store.prospectRunQueueChildBindings.length,
-    ...snapshot.runQueueChildBindings
+    ...snapshot.runQueueChildBindings,
   );
 }
 
 async function persistCampaignMutation<T>(
   store: CrmStore,
-  mutation: () => PersistedStoreMutation<T>
+  mutation: () => PersistedStoreMutation<T>,
 ) {
   if (store.persistProspectCampaignMutation) {
     return store.persistProspectCampaignMutation(mutation);
@@ -355,15 +327,11 @@ function event(input: Omit<ProspectCampaignEvent, "id" | "createdAt">) {
   return {
     id: `pce_${randomUUID()}`,
     createdAt: new Date().toISOString(),
-    ...input
+    ...input,
   } satisfies ProspectCampaignEvent;
 }
 
-export function listProspectCampaigns(
-  store: CrmStore,
-  user: SessionUser,
-  includeArchived = false
-) {
+export function listProspectCampaigns(store: CrmStore, user: SessionUser, includeArchived = false) {
   assertCampaignCrudRole(user);
   const campaigns = store.prospectCampaigns
     .filter((item) => canReadCampaign(user, item))
@@ -373,15 +341,8 @@ export function listProspectCampaigns(
   return { campaigns, total: campaigns.length };
 }
 
-export function getProspectCampaign(
-  store: CrmStore,
-  user: SessionUser,
-  campaignId: string
-) {
-  return campaignDetail(
-    store,
-    findVisibleCampaign(store, user, campaignId)
-  );
+export function getProspectCampaign(store: CrmStore, user: SessionUser, campaignId: string) {
+  return campaignDetail(store, findVisibleCampaign(store, user, campaignId));
 }
 
 export async function createProspectCampaign(input: {
@@ -396,9 +357,7 @@ export async function createProspectCampaign(input: {
     const owner = resolveOwner(input.store, input.user, input.body.ownerId);
     const now = new Date().toISOString();
     const campaignId = `pc_${randomUUID()}`;
-    const normalizedSnapshot = normalizeProspectCampaignSnapshot(
-      input.body.snapshot
-    );
+    const normalizedSnapshot = normalizeProspectCampaignSnapshot(input.body.snapshot);
     const campaign: ProspectCampaign = {
       id: campaignId,
       teamId: input.user.teamId,
@@ -410,7 +369,7 @@ export async function createProspectCampaign(input: {
       createdBy: input.user.id,
       createdAt: now,
       updatedAt: now,
-      archivedAt: ""
+      archivedAt: "",
     };
     const version: ProspectCampaignVersion = {
       id: `pcv_${randomUUID()}`,
@@ -421,7 +380,7 @@ export async function createProspectCampaign(input: {
       contentHash: prospectCampaignSnapshotHash(normalizedSnapshot),
       changeSummary: "创建项目草稿",
       createdBy: input.user.id,
-      createdAt: now
+      createdAt: now,
     };
     input.store.prospectCampaigns.push(campaign);
     input.store.prospectCampaignVersions.push(version);
@@ -430,28 +389,30 @@ export async function createProspectCampaign(input: {
       version,
       actorId: input.user.id,
       requestId: input.requestId,
-      createdAt: now
+      createdAt: now,
     });
     input.store.prospectStrategies.push(defaultStrategy.strategy);
     input.store.prospectStrategyEvents.push(defaultStrategy.strategyEvent);
-    input.store.prospectCampaignEvents.push(event({
-      teamId: campaign.teamId,
-      campaignId,
-      eventType: "created",
-      actorId: input.user.id,
-      requestId: input.requestId,
-      fromStatus: "",
-      toStatus: "draft",
-      fromOwnerId: "",
-      toOwnerId: owner.id,
-      fromVersion: 0,
-      toVersion: 1,
-      revision: 1,
-      reason: "创建项目草稿"
-    }));
+    input.store.prospectCampaignEvents.push(
+      event({
+        teamId: campaign.teamId,
+        campaignId,
+        eventType: "created",
+        actorId: input.user.id,
+        requestId: input.requestId,
+        fromStatus: "",
+        toStatus: "draft",
+        fromOwnerId: "",
+        toOwnerId: owner.id,
+        fromVersion: 0,
+        toVersion: 1,
+        revision: 1,
+        reason: "创建项目草稿",
+      }),
+    );
     return {
       value: campaignDetail(input.store, campaign),
-      rollback: () => restoreCampaignState(input.store, before)
+      rollback: () => restoreCampaignState(input.store, before),
     };
   });
 }
@@ -466,11 +427,7 @@ export async function updateProspectCampaign(input: {
 }) {
   return persistCampaignMutation(input.store, () => {
     const before = snapshotCampaignState(input.store);
-    const campaign = findVisibleCampaign(
-      input.store,
-      input.user,
-      input.campaignId
-    );
+    const campaign = findVisibleCampaign(input.store, input.user, input.campaignId);
     assertIfMatch(campaign, input.ifMatch);
 
     const nextName = input.body.name?.trim() || campaign.name;
@@ -481,54 +438,47 @@ export async function updateProspectCampaign(input: {
       throw new ProspectCampaignRequestError(
         409,
         "CAMPAIGN_OWNER_INVALID",
-        "当前负责人已不存在，请由团队管理员重新分配"
+        "当前负责人已不存在，请由团队管理员重新分配",
       );
     }
-    if (nextOwner.id !== campaign.ownerId
-      && !hasIamPermission(input.user, "lead.assign")) {
+    if (nextOwner.id !== campaign.ownerId && !hasIamPermission(input.user, "lead.assign")) {
       throw new ProspectCampaignRequestError(
         403,
         "CAMPAIGN_OWNER_FORBIDDEN",
-        "只有团队经理或管理员可以转交负责人"
+        "只有团队经理或管理员可以转交负责人",
       );
     }
     const nameChanged = nextName !== campaign.name;
     const ownerChanged = nextOwner.id !== campaign.ownerId;
-    const terminal = campaign.status === "archived"
-      || campaign.status === "completed";
+    const terminal = campaign.status === "archived" || campaign.status === "completed";
     if (terminal && nameChanged) {
       throw new ProspectCampaignRequestError(
         409,
         "CAMPAIGN_READ_ONLY",
-        "已完成或已归档项目只能转交负责人，不能修改业务内容"
+        "已完成或已归档项目只能转交负责人，不能修改业务内容",
       );
     }
     if (!nameChanged && !ownerChanged) {
       return {
         value: campaignDetail(input.store, campaign),
-        rollback: () => restoreCampaignState(input.store, before)
+        rollback: () => restoreCampaignState(input.store, before),
       };
     }
 
     const previousOwnerId = campaign.ownerId;
     if (ownerChanged) {
-      if (activeProspectRunsForCampaign(
-        input.store,
-        campaign.teamId,
-        campaign.id
-      ).length) {
+      if (activeProspectRunsForCampaign(input.store, campaign.teamId, campaign.id).length) {
         throw new ProspectCampaignRequestError(
           409,
           "CAMPAIGN_ACTIVE_RUNS",
-          "项目存在活动搜索运行，请先取消后再转交负责人"
+          "项目存在活动搜索运行，请先取消后再转交负责人",
         );
       }
       assertProspectStrategyOwnerConsistency(
-        input.store.prospectStrategies.filter((item) =>
-          item.teamId === campaign.teamId
-          && item.campaignId === campaign.id
+        input.store.prospectStrategies.filter(
+          (item) => item.teamId === campaign.teamId && item.campaignId === campaign.id,
         ),
-        previousOwnerId
+        previousOwnerId,
       );
     }
     campaign.name = nextName;
@@ -536,21 +486,23 @@ export async function updateProspectCampaign(input: {
     campaign.revision += 1;
     campaign.updatedAt = new Date().toISOString();
     if (nameChanged) {
-      input.store.prospectCampaignEvents.push(event({
-        teamId: campaign.teamId,
-        campaignId: campaign.id,
-        eventType: "updated",
-        actorId: input.user.id,
-        requestId: input.requestId,
-        fromStatus: campaign.status,
-        toStatus: campaign.status,
-        fromOwnerId: previousOwnerId,
-        toOwnerId: campaign.ownerId,
-        fromVersion: campaign.currentVersion,
-        toVersion: campaign.currentVersion,
-        revision: campaign.revision,
-        reason: input.body.reason || "更新项目名称"
-      }));
+      input.store.prospectCampaignEvents.push(
+        event({
+          teamId: campaign.teamId,
+          campaignId: campaign.id,
+          eventType: "updated",
+          actorId: input.user.id,
+          requestId: input.requestId,
+          fromStatus: campaign.status,
+          toStatus: campaign.status,
+          fromOwnerId: previousOwnerId,
+          toOwnerId: campaign.ownerId,
+          fromVersion: campaign.currentVersion,
+          toVersion: campaign.currentVersion,
+          revision: campaign.revision,
+          reason: input.body.reason || "更新项目名称",
+        }),
+      );
     }
     if (ownerChanged) {
       transferProspectStrategyOwners({
@@ -560,27 +512,29 @@ export async function updateProspectCampaign(input: {
         toOwnerId: campaign.ownerId,
         actorId: input.user.id,
         requestId: input.requestId,
-        reason: input.body.reason || "随项目转交搜索策略负责人"
+        reason: input.body.reason || "随项目转交搜索策略负责人",
       });
-      input.store.prospectCampaignEvents.push(event({
-        teamId: campaign.teamId,
-        campaignId: campaign.id,
-        eventType: "owner_transferred",
-        actorId: input.user.id,
-        requestId: input.requestId,
-        fromStatus: campaign.status,
-        toStatus: campaign.status,
-        fromOwnerId: previousOwnerId,
-        toOwnerId: campaign.ownerId,
-        fromVersion: campaign.currentVersion,
-        toVersion: campaign.currentVersion,
-        revision: campaign.revision,
-        reason: input.body.reason || "转交项目负责人"
-      }));
+      input.store.prospectCampaignEvents.push(
+        event({
+          teamId: campaign.teamId,
+          campaignId: campaign.id,
+          eventType: "owner_transferred",
+          actorId: input.user.id,
+          requestId: input.requestId,
+          fromStatus: campaign.status,
+          toStatus: campaign.status,
+          fromOwnerId: previousOwnerId,
+          toOwnerId: campaign.ownerId,
+          fromVersion: campaign.currentVersion,
+          toVersion: campaign.currentVersion,
+          revision: campaign.revision,
+          reason: input.body.reason || "转交项目负责人",
+        }),
+      );
     }
     return {
       value: campaignDetail(input.store, campaign),
-      rollback: () => restoreCampaignState(input.store, before)
+      rollback: () => restoreCampaignState(input.store, before),
     };
   });
 }
@@ -595,43 +549,35 @@ export async function createProspectCampaignVersion(input: {
 }) {
   return persistCampaignMutation(input.store, () => {
     const before = snapshotCampaignState(input.store);
-    const campaign = findVisibleCampaign(
-      input.store,
-      input.user,
-      input.campaignId
-    );
+    const campaign = findVisibleCampaign(input.store, input.user, input.campaignId);
     assertIfMatch(campaign, input.ifMatch);
-    if (activeProspectRunsForCampaign(
-      input.store,
-      campaign.teamId,
-      campaign.id
-    ).length) {
+    if (activeProspectRunsForCampaign(input.store, campaign.teamId, campaign.id).length) {
       throw new ProspectCampaignRequestError(
         409,
         "CAMPAIGN_ACTIVE_RUNS",
-        "项目存在活动搜索运行，请先取消后再发布新规则版本"
+        "项目存在活动搜索运行，请先取消后再发布新规则版本",
       );
     }
     if (campaign.status !== "draft" && campaign.status !== "paused") {
       throw new ProspectCampaignRequestError(
         409,
         "CAMPAIGN_VERSION_LOCKED",
-        "只有草稿或已暂停项目可以发布新规则版本"
+        "只有草稿或已暂停项目可以发布新规则版本",
       );
     }
     const previousVersion = currentVersion(input.store, campaign);
     const snapshot = normalizeProspectCampaignSnapshot({
       ...previousVersion.snapshot,
-      ...input.body.snapshot
+      ...input.body.snapshot,
     });
     const contentHash = prospectCampaignSnapshotHash(snapshot);
     if (contentHash === previousVersion.contentHash) {
       return {
         value: {
           created: false,
-          ...campaignDetail(input.store, campaign)
+          ...campaignDetail(input.store, campaign),
         },
-        rollback: () => restoreCampaignState(input.store, before)
+        rollback: () => restoreCampaignState(input.store, before),
       };
     }
     const nextVersionNumber = campaign.currentVersion + 1;
@@ -645,41 +591,41 @@ export async function createProspectCampaignVersion(input: {
       contentHash,
       changeSummary: input.body.changeSummary || "更新获客规则",
       createdBy: input.user.id,
-      createdAt: now
+      createdAt: now,
     };
     input.store.prospectCampaignVersions.push(version);
     const previousRevision = campaign.revision;
     campaign.currentVersion = nextVersionNumber;
     campaign.revision = previousRevision + 1;
     campaign.updatedAt = now;
-    input.store.prospectCampaignEvents.push(event({
-      teamId: campaign.teamId,
-      campaignId: campaign.id,
-      eventType: "version_created",
-      actorId: input.user.id,
-      requestId: input.requestId,
-      fromStatus: campaign.status,
-      toStatus: campaign.status,
-      fromOwnerId: campaign.ownerId,
-      toOwnerId: campaign.ownerId,
-      fromVersion: previousVersion.version,
-      toVersion: nextVersionNumber,
-      revision: campaign.revision,
-      reason: version.changeSummary
-    }));
+    input.store.prospectCampaignEvents.push(
+      event({
+        teamId: campaign.teamId,
+        campaignId: campaign.id,
+        eventType: "version_created",
+        actorId: input.user.id,
+        requestId: input.requestId,
+        fromStatus: campaign.status,
+        toStatus: campaign.status,
+        fromOwnerId: campaign.ownerId,
+        toOwnerId: campaign.ownerId,
+        fromVersion: previousVersion.version,
+        toVersion: nextVersionNumber,
+        revision: campaign.revision,
+        reason: version.changeSummary,
+      }),
+    );
     return {
       value: {
         created: true,
-        ...campaignDetail(input.store, campaign)
+        ...campaignDetail(input.store, campaign),
       },
-      rollback: () => restoreCampaignState(input.store, before)
+      rollback: () => restoreCampaignState(input.store, before),
     };
   });
 }
 
-export function prospectCampaignMissingFields(
-  snapshot: ProspectCampaignVersionSnapshot
-) {
+export function prospectCampaignMissingFields(snapshot: ProspectCampaignVersionSnapshot) {
   const missing: string[] = [];
   if (!snapshot.goal) missing.push("goal");
   if (!snapshot.products.length) missing.push("products");
@@ -698,76 +644,67 @@ export async function activateProspectCampaign(input: {
 }) {
   return persistCampaignMutation(input.store, () => {
     const before = snapshotCampaignState(input.store);
-    const campaign = findVisibleCampaign(
-      input.store,
-      input.user,
-      input.campaignId
-    );
+    const campaign = findVisibleCampaign(input.store, input.user, input.campaignId);
     assertIfMatch(campaign, input.ifMatch);
     if (campaign.status !== "draft" && campaign.status !== "paused") {
-      throw new ProspectCampaignRequestError(
-        409,
-        "CAMPAIGN_STATE_INVALID",
-        "当前状态不能启动项目"
-      );
+      throw new ProspectCampaignRequestError(409, "CAMPAIGN_STATE_INVALID", "当前状态不能启动项目");
     }
     const missingFields = prospectCampaignMissingFields(
-      currentVersion(input.store, campaign).snapshot
+      currentVersion(input.store, campaign).snapshot,
     );
     if (missingFields.length) {
       throw new ProspectCampaignRequestError(
         422,
         "CAMPAIGN_FIELDS_REQUIRED",
         "获客项目资料尚未完整",
-        { missingFields }
+        { missingFields },
       );
     }
-    const approvedStrategies = approvedStrategiesForCurrentVersion(
-      input.store,
-      campaign
-    );
+    const approvedStrategies = approvedStrategiesForCurrentVersion(input.store, campaign);
     if (!approvedStrategies.length) {
       throw new ProspectCampaignRequestError(
         409,
         "CAMPAIGN_STRATEGY_REQUIRED",
-        "需先配置并校验至少一条搜索策略"
+        "需先配置并校验至少一条搜索策略",
       );
     }
     const providerIssues = prospectStrategyActivationIssues(
       input.store,
       campaign,
-      approvedStrategies
+      approvedStrategies,
     );
     if (providerIssues.length) {
       throw new ProspectCampaignRequestError(
         422,
         "CAMPAIGN_PROVIDER_NOT_READY",
         "当前搜索策略的数据源尚未全部就绪",
-        { issues: providerIssues }
+        { issues: providerIssues },
       );
     }
     const previousStatus = campaign.status;
     campaign.status = "active";
     campaign.revision += 1;
     campaign.updatedAt = new Date().toISOString();
-    input.store.prospectCampaignEvents.push(event({
-      teamId: campaign.teamId,
-      campaignId: campaign.id,
-      eventType: "status_changed",
-      actorId: input.user.id,
-      requestId: input.requestId,
-      fromStatus: previousStatus,
-      toStatus: "active",
-      fromOwnerId: campaign.ownerId,
-      toOwnerId: campaign.ownerId,
-      fromVersion: campaign.currentVersion,
-      toVersion: campaign.currentVersion,
-      revision: campaign.revision,
-      reason: "启动获客项目"
-    }));
+    input.store.prospectCampaignEvents.push(
+      event({
+        teamId: campaign.teamId,
+        campaignId: campaign.id,
+        eventType: "status_changed",
+        actorId: input.user.id,
+        requestId: input.requestId,
+        fromStatus: previousStatus,
+        toStatus: "active",
+        fromOwnerId: campaign.ownerId,
+        toOwnerId: campaign.ownerId,
+        fromVersion: campaign.currentVersion,
+        toVersion: campaign.currentVersion,
+        revision: campaign.revision,
+        reason: "启动获客项目",
+      }),
+    );
     return {
       value: campaignDetail(input.store, campaign),
-      rollback: () => restoreCampaignState(input.store, before)
+      rollback: () => restoreCampaignState(input.store, before),
     };
   });
 }
@@ -779,7 +716,7 @@ const allowedTransitions: Record<
   draft: ["archived"],
   paused: ["completed", "archived"],
   completed: ["archived"],
-  archived: []
+  archived: [],
 };
 
 export async function transitionProspectCampaign(input: {
@@ -793,33 +730,25 @@ export async function transitionProspectCampaign(input: {
 }) {
   return persistCampaignMutation(input.store, () => {
     const before = snapshotCampaignState(input.store);
-    const campaign = findVisibleCampaign(
-      input.store,
-      input.user,
-      input.campaignId
-    );
+    const campaign = findVisibleCampaign(input.store, input.user, input.campaignId);
     assertIfMatch(campaign, input.ifMatch);
-    const allowed = campaign.status === "active"
-      ? ["paused", "completed"]
-      : allowedTransitions[campaign.status];
+    const allowed =
+      campaign.status === "active" ? ["paused", "completed"] : allowedTransitions[campaign.status];
     if (!allowed.includes(input.targetStatus)) {
       throw new ProspectCampaignRequestError(
         409,
         "CAMPAIGN_STATE_INVALID",
-        `项目不能从 ${campaign.status} 转为 ${input.targetStatus}`
+        `项目不能从 ${campaign.status} 转为 ${input.targetStatus}`,
       );
     }
-    if ((input.targetStatus === "completed"
-      || input.targetStatus === "archived")
-      && activeProspectRunsForCampaign(
-        input.store,
-        campaign.teamId,
-        campaign.id
-      ).length) {
+    if (
+      (input.targetStatus === "completed" || input.targetStatus === "archived") &&
+      activeProspectRunsForCampaign(input.store, campaign.teamId, campaign.id).length
+    ) {
       throw new ProspectCampaignRequestError(
         409,
         "CAMPAIGN_ACTIVE_RUNS",
-        "项目存在活动搜索运行，请先取消后再完成或归档项目"
+        "项目存在活动搜索运行，请先取消后再完成或归档项目",
       );
     }
 
@@ -834,14 +763,14 @@ export async function transitionProspectCampaign(input: {
           actorId: input.user.id,
           requestId: input.requestId,
           reason: input.reason || "随获客项目暂停搜索运行",
-          now
+          now,
         });
       } catch (error) {
         if (error instanceof ProspectRunQueueBridgeIntegrityError) {
           throw new ProspectCampaignRequestError(
             409,
             error.code,
-            "搜索运行队列桥接完整性校验失败，项目不能暂停"
+            "搜索运行队列桥接完整性校验失败，项目不能暂停",
           );
         }
         throw error;
@@ -850,27 +779,27 @@ export async function transitionProspectCampaign(input: {
     campaign.status = input.targetStatus;
     campaign.revision += 1;
     campaign.updatedAt = now;
-    campaign.archivedAt = input.targetStatus === "archived"
-      ? campaign.updatedAt
-      : "";
-    input.store.prospectCampaignEvents.push(event({
-      teamId: campaign.teamId,
-      campaignId: campaign.id,
-      eventType: "status_changed",
-      actorId: input.user.id,
-      requestId: input.requestId,
-      fromStatus: previousStatus,
-      toStatus: campaign.status,
-      fromOwnerId: campaign.ownerId,
-      toOwnerId: campaign.ownerId,
-      fromVersion: campaign.currentVersion,
-      toVersion: campaign.currentVersion,
-      revision: campaign.revision,
-      reason: input.reason || `项目状态更新为 ${campaign.status}`
-    }));
+    campaign.archivedAt = input.targetStatus === "archived" ? campaign.updatedAt : "";
+    input.store.prospectCampaignEvents.push(
+      event({
+        teamId: campaign.teamId,
+        campaignId: campaign.id,
+        eventType: "status_changed",
+        actorId: input.user.id,
+        requestId: input.requestId,
+        fromStatus: previousStatus,
+        toStatus: campaign.status,
+        fromOwnerId: campaign.ownerId,
+        toOwnerId: campaign.ownerId,
+        fromVersion: campaign.currentVersion,
+        toVersion: campaign.currentVersion,
+        revision: campaign.revision,
+        reason: input.reason || `项目状态更新为 ${campaign.status}`,
+      }),
+    );
     return {
       value: campaignDetail(input.store, campaign),
-      rollback: () => restoreCampaignState(input.store, before)
+      rollback: () => restoreCampaignState(input.store, before),
     };
   });
 }
@@ -885,39 +814,27 @@ export function resolveMarketCampaignReference(input: {
     return {
       campaignContractMode: "compat_v1" as const,
       campaignScope: "owner" as const,
-      campaign: null
+      campaign: null,
     };
   }
   if (!formalCampaignIdPattern.test(input.campaignId)) {
-    throw new ProspectCampaignRequestError(
-      404,
-      "CAMPAIGN_NOT_FOUND",
-      "获客项目不存在或无权访问"
-    );
+    throw new ProspectCampaignRequestError(404, "CAMPAIGN_NOT_FOUND", "获客项目不存在或无权访问");
   }
-  const campaign = input.store.prospectCampaigns.find(
-    (item) => item.id === input.campaignId
-  );
-  if (!campaign
-    || campaign.teamId !== input.user.teamId
-    || campaign.ownerId !== input.user.id
-    || isPlatformIdentity(input.user)) {
-    throw new ProspectCampaignRequestError(
-      404,
-      "CAMPAIGN_NOT_FOUND",
-      "获客项目不存在或无权访问"
-    );
+  const campaign = input.store.prospectCampaigns.find((item) => item.id === input.campaignId);
+  if (
+    !campaign ||
+    campaign.teamId !== input.user.teamId ||
+    campaign.ownerId !== input.user.id ||
+    isPlatformIdentity(input.user)
+  ) {
+    throw new ProspectCampaignRequestError(404, "CAMPAIGN_NOT_FOUND", "获客项目不存在或无权访问");
   }
   if (input.requireActive && campaign.status !== "active") {
-    throw new ProspectCampaignRequestError(
-      409,
-      "CAMPAIGN_NOT_ACTIVE",
-      "获客项目尚未启动"
-    );
+    throw new ProspectCampaignRequestError(409, "CAMPAIGN_NOT_ACTIVE", "获客项目尚未启动");
   }
   return {
     campaignContractMode: "formal_v1" as const,
     campaignScope: "owner" as const,
-    campaign
+    campaign,
   };
 }

@@ -4,12 +4,9 @@ import {
   hasLeadAdsContent,
   leadAdsExternalId,
   leadAdsFieldKey,
-  normalizeLeadAdsPayload
+  normalizeLeadAdsPayload,
 } from "./lead-ads-ingress.js";
-import {
-  generateLeadAdsIngressToken,
-  leadAdsTokenMatches
-} from "./lead-ads-ingress-settings.js";
+import { generateLeadAdsIngressToken, leadAdsTokenMatches } from "./lead-ads-ingress-settings.js";
 
 // ---------------------------------------------------------------------------
 // 广告表单入站：字段归一化 / 三种载荷结构 / 确定性去重 ID / 令牌比较
@@ -33,7 +30,7 @@ const flat = normalizeLeadAdsPayload({
   message: "Need a 200t truck scale, delivery to Long Beach.",
   leadgen_id: "1234567890",
   form_name: "Truck Scale Inquiry",
-  campaign_name: "US Weighing Q4"
+  campaign_name: "US Weighing Q4",
 });
 ok(flat.contact === "Jane Doe", "扁平载荷：联系人");
 ok(flat.email === "Jane.Doe@Example.com", "扁平载荷：邮箱保留原文大小写");
@@ -51,10 +48,10 @@ const meta = normalizeLeadAdsPayload({
     { name: "email", values: ["li.wei@factory.cn"] },
     { name: "phone_number", values: ["+86 138 0000 0000"] },
     { name: "company_name", values: ["Zhongshan Precision"] },
-    { name: "country", values: ["China"] }
+    { name: "country", values: ["China"] },
   ],
   form_id: "987654321",
-  leadgen_id: "555000111"
+  leadgen_id: "555000111",
 });
 ok(meta.contact === "Li Wei", "field_data：联系人");
 ok(meta.email === "li.wei@factory.cn", "field_data：邮箱");
@@ -65,12 +62,14 @@ ok(!meta.inquiryContent.includes("Italy"), "field_data：国家字段不进其�
 
 // 3. Graph API 的 data 数组包装
 const graph = normalizeLeadAdsPayload({
-  data: [{
-    field_data: [
-      { name: "full_name", values: ["Marco Rossi"] },
-      { name: "email", values: ["m.rossi@pesatura.it"] }
-    ]
-  }]
+  data: [
+    {
+      field_data: [
+        { name: "full_name", values: ["Marco Rossi"] },
+        { name: "email", values: ["m.rossi@pesatura.it"] },
+      ],
+    },
+  ],
 });
 ok(graph.contact === "Marco Rossi", "data 包装：联系人");
 ok(graph.email === "m.rossi@pesatura.it", "data 包装：邮箱");
@@ -80,11 +79,11 @@ ok(leadAdsFieldKey("Full Name") === "fullname", "键归一化：空格");
 ok(leadAdsFieldKey("公司名称") === "公司名称", "键归一化：中文保留");
 
 const chinese = normalizeLeadAdsPayload({
-  "公司名称": "宁波衡器有限公司",
-  "联系人": "王磊",
-  "邮箱": "sales@nb-scale.com",
-  "电话": "0574-88886666",
-  "需求": "需要 3 台电子秤"
+  公司名称: "宁波衡器有限公司",
+  联系人: "王磊",
+  邮箱: "sales@nb-scale.com",
+  电话: "0574-88886666",
+  需求: "需要 3 台电子秤",
 });
 ok(chinese.company === "宁波衡器有限公司", "中文键：公司");
 ok(chinese.contact === "王磊", "中文键：联系人");
@@ -93,7 +92,7 @@ ok(chinese.phone.startsWith("0574"), "中文键：电话");
 // 5. 邮箱非法不进 email 字段，但保留在备注里可追溯
 const badEmail = normalizeLeadAdsPayload({
   email: "not-an-email",
-  full_name: "Test User"
+  full_name: "Test User",
 });
 ok(badEmail.email === "", "非法邮箱不写入 email");
 ok(badEmail.remark.includes("not-an-email"), "非法邮箱原文保留在备注");
@@ -105,9 +104,21 @@ const fallback = normalizeLeadAdsPayload({ email: "a@b.com" });
 ok(fallback.company === "Facebook 广告表单线索", "缺公司：兜底文案");
 
 // 7. 没有平台 ID 时，去重键必须确定且随邮箱变化
-const bucketA = collectLeadAdsFields({ email: "same@example.com", phone_number: "+1 415 555 0100", form_id: "f1" });
-const bucketB = collectLeadAdsFields({ email: "SAME@example.com", phone_number: "14155550100", form_id: "f1" });
-const bucketC = collectLeadAdsFields({ email: "other@example.com", phone_number: "+1 415 555 0100", form_id: "f1" });
+const bucketA = collectLeadAdsFields({
+  email: "same@example.com",
+  phone_number: "+1 415 555 0100",
+  form_id: "f1",
+});
+const bucketB = collectLeadAdsFields({
+  email: "SAME@example.com",
+  phone_number: "14155550100",
+  form_id: "f1",
+});
+const bucketC = collectLeadAdsFields({
+  email: "other@example.com",
+  phone_number: "+1 415 555 0100",
+  form_id: "f1",
+});
 ok(leadAdsExternalId(bucketA) === leadAdsExternalId(bucketB), "去重键：大小写/格式差异视为同一条");
 ok(leadAdsExternalId(bucketA) !== leadAdsExternalId(bucketC), "去重键：不同邮箱视为不同线索");
 ok(leadAdsExternalId(bucketA).startsWith("fbhash:"), "去重键：无平台 ID 时用哈希");
@@ -116,7 +127,7 @@ ok(leadAdsExternalId(bucketA).startsWith("fbhash:"), "去重键：无平台 ID �
 const extra = normalizeLeadAdsPayload({
   form_name: "Contact us",
   email: "buyer@example.com",
-  "Annual volume": "500 units"
+  "Annual volume": "500 units",
 });
 ok(extra.inquiryContent.includes("Annual volume"), "未识别字段进入询盘内容");
 
@@ -138,6 +149,9 @@ ok(hasLeadAdsContent({ phone_number: "+39 02 1234" }), "仅电话：有内容");
 ok(hasLeadAdsContent({ full_name: "Marco" }), "仅姓名：有内容");
 ok(hasLeadAdsContent({ company_name: "ACME" }), "仅公司：有内容");
 ok(hasLeadAdsContent({ message: "need pricing" }), "仅留言：有内容");
-ok(normalizeLeadAdsPayload({}).company === "Facebook 广告表单线索", "空对象归一化会产出兜底公司名（因此不能只看 company）");
+ok(
+  normalizeLeadAdsPayload({}).company === "Facebook 广告表单线索",
+  "空对象归一化会产出兜底公司名（因此不能只看 company）",
+);
 
 console.log(`lead-ads-ingress-test: ${passed} assertions passed`);

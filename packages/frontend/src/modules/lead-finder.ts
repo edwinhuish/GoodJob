@@ -5,39 +5,111 @@
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
 import {
-  activateNavView, confirmAction, createLeadFinderJob, leadFinderCleaningFilter, leadFinderJobs, loadProspectRuns,
-  renderLeadFinderResultView, renderProspectList, shortlistLeadFinderRows, state
+  activateNavView,
+  confirmAction,
+  createLeadFinderJob,
+  leadFinderCleaningFilter,
+  leadFinderJobs,
+  loadProspectRuns,
+  renderLeadFinderResultView,
+  renderProspectList,
+  shortlistLeadFinderRows,
+  state,
 } from "../prototype-api";
 import {
-  type LeadFinderIncrementalStats, type LeadFinderJob, type LeadFinderSourceStat, type LeadTaskStreamLog,
-  type OrganizationIdentityConflictItem, type ProspectAcceptanceApi, type ProspectDeepMiningApi,
-  type ProspectLiveEventApiRecord, type ProspectPendingCandidatePreview, type ProspectPerformance,
-  type ProspectQualificationViewApi, type ProspectRunApiRecord, type ProspectRunApiStatus,
-  type ProspectRunCleaningReport, type ProspectRunDetailApiResponse, type ProspectRunEventApiRecord,
-  type ProspectRunShardApiRecord, type ProspectScheduleApiRecord, type ProspectScoreComponentApi,
-  type ProspectStrategySuggestion, type ProspectStrategySuggestionType, type ProspectSuperSearchMissionApi,
-  type ResearchEngineSource, type WebsiteOpportunity
+  type LeadFinderIncrementalStats,
+  type LeadFinderJob,
+  type LeadFinderSourceStat,
+  type LeadTaskStreamLog,
+  type OrganizationIdentityConflictItem,
+  type ProspectAcceptanceApi,
+  type ProspectDeepMiningApi,
+  type ProspectLiveEventApiRecord,
+  type ProspectPendingCandidatePreview,
+  type ProspectPerformance,
+  type ProspectQualificationViewApi,
+  type ProspectRunApiRecord,
+  type ProspectRunApiStatus,
+  type ProspectRunCleaningReport,
+  type ProspectRunDetailApiResponse,
+  type ProspectRunEventApiRecord,
+  type ProspectRunShardApiRecord,
+  type ProspectScheduleApiRecord,
+  type ProspectScoreComponentApi,
+  type ProspectStrategySuggestion,
+  type ProspectStrategySuggestionType,
+  type ProspectSuperSearchMissionApi,
+  type ResearchEngineSource,
+  type WebsiteOpportunity,
 } from "./models";
 import { formatTime, ownerName } from "./dashboard";
 import {
-  buildLeadFinderJobDetails, buildProspectPoolRadarModel, currentLeadFinderResults, currentLeadFinderTitle,
-  fillProspectResearchSourceSelect, isLeadFinderJobTerminal, latestWebsiteProbe, leadFinderDuplicateState,
-  leadFinderJobStatusText, leadFinderJobStatusTone, leadFinderLiveElapsed, leadFinderLiveStage,
-  leadFinderLiveTransportLabel, leadFinderScore, leadFinderSourceWaitText, leadFinderWaitState,
-  loadProspectResearchHistory, normalizeWebsiteLink, openProspectLead, openProspectPoolRadar, openProspectRadar,
-  primaryLeadFinderLiveJob, prospectRadarActiveJobId, prospectRadarController, prospectRequestId,
-  prospectResearchButtonLabel, prospectResearchRunning, prospectStatusMeta, renderExtractedContactsPanel,
-  renderProspectLookupDiagnosis, renderProspectPoolRadarMetrics, renderWebsiteDiscoveryPanel,
-  renderWebsiteOpportunities, renderWebsiteProbePanel, researchRunningBadgeHtml, runProspectBackgroundResearch,
-  startContactEnrichment, startWebsiteProbe, syncProspectRadar, websiteContactDisplay, websiteContactPersonDisplay,
-  websiteDomain, websiteProbePolicyBlockReason
+  buildLeadFinderJobDetails,
+  buildProspectPoolRadarModel,
+  currentLeadFinderResults,
+  currentLeadFinderTitle,
+  fillProspectResearchSourceSelect,
+  isLeadFinderJobTerminal,
+  latestWebsiteProbe,
+  leadFinderDuplicateState,
+  leadFinderJobStatusText,
+  leadFinderJobStatusTone,
+  leadFinderLiveElapsed,
+  leadFinderLiveStage,
+  leadFinderLiveTransportLabel,
+  leadFinderScore,
+  leadFinderSourceWaitText,
+  leadFinderWaitState,
+  loadProspectResearchHistory,
+  normalizeWebsiteLink,
+  openProspectLead,
+  openProspectPoolRadar,
+  openProspectRadar,
+  primaryLeadFinderLiveJob,
+  prospectRadarActiveJobId,
+  prospectRadarController,
+  prospectRequestId,
+  prospectResearchButtonLabel,
+  prospectResearchRunning,
+  prospectStatusMeta,
+  renderExtractedContactsPanel,
+  renderProspectLookupDiagnosis,
+  renderProspectPoolRadarMetrics,
+  renderWebsiteDiscoveryPanel,
+  renderWebsiteOpportunities,
+  renderWebsiteProbePanel,
+  researchRunningBadgeHtml,
+  runProspectBackgroundResearch,
+  startContactEnrichment,
+  startWebsiteProbe,
+  syncProspectRadar,
+  websiteContactDisplay,
+  websiteContactPersonDisplay,
+  websiteDomain,
+  websiteProbePolicyBlockReason,
 } from "./prospecting";
-import { badge, escapeHtml, leadFinderDisplayText, leadFinderStreamCursors, qs, qsa } from "./shared";
-import { cliWaitPanelHtml, effectiveResearchSource, startCliWaitTicker } from "./ai-engine-settings";
+import {
+  badge,
+  escapeHtml,
+  leadFinderDisplayText,
+  leadFinderStreamCursors,
+  qs,
+  qsa,
+} from "./shared";
+import {
+  cliWaitPanelHtml,
+  effectiveResearchSource,
+  startCliWaitTicker,
+} from "./ai-engine-settings";
 import { api, toast } from "./ui";
 import { hasIamCapability } from "./auth";
 import { dealMoney } from "./deals";
-import { canSelectLeadFinderItem, openLeadSourceCenter, renderLeadFinder, syncLeadRowFields } from "./lead-sources";
+import {
+  canSelectLeadFinderItem,
+  openLeadSourceCenter,
+  renderLeadFinder,
+  syncLeadRowFields,
+} from "./lead-sources";
 
 let leadFinderRunPollTimer = 0;
 let leadFinderStreamAbort: AbortController | null = null;
@@ -71,18 +143,34 @@ function renderLeadFinderLiveOverview() {
           </div>
         </div>
       </div>`;
-    qs<HTMLButtonElement>("[data-lead-pool-radar]", box)?.addEventListener("click", () => void openProspectPoolRadar());
+    qs<HTMLButtonElement>("[data-lead-pool-radar]", box)?.addEventListener(
+      "click",
+      () => void openProspectPoolRadar(),
+    );
     return;
   }
   const pipeline = job.cleaningReport?.summary;
   const rawCount = pipeline?.providerRawCount ?? job.incrementalStats?.rawCount ?? 0;
   const cleaningCount = pipeline
-    ? pipeline.providerInvalidCount + pipeline.providerDuplicateCount + pipeline.rejectedCount + pipeline.suppressedCount + pipeline.mergedCount
-    : job.incrementalStats?.deduplicatedCount ?? 0;
-  const candidateCount = pipeline?.candidateCount ?? job.incrementalStats?.newCount ?? job.resultCount ?? 0;
+    ? pipeline.providerInvalidCount +
+      pipeline.providerDuplicateCount +
+      pipeline.rejectedCount +
+      pipeline.suppressedCount +
+      pipeline.mergedCount
+    : (job.incrementalStats?.deduplicatedCount ?? 0);
+  const candidateCount =
+    pipeline?.candidateCount ?? job.incrementalStats?.newCount ?? job.resultCount ?? 0;
   const sourceCount = job.sourceStats?.length || job.channelCount;
   const settledSourceCount = (job.sourceStats || []).filter((source) =>
-    ["succeeded", "succeeded_empty", "partial_success", "failed", "cancelled", "success", "success_empty"].includes(source.status || "")
+    [
+      "succeeded",
+      "succeeded_empty",
+      "partial_success",
+      "failed",
+      "cancelled",
+      "success",
+      "success_empty",
+    ].includes(source.status || ""),
   ).length;
   const stage = leadFinderLiveStage(job);
   const waitState = leadFinderWaitState(job);
@@ -102,13 +190,16 @@ function renderLeadFinderLiveOverview() {
   const requestLines = (job.detailLines || [job.subtitle])
     .filter(Boolean)
     .slice(0, 5)
-    .map((line) => line === "客户类型：*" ? "客户类型：全部客户类型" : line);
+    .map((line) => (line === "客户类型：*" ? "客户类型：全部客户类型" : line));
   const discoveries = (job.resultIds || [])
     .map((id) => state.websiteOpportunities.find((item) => item.id === id))
     .filter(Boolean) as WebsiteOpportunity[];
   const deepMining = job.deepMining;
-  const activeDeepTask = deepMining?.tasks.find((item) => item.id === deepMining.activeTaskId)
-    || [...(deepMining?.tasks || [])].reverse().find((item) => ["searching", "verifying", "completed"].includes(item.status));
+  const activeDeepTask =
+    deepMining?.tasks.find((item) => item.id === deepMining.activeTaskId) ||
+    [...(deepMining?.tasks || [])]
+      .reverse()
+      .find((item) => ["searching", "verifying", "completed"].includes(item.status));
   const activeDeepNode = activeDeepTask
     ? deepMining?.nodes.find((item) => item.id === activeDeepTask.nodeId)
     : undefined;
@@ -117,9 +208,13 @@ function renderLeadFinderLiveOverview() {
   const previousConsole = qs<HTMLElement>(".lead-live-console", box);
   const sameJob = previousConsole?.dataset.leadLiveJobId === job.id;
   const previousScrollTop = sameJob ? previousThread?.scrollTop || 0 : 0;
-  const wasFollowing = !sameJob
-    || previousThread?.dataset.follow !== "false"
-    || Boolean(previousThread && previousThread.scrollHeight - previousThread.scrollTop - previousThread.clientHeight < 72);
+  const wasFollowing =
+    !sameJob ||
+    previousThread?.dataset.follow !== "false" ||
+    Boolean(
+      previousThread &&
+      previousThread.scrollHeight - previousThread.scrollTop - previousThread.clientHeight < 72,
+    );
   const previousLastEventKey = sameJob ? previousThread?.dataset.lastEventKey || "" : "";
   const lastEventKey = logs[logs.length - 1]?.key || "";
   const hasNewEvent = Boolean(lastEventKey && lastEventKey !== previousLastEventKey);
@@ -153,9 +248,13 @@ function renderLeadFinderLiveOverview() {
             <div class="lead-live-message-meta"><b>${terminal ? "任务已结束" : escapeHtml(stage.name)}</b>${terminal ? "" : `<span>${progress}%</span>`}</div>
             ${terminal ? "" : `<p>${escapeHtml(stage.result || "等待事实回传")}</p>`}
             ${waitState ? `<div class="lead-live-wait-reason ${escapeHtml(waitState.tone)}" role="status"><i aria-hidden="true"></i><span><b>${escapeHtml(waitState.title)}</b><small>${escapeHtml(waitState.detail)}</small></span></div>` : ""}
-            ${terminal ? `<span class="lead-live-terminal-progress" role="progressbar" aria-label="${escapeHtml(job.title)}执行进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></span>` : `<div class="lead-live-progress" role="progressbar" aria-label="${escapeHtml(job.title)}执行进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}">
+            ${
+              terminal
+                ? `<span class="lead-live-terminal-progress" role="progressbar" aria-label="${escapeHtml(job.title)}执行进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></span>`
+                : `<div class="lead-live-progress" role="progressbar" aria-label="${escapeHtml(job.title)}执行进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}">
               <div class="lead-live-progress-track"><i style="--p:${progress}%"></i></div>
-            </div>`}
+            </div>`
+            }
             <div class="lead-live-facts" aria-label="本次搜索事实摘要">
               <span><b>${escapeHtml(sourceFact.split(" ")[0])}</b> ${escapeHtml(sourceFact.split(" ").slice(1).join(" "))}</span>
               <span><b>${rawCount}</b> 原始命中</span>
@@ -166,7 +265,9 @@ function renderLeadFinderLiveOverview() {
             </div>
           </div>
         </article>
-        ${deepMining && deepMining.summary.rootCandidateCount ? `
+        ${
+          deepMining && deepMining.summary.rootCandidateCount
+            ? `
           <article class="lead-live-message is-deep-mining ${deepMining.status === "completed" ? "is-complete" : "is-active"}">
             <div class="lead-live-avatar" aria-hidden="true">研</div>
             <div class="lead-live-bubble">
@@ -175,10 +276,16 @@ function renderLeadFinderLiveOverview() {
               <em>${escapeHtml(latestDeepEvidence?.summary || deepMining.stopReason || "仅归档带真实来源的企业、关系与公开联系证据")}</em>
               <div class="lead-live-deep-line"><span>${deepMining.summary.researchedCandidateCount} 个研究节点</span><span>${deepMining.summary.relationCount} 条关系</span><span>${deepMining.summary.evidenceCount} 条证据</span><span>${deepMining.summary.researchReadyCount} 个研究就绪</span></div>
             </div>
-          </article>` : ""}
+          </article>`
+            : ""
+        }
         <div class="lead-live-event-stream" aria-label="搜索过程">
           ${hiddenLogCount ? `<p class="lead-live-history-note">较早的 ${hiddenLogCount} 条事实记录已收纳在执行详情</p>` : ""}
-          ${logs.length ? logs.map((log, index) => `
+          ${
+            logs.length
+              ? logs
+                  .map(
+                    (log, index) => `
             <article class="lead-live-message is-event ${log.tone} ${hasNewEvent && index === logs.length - 1 ? "is-latest" : ""}" data-lead-event-key="${escapeHtml(log.key)}">
               <div class="lead-live-avatar" aria-hidden="true">${escapeHtml((log.source || "搜").slice(0, 1))}</div>
               <div class="lead-live-bubble">
@@ -187,7 +294,10 @@ function renderLeadFinderLiveOverview() {
                 <em>${escapeHtml(log.result)}</em>
               </div>
             </article>
-          `).join("") : `
+          `,
+                  )
+                  .join("")
+              : `
             <article class="lead-live-message is-event is-latest">
               <div class="lead-live-avatar" aria-hidden="true">搜</div>
               <div class="lead-live-bubble">
@@ -195,28 +305,41 @@ function renderLeadFinderLiveOverview() {
                 <p><strong>任务已建立</strong><span>等待来源与清洗事件回传</span></p>
                 <em>等待中</em>
               </div>
-            </article>`}
+            </article>`
+          }
         </div>
-        ${discoveries.length ? `
+        ${
+          discoveries.length
+            ? `
           <article class="lead-live-message is-discovery">
             <div class="lead-live-avatar" aria-hidden="true">客</div>
             <div class="lead-live-bubble">
               <div class="lead-live-message-meta"><b>新候选已进入池</b><span>${discoveries.length} 条查得结果（全部展示）</span></div>
               <div class="lead-live-discoveries">
-                ${discoveries.map((item) => `
+                ${discoveries
+                  .map(
+                    (item) => `
                   <button type="button" data-lead-live-candidate="${escapeHtml(item.id)}">
                     <span><b>${escapeHtml(item.company || websiteDomain(item.website || "") || "公司待确认")}</b><small>${escapeHtml([item.country, item.sourceLabel || item.source, item.contactInfo, `加入 ${leadTaskDetailDateTime(item.createdAt)}`].filter(Boolean).join(" / "))}</small></span>
                     <em>${leadFinderScore(item)} 分</em>
                   </button>
-                `).join("")}
+                `,
+                  )
+                  .join("")}
               </div>
             </div>
-          </article>` : ""}
-        ${terminal ? "" : `
+          </article>`
+            : ""
+        }
+        ${
+          terminal
+            ? ""
+            : `
           <div class="lead-live-stream-tail" role="status">
             <i aria-hidden="true"></i>
             <span><b>任务进行中</b><small>${escapeHtml(stage.name)} · 新事件将在这里继续追加</small></span>
-          </div>`}
+          </div>`
+        }
       </div>
       <button class="lead-live-jump-latest" type="button" data-lead-live-follow ${wasFollowing ? "hidden" : ""}>回到最新</button>
     </div>`;
@@ -232,30 +355,45 @@ function renderLeadFinderLiveOverview() {
       thread.dataset.follow = "true";
       thread.scrollTop = thread.scrollHeight;
       if (jumpLatest) jumpLatest.hidden = true;
-      requestAnimationFrame(() => { thread.style.scrollBehavior = previousBehavior; });
-      window.setTimeout(() => { programmaticScroll = false; }, 80);
+      requestAnimationFrame(() => {
+        thread.style.scrollBehavior = previousBehavior;
+      });
+      window.setTimeout(() => {
+        programmaticScroll = false;
+      }, 80);
     };
     if (wasFollowing) {
       followLatest();
       requestAnimationFrame(() => followLatest());
     } else {
-      thread.scrollTop = Math.min(previousScrollTop, Math.max(0, thread.scrollHeight - thread.clientHeight));
+      thread.scrollTop = Math.min(
+        previousScrollTop,
+        Math.max(0, thread.scrollHeight - thread.clientHeight),
+      );
     }
     // 滚动位置是跟随状态的唯一事实源：贴底=持续跟随（流式打印）；向上翻=暂停；回到贴底=自动恢复。
     // 不用 wheel/touchmove 判定——触控板惯性、页面滚动手势、横向触摸滑动都会误置 follow=false，
     // 且该状态会跨重渲染持久化，导致视图永久卡在顶部。
-    thread.addEventListener("scroll", () => {
-      if (programmaticScroll) return;
-      const following = atBottom();
-      thread.dataset.follow = following ? "true" : "false";
-      if (jumpLatest) jumpLatest.hidden = following;
-    }, { passive: true });
+    thread.addEventListener(
+      "scroll",
+      () => {
+        if (programmaticScroll) return;
+        const following = atBottom();
+        thread.dataset.follow = following ? "true" : "false";
+        if (jumpLatest) jumpLatest.hidden = following;
+      },
+      { passive: true },
+    );
     thread.addEventListener("keydown", (event) => {
       if (["ArrowUp", "PageUp", "Home"].includes(event.key)) {
         event.preventDefault();
-        const top = event.key === "Home"
-          ? 0
-          : Math.max(0, thread.scrollTop - (event.key === "PageUp" ? thread.clientHeight * 0.8 : 48));
+        const top =
+          event.key === "Home"
+            ? 0
+            : Math.max(
+                0,
+                thread.scrollTop - (event.key === "PageUp" ? thread.clientHeight * 0.8 : 48),
+              );
         const previousBehavior = thread.style.scrollBehavior;
         thread.style.scrollBehavior = "auto";
         thread.scrollTop = top;
@@ -272,21 +410,38 @@ function renderLeadFinderLiveOverview() {
       followLatest();
     });
   }
-  qs<HTMLButtonElement>("[data-lead-live-radar]", box)?.addEventListener("click", () => void openProspectRadar(job));
-  qs<HTMLButtonElement>("[data-lead-live-open]", box)?.addEventListener("click", () => openLeadTaskDetail(job));
+  qs<HTMLButtonElement>("[data-lead-live-radar]", box)?.addEventListener(
+    "click",
+    () => void openProspectRadar(job),
+  );
+  qs<HTMLButtonElement>("[data-lead-live-open]", box)?.addEventListener("click", () =>
+    openLeadTaskDetail(job),
+  );
   qsa<HTMLButtonElement>("[data-lead-live-candidate]", box).forEach((button) => {
     button.addEventListener("click", () => {
-      const item = state.websiteOpportunities.find((candidate) => candidate.id === button.dataset.leadLiveCandidate);
+      const item = state.websiteOpportunities.find(
+        (candidate) => candidate.id === button.dataset.leadLiveCandidate,
+      );
       if (item) openLeadFinderVerificationDrawer(item);
     });
   });
   qsa<HTMLButtonElement>("[data-lead-live-action]", box).forEach((button) => {
-    button.addEventListener("click", () => void transitionLeadFinderRun(job, button.dataset.leadLiveAction as "pause" | "resume" | "cancel", button));
+    button.addEventListener(
+      "click",
+      () =>
+        void transitionLeadFinderRun(
+          job,
+          button.dataset.leadLiveAction as "pause" | "resume" | "cancel",
+          button,
+        ),
+    );
   });
   syncProspectRadar(job);
 }
 
-function leadFinderCleaningOutcomeLabel(outcome: ProspectRunCleaningReport["records"][number]["outcome"]) {
+function leadFinderCleaningOutcomeLabel(
+  outcome: ProspectRunCleaningReport["records"][number]["outcome"],
+) {
   if (outcome === "merged") return "已归并";
   if (outcome === "suppressed") return "规则排除";
   if (outcome === "rejected") return "数据无效";
@@ -297,11 +452,13 @@ function leadFinderCleaningOutcomeLabel(outcome: ProspectRunCleaningReport["reco
 export function leadFinderRemovedTotal(report?: ProspectRunCleaningReport | null) {
   const data = report?.summary;
   if (!data) return 0;
-  return data.providerInvalidCount
-    + data.providerDuplicateCount
-    + data.rejectedCount
-    + data.suppressedCount
-    + data.mergedCount;
+  return (
+    data.providerInvalidCount +
+    data.providerDuplicateCount +
+    data.rejectedCount +
+    data.suppressedCount +
+    data.mergedCount
+  );
 }
 
 export function leadFinderRemovalSummary(report?: ProspectRunCleaningReport | null) {
@@ -312,8 +469,10 @@ export function leadFinderRemovalSummary(report?: ProspectRunCleaningReport | nu
     data.providerDuplicateCount ? `来源内重复 ${data.providerDuplicateCount} 条` : "",
     data.rejectedCount ? `数据无效 ${data.rejectedCount} 条` : "",
     data.suppressedCount ? `历史或规则排除 ${data.suppressedCount} 条` : "",
-    data.mergedCount ? `身份归并 ${data.mergedCount} 条` : ""
-  ].filter(Boolean).join("；");
+    data.mergedCount ? `身份归并 ${data.mergedCount} 条` : "",
+  ]
+    .filter(Boolean)
+    .join("；");
 }
 
 export function renderLeadFinderCleaningLedger() {
@@ -324,62 +483,83 @@ export function renderLeadFinderCleaningLedger() {
   const scope = qs<HTMLElement>("#leadFinderCleaningScope");
   const count = qs<HTMLElement>("#leadFinderCleaningCount");
   if (!rows || !summary || !scope || !count) return;
-  const removedRecords = (report?.records || []).filter((record) => ["merged", "suppressed", "rejected"].includes(record.outcome));
-  const filtered = leadFinderCleaningFilter === "all"
-    ? removedRecords
-    : removedRecords.filter((record) => record.outcome === leadFinderCleaningFilter);
+  const removedRecords = (report?.records || []).filter((record) =>
+    ["merged", "suppressed", "rejected"].includes(record.outcome),
+  );
+  const filtered =
+    leadFinderCleaningFilter === "all"
+      ? removedRecords
+      : removedRecords.filter((record) => record.outcome === leadFinderCleaningFilter);
   const removedTotal = leadFinderRemovedTotal(report);
   count.textContent = String(removedTotal);
-  scope.textContent = job ? `${isLeadFinderJobTerminal(job) ? "最近任务" : (job.superSearchMissionId ? "当前超级搜索轮次" : "当前任务")} · ${removedTotal} 条已分流` : "等待任务数据";
+  scope.textContent = job
+    ? `${isLeadFinderJobTerminal(job) ? "最近任务" : job.superSearchMissionId ? "当前超级搜索轮次" : "当前任务"} · ${removedTotal} 条已分流`
+    : "等待任务数据";
   qsa<HTMLButtonElement>("[data-lead-cleaning-filter]").forEach((button) => {
     const active = button.dataset.leadCleaningFilter === leadFinderCleaningFilter;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });
   const data = report?.summary;
-  summary.innerHTML = data ? `
+  summary.innerHTML = data
+    ? `
     <div><span>原始命中</span><b>${data.providerRawCount}</b></div>
     <div><span>解析无效</span><b>${data.providerInvalidCount}</b></div>
     <div><span>来源内重复</span><b>${data.providerDuplicateCount}</b></div>
     <div><span>已归并</span><b>${data.mergedCount}</b></div>
     <div><span>规则排除</span><b>${data.suppressedCount}</b></div>
     <div><span>数据无效</span><b>${data.rejectedCount}</b></div>
-  ` : `<div class="empty-cell">等待清洗统计</div>`;
+  `
+    : `<div class="empty-cell">等待清洗统计</div>`;
   const sourceAggregates = (report?.sources || []).flatMap((source) => [
-    ...(source.invalidCount > 0 ? [{
-      providerCode: source.providerCode,
-      count: source.invalidCount,
-      title: "来源字段不完整",
-      reason: "来源记录缺少企业名称、国家或可识别的主体信息，未进入候选清洗管线。",
-      code: "PROVIDER_INVALID_RECORD",
-      tone: "rejected"
-    }] : []),
-    ...(source.duplicateCount > 0 ? [{
-      providerCode: source.providerCode,
-      count: source.duplicateCount,
-      title: "来源内重复",
-      reason: "同一数据源本批返回了重复主体，系统按来源记录标识或企业身份去重，仅保留一条继续处理。",
-      code: "PROVIDER_DUPLICATE_RECORD",
-      tone: "merged"
-    }] : [])
+    ...(source.invalidCount > 0
+      ? [
+          {
+            providerCode: source.providerCode,
+            count: source.invalidCount,
+            title: "来源字段不完整",
+            reason: "来源记录缺少企业名称、国家或可识别的主体信息，未进入候选清洗管线。",
+            code: "PROVIDER_INVALID_RECORD",
+            tone: "rejected",
+          },
+        ]
+      : []),
+    ...(source.duplicateCount > 0
+      ? [
+          {
+            providerCode: source.providerCode,
+            count: source.duplicateCount,
+            title: "来源内重复",
+            reason:
+              "同一数据源本批返回了重复主体，系统按来源记录标识或企业身份去重，仅保留一条继续处理。",
+            code: "PROVIDER_DUPLICATE_RECORD",
+            tone: "merged",
+          },
+        ]
+      : []),
   ]);
   const visibleAggregates = leadFinderCleaningFilter === "all" ? sourceAggregates : [];
-  const aggregateHtml = visibleAggregates.map((record) => {
-    const provider = state.leadProviders.find((item) => item.id === record.providerCode);
-    return `
+  const aggregateHtml = visibleAggregates
+    .map((record) => {
+      const provider = state.leadProviders.find((item) => item.id === record.providerCode);
+      return `
       <article class="lead-cleaning-row is-source-summary">
         <div class="lead-cleaning-source"><b>${escapeHtml(provider?.name || record.providerCode || "未知来源")}</b><span>${escapeHtml(record.providerCode || "未标记来源")}</span></div>
         <div class="lead-cleaning-record"><b>${escapeHtml(record.title)}</b><span>来源预处理阶段按数量汇总</span></div>
         <span class="lead-cleaning-outcome is-${record.tone}">${escapeHtml(record.title)} × ${record.count}</span>
         <div class="lead-cleaning-reason"><b>${escapeHtml(record.reason)}</b><span>${record.code} · 此阶段未保存无效或重复记录的公司名称</span></div>
       </article>`;
-  }).join("");
-  const detailHtml = filtered.map((record) => {
-    const provider = state.leadProviders.find((item) => item.id === record.providerCode);
-    const recordTitle = record.sourceCompany || record.candidateName || "未识别企业";
-    const sourceFacts = [record.sourceCountry, record.sourceDomain].filter(Boolean).join(" / ") || "未提供国家或官网域名";
-    const sourceRecordId = record.sourceRecordId || record.hitId;
-    return `
+    })
+    .join("");
+  const detailHtml = filtered
+    .map((record) => {
+      const provider = state.leadProviders.find((item) => item.id === record.providerCode);
+      const recordTitle = record.sourceCompany || record.candidateName || "未识别企业";
+      const sourceFacts =
+        [record.sourceCountry, record.sourceDomain].filter(Boolean).join(" / ") ||
+        "未提供国家或官网域名";
+      const sourceRecordId = record.sourceRecordId || record.hitId;
+      return `
       <article class="lead-cleaning-row">
         <div class="lead-cleaning-source"><b>${escapeHtml(provider?.name || record.providerCode || "未知来源")}</b><span>${escapeHtml(record.providerCode || "未标记来源")}</span></div>
         <div class="lead-cleaning-record"><b>${escapeHtml(recordTitle)}</b><span title="${escapeHtml(sourceFacts)}">${escapeHtml(sourceFacts)}</span><span title="${escapeHtml(sourceRecordId)}">来源记录 ${escapeHtml(sourceRecordId)}</span></div>
@@ -387,10 +567,12 @@ export function renderLeadFinderCleaningLedger() {
         <div class="lead-cleaning-reason"><b>${escapeHtml(record.reason || "未提供清洗原因")}</b><span>${escapeHtml(record.reasonCode || "未标记原因码")}</span>${record.candidateId ? `<button class="lead-cleaning-candidate" type="button" data-lead-cleaning-candidate="${escapeHtml(record.candidateId)}">查看关联候选 ${escapeHtml(record.candidateName || "")}</button>` : ""}</div>
         <time class="lead-cleaning-time" datetime="${escapeHtml(record.processedAt)}">${escapeHtml(leadTaskDetailDateTime(record.processedAt))}</time>
       </article>`;
-  }).join("");
-  rows.innerHTML = aggregateHtml || detailHtml
-    ? `${aggregateHtml}${detailHtml}`
-    : `<div class="empty-cell">${job ? "当前筛选下暂无清洗去除记录" : "暂无任务清洗记录"}</div>`;
+    })
+    .join("");
+  rows.innerHTML =
+    aggregateHtml || detailHtml
+      ? `${aggregateHtml}${detailHtml}`
+      : `<div class="empty-cell">${job ? "当前筛选下暂无清洗去除记录" : "暂无任务清洗记录"}</div>`;
   qsa<HTMLButtonElement>("[data-lead-cleaning-candidate]", rows).forEach((button) => {
     button.addEventListener("click", () => {
       const candidateId = button.dataset.leadCleaningCandidate || "";
@@ -405,26 +587,35 @@ function renderLeadFinderJobDetails(job: LeadFinderJob) {
   const found = (job.resultIds || [])
     .map((id) => state.websiteOpportunities.find((item) => item.id === id))
     .filter(Boolean) as WebsiteOpportunity[];
-  const foundHtml = found.length ? `
+  const foundHtml = found.length
+    ? `
     <div class="lead-job-found-head"><b>本次候选公司</b><span>${found.length} 条，可滚动查看</span></div>
     <div class="lead-job-found-list">
-      ${found.map((item) => `
+      ${found
+        .map(
+          (item) => `
         <button type="button" data-lead-job-pick="${escapeHtml(item.id)}">
           <b>${escapeHtml(item.company || "公司待确认")}</b>
           <span>${escapeHtml(item.country || "国家待确认")} · ${escapeHtml(websiteDomain(item.website || ""))}</span>
           <em>${leadFinderScore(item)}分</em>
         </button>
-      `).join("")}
+      `,
+        )
+        .join("")}
     </div>
-  ` : `<div class="lead-job-loading">${job.backendRunId
-    ? job.status === "running"
-      ? "后台获客任务正在执行，结果将进入统一候选客户池。"
-      : "后台任务已保存，候选结果将在搜客清单中统一核验。"
-    : job.status === "running"
-      ? "正在解析导入网址并等待候选结果..."
-      : "本次任务暂无候选结果，可导入官网或平台链接继续解析。"}</div>`;
+  `
+    : `<div class="lead-job-loading">${
+        job.backendRunId
+          ? job.status === "running"
+            ? "后台获客任务正在执行，结果将进入统一候选客户池。"
+            : "后台任务已保存，候选结果将在搜客清单中统一核验。"
+          : job.status === "running"
+            ? "正在解析导入网址并等待候选结果..."
+            : "本次任务暂无候选结果，可导入官网或平台链接继续解析。"
+      }</div>`;
   const pipeline = job.cleaningReport?.summary;
-  const incrementalHtml = pipeline ? `
+  const incrementalHtml = pipeline
+    ? `
     <div class="lead-job-detail-lines">
       <span>原始命中 ${pipeline.providerRawCount} 条</span>
       <span>进入候选池 ${pipeline.candidateCount} 条</span>
@@ -433,7 +624,9 @@ function renderLeadFinderJobDetails(job: LeadFinderJob) {
       <span>抑制 ${pipeline.suppressedCount} 条</span>
       <span>待处理 ${pipeline.pendingCount} 条</span>
     </div>
-  ` : job.incrementalStats ? `
+  `
+    : job.incrementalStats
+      ? `
     <div class="lead-job-detail-lines">
       <span>原始命中 ${job.incrementalStats.rawCount} 条</span>
       <span>净新增 ${job.incrementalStats.newCount} 条</span>
@@ -444,23 +637,32 @@ function renderLeadFinderJobDetails(job: LeadFinderJob) {
       ${job.incrementalStats.multiSourceMergedCount ? `<span>多来源合并 ${job.incrementalStats.multiSourceMergedCount} 条</span>` : ""}
       ${job.incrementalStats.excludedCount ? `<span>已排除 ${job.incrementalStats.excludedCount} 条</span>` : ""}
     </div>
-  ` : "";
-  const sourceStatsHtml = job.sourceStats?.length ? `
+  `
+      : "";
+  const sourceStatsHtml = job.sourceStats?.length
+    ? `
     <div class="lead-job-source-list">
-      ${job.sourceStats.map((source) => {
-        const failed = Boolean(source.error || source.status === "failed");
-        const retryAt = source.retryAfterAt ? new Date(source.retryAfterAt) : null;
-        const retryHint = retryAt && !Number.isNaN(retryAt.getTime())
-          ? ` · ${retryAt.toLocaleString("zh-CN", { hour12: false })} 后可重试`
-          : source.retryable ? " · 可重试" : "";
-        const successText = source.statusLabel
-          || (source.count === undefined
-            ? "执行完成"
-            : `${source.count} 条 · ${source.status === "success_empty" ? "成功无结果" : "执行成功"}`);
-        return `<div class="${failed ? "is-failed" : "is-success"}"><b>${escapeHtml(source.name)}</b><span>${failed ? escapeHtml(source.error || "执行失败") : escapeHtml(successText)}${escapeHtml(retryHint)}</span></div>`;
-      }).join("")}
+      ${job.sourceStats
+        .map((source) => {
+          const failed = Boolean(source.error || source.status === "failed");
+          const retryAt = source.retryAfterAt ? new Date(source.retryAfterAt) : null;
+          const retryHint =
+            retryAt && !Number.isNaN(retryAt.getTime())
+              ? ` · ${retryAt.toLocaleString("zh-CN", { hour12: false })} 后可重试`
+              : source.retryable
+                ? " · 可重试"
+                : "";
+          const successText =
+            source.statusLabel ||
+            (source.count === undefined
+              ? "执行完成"
+              : `${source.count} 条 · ${source.status === "success_empty" ? "成功无结果" : "执行成功"}`);
+          return `<div class="${failed ? "is-failed" : "is-success"}"><b>${escapeHtml(source.name)}</b><span>${failed ? escapeHtml(source.error || "执行失败") : escapeHtml(successText)}${escapeHtml(retryHint)}</span></div>`;
+        })
+        .join("")}
     </div>
-  ` : "";
+  `
+    : "";
   return `
     <div class="lead-job-detail" ${job.expanded ? "" : "hidden"}>
       ${incrementalHtml}
@@ -492,7 +694,7 @@ function leadTaskDetailEventText(event: ProspectRunEventApiRecord) {
     cancel_requested: ["已提交取消请求", event.reason || "正在停止未完成的数据源"],
     cancelled: ["任务已取消", event.reason || "已保留取消前的有效结果"],
     completed: ["任务执行完成", event.reason || "来源结果已进入清洗与候选归并流程"],
-    failed: ["任务执行失败", event.reason || "请检查数据源连接或任务配置"]
+    failed: ["任务执行失败", event.reason || "请检查数据源连接或任务配置"],
   };
   return copy[event.eventType];
 }
@@ -525,29 +727,34 @@ export function leadTaskDetailLogs(job: LeadFinderJob): LeadTaskStreamLog[] {
         title,
         detail,
         result: prospectRunStatusLabel(event.toStatus),
-        tone: event.eventType === "failed"
-          ? "is-failed"
-          : ["pause_requested", "paused", "cancel_requested", "cancelled"].includes(event.eventType)
-            ? "is-review"
-            : ""
+        tone:
+          event.eventType === "failed"
+            ? "is-failed"
+            : ["pause_requested", "paused", "cancel_requested", "cancelled"].includes(
+                  event.eventType,
+                )
+              ? "is-review"
+              : "",
       };
     });
   }
-  const logs: LeadTaskStreamLog[] = [{
-    key: `${job.id}:strategy`,
-    at: job.createdAt,
-    source: "策略",
-    title: "客户画像与检索条件已解析",
-    detail: "产品、市场、行业和排除条件已载入本次任务",
-    result: "已就绪",
-    tone: ""
-  }];
+  const logs: LeadTaskStreamLog[] = [
+    {
+      key: `${job.id}:strategy`,
+      at: job.createdAt,
+      source: "策略",
+      title: "客户画像与检索条件已解析",
+      detail: "产品、市场、行业和排除条件已载入本次任务",
+      result: "已就绪",
+      tone: "",
+    },
+  ];
   (job.superSearchRounds || []).forEach((round) => {
     const query = round.queryPlanSnapshot;
     const scope = [
       query?.countries.join("、") || "全球",
       query?.languages.join("、") || "自动语言",
-      query?.customerTypes.join("、") || "不限买家类型"
+      query?.customerTypes.join("、") || "不限买家类型",
     ].join(" · ");
     logs.push({
       key: `${job.id}:plan:${round.roundNo}:${round.queryPlanFingerprint || "legacy"}`,
@@ -558,15 +765,16 @@ export function leadTaskDetailLogs(job: LeadFinderJob): LeadTaskStreamLog[] {
       result: round.completedAt
         ? `原始 ${round.rawCount} / 候选 ${round.candidateCount}`
         : `${round.queryCells?.length || job.channelCount} 单元执行中`,
-      tone: round.candidateCount ? "is-gain" : round.completedAt ? "is-review" : "is-live"
+      tone: round.candidateCount ? "is-gain" : round.completedAt ? "is-review" : "is-live",
     });
   });
-  const currentSuperRound = (job.superSearchRounds || []).find((round) =>
-    round.roundNo === job.superSearchRound
+  const currentSuperRound = (job.superSearchRounds || []).find(
+    (round) => round.roundNo === job.superSearchRound,
   );
   const currentSuperRoundCreatedAt = currentSuperRound?.createdAt || job.createdAt;
   (currentSuperRound?.queryCells || []).forEach((cell) => {
-    const sourceName = state.leadProviders.find((item) => item.id === cell.providerId)?.name || cell.providerId;
+    const sourceName =
+      state.leadProviders.find((item) => item.id === cell.providerId)?.name || cell.providerId;
     const failed = cell.status === "failed";
     const settled = cell.status !== "planned";
     logs.push({
@@ -584,18 +792,44 @@ export function leadTaskDetailLogs(job: LeadFinderJob): LeadTaskStreamLog[] {
         ? `${cell.errorCode || "PROVIDER_EXECUTION_FAILED"} · ${cell.errorMessage || "查看来源失败报文"}`
         : `${cell.market} · ${cell.language} · 原始 ${cell.rawCount || 0} · 无效 ${cell.invalidCount || 0} · 重复 ${cell.duplicateCount || 0}`,
       result: failed ? "失败" : settled ? `${cell.candidateCount || 0} 候选` : "执行中",
-      tone: failed ? "is-failed" : cell.candidateCount ? "is-gain" : settled ? "is-review" : "is-live"
+      tone: failed
+        ? "is-failed"
+        : cell.candidateCount
+          ? "is-gain"
+          : settled
+            ? "is-review"
+            : "is-live",
     });
   });
   (job.processPhases || []).forEach((phase, index) => {
     logs.push({
       key: `${job.id}:phase:${phase.id}:${phase.status}:${phase.result}`,
-      at: job.runEvents?.[Math.min(index, Math.max(0, job.runEvents.length - 1))]?.createdAt || job.createdAt,
+      at:
+        job.runEvents?.[Math.min(index, Math.max(0, job.runEvents.length - 1))]?.createdAt ||
+        job.createdAt,
       source: "流程",
       title: phase.name,
       detail: phase.result,
-      result: phase.status === "succeeded" ? "完成" : phase.status === "partial" ? "有产出" : phase.status === "failed" ? "失败" : phase.status === "blocked" ? "受阻" : phase.status === "running" ? "进行中" : "等待",
-      tone: phase.status === "failed" || phase.status === "blocked" ? "is-failed" : phase.status === "succeeded" ? "is-gain" : phase.status === "partial" ? "is-review" : ""
+      result:
+        phase.status === "succeeded"
+          ? "完成"
+          : phase.status === "partial"
+            ? "有产出"
+            : phase.status === "failed"
+              ? "失败"
+              : phase.status === "blocked"
+                ? "受阻"
+                : phase.status === "running"
+                  ? "进行中"
+                  : "等待",
+      tone:
+        phase.status === "failed" || phase.status === "blocked"
+          ? "is-failed"
+          : phase.status === "succeeded"
+            ? "is-gain"
+            : phase.status === "partial"
+              ? "is-review"
+              : "",
     });
   });
   (job.runEvents || []).forEach((event) => {
@@ -607,13 +841,28 @@ export function leadTaskDetailLogs(job: LeadFinderJob): LeadTaskStreamLog[] {
       title,
       detail,
       result: prospectRunStatusLabel(event.toStatus),
-      tone: event.eventType === "failed" ? "is-failed" : event.eventType === "completed" ? "is-gain" : ["pause_requested", "paused", "cancel_requested", "cancelled"].includes(event.eventType) ? "is-review" : ""
+      tone:
+        event.eventType === "failed"
+          ? "is-failed"
+          : event.eventType === "completed"
+            ? "is-gain"
+            : ["pause_requested", "paused", "cancel_requested", "cancelled"].includes(
+                  event.eventType,
+                )
+              ? "is-review"
+              : "",
     });
   });
   (job.sourceStats || []).forEach((source) => {
     const status = source.status || "queued";
     const failed = Boolean(source.error || status === "failed");
-    const succeeded = ["succeeded", "succeeded_empty", "partial_success", "success", "success_empty"].includes(status);
+    const succeeded = [
+      "succeeded",
+      "succeeded_empty",
+      "partial_success",
+      "success",
+      "success_empty",
+    ].includes(status);
     const title = failed
       ? `${source.name} 返回异常`
       : succeeded
@@ -629,8 +878,14 @@ export function leadTaskDetailLogs(job: LeadFinderJob): LeadTaskStreamLog[] {
       source: source.name,
       title,
       detail: failed ? source.error || "来源执行失败" : source.statusLabel || "等待状态更新",
-      result: source.count === undefined ? (source.statusLabel || "进行中") : `${source.count} 条`,
-      tone: failed ? "is-failed" : succeeded ? "is-gain" : status === "retry_scheduled" ? "is-review" : ""
+      result: source.count === undefined ? source.statusLabel || "进行中" : `${source.count} 条`,
+      tone: failed
+        ? "is-failed"
+        : succeeded
+          ? "is-gain"
+          : status === "retry_scheduled"
+            ? "is-review"
+            : "",
     });
   });
   logs.sort((left, right) => left.at.localeCompare(right.at) || left.key.localeCompare(right.key));
@@ -703,7 +958,11 @@ function syncLeadTaskStreamStateUi() {
   const live = leadTaskJobIsLive(job);
   const stateNode = qs<HTMLElement>("#leadTaskStreamState");
   if (stateNode) {
-    stateNode.textContent = live ? "事实事件同步" : job?.status === "paused" ? "执行已暂停" : "记录已归档";
+    stateNode.textContent = live
+      ? "事实事件同步"
+      : job?.status === "paused"
+        ? "执行已暂停"
+        : "记录已归档";
     stateNode.classList.toggle("is-terminal", !live);
   }
 }
@@ -722,13 +981,18 @@ function renderLeadTaskStream(job: LeadFinderJob) {
   if (stream.dataset.signature === signature) return;
   const wasFollowing = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 72;
   const previousCount = Number(stream.dataset.logCount || 0);
-  const existingKeys = qsa<HTMLElement>("[data-task-log-key]", stream).map((item) => item.dataset.taskLogKey || "");
-  const canAppend = existingKeys.length > 0
-    && existingKeys.length <= logs.length
-    && existingKeys.every((key, index) => logs[index]?.key === key);
+  const existingKeys = qsa<HTMLElement>("[data-task-log-key]", stream).map(
+    (item) => item.dataset.taskLogKey || "",
+  );
+  const canAppend =
+    existingKeys.length > 0 &&
+    existingKeys.length <= logs.length &&
+    existingKeys.every((key, index) => logs[index]?.key === key);
   if (canAppend) {
     demoteLeadTaskLiveLogNodes(stream);
-    logs.slice(existingKeys.length).forEach((log) => stream.insertAdjacentHTML("beforeend", leadTaskStreamLogHtml(log)));
+    logs
+      .slice(existingKeys.length)
+      .forEach((log) => stream.insertAdjacentHTML("beforeend", leadTaskStreamLogHtml(log)));
   } else {
     stream.innerHTML = logs.map(leadTaskStreamLogHtml).join("");
   }
@@ -738,7 +1002,9 @@ function renderLeadTaskStream(job: LeadFinderJob) {
   const newEventsButton = qs<HTMLButtonElement>("#leadTaskNewEvents");
   if (wasFollowing || !previousCount) {
     stream.scrollTop = stream.scrollHeight;
-    requestAnimationFrame(() => stream.scrollTo({ top: stream.scrollHeight, behavior: previousCount ? "smooth" : "auto" }));
+    requestAnimationFrame(() =>
+      stream.scrollTo({ top: stream.scrollHeight, behavior: previousCount ? "smooth" : "auto" }),
+    );
     if (newEventsButton) newEventsButton.hidden = true;
   } else if (newEventsButton && logs.length > previousCount) {
     newEventsButton.textContent = `${logs.length - previousCount} 条新动态`;
@@ -748,9 +1014,15 @@ function renderLeadTaskStream(job: LeadFinderJob) {
 }
 
 function leadTaskDetailSourceStep(status = "queued") {
-  if (["succeeded", "succeeded_empty", "partial_success", "success", "success_empty"].includes(status)) return 5;
+  if (
+    ["succeeded", "succeeded_empty", "partial_success", "success", "success_empty"].includes(status)
+  )
+    return 5;
   if (["failed", "cancelled"].includes(status)) return 4;
-  if (["running", "pause_requested", "paused", "retry_scheduled", "cancel_requested"].includes(status)) return 1;
+  if (
+    ["running", "pause_requested", "paused", "retry_scheduled", "cancel_requested"].includes(status)
+  )
+    return 1;
   return 0;
 }
 
@@ -759,24 +1031,38 @@ function renderLeadTaskSources(job: LeadFinderJob) {
   const summary = qs<HTMLElement>("#leadTaskSourcesSummary");
   if (!box || !summary) return;
   const sources = job.sourceStats || [];
-  const settled = sources.filter((source) => ["succeeded", "succeeded_empty", "partial_success", "failed", "cancelled", "success", "success_empty"].includes(source.status || "")).length;
+  const settled = sources.filter((source) =>
+    [
+      "succeeded",
+      "succeeded_empty",
+      "partial_success",
+      "failed",
+      "cancelled",
+      "success",
+      "success_empty",
+    ].includes(source.status || ""),
+  ).length;
   summary.textContent = `${settled} / ${sources.length || job.channelCount} 个来源已结束`;
   if (!sources.length) {
     box.innerHTML = `<div class="task-run-insight-empty">任务正在建立来源连接，执行矩阵会随状态回传自动展开。</div>`;
     return;
   }
   const stepLabels = ["搜索", "解析", "清洗", "入池", "完成"];
-  box.innerHTML = sources.map((source) => {
-    const current = leadTaskDetailSourceStep(source.status);
-    const terminal = current === 5;
-    const returned = source.rawCount ?? source.count;
-    const waitText = leadFinderSourceWaitText(source, job);
-    const resultText = returned === undefined
-      ? "等待来源返回"
-      : returned === 0
-        ? terminal || ["failed", "cancelled"].includes(source.status || "") ? "无返回" : "暂未返回"
-        : `返回 ${returned} 条 · 入池 ${source.candidateCount || 0} 条`;
-    return `
+  box.innerHTML = sources
+    .map((source) => {
+      const current = leadTaskDetailSourceStep(source.status);
+      const terminal = current === 5;
+      const returned = source.rawCount ?? source.count;
+      const waitText = leadFinderSourceWaitText(source, job);
+      const resultText =
+        returned === undefined
+          ? "等待来源返回"
+          : returned === 0
+            ? terminal || ["failed", "cancelled"].includes(source.status || "")
+              ? "无返回"
+              : "暂未返回"
+            : `返回 ${returned} 条 · 入池 ${source.candidateCount || 0} 条`;
+      return `
       <div class="task-run-source-row">
         <div class="task-run-source-name"><b>${escapeHtml(source.name)}</b><span>${escapeHtml(source.id)}</span></div>
         <div class="task-run-source-steps">${stepLabels.map((label, index) => `<span class="task-run-source-step ${terminal || index < current ? "is-done" : index === current ? "is-current" : ""}">${label}</span>`).join("")}</div>
@@ -789,9 +1075,12 @@ function renderLeadTaskSources(job: LeadFinderJob) {
         <time class="task-run-source-time">${escapeHtml(leadTaskDetailTime(source.updatedAt || source.createdAt))}</time>
       </div>
     `;
-  }).join("");
+    })
+    .join("");
   qsa<HTMLButtonElement>("[data-lead-source-failure]", box).forEach((button) => {
-    button.addEventListener("click", () => openLeadTaskFailureReport(job, button.dataset.leadSourceFailure || ""));
+    button.addEventListener("click", () =>
+      openLeadTaskFailureReport(job, button.dataset.leadSourceFailure || ""),
+    );
   });
 }
 
@@ -801,17 +1090,31 @@ function renderLeadTaskPhases(job: LeadFinderJob) {
   if (!box || !summary) return;
   const phases = job.processPhases?.length
     ? job.processPhases
-    : job.steps.map((name, index) => ({ id: `local-${index}`, name, status: index === 0 ? "succeeded" as const : job.status === "failed" ? "blocked" as const : "pending" as const, result: index === 0 ? "任务条件已生成" : "等待后台结果" }));
+    : job.steps.map((name, index) => ({
+        id: `local-${index}`,
+        name,
+        status:
+          index === 0
+            ? ("succeeded" as const)
+            : job.status === "failed"
+              ? ("blocked" as const)
+              : ("pending" as const),
+        result: index === 0 ? "任务条件已生成" : "等待后台结果",
+      }));
   const done = phases.filter((item) => item.status === "succeeded").length;
   const failed = phases.filter((item) => ["failed", "blocked"].includes(item.status)).length;
   summary.textContent = failed ? `${failed} 个流程异常` : `${done} / ${phases.length} 已完成`;
-  box.innerHTML = phases.map((phase, index) => `
+  box.innerHTML = phases
+    .map(
+      (phase, index) => `
     <article class="task-run-phase is-${escapeHtml(phase.status)}">
       <span>${String(index + 1).padStart(2, "0")}</span>
       <div><b>${escapeHtml(phase.name)}</b><small>${escapeHtml(phase.result)}</small></div>
       <em>${phase.status === "succeeded" ? "完成" : phase.status === "partial" ? "有产出" : phase.status === "failed" ? "失败" : phase.status === "blocked" ? "受阻" : phase.status === "running" ? "进行中" : "等待"}</em>
     </article>
-  `).join("");
+  `,
+    )
+    .join("");
 }
 
 function openLeadTaskFailureReport(job: LeadFinderJob, sourceId: string) {
@@ -831,16 +1134,20 @@ function openLeadTaskFailureReport(job: LeadFinderJob, sourceId: string) {
       : /timeout|timed|超时|network|fetch|连接/iu.test(failureText)
         ? "检查网络与上游服务状态；减少同时启用的数据源，确认后台 Worker 正常运行后重试。"
         : "根据错误码检查对应数据源配置；不要反复提交相同任务，可先调整一个搜索条件后重试。";
-  body.textContent = `失败原因\n${source.failure.errorMessage || source.error || "来源执行失败"}\n\n调整建议\n${advice}\n\n技术记录\n${JSON.stringify({
-    taskId: job.backendRunId || job.id,
-    provider: source.id,
-    status: source.status,
-    failure: source.failure,
-    job: source.job,
-    checkpoint: source.checkpoint,
-    attempts: source.attempts || [],
-    requests: source.requests || []
-  }, null, 2)}`;
+  body.textContent = `失败原因\n${source.failure.errorMessage || source.error || "来源执行失败"}\n\n调整建议\n${advice}\n\n技术记录\n${JSON.stringify(
+    {
+      taskId: job.backendRunId || job.id,
+      provider: source.id,
+      status: source.status,
+      failure: source.failure,
+      job: source.job,
+      checkpoint: source.checkpoint,
+      attempts: source.attempts || [],
+      requests: source.requests || [],
+    },
+    null,
+    2,
+  )}`;
   if (!dialog.open) dialog.showModal();
 }
 
@@ -850,21 +1157,31 @@ function leadFinderNoResultReasons(job: LeadFinderJob) {
     const returned = source.rawCount ?? source.count;
     const candidateCount = source.candidateCount || 0;
     if (source.status === "failed" || source.failure) {
-      reasons.push(`${source.name}：${source.error || source.failure?.errorMessage || "来源执行失败，未返回可用记录"}`);
+      reasons.push(
+        `${source.name}：${source.error || source.failure?.errorMessage || "来源执行失败，未返回可用记录"}`,
+      );
     } else if ((returned || 0) > 0 && candidateCount === 0) {
       reasons.push(`${source.name}：返回 ${returned} 条原始记录，但清洗后没有形成新候选。`);
-    } else if (["succeeded_empty", "success_empty"].includes(source.status || "") || returned === 0) {
+    } else if (
+      ["succeeded_empty", "success_empty"].includes(source.status || "") ||
+      returned === 0
+    ) {
       reasons.push(`${source.name}：本次没有返回匹配当前条件的记录。`);
     }
   });
-  (job.cleaningReport?.reasons || []).filter((reason) => reason.count > 0).forEach((reason) => {
-    reasons.push(`清洗规则“${reason.label}”处理 ${reason.count} 条。`);
-  });
-  (job.processPhases || []).filter((phase) => ["failed", "blocked", "partial"].includes(phase.status)).forEach((phase) => {
-    reasons.push(`${phase.name}：${phase.result}`);
-  });
+  (job.cleaningReport?.reasons || [])
+    .filter((reason) => reason.count > 0)
+    .forEach((reason) => {
+      reasons.push(`清洗规则“${reason.label}”处理 ${reason.count} 条。`);
+    });
+  (job.processPhases || [])
+    .filter((phase) => ["failed", "blocked", "partial"].includes(phase.status))
+    .forEach((phase) => {
+      reasons.push(`${phase.name}：${phase.result}`);
+    });
   if (job.status === "cancelled") reasons.push("任务在完成全部来源前被取消。");
-  if (!reasons.length) reasons.push("已启用来源没有返回可识别的新企业，或返回内容与历史企业重复。 ");
+  if (!reasons.length)
+    reasons.push("已启用来源没有返回可识别的新企业，或返回内容与历史企业重复。 ");
   return [...new Set(reasons)];
 }
 
@@ -887,7 +1204,7 @@ export function openLeadFinderNoResultReport(job: LeadFinderJob) {
     "建议下一步",
     "1. 放宽一个条件，例如市场、客户类型或排除词，不要同时大范围改动。",
     "2. 查看清洗去除记录，确认结果是否因历史重复或 ICP 条件被过滤。",
-    "3. 来源失败时可稍后重试；系统不会通过绕过网站规则的方式补数据。"
+    "3. 来源失败时可稍后重试；系统不会通过绕过网站规则的方式补数据。",
   ].join("\n");
   if (!dialog.open) dialog.showModal();
 }
@@ -903,11 +1220,21 @@ function renderLeadTaskInsights(job: LeadFinderJob) {
     .map((id) => state.websiteOpportunities.find((item) => item.id === id))
     .filter(Boolean) as WebsiteOpportunity[];
   const stats = job.incrementalStats;
-  gainSummary.textContent = stats ? `净新增 ${stats.newCount} 条` : found.length ? `${found.length} 条候选` : live ? "持续更新" : "本轮无新增";
+  gainSummary.textContent = stats
+    ? `净新增 ${stats.newCount} 条`
+    : found.length
+      ? `${found.length} 条候选`
+      : live
+        ? "持续更新"
+        : "本轮无新增";
   if (found.length) {
-    gains.innerHTML = found.map((item) => `
+    gains.innerHTML = found
+      .map(
+        (item) => `
       <div class="task-run-insight-row is-gain"><div><b>${escapeHtml(item.company || "公司待确认")}</b><span>${escapeHtml(item.country || "国家待确认")} · ${escapeHtml(websiteDomain(item.website || ""))}</span></div><em>${leadFinderScore(item)} 分</em></div>
-    `).join("");
+    `,
+      )
+      .join("");
   } else if (stats && (stats.newCount || stats.evidenceUpdatedCount)) {
     gains.innerHTML = `
       <div class="task-run-insight-row is-gain"><div><b>新增候选企业</b><span>通过本轮身份归一与去重</span></div><em>+${stats.newCount}</em></div>
@@ -918,16 +1245,30 @@ function renderLeadTaskInsights(job: LeadFinderJob) {
   }
   const cleanRows: Array<[string, string, number | null]> = [
     ["域名或企业身份重复", "同批候选只保留一条主记录", stats?.deduplicatedCount ?? null],
-    ["已有客户或线索", "客户库/有效线索已存在的企业不再入搜客清单", stats?.existingFilteredCount ?? null],
+    [
+      "已有客户或线索",
+      "客户库/有效线索已存在的企业不再入搜客清单",
+      stats?.existingFilteredCount ?? null,
+    ],
     ["命中排除条件", "按排除词与业务规则停止入池", stats?.excludedCount ?? null],
     ["历史记录无新增证据", "避免重复进入人工核验队列", stats?.unchangedCount ?? null],
-    ["多来源身份合并", "来源证据归并到同一企业", stats?.multiSourceMergedCount ?? null]
+    ["多来源身份合并", "来源证据归并到同一企业", stats?.multiSourceMergedCount ?? null],
   ];
-  const cleanedTotal = stats ? stats.deduplicatedCount + (stats.existingFilteredCount || 0) + stats.excludedCount + stats.unchangedCount : null;
-  cleanSummary.textContent = cleanedTotal === null ? live ? "规则监测中" : "本轮已结束" : `已分流 ${cleanedTotal} 条`;
-  cleaned.innerHTML = cleanRows.map(([title, detail, count]) => `
+  const cleanedTotal = stats
+    ? stats.deduplicatedCount +
+      (stats.existingFilteredCount || 0) +
+      stats.excludedCount +
+      stats.unchangedCount
+    : null;
+  cleanSummary.textContent =
+    cleanedTotal === null ? (live ? "规则监测中" : "本轮已结束") : `已分流 ${cleanedTotal} 条`;
+  cleaned.innerHTML = cleanRows
+    .map(
+      ([title, detail, count]) => `
     <div class="task-run-insight-row"><div><b>${escapeHtml(title)}</b><span>${escapeHtml(detail)}</span></div><em>${count === null ? "监测中" : `${count} 条`}</em></div>
-  `).join("");
+  `,
+    )
+    .join("");
 }
 
 function renderLeadTaskCleaningReport(job: LeadFinderJob) {
@@ -949,12 +1290,14 @@ function renderLeadTaskCleaningReport(job: LeadFinderJob) {
   const selectedPending = new Set(job.selectedPendingHitIds || []);
   summary.textContent = `${report.summary.processedCount}/${report.summary.pipelineHitCount} 已处理 · ${report.summary.candidateCount} 条入池 · 官网 ${report.summary.websiteResolvedCount || 0}/${report.summary.candidateCount}${job.superSearchMissionId && job.pendingCandidatesLoaded ? ` · 全任务待决定 ${pendingCandidates.length}` : ""}`;
   const showImportButton = Boolean(
-    job.backendRunId
-    && (pendingCandidates.length > 0 || (!job.pendingCandidatesLoaded && report.summary.pendingCount > 0))
+    job.backendRunId &&
+    (pendingCandidates.length > 0 ||
+      (!job.pendingCandidatesLoaded && report.summary.pendingCount > 0)),
   );
   importButton.hidden = !showImportButton;
   importButton.style.display = showImportButton ? "" : "none";
-  importButton.disabled = leadTaskJobIsLive(job) || Boolean(job.pendingCandidatesLoaded && !selectedPending.size);
+  importButton.disabled =
+    leadTaskJobIsLive(job) || Boolean(job.pendingCandidatesLoaded && !selectedPending.size);
   importButton.textContent = leadTaskJobIsLive(job)
     ? `等待任务结束（${pendingCandidates.length || report.summary.pendingCount}）`
     : job.pendingCandidatesLoaded
@@ -964,34 +1307,52 @@ function renderLeadTaskCleaningReport(job: LeadFinderJob) {
     if (job.pendingCandidatesLoaded) void importPendingLeadTaskResults(job, importButton);
     else void loadLeadTaskPendingCandidates(job);
   };
-  const stages = report.stages.map((stage) => `
+  const stages = report.stages
+    .map(
+      (stage) => `
     <div class="task-run-clean-stage">
       <span>${escapeHtml(stage.name)}</span>
       <b>${stage.input} → ${stage.output}</b>
       <small>${escapeHtml(stage.result)}</small>
     </div>
-  `).join("");
-  const sources = report.sources.length ? report.sources.map((source) => `
+  `,
+    )
+    .join("");
+  const sources = report.sources.length
+    ? report.sources
+        .map(
+          (source) => `
     <div class="task-run-clean-reason">
       <div><b>${escapeHtml(providerName(source.providerCode))}</b><code>返回 ${source.rawCount} · 无效 ${source.invalidCount} · 重复 ${source.duplicateCount} · 拒绝 ${source.rejectedCount}</code></div>
       <strong>${source.candidateCount} 入池</strong>
     </div>
-  `).join("") : `<div class="task-run-insight-empty">暂无来源清洗统计。</div>`;
-  const reasons = report.reasons.length ? report.reasons.map((reason) => `
+  `,
+        )
+        .join("")
+    : `<div class="task-run-insight-empty">暂无来源清洗统计。</div>`;
+  const reasons = report.reasons.length
+    ? report.reasons
+        .map(
+          (reason) => `
     <div class="task-run-clean-reason">
       <div><b>${escapeHtml(reason.label)}</b><code>${escapeHtml(reason.code)}</code></div>
       <strong>${reason.count} 条</strong>
     </div>
-  `).join("") : `<div class="task-run-insight-empty">本轮没有淘汰、合并或分流记录。</div>`;
+  `,
+        )
+        .join("")
+    : `<div class="task-run-insight-empty">本轮没有淘汰、合并或分流记录。</div>`;
   const outcomeLabels: Record<ProspectRunCleaningReport["records"][number]["outcome"], string> = {
     pending: "等待清洗",
     accepted: "进入候选池",
     merged: "合并到已有候选",
     suppressed: "规则分流",
-    rejected: "清洗淘汰"
+    rejected: "清洗淘汰",
   };
   const processedRecords = report.records.filter((record) => record.outcome !== "pending");
-  const processedRows = processedRecords.map((record) => `
+  const processedRows = processedRecords
+    .map(
+      (record) => `
     <tr>
       <td><span>--</span></td>
       <td><b>${escapeHtml(providerName(record.providerCode))}</b><span title="${escapeHtml(record.hitId)}">${escapeHtml(record.hitId.slice(-12))}</span></td>
@@ -1000,8 +1361,12 @@ function renderLeadTaskCleaningReport(job: LeadFinderJob) {
       <td><b>${escapeHtml(record.candidateName || "未进入候选池")}</b><span>${escapeHtml(record.website || record.websiteReason || (record.candidateId ? "官网发现待处理" : "无候选记录"))}${record.websiteProvider ? ` · ${escapeHtml(record.websiteProvider)}` : ""}</span></td>
       <td>${escapeHtml(leadTaskDetailTime(record.processedAt))}</td>
     </tr>
-  `).join("");
-  const pendingRows = pendingCandidates.map((record) => `
+  `,
+    )
+    .join("");
+  const pendingRows = pendingCandidates
+    .map(
+      (record) => `
     <tr class="task-run-pending-row">
       <td><input type="checkbox" data-pending-hit-id="${escapeHtml(record.hitId)}" ${selectedPending.has(record.hitId) ? "checked" : ""} aria-label="选择 ${escapeHtml(record.company)}"></td>
       <td><b>${escapeHtml(providerName(record.providerCode))}</b><span title="${escapeHtml(record.hitId)}">${escapeHtml(record.hitId.slice(-12))}</span></td>
@@ -1010,10 +1375,13 @@ function renderLeadTaskCleaningReport(job: LeadFinderJob) {
       <td><b>${escapeHtml(record.contact || "联系人待确认")}</b><span>${escapeHtml(record.contactInfo || record.website || record.sourceUrl || "暂无联系方式")}</span></td>
       <td>${escapeHtml(leadTaskDetailTime(record.fetchedAt))}</td>
     </tr>
-  `).join("");
-  const records = pendingRows || processedRows
-    ? `${pendingRows}${processedRows}`
-    : `<tr><td colspan="6" class="empty-cell">暂无逐条处理记录</td></tr>`;
+  `,
+    )
+    .join("");
+  const records =
+    pendingRows || processedRows
+      ? `${pendingRows}${processedRows}`
+      : `<tr><td colspan="6" class="empty-cell">暂无逐条处理记录</td></tr>`;
   box.innerHTML = `
     <div class="task-run-clean-stages">${stages}</div>
     <div class="task-run-clean-body">
@@ -1069,11 +1437,12 @@ function renderLeadTaskCandidates(job: LeadFinderJob) {
   selectAll.disabled = available.length === 0;
   selectAll.checked = available.length > 0 && selected.size === available.length;
   selectAll.indeterminate = selected.size > 0 && selected.size < available.length;
-  openButton.onclick = () => activateNavView("prospect-list", () => {
-    state.prospectFilter = "all";
-    state.prospectPage = 1;
-    renderProspectList();
-  });
+  openButton.onclick = () =>
+    activateNavView("prospect-list", () => {
+      state.prospectFilter = "all";
+      state.prospectPage = 1;
+      renderProspectList();
+    });
   syncButton.onclick = () => void syncSelectedLeadTaskCandidates(job, syncButton);
   selectAll.onchange = () => {
     job.selectedResultIds = selectAll.checked ? available.map((item) => item.id) : [];
@@ -1081,30 +1450,35 @@ function renderLeadTaskCandidates(job: LeadFinderJob) {
   };
   if (!candidates.length) {
     const missingCount = job.resultIds?.length || 0;
-    box.innerHTML = `<div class="task-run-insight-empty">${missingCount
-      ? "正在读取本任务候选资料。"
-      : leadTaskJobIsLive(job)
-        ? "任务仍在搜索和清洗，形成候选后会显示在这里。"
-        : `本任务未形成可加入搜客清单的候选。<br><button class="lead-no-result-action" type="button" data-task-empty-report>查看未找到原因</button>`}</div>`;
-    qs<HTMLButtonElement>("[data-task-empty-report]", box)?.addEventListener("click", () => openLeadFinderNoResultReport(job));
+    box.innerHTML = `<div class="task-run-insight-empty">${
+      missingCount
+        ? "正在读取本任务候选资料。"
+        : leadTaskJobIsLive(job)
+          ? "任务仍在搜索和清洗，形成候选后会显示在这里。"
+          : `本任务未形成可加入搜客清单的候选。<br><button class="lead-no-result-action" type="button" data-task-empty-report>查看未找到原因</button>`
+    }</div>`;
+    qs<HTMLButtonElement>("[data-task-empty-report]", box)?.addEventListener("click", () =>
+      openLeadFinderNoResultReport(job),
+    );
     return;
   }
-  box.innerHTML = `<div class="task-run-candidate-list">${candidates.map((item) => {
-    const selectable = canSelectLeadFinderItem(item);
-    const duplicate = leadFinderDuplicateState(item);
-    const status = prospectStatusMeta(item);
-    const stateText = selectable
-      ? "可加入搜客清单"
-      : item.shortlistedAt
-        ? "已在搜客清单"
-        : item.status === "synced"
-          ? "已加入线索"
-        : duplicate.text !== "新候选"
-          ? duplicate.text
-          : status.label;
-    const contactPerson = websiteContactPersonDisplay(item);
-    const contactDisplay = websiteContactDisplay(item);
-    return `
+  box.innerHTML = `<div class="task-run-candidate-list">${candidates
+    .map((item) => {
+      const selectable = canSelectLeadFinderItem(item);
+      const duplicate = leadFinderDuplicateState(item);
+      const status = prospectStatusMeta(item);
+      const stateText = selectable
+        ? "可加入搜客清单"
+        : item.shortlistedAt
+          ? "已在搜客清单"
+          : item.status === "synced"
+            ? "已加入线索"
+            : duplicate.text !== "新候选"
+              ? duplicate.text
+              : status.label;
+      const contactPerson = websiteContactPersonDisplay(item);
+      const contactDisplay = websiteContactDisplay(item);
+      return `
       <label class="task-run-candidate-row ${selectable ? "" : "is-disabled"}">
         <input type="checkbox" data-task-candidate-id="${escapeHtml(item.id)}" ${selected.has(item.id) ? "checked" : ""} ${selectable ? "" : "disabled"} aria-label="选择 ${escapeHtml(item.company)}">
         <div><b>${escapeHtml(item.company || "公司待确认")}</b><span>${escapeHtml(item.country || "国家待确认")} · ${escapeHtml(websiteDomain(item.website) || "官网待补充")}</span></div>
@@ -1116,7 +1490,8 @@ function renderLeadTaskCandidates(job: LeadFinderJob) {
         <button class="btn lead-task-research-btn" type="button" data-task-research-id="${escapeHtml(item.id)}" title="对该候选执行 AI 背调">背调</button>
       </label>
     `;
-  }).join("")}</div>`;
+    })
+    .join("")}</div>`;
   qsa<HTMLInputElement>("[data-task-candidate-id]", box).forEach((input) => {
     input.onchange = () => {
       const next = new Set(job.selectedResultIds || []);
@@ -1133,7 +1508,9 @@ function renderLeadTaskCandidates(job: LeadFinderJob) {
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      const item = state.websiteOpportunities.find((row) => row.id === button.dataset.taskResearchId);
+      const item = state.websiteOpportunities.find(
+        (row) => row.id === button.dataset.taskResearchId,
+      );
       if (item) openLeadCandidateResearch(item);
     });
   });
@@ -1157,7 +1534,7 @@ async function loadLeadTaskPendingCandidates(job: LeadFinderJob) {
     const result = await api<{ candidates: ProspectPendingCandidatePreview[] }>(path);
     job.pendingCandidates = result.candidates || [];
     job.selectedPendingHitIds = (job.selectedPendingHitIds || []).filter((id) =>
-      job.pendingCandidates?.some((item) => item.hitId === id)
+      job.pendingCandidates?.some((item) => item.hitId === id),
     );
     job.pendingCandidatesLoaded = true;
     if (activeLeadFinderJobId === job.id) renderLeadTaskCleaningReport(job);
@@ -1168,10 +1545,7 @@ async function loadLeadTaskPendingCandidates(job: LeadFinderJob) {
   }
 }
 
-async function importPendingLeadTaskResults(
-  job: LeadFinderJob,
-  button: HTMLButtonElement
-) {
+async function importPendingLeadTaskResults(job: LeadFinderJob, button: HTMLButtonElement) {
   const hitIds = [...new Set(job.selectedPendingHitIds || [])];
   if (!job.backendRunId || !hitIds.length) return;
   const original = button.textContent || "纳入候选池";
@@ -1194,7 +1568,7 @@ async function importPendingLeadTaskResults(
       detail: ProspectRunDetailApiResponse | { mission: ProspectSuperSearchMissionApi };
     }>(path, {
       method: "POST",
-      body: JSON.stringify({ hitIds })
+      body: JSON.stringify({ hitIds }),
     });
     job.pendingCandidatesLoaded = false;
     job.pendingCandidates = [];
@@ -1202,7 +1576,9 @@ async function importPendingLeadTaskResults(
     await loadProspectRuns(true);
     const refreshedJob = leadFinderJobs.find((item) => item.id === activeLeadFinderJobId);
     if (refreshedJob) await loadLeadTaskPendingCandidates(refreshedJob);
-    const opportunities = await api<{ opportunities: WebsiteOpportunity[] }>("/api/tools/website-opportunities");
+    const opportunities = await api<{ opportunities: WebsiteOpportunity[] }>(
+      "/api/tools/website-opportunities",
+    );
     state.websiteOpportunities = opportunities.opportunities || [];
     renderLeadFinder(state.websiteOpportunities);
     renderProspectList();
@@ -1210,7 +1586,7 @@ async function importPendingLeadTaskResults(
     toast(
       response.result.failures.length
         ? `已处理 ${response.result.processed} 条，${response.result.failures.length} 条仍未完成`
-        : `已选记录已纳入候选池：新增 ${response.result.created} 条，合并更新 ${response.result.updated} 条；可在下方选择并加入线索`
+        : `已选记录已纳入候选池：新增 ${response.result.created} 条，合并更新 ${response.result.updated} 条；可在下方选择并加入线索`,
     );
   } catch (error) {
     toast(error instanceof Error ? error.message : "纳入候选池失败", "error");
@@ -1224,11 +1600,17 @@ function renderLeadTaskStrategy(job: LeadFinderJob) {
   if (!box) return;
   const pairs = (job.detailLines || []).map((line) => {
     const separator = line.indexOf("：");
-    return separator > 0 ? [line.slice(0, separator), line.slice(separator + 1)] : ["任务条件", line];
+    return separator > 0
+      ? [line.slice(0, separator), line.slice(separator + 1)]
+      : ["任务条件", line];
   });
-  box.innerHTML = pairs.map(([label, value]) => `
+  box.innerHTML = pairs
+    .map(
+      ([label, value]) => `
     <div class="task-run-strategy-item"><span>${escapeHtml(label)}</span><b title="${escapeHtml(value)}">${escapeHtml(value)}</b></div>
-  `).join("");
+  `,
+    )
+    .join("");
 }
 
 function updateLeadTaskDetailClock() {
@@ -1279,12 +1661,10 @@ function renderLeadTaskAcceptance(job: LeadFinderJob) {
     partial_success: "部分成功",
     failed: "失败",
     empty: "无有效结果",
-    cancelled: "已取消"
+    cancelled: "已取消",
   };
   const costs = acceptance.costs?.length
-    ? acceptance.costs.map((item) =>
-        `${item.currency} ${item.amount.toFixed(4)}`
-      ).join(" + ")
+    ? acceptance.costs.map((item) => `${item.currency} ${item.amount.toFixed(4)}`).join(" + ")
     : acceptance.totalCost
       ? `${acceptance.currency || ""} ${acceptance.totalCost.toFixed(4)}`.trim()
       : "0";
@@ -1308,7 +1688,7 @@ function deepRelationLabel(type = "") {
     certified_partner: "认证伙伴",
     regional_representative: "区域代表",
     contact_channel: "公开联系渠道",
-    related_company: "来源关联企业"
+    related_company: "来源关联企业",
   };
   return labels[type] || "待核验关系";
 }
@@ -1321,13 +1701,17 @@ function renderLeadTaskDeepMining(job: LeadFinderJob) {
   const mining = job.deepMining;
   section.hidden = !mining;
   if (!mining) return;
-  summaryBox.textContent = mining.status === "completed"
-    ? "深挖已归档"
-    : mining.status === "verifying" ? "官网验证中" : "深挖执行中";
-  const nodes = [...mining.nodes].sort((left, right) =>
-    left.rootCandidateId.localeCompare(right.rootCandidateId)
-    || left.depth - right.depth
-    || left.createdAt.localeCompare(right.createdAt)
+  summaryBox.textContent =
+    mining.status === "completed"
+      ? "深挖已归档"
+      : mining.status === "verifying"
+        ? "官网验证中"
+        : "深挖执行中";
+  const nodes = [...mining.nodes].sort(
+    (left, right) =>
+      left.rootCandidateId.localeCompare(right.rootCandidateId) ||
+      left.depth - right.depth ||
+      left.createdAt.localeCompare(right.createdAt),
   );
   box.innerHTML = `
     <div class="task-deep-summary-line">
@@ -1338,22 +1722,28 @@ function renderLeadTaskDeepMining(job: LeadFinderJob) {
       <span>研究就绪<b>${mining.summary.researchReadyCount}</b></span>
       <span>查询预算<b>${mining.queriesUsed}/${mining.maxQueries}</b></span>
     </div>
-    ${nodes.length ? `<div class="task-deep-list">${nodes.map((node) => {
-      const parent = mining.nodes.find((item) => item.id === node.parentNodeId);
-      const edge = mining.edges.find((item) => item.toNodeId === node.id);
-      const evidence = node.evidenceIds
-        .map((id) => mining.evidence.find((item) => item.id === id))
-        .filter((item): item is ProspectDeepMiningApi["evidence"][number] => Boolean(item));
-      const latestEvidence = evidence[evidence.length - 1];
-      const task = mining.tasks.find((item) => item.nodeId === node.id);
-      const source = latestEvidence ? normalizeWebsiteLink(latestEvidence.sourceUrl) : "#";
-      return `<article class="task-deep-row">
+    ${
+      nodes.length
+        ? `<div class="task-deep-list">${nodes
+            .map((node) => {
+              const parent = mining.nodes.find((item) => item.id === node.parentNodeId);
+              const edge = mining.edges.find((item) => item.toNodeId === node.id);
+              const evidence = node.evidenceIds
+                .map((id) => mining.evidence.find((item) => item.id === id))
+                .filter((item): item is ProspectDeepMiningApi["evidence"][number] => Boolean(item));
+              const latestEvidence = evidence[evidence.length - 1];
+              const task = mining.tasks.find((item) => item.nodeId === node.id);
+              const source = latestEvidence ? normalizeWebsiteLink(latestEvidence.sourceUrl) : "#";
+              return `<article class="task-deep-row">
         <div><b>${escapeHtml(node.company || "企业名称待确认")}</b><span>${escapeHtml(node.country || "国家待确认")} · 第 ${node.depth} 层</span><small>加入研究 ${escapeHtml(leadTaskDetailDateTime(node.createdAt))}</small></div>
         <div><span>${node.depth === 0 ? "根候选" : escapeHtml(deepRelationLabel(edge?.relationType))}</span><b>${escapeHtml(parent?.company || (node.depth === 0 ? "本次研究起点" : "父节点待恢复"))}</b><small>${edge ? `关系验证 ${edge.confidence} 分${edge.verified ? " · 已交叉佐证" : " · 待复核"}` : "等待关系证据"}</small></div>
         <div class="task-deep-scores"><span>企业验证 ${node.enterpriseVerificationScore}</span><span>联系就绪 ${node.contactReadinessScore}</span><span>行动优先 ${node.actionPriorityScore}</span><small>${node.conflict ? "存在证据冲突" : escapeHtml(node.verificationStatus)}</small></div>
         <div><span>${latestEvidence ? escapeHtml(latestEvidence.providerId) : "尚无来源证据"}</span><b>${escapeHtml(latestEvidence?.summary || task?.stopReason || "等待带来源的搜索结果")}</b>${source !== "#" ? `<a href="${escapeHtml(source)}" target="_blank" rel="noreferrer">打开原始来源</a>` : ""}<small>${escapeHtml(task?.stopReason || (task ? `状态：${task.status}` : "仅作为关系节点归档"))}</small></div>
       </article>`;
-    }).join("")}</div>` : `<div class="task-run-insight-empty">候选入池后会自动选择高优先级根候选开始深挖。</div>`}
+            })
+            .join("")}</div>`
+        : `<div class="task-run-insight-empty">候选入池后会自动选择高优先级根候选开始深挖。</div>`
+    }
     ${mining.stopReason ? `<div class="task-deep-summary-line"><span>深挖停止原因<b>${escapeHtml(mining.stopReason)}</b></span></div>` : ""}
   `;
 }
@@ -1389,7 +1779,13 @@ export function renderLeadTaskDetail() {
     ${job.backendRunId && job.backendRunStatus === "paused" ? `<button class="btn primary" data-lead-detail-action="resume">恢复</button>` : ""}
     ${job.backendRunId && ["queued", "paused"].includes(job.backendRunStatus || "") ? `<button class="btn danger" data-lead-detail-action="cancel">取消任务</button>` : ""}
   `;
-  const currentStep = job.steps[Math.min(job.steps.length - 1, Math.floor((Math.max(job.progress, 1) / 100) * job.steps.length))] || "准备执行";
+  const currentStep =
+    job.steps[
+      Math.min(
+        job.steps.length - 1,
+        Math.floor((Math.max(job.progress, 1) / 100) * job.steps.length),
+      )
+    ] || "准备执行";
   stage.innerHTML = `
     <div><small>当前执行阶段</small><b>${escapeHtml(currentStep)}</b><p>${live ? "任务在后台持续推进，离开此页面不会中断执行。" : "任务状态与过程记录已保存，可随时返回查看。"}</p></div>
     <span class="task-run-progress-text">${escapeHtml(job.progressValue || leadFinderJobStatusText(job))}</span>
@@ -1398,12 +1794,43 @@ export function renderLeadTaskDetail() {
   const stats = job.incrementalStats;
   const cleaningSummary = job.cleaningReport?.summary;
   const metricRows: Array<[string, string, string, string]> = [
-    ["来源返回", cleaningSummary ? String(cleaningSummary.providerRawCount) : stats ? String(stats.rawCount) : "--", "所有来源原始命中", ""],
-    ["进入候选池", cleaningSummary ? String(cleaningSummary.candidateCount) : String(job.resultIds?.length || 0), "已通过清洗，可继续核验", "is-gain"],
-    ["研究就绪", String(job.deepMining?.summary.researchReadyCount || 0), "企业验证和来源证据达到研究门槛", job.deepMining?.summary.researchReadyCount ? "is-gain" : ""],
-    ["关系 / 证据", job.deepMining ? `${job.deepMining.summary.relationCount} / ${job.deepMining.summary.evidenceCount}` : "0 / 0", "候选级证据图谱累计", job.deepMining?.summary.evidenceCount ? "is-gain" : ""],
+    [
+      "来源返回",
+      cleaningSummary
+        ? String(cleaningSummary.providerRawCount)
+        : stats
+          ? String(stats.rawCount)
+          : "--",
+      "所有来源原始命中",
+      "",
+    ],
+    [
+      "进入候选池",
+      cleaningSummary ? String(cleaningSummary.candidateCount) : String(job.resultIds?.length || 0),
+      "已通过清洗，可继续核验",
+      "is-gain",
+    ],
+    [
+      "研究就绪",
+      String(job.deepMining?.summary.researchReadyCount || 0),
+      "企业验证和来源证据达到研究门槛",
+      job.deepMining?.summary.researchReadyCount ? "is-gain" : "",
+    ],
+    [
+      "关系 / 证据",
+      job.deepMining
+        ? `${job.deepMining.summary.relationCount} / ${job.deepMining.summary.evidenceCount}`
+        : "0 / 0",
+      "候选级证据图谱累计",
+      job.deepMining?.summary.evidenceCount ? "is-gain" : "",
+    ],
   ];
-  metrics.innerHTML = metricRows.map(([label, value, hint, tone]) => `<div class="task-run-metric ${tone}"><span>${label}</span><b>${escapeHtml(value)}</b><small>${hint}</small></div>`).join("");
+  metrics.innerHTML = metricRows
+    .map(
+      ([label, value, hint, tone]) =>
+        `<div class="task-run-metric ${tone}"><span>${label}</span><b>${escapeHtml(value)}</b><small>${hint}</small></div>`,
+    )
+    .join("");
   renderLeadTaskAcceptance(job);
   renderLeadTaskDeepMining(job);
   renderLeadTaskStream(job);
@@ -1428,7 +1855,15 @@ export function renderLeadTaskDetail() {
     }
   };
   qsa<HTMLButtonElement>("[data-lead-detail-action]", actions).forEach((button) => {
-    button.addEventListener("click", () => void transitionLeadFinderRun(job, button.dataset.leadDetailAction as "pause" | "resume" | "cancel", button));
+    button.addEventListener(
+      "click",
+      () =>
+        void transitionLeadFinderRun(
+          job,
+          button.dataset.leadDetailAction as "pause" | "resume" | "cancel",
+          button,
+        ),
+    );
   });
   const failureDialog = qs<HTMLDialogElement>("#leadTaskFailureDialog");
   const closeFailureDialog = qs<HTMLButtonElement>("#leadTaskFailureClose");
@@ -1445,12 +1880,11 @@ function openLeadTaskDetail(job: LeadFinderJob) {
     renderLeadTaskDetail();
     void startLeadTaskEventStream(job);
   });
-  void Promise.all([
-    loadLeadTaskPendingCandidates(job),
-    refreshLeadFinderOpportunities()
-  ]).then(() => {
-    if (activeLeadFinderJobId === job.id) renderLeadTaskDetail();
-  });
+  void Promise.all([loadLeadTaskPendingCandidates(job), refreshLeadFinderOpportunities()]).then(
+    () => {
+      if (activeLeadFinderJobId === job.id) renderLeadTaskDetail();
+    },
+  );
 }
 
 export function renderLeadFinderJobs() {
@@ -1462,7 +1896,9 @@ export function renderLeadFinderJobs() {
     box.innerHTML = `<div class="empty-cell">暂无搜客任务</div>`;
     return;
   }
-  box.innerHTML = leadFinderJobs.map((job) => `
+  box.innerHTML = leadFinderJobs
+    .map(
+      (job) => `
     <article class="lead-job-card" data-lead-job-id="${escapeHtml(job.id)}">
       <div class="lead-job-top">
         <button class="lead-job-toggle" type="button" data-lead-job-toggle aria-label="${job.expanded ? "收起任务详情" : "展开任务详情"}">${job.expanded ? "▾" : "▸"}</button>
@@ -1485,7 +1921,9 @@ export function renderLeadFinderJobs() {
         ${job.backendRunId && ["queued", "paused"].includes(job.backendRunStatus || "") ? `<button class="btn danger" data-lead-run-action="cancel">取消任务</button>` : ""}
       </div>
     </article>
-  `).join("");
+  `,
+    )
+    .join("");
   qsa<HTMLButtonElement>("[data-lead-job-open]", box).forEach((button) => {
     button.addEventListener("click", () => {
       const id = button.closest<HTMLElement>("[data-lead-job-id]")?.dataset.leadJobId;
@@ -1521,7 +1959,7 @@ export function renderLeadFinderJobs() {
 async function transitionLeadFinderRun(
   job: LeadFinderJob,
   action: "pause" | "resume" | "cancel",
-  button: HTMLButtonElement
+  button: HTMLButtonElement,
 ) {
   if (!job.backendRunId || !job.backendRunRevision) return;
   const original = button.textContent || "";
@@ -1536,11 +1974,22 @@ async function transitionLeadFinderRun(
       method: "POST",
       headers: { "If-Match": `"${job.superSearchMissionId || job.backendRunId}:${revision}"` },
       body: JSON.stringify({
-        reason: action === "pause" ? "用户从获客任务队列暂停" : action === "resume" ? "用户从获客任务队列恢复" : "用户从获客任务队列取消"
-      })
+        reason:
+          action === "pause"
+            ? "用户从获客任务队列暂停"
+            : action === "resume"
+              ? "用户从获客任务队列恢复"
+              : "用户从获客任务队列取消",
+      }),
     });
     await loadProspectRuns(false);
-    toast(action === "pause" ? "获客任务已暂停" : action === "resume" ? "获客任务已恢复" : "获客任务已取消");
+    toast(
+      action === "pause"
+        ? "获客任务已暂停"
+        : action === "resume"
+          ? "获客任务已恢复"
+          : "获客任务已取消",
+    );
   } catch (error) {
     await loadProspectRuns(true);
     toast(error instanceof Error ? error.message : "任务状态变更失败", "error");
@@ -1556,7 +2005,7 @@ function prospectSuggestionLabel(type: ProspectStrategySuggestionType) {
     increase_provider_priority: "提高来源优先级",
     decrease_provider_priority: "降低来源优先级",
     review_icp_exclusions: "复核 ICP 排除条件",
-    review_icp_weights: "复核 ICP 评分权重"
+    review_icp_weights: "复核 ICP 评分权重",
   };
   return labels[type];
 }
@@ -1582,7 +2031,7 @@ function renderProspectFeedback() {
       ["已入线索", metrics.leads],
       ["已转客户", metrics.customers],
       ["已建商机", metrics.deals],
-      ["成交 / 丢单", `${metrics.won} / ${metrics.lost}`]
+      ["成交 / 丢单", `${metrics.won} / ${metrics.lost}`],
     ];
     metricsBox.innerHTML = `
       ${metricRows.map(([label, value]) => `<div><span>${escapeHtml(String(label))}</span><b>${escapeHtml(String(value))}</b></div>`).join("")}
@@ -1591,7 +2040,10 @@ function renderProspectFeedback() {
   }
   const suggestions = state.prospectStrategySuggestions;
   countBox.textContent = suggestions.length ? `${suggestions.length} 条待审核` : "暂无待审核建议";
-  suggestionsBox.innerHTML = suggestions.length ? suggestions.map((suggestion) => `
+  suggestionsBox.innerHTML = suggestions.length
+    ? suggestions
+        .map(
+          (suggestion) => `
     <article class="prospect-suggestion-row" data-prospect-suggestion-id="${escapeHtml(suggestion.id)}">
       <div>
         <span>${escapeHtml(prospectSuggestionLabel(suggestion.suggestionType))}</span>
@@ -1602,7 +2054,10 @@ function renderProspectFeedback() {
         <button class="btn" type="button" data-prospect-suggestion-review="reject">暂不采用</button>
       </div>
     </article>
-  `).join("") : `<div class="prospect-performance-empty">暂无策略建议</div>`;
+  `,
+        )
+        .join("")
+    : `<div class="prospect-performance-empty">暂无策略建议</div>`;
   qsa<HTMLButtonElement>("[data-prospect-suggestion-review]", suggestionsBox).forEach((button) => {
     button.addEventListener("click", () => {
       const row = button.closest<HTMLElement>("[data-prospect-suggestion-id]");
@@ -1619,15 +2074,22 @@ export async function loadProspectFeedback(quiet = false, force = false) {
   if (!force && Date.now() - prospectFeedbackLoadedAt < 15_000) return;
   prospectFeedbackLoading = true;
   try {
-    const performanceResult = await api<{ performance: ProspectPerformance }>("/api/prospect-performance");
-    const suggestionResult = await api<{ suggestions: ProspectStrategySuggestion[] }>("/api/prospect-strategy-suggestions?status=pending");
+    const performanceResult = await api<{ performance: ProspectPerformance }>(
+      "/api/prospect-performance",
+    );
+    const suggestionResult = await api<{ suggestions: ProspectStrategySuggestion[] }>(
+      "/api/prospect-strategy-suggestions?status=pending",
+    );
     state.prospectPerformance = performanceResult.performance;
     state.prospectStrategySuggestions = suggestionResult.suggestions;
     prospectFeedbackLoadedAt = Date.now();
     renderProspectFeedback();
   } catch (error) {
     if (!quiet) {
-      toast(error instanceof Error ? `获客复盘加载失败：${error.message}` : "获客复盘加载失败", "error");
+      toast(
+        error instanceof Error ? `获客复盘加载失败：${error.message}` : "获客复盘加载失败",
+        "error",
+      );
     }
   } finally {
     prospectFeedbackLoading = false;
@@ -1637,13 +2099,13 @@ export async function loadProspectFeedback(quiet = false, force = false) {
 async function reviewProspectSuggestion(
   id: string,
   action: "accept" | "reject",
-  button: HTMLButtonElement
+  button: HTMLButtonElement,
 ) {
   button.disabled = true;
   try {
     await api(`/api/prospect-strategy-suggestions/${encodeURIComponent(id)}/${action}`, {
       method: "POST",
-      body: JSON.stringify({})
+      body: JSON.stringify({}),
     });
     await loadProspectFeedback(false, true);
     toast(action === "accept" ? "已记录采纳，现有策略未被自动修改" : "已记录暂不采用");
@@ -1667,7 +2129,7 @@ export function recordLeadFinderLaunchFailure(phase: string, error: unknown) {
     ...buildLeadFinderJobDetails(),
     `失败阶段：${phase}`,
     `失败原因：${reason}`,
-    "调整建议：先处理上面的失败原因，再重新点击新建搜客任务；本条记录不会伪装成已启动。"
+    "调整建议：先处理上面的失败原因，再重新点击新建搜客任务；本条记录不会伪装成已启动。",
   ];
   renderLeadFinderJobs();
 }
@@ -1677,7 +2139,7 @@ export function updateLeadFinderJob(
   resultIds: string[],
   status: LeadFinderJob["status"],
   incrementalStats?: LeadFinderIncrementalStats,
-  sourceStats?: LeadFinderSourceStat[]
+  sourceStats?: LeadFinderSourceStat[],
 ) {
   const job = leadFinderJobs.find((item) => item.id === jobId);
   if (!job) return;
@@ -1685,19 +2147,23 @@ export function updateLeadFinderJob(
   job.resultCount = resultIds.length;
   job.elapsedText = ["done", "partial", "failed"].includes(status) ? "已结束" : "待导入";
   job.progress = ["done", "partial", "failed"].includes(status) ? 100 : 52;
-  job.steps = status === "done"
-    ? ["生成搜索语法", "检索公开API", "提取公司资料", "等待同步"]
-    : status === "partial"
-      ? ["生成搜索语法", "检索公开API", "保留成功结果", "重试失败来源"]
-      : status === "failed"
-        ? ["生成搜索语法", "来源执行失败", "检查配置或网络", "重新运行任务"]
-        : ["生成搜索语法", "打开平台入口", "导入官网/询盘链接"];
+  job.steps =
+    status === "done"
+      ? ["生成搜索语法", "检索公开API", "提取公司资料", "等待同步"]
+      : status === "partial"
+        ? ["生成搜索语法", "检索公开API", "保留成功结果", "重试失败来源"]
+        : status === "failed"
+          ? ["生成搜索语法", "来源执行失败", "检查配置或网络", "重新运行任务"]
+          : ["生成搜索语法", "打开平台入口", "导入官网/询盘链接"];
   job.resultIds = resultIds;
   job.incrementalStats = incrementalStats;
   job.sourceStats = sourceStats;
   job.detailLines = buildLeadFinderJobDetails(resultIds);
   renderLeadFinderJobs();
-  if (qs<HTMLElement>(".view.active")?.id === "lead-task-detail" && activeLeadFinderJobId === job.id) {
+  if (
+    qs<HTMLElement>(".view.active")?.id === "lead-task-detail" &&
+    activeLeadFinderJobId === job.id
+  ) {
     renderLeadTaskDetail();
   }
 }
@@ -1707,7 +2173,7 @@ const prospectRunTerminalStatuses = new Set<ProspectRunApiStatus>([
   "succeeded",
   "succeeded_empty",
   "partial_success",
-  "failed"
+  "failed",
 ]);
 
 export const prospectRunActiveStatuses = new Set<ProspectRunApiStatus>([
@@ -1715,7 +2181,7 @@ export const prospectRunActiveStatuses = new Set<ProspectRunApiStatus>([
   "running",
   "pause_requested",
   "paused",
-  "cancel_requested"
+  "cancel_requested",
 ]);
 
 function prospectRunJobStatus(status: ProspectRunApiStatus): LeadFinderJob["status"] {
@@ -1738,7 +2204,7 @@ export function prospectRunStatusLabel(status: ProspectRunApiStatus) {
     succeeded: "已结束",
     succeeded_empty: "已结束",
     partial_success: "已结束",
-    failed: "已结束"
+    failed: "已结束",
   };
   return labels[status];
 }
@@ -1762,7 +2228,7 @@ function prospectShardStatusLabel(status: ProspectRunShardApiRecord["status"]) {
     succeeded: "执行完成",
     succeeded_empty: "完成无结果",
     partial_success: "结果已保存",
-    failed: "执行失败"
+    failed: "执行失败",
   };
   return labels[status];
 }
@@ -1784,21 +2250,39 @@ function prospectRunProgress(shards: ProspectRunShardApiRecord[], run: ProspectR
   if (prospectRunTerminalStatuses.has(run.status)) return 100;
   if (!shards.length) return 0;
   const progressUnits = shards.reduce((total, shard) => {
-    if (["succeeded", "succeeded_empty", "partial_success", "failed", "cancelled"].includes(shard.status)) return total + 1;
-    if (["running", "pause_requested", "cancel_requested"].includes(shard.status)) return total + 0.5;
+    if (
+      ["succeeded", "succeeded_empty", "partial_success", "failed", "cancelled"].includes(
+        shard.status,
+      )
+    )
+      return total + 1;
+    if (["running", "pause_requested", "cancel_requested"].includes(shard.status))
+      return total + 0.5;
     return total;
   }, 0);
   return Math.round((progressUnits / shards.length) * 100);
 }
 
 function prospectRunSteps(run: ProspectRunApiRecord, shards: ProspectRunShardApiRecord[]) {
-  const completed = shards.filter((shard) => ["succeeded", "succeeded_empty", "partial_success"].includes(shard.status)).length;
+  const completed = shards.filter((shard) =>
+    ["succeeded", "succeeded_empty", "partial_success"].includes(shard.status),
+  ).length;
   const failed = shards.filter((shard) => shard.status === "failed").length;
-  if (run.status === "failed") return ["项目与策略已保存", "数据源执行失败", "查看来源配置", "可重新发起任务"];
-  if (run.status === "partial_success") return ["项目与策略已保存", "数据源并行执行", `成功 ${completed} 个来源`, `失败 ${failed} 个来源`];
-  if (run.status === "succeeded" || run.status === "succeeded_empty") return ["项目与策略已保存", "数据源执行完成", "结果已清洗入池", "等待业务核验"];
-  if (run.status === "paused" || run.status === "pause_requested") return ["项目与策略已保存", "任务已进入队列", "执行暂停", "等待恢复"];
-  if (run.status === "cancelled" || run.status === "cancel_requested") return ["项目与策略已保存", "任务已进入队列", "执行已取消", "可重新发起"];
+  if (run.status === "failed")
+    return ["项目与策略已保存", "数据源执行失败", "查看来源配置", "可重新发起任务"];
+  if (run.status === "partial_success")
+    return [
+      "项目与策略已保存",
+      "数据源并行执行",
+      `成功 ${completed} 个来源`,
+      `失败 ${failed} 个来源`,
+    ];
+  if (run.status === "succeeded" || run.status === "succeeded_empty")
+    return ["项目与策略已保存", "数据源执行完成", "结果已清洗入池", "等待业务核验"];
+  if (run.status === "paused" || run.status === "pause_requested")
+    return ["项目与策略已保存", "任务已进入队列", "执行暂停", "等待恢复"];
+  if (run.status === "cancelled" || run.status === "cancel_requested")
+    return ["项目与策略已保存", "任务已进入队列", "执行已取消", "可重新发起"];
   return ["项目与策略已保存", "任务已进入队列", "数据源后台执行", "结果清洗入池"];
 }
 
@@ -1808,14 +2292,20 @@ export function prospectRunJob(detail: ProspectRunDetailApiResponse): LeadFinder
   const campaign = snapshot?.campaign;
   const query = snapshot?.resolvedQuery;
   const settled = detail.shards.filter((shard) =>
-    ["succeeded", "succeeded_empty", "partial_success", "failed", "cancelled"].includes(shard.status)
+    ["succeeded", "succeeded_empty", "partial_success", "failed", "cancelled"].includes(
+      shard.status,
+    ),
   ).length;
   const existingJob = leadFinderJobs.find((job) => job.backendRunId === run.id);
   const expanded = existingJob?.expanded || false;
   const providerName = (providerId: string) =>
     state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId;
-  const diagnosticsBySource = new Map((detail.diagnostics?.sources || []).map((item) => [item.shardId, item]));
-  const cleaningBySource = new Map((detail.diagnostics?.cleaningReport?.sources || []).map((item) => [item.providerCode, item]));
+  const diagnosticsBySource = new Map(
+    (detail.diagnostics?.sources || []).map((item) => [item.shardId, item]),
+  );
+  const cleaningBySource = new Map(
+    (detail.diagnostics?.cleaningReport?.sources || []).map((item) => [item.providerCode, item]),
+  );
   const processSummary = detail.diagnostics?.summary;
   const products = campaign?.snapshot.products || query?.positiveKeywords || [];
   const markets = campaign?.snapshot.markets || query?.countries || [];
@@ -1836,7 +2326,9 @@ export function prospectRunJob(detail: ProspectRunDetailApiResponse): LeadFinder
     progressLabel: "执行状态",
     progressValue: prospectRunStatusLabel(run.status),
     metricLabel: processSummary ? "候选入池" : "分片进度",
-    metricValue: processSummary ? String(processSummary.accepted) : `${settled} / ${detail.shards.length}`,
+    metricValue: processSummary
+      ? String(processSummary.accepted)
+      : `${settled} / ${detail.shards.length}`,
     steps: prospectRunSteps(run, detail.shards),
     createdAt: run.createdAt,
     runEvents: detail.events || [],
@@ -1849,22 +2341,24 @@ export function prospectRunJob(detail: ProspectRunDetailApiResponse): LeadFinder
     liveEvents: existingJob?.liveEvents || [],
     expanded,
     resultIds: processSummary?.candidateIds || [],
-    incrementalStats: processSummary ? {
-      rawCount: processSummary.rawHits,
-      returnedCount: processSummary.accepted + processSummary.rejected,
-      deduplicatedCount: 0,
-      newCount: processSummary.accepted,
-      evidenceUpdatedCount: 0,
-      multiSourceMergedCount: 0,
-      unchangedCount: 0,
-      excludedCount: processSummary.rejected
-    } : undefined,
+    incrementalStats: processSummary
+      ? {
+          rawCount: processSummary.rawHits,
+          returnedCount: processSummary.accepted + processSummary.rejected,
+          deduplicatedCount: 0,
+          newCount: processSummary.accepted,
+          evidenceUpdatedCount: 0,
+          multiSourceMergedCount: 0,
+          unchangedCount: 0,
+          excludedCount: processSummary.rejected,
+        }
+      : undefined,
     detailLines: [
       `产品：${products.join("、") || "未填写"}`,
       `市场：${markets.join("、") || "未填写"}`,
       `行业：${industries.join("、") || "未填写"}`,
       `客户类型：${customerTypes.join("、") || "未填写"}`,
-      `任务编号：${run.id}`
+      `任务编号：${run.id}`,
     ],
     sourceStats: detail.shards.map((shard) => {
       const diagnostics = diagnosticsBySource.get(shard.id);
@@ -1881,7 +2375,9 @@ export function prospectRunJob(detail: ProspectRunDetailApiResponse): LeadFinder
         candidateCount: cleaning?.candidateCount,
         status: shard.status,
         statusLabel: prospectShardStatusLabel(shard.status),
-        error: diagnostics?.failure?.errorMessage || (shard.status === "failed" ? "执行失败，点击查看失败报文" : undefined),
+        error:
+          diagnostics?.failure?.errorMessage ||
+          (shard.status === "failed" ? "执行失败，点击查看失败报文" : undefined),
         errorCode: diagnostics?.failure?.errorCode,
         retryable: diagnostics?.failure?.retryable ?? shard.status === "retry_scheduled",
         retryAfterAt: diagnostics?.failure?.retryAfterAt,
@@ -1891,9 +2387,9 @@ export function prospectRunJob(detail: ProspectRunDetailApiResponse): LeadFinder
         job: diagnostics?.job,
         checkpoint: diagnostics?.checkpoint,
         attempts: diagnostics?.attempts || [],
-        requests: diagnostics?.requests || []
+        requests: diagnostics?.requests || [],
       };
-    })
+    }),
   };
 }
 
@@ -1905,7 +2401,7 @@ function superSearchStatusLabel(status: ProspectSuperSearchMissionApi["status"])
     cancelled: "已结束",
     succeeded: "已结束",
     partial_success: "已结束",
-    failed: "已结束"
+    failed: "已结束",
   };
   return labels[status];
 }
@@ -1928,12 +2424,15 @@ function superSearchThemeLabel(theme = "") {
     application_specialist: "应用方案商",
     replacement_demand: "改造与替换需求",
     coverage_recovery: "覆盖缺口恢复",
-    deep_candidate: "候选关系深挖"
+    deep_candidate: "候选关系深挖",
   };
   return labels[theme] || theme || "覆盖规划";
 }
 
-export function applySuperSearchMission(job: LeadFinderJob, mission: ProspectSuperSearchMissionApi) {
+export function applySuperSearchMission(
+  job: LeadFinderJob,
+  mission: ProspectSuperSearchMissionApi,
+) {
   // Older launch responses may omit the embedded round list; keep the first
   // render usable while the normal polling request refreshes the full mission.
   const rounds = Array.isArray(mission.rounds) ? mission.rounds : [];
@@ -1941,39 +2440,60 @@ export function applySuperSearchMission(job: LeadFinderJob, mission: ProspectSup
   const active = ["queued", "running"].includes(mission.status);
   const status: LeadFinderJob["status"] = active
     ? "running"
-    : mission.status === "paused" ? "paused"
-      : mission.status === "cancelled" ? "cancelled"
-        : mission.status === "failed" ? "failed"
-          : mission.status === "partial_success" ? "partial" : "done";
+    : mission.status === "paused"
+      ? "paused"
+      : mission.status === "cancelled"
+        ? "cancelled"
+        : mission.status === "failed"
+          ? "failed"
+          : mission.status === "partial_success"
+            ? "partial"
+            : "done";
   job.id = mission.id;
   job.title = `超级搜索 · ${job.title}`;
   job.subtitle = `第 ${mission.currentRound}/${maxRounds} 轮 · ${superSearchStatusLabel(mission.status)}`;
   job.status = status;
   job.resultCount = mission.candidateCount;
-  job.progress = mission.status === "succeeded" || mission.status === "partial_success" || mission.status === "failed" || mission.status === "cancelled"
-    ? 100
-    : Math.round((Math.max(0, mission.currentRound - 1) / maxRounds) * 100 + 100 / maxRounds * (job.progress / 100));
+  job.progress =
+    mission.status === "succeeded" ||
+    mission.status === "partial_success" ||
+    mission.status === "failed" ||
+    mission.status === "cancelled"
+      ? 100
+      : Math.round(
+          (Math.max(0, mission.currentRound - 1) / maxRounds) * 100 +
+            (100 / maxRounds) * (job.progress / 100),
+        );
   job.progressLabel = "轮次进度";
   job.progressValue = `${mission.currentRound} / ${mission.maxRounds} 轮`;
   job.metricLabel = "候选目标";
   job.metricValue = `${mission.candidateCount || 0} / ${mission.targetCandidateCount}`;
   job.acceptance = mission.acceptance;
-  const currentRound = rounds.find((item) => item.roundNo === mission.currentRound)
-    || rounds[rounds.length - 1];
+  const currentRound =
+    rounds.find((item) => item.roundNo === mission.currentRound) || rounds[rounds.length - 1];
   const query = currentRound?.queryPlanSnapshot;
   const theme = superSearchThemeLabel(currentRound?.queryTheme);
   const gaps = currentRound?.coverageGaps || [];
   const deepSummary = mission.deepMining?.summary;
-  const webProviderNames = (mission.webProviderIds || []).map((providerId) =>
-    state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId
+  const webProviderNames = (mission.webProviderIds || []).map(
+    (providerId) =>
+      state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId,
   );
-  const mapProviderNames = (mission.mapProviderIds || []).map((providerId) =>
-    state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId
+  const mapProviderNames = (mission.mapProviderIds || []).map(
+    (providerId) =>
+      state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId,
   );
-  const aiDiscoveryProviderNames = (mission.aiDiscoveryProviderIds || []).map((providerId) =>
-    state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId
+  const aiDiscoveryProviderNames = (mission.aiDiscoveryProviderIds || []).map(
+    (providerId) =>
+      state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId,
   );
-  job.steps = ["生成覆盖矩阵", `${theme}检索`, "清洗与身份归一", "候选关系深挖", active ? "等待下一步事实" : "执行报告已生成"];
+  job.steps = [
+    "生成覆盖矩阵",
+    `${theme}检索`,
+    "清洗与身份归一",
+    "候选关系深挖",
+    active ? "等待下一步事实" : "执行报告已生成",
+  ];
   job.detailLines = [
     ...(job.detailLines || []),
     `超级搜索：${superSearchStatusLabel(mission.status)}`,
@@ -1990,7 +2510,9 @@ export function applySuperSearchMission(job: LeadFinderJob, mission: ProspectSup
     `候选深挖：${deepSummary ? `${deepSummary.researchedCandidateCount || 0} 个节点 · ${deepSummary.relationCount || 0} 条关系 · ${deepSummary.evidenceCount || 0} 条证据` : "等待根候选"}`,
     `累计原始命中：${mission.rawCount} · 已过滤：${mission.filteredCount} · 待清洗：${mission.pendingCount}`,
     `轮次：${mission.currentRound}/${maxRounds} · 目标：${mission.targetCandidateCount}`,
-    mission.stopReason ? `结束原因：${mission.stopReason}` : "任务会在达到目标、时长、预算或收敛条件后结束"
+    mission.stopReason
+      ? `结束原因：${mission.stopReason}`
+      : "任务会在达到目标、时长、预算或收敛条件后结束",
   ];
   job.superSearchMissionId = mission.id;
   job.superSearchRevision = mission.revision;
@@ -2004,7 +2526,10 @@ export function applySuperSearchMission(job: LeadFinderJob, mission: ProspectSup
   return job;
 }
 
-function leadTaskLiveEventPhases(event: ProspectLiveEventApiRecord, providerName: string): string[] {
+function leadTaskLiveEventPhases(
+  event: ProspectLiveEventApiRecord,
+  providerName: string,
+): string[] {
   const sourceLabel = providerName || "数据源";
   const pageLimit = Number(event.metrics.pageLimit || 0);
   const pageSequence = Number(event.metrics.pageSequence || 0);
@@ -2014,68 +2539,55 @@ function leadTaskLiveEventPhases(event: ProspectLiveEventApiRecord, providerName
     "execution.claimed": [
       `正在领取 ${sourceLabel} 执行任务`,
       "正在加载数据源凭据与限额",
-      "正在建立检索连接"
+      "正在建立检索连接",
     ],
-    "attempt.claimed": [
-      `正在领取 ${sourceLabel} 执行任务`,
-      "正在准备检索参数"
-    ],
+    "attempt.claimed": [`正在领取 ${sourceLabel} 执行任务`, "正在准备检索参数"],
     "execution.request_started": [
       `已向 ${sourceLabel} 发出请求，等待返回`,
       "正在等待数据源响应",
-      "正在保持执行租约心跳"
+      "正在保持执行租约心跳",
     ],
-    "attempt.request_started": [
-      `已向 ${sourceLabel} 发出请求，等待返回`,
-      "正在等待数据源响应"
-    ],
+    "attempt.request_started": [`已向 ${sourceLabel} 发出请求，等待返回`, "正在等待数据源响应"],
     "execution.page_accepted": [
       `正在验收 ${sourceLabel} 返回的数据页`,
       "正在解析原始条目并校验有效性",
-      "正在与候选池去重比对"
+      "正在与候选池去重比对",
     ],
     "page.persisted": [
-      pageSequence ? `第 ${pageSequence} 页已保存：原始 ${raw} · 接受 ${accepted}` : `正在保存 ${sourceLabel} 数据页`,
+      pageSequence
+        ? `第 ${pageSequence} 页已保存：原始 ${raw} · 接受 ${accepted}`
+        : `正在保存 ${sourceLabel} 数据页`,
       accepted > 0 ? `已入库 ${accepted} 条有效条目，继续检索下一页` : "本页暂无有效条目，继续检索",
-      pageLimit ? `检索持续推进中（上限 ${pageLimit} 页）` : "正在检索下一页"
+      pageLimit ? `检索持续推进中（上限 ${pageLimit} 页）` : "正在检索下一页",
     ],
-    "candidate.persisted": [
-      "候选已写入候选池",
-      "正在继续累积有效候选"
-    ],
-    "candidate.rejected": [
-      "候选未通过校验，已记录原因",
-      "正在继续处理后续条目"
-    ],
-    "cell.planned": [
-      "查询单元已规划完成，等待领取",
-      "正在排队等待数据源执行"
-    ],
+    "candidate.persisted": ["候选已写入候选池", "正在继续累积有效候选"],
+    "candidate.rejected": ["候选未通过校验，已记录原因", "正在继续处理后续条目"],
+    "cell.planned": ["查询单元已规划完成，等待领取", "正在排队等待数据源执行"],
     "mission.ai_planning_started": [
       "AI 正在生成查询矩阵",
       "正在校验市场与语言覆盖缺口",
-      "正在生成查询单元"
+      "正在生成查询单元",
     ],
-    "run.started": [
-      "任务开始执行，正在分发数据源",
-      "正在并行推进各查询单元"
-    ]
+    "run.started": ["任务开始执行，正在分发数据源", "正在并行推进各查询单元"],
   };
   return copy[event.type] || [];
 }
 
 function leadTaskLiveEventLog(event: ProspectLiveEventApiRecord): LeadTaskStreamLog {
-  const providerId = typeof event.metrics.providerId === "string"
-    ? event.metrics.providerId
-    : "";
+  const providerId = typeof event.metrics.providerId === "string" ? event.metrics.providerId : "";
   const source = providerId
     ? state.leadProviders.find((item) => item.id === providerId)?.name || providerId
-    : event.stage === "deep_mining" ? "深挖"
-      : event.entityType === "run" ? "任务"
-      : event.entityType === "mission" ? "超级搜客"
-        : event.entityType === "query_cell" ? "查询单元"
-          : event.entityType === "candidate" ? "候选"
-            : "执行器";
+    : event.stage === "deep_mining"
+      ? "深挖"
+      : event.entityType === "run"
+        ? "任务"
+        : event.entityType === "mission"
+          ? "超级搜客"
+          : event.entityType === "query_cell"
+            ? "查询单元"
+            : event.entityType === "candidate"
+              ? "候选"
+              : "执行器";
   let result = event.status || "已记录";
   if (event.type === "page.persisted") {
     result = `接受 ${Number(event.metrics.acceptedCount || 0)} / 原始 ${Number(event.metrics.rawCount || 0)}`;
@@ -2088,7 +2600,7 @@ function leadTaskLiveEventLog(event: ProspectLiveEventApiRecord): LeadTaskStream
   } else if (event.type === "cell.completed") {
     result = `${Number(event.metrics.candidateCount || 0)} 候选`;
   } else if (event.type.startsWith("attempt.")) {
-    result = event.failureCode ? event.retryable ? "失败，可重试" : "失败" : "请求已结算";
+    result = event.failureCode ? (event.retryable ? "失败，可重试" : "失败") : "请求已结算";
   } else if (event.type === "mission.deep_evidence_found") {
     result = `${Number(event.metrics.evidenceCount || 0)} 条证据`;
   } else if (event.type === "mission.deep_relation_found") {
@@ -2102,20 +2614,28 @@ function leadTaskLiveEventLog(event: ProspectLiveEventApiRecord): LeadTaskStream
   } else if (event.type === "mission.ai_planning_fallback") {
     result = "规则已接管";
   }
-  const failed = Boolean(event.failureCode)
-    || ["failed", "rejected", "request_outcome_unknown"].includes(event.status);
-  const gained = event.type === "candidate.persisted"
-    || Number(event.metrics.acceptedCount || 0) > 0
-    || Number(event.metrics.candidateCount || 0) > 0;
+  const failed =
+    Boolean(event.failureCode) ||
+    ["failed", "rejected", "request_outcome_unknown"].includes(event.status);
+  const gained =
+    event.type === "candidate.persisted" ||
+    Number(event.metrics.acceptedCount || 0) > 0 ||
+    Number(event.metrics.candidateCount || 0) > 0;
   const shardDetail = (() => {
     if (event.entityType !== "shard") return "";
-    const providerName = typeof event.metrics.providerId === "string" && event.metrics.providerId
-      ? state.leadProviders.find((item) => item.id === event.metrics.providerId)?.name || event.metrics.providerId
-      : "";
+    const providerName =
+      typeof event.metrics.providerId === "string" && event.metrics.providerId
+        ? state.leadProviders.find((item) => item.id === event.metrics.providerId)?.name ||
+          event.metrics.providerId
+        : "";
     const parts = [
       providerName ? `数据源 ${providerName}` : "",
-      Number(event.metrics.shardTotal || 0) > 0 ? `分片 ${Number(event.metrics.shardPosition || 0)}/${Number(event.metrics.shardTotal)}` : "",
-      Number(event.metrics.pageLimit || 0) > 0 ? `限 ${Number(event.metrics.pageLimit)} 页 / ${Number(event.metrics.resultLimit || 0)} 条` : ""
+      Number(event.metrics.shardTotal || 0) > 0
+        ? `分片 ${Number(event.metrics.shardPosition || 0)}/${Number(event.metrics.shardTotal)}`
+        : "",
+      Number(event.metrics.pageLimit || 0) > 0
+        ? `限 ${Number(event.metrics.pageLimit)} 页 / ${Number(event.metrics.resultLimit || 0)} 条`
+        : "",
     ].filter(Boolean);
     return parts.length ? parts.join(" · ") : `分片 ${event.entityId}`;
   })();
@@ -2136,9 +2656,10 @@ function leadTaskLiveEventLog(event: ProspectLiveEventApiRecord): LeadTaskStream
     phases: leadTaskLiveEventPhases(
       event,
       typeof event.metrics.providerId === "string" && event.metrics.providerId
-        ? state.leadProviders.find((item) => item.id === event.metrics.providerId)?.name || event.metrics.providerId
-        : ""
-    )
+        ? state.leadProviders.find((item) => item.id === event.metrics.providerId)?.name ||
+            event.metrics.providerId
+        : "",
+    ),
   };
 }
 
@@ -2157,18 +2678,32 @@ function scheduleLeadTaskEventRefresh(event: ProspectLiveEventApiRecord) {
   if (["page.persisted", "candidate.persisted", "candidate.rejected"].includes(event.type)) {
     leadFinderOpportunityRefreshPending = true;
   }
-  if (job && event.type === "candidate.persisted" && event.entityType === "candidate" && event.entityId) {
+  if (
+    job &&
+    event.type === "candidate.persisted" &&
+    event.entityType === "candidate" &&
+    event.entityId
+  ) {
     job.resultIds = [...new Set([...(job.resultIds || []), event.entityId])];
     job.resultCount = Math.max(job.resultCount, job.resultIds.length);
-    if (job.incrementalStats) job.incrementalStats.newCount = Math.max(job.incrementalStats.newCount, job.resultIds.length);
-    if (job.cleaningReport) job.cleaningReport.summary.candidateCount = Math.max(job.cleaningReport.summary.candidateCount, job.resultIds.length);
+    if (job.incrementalStats)
+      job.incrementalStats.newCount = Math.max(job.incrementalStats.newCount, job.resultIds.length);
+    if (job.cleaningReport)
+      job.cleaningReport.summary.candidateCount = Math.max(
+        job.cleaningReport.summary.candidateCount,
+        job.resultIds.length,
+      );
   }
   if (job && event.progress !== null) job.progress = event.progress;
   if (job && activeLeadFinderJobId === job.id) {
     renderLeadTaskStream(job);
     syncLeadTaskStreamStateUi();
   }
-  if (job && primaryLeadFinderLiveJob()?.id === job.id && qs<HTMLElement>(".view.active")?.id === "lead-finder") {
+  if (
+    job &&
+    primaryLeadFinderLiveJob()?.id === job.id &&
+    qs<HTMLElement>(".view.active")?.id === "lead-finder"
+  ) {
     renderLeadFinderLiveOverview();
   }
   if (leadFinderStreamRefreshTimer) return;
@@ -2185,16 +2720,22 @@ function scheduleLeadTaskEventRefresh(event: ProspectLiveEventApiRecord) {
 
 async function consumeLeadTaskEventStream(
   response: Response,
-  onEvent: (event: ProspectLiveEventApiRecord) => void
+  onEvent: (event: ProspectLiveEventApiRecord) => void,
 ) {
   if (!response.body) throw new Error("当前浏览器不支持流式任务事件");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   const consume = (block: string) => {
-    const eventName = block.split("\n").find((line) => line.startsWith("event:"))?.slice(6).trim() || "message";
+    const eventName =
+      block
+        .split("\n")
+        .find((line) => line.startsWith("event:"))
+        ?.slice(6)
+        .trim() || "message";
     if (eventName !== "prospect") return;
-    const dataText = block.split("\n")
+    const dataText = block
+      .split("\n")
       .filter((line) => line.startsWith("data:"))
       .map((line) => line.slice(5).trimStart())
       .join("\n");
@@ -2229,7 +2770,7 @@ async function startLeadTaskEventStream(job: LeadFinderJob) {
       method: "GET",
       credentials: "same-origin",
       headers: cursor !== "0" ? { "Last-Event-ID": cursor } : {},
-      signal: controller.signal
+      signal: controller.signal,
     });
     if (!response.ok) throw new Error(`实时事件连接失败：HTTP ${response.status}`);
     if (leadFinderStreamAbort !== controller) return;
@@ -2245,28 +2786,37 @@ async function startLeadTaskEventStream(job: LeadFinderJob) {
       if (!current.liveEvents.some((item) => item.id === event.id)) {
         current.liveEvents.push(event);
         current.liveEvents.sort((left, right) => left.sequence - right.sequence);
-        if (current.liveEvents.length > 500) current.liveEvents.splice(0, current.liveEvents.length - 500);
+        if (current.liveEvents.length > 500)
+          current.liveEvents.splice(0, current.liveEvents.length - 500);
       }
       leadFinderStreamCursors.set(runId, event.id);
       scheduleLeadTaskEventRefresh(event);
     });
   } catch (error) {
-    if (!(error instanceof DOMException && error.name === "AbortError") && leadFinderStreamAbort === controller) {
+    if (
+      !(error instanceof DOMException && error.name === "AbortError") &&
+      leadFinderStreamAbort === controller
+    ) {
       console.warn("[prospect-events]", error);
     }
   } finally {
-    if (leadFinderStreamAbort !== controller) return;
-    leadFinderStreamAbort = null;
-    leadFinderStreamRunId = "";
-    leadFinderStreamConnected = false;
-    await loadProspectRuns(true);
-    syncLeadFinderRunPolling();
-    renderLeadFinderLiveOverview();
-    const current = leadFinderJobs.find((item) => item.backendRunId === runId);
-    if (current && !prospectRunTerminalStatuses.has(current.backendRunStatus || "queued")
-      && ["lead-finder", "lead-task-detail"].includes(qs<HTMLElement>(".view.active")?.id || "")
-      && (qs<HTMLElement>(".view.active")?.id === "lead-finder" || activeLeadFinderJobId === current.id)) {
-      window.setTimeout(() => void startLeadTaskEventStream(current), 1_500);
+    if (leadFinderStreamAbort === controller) {
+      leadFinderStreamAbort = null;
+      leadFinderStreamRunId = "";
+      leadFinderStreamConnected = false;
+      await loadProspectRuns(true);
+      syncLeadFinderRunPolling();
+      renderLeadFinderLiveOverview();
+      const current = leadFinderJobs.find((item) => item.backendRunId === runId);
+      if (
+        current &&
+        !prospectRunTerminalStatuses.has(current.backendRunStatus || "queued") &&
+        ["lead-finder", "lead-task-detail"].includes(qs<HTMLElement>(".view.active")?.id || "") &&
+        (qs<HTMLElement>(".view.active")?.id === "lead-finder" ||
+          activeLeadFinderJobId === current.id)
+      ) {
+        window.setTimeout(() => void startLeadTaskEventStream(current), 1_500);
+      }
     }
   }
 }
@@ -2276,9 +2826,10 @@ export function syncLeadFinderLiveTransport(view = qs<HTMLElement>(".view.active
     stopLeadTaskEventStream(false);
     return;
   }
-  const job = view === "lead-task-detail"
-    ? leadFinderJobs.find((item) => item.id === activeLeadFinderJobId) || null
-    : primaryLeadFinderLiveJob();
+  const job =
+    view === "lead-task-detail"
+      ? leadFinderJobs.find((item) => item.id === activeLeadFinderJobId) || null
+      : primaryLeadFinderLiveJob();
   if (view === "lead-finder") renderLeadFinderLiveOverview();
   if (!job?.backendRunId || prospectRunTerminalStatuses.has(job.backendRunStatus || "queued")) {
     if (leadFinderStreamAbort) stopLeadTaskEventStream(true);
@@ -2299,11 +2850,11 @@ export function syncLeadFinderRunPolling() {
     stopLeadFinderRunPolling();
     return;
   }
-  const hasActiveRun = leadFinderJobs.some((job) =>
-    job.backendRunId && ["running", "paused"].includes(job.status)
+  const hasActiveRun = leadFinderJobs.some(
+    (job) => job.backendRunId && ["running", "paused"].includes(job.status),
   );
-  const hasActiveSchedule = state.prospectSchedules.some((schedule) =>
-    schedule.status === "active"
+  const hasActiveSchedule = state.prospectSchedules.some(
+    (schedule) => schedule.status === "active",
   );
   if (!hasActiveRun && !hasActiveSchedule) {
     stopLeadFinderRunPolling();
@@ -2319,14 +2870,14 @@ export function syncLeadFinderRunPolling() {
 
 export async function refreshLeadFinderOpportunities() {
   const result = await api<{ opportunities: WebsiteOpportunity[] }>(
-    "/api/tools/website-opportunities"
+    "/api/tools/website-opportunities",
   );
-  const selectedIds = new Set(state.websiteOpportunities
-    .filter((item) => item.selected)
-    .map((item) => item.id));
+  const selectedIds = new Set(
+    state.websiteOpportunities.filter((item) => item.selected).map((item) => item.id),
+  );
   state.websiteOpportunities = (result.opportunities || []).map((item) => ({
     ...item,
-    selected: selectedIds.has(item.id)
+    selected: selectedIds.has(item.id),
   }));
   renderWebsiteOpportunities(state.websiteOpportunities);
   renderLeadFinder(state.websiteOpportunities);
@@ -2347,20 +2898,20 @@ export async function refreshLeadFinderOpportunities() {
 }
 
 export function scheduleWebsiteProbeRefresh(windowMs = 5 * 60 * 1000) {
-  const active = state.websiteOpportunities.some((item) =>
-    (item.contactEnrichmentAttempts || []).some((attempt) =>
-      attempt.status === "queued" || attempt.status === "running"
-    )
-    ||
-    (item.websiteProbeAttempts || []).some((attempt) =>
-      attempt.status === "queued" || attempt.status === "running"
-    )
-    || Boolean(
-      !item.contactInfo?.trim()
-      && /^https:\/\//iu.test(item.website || "")
-      && !websiteProbePolicyBlockReason(item)
-      && !(item.websiteProbeAttempts || []).length
-    )
+  const active = state.websiteOpportunities.some(
+    (item) =>
+      (item.contactEnrichmentAttempts || []).some(
+        (attempt) => attempt.status === "queued" || attempt.status === "running",
+      ) ||
+      (item.websiteProbeAttempts || []).some(
+        (attempt) => attempt.status === "queued" || attempt.status === "running",
+      ) ||
+      Boolean(
+        !item.contactInfo?.trim() &&
+        /^https:\/\//iu.test(item.website || "") &&
+        !websiteProbePolicyBlockReason(item) &&
+        !(item.websiteProbeAttempts || []).length,
+      ),
   );
   if (!active) {
     if (websiteProbeRefreshTimer) window.clearTimeout(websiteProbeRefreshTimer);
@@ -2405,22 +2956,20 @@ export function renderProspectSchedules() {
     box.innerHTML = `<div class="empty-cell">暂无定期搜索计划。</div>`;
     return;
   }
-  box.innerHTML = state.prospectSchedules.map((schedule) => {
-    const mine = schedule.ownerId === state.user?.id;
-    const nextRunAt = new Date(schedule.nextRunAt);
-    const nextText = Number.isNaN(nextRunAt.getTime())
-      ? "执行时间待刷新"
-      : nextRunAt.toLocaleString("zh-CN", { hour12: false });
-    const failure = schedule.lastFailureReason
-      ? ` · ${schedule.lastFailureReason}`
-      : "";
-    const orchestration = schedule.orchestrationMode === "campaign_rotation_v1"
-      ? ` · 轮换 ${schedule.rotatableStrategyCount || 0}/${schedule.approvedStrategyCount || 0} 个策略`
-      : "";
-    const review = schedule.dueReviewCount
-      ? ` · 待复查 ${schedule.dueReviewCount} 个`
-      : "";
-    return `
+  box.innerHTML = state.prospectSchedules
+    .map((schedule) => {
+      const mine = schedule.ownerId === state.user?.id;
+      const nextRunAt = new Date(schedule.nextRunAt);
+      const nextText = Number.isNaN(nextRunAt.getTime())
+        ? "执行时间待刷新"
+        : nextRunAt.toLocaleString("zh-CN", { hour12: false });
+      const failure = schedule.lastFailureReason ? ` · ${schedule.lastFailureReason}` : "";
+      const orchestration =
+        schedule.orchestrationMode === "campaign_rotation_v1"
+          ? ` · 轮换 ${schedule.rotatableStrategyCount || 0}/${schedule.approvedStrategyCount || 0} 个策略`
+          : "";
+      const review = schedule.dueReviewCount ? ` · 待复查 ${schedule.dueReviewCount} 个` : "";
+      return `
       <article class="lead-schedule-row" data-prospect-schedule-id="${escapeHtml(schedule.id)}">
         <div class="lead-schedule-row-main">
           <b>${escapeHtml(prospectScheduleFrequencyLabel(schedule.frequency))}继续搜索 · ${schedule.status === "active" ? "运行中" : "已暂停"}</b>
@@ -2432,12 +2981,13 @@ export function renderProspectSchedules() {
         </div>
       </article>
     `;
-  }).join("");
+    })
+    .join("");
   qsa<HTMLButtonElement>("[data-prospect-schedule-action]", box).forEach((button) => {
     button.addEventListener("click", () => {
       const row = button.closest<HTMLElement>("[data-prospect-schedule-id]");
-      const schedule = state.prospectSchedules.find((item) =>
-        item.id === row?.dataset.prospectScheduleId
+      const schedule = state.prospectSchedules.find(
+        (item) => item.id === row?.dataset.prospectScheduleId,
       );
       const action = button.dataset.prospectScheduleAction as "pause" | "resume" | "delete";
       if (schedule) void mutateProspectSchedule(schedule, action, button);
@@ -2448,9 +2998,7 @@ export function renderProspectSchedules() {
 export async function loadProspectSchedules(quiet = false) {
   if (!state.user) return;
   try {
-    const result = await api<{ schedules: ProspectScheduleApiRecord[] }>(
-      "/api/prospect-schedules"
-    );
+    const result = await api<{ schedules: ProspectScheduleApiRecord[] }>("/api/prospect-schedules");
     state.prospectSchedules = result.schedules || [];
     renderProspectSchedules();
     syncLeadFinderRunPolling();
@@ -2468,15 +3016,12 @@ function canReviewOrganizationIdentityConflicts() {
 }
 
 function organizationIdentityConflictTypeLabel(
-  type: OrganizationIdentityConflictItem["conflictType"]
+  type: OrganizationIdentityConflictItem["conflictType"],
 ) {
-  const labels: Record<
-    OrganizationIdentityConflictItem["conflictType"],
-    string
-  > = {
+  const labels: Record<OrganizationIdentityConflictItem["conflictType"], string> = {
     identifier_split: "多个企业命中同一身份标识",
     identifier_slot_conflict: "企业身份标识位置冲突",
-    binding_conflict: "来源记录归属冲突"
+    binding_conflict: "来源记录归属冲突",
   };
   return labels[type];
 }
@@ -2494,12 +3039,14 @@ function renderIdentityConflicts() {
   }
   count.textContent = `${state.identityConflicts.length} 条待处理`;
   if (!state.identityConflicts.length) {
-    list.innerHTML =
-      `<div class="empty-cell">暂无待复核的企业身份冲突。</div>`;
+    list.innerHTML = `<div class="empty-cell">暂无待复核的企业身份冲突。</div>`;
     return;
   }
-  list.innerHTML = state.identityConflicts.map((conflict) => {
-    const options = conflict.organizations.map((organization, index) => `
+  list.innerHTML = state.identityConflicts
+    .map((conflict) => {
+      const options = conflict.organizations
+        .map(
+          (organization, index) => `
       <label class="identity-conflict-option">
         <input type="radio"
           name="identity-conflict-${escapeHtml(conflict.id)}"
@@ -2507,8 +3054,10 @@ function renderIdentityConflicts() {
           ${index === 0 ? "checked" : ""}>
         <span>${escapeHtml(organization.name)}</span>
       </label>
-    `).join("");
-    return `
+    `,
+        )
+        .join("");
+      return `
       <article class="identity-conflict-row"
         data-identity-conflict-id="${escapeHtml(conflict.id)}">
         <div class="identity-conflict-row-head">
@@ -2530,24 +3079,14 @@ function renderIdentityConflicts() {
         </div>
       </article>
     `;
-  }).join("");
-  qsa<HTMLButtonElement>(
-    "[data-identity-conflict-action]",
-    list
-  ).forEach((button) => {
+    })
+    .join("");
+  qsa<HTMLButtonElement>("[data-identity-conflict-action]", list).forEach((button) => {
     button.addEventListener("click", () => {
-      const row = button.closest<HTMLElement>(
-        "[data-identity-conflict-id]"
-      );
-      const action = button.dataset.identityConflictAction === "merge"
-        ? "merge"
-        : "keep_separate";
+      const row = button.closest<HTMLElement>("[data-identity-conflict-id]");
+      const action = button.dataset.identityConflictAction === "merge" ? "merge" : "keep_separate";
       if (row?.dataset.identityConflictId) {
-        void reviewIdentityConflict(
-          row.dataset.identityConflictId,
-          action,
-          button
-        );
+        void reviewIdentityConflict(row.dataset.identityConflictId, action, button);
       }
     });
   });
@@ -2570,10 +3109,8 @@ export async function loadIdentityConflicts(quiet = false) {
     renderIdentityConflicts();
     if (!quiet) {
       toast(
-        error instanceof Error
-          ? `企业身份复核加载失败：${error.message}`
-          : "企业身份复核加载失败",
-        "error"
+        error instanceof Error ? `企业身份复核加载失败：${error.message}` : "企业身份复核加载失败",
+        "error",
       );
     }
   }
@@ -2582,20 +3119,14 @@ export async function loadIdentityConflicts(quiet = false) {
 async function reviewIdentityConflict(
   conflictId: string,
   action: "keep_separate" | "merge",
-  button: HTMLButtonElement
+  button: HTMLButtonElement,
 ) {
-  const conflict = state.identityConflicts.find(
-    (item) => item.id === conflictId
-  );
+  const conflict = state.identityConflicts.find((item) => item.id === conflictId);
   const row = button.closest<HTMLElement>("[data-identity-conflict-id]");
-  const note = qs<HTMLTextAreaElement>(
-    ".identity-conflict-note",
-    row || undefined
-  )?.value.trim() || "";
-  const canonicalOrganizationId = qs<HTMLInputElement>(
-    ".identity-conflict-option input:checked",
-    row || undefined
-  )?.value || "";
+  const note =
+    qs<HTMLTextAreaElement>(".identity-conflict-note", row || undefined)?.value.trim() || "";
+  const canonicalOrganizationId =
+    qs<HTMLInputElement>(".identity-conflict-option input:checked", row || undefined)?.value || "";
   if (!conflict) {
     toast("冲突记录已变化，请刷新后重试", "error");
     return;
@@ -2608,31 +3139,24 @@ async function reviewIdentityConflict(
     toast("请选择要保留的规范企业", "error");
     return;
   }
-  const buttons = qsa<HTMLButtonElement>(
-    "[data-identity-conflict-action]",
-    row || undefined
-  );
+  const buttons = qsa<HTMLButtonElement>("[data-identity-conflict-action]", row || undefined);
   buttons.forEach((item) => {
     item.disabled = true;
   });
   try {
-    await api(
-      `/api/organization-identity-conflicts/${encodeURIComponent(conflict.id)}/review`,
-      {
-        method: "POST",
-        headers: { "If-Match": conflict.etag },
-        body: JSON.stringify({
-          action,
-          canonicalOrganizationId:
-            action === "merge" ? canonicalOrganizationId : "",
-          note
-        })
-      }
-    );
+    await api(`/api/organization-identity-conflicts/${encodeURIComponent(conflict.id)}/review`, {
+      method: "POST",
+      headers: { "If-Match": conflict.etag },
+      body: JSON.stringify({
+        action,
+        canonicalOrganizationId: action === "merge" ? canonicalOrganizationId : "",
+        note,
+      }),
+    });
     await loadIdentityConflicts();
     if (action === "merge") {
       const result = await api<{ opportunities: WebsiteOpportunity[] }>(
-        "/api/tools/website-opportunities"
+        "/api/tools/website-opportunities",
       );
       state.websiteOpportunities = result.opportunities || [];
       renderWebsiteOpportunities(state.websiteOpportunities);
@@ -2641,10 +3165,7 @@ async function reviewIdentityConflict(
     }
     toast(action === "merge" ? "企业归一映射已保存" : "已记录保持独立");
   } catch (error) {
-    toast(
-      error instanceof Error ? error.message : "企业身份复核失败",
-      "error"
-    );
+    toast(error instanceof Error ? error.message : "企业身份复核失败", "error");
   } finally {
     buttons.forEach((item) => {
       item.disabled = false;
@@ -2655,26 +3176,37 @@ async function reviewIdentityConflict(
 async function mutateProspectSchedule(
   schedule: ProspectScheduleApiRecord,
   action: "pause" | "resume" | "delete",
-  button: HTMLButtonElement
+  button: HTMLButtonElement,
 ) {
-  if (action === "delete" && !await confirmAction({
-    title: "删除定期搜索计划",
-    message: "该计划将停止后续自动搜客。",
-    consequences: ["定期执行配置会被删除", "已产生的搜客任务和结果会保留"],
-    confirmLabel: "删除计划"
-  })) return;
+  if (
+    action === "delete" &&
+    !(await confirmAction({
+      title: "删除定期搜索计划",
+      message: "该计划将停止后续自动搜客。",
+      consequences: ["定期执行配置会被删除", "已产生的搜客任务和结果会保留"],
+      confirmLabel: "删除计划",
+    }))
+  )
+    return;
   button.disabled = true;
   try {
-    const path = action === "delete"
-      ? `/api/prospect-schedules/${encodeURIComponent(schedule.id)}`
-      : `/api/prospect-schedules/${encodeURIComponent(schedule.id)}/${action}`;
+    const path =
+      action === "delete"
+        ? `/api/prospect-schedules/${encodeURIComponent(schedule.id)}`
+        : `/api/prospect-schedules/${encodeURIComponent(schedule.id)}/${action}`;
     await api(path, {
       method: action === "delete" ? "DELETE" : "POST",
       headers: { "If-Match": `"${schedule.id}:${schedule.revision}"` },
-      ...(action === "delete" ? {} : { body: JSON.stringify({}) })
+      ...(action === "delete" ? {} : { body: JSON.stringify({}) }),
     });
     await loadProspectSchedules();
-    toast(action === "delete" ? "定期搜索计划已删除" : action === "pause" ? "定期搜索计划已暂停" : "定期搜索计划已恢复");
+    toast(
+      action === "delete"
+        ? "定期搜索计划已删除"
+        : action === "pause"
+          ? "定期搜索计划已暂停"
+          : "定期搜索计划已恢复",
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "定期搜索计划操作失败", "error");
   } finally {
@@ -2686,30 +3218,72 @@ export function renderLeadFinderSearchLinks() {
   const box = qs<HTMLElement>("#leadFinderSearchLinks");
   if (!box) return;
   const keywords = qs<HTMLInputElement>("#leadProductKeywords")?.value.trim() || "product supplier";
-  const countries = (qs<HTMLInputElement>("#leadCountries")?.value.trim() || "Germany").split(/,|，/).map((item) => item.trim()).filter(Boolean).slice(0, 3);
-  const industries = (qs<HTMLInputElement>("#leadIndustryInput")?.value.trim() || "").split(/,|，/).map((item) => item.trim()).filter(Boolean).slice(0, 2);
+  const countries = (qs<HTMLInputElement>("#leadCountries")?.value.trim() || "Germany")
+    .split(/,|，/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  const industries = (qs<HTMLInputElement>("#leadIndustryInput")?.value.trim() || "")
+    .split(/,|，/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 2);
   const customerTypeValue = qs<HTMLSelectElement>("#leadCustomerTypes")?.value || "*";
-  const customerType = customerTypeValue === "*" ? "" : customerTypeValue.split("/")[1]?.trim() || customerTypeValue;
-  const exclude = (qs<HTMLInputElement>("#leadExcludeKeywords")?.value.trim() || "").split(/,|，/).map((item) => item.trim()).filter(Boolean).map((item) => `-${item}`).join(" ");
+  const customerType =
+    customerTypeValue === "*" ? "" : customerTypeValue.split("/")[1]?.trim() || customerTypeValue;
+  const exclude = (qs<HTMLInputElement>("#leadExcludeKeywords")?.value.trim() || "")
+    .split(/,|，/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => `-${item}`)
+    .join(" ");
   // 免费搜索入口：读取用户勾选的平台开关
-  const enabledSources = qsa<HTMLButtonElement>(".lead-entry-chip.active").map((item) => item.dataset.leadEntry || "google");
+  const enabledSources = qsa<HTMLButtonElement>(".lead-entry-chip.active").map(
+    (item) => item.dataset.leadEntry || "google",
+  );
   const activeSources = enabledSources.length ? enabledSources : ["google"];
   const countryList = countries.length ? countries : ["Germany", "UK", "Turkey"];
   const industryText = industries.length ? industries.join(" ") : "";
   const sourceTemplates: Record<string, { label: string; query: (country: string) => string }> = {
-    google: { label: "Google/Web", query: (country) => `${keywords} ${industryText} ${customerType} ${country} company website ${exclude}` },
-    alibaba: { label: "Alibaba询盘", query: (country) => `site:alibaba.com/rfq ${keywords} ${industryText} ${country} buyer inquiry ${exclude}` },
-    madein: { label: "Made-in-China询盘", query: (country) => `site:made-in-china.com ${keywords} ${industryText} ${country} sourcing request buyer ${exclude}` },
-    globalsources: { label: "Global Sources", query: (country) => `site:globalsources.com ${keywords} ${industryText} ${country} buyer request ${exclude}` },
-    europages: { label: "Europages", query: (country) => `site:europages.com ${keywords} ${industryText} ${customerType} ${country} ${exclude}` }
+    google: {
+      label: "Google/Web",
+      query: (country) =>
+        `${keywords} ${industryText} ${customerType} ${country} company website ${exclude}`,
+    },
+    alibaba: {
+      label: "Alibaba询盘",
+      query: (country) =>
+        `site:alibaba.com/rfq ${keywords} ${industryText} ${country} buyer inquiry ${exclude}`,
+    },
+    madein: {
+      label: "Made-in-China询盘",
+      query: (country) =>
+        `site:made-in-china.com ${keywords} ${industryText} ${country} sourcing request buyer ${exclude}`,
+    },
+    globalsources: {
+      label: "Global Sources",
+      query: (country) =>
+        `site:globalsources.com ${keywords} ${industryText} ${country} buyer request ${exclude}`,
+    },
+    europages: {
+      label: "Europages",
+      query: (country) =>
+        `site:europages.com ${keywords} ${industryText} ${customerType} ${country} ${exclude}`,
+    },
   };
-  const rows = countryList.flatMap((country) => activeSources.map((source) => {
-    const template = sourceTemplates[source] || sourceTemplates.google;
-    const query = template.query(country).replace(/\s+/g, " ").trim();
-    const url = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
-    return `<a href="${url}" target="_blank" rel="noreferrer"><b>${escapeHtml(template.label)}</b><span>${escapeHtml(query)}</span></a>`;
-  })).slice(0, 6);
-  box.innerHTML = rows.length ? rows.join("") : `<span class="empty-inline">勾选上方“免费搜索入口”后生成检索链接。</span>`;
+  const rows = countryList
+    .flatMap((country) =>
+      activeSources.map((source) => {
+        const template = sourceTemplates[source] || sourceTemplates.google;
+        const query = template.query(country).replace(/\s+/g, " ").trim();
+        const url = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+        return `<a href="${url}" target="_blank" rel="noreferrer"><b>${escapeHtml(template.label)}</b><span>${escapeHtml(query)}</span></a>`;
+      }),
+    )
+    .slice(0, 6);
+  box.innerHTML = rows.length
+    ? rows.join("")
+    : `<span class="empty-inline">勾选上方“免费搜索入口”后生成检索链接。</span>`;
 }
 
 export function collectLeadFinderRows() {
@@ -2726,19 +3300,23 @@ export function collectLeadFinderRows() {
       contactInfo: item.contactInfo,
       description: item.description,
       source: item.source,
-      sourceLabel: item.sourceLabel
+      sourceLabel: item.sourceLabel,
     }))
     .filter((item) => item.company && item.website);
 }
 
-function verificationCheckMeta(status: NonNullable<WebsiteOpportunity["verificationReport"]>["checks"][number]["status"]) {
+function verificationCheckMeta(
+  status: NonNullable<WebsiteOpportunity["verificationReport"]>["checks"][number]["status"],
+) {
   if (status === "passed") return { label: "已通过", tone: "green" };
   if (status === "partial") return { label: "部分有据", tone: "amber" };
   if (status === "manual_required") return { label: "需人工核验", tone: "amber" };
   return { label: "未核实", tone: "gray" };
 }
 
-function verificationLevelTone(level?: NonNullable<WebsiteOpportunity["verificationReport"]>["level"]) {
+function verificationLevelTone(
+  level?: NonNullable<WebsiteOpportunity["verificationReport"]>["level"],
+) {
   if (level === "L5" || level === "L4") return "green";
   if (level === "L3" || level === "L2") return "amber";
   return "gray";
@@ -2750,18 +3328,26 @@ export function leadSearchReportMeta(item: WebsiteOpportunity) {
   const verifiedFields = report?.verifiedFields?.length
     ? report.verifiedFields
     : [...new Set((item.sourceEvidence || []).flatMap((source) => source.matchedFields || []))];
-  const contactStatus = report?.contactFinding?.status || (item.contactInfo ? "unverified" : "missing");
+  const contactStatus =
+    report?.contactFinding?.status || (item.contactInfo ? "unverified" : "missing");
   const contactReady = contactStatus === "source_confirmed";
-  const authenticity = report?.sourceAuthenticity || (checkedCount > 1 ? "multi_source_supported" : checkedCount ? "single_source_supported" : "unknown");
-  const authenticityLabel = authenticity === "official_confirmed"
-    ? "官网/权威来源"
-    : authenticity === "multi_source_supported"
-      ? "多来源支持"
-      : authenticity === "single_source_supported"
-        ? "单来源支持"
-        : authenticity === "weak"
-          ? "弱证据"
-          : "待补来源";
+  const authenticity =
+    report?.sourceAuthenticity ||
+    (checkedCount > 1
+      ? "multi_source_supported"
+      : checkedCount
+        ? "single_source_supported"
+        : "unknown");
+  const authenticityLabel =
+    authenticity === "official_confirmed"
+      ? "官网/权威来源"
+      : authenticity === "multi_source_supported"
+        ? "多来源支持"
+        : authenticity === "single_source_supported"
+          ? "单来源支持"
+          : authenticity === "weak"
+            ? "弱证据"
+            : "待补来源";
   return {
     checkedCount,
     verifiedFields,
@@ -2769,11 +3355,18 @@ export function leadSearchReportMeta(item: WebsiteOpportunity) {
     contactText: contactReady ? "联系方式有来源" : "缺联系方式来源",
     authenticity,
     authenticityLabel,
-    tone: contactReady ? (authenticity === "official_confirmed" || authenticity === "multi_source_supported" ? "green" : "amber") : "red",
-    summary: report?.summary || (checkedCount
-      ? `已核验 ${checkedCount} 个来源，${verifiedFields.length ? `确认 ${verifiedFields.join("、")}` : "字段待补"}`
-      : "暂无来源报告"),
-    nextAction: report?.nextAction || (contactReady ? "复核后可加入搜客清单" : "先补充公开联系方式")
+    tone: contactReady
+      ? authenticity === "official_confirmed" || authenticity === "multi_source_supported"
+        ? "green"
+        : "amber"
+      : "red",
+    summary:
+      report?.summary ||
+      (checkedCount
+        ? `已核验 ${checkedCount} 个来源，${verifiedFields.length ? `确认 ${verifiedFields.join("、")}` : "字段待补"}`
+        : "暂无来源报告"),
+    nextAction:
+      report?.nextAction || (contactReady ? "复核后可加入搜客清单" : "先补充公开联系方式"),
   };
 }
 
@@ -2798,13 +3391,17 @@ function renderLeadSearchReportPanel(item: WebsiteOpportunity) {
         title: source.providerId || item.sourceLabel || "公开来源",
         authenticity: "search_result" as const,
         verifiedFields: source.matchedFields || [],
-        finding: source.evidenceSummary || "公开来源记录"
+        finding: source.evidenceSummary || "公开来源记录",
       }));
   const authenticityLabel = (value: string) =>
-    value === "official" ? "官网"
-      : value === "registry" ? "登记/权威库"
-        : value === "reputable_directory" ? "可信目录"
-          : value === "search_result" ? "搜索结果"
+    value === "official"
+      ? "官网"
+      : value === "registry"
+        ? "登记/权威库"
+        : value === "reputable_directory"
+          ? "可信目录"
+          : value === "search_result"
+            ? "搜索结果"
             : "弱证据";
   return `
     <section class="lead-search-report" id="leadFinderSearchReport" tabindex="-1">
@@ -2820,9 +3417,12 @@ function renderLeadSearchReportPanel(item: WebsiteOpportunity) {
         <div><span>联系方式来源</span><b>${escapeHtml(report?.contactFinding?.sourceUrl || "待补充")}</b></div>
       </div>
       <div class="lead-search-report-sources">
-        ${sources.length ? sources.map((source) => {
-          const url = normalizeWebsiteLink(source.url || "");
-          return `
+        ${
+          sources.length
+            ? sources
+                .map((source) => {
+                  const url = normalizeWebsiteLink(source.url || "");
+                  return `
             <div class="lead-search-report-source">
               <div><b>${escapeHtml(source.title || source.url || "公开来源")}</b>${badge(authenticityLabel(source.authenticity), source.authenticity === "weak" ? "gray" : "")}</div>
               <p>${escapeHtml(source.finding || "公开来源记录")}</p>
@@ -2830,7 +3430,10 @@ function renderLeadSearchReportPanel(item: WebsiteOpportunity) {
               ${url !== "#" ? `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">打开来源</a>` : ""}
             </div>
           `;
-        }).join("") : `<div class="lead-report-empty">暂无来源报告。请重新执行深入查询或等待联系方式补全。</div>`}
+                })
+                .join("")
+            : `<div class="lead-report-empty">暂无来源报告。请重新执行深入查询或等待联系方式补全。</div>`
+        }
       </div>
     </section>
   `;
@@ -2849,7 +3452,7 @@ const PROSPECT_SCORE_REASON_LABELS: Record<string, string> = {
   CANDIDATE_CHANNEL_CHANGED: "渠道资料已变化，需要重新核验",
   COMPANY_EVIDENCE_MISSING: "尚无企业身份来源证据",
   DISCOVERY_EVIDENCE_ONLY: "当前只有发现类证据，不能证明企业身份",
-  PURCHASE_SIGNAL_MISSING: "尚无采购或互动信号"
+  PURCHASE_SIGNAL_MISSING: "尚无采购或互动信号",
 };
 
 function prospectScoreReason(code: string) {
@@ -2865,7 +3468,7 @@ export function renderProspectScorecard(item: WebsiteOpportunity) {
     ["企业可信度", scorecard.enterpriseConfidence],
     ["ICP 匹配", scorecard.icpMatch],
     ["联系就绪", scorecard.contactReadiness],
-    ["行动优先级", scorecard.actionPriority]
+    ["行动优先级", scorecard.actionPriority],
   ];
   const reasons = scorecard.vqa.reasonCodes.length
     ? scorecard.vqa.reasonCodes.map((code) => prospectScoreReason(code)).join("；")
@@ -2873,9 +3476,13 @@ export function renderProspectScorecard(item: WebsiteOpportunity) {
   return `
     <section class="prospect-scorecard">
       <div class="prospect-scorecard-head"><b>搜索验证评分</b>${badge(scorecard.vqa.qualified ? "验证通过" : "待验证", scorecard.vqa.qualified ? "green" : "amber")}</div>
-      <div class="prospect-score-grid">${rows.map(([label, entry]) => `
+      <div class="prospect-score-grid">${rows
+        .map(
+          ([label, entry]) => `
         <div><span>${label}</span><b>${entry.score}</b><i style="--p:${entry.score}%"></i><small>${entry.status === "verified" ? "已验证" : entry.status === "blocked" ? "受阻" : entry.status === "partial" ? "待补证" : "未验证"}</small></div>
-      `).join("")}</div>
+      `,
+        )
+        .join("")}</div>
       <p>${escapeHtml(reasons)}</p>
     </section>
   `;
@@ -2890,10 +3497,10 @@ export function closeLeadFinderVerificationDrawer() {
 export function openLeadFinderVerificationDrawer(item: WebsiteOpportunity, autoResearch = false) {
   state.selectedLeadFinderId = item.id;
   qsa<HTMLElement>("[data-lead-id]").forEach((row) =>
-    row.classList.toggle("selected", row.dataset.leadId === item.id)
+    row.classList.toggle("selected", row.dataset.leadId === item.id),
   );
   qsa<HTMLElement>("[data-lead-mobile-id]").forEach((card) =>
-    card.classList.toggle("selected", card.dataset.leadMobileId === item.id)
+    card.classList.toggle("selected", card.dataset.leadMobileId === item.id),
   );
   renderLeadFinderDetail(item);
   qs<HTMLElement>("#leadFinderVerificationDrawer")?.classList.add("open");
@@ -2937,7 +3544,7 @@ export function renderLeadFinderDetail(item?: WebsiteOpportunity) {
   const score = leadFinderScore(item);
   const duplicate = leadFinderDuplicateState(item);
   const domain = websiteDomain(item.website);
-  const owner = item.ownerId ? ownerName(item.ownerId) : (state.user?.name || "当前账号");
+  const owner = item.ownerId ? ownerName(item.ownerId) : state.user?.name || "当前账号";
   const externalId = item.id || `website_${domain}`;
   const status = prospectStatusMeta(item);
   const evidence = item.sourceEvidence || [];
@@ -2945,28 +3552,33 @@ export function renderLeadFinderDetail(item?: WebsiteOpportunity) {
   const websiteProbe = latestWebsiteProbe(item);
   const contactDisplay = websiteContactDisplay(item);
   const controlledWebsiteAccess = Boolean(
-    websiteProbe || report?.accessMode === "controlled_probe"
+    websiteProbe || report?.accessMode === "controlled_probe",
   );
   const readonly = item.status === "synced" ? "disabled" : "";
   const canResearch = !item.ownerId || item.ownerId === state.user?.id;
   const reportChecks = report?.checks?.length
-    ? report.checks.map((entry) => {
-      const meta = verificationCheckMeta(entry.status);
-      return `
+    ? report.checks
+        .map((entry) => {
+          const meta = verificationCheckMeta(entry.status);
+          return `
         <div class="lead-report-check">
           <div><b>${escapeHtml(leadFinderDisplayText(entry.label))}</b>${badge(meta.label, meta.tone)}</div>
           <p>${escapeHtml(leadFinderDisplayText(entry.summary))}</p>
           <small>${escapeHtml(leadFinderDisplayText(entry.source || "待补充来源"))} · ${escapeHtml(entry.checkedAt ? formatTime(entry.checkedAt) : "时间待确认")}</small>
         </div>
       `;
-    }).join("")
+        })
+        .join("")
     : `<div class="lead-report-empty">校验报告待刷新，请重新执行搜索或刷新清单。</div>`;
   const evidenceHtml = evidence.length
-    ? evidence.map((entry, index) => {
-      const sourceUrl = normalizeWebsiteLink(entry.sourceUrl || entry.officialWebsite);
-      const fetchedAt = entry.fetchedAt ? formatTime(entry.fetchedAt) : "时间待确认";
-      const matched = entry.matchedFields?.length ? entry.matchedFields.join("、") : "企业基础信息";
-      return `
+    ? evidence
+        .map((entry, index) => {
+          const sourceUrl = normalizeWebsiteLink(entry.sourceUrl || entry.officialWebsite);
+          const fetchedAt = entry.fetchedAt ? formatTime(entry.fetchedAt) : "时间待确认";
+          const matched = entry.matchedFields?.length
+            ? entry.matchedFields.join("、")
+            : "企业基础信息";
+          return `
         <div class="lead-evidence-row">
           <div>
             <b>${escapeHtml(entry.providerId || item.sourceLabel || item.source || `来源 ${index + 1}`)}</b>
@@ -2976,7 +3588,8 @@ export function renderLeadFinderDetail(item?: WebsiteOpportunity) {
           ${sourceUrl !== "#" ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">打开原始来源</a>` : ""}
         </div>
       `;
-    }).join("")
+        })
+        .join("")
     : `
       <div class="lead-evidence-row">
         <div><b>${escapeHtml(item.sourceLabel || item.source || "链接登记")}</b><small>当前候选暂无结构化 Provider 证据</small></div>
@@ -3040,12 +3653,16 @@ export function renderLeadFinderDetail(item?: WebsiteOpportunity) {
     <section class="lead-report-checks">
       <div class="lead-evidence-head"><span>AI 背调</span><b>联网证据 + 本库资料</b></div>
       <div id="leadFinderResearchResult" class="prospect-research-body">正在读取背调记录…</div>
-      ${canResearch ? `<div class="prospect-action-row">
+      ${
+        canResearch
+          ? `<div class="prospect-action-row">
         <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#4a5a70">执行方式
           <select id="leadFinderResearchSourceSelect" class="engine-source-select" title="选择这次背调由谁执行"></select>
         </label>
         <button class="btn primary" id="leadFinderResearchButton">一键背调</button>
-      </div>` : `<small class="prospect-research-note">该候选归属其他业务员，仅可查看。</small>`}
+      </div>`
+          : `<small class="prospect-research-note">该候选归属其他业务员，仅可查看。</small>`
+      }
       ${canResearch ? `<div class="prospect-action-row" style="margin-top:-6px"><button class="btn" id="leadFinderWriteEmailButton">用本机 CLI 写开发信</button><small class="prospect-research-note">跳到搜客清单并自动按 CLI 口径生成草稿</small></div>` : ""}
     </section>
     <div class="lead-detail-actions">
@@ -3055,35 +3672,58 @@ export function renderLeadFinderDetail(item?: WebsiteOpportunity) {
       ${item.status === "synced" && item.leadId ? `<button class="btn primary" id="leadFinderDetailOpenLeadButton">查看线索</button>` : ""}
     </div>
   `;
-  qs<HTMLButtonElement>("#leadFinderVerificationClose", box)?.addEventListener("click", closeLeadFinderVerificationDrawer);
+  qs<HTMLButtonElement>("#leadFinderVerificationClose", box)?.addEventListener(
+    "click",
+    closeLeadFinderVerificationDrawer,
+  );
   qsa<HTMLButtonElement>("[data-website-source-config]", box).forEach((button) => {
-    button.addEventListener("click", () => openLeadSourceCenter(button.dataset.websiteSourceConfig || ""));
+    button.addEventListener("click", () =>
+      openLeadSourceCenter(button.dataset.websiteSourceConfig || ""),
+    );
   });
-  qs<HTMLButtonElement>("#leadFinderWebsiteProbeButton", box)?.addEventListener("click", (event) => {
-    void startWebsiteProbe(item, event.currentTarget as HTMLButtonElement);
-  });
-  qs<HTMLButtonElement>("#prospectContactEnrichmentButton", box)?.addEventListener("click", (event) => {
-    void startContactEnrichment(item, event.currentTarget as HTMLButtonElement);
-  });
+  qs<HTMLButtonElement>("#leadFinderWebsiteProbeButton", box)?.addEventListener(
+    "click",
+    (event) => {
+      void startWebsiteProbe(item, event.currentTarget as HTMLButtonElement);
+    },
+  );
+  qs<HTMLButtonElement>("#prospectContactEnrichmentButton", box)?.addEventListener(
+    "click",
+    (event) => {
+      void startContactEnrichment(item, event.currentTarget as HTMLButtonElement);
+    },
+  );
   qs<HTMLButtonElement>("#leadFinderDetailSaveButton", box)?.addEventListener("click", (event) => {
     void saveLeadFinderVerification(item, event.currentTarget as HTMLButtonElement);
   });
-  qs<HTMLButtonElement>("#leadFinderDetailShortlistButton", box)?.addEventListener("click", (event) => {
-    void shortlistLeadFinderRows(event.currentTarget as HTMLButtonElement, [item.id]);
-  });
-  qs<HTMLButtonElement>("#leadFinderDetailOpenShortlistButton", box)?.addEventListener("click", () => {
-    closeLeadFinderVerificationDrawer();
-    state.selectedProspectId = item.id;
-    activateNavView("prospect-list", () => {
-      renderProspectList();
-    });
-  });
+  qs<HTMLButtonElement>("#leadFinderDetailShortlistButton", box)?.addEventListener(
+    "click",
+    (event) => {
+      void shortlistLeadFinderRows(event.currentTarget as HTMLButtonElement, [item.id]);
+    },
+  );
+  qs<HTMLButtonElement>("#leadFinderDetailOpenShortlistButton", box)?.addEventListener(
+    "click",
+    () => {
+      closeLeadFinderVerificationDrawer();
+      state.selectedProspectId = item.id;
+      activateNavView("prospect-list", () => {
+        renderProspectList();
+      });
+    },
+  );
   qs<HTMLButtonElement>("#leadFinderDetailOpenLeadButton", box)?.addEventListener("click", () => {
     void openProspectLead(item);
   });
   qs<HTMLButtonElement>("#leadFinderResearchButton", box)?.addEventListener("click", (event) => {
-    const source = (qs<HTMLSelectElement>("#leadFinderResearchSourceSelect", box)?.value || effectiveResearchSource()) as ResearchEngineSource;
-    void runProspectBackgroundResearch(item, event.currentTarget as HTMLButtonElement, qs<HTMLElement>("#leadFinderResearchResult"), source);
+    const source = (qs<HTMLSelectElement>("#leadFinderResearchSourceSelect", box)?.value ||
+      effectiveResearchSource()) as ResearchEngineSource;
+    void runProspectBackgroundResearch(
+      item,
+      event.currentTarget as HTMLButtonElement,
+      qs<HTMLElement>("#leadFinderResearchResult"),
+      source,
+    );
   });
   fillProspectResearchSourceSelect(box, "leadFinderResearchSourceSelect");
   // 抽屉直达开发信：切到搜客清单选中该候选，写信区按 CLI 口径自动生成
@@ -3110,7 +3750,8 @@ export function renderLeadFinderDetail(item?: WebsiteOpportunity) {
 }
 
 function leadFinderVerificationPayload() {
-  const value = (selector: string) => qs<HTMLInputElement | HTMLTextAreaElement>(selector)?.value.trim() || "";
+  const value = (selector: string) =>
+    qs<HTMLInputElement | HTMLTextAreaElement>(selector)?.value.trim() || "";
   return {
     company: value("#leadFinderDetailCompany"),
     website: value("#leadFinderDetailWebsite"),
@@ -3119,11 +3760,15 @@ function leadFinderVerificationPayload() {
     contact: value("#leadFinderDetailContact"),
     contactInfo: value("#leadFinderDetailContactInfo"),
     description: value("#leadFinderDetailDescription"),
-    requestId: prospectRequestId("candidate-details")
+    requestId: prospectRequestId("candidate-details"),
   };
 }
 
-async function saveLeadFinderVerification(item: WebsiteOpportunity, button?: HTMLButtonElement, notify = true) {
+async function saveLeadFinderVerification(
+  item: WebsiteOpportunity,
+  button?: HTMLButtonElement,
+  notify = true,
+) {
   const payload = leadFinderVerificationPayload();
   if (!payload.company || !payload.website) {
     toast("公司和官网不能为空", "error");
@@ -3138,7 +3783,7 @@ async function saveLeadFinderVerification(item: WebsiteOpportunity, button?: HTM
       changedFields: string[];
     }>(`/api/prospect-list/${encodeURIComponent(item.id)}/details`, {
       method: "PATCH",
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     });
     Object.assign(item, result.opportunity);
     if (result.qualification) {
@@ -3146,9 +3791,12 @@ async function saveLeadFinderVerification(item: WebsiteOpportunity, button?: HTM
     }
     renderLeadFinder(state.websiteOpportunities);
     renderProspectList();
-    if (notify) toast(result.qualificationInvalidated
-      ? "资料已保存；受影响的资格步骤已失效，请重新核验"
-      : "核验资料已保存");
+    if (notify)
+      toast(
+        result.qualificationInvalidated
+          ? "资料已保存；受影响的资格步骤已失效，请重新核验"
+          : "核验资料已保存",
+      );
     return true;
   } catch (error) {
     toast(error instanceof Error ? error.message : "保存核验资料失败", "error");

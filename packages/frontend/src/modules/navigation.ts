@@ -24,28 +24,106 @@ export function workspaceViewStorageKey(user = state.user) {
 
 export function rememberedWorkspaceView(user = state.user) {
   const view = sessionStorage.getItem(workspaceViewStorageKey(user)) || "dashboard";
-  if (!qs<HTMLElement>(`#${CSS.escape(view)}`) || !canAccessWorkspaceView(view, user)) return "dashboard";
+  if (!qs<HTMLElement>(`#${CSS.escape(view)}`) || !canAccessWorkspaceView(view, user))
+    return "dashboard";
   return view;
 }
 
 /* ===================== 主题换肤 (Theme / Skin) ===================== */
-type ThemeColors = { brand: string; brandStrong: string; brand2: string; brandTint: string; nav: string; ring: string };
+type ThemeColors = {
+  brand: string;
+  brandStrong: string;
+  brand2: string;
+  brandTint: string;
+  nav: string;
+  ring: string;
+};
 
 export const THEME_PRESETS: { id: string; name: string; desc: string; colors: string[] }[] = [
-  { id: "ocean",   name: "青绿 Ocean",   desc: "海洋 · 外贸本色", colors: ["#0f766e", "#0b5d57", "#e7f6f3", "#0c2b27"] },
-  { id: "indigo",  name: "靛蓝 Indigo",  desc: "理性 · 商务沉稳", colors: ["#4f46e5", "#3730a3", "#eef0ff", "#151a35"] },
-  { id: "amber",   name: "琥珀 Amber",   desc: "暖金 · 高级质感", colors: ["#b45309", "#8a3e0b", "#fbf1dd", "#271708"] },
-  { id: "rose",    name: "玫红 Rose",    desc: "活力 · 现代醒目", colors: ["#be123c", "#9f1239", "#fdecee", "#2b0e17"] },
-  { id: "paper",   name: "晨白 Paper",   desc: "浅色侧栏 · 轻盈留白", colors: ["#6366f1", "#a5b4fc", "#eef0ff", "#fbfcfd"] },
-  { id: "slate",   name: "石墨 Slate",   desc: "中性 · 极简专业", colors: ["#334155", "#1e293b", "#eef2f6", "#0f172a"] },
-  { id: "emerald", name: "翠绿 Emerald", desc: "自然 · 生机清新", colors: ["#047857", "#065f46", "#e7f8f1", "#072a20"] },
-  { id: "violet",  name: "紫罗兰 Violet", desc: "优雅 · 神秘高贵", colors: ["#7c3aed", "#6d28d9", "#f3eefe", "#1b1233"] },
-  { id: "azure",   name: "天青 Azure",   desc: "清爽 · 科技蓝调", colors: ["#1d6fb8", "#15578f", "#e8f3fb", "#0b1f33"] },
-  { id: "coral",   name: "珊瑚 Coral",   desc: "热情 · 珊瑚暖调", colors: ["#e11d48", "#be123c", "#fdeaee", "#2a0a16"] },
-  { id: "midnight",name: "午夜 Midnight",desc: "深邃 · 夜空静谧", colors: ["#1e3a8a", "#172554", "#e8edfb", "#0b1430"] },
-  { id: "forest",  name: "森绿 Forest",  desc: "沉稳 · 森林绿意", colors: ["#166534", "#14532d", "#e7f6ec", "#072a18"] },
-  { id: "magenta", name: "品红 Magenta", desc: "魅惑 · 潮流粉紫", colors: ["#c026d3", "#86198f", "#f9eafc", "#2a0b2e"] },
-  { id: "sky",     name: "晴空 Sky",     desc: "明朗 · 天际蔚蓝", colors: ["#0369a1", "#075985", "#e6f3fa", "#07273a"] },
+  {
+    id: "ocean",
+    name: "青绿 Ocean",
+    desc: "海洋 · 外贸本色",
+    colors: ["#0f766e", "#0b5d57", "#e7f6f3", "#0c2b27"],
+  },
+  {
+    id: "indigo",
+    name: "靛蓝 Indigo",
+    desc: "理性 · 商务沉稳",
+    colors: ["#4f46e5", "#3730a3", "#eef0ff", "#151a35"],
+  },
+  {
+    id: "amber",
+    name: "琥珀 Amber",
+    desc: "暖金 · 高级质感",
+    colors: ["#b45309", "#8a3e0b", "#fbf1dd", "#271708"],
+  },
+  {
+    id: "rose",
+    name: "玫红 Rose",
+    desc: "活力 · 现代醒目",
+    colors: ["#be123c", "#9f1239", "#fdecee", "#2b0e17"],
+  },
+  {
+    id: "paper",
+    name: "晨白 Paper",
+    desc: "浅色侧栏 · 轻盈留白",
+    colors: ["#6366f1", "#a5b4fc", "#eef0ff", "#fbfcfd"],
+  },
+  {
+    id: "slate",
+    name: "石墨 Slate",
+    desc: "中性 · 极简专业",
+    colors: ["#334155", "#1e293b", "#eef2f6", "#0f172a"],
+  },
+  {
+    id: "emerald",
+    name: "翠绿 Emerald",
+    desc: "自然 · 生机清新",
+    colors: ["#047857", "#065f46", "#e7f8f1", "#072a20"],
+  },
+  {
+    id: "violet",
+    name: "紫罗兰 Violet",
+    desc: "优雅 · 神秘高贵",
+    colors: ["#7c3aed", "#6d28d9", "#f3eefe", "#1b1233"],
+  },
+  {
+    id: "azure",
+    name: "天青 Azure",
+    desc: "清爽 · 科技蓝调",
+    colors: ["#1d6fb8", "#15578f", "#e8f3fb", "#0b1f33"],
+  },
+  {
+    id: "coral",
+    name: "珊瑚 Coral",
+    desc: "热情 · 珊瑚暖调",
+    colors: ["#e11d48", "#be123c", "#fdeaee", "#2a0a16"],
+  },
+  {
+    id: "midnight",
+    name: "午夜 Midnight",
+    desc: "深邃 · 夜空静谧",
+    colors: ["#1e3a8a", "#172554", "#e8edfb", "#0b1430"],
+  },
+  {
+    id: "forest",
+    name: "森绿 Forest",
+    desc: "沉稳 · 森林绿意",
+    colors: ["#166534", "#14532d", "#e7f6ec", "#072a18"],
+  },
+  {
+    id: "magenta",
+    name: "品红 Magenta",
+    desc: "魅惑 · 潮流粉紫",
+    colors: ["#c026d3", "#86198f", "#f9eafc", "#2a0b2e"],
+  },
+  {
+    id: "sky",
+    name: "晴空 Sky",
+    desc: "明朗 · 天际蔚蓝",
+    colors: ["#0369a1", "#075985", "#e6f3fa", "#07273a"],
+  },
 ];
 const THEME_STORAGE_KEY = "gj-theme";
 // 系统默认主题：晨白 Paper（与 index.html 的 <html data-theme="paper"> 保持一致，
@@ -53,7 +131,11 @@ const THEME_STORAGE_KEY = "gj-theme";
 export const THEME_DEFAULT = "paper";
 
 function getStoredTheme(): string {
-  try { return localStorage.getItem(THEME_STORAGE_KEY) || ""; } catch { return ""; }
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
 }
 export function getInitialTheme(): string {
   return state.user?.theme || getStoredTheme() || THEME_DEFAULT;
@@ -61,58 +143,115 @@ export function getInitialTheme(): string {
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const h = hex.replace("#", "");
-  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const full =
+    h.length === 3
+      ? h
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : h;
   const n = parseInt(full, 16);
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 function rgbToHex(r: number, g: number, b: number): string {
-  const c = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+  const c = (v: number) =>
+    Math.max(0, Math.min(255, Math.round(v)))
+      .toString(16)
+      .padStart(2, "0");
   return `#${c(r)}${c(g)}${c(b)}`;
 }
 function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
-  r /= 255; g /= 255; b /= 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let h = 0, s = 0; const l = (max + min) / 2; const d = max - min;
-  if (d) { s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    switch (max) { case r: h = (g - b) / d + (g < b ? 6 : 0); break; case g: h = (b - r) / d + 2; break; default: h = (r - g) / d + 4; } h /= 6; }
+  r /= 255;
+  g /= 255;
+  b /= 255;
+  const max = Math.max(r, g, b),
+    min = Math.min(r, g, b);
+  let h = 0,
+    s = 0;
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d) {
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r:
+        h = (g - b) / d + (g < b ? 6 : 0);
+        break;
+      case g:
+        h = (b - r) / d + 2;
+        break;
+      default:
+        h = (r - g) / d + 4;
+    }
+    h /= 6;
+  }
   return { h: h * 360, s, l };
 }
 function hslToRgb(h: number, s: number, l: number): { r: number; g: number; b: number } {
   h /= 360;
-  const f = (p: number, q: number, t: number) => { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+  const f = (p: number, q: number, t: number) => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
   let r: number, g: number, b: number;
-  if (!s) { r = g = b = l; } else { const q = l < 0.5 ? l * (1 + s) : l + s - l * s; const p = l * 2 - q; r = f(p, q, h + 1 / 3); g = f(p, q, h); b = f(p, q, h - 1 / 3); }
+  if (!s) {
+    r = g = b = l;
+  } else {
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = l * 2 - q;
+    r = f(p, q, h + 1 / 3);
+    g = f(p, q, h);
+    b = f(p, q, h - 1 / 3);
+  }
   return { r: r * 255, g: g * 255, b: b * 255 };
 }
 function relLuminance(hex: string): number {
   const { r, g, b } = hexToRgb(hex);
-  const a = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const a = (v: number) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
   return 0.2126 * a(r) + 0.7152 * a(g) + 0.0722 * a(b);
 }
 export function contrastRatio(fg: string, bg: string): number {
-  const L1 = relLuminance(fg), L2 = relLuminance(bg);
-  const hi = Math.max(L1, L2), lo = Math.min(L1, L2);
+  const L1 = relLuminance(fg),
+    L2 = relLuminance(bg);
+  const hi = Math.max(L1, L2),
+    lo = Math.min(L1, L2);
   return (hi + 0.05) / (lo + 0.05);
 }
-function clamp(v: number, min: number, max: number): number { return Math.max(min, Math.min(max, v)); }
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
 
 function deriveThemeColors(hexInput: string): ThemeColors {
   const hex = /^#[0-9a-fA-F]{6}$/.test(hexInput) ? hexInput : "#0f766e";
   const { r, g, b } = hexToRgb(hex);
-  let { h, s, l } = rgbToHsl(r, g, b);
-  let brandL = l, guard = 0;
-  while (contrastRatio("#ffffff", rgbToHex(hslToRgb(h, s, brandL).r, hslToRgb(h, s, brandL).g, hslToRgb(h, s, brandL).b)) < 4.5 && guard < 24) {
-    brandL = Math.max(0.12, brandL - 0.03); guard++;
+  const { h, s, l } = rgbToHsl(r, g, b);
+  let brandL = l,
+    guard = 0;
+  while (
+    contrastRatio(
+      "#ffffff",
+      rgbToHex(hslToRgb(h, s, brandL).r, hslToRgb(h, s, brandL).g, hslToRgb(h, s, brandL).b),
+    ) < 4.5 &&
+    guard < 24
+  ) {
+    brandL = Math.max(0.12, brandL - 0.03);
+    guard++;
   }
   const br = hslToRgb(h, s, brandL);
   const brand = rgbToHex(br.r, br.g, br.b);
-  const st = hslToRgb(h, clamp(s + 0.04, 0.3, 1), Math.max(brandL - 0.10, 0.12));
+  const st = hslToRgb(h, clamp(s + 0.04, 0.3, 1), Math.max(brandL - 0.1, 0.12));
   const brandStrong = rgbToHex(st.r, st.g, st.b);
   const t2 = hslToRgb(h, s, Math.max(brandL - 0.04, 0.14));
   const brand2 = rgbToHex(t2.r, t2.g, t2.b);
   const tt = hslToRgb(h, Math.min(s, 0.5), Math.min(brandL + 0.42, 0.94));
   const brandTint = rgbToHex(tt.r, tt.g, tt.b);
-  const nv = hslToRgb(h, Math.min(s + 0.08, 1), Math.max(brandL - 0.30, 0.06));
+  const nv = hslToRgb(h, Math.min(s + 0.08, 1), Math.max(brandL - 0.3, 0.06));
   const nav = rgbToHex(nv.r, nv.g, nv.b);
   const ring = `rgba(${r}, ${g}, ${b}, .18)`;
   return { brand, brandStrong, brand2, brandTint, nav, ring };
@@ -120,7 +259,9 @@ function deriveThemeColors(hexInput: string): ThemeColors {
 
 export function applyTheme(theme: string): void {
   const root = document.documentElement;
-  ["--brand", "--brand-strong", "--brand-2", "--brand-tint", "--nav", "--brand-ring"].forEach((v) => root.style.removeProperty(v));
+  ["--brand", "--brand-strong", "--brand-2", "--brand-tint", "--nav", "--brand-ring"].forEach((v) =>
+    root.style.removeProperty(v),
+  );
   if (theme.startsWith("custom:")) {
     const hex = theme.slice(7);
     const c = deriveThemeColors(hex);
@@ -139,9 +280,16 @@ export function applyTheme(theme: string): void {
 }
 
 export async function saveTheme(theme: string): Promise<void> {
-  try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch { /* ignore */ }
   try {
-    await api<{ theme: string }>("/api/profile/theme", { method: "PATCH", body: JSON.stringify({ theme }) });
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    /* ignore */
+  }
+  try {
+    await api<{ theme: string }>("/api/profile/theme", {
+      method: "PATCH",
+      body: JSON.stringify({ theme }),
+    });
   } catch (e) {
     toast("主题已在本地保存，但同步到账号失败", "error");
   }
@@ -176,10 +324,14 @@ export function renderTopbarForView(view: string) {
   if (searchInput) {
     // 搜索框现在是「点开才出现」，没有 placeholder 就是一个空槽，没人知道该输什么。
     // 客户视图按客户找，其他视图按模块名直达。
-    searchInput.placeholder = isCustomerView ? "搜索客户、联系人、国家或产品" : "搜索模块，回车直达";
+    searchInput.placeholder = isCustomerView
+      ? "搜索客户、联系人、国家或产品"
+      : "搜索模块，回车直达";
     searchInput.tabIndex = -1;
   }
-  if (primaryButton) primaryButton.hidden = !isCustomerView || Boolean(state.iamCapabilities && !hasIamCapability("customer.create"));
+  if (primaryButton)
+    primaryButton.hidden =
+      !isCustomerView || Boolean(state.iamCapabilities && !hasIamCapability("customer.create"));
   if (primaryText && isCustomerView) primaryText.textContent = "新增客户";
   renderOpenWorkspaceTabs(view);
   renderTopbarStats();
@@ -198,10 +350,11 @@ export async function loadProductConfig() {
   try {
     const response = await fetch("/product-config.json", { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const config = await response.json() as { productName?: string; version?: string };
+    const config = (await response.json()) as { productName?: string; version?: string };
     const productName = String(config.productName || "GoodJob CRM").trim();
     const version = String(config.version || "").trim();
-    if (versionNode) versionNode.textContent = version ? `${productName} · 版本 ${version}` : productName;
+    if (versionNode)
+      versionNode.textContent = version ? `${productName} · 版本 ${version}` : productName;
     if (version) document.title = `${productName} ${version} · 外贸客户管理系统`;
   } catch {
     if (versionNode) versionNode.textContent = "GoodJob CRM";
@@ -312,7 +465,7 @@ export function resolveTopbarSearchView(rawValue: string) {
     ["权限审计", "permission-audit"],
     ["organization", "organization-structure"],
     ["设置", "settings"],
-    ["account", "settings"]
+    ["account", "settings"],
   ];
   return candidates.find(([keyword]) => value.includes(keyword))?.[1] || null;
 }
@@ -335,8 +488,14 @@ export async function restoreSession() {
   try {
     await refreshAll(user);
   } catch (error) {
-    toast(error instanceof Error ? `数据加载失败：${error.message}` : "数据加载失败，请稍后重试", "error");
+    toast(
+      error instanceof Error ? `数据加载失败：${error.message}` : "数据加载失败，请稍后重试",
+      "error",
+    );
   }
-  activateNavView(state.iamCapabilities?.source === "platform" ? "platform-operations" : rememberedWorkspaceView(user));
+  activateNavView(
+    state.iamCapabilities?.source === "platform"
+      ? "platform-operations"
+      : rememberedWorkspaceView(user),
+  );
 }
-

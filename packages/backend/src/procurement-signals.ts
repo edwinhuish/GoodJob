@@ -6,7 +6,7 @@ import type {
   ProcurementEvidenceType,
   ProcurementSignal,
   ProspectTouchpoint,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 
 const strongEvidence = new Set<ProcurementEvidenceType>([
@@ -18,7 +18,7 @@ const strongEvidence = new Set<ProcurementEvidenceType>([
   "certification",
   "delivery",
   "project_tender",
-  "manual_confirmation"
+  "manual_confirmation",
 ]);
 
 const reasonLabels: Record<ProcurementEvidenceType, string> = {
@@ -31,7 +31,7 @@ const reasonLabels: Record<ProcurementEvidenceType, string> = {
   certification: "提出认证要求",
   delivery: "提出交付要求",
   project_tender: "存在具体项目或招标节点",
-  manual_confirmation: "业务员确认存在真实推进机会"
+  manual_confirmation: "业务员确认存在真实推进机会",
 };
 
 export interface RecordProcurementSignalInput {
@@ -64,7 +64,9 @@ export interface DealRecommendationAssessment {
 }
 
 function clean(value: unknown, max = 500) {
-  return String(value || "").trim().slice(0, max);
+  return String(value || "")
+    .trim()
+    .slice(0, max);
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -80,7 +82,10 @@ function dateAfter(value: string, days: number) {
 }
 
 function normalizedProduct(value: string) {
-  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 }
 
 function productLooksSimilar(left: string, right: string) {
@@ -95,56 +100,54 @@ function productLooksSimilar(left: string, right: string) {
 
 function resolveCustomerId(store: CrmStore, signal: ProcurementSignal) {
   if (signal.customerId) return signal.customerId;
-  const candidate = store.websiteOpportunities.find((item) =>
-    item.id === signal.prospectCandidateId
-    && item.teamId === signal.teamId
-    && item.ownerId === signal.ownerId
+  const candidate = store.websiteOpportunities.find(
+    (item) =>
+      item.id === signal.prospectCandidateId &&
+      item.teamId === signal.teamId &&
+      item.ownerId === signal.ownerId,
   );
   if (candidate?.customerId) return candidate.customerId;
   const leadId = signal.leadId || candidate?.leadId;
   const lead = leadId
-    ? store.leads.find((item) =>
-      item.id === leadId
-      && item.teamId === signal.teamId
-      && item.ownerId === signal.ownerId
-    )
+    ? store.leads.find(
+        (item) =>
+          item.id === leadId && item.teamId === signal.teamId && item.ownerId === signal.ownerId,
+      )
     : undefined;
   if (lead?.convertedCustomerId) return lead.convertedCustomerId;
   const prospectId = signal.tenantProspectId || candidate?.tenantProspectId;
   return prospectId
-    ? store.tenantProspects.find((item) =>
-      item.id === prospectId && item.teamId === signal.teamId
-    )?.customerId || ""
+    ? store.tenantProspects.find((item) => item.id === prospectId && item.teamId === signal.teamId)
+        ?.customerId || ""
     : "";
 }
 
 export function resolveRecommendationCustomerId(
   store: CrmStore,
-  recommendation: DealRecommendation
+  recommendation: DealRecommendation,
 ) {
   if (recommendation.customerId) return recommendation.customerId;
-  const signal = store.procurementSignals.find((item) =>
-    item.id === recommendation.signalId
-    && item.teamId === recommendation.teamId
-    && item.ownerId === recommendation.ownerId
+  const signal = store.procurementSignals.find(
+    (item) =>
+      item.id === recommendation.signalId &&
+      item.teamId === recommendation.teamId &&
+      item.ownerId === recommendation.ownerId,
   );
   return signal ? resolveCustomerId(store, signal) : "";
 }
 
-export function activeDuplicateDeals(
-  store: CrmStore,
-  signal: ProcurementSignal
-) {
+export function activeDuplicateDeals(store: CrmStore, signal: ProcurementSignal) {
   const customerId = resolveCustomerId(store, signal);
   if (!customerId || !signal.product) return [];
-  return store.deals.filter((deal) =>
-    deal.teamId === signal.teamId
-    && deal.ownerId === signal.ownerId
-    && deal.customerId === customerId
-    && !deal.archivedAt
-    && deal.stage !== "成交"
-    && deal.stage !== "丢单"
-    && productLooksSimilar(deal.product, signal.product)
+  return store.deals.filter(
+    (deal) =>
+      deal.teamId === signal.teamId &&
+      deal.ownerId === signal.ownerId &&
+      deal.customerId === customerId &&
+      !deal.archivedAt &&
+      deal.stage !== "成交" &&
+      deal.stage !== "丢单" &&
+      productLooksSimilar(deal.product, signal.product),
   );
 }
 
@@ -160,10 +163,9 @@ function derivedEvidence(input: RecordProcurementSignalInput) {
   return [...evidence];
 }
 
-function defaultNextAction(signal: Pick<
-  ProcurementSignal,
-  "nextAction" | "quantity" | "targetPrice" | "purchaseTimeline"
->) {
+function defaultNextAction(
+  signal: Pick<ProcurementSignal, "nextAction" | "quantity" | "targetPrice" | "purchaseTimeline">,
+) {
   if (signal.nextAction) return signal.nextAction;
   if (!signal.quantity) return "确认采购数量、规格与年度用量";
   if (!signal.targetPrice) return "确认报价条款并准备正式报价";
@@ -173,52 +175,54 @@ function defaultNextAction(signal: Pick<
 
 export function assessDealRecommendation(
   store: CrmStore,
-  signal: ProcurementSignal
+  signal: ProcurementSignal,
 ): DealRecommendationAssessment {
-  const reasonCodes = signal.evidenceTypes
-    .filter((type) => type === "product_requirement" || strongEvidence.has(type));
+  const reasonCodes = signal.evidenceTypes.filter(
+    (type) => type === "product_requirement" || strongEvidence.has(type),
+  );
   const missingFields: string[] = [];
   if (!signal.product) missingFields.push("产品/应用");
   if (!signal.evidenceTypes.some((type) => strongEvidence.has(type))) {
     missingFields.push("真实采购动作");
   }
   if (!defaultNextAction(signal)) missingFields.push("下一步动作");
-  const eligible = signal.status === "confirmed"
-    && Boolean(signal.product)
-    && signal.evidenceTypes.some((type) => strongEvidence.has(type));
+  const eligible =
+    signal.status === "confirmed" &&
+    Boolean(signal.product) &&
+    signal.evidenceTypes.some((type) => strongEvidence.has(type));
   return {
     eligible,
     reasonCodes,
     missingFields,
-    duplicateDeals: activeDuplicateDeals(store, signal)
+    duplicateDeals: activeDuplicateDeals(store, signal),
   };
 }
 
-export function recordProcurementSignal(
-  store: CrmStore,
-  input: RecordProcurementSignalInput
-) {
+export function recordProcurementSignal(store: CrmStore, input: RecordProcurementSignalInput) {
   if (input.candidate.ownerId !== input.actorId) {
     throw new Error("只有候选归属业务员可以确认采购信号");
   }
-  if (input.touchpoint.prospectCandidateId !== input.candidate.id
-    || input.touchpoint.teamId !== input.candidate.teamId
-    || input.touchpoint.ownerId !== input.candidate.ownerId
-    || input.touchpoint.direction !== "inbound"
-    || input.touchpoint.replyClassification !== "clear_demand") {
+  if (
+    input.touchpoint.prospectCandidateId !== input.candidate.id ||
+    input.touchpoint.teamId !== input.candidate.teamId ||
+    input.touchpoint.ownerId !== input.candidate.ownerId ||
+    input.touchpoint.direction !== "inbound" ||
+    input.touchpoint.replyClassification !== "clear_demand"
+  ) {
     throw new Error("采购信号必须来自当前候选的明确需求回复");
   }
-  const existing = store.procurementSignals.find((item) =>
-    item.teamId === input.candidate.teamId
-    && item.ownerId === input.actorId
-    && item.prospectCandidateId === input.candidate.id
-    && item.sourceTouchpointId === input.touchpoint.id
+  const existing = store.procurementSignals.find(
+    (item) =>
+      item.teamId === input.candidate.teamId &&
+      item.ownerId === input.actorId &&
+      item.prospectCandidateId === input.candidate.id &&
+      item.sourceTouchpointId === input.touchpoint.id,
   );
   if (existing) {
     return {
       signal: existing,
       assessment: assessDealRecommendation(store, existing),
-      replayed: true
+      replayed: true,
     };
   }
   const observedAt = input.touchpoint.occurredAt;
@@ -236,10 +240,7 @@ export function recordProcurementSignal(
     sourceTouchpointId: input.touchpoint.id,
     sourceType: "buyer_reply",
     evidenceTypes,
-    evidenceSummary: clean(
-      input.evidenceSummary || input.touchpoint.content,
-      2000
-    ),
+    evidenceSummary: clean(input.evidenceSummary || input.touchpoint.content, 2000),
     product,
     specification: clean(input.specification, 1000),
     quantity: Math.max(0, Math.round(Number(input.quantity || 0))),
@@ -256,32 +257,31 @@ export function recordProcurementSignal(
     buyerRole: clean(input.buyerRole, 100),
     nextAction: clean(input.nextAction, 200),
     confidence: clamp(Number(input.confidence ?? 85), 0, 100),
-    status: product && evidenceTypes.some((type) => strongEvidence.has(type))
-      ? "confirmed"
-      : "needs_review",
+    status:
+      product && evidenceTypes.some((type) => strongEvidence.has(type))
+        ? "confirmed"
+        : "needs_review",
     observedAt,
     validUntil: isoAfter(observedAt, 120),
     createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    updatedAt: new Date().toISOString(),
   };
   signal.nextAction = defaultNextAction(signal);
   store.procurementSignals.unshift(signal);
   return {
     signal,
     assessment: assessDealRecommendation(store, signal),
-    replayed: false
+    replayed: false,
   };
 }
 
-export function proposeDealRecommendation(
-  store: CrmStore,
-  signal: ProcurementSignal
-) {
+export function proposeDealRecommendation(store: CrmStore, signal: ProcurementSignal) {
   const assessment = assessDealRecommendation(store, signal);
-  const existing = store.dealRecommendations.find((item) =>
-    item.signalId === signal.id
-    && item.teamId === signal.teamId
-    && item.ownerId === signal.ownerId
+  const existing = store.dealRecommendations.find(
+    (item) =>
+      item.signalId === signal.id &&
+      item.teamId === signal.teamId &&
+      item.ownerId === signal.ownerId,
   );
   if (!assessment.eligible) {
     return { recommendation: existing, assessment, created: false };
@@ -292,13 +292,13 @@ export function proposeDealRecommendation(
   const customerId = resolveCustomerId(store, signal);
   const now = new Date().toISOString();
   const score = clamp(
-    48
-      + assessment.reasonCodes.length * 7
-      + (signal.buyerRole ? 5 : 0)
-      + (signal.specification ? 5 : 0)
-      + (signal.sourceType === "buyer_reply" ? 12 : 0),
+    48 +
+      assessment.reasonCodes.length * 7 +
+      (signal.buyerRole ? 5 : 0) +
+      (signal.specification ? 5 : 0) +
+      (signal.sourceType === "buyer_reply" ? 12 : 0),
     0,
-    96
+    96,
   );
   const values: Omit<DealRecommendation, "id" | "createdAt"> = {
     signalId: signal.id,
@@ -310,15 +310,13 @@ export function proposeDealRecommendation(
     leadId: signal.leadId,
     customerId: customerId || undefined,
     suggestedTitle: `${signal.product} 采购需求`,
-    suggestedProduct: [
-      signal.product,
-      signal.specification
-    ].filter(Boolean).join(" / "),
+    suggestedProduct: [signal.product, signal.specification].filter(Boolean).join(" / "),
     suggestedQuantity: signal.quantity,
     suggestedUnitPrice: signal.targetPrice,
-    suggestedAmount: signal.quantity && signal.targetPrice
-      ? Math.round(signal.quantity * signal.targetPrice * 100) / 100
-      : 0,
+    suggestedAmount:
+      signal.quantity && signal.targetPrice
+        ? Math.round(signal.quantity * signal.targetPrice * 100) / 100
+        : 0,
     currency: signal.currency,
     initialStage: "询盘",
     nextAction: defaultNextAction(signal),
@@ -331,7 +329,7 @@ export function proposeDealRecommendation(
     duplicateDealIds: assessment.duplicateDeals.map((item) => item.id),
     status: "generated",
     expiresAt: signal.validUntil,
-    updatedAt: now
+    updatedAt: now,
   };
   if (existing) {
     Object.assign(existing, values);
@@ -340,7 +338,7 @@ export function proposeDealRecommendation(
   const recommendation: DealRecommendation = {
     id: `drec_${randomUUID()}`,
     ...values,
-    createdAt: now
+    createdAt: now,
   };
   store.dealRecommendations.unshift(recommendation);
   return { recommendation, assessment, created: true };
@@ -349,7 +347,7 @@ export function proposeDealRecommendation(
 export function dismissDealRecommendation(
   recommendation: DealRecommendation,
   actorId: string,
-  reason: string
+  reason: string,
 ) {
   if (recommendation.ownerId !== actorId) {
     throw new Error("只有建议归属业务员可以处理商机建议");
@@ -370,11 +368,13 @@ export function linkRecommendationToDeal(
   recommendation: DealRecommendation,
   deal: Deal,
   actorId: string,
-  mode: "linked_existing_deal" | "converted_by_user"
+  mode: "linked_existing_deal" | "converted_by_user",
 ) {
-  if (recommendation.ownerId !== actorId
-    || deal.ownerId !== recommendation.ownerId
-    || deal.teamId !== recommendation.teamId) {
+  if (
+    recommendation.ownerId !== actorId ||
+    deal.ownerId !== recommendation.ownerId ||
+    deal.teamId !== recommendation.teamId
+  ) {
     throw new Error("商机建议与商机归属不一致");
   }
   const customerId = resolveRecommendationCustomerId(store, recommendation);
@@ -391,12 +391,10 @@ export function linkRecommendationToDeal(
   recommendation.reviewedBy = actorId;
   recommendation.reviewedAt = now;
   recommendation.updatedAt = now;
-  const signal = store.procurementSignals.find((item) =>
-    item.id === recommendation.signalId
-  );
+  const signal = store.procurementSignals.find((item) => item.id === recommendation.signalId);
   if (signal) signal.customerId = deal.customerId;
-  const candidate = store.websiteOpportunities.find((item) =>
-    item.id === recommendation.prospectCandidateId
+  const candidate = store.websiteOpportunities.find(
+    (item) => item.id === recommendation.prospectCandidateId,
   );
   if (candidate) {
     candidate.customerId = deal.customerId;
@@ -410,10 +408,10 @@ export function linkRecommendationToDeal(
     lead.convertedDealId = deal.id;
   }
   const prospect = recommendation.tenantProspectId
-    ? store.tenantProspects.find((item) =>
-      item.id === recommendation.tenantProspectId
-      && item.teamId === recommendation.teamId
-    )
+    ? store.tenantProspects.find(
+        (item) =>
+          item.id === recommendation.tenantProspectId && item.teamId === recommendation.teamId,
+      )
     : undefined;
   if (prospect) {
     prospect.customerId = deal.customerId;
@@ -425,23 +423,25 @@ export function linkRecommendationToDeal(
 export function linkProcurementContextToLead(
   store: CrmStore,
   candidate: WebsiteOpportunity,
-  leadId: string
+  leadId: string,
 ) {
   store.procurementSignals
-    .filter((item) =>
-      item.teamId === candidate.teamId
-      && item.ownerId === candidate.ownerId
-      && item.prospectCandidateId === candidate.id
+    .filter(
+      (item) =>
+        item.teamId === candidate.teamId &&
+        item.ownerId === candidate.ownerId &&
+        item.prospectCandidateId === candidate.id,
     )
     .forEach((item) => {
       item.leadId = leadId;
       item.updatedAt = new Date().toISOString();
     });
   store.dealRecommendations
-    .filter((item) =>
-      item.teamId === candidate.teamId
-      && item.ownerId === candidate.ownerId
-      && item.prospectCandidateId === candidate.id
+    .filter(
+      (item) =>
+        item.teamId === candidate.teamId &&
+        item.ownerId === candidate.ownerId &&
+        item.prospectCandidateId === candidate.id,
     )
     .forEach((item) => {
       item.leadId = leadId;
@@ -458,38 +458,32 @@ export function linkProcurementContextToCustomer(
     tenantProspectId?: string;
     prospectCandidateIds?: string[];
   },
-  customerId: string
+  customerId: string,
 ) {
   const candidateIds = new Set(context.prospectCandidateIds || []);
-  const matches = (item: Pick<
-    ProcurementSignal,
-    "teamId" | "ownerId" | "leadId" | "tenantProspectId" | "prospectCandidateId"
-  >) =>
-    item.teamId === context.teamId
-    && item.ownerId === context.ownerId
-    && (
-      Boolean(context.leadId && item.leadId === context.leadId)
-      || Boolean(
-        context.tenantProspectId
-        && item.tenantProspectId === context.tenantProspectId
-      )
-      || candidateIds.has(item.prospectCandidateId)
-    );
-  store.procurementSignals
-    .filter(matches)
-    .forEach((item) => {
-      item.customerId = customerId;
-      item.updatedAt = new Date().toISOString();
-    });
-  store.dealRecommendations
-    .filter(matches)
-    .forEach((item) => {
-      item.customerId = customerId;
-      item.updatedAt = new Date().toISOString();
-    });
+  const matches = (
+    item: Pick<
+      ProcurementSignal,
+      "teamId" | "ownerId" | "leadId" | "tenantProspectId" | "prospectCandidateId"
+    >,
+  ) =>
+    item.teamId === context.teamId &&
+    item.ownerId === context.ownerId &&
+    (Boolean(context.leadId && item.leadId === context.leadId) ||
+      Boolean(context.tenantProspectId && item.tenantProspectId === context.tenantProspectId) ||
+      candidateIds.has(item.prospectCandidateId));
+  store.procurementSignals.filter(matches).forEach((item) => {
+    item.customerId = customerId;
+    item.updatedAt = new Date().toISOString();
+  });
+  store.dealRecommendations.filter(matches).forEach((item) => {
+    item.customerId = customerId;
+    item.updatedAt = new Date().toISOString();
+  });
 }
 
 export function recommendationReasonText(recommendation: DealRecommendation) {
-  return recommendation.reasonCodes
-    .map((code) => reasonLabels[code as ProcurementEvidenceType] || code);
+  return recommendation.reasonCodes.map(
+    (code) => reasonLabels[code as ProcurementEvidenceType] || code,
+  );
 }

@@ -10,11 +10,29 @@ import { openCustomerDetailPage } from "./customer-detail";
 import { api, setButtonPending, toast } from "./ui";
 import { openLead } from "./leads";
 import {
-  MC_FOLDERS, MC_REPLY_CLASSIFICATION, MC_SOURCE_LABEL, type MailAssistAction, type MailCenterAccount,
-  type MailCenterCustomerDetail, type MailCenterCustomerItem, type MailCenterJourney, type MailCenterJourneyEndpoint,
-  type MailCenterJourneyEvent, type MailCenterMessage, type MailCenterTab, type MailCenterTool,
-  type MailCenterToolSection, mailCenterState, mcAvatar, mcDateTime, mcEmpty, mcGuessSmtpHost, mcIcon, mcRelativeTime,
-  mcSyncIntervalLabel, mcSyncTone
+  MC_FOLDERS,
+  MC_REPLY_CLASSIFICATION,
+  MC_SOURCE_LABEL,
+  type MailAssistAction,
+  type MailCenterAccount,
+  type MailCenterCustomerDetail,
+  type MailCenterCustomerItem,
+  type MailCenterJourney,
+  type MailCenterJourneyEndpoint,
+  type MailCenterJourneyEvent,
+  type MailCenterMessage,
+  type MailCenterTab,
+  type MailCenterTool,
+  type MailCenterToolSection,
+  mailCenterState,
+  mcAvatar,
+  mcDateTime,
+  mcEmpty,
+  mcGuessSmtpHost,
+  mcIcon,
+  mcRelativeTime,
+  mcSyncIntervalLabel,
+  mcSyncTone,
 } from "./email-return-flow";
 
 // ── 渲染 ────────────────────────────────────────────────────────────────────
@@ -48,7 +66,7 @@ export const MAIL_SECTION_ITEMS: MailSectionItem[] = [
   { key: "lookup", label: "客户速查", icon: "user", view: "mail-center", tab: "lookup" },
   { key: "journey", label: "交互旅程", icon: "route", view: "mail-center", tab: "journey" },
   { key: "toolbox", label: "工具箱", icon: "grid", view: "mail-center", tab: "toolbox" },
-  { key: "mail-settings", label: "邮箱设置", icon: "gear", view: "mail-settings", gear: true }
+  { key: "mail-settings", label: "邮箱设置", icon: "gear", view: "mail-settings", gear: true },
 ];
 
 /** 当前停在这一节的哪一项：侧栏高亮与二级导航的选中态都读它 */
@@ -61,10 +79,12 @@ function mailSectionKey(): string {
 export function renderMailSectionNav() {
   const current = mailSectionKey();
   qsa<HTMLElement>(".mail-section-nav").forEach((nav) => {
-    const tabs = MAIL_SECTION_ITEMS.filter((item) => !item.gear).map((item) => {
-      const unread = item.key === "inbox" ? mcInboxTotal() : 0;
-      return `<button type="button" class="msn-tab ${item.key === current ? "is-active" : ""}" data-msn="${item.key}" role="tab" aria-selected="${item.key === current}">${mcIcon(item.icon)}${escapeHtml(item.label)}${unread ? `<em>${unread > 99 ? "99+" : unread}</em>` : ""}</button>`;
-    }).join("");
+    const tabs = MAIL_SECTION_ITEMS.filter((item) => !item.gear)
+      .map((item) => {
+        const unread = item.key === "inbox" ? mcInboxTotal() : 0;
+        return `<button type="button" class="msn-tab ${item.key === current ? "is-active" : ""}" data-msn="${item.key}" role="tab" aria-selected="${item.key === current}">${mcIcon(item.icon)}${escapeHtml(item.label)}${unread ? `<em>${unread > 99 ? "99+" : unread}</em>` : ""}</button>`;
+      })
+      .join("");
     const gear = MAIL_SECTION_ITEMS.find((item) => item.gear)!;
     nav.innerHTML = `<div class="msn-tabs" role="tablist" aria-label="邮件中心">${tabs}</div><span class="msn-spacer"></span><button type="button" class="msn-gear ${gear.key === current ? "is-active" : ""}" data-msn="${gear.key}">${mcIcon(gear.icon)}${escapeHtml(gear.label)}</button>`;
     // 用 onclick 赋值而不是 addEventListener：导航每次切页都会重渲染，
@@ -131,10 +151,14 @@ function renderMailCenterPage() {
     <div class="mc-accounts" id="mcAccountList">${renderMailCenterAccounts()}</div>
     <div id="mcTabBody"></div>
     <div id="mcAssistant"></div>
-    ${mailCenterState.tab === "inbox" ? "" : `<button class="mc-mail-fab" type="button" data-mc-action="open-mailbox" aria-label="看邮箱，回到收件箱">
+    ${
+      mailCenterState.tab === "inbox"
+        ? ""
+        : `<button class="mc-mail-fab" type="button" data-mc-action="open-mailbox" aria-label="看邮箱，回到收件箱">
       <span class="mc-mail-fab-mark">${mcIcon("inbox")}${mcInboxUnread() ? `<i>${mcInboxUnread() > 99 ? "99+" : mcInboxUnread()}</i>` : ""}</span>
       <span class="mc-mail-fab-text">看邮箱</span>
-    </button>`}
+    </button>`
+    }
   `;
   renderMailCenterTabBody();
   renderMailCenterAssist();
@@ -145,9 +169,12 @@ function renderMailCenterPage() {
 
 /** 悬浮「看邮箱」：不管当前在哪个页签，一键回收到收件箱，并把以前的筛选清干净 */
 function openMailCenterMailbox() {
-  const reset = mailCenterState.tab !== "inbox"
-    || mailCenterState.folder !== "inbox"
-    || Boolean(mailCenterState.direction || mailCenterState.keyword || mailCenterState.activeMessageId);
+  const reset =
+    mailCenterState.tab !== "inbox" ||
+    mailCenterState.folder !== "inbox" ||
+    Boolean(
+      mailCenterState.direction || mailCenterState.keyword || mailCenterState.activeMessageId,
+    );
   mailCenterState.tab = "inbox";
   mailCenterState.folder = "inbox";
   mailCenterState.direction = "";
@@ -167,12 +194,15 @@ function renderMailCenterAccounts() {
       <b>+</b><span>绑定第一个邮箱，开始同步收件</span>
     </div>`;
   }
-  const cards = mailCenterState.accounts.map((account, index) => {
-    const tone = mcSyncTone(account);
-    const active = mailCenterState.activeAccountId === account.id;
-    const error = account.lastSyncStatus === "error" && account.lastSyncError
-      ? `<div class="mc-account-error">${escapeHtml(account.lastSyncError.slice(0, 160))}</div>` : "";
-    return `<article class="mc-account ${account.syncEnabled ? "" : "is-off"} ${active ? "is-active" : ""}" style="--mc-i:${index}"
+  const cards = mailCenterState.accounts
+    .map((account, index) => {
+      const tone = mcSyncTone(account);
+      const active = mailCenterState.activeAccountId === account.id;
+      const error =
+        account.lastSyncStatus === "error" && account.lastSyncError
+          ? `<div class="mc-account-error">${escapeHtml(account.lastSyncError.slice(0, 160))}</div>`
+          : "";
+      return `<article class="mc-account ${account.syncEnabled ? "" : "is-off"} ${active ? "is-active" : ""}" style="--mc-i:${index}"
       data-mc-account-select="${escapeHtml(account.id)}" role="button" tabindex="0"
       aria-pressed="${active ? "true" : "false"}"
       title="${active ? "再点一次回到全部邮箱" : "只看这个邮箱的邮件"}">
@@ -204,10 +234,12 @@ function renderMailCenterAccounts() {
         </span>
       </div>
     </article>`;
-  }).join("");
-  const add = mailCenterState.accounts.length < 10
-    ? `<div class="mc-account-add" data-mc-action="add-account" role="button" tabindex="0"><b>+</b><span>再绑定一个邮箱</span></div>`
-    : "";
+    })
+    .join("");
+  const add =
+    mailCenterState.accounts.length < 10
+      ? `<div class="mc-account-add" data-mc-action="add-account" role="button" tabindex="0"><b>+</b><span>再绑定一个邮箱</span></div>`
+      : "";
   return cards + add;
 }
 
@@ -218,8 +250,21 @@ function mcFolderLabel(kind: string) {
 /** 与后端 `MAIL_SOURCE_LIMIT` 对齐：单封最多同步前 2MB 正文 */
 const MC_SOURCE_LIMIT = 2 * 1024 * 1024;
 
-const MC_ENTITY_MAP: Record<string, string> = {  nbsp: " ", amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", mdash: "—",
-  ndash: "–", hellip: "…", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", middot: "·"
+const MC_ENTITY_MAP: Record<string, string> = {
+  nbsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  mdash: "—",
+  ndash: "–",
+  hellip: "…",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  middot: "·",
 };
 
 /**
@@ -232,14 +277,19 @@ function mcPlainText(value: string) {
       const hex = name[1] === "x" || name[1] === "X";
       const code = Number.parseInt(hex ? name.slice(2) : name.slice(1), hex ? 16 : 10);
       if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return whole;
-      try { return String.fromCodePoint(code); } catch { return whole; }
+      try {
+        return String.fromCodePoint(code);
+      } catch {
+        return whole;
+      }
     }
     return MC_ENTITY_MAP[name.toLowerCase()] ?? whole;
   });
 }
 
 /** 顶部「收件箱」页签上的数字永远取收件箱文件夹的总数，不跟着当前所在文件夹变 */
-function mcInboxTotal() {  const inbox = mailCenterState.folders.find((folder) => folder.kind === "inbox");
+function mcInboxTotal() {
+  const inbox = mailCenterState.folders.find((folder) => folder.kind === "inbox");
   return Number(inbox?.total ?? 0);
 }
 
@@ -293,7 +343,8 @@ function mailCenterBottomInset(from: HTMLElement, stop: HTMLElement): number {
   let node: HTMLElement | null = from;
   while (node && node !== stop) {
     const style = getComputedStyle(node);
-    inset += (Number.parseFloat(style.paddingBottom) || 0) + (Number.parseFloat(style.marginBottom) || 0);
+    inset +=
+      (Number.parseFloat(style.paddingBottom) || 0) + (Number.parseFloat(style.marginBottom) || 0);
     node = node.parentElement;
   }
   if (node === stop) inset += Number.parseFloat(getComputedStyle(stop).paddingBottom) || 0;
@@ -306,7 +357,8 @@ function syncMailCenterColumnHeight() {
   if (!inbox || !main) return;
   // 整行高度 = 可视高度 − 这一行顶部在滚动容器里的位置 − 下方全部留白。
   // 用「相对滚动容器」的偏移，页面已经往下滚过也不会算错。
-  const topInMain = inbox.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+  const topInMain =
+    inbox.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
   const inset = mailCenterBottomInset(inbox, main);
   // 下限 240：再往下两栏都只剩一条缝；窗口实在太矮时宁可整页滚一点
   const available = Math.max(240, Math.round(main.clientHeight - topInMain - inset));
@@ -330,7 +382,8 @@ function renderMailCenterTabBody() {
   if (!body) return;
   // 重绘页签体会连阅读栏一起重建：正在写的信先落一次草稿，别丢最后几百毫秒的输入
   // （就地回复和阅读栏写信区都算——两者都长在这个会被换掉的 body 里）
-  if (document.getElementById("mcComposePane") || document.getElementById("mcComposeInline")) mcComposeDraftSaveNow();
+  if (document.getElementById("mcComposePane") || document.getElementById("mcComposeInline"))
+    mcComposeDraftSaveNow();
   // 重建会把写信界面整个抹掉，专注态必须同时撤：不然账号统计条一直藏着不回来（实测切「已发送」后复现）
   mcFocusWriting(false);
   if (mailCenterState.tab === "inbox") {
@@ -343,9 +396,13 @@ function renderMailCenterTabBody() {
           <div class="mc-panel-head">
             <b id="mcFolderTitle">${escapeHtml(mcFolderLabel(mailCenterState.folder))}</b>
             <span class="mc-panel-count" id="mcInboxCount">${mailCenterState.total} 封</span>
-            ${scope ? `<button class="mc-scope" type="button" data-mc-action="clear-account" title="清除邮箱筛选，回到全部邮箱">
+            ${
+              scope
+                ? `<button class="mc-scope" type="button" data-mc-action="clear-account" title="清除邮箱筛选，回到全部邮箱">
               <i></i><span class="mc-scope-name">只看 ${escapeHtml(scope.label || scope.email)}</span><span class="mc-scope-x" aria-hidden="true">×</span>
-            </button>` : ""}
+            </button>`
+                : ""
+            }
             <span class="mc-grow"></span>
             <button class="mc-mini" type="button" data-mc-action="refresh">刷新</button>
           </div>
@@ -357,11 +414,15 @@ function renderMailCenterTabBody() {
               <option value="">全部邮箱</option>
               ${mailCenterState.accounts.map((account) => `<option value="${escapeHtml(account.id)}" ${mailCenterState.activeAccountId === account.id ? "selected" : ""}>${escapeHtml(account.label || account.email)}</option>`).join("")}
             </select>
-            ${mailCenterState.folder === "sent" ? "" : `<select data-mc-filter="direction" aria-label="收发方向">
+            ${
+              mailCenterState.folder === "sent"
+                ? ""
+                : `<select data-mc-filter="direction" aria-label="收发方向">
               <option value="">全部方向</option>
               <option value="inbound" ${mailCenterState.direction === "inbound" ? "selected" : ""}>只看客户来信</option>
               <option value="outbound" ${mailCenterState.direction === "outbound" ? "selected" : ""}>只看发出</option>
-            </select>`}
+            </select>`
+            }
             <input id="mcMessageSearch" placeholder="搜主题、发件人、正文摘要" value="${escapeHtml(mailCenterState.keyword)}" autocomplete="off">
           </div>
           <div class="mc-msg-list" id="mcMessageList"></div>
@@ -434,7 +495,7 @@ function renderMailCenterMessageList() {
       list.innerHTML = mcEmpty(
         "还没有绑定邮箱",
         "绑定后每个邮箱会按自己的频率自动收件",
-        `<button class="btn primary" type="button" data-mc-action="add-account">绑定邮箱</button>`
+        `<button class="btn primary" type="button" data-mc-action="add-account">绑定邮箱</button>`,
       );
       return;
     }
@@ -443,30 +504,36 @@ function renderMailCenterMessageList() {
       inbox: ["收件箱还没有邮件", "点上方「刷新」，或检查同步频率与 IMAP 配置"],
       sent: ["已发送还没有邮件", "同步只拉最近 7 天；更早的信可在邮箱网页端查看"],
       trash: ["垃圾箱是空的", "同步只拉最近 7 天；更早删除的信可在邮箱网页端查看"],
-      junk: ["没有垃圾邮件", "被邮箱判为垃圾的来信会出现在这里"]
+      junk: ["没有垃圾邮件", "被邮箱判为垃圾的来信会出现在这里"],
     };
     const [title, hint] = empty[mailCenterState.folder] || ["这个文件夹没有邮件", "换个文件夹看看"];
     list.innerHTML = mcEmpty(title, hint);
     return;
   }
-  list.innerHTML = mailCenterState.messages.map((message, index) => {
-    const isInbound = message.direction === "inbound";
-    const matched = message.entityType ? `<span class="mc-chip">已归属客户</span>` : "";
-    const faceText = isInbound ? (message.fromName || message.fromAddress) : (message.toAddresses[0] || "我");
-    const faceSeed = isInbound ? (message.fromAddress || faceText) : (message.toAddresses[0] || message.mailboxEmail);
-    return `<button class="mc-msg ${mailCenterState.activeMessageId === message.id ? "is-active" : ""} ${mailCenterState.locatedMessageId === message.id ? "is-located" : ""} ${message.readAt ? "" : "is-unread"}" type="button" data-mc-message="${escapeHtml(message.id)}" style="--mc-i:${index}">
+  list.innerHTML = mailCenterState.messages
+    .map((message, index) => {
+      const isInbound = message.direction === "inbound";
+      const matched = message.entityType ? `<span class="mc-chip">已归属客户</span>` : "";
+      const faceText = isInbound
+        ? message.fromName || message.fromAddress
+        : message.toAddresses[0] || "我";
+      const faceSeed = isInbound
+        ? message.fromAddress || faceText
+        : message.toAddresses[0] || message.mailboxEmail;
+      return `<button class="mc-msg ${mailCenterState.activeMessageId === message.id ? "is-active" : ""} ${mailCenterState.locatedMessageId === message.id ? "is-located" : ""} ${message.readAt ? "" : "is-unread"}" type="button" data-mc-message="${escapeHtml(message.id)}" style="--mc-i:${index}">
       <span class="mc-msg-av">
         ${mcAvatar(faceText, faceSeed)}
         <i class="mc-msg-dir ${isInbound ? "is-in" : "is-out"}">${isInbound ? "↓" : "↑"}</i>
       </span>
       <span class="mc-msg-main">
         <span class="mc-msg-subject"><b>${escapeHtml(message.subject || "(无主题)")}</b></span>
-        <span class="mc-msg-meta">${escapeHtml(isInbound ? (message.fromName || message.fromAddress) : `发给 ${message.toAddresses[0] || "—"}`)}${matched}</span>
+        <span class="mc-msg-meta">${escapeHtml(isInbound ? message.fromName || message.fromAddress : `发给 ${message.toAddresses[0] || "—"}`)}${matched}</span>
         <span class="mc-msg-snippet">${escapeHtml(mcPlainText(message.snippet) || "（无正文摘要）")}</span>
       </span>
       <span class="mc-msg-time">${mcRelativeTime(message.sentAt)}</span>
     </button>`;
-  }).join("");
+    })
+    .join("");
 }
 
 /* ===== 回复 / 全部回复 / 转发：预填与引用块 ===== */
@@ -483,7 +550,9 @@ function mcThreadSubject(subject: string, prefix: "Re" | "Fwd") {
 
 /** 引用正文块（全部内联样式，发出后版式仍在；转义原文防注入） */
 function mcQuoteBodyHtml(message: MailCenterMessage) {
-  const lines = String(message.bodyText || message.snippet || "").replace(/\r/g, "").split("\n");
+  const lines = String(message.bodyText || message.snippet || "")
+    .replace(/\r/g, "")
+    .split("\n");
   const html = lines.map((line) => (line.trim() ? `${escapeHtml(line)}<br>` : "<br>")).join("");
   return `<div style="margin-top:8px;padding:2px 0 2px 12px;border-left:3px solid #dfe7f2;color:#3d4d66">${html || "<br>"}</div>`;
 }
@@ -496,42 +565,61 @@ function mcReplyQuoteHtml(message: MailCenterMessage) {
 
 /** 转发引用：转发邮件头 + 正文 */
 function mcForwardQuoteHtml(message: MailCenterMessage) {
-  const row = (label: string, value: string) => `<div style="margin:2px 0"><span style="color:#7b8aa0">${label}</span>${escapeHtml(value || "—")}</div>`;
+  const row = (label: string, value: string) =>
+    `<div style="margin:2px 0"><span style="color:#7b8aa0">${label}</span>${escapeHtml(value || "—")}</div>`;
   return `<div style="margin-top:14px;padding-top:8px;border-top:1px solid #dfe7f2;font-size:13px;color:#3d4d66"><div style="color:#7b8aa0;margin-bottom:4px">---------- 转发邮件 ----------</div>${row("发件人：", `${message.fromName || ""} ${message.fromAddress}`.trim())}${row("日期：", mcDateTime(message.sentAt))}${row("主题：", message.subject || "(无主题)")}${row("收件人：", message.toAddresses.join(", "))}${message.ccAddresses.length ? row("抄送：", message.ccAddresses.join(", ")) : ""}${mcQuoteBodyHtml(message)}</div>`;
 }
 
 /** 由一封已有邮件算出回复/全部回复/转发的预填（收件人、主题、引用、线程头、发件邮箱） */
 function mcComposePrefillForMessage(message: MailCenterMessage, mode: McComposeMode) {
-  const ownAddresses = mailCenterState.accounts.map((item) => (item.email || "").trim().toLowerCase()).filter(Boolean);
+  const ownAddresses = mailCenterState.accounts
+    .map((item) => (item.email || "").trim().toLowerCase())
+    .filter(Boolean);
   const isOwnAddress = (addr: string) => ownAddresses.includes(addr.trim().toLowerCase());
   const inbound = message.direction === "inbound";
   // 回自己发出的信 → 回到原收件人；回客户来信 → 回到发件人
-  const primary = (inbound ? message.fromAddress : message.toAddresses[0] || message.fromAddress).trim();
+  const primary = (
+    inbound ? message.fromAddress : message.toAddresses[0] || message.fromAddress
+  ).trim();
   let cc = "";
   if (mode === "replyAll" && primary) {
     const pool = inbound
       ? [...message.toAddresses, ...message.ccAddresses]
       : [...message.toAddresses.slice(1), ...message.ccAddresses];
-    cc = Array.from(new Set(pool.map((item) => item.trim()).filter((item) =>
-      item && !isOwnAddress(item) && item.toLowerCase() !== primary.toLowerCase()))).join(", ");
+    cc = Array.from(
+      new Set(
+        pool
+          .map((item) => item.trim())
+          .filter(
+            (item) => item && !isOwnAddress(item) && item.toLowerCase() !== primary.toLowerCase(),
+          ),
+      ),
+    ).join(", ");
   }
   return {
     // 转发不预填收件人（转发对象由用户自己挑）；回复/全部回复才回到 primary
     to: mode === "forward" ? "" : primary,
     cc,
-    subject: mode === "forward" ? mcThreadSubject(message.subject, "Fwd") : mcThreadSubject(message.subject, "Re"),
+    subject:
+      mode === "forward"
+        ? mcThreadSubject(message.subject, "Fwd")
+        : mcThreadSubject(message.subject, "Re"),
     quoteHtml: mode === "forward" ? mcForwardQuoteHtml(message) : mcReplyQuoteHtml(message),
     // 线程链：references = 原信引用链 + 原信自身 Message-ID
     inReplyTo: (message.messageId || "").trim(),
-    references: [message.inReplyTo || "", message.messageId || ""].map((item) => item.trim()).filter(Boolean).join(" "),
-    mailboxId: message.mailboxId
+    references: [message.inReplyTo || "", message.messageId || ""]
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .join(" "),
+    mailboxId: message.mailboxId,
   };
 }
 
 /** 纯文本正文里的 URL / 邮箱变可点链接（先转义再 linkify，单趟替换不会互相嵌套） */
 function mcLinkifyPlainText(text: string) {
   return text.replace(/(https?:\/\/[^\s<>"')\]]+|[\w.+-]+@[\w-]+\.[\w.-]{2,})/g, (match) => {
-    if (/^https?:/i.test(match)) return `<a href="${match}" target="_blank" rel="noopener noreferrer">${match}</a>`;
+    if (/^https?:/i.test(match))
+      return `<a href="${match}" target="_blank" rel="noopener noreferrer">${match}</a>`;
     return `<a href="mailto:${match}">${match}</a>`;
   });
 }
@@ -558,29 +646,45 @@ function renderMailCenterMessageDetail() {
   const recipients = message.toAddresses.filter(Boolean);
   const shownRecipients = recipients.slice(0, 3);
   const hiddenCount = recipients.length - shownRecipients.length;
-  const recipientPills = shownRecipients.map((addr) => `<span class="mc-meta-pill">${escapeHtml(addr)}</span>`).join("")
-    + (hiddenCount > 0 ? `<button type="button" class="mc-meta-pill mc-meta-more" data-mc-expand-to title="展开全部收件人">+${hiddenCount}</button>` : "")
-    + recipients.slice(3).map((addr) => `<span class="mc-meta-pill" data-mc-hidden-to hidden>${escapeHtml(addr)}</span>`).join("");
+  const recipientPills =
+    shownRecipients
+      .map((addr) => `<span class="mc-meta-pill">${escapeHtml(addr)}</span>`)
+      .join("") +
+    (hiddenCount > 0
+      ? `<button type="button" class="mc-meta-pill mc-meta-more" data-mc-expand-to title="展开全部收件人">+${hiddenCount}</button>`
+      : "") +
+    recipients
+      .slice(3)
+      .map(
+        (addr) => `<span class="mc-meta-pill" data-mc-hidden-to hidden>${escapeHtml(addr)}</span>`,
+      )
+      .join("");
   // 这封邮件自己的打开/点击/回复：只要台账里认得出这封（engagement 非空）就显示。
   // 不按 direction 过滤 —— 自己发的信在「已发送」和对方「收件箱」各有一份，
   // 用户点开哪一份都该看到同一组数字（对外收到的新信没有台账，自然是空）。
   const engagement = message.engagement;
-  const engagementStrip = engagement ? (() => {
-    const opened = Number(engagement.openCount || 0);
-    const clicked = Number(engagement.clickCount || 0);
-    const lastOpen = engagement.lastOpenedAt || engagement.firstOpenedAt;
-    return `<div class="mc-engage" aria-label="这封邮件的打开与回复统计">
+  const engagementStrip = engagement
+    ? (() => {
+        const opened = Number(engagement.openCount || 0);
+        const clicked = Number(engagement.clickCount || 0);
+        const lastOpen = engagement.lastOpenedAt || engagement.firstOpenedAt;
+        return `<div class="mc-engage" aria-label="这封邮件的打开与回复统计">
         <span class="mc-engage-chip is-open${opened ? "" : " is-zero"}">打开 ${opened} 次</span>
         ${clicked ? `<span class="mc-engage-chip is-click">点击 ${clicked} 次</span>` : ""}
-        ${engagement.repliedAt
-          ? `<span class="mc-engage-chip is-reply">已回复 ${escapeHtml(mcDateTime(engagement.repliedAt))}</span>`
-          : `<span class="mc-engage-chip is-zero">尚未回复</span>`}
+        ${
+          engagement.repliedAt
+            ? `<span class="mc-engage-chip is-reply">已回复 ${escapeHtml(mcDateTime(engagement.repliedAt))}</span>`
+            : `<span class="mc-engage-chip is-zero">尚未回复</span>`
+        }
         ${engagement.bouncedAt ? `<span class="mc-engage-chip is-bounce">退信</span>` : ""}
-        <small class="mc-engage-note">${lastOpen
-          ? `最近打开 ${escapeHtml(mcDateTime(lastOpen))}`
-          : "还没有打开信号（对方客户端可能拦截了远程图片）"}</small>
+        <small class="mc-engage-note">${
+          lastOpen
+            ? `最近打开 ${escapeHtml(mcDateTime(lastOpen))}`
+            : "还没有打开信号（对方客户端可能拦截了远程图片）"
+        }</small>
       </div>`;
-  })() : "";
+      })()
+    : "";
   detail.innerHTML = `
     <div class="mc-detail-scroll">
     <div class="mc-detail-head">
@@ -605,16 +709,20 @@ function renderMailCenterMessageDetail() {
         <button type="button" class="btn mc-btn-ghost" data-mc-mark-unread title="列表里重新显示为未读">标记为未读</button>
       </div>
       ${engagementStrip}
-      ${mailCenterState.journeyMenuOpen ? `<div class="mc-journey-entry">
+      ${
+        mailCenterState.journeyMenuOpen
+          ? `<div class="mc-journey-entry">
         <button type="button" data-mc-mail-journey="${escapeHtml(message.id)}" data-mc-journey-scope="person">
           <b>与${message.direction === "inbound" ? "发信人" : "收件人"}的全部往来</b>
-          <small>${escapeHtml(message.direction === "inbound" ? (message.fromName || message.fromAddress) : (message.toAddresses[0] || "对方"))} 的所有线程 + CRM 跟进、待办与商机</small>
+          <small>${escapeHtml(message.direction === "inbound" ? message.fromName || message.fromAddress : message.toAddresses[0] || "对方")} 的所有线程 + CRM 跟进、待办与商机</small>
         </button>
         <button type="button" data-mc-mail-journey="${escapeHtml(message.id)}" data-mc-journey-scope="thread">
           <b>这封邮件的前后往来</b>
           <small>顺着回复链找到这条线程的第一封和最新一封</small>
         </button>
-      </div>` : ""}
+      </div>`
+          : ""
+      }
     </div>
     ${message.hasAttachments ? `<div class="mc-attach-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>这封邮件带有附件。附件原件保存在你的邮箱服务器上，请到邮箱网页端下载；本机索引只同步了文字正文。</div>` : ""}
     <div class="mc-detail-body">${mcLinkifyPlainText(escapeHtml(mcPlainText(message.bodyText || message.snippet) || "（这封邮件没有可显示的纯文本正文）"))}</div>
@@ -629,14 +737,18 @@ function renderMailCenterMessageDetail() {
   });
   // 展开全部收件人
   detail.querySelector("[data-mc-expand-to]")?.addEventListener("click", () => {
-    qsa<HTMLElement>("[data-mc-hidden-to]", detail).forEach((node) => { node.hidden = false; });
+    qsa<HTMLElement>("[data-mc-hidden-to]", detail).forEach((node) => {
+      node.hidden = false;
+    });
     detail.querySelector("[data-mc-expand-to]")?.remove();
   });
   // 标记为未读：本机索引清已读，回列表重新亮蓝点
   detail.querySelector("[data-mc-mark-unread]")?.addEventListener("click", () => {
     void (async () => {
       try {
-        await api(`/api/mail-center/messages/${encodeURIComponent(message.id)}/unread`, { method: "POST" });
+        await api(`/api/mail-center/messages/${encodeURIComponent(message.id)}/unread`, {
+          method: "POST",
+        });
         message.readAt = "";
         const inList = mailCenterState.messages.find((item) => item.id === message.id);
         if (inList) inList.readAt = "";
@@ -661,13 +773,16 @@ function renderMailCenterLookupList() {
   if (!mailCenterState.lookupItems.length) {
     list.innerHTML = mcEmpty(
       mailCenterState.lookupKeyword ? "没有匹配的客户" : "输入关键词开始查找",
-      mailCenterState.lookupKeyword ? "试试公司名的一部分、联系人姓名或邮箱" : "支持客户与线索，按邮件往来时间排序"
+      mailCenterState.lookupKeyword
+        ? "试试公司名的一部分、联系人姓名或邮箱"
+        : "支持客户与线索，按邮件往来时间排序",
     );
     return;
   }
-  list.innerHTML = mailCenterState.lookupItems.map((item, index) => {
-    const key = `${item.entityType}:${item.entityId}`;
-    return `<button class="mc-person ${mailCenterState.lookupActive === key ? "is-active" : ""}" type="button" data-mc-customer="${escapeHtml(key)}" style="--mc-i:${index}">
+  list.innerHTML = mailCenterState.lookupItems
+    .map((item, index) => {
+      const key = `${item.entityType}:${item.entityId}`;
+      return `<button class="mc-person ${mailCenterState.lookupActive === key ? "is-active" : ""}" type="button" data-mc-customer="${escapeHtml(key)}" style="--mc-i:${index}">
       <span class="mc-person-main">
         ${mcAvatar(item.company || item.contact || "?", item.email || item.entityId)}
         <span class="mc-person-text">
@@ -680,7 +795,8 @@ function renderMailCenterLookupList() {
         <span>${item.lastMailAt ? mcRelativeTime(item.lastMailAt) : "无往来"}</span>
       </span>
     </button>`;
-  }).join("");
+    })
+    .join("");
 }
 
 function renderMailCenterLookupDetail() {
@@ -691,7 +807,10 @@ function renderMailCenterLookupDetail() {
     detail.innerHTML = `<div class="mc-detail-empty">选择左侧客户<br><span style="color:#9aa9bb;font-size:11px">这里会显示他的邮箱、来信数与最近回复</span></div>`;
     return;
   }
-  const rows = data.messages.slice(0, 12).map((message) => `
+  const rows = data.messages
+    .slice(0, 12)
+    .map(
+      (message) => `
     <button class="mc-msg is-compact" type="button" data-mc-open-message="${escapeHtml(message.id)}" style="--mc-i:0">
       <span class="mc-msg-av">
         ${mcAvatar(message.fromName || message.fromAddress, message.fromAddress)}
@@ -702,7 +821,9 @@ function renderMailCenterLookupDetail() {
         <span class="mc-msg-snippet">${escapeHtml(mcPlainText(message.snippet))}</span>
       </span>
       <span class="mc-msg-time">${mcDateTime(message.sentAt).slice(5, 16)}</span>
-    </button>`).join("");
+    </button>`,
+    )
+    .join("");
   detail.innerHTML = `
     <div class="mc-detail-head mc-lookup-head">
       <div class="mc-lookup-title">
@@ -746,7 +867,10 @@ function mailCenterJourneyHint() {
 
 /** 旅程加载完只重画详情区时，搜索栏那句提示不会跟着更新 —— 单独补一次 */
 function refreshMailCenterJourneyHint() {
-  const hint = document.querySelector<HTMLElement>("#mcJourneySearch")?.closest(".mc-searchbar")?.querySelector<HTMLElement>(".mc-hint");
+  const hint = document
+    .querySelector<HTMLElement>("#mcJourneySearch")
+    ?.closest(".mc-searchbar")
+    ?.querySelector<HTMLElement>(".mc-hint");
   if (hint) hint.textContent = mailCenterJourneyHint();
 }
 
@@ -754,12 +878,16 @@ function renderMailCenterJourneyList() {
   const list = qs<HTMLElement>("#mcJourneyList");
   if (!list) return;
   if (!mailCenterState.lookupItems.length) {
-    list.innerHTML = mcEmpty("还没有客户可展示", "先在上方搜索客户；也可以打开任意一封邮件，在「旅程」里按发信人或按线程看");
+    list.innerHTML = mcEmpty(
+      "还没有客户可展示",
+      "先在上方搜索客户；也可以打开任意一封邮件，在「旅程」里按发信人或按线程看",
+    );
     return;
   }
-  list.innerHTML = mailCenterState.lookupItems.map((item, index) => {
-    const key = `entity:${item.entityType}:${item.entityId}`;
-    return `<button class="mc-person ${mailCenterState.journeyKey === key ? "is-active" : ""}" type="button" data-mc-journey="${escapeHtml(key)}" style="--mc-i:${index}">
+  list.innerHTML = mailCenterState.lookupItems
+    .map((item, index) => {
+      const key = `entity:${item.entityType}:${item.entityId}`;
+      return `<button class="mc-person ${mailCenterState.journeyKey === key ? "is-active" : ""}" type="button" data-mc-journey="${escapeHtml(key)}" style="--mc-i:${index}">
       <span class="mc-person-main">
         ${mcAvatar(item.company || item.contact || "?", item.email || item.entityId)}
         <span class="mc-person-text">
@@ -769,7 +897,8 @@ function renderMailCenterJourneyList() {
       </span>
       <span class="mc-person-side"><em>${item.mailTotal}</em><span>${item.lastMailAt ? mcRelativeTime(item.lastMailAt) : "无往来"}</span></span>
     </button>`;
-  }).join("");
+    })
+    .join("");
 }
 
 type McJourneyBucket = {
@@ -816,7 +945,7 @@ const MC_JOURNEY_GLYPHS = {
   in: '<path d="M12 5v14"/><path d="m6 13 6 6 6-6"/>',
   rose: '<path d="M12 7v6.4"/><path d="M12 17.2v.01"/>',
   soft: '<path d="M5 12.5l4.4 4.4L19 7.2"/>',
-  plain: '<circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/>'
+  plain: '<circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/>',
 };
 
 function mcJourneyGlyph(path: string) {
@@ -824,10 +953,14 @@ function mcJourneyGlyph(path: string) {
 }
 
 function mcJourneyTone(event: MailCenterJourneyEvent) {
-  if (event.kind === "bounce") return { cls: "is-rose", glyph: mcJourneyGlyph(MC_JOURNEY_GLYPHS.rose) };
-  if (event.kind === "inbound") return { cls: "is-in", glyph: mcJourneyGlyph(MC_JOURNEY_GLYPHS.in) };
-  if (event.kind === "outbound") return { cls: "is-out", glyph: mcJourneyGlyph(MC_JOURNEY_GLYPHS.out) };
-  if (event.kind === "todo") return { cls: "is-soft", glyph: mcJourneyGlyph(MC_JOURNEY_GLYPHS.soft) };
+  if (event.kind === "bounce")
+    return { cls: "is-rose", glyph: mcJourneyGlyph(MC_JOURNEY_GLYPHS.rose) };
+  if (event.kind === "inbound")
+    return { cls: "is-in", glyph: mcJourneyGlyph(MC_JOURNEY_GLYPHS.in) };
+  if (event.kind === "outbound")
+    return { cls: "is-out", glyph: mcJourneyGlyph(MC_JOURNEY_GLYPHS.out) };
+  if (event.kind === "todo")
+    return { cls: "is-soft", glyph: mcJourneyGlyph(MC_JOURNEY_GLYPHS.soft) };
   return { cls: "is-soft", glyph: mcJourneyGlyph(MC_JOURNEY_GLYPHS.plain) };
 }
 
@@ -851,20 +984,23 @@ function mcJourneyGapLabel(ms: number) {
 
 /** 轴上一侧的全部站点：节点 + 时间，超出上限的折成「+N」 */
 function mcJourneyCellsHtml(list: MailCenterJourneyEvent[], orderOf: Map<string, number>) {
-  const shown = list.length > MC_JOURNEY_STACK_LIMIT ? list.slice(0, MC_JOURNEY_STACK_LIMIT - 1) : list;
+  const shown =
+    list.length > MC_JOURNEY_STACK_LIMIT ? list.slice(0, MC_JOURNEY_STACK_LIMIT - 1) : list;
   const rest = list.slice(shown.length);
-  const cells = shown.map((event) => {
-    const tone = mcJourneyTone(event);
-    const at = mcDateTime(event.at);
-    const active = mailCenterState.journeyEventId === event.id;
-    return `<div class="mc-node-cell">
+  const cells = shown
+    .map((event) => {
+      const tone = mcJourneyTone(event);
+      const at = mcDateTime(event.at);
+      const active = mailCenterState.journeyEventId === event.id;
+      return `<div class="mc-node-cell">
       <button class="mc-node ${tone.cls}${active ? " is-active" : ""}" type="button"
         data-mc-journey-event="${escapeHtml(event.id)}" style="--mc-order:${orderOf.get(event.id) ?? 0}"
         aria-label="${escapeHtml(`${event.title}，${at}`)}"
         aria-pressed="${active}">${tone.glyph}</button>
       <span class="mc-node-time">${escapeHtml(at.slice(11))}</span>
     </div>`;
-  }).join("");
+    })
+    .join("");
   // 折叠掉的那些仍然让人知道有：悬停能看到标题，不至于是个哑数字
   const more = rest.length
     ? `<span class="mc-node-more" title="${escapeHtml(rest.map((event) => `${event.title} · ${mcDateTime(event.at)}`).join("\n"))}">+${rest.length}</span>`
@@ -872,9 +1008,15 @@ function mcJourneyCellsHtml(list: MailCenterJourneyEvent[], orderOf: Map<string,
   return cells + more;
 }
 
-function mcJourneyColumnHtml(bucket: McJourneyBucket, orderOf: Map<string, number>, showDate: boolean) {
+function mcJourneyColumnHtml(
+  bucket: McJourneyBucket,
+  orderOf: Map<string, number>,
+  showDate: boolean,
+) {
   // 选中节点所在的那一天整列提亮，图上的点与下方的详情卡才对得上
-  const current = [...bucket.up, ...bucket.down].some((event) => event.id === mailCenterState.journeyEventId);
+  const current = [...bucket.up, ...bucket.down].some(
+    (event) => event.id === mailCenterState.journeyEventId,
+  );
   return `<div class="mc-flow-col${current ? " is-current" : ""}">
     <span class="mc-flow-spine" aria-hidden="true"></span>
     <div class="mc-flow-up">${mcJourneyCellsHtml(bucket.up, orderOf)}</div>
@@ -892,12 +1034,17 @@ function mcJourneyFocusHtml(journey: MailCenterJourney) {
   const event = events[index];
   const tone = mcJourneyTone(event);
   const prev = index > 0 ? events[index - 1] : null;
-  const gap = prev ? mcJourneyGapLabel(new Date(event.at).getTime() - new Date(prev.at).getTime()) : "";
+  const gap = prev
+    ? mcJourneyGapLabel(new Date(event.at).getTime() - new Date(prev.at).getTime())
+    : "";
   const tags = [
     MC_SOURCE_LABEL[event.source] || "",
     MC_REPLY_CLASSIFICATION[event.classification] || "",
-    event.channel === "whatsapp" ? "WhatsApp" : event.channel === "phone" ? "电话" : ""
-  ].filter(Boolean).map((tag) => `<span class="mc-focus-tag">${escapeHtml(tag)}</span>`).join("");
+    event.channel === "whatsapp" ? "WhatsApp" : event.channel === "phone" ? "电话" : "",
+  ]
+    .filter(Boolean)
+    .map((tag) => `<span class="mc-focus-tag">${escapeHtml(tag)}</span>`)
+    .join("");
   const preview = String(event.preview || "").trim();
   const mailId = String(event.mailId || "");
   // 正文先给个能读的摘要；被截断时点「展开」再去取全文，避免每换一个节点都拉一次正文
@@ -953,40 +1100,48 @@ function renderMailCenterJourneyDetail() {
   const mailOrigin = source === "person" || source === "thread";
   const threadView = source === "thread";
   const anchorEvent = mailOrigin
-    ? events.find((event) => event.id === journey.anchorEventId)
-      || events.find((event) => event.mailId === journey.anchorMailId)
-      || null
+    ? events.find((event) => event.id === journey.anchorEventId) ||
+      events.find((event) => event.mailId === journey.anchorMailId) ||
+      null
     : null;
   // 邮件进来的旅程：抬头的主体是「这个人」，邮件只作为入口说明
   const personSide = journey.anchorDirection === "outbound" ? "收件人" : "发信人";
   const personName = mailOrigin
-    ? (journey.counterpartName
-      || (journey.matched ? journey.company : "")
-      || journey.counterpart
-      || journey.email
-      || `这位${personSide}`)
+    ? journey.counterpartName ||
+      (journey.matched ? journey.company : "") ||
+      journey.counterpart ||
+      journey.email ||
+      `这位${personSide}`
     : "";
-  const personAddress = mailOrigin ? (journey.counterpart || journey.email || "") : "";
-  const companyChip = mailOrigin && journey.matched && journey.company && journey.company !== personName
-    ? journey.company
-    : "";
+  const personAddress = mailOrigin ? journey.counterpart || journey.email || "" : "";
+  const companyChip =
+    mailOrigin && journey.matched && journey.company && journey.company !== personName
+      ? journey.company
+      : "";
   const matchState = journey.matched
     ? `${journey.matchSource === "email" ? "按发信邮箱匹配到客户" : "已归属客户"}${journey.company ? ` · ${escapeHtml(journey.company)}` : ""}`
     : `未建档 · 按${personSide}地址归集`;
   const threadOrigin = journey.thread?.origin || null;
   const threadEnd = journey.thread?.end || null;
-  const threadEndpoint = (label: string, endpoint: MailCenterJourneyEndpoint | null) => endpoint
-    ? `<span class="mc-thread-endpoint">
+  const threadEndpoint = (label: string, endpoint: MailCenterJourneyEndpoint | null) =>
+    endpoint
+      ? `<span class="mc-thread-endpoint">
         <i>${label}</i>
         <b>${escapeHtml(mcDateTime(endpoint.at))}</b>
         <span>${endpoint.direction === "inbound" ? "客户来信" : "我们发出"} · ${escapeHtml(mcPlainText(endpoint.from) || "—")}</span>
       </span>`
-    : `<span class="mc-thread-endpoint is-empty"><i>${label}</i><b>—</b><span>没有同步到</span></span>`;
+      : `<span class="mc-thread-endpoint is-empty"><i>${label}</i><b>—</b><span>没有同步到</span></span>`;
   if (!events.length) {
     detail.innerHTML = threadView
-      ? mcEmpty("这条线程只有这一封", "没找到更早的父信或后续回复；同一个人其他线程可以看「发信人全部往来」")
+      ? mcEmpty(
+          "这条线程只有这一封",
+          "没找到更早的父信或后续回复；同一个人其他线程可以看「发信人全部往来」",
+        )
       : mailOrigin
-        ? mcEmpty(`还没看到与这位${personSide}的往来`, "这封信可能是唯一一封，或同步范围还没覆盖到更早的邮件")
+        ? mcEmpty(
+            `还没看到与这位${personSide}的往来`,
+            "这封信可能是唯一一封，或同步范围还没覆盖到更早的邮件",
+          )
         : mcEmpty("还没有可展示的交互", "这个客户在 CRM 里既没有发信记录，也没有同步到邮件");
     return;
   }
@@ -996,15 +1151,22 @@ function renderMailCenterJourneyDetail() {
   }
   const buckets = mcJourneyBuckets(events);
   const orderOf = new Map(events.map((event, index) => [event.id, index] as const));
-  const stack = Math.min(MC_JOURNEY_STACK_LIMIT, Math.max(1, ...buckets.map((bucket) => Math.max(bucket.up.length, bucket.down.length))));
+  const stack = Math.min(
+    MC_JOURNEY_STACK_LIMIT,
+    Math.max(1, ...buckets.map((bucket) => Math.max(bucket.up.length, bucket.down.length))),
+  );
   const step = Math.ceil(buckets.length / 6);
-  const columns = buckets.map((bucket, index) => {
-    const showDate = index === 0 || index === buckets.length - 1 || index % step === 0;
-    return mcJourneyColumnHtml(bucket, orderOf, showDate);
-  }).join("");
+  const columns = buckets
+    .map((bucket, index) => {
+      const showDate = index === 0 || index === buckets.length - 1 || index % step === 0;
+      return mcJourneyColumnHtml(bucket, orderOf, showDate);
+    })
+    .join("");
   detail.innerHTML = `
     <div class="mc-detail-head mc-journey-head">
-      ${threadView ? `<div class="mc-journey-origin is-thread">
+      ${
+        threadView
+          ? `<div class="mc-journey-origin is-thread">
         <span class="mc-origin-tag">${mcIcon("route")}线程全貌</span>
         <span class="mc-thread-range">
           ${threadEndpoint("起源", threadOrigin)}
@@ -1013,12 +1175,16 @@ function renderMailCenterJourneyDetail() {
           <span class="mc-thread-count">共 ${journey.thread?.count || events.length} 封</span>
         </span>
         <span class="mc-grow"></span>
-        ${journey.matched && journey.entityType && journey.entityId
-          ? `<button class="mc-origin-link" type="button" data-mc-journey-entity="${escapeHtml(journey.entityType + ":" + journey.entityId)}">按客户查看</button>`
-          : ""}
+        ${
+          journey.matched && journey.entityType && journey.entityId
+            ? `<button class="mc-origin-link" type="button" data-mc-journey-entity="${escapeHtml(journey.entityType + ":" + journey.entityId)}">按客户查看</button>`
+            : ""
+        }
         <button class="mc-origin-link" type="button" data-mc-journey-person="${escapeHtml(journey.anchorMailId || "")}">看${personSide}全部往来</button>
         <button class="mc-origin-link" type="button" data-mc-journey-mail-back>回到这封邮件</button>
-      </div>` : mailOrigin ? `<div class="mc-journey-origin">
+      </div>`
+          : mailOrigin
+            ? `<div class="mc-journey-origin">
         <span class="mc-origin-tag">${mcIcon("mail")}从这封信进来</span>
         <span class="mc-origin-text">
           <b>${escapeHtml(journey.anchorSubject || anchorEvent?.subject || "（无主题）")}</b>
@@ -1026,27 +1192,37 @@ function renderMailCenterJourneyDetail() {
         </span>
         <span class="mc-origin-state ${journey.matched ? "is-matched" : ""}">${matchState}</span>
         <span class="mc-grow"></span>
-        ${journey.matched && journey.entityType && journey.entityId
-          ? `<button class="mc-origin-link" type="button" data-mc-journey-entity="${escapeHtml(journey.entityType + ":" + journey.entityId)}">按客户查看</button>`
-          : ""}
+        ${
+          journey.matched && journey.entityType && journey.entityId
+            ? `<button class="mc-origin-link" type="button" data-mc-journey-entity="${escapeHtml(journey.entityType + ":" + journey.entityId)}">按客户查看</button>`
+            : ""
+        }
         <button class="mc-origin-link" type="button" data-mc-journey-thread="${escapeHtml(journey.anchorMailId || "")}">看这封邮件的线程</button>
         <button class="mc-origin-link" type="button" data-mc-journey-mail-back>回到这封邮件</button>
-      </div>` : ""}
+      </div>`
+            : ""
+      }
       <div class="mc-journey-title">
-        ${mcAvatar(mailOrigin ? personName : journey.company || journey.email || "?", mailOrigin ? (personAddress || personName) : (journey.email || journey.company || ""))}
+        ${mcAvatar(mailOrigin ? personName : journey.company || journey.email || "?", mailOrigin ? personAddress || personName : journey.email || journey.company || "")}
         <div class="mc-journey-title-text">
-          ${threadView ? `
+          ${
+            threadView
+              ? `
             <b class="mc-journey-subject">${escapeHtml(threadOrigin?.subject || journey.anchorSubject || "（无主题）")}</b>
             ${personAddress && personAddress !== personName ? `<span class="mc-mailbox-chip">${escapeHtml(personAddress)}</span>` : ""}
             ${companyChip ? `<span class="mc-mailbox-chip is-company">${escapeHtml(companyChip)}</span>` : ""}
-            <span class="mc-journey-span">${journey.thread?.count || events.length} 封邮件 · ${journey.stats.days ? `跨度 ${journey.stats.days} 天` : "同一天"} · ${matchState}</span>` : mailOrigin ? `
+            <span class="mc-journey-span">${journey.thread?.count || events.length} 封邮件 · ${journey.stats.days ? `跨度 ${journey.stats.days} 天` : "同一天"} · ${matchState}</span>`
+              : mailOrigin
+                ? `
             <b>${escapeHtml(personName)}</b>
             ${personAddress && personAddress !== personName ? `<span class="mc-mailbox-chip">${escapeHtml(personAddress)}</span>` : ""}
             ${companyChip ? `<span class="mc-mailbox-chip is-company">${escapeHtml(companyChip)}</span>` : ""}
-            <span class="mc-journey-span">与这位${personSide}的全部往来 · ${journey.stats.days ? `跨度 ${journey.stats.days} 天` : "同一天"} · ${events.length} 个节点</span>` : `
+            <span class="mc-journey-span">与这位${personSide}的全部往来 · ${journey.stats.days ? `跨度 ${journey.stats.days} 天` : "同一天"} · ${events.length} 个节点</span>`
+                : `
             <b>${escapeHtml(journey.company || "（未命名）")}</b>
             ${journey.email ? `<span class="mc-mailbox-chip">${escapeHtml(journey.email)}</span>` : ""}
-            <span class="mc-journey-span">${journey.stats.days ? `跨度 ${journey.stats.days} 天` : "同一天"} · ${events.length} 个节点</span>`}
+            <span class="mc-journey-span">${journey.stats.days ? `跨度 ${journey.stats.days} 天` : "同一天"} · ${events.length} 个节点</span>`
+          }
         </div>
       </div>
       <div class="mc-journey-stats">
@@ -1077,16 +1253,18 @@ function renderMailCenterJourneyDetail() {
     <div id="mcJourneyFocus">${mcJourneyFocusHtml(journey)}</div>`;
   // 客户可能聊了两个月，默认停在最近的一列，而不是让人自己拖到最右边
   const scroller = qs<HTMLElement>("[data-mc-flow-scroll]");
-  if (scroller && scroller.scrollWidth > scroller.clientWidth) scroller.scrollLeft = scroller.scrollWidth;
+  if (scroller && scroller.scrollWidth > scroller.clientWidth)
+    scroller.scrollLeft = scroller.scrollWidth;
   // 从某封信进来时，锚点可能在一个月前：默认停在最右就等于没锚定，得把这封信带到眼前。
   // ⚠️ 只挪横向滚动，不用 scrollIntoView —— 后者会连带滚外层页面，一进来页头就没了。
   if (mailOrigin && mailCenterState.journeyEventId && scroller) {
-    const anchorNode = Array.from(document.querySelectorAll<HTMLElement>("[data-mc-journey-event]"))
-      .find((node) => node.dataset.mcJourneyEvent === mailCenterState.journeyEventId);
+    const anchorNode = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-mc-journey-event]"),
+    ).find((node) => node.dataset.mcJourneyEvent === mailCenterState.journeyEventId);
     if (anchorNode) {
       const box = scroller.getBoundingClientRect();
       const target = anchorNode.getBoundingClientRect();
-      scroller.scrollLeft += (target.left + target.width / 2) - (box.left + box.width / 2);
+      scroller.scrollLeft += target.left + target.width / 2 - (box.left + box.width / 2);
     }
   }
 }
@@ -1104,8 +1282,12 @@ function selectMailCenterJourneyEvent(id: string) {
     node.classList.toggle("is-active", active);
     node.setAttribute("aria-pressed", String(active));
   });
-  document.querySelectorAll<HTMLElement>(".mc-flow-col.is-current").forEach((col) => col.classList.remove("is-current"));
-  const activeNode = document.querySelector<HTMLElement>(`[data-mc-journey-event="${id.replace(/"/g, '\\"')}"]`);
+  document
+    .querySelectorAll<HTMLElement>(".mc-flow-col.is-current")
+    .forEach((col) => col.classList.remove("is-current"));
+  const activeNode = document.querySelector<HTMLElement>(
+    `[data-mc-journey-event="${id.replace(/"/g, '\\"')}"]`,
+  );
   activeNode?.closest<HTMLElement>(".mc-flow-col")?.classList.add("is-current");
 }
 
@@ -1115,11 +1297,16 @@ function stepMailCenterJourney(delta: number) {
   if (!journey || !delta) return;
   const events = mcJourneySortedEvents(journey);
   const current = events.findIndex((event) => event.id === mailCenterState.journeyEventId);
-  const next = Math.min(events.length - 1, Math.max(0, (current < 0 ? events.length - 1 : current) + delta));
+  const next = Math.min(
+    events.length - 1,
+    Math.max(0, (current < 0 ? events.length - 1 : current) + delta),
+  );
   const target = events[next];
   if (!target || target.id === mailCenterState.journeyEventId) return;
   selectMailCenterJourneyEvent(target.id);
-  const node = document.querySelector<HTMLElement>(`[data-mc-journey-event="${target.id.replace(/"/g, '\\"')}"]`);
+  const node = document.querySelector<HTMLElement>(
+    `[data-mc-journey-event="${target.id.replace(/"/g, '\\"')}"]`,
+  );
   node?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
 }
 
@@ -1163,12 +1350,16 @@ function mcNodeTipHtml(event: MailCenterJourneyEvent) {
       </div>
     </div>
     ${event.subject ? `<div class="mc-tip-subject">${escapeHtml(event.subject)}</div>` : ""}
-    ${lines
-      ? `<pre class="mc-tip-body">${escapeHtml(lines)}</pre>`
-      : `<div class="mc-tip-body is-empty">${escapeHtml(event.detail || "这条事件没有邮件正文")}</div>`}
-    ${mailId
-      ? `<button class="mc-tip-go" type="button" data-mc-tip-locate="${escapeHtml(event.id)}">在邮件列表中打开 <span aria-hidden="true">→</span></button>`
-      : `<div class="mc-tip-none">这条没有邮件原文${event.channel === "email" ? "" : "（跟进记录 / 系统事件）"}</div>`}`;
+    ${
+      lines
+        ? `<pre class="mc-tip-body">${escapeHtml(lines)}</pre>`
+        : `<div class="mc-tip-body is-empty">${escapeHtml(event.detail || "这条事件没有邮件正文")}</div>`
+    }
+    ${
+      mailId
+        ? `<button class="mc-tip-go" type="button" data-mc-tip-locate="${escapeHtml(event.id)}">在邮件列表中打开 <span aria-hidden="true">→</span></button>`
+        : `<div class="mc-tip-none">这条没有邮件原文${event.channel === "email" ? "" : "（跟进记录 / 系统事件）"}</div>`
+    }`;
 }
 
 function ensureMcNodeTip() {
@@ -1198,10 +1389,14 @@ function placeMcNodeTip(node: HTMLElement) {
   const width = Math.min(360, Math.max(220, window.innerWidth - 24));
   tip.style.width = `${width}px`;
   const height = tip.offsetHeight || 180;
-  const left = Math.max(12, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 12));
+  const left = Math.max(
+    12,
+    Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 12),
+  );
   // 优先往上弹（节点在图里，上方空间更富裕）；贴着顶边时改弹到下方
   const above = rect.top - height - 14;
-  const top = above >= 8 ? above : Math.min(rect.bottom + 14, Math.max(8, window.innerHeight - height - 12));
+  const top =
+    above >= 8 ? above : Math.min(rect.bottom + 14, Math.max(8, window.innerHeight - height - 12));
   tip.style.left = `${left}px`;
   tip.style.top = `${top}px`;
 }
@@ -1238,19 +1433,32 @@ function hideMcNodeTip(delay = 150) {
 function bindMcNodeTipGlobal() {
   if (mcNodeTipBound) return;
   mcNodeTipBound = true;
-  document.addEventListener("scroll", () => {
-    if (!mcNodeTipEl || mcNodeTipEl.hidden) return;
-    const anchor = mcNodeTipAnchor;
-    if (!anchor || !anchor.isConnected) { hideMcNodeTip(0); return; }
-    const rect = anchor.getBoundingClientRect();
-    if (rect.bottom < 0 || rect.top > window.innerHeight || rect.right < 0 || rect.left > window.innerWidth) {
-      hideMcNodeTip(0);
-      return;
-    }
-    placeMcNodeTip(anchor);
-  }, true);
+  document.addEventListener(
+    "scroll",
+    () => {
+      if (!mcNodeTipEl || mcNodeTipEl.hidden) return;
+      const anchor = mcNodeTipAnchor;
+      if (!anchor || !anchor.isConnected) {
+        hideMcNodeTip(0);
+        return;
+      }
+      const rect = anchor.getBoundingClientRect();
+      if (
+        rect.bottom < 0 ||
+        rect.top > window.innerHeight ||
+        rect.right < 0 ||
+        rect.left > window.innerWidth
+      ) {
+        hideMcNodeTip(0);
+        return;
+      }
+      placeMcNodeTip(anchor);
+    },
+    true,
+  );
   window.addEventListener("resize", () => {
-    if (mcNodeTipEl && !mcNodeTipEl.hidden && mcNodeTipAnchor?.isConnected) placeMcNodeTip(mcNodeTipAnchor);
+    if (mcNodeTipEl && !mcNodeTipEl.hidden && mcNodeTipAnchor?.isConnected)
+      placeMcNodeTip(mcNodeTipAnchor);
     else hideMcNodeTip(0);
   });
 }
@@ -1267,8 +1475,12 @@ async function toggleMailCenterJourneyBody(eventId: string, button: HTMLElement)
   if (!event?.mailId || !String(event.preview || "").endsWith("…")) return;
   box.dataset.fullLoaded = "1";
   try {
-    const result = await api<{ message: MailCenterMessage }>(`/api/mail-center/messages/${encodeURIComponent(event.mailId)}`);
-    const body = String(result.message?.bodyText || "").trim().replace(/\n{3,}/g, "\n\n");
+    const result = await api<{ message: MailCenterMessage }>(
+      `/api/mail-center/messages/${encodeURIComponent(event.mailId)}`,
+    );
+    const body = String(result.message?.bodyText || "")
+      .trim()
+      .replace(/\n{3,}/g, "\n\n");
     // 正文可能比卡片高得多，给个上限：这里要看的是「信里说了什么」，不是归档原件
     if (body) text.textContent = body.length > 4000 ? `${body.slice(0, 4000)}…` : body;
   } catch {
@@ -1326,18 +1538,38 @@ function mailCenterToolSections(): MailCenterToolSection[] {
       note: "每天都会点到的三个动作",
       items: [
         {
-          key: "tracking", name: "邮件追踪", desc: "快速知晓邮件阅读状态", color: "#12a594", icon: "chart", featured: true,
-          run: () => activateNavView("email-return-flow")
+          key: "tracking",
+          name: "邮件追踪",
+          desc: "快速知晓邮件阅读状态",
+          color: "#12a594",
+          icon: "chart",
+          featured: true,
+          run: () => activateNavView("email-return-flow"),
         },
         {
-          key: "assist-draft", name: "智能助手", desc: "一句话解决写邮件、总结邮件", color: "#7c5cff", icon: "ai", badge: "AI", featured: true,
-          run: () => openMailCenterAssist("draft")
+          key: "assist-draft",
+          name: "智能助手",
+          desc: "一句话解决写邮件、总结邮件",
+          color: "#7c5cff",
+          icon: "ai",
+          badge: "AI",
+          featured: true,
+          run: () => openMailCenterAssist("draft"),
         },
         {
-          key: "lookup", name: "客户邮箱速查", desc: "选客户，直接看他登记的邮箱和所有来信", color: "#378ADD", icon: "user", featured: true,
-          run: () => { mailCenterState.tab = "lookup"; renderMailCenterPage(); void loadMailCenterLookup(); }
-        }
-      ]
+          key: "lookup",
+          name: "客户邮箱速查",
+          desc: "选客户，直接看他登记的邮箱和所有来信",
+          color: "#378ADD",
+          icon: "user",
+          featured: true,
+          run: () => {
+            mailCenterState.tab = "lookup";
+            renderMailCenterPage();
+            void loadMailCenterLookup();
+          },
+        },
+      ],
     },
     {
       key: "agent",
@@ -1345,30 +1577,54 @@ function mailCenterToolSections(): MailCenterToolSection[] {
       note: "六种写法，都从当前这封邮件出发",
       items: [
         {
-          key: "assist-write", name: "AI 写信", desc: "按客户与场景输出高质量邮件内容", color: "#7c5cff", icon: "pen",
-          run: () => openMailCenterAssist("draft")
+          key: "assist-write",
+          name: "AI 写信",
+          desc: "按客户与场景输出高质量邮件内容",
+          color: "#7c5cff",
+          icon: "pen",
+          run: () => openMailCenterAssist("draft"),
         },
         {
-          key: "assist-summary", name: "AI 总结", desc: "快速总结邮件内容要点", color: "#4a8ef7", icon: "list",
-          run: () => openMailCenterAssist("summarize")
+          key: "assist-summary",
+          name: "AI 总结",
+          desc: "快速总结邮件内容要点",
+          color: "#4a8ef7",
+          icon: "list",
+          run: () => openMailCenterAssist("summarize"),
         },
         {
-          key: "assist-polish", name: "AI 润色", desc: "助力邮件内容质量提升", color: "#df8a2c", icon: "wand",
-          run: () => openMailCenterAssist("polish")
+          key: "assist-polish",
+          name: "AI 润色",
+          desc: "助力邮件内容质量提升",
+          color: "#df8a2c",
+          icon: "wand",
+          run: () => openMailCenterAssist("polish"),
         },
         {
-          key: "assist-continue", name: "AI 续写", desc: "自动续写邮件，让内容更完整", color: "#12a594", icon: "forward",
-          run: () => openMailCenterAssist("continue")
+          key: "assist-continue",
+          name: "AI 续写",
+          desc: "自动续写邮件，让内容更完整",
+          color: "#12a594",
+          icon: "forward",
+          run: () => openMailCenterAssist("continue"),
         },
         {
-          key: "assist-translate", name: "AI 翻译", desc: "高效精准的中英文互译", color: "#2f9bb8", icon: "translate",
-          run: () => openMailCenterAssist("translate")
+          key: "assist-translate",
+          name: "AI 翻译",
+          desc: "高效精准的中英文互译",
+          color: "#2f9bb8",
+          icon: "translate",
+          run: () => openMailCenterAssist("translate"),
         },
         {
-          key: "assist-optimize", name: "AI 英文优化", desc: "英语邮件写作不再烦恼", color: "#dd5878", icon: "globe",
-          run: () => openMailCenterAssist("optimize")
-        }
-      ]
+          key: "assist-optimize",
+          name: "AI 英文优化",
+          desc: "英语邮件写作不再烦恼",
+          color: "#dd5878",
+          icon: "globe",
+          run: () => openMailCenterAssist("optimize"),
+        },
+      ],
     },
     {
       key: "mail",
@@ -1376,31 +1632,52 @@ function mailCenterToolSections(): MailCenterToolSection[] {
       note: "收件、发出与异常排查",
       items: [
         {
-          key: "inbox", name: "收件箱", desc: "按账号和方向筛邮件，点开即看正文", color: "#378ADD", icon: "inbox",
-          run: () => { mailCenterState.tab = "inbox"; mailCenterState.folder = "inbox"; renderMailCenterPage(); void loadMailCenterMessages(); }
+          key: "inbox",
+          name: "收件箱",
+          desc: "按账号和方向筛邮件，点开即看正文",
+          color: "#378ADD",
+          icon: "inbox",
+          run: () => {
+            mailCenterState.tab = "inbox";
+            mailCenterState.folder = "inbox";
+            renderMailCenterPage();
+            void loadMailCenterMessages();
+          },
         },
         {
-          key: "unread", name: "只看客户来信", desc: "过滤掉通知与营销邮件，只看对方说的话", color: "#1f9d8f", icon: "reply",
+          key: "unread",
+          name: "只看客户来信",
+          desc: "过滤掉通知与营销邮件，只看对方说的话",
+          color: "#1f9d8f",
+          icon: "reply",
           run: () => {
             mailCenterState.tab = "inbox";
             mailCenterState.folder = "inbox";
             mailCenterState.direction = "inbound";
             renderMailCenterPage();
             void loadMailCenterMessages();
-          }
+          },
         },
         {
-          key: "sent", name: "已发送", desc: "我方发出去的信，含网页端直接回的", color: "#5b7591", icon: "send",
+          key: "sent",
+          name: "已发送",
+          desc: "我方发出去的信，含网页端直接回的",
+          color: "#5b7591",
+          icon: "send",
           run: () => {
             mailCenterState.tab = "inbox";
             mailCenterState.folder = "sent";
             mailCenterState.direction = "";
             renderMailCenterPage();
             void loadMailCenterMessages();
-          }
+          },
         },
         {
-          key: "bounce", name: "退信排查", desc: "列出退信、投递失败与无法送达的通知", color: "#d94a6a", icon: "alert",
+          key: "bounce",
+          name: "退信排查",
+          desc: "列出退信、投递失败与无法送达的通知",
+          color: "#d94a6a",
+          icon: "alert",
           run: () => {
             mailCenterState.tab = "inbox";
             mailCenterState.folder = "inbox";
@@ -1408,10 +1685,10 @@ function mailCenterToolSections(): MailCenterToolSection[] {
             mailCenterState.keyword = "undeliverable";
             renderMailCenterPage();
             void loadMailCenterMessages();
-          }
-        }
-      ]
-    }
+          },
+        },
+      ],
+    },
   ];
 }
 
@@ -1424,7 +1701,9 @@ function mcToolRecentKeys(): string[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(MC_TOOL_RECENT_KEY) || "[]");
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((key): key is string => typeof key === "string" && Boolean(key)).slice(0, 6);
+    return parsed
+      .filter((key): key is string => typeof key === "string" && Boolean(key))
+      .slice(0, 6);
   } catch {
     return [];
   }
@@ -1487,7 +1766,7 @@ function renderMailCenterToolResults() {
       ...section,
       items: needle
         ? section.items.filter((item) => `${item.name} ${item.desc}`.toLowerCase().includes(needle))
-        : section.items
+        : section.items,
     }))
     .filter((section) => section.items.length);
 
@@ -1499,19 +1778,26 @@ function renderMailCenterToolResults() {
     ? `<section class="mc-tool-recent">
         <span class="mc-tool-recent-label">${mcIcon("clock")}最近使用</span>
         <div class="mc-tool-recent-list">
-          ${recent.map((item) => `<button type="button" class="mc-tool-pill" data-mc-tool="${escapeHtml(item.key)}" style="--mc-tool-color:${item.color}">
+          ${recent
+            .map(
+              (
+                item,
+              ) => `<button type="button" class="mc-tool-pill" data-mc-tool="${escapeHtml(item.key)}" style="--mc-tool-color:${item.color}">
             <span class="mc-tool-pill-icon">${mcIcon(item.icon)}</span>${escapeHtml(item.name)}
-          </button>`).join("")}
+          </button>`,
+            )
+            .join("")}
         </div>
         <button class="mc-tool-link" type="button" data-mc-tool-clear>清空</button>
       </section>`
     : "";
 
   let index = 0;
-  const html = sections.map((section) => {
-    // 推荐位是横排大卡：一屏 3 个，跟下面 4 列的小卡不是同一种网格
-    const hero = Boolean(section.items[0]?.featured);
-    return `
+  const html = sections
+    .map((section) => {
+      // 推荐位是横排大卡：一屏 3 个，跟下面 4 列的小卡不是同一种网格
+      const hero = Boolean(section.items[0]?.featured);
+      return `
     <section class="mc-tool-section">
       <div class="mc-tool-section-head">
         <b>${escapeHtml(section.title)}</b>
@@ -1519,9 +1805,10 @@ function renderMailCenterToolResults() {
         <i aria-hidden="true"></i>
       </div>
       <div class="mc-tool-grid ${hero ? "mc-tool-hero-grid" : ""}">
-        ${section.items.map((item) => {
-          const order = index++;
-          return `<button class="mc-tool ${item.featured ? "is-featured" : ""}" type="button" data-mc-tool="${escapeHtml(item.key)}" style="--mc-tool-color:${item.color};--mc-i:${order}">
+        ${section.items
+          .map((item) => {
+            const order = index++;
+            return `<button class="mc-tool ${item.featured ? "is-featured" : ""}" type="button" data-mc-tool="${escapeHtml(item.key)}" style="--mc-tool-color:${item.color};--mc-i:${order}">
             <span class="mc-tool-icon">${mcIcon(item.icon)}</span>
             <span class="mc-tool-body">
               <b>${mcToolHighlight(item.name, keyword)}${item.badge ? `<em>${escapeHtml(item.badge)}</em>` : ""}</b>
@@ -1529,10 +1816,12 @@ function renderMailCenterToolResults() {
             </span>
             <span class="mc-tool-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 16.5 16.5 7.5"/><path d="M9.5 7.5h7v7"/></svg></span>
           </button>`;
-        }).join("")}
+          })
+          .join("")}
       </div>
     </section>`;
-  }).join("");
+    })
+    .join("");
 
   const empty = `<div class="mc-tool-empty">
     <span class="mc-tool-empty-icon">${mcIcon("search")}</span>
@@ -1555,31 +1844,48 @@ function renderMailCenterToolResults() {
 // ⚠️ 这是邮件中心里唯一会把正文交给模型的地方（本机 CLI，用户点「生成」才触发），
 // 界面必须写清楚，结果也不落库、不自动发送。
 
-const MC_ASSIST_ACTIONS: Array<{ key: MailAssistAction; label: string; hint: string; placeholder: string }> = [
+const MC_ASSIST_ACTIONS: Array<{
+  key: MailAssistAction;
+  label: string;
+  hint: string;
+  placeholder: string;
+}> = [
   {
-    key: "draft", label: "AI 写信", hint: "按要点写一封可直接发出的邮件",
-    placeholder: "写给谁、想说什么。例如：DENSI 询 2000 台，先确认型号与交期，语气客气但不催"
+    key: "draft",
+    label: "AI 写信",
+    hint: "按要点写一封可直接发出的邮件",
+    placeholder: "写给谁、想说什么。例如：DENSI 询 2000 台，先确认型号与交期，语气客气但不催",
   },
   {
-    key: "summarize", label: "AI 总结", hint: "长邮件压成几条要点",
-    placeholder: "粘贴客户来信，或在收件箱里选一封再点进来"
+    key: "summarize",
+    label: "AI 总结",
+    hint: "长邮件压成几条要点",
+    placeholder: "粘贴客户来信，或在收件箱里选一封再点进来",
   },
   {
-    key: "polish", label: "AI 润色", hint: "措辞更清楚、更专业，不增删事实",
-    placeholder: "粘贴你写好的邮件，我改措辞不改意思"
+    key: "polish",
+    label: "AI 润色",
+    hint: "措辞更清楚、更专业，不增删事实",
+    placeholder: "粘贴你写好的邮件，我改措辞不改意思",
   },
   {
-    key: "continue", label: "AI 续写", hint: "从断点接着写完",
-    placeholder: "粘贴写到一半的邮件，我接着往下写"
+    key: "continue",
+    label: "AI 续写",
+    hint: "从断点接着写完",
+    placeholder: "粘贴写到一半的邮件，我接着往下写",
   },
   {
-    key: "translate", label: "AI 翻译", hint: "中英互译，保留结构与数字",
-    placeholder: "中文自动译成英文，英文自动译成中文"
+    key: "translate",
+    label: "AI 翻译",
+    hint: "中英互译，保留结构与数字",
+    placeholder: "中文自动译成英文，英文自动译成中文",
   },
   {
-    key: "optimize", label: "AI 英文优化", hint: "改成地道商务英语，去掉中式表达",
-    placeholder: "粘贴英文草稿，我改成母语级的商务表达"
-  }
+    key: "optimize",
+    label: "AI 英文优化",
+    hint: "改成地道商务英语，去掉中式表达",
+    placeholder: "粘贴英文草稿，我改成母语级的商务表达",
+  },
 ];
 
 function mcAssistMeta(action: MailAssistAction) {
@@ -1639,10 +1945,12 @@ function renderMailCenterAssist() {
   const action = mailCenterState.assistAction;
   const meta = mcAssistMeta(action);
   const source = mailCenterState.assistSource;
-  const tabs = MC_ASSIST_ACTIONS.map((item) => `
+  const tabs = MC_ASSIST_ACTIONS.map(
+    (item) => `
     <button type="button" class="mc-assist-tab ${item.key === action ? "is-active" : ""}" data-mc-assist-action="${item.key}" aria-pressed="${item.key === action}">
       ${item.label}
-    </button>`).join("");
+    </button>`,
+  ).join("");
 
   mount.innerHTML = `
     <div class="mc-assist-mask" data-mc-assist-close></div>
@@ -1658,11 +1966,15 @@ function renderMailCenterAssist() {
         </button>
       </header>
       <div class="mc-assist-tabs" role="tablist" aria-label="AI 动作">${tabs}</div>
-      ${action === "draft" ? `<div class="mc-assist-lang">
+      ${
+        action === "draft"
+          ? `<div class="mc-assist-lang">
         <span>写成</span>
         <button type="button" class="${mailCenterState.assistLang === "en" ? "is-active" : ""}" data-mc-assist-lang="en">英文</button>
         <button type="button" class="${mailCenterState.assistLang === "zh" ? "is-active" : ""}" data-mc-assist-lang="zh">中文</button>
-      </div>` : ""}
+      </div>`
+          : ""
+      }
       <div class="mc-assist-field">
         <div class="mc-assist-field-head">
           <b>${action === "draft" ? "这封信要说什么" : "要处理的邮件内容"}</b>
@@ -1728,11 +2040,12 @@ async function runMailCenterAssist() {
         action: mailCenterState.assistAction,
         text,
         messageId: mailCenterState.assistMessageId,
-        lang: mailCenterState.assistLang
-      })
+        lang: mailCenterState.assistLang,
+      }),
     });
     mailCenterState.assistResult = mcPlainText(result.text || "").trim();
-    if (!mailCenterState.assistResult) mailCenterState.assistError = "模型返回了空内容，换个动作或补几句素材再试";
+    if (!mailCenterState.assistResult)
+      mailCenterState.assistError = "模型返回了空内容，换个动作或补几句素材再试";
   } catch (error) {
     mailCenterState.assistError = error instanceof Error ? error.message : "AI 生成失败";
   } finally {
@@ -1754,7 +2067,9 @@ function refreshMailCenterAssistOut() {
 
 /** 把当前选中邮件的正文抓进抽屉；没选就如实说一句 */
 function pullMailCenterAssistMessage() {
-  const message = mailCenterState.activeMessage || mailCenterState.messages.find((item) => item.id === mailCenterState.activeMessageId);
+  const message =
+    mailCenterState.activeMessage ||
+    mailCenterState.messages.find((item) => item.id === mailCenterState.activeMessageId);
   if (!message) {
     toast("收件箱里还没选中邮件", "error");
     return;
@@ -1787,7 +2102,6 @@ async function copyMailCenterAssistResult() {
   }
 }
 
-
 // ── 数据加载 ────────────────────────────────────────────────────────────────
 
 export async function loadMailCenter(options: { silent?: boolean } = {}) {
@@ -1802,7 +2116,8 @@ export async function loadMailCenter(options: { silent?: boolean } = {}) {
     if (!mailCenterState.loaded) mailCenterState.loaded = true;
     renderMailCenterPage();
     if (mailCenterState.tab === "inbox") await loadMailCenterMessages({ silent: true });
-    if (mailCenterState.tab === "lookup" || mailCenterState.tab === "journey") await loadMailCenterLookup({ silent: true });
+    if (mailCenterState.tab === "lookup" || mailCenterState.tab === "journey")
+      await loadMailCenterLookup({ silent: true });
     if (mailCenterState.journeyKey) {
       // 键里带视角前缀：entity=客户档案 / person=发信人 / thread=单封线程
       const [kind, ...rest] = mailCenterState.journeyKey.split(":");
@@ -1814,7 +2129,8 @@ export async function loadMailCenter(options: { silent?: boolean } = {}) {
     }
     updateMailCenterNavBadge();
   } catch (error) {
-    if (!options.silent) toast(error instanceof Error ? error.message : "邮件中心加载失败", "error");
+    if (!options.silent)
+      toast(error instanceof Error ? error.message : "邮件中心加载失败", "error");
     page.innerHTML = `<div class="mc-empty"><b>邮件中心加载失败</b><span>${escapeHtml(error instanceof Error ? error.message : "未知错误")}</span><button class="btn" type="button" data-mc-action="reload">重试</button></div>`;
     bindMailCenterPage();
   }
@@ -1824,8 +2140,10 @@ async function loadMailCenterAccounts() {
   const result = await api<{ accounts: MailCenterAccount[] }>("/api/mail-center/accounts");
   mailCenterState.accounts = result.accounts || [];
   // 账号被删掉后筛选条件还留着，会让收件箱永远空着（且界面上找不到原因）
-  if (mailCenterState.activeAccountId
-    && !mailCenterState.accounts.some((account) => account.id === mailCenterState.activeAccountId)) {
+  if (
+    mailCenterState.activeAccountId &&
+    !mailCenterState.accounts.some((account) => account.id === mailCenterState.activeAccountId)
+  ) {
     mailCenterState.activeAccountId = "";
   }
   const list = qs<HTMLElement>("#mcAccountList");
@@ -1836,7 +2154,10 @@ async function loadMailCenterAccounts() {
 function updateMailCenterNavBadge() {
   const badge = qs<HTMLElement>("#mailCenterNavUnread");
   if (!badge) return;
-  const unread = mailCenterState.accounts.reduce((sum, account) => sum + Number(account.unreadMessages || 0), 0);
+  const unread = mailCenterState.accounts.reduce(
+    (sum, account) => sum + Number(account.unreadMessages || 0),
+    0,
+  );
   badge.textContent = unread > 99 ? "99+" : String(unread);
   badge.hidden = unread <= 0;
 }
@@ -1844,9 +2165,9 @@ function updateMailCenterNavBadge() {
 async function loadMailCenterFolders() {
   const params = new URLSearchParams();
   if (mailCenterState.activeAccountId) params.set("mailboxId", mailCenterState.activeAccountId);
-  const result = await api<{ folders: Array<{ kind: string; label: string; total: number; unread: number }> }>(
-    `/api/mail-center/folders?${params.toString()}`
-  );
+  const result = await api<{
+    folders: Array<{ kind: string; label: string; total: number; unread: number }>;
+  }>(`/api/mail-center/folders?${params.toString()}`);
   mailCenterState.folders = result.folders || [];
   const tabs = qs<HTMLElement>(".mc-folders");
   if (tabs) tabs.innerHTML = renderMailCenterFolderTabs();
@@ -1860,15 +2181,20 @@ async function loadMailCenterMessages(options: { silent?: boolean; focusId?: str
     const params = new URLSearchParams({ limit: "40", folder: mailCenterState.folder || "inbox" });
     if (mailCenterState.activeAccountId) params.set("mailboxId", mailCenterState.activeAccountId);
     // 已发送里全是自己发出的信，方向筛选没有意义
-    if (mailCenterState.folder !== "sent" && mailCenterState.direction) params.set("direction", mailCenterState.direction);
+    if (mailCenterState.folder !== "sent" && mailCenterState.direction)
+      params.set("direction", mailCenterState.direction);
     if (mailCenterState.keyword.trim()) params.set("q", mailCenterState.keyword.trim());
     // 从交互旅程定位过来：这封信可能排在第 200 位，让服务端把这一行补进首屏
     if (options.focusId) params.set("focusId", options.focusId);
-    const result = await api<{ messages: MailCenterMessage[]; total: number }>(`/api/mail-center/messages?${params.toString()}`);
+    const result = await api<{ messages: MailCenterMessage[]; total: number }>(
+      `/api/mail-center/messages?${params.toString()}`,
+    );
     mailCenterState.messages = result.messages || [];
     mailCenterState.total = Number(result.total || 0);
-    if (mailCenterState.activeMessageId
-      && !mailCenterState.messages.some((message) => message.id === mailCenterState.activeMessageId)) {
+    if (
+      mailCenterState.activeMessageId &&
+      !mailCenterState.messages.some((message) => message.id === mailCenterState.activeMessageId)
+    ) {
       mailCenterState.activeMessage = null;
       mailCenterState.activeMessageId = "";
     }
@@ -1882,7 +2208,8 @@ async function loadMailCenterMessages(options: { silent?: boolean; focusId?: str
     }
     refreshMailCenterInboxTab();
   } catch (error) {
-    if (!options.silent) toast(error instanceof Error ? error.message : "邮件列表加载失败", "error");
+    if (!options.silent)
+      toast(error instanceof Error ? error.message : "邮件列表加载失败", "error");
   } finally {
     mailCenterState.loading = false;
     renderMailCenterMessageList();
@@ -1901,7 +2228,9 @@ async function openMailCenterMessage(id: string) {
   renderMailCenterMessageList();
   renderMailCenterMessageDetail();
   try {
-    const result = await api<{ message: MailCenterMessage }>(`/api/mail-center/messages/${encodeURIComponent(id)}`);
+    const result = await api<{ message: MailCenterMessage }>(
+      `/api/mail-center/messages/${encodeURIComponent(id)}`,
+    );
     if (mailCenterState.activeMessageId !== id) return;
     mailCenterState.activeMessage = result.message;
     renderMailCenterMessageDetail();
@@ -1909,7 +2238,10 @@ async function openMailCenterMessage(id: string) {
     if (target && !target.readAt) {
       target.readAt = new Date().toISOString();
       renderMailCenterMessageList();
-      void api(`/api/mail-center/messages/${encodeURIComponent(id)}/read`, { method: "POST", body: "{}" })
+      void api(`/api/mail-center/messages/${encodeURIComponent(id)}/read`, {
+        method: "POST",
+        body: "{}",
+      })
         .then(() => loadMailCenterAccounts())
         .catch(() => undefined);
     }
@@ -1936,9 +2268,10 @@ function selectMailCenterAccount(id: string) {
     // 范围徽章 / 筛选下拉 / 列表占位都在 tabBody 里
     renderMailCenterTabBody();
   }
-  toast(next
-    ? `已切到「${account?.label || account?.email}」，只看这个邮箱的邮件`
-    : "已切回全部邮箱", "info");
+  toast(
+    next ? `已切到「${account?.label || account?.email}」，只看这个邮箱的邮件` : "已切回全部邮箱",
+    "info",
+  );
   void loadMailCenterFolders().catch(() => undefined);
   if (mailCenterState.tab === "inbox") void loadMailCenterMessages({ silent: true });
 }
@@ -1960,10 +2293,13 @@ async function runMailCenterSync(accountId: string) {
   let lastError = "";
   for (const account of targets) {
     try {
-      const result = await api<{ summary: { saved: number } }>(`/api/mail-center/accounts/${encodeURIComponent(account.id)}/sync`, {
-        method: "POST",
-        body: "{}"
-      });
+      const result = await api<{ summary: { saved: number } }>(
+        `/api/mail-center/accounts/${encodeURIComponent(account.id)}/sync`,
+        {
+          method: "POST",
+          body: "{}",
+        },
+      );
       saved += Number(result.summary?.saved || 0);
     } catch (error) {
       failed += 1;
@@ -1988,18 +2324,30 @@ async function runMailCenterCheck(accountId: string) {
   const list = qs<HTMLElement>("#mcAccountList");
   if (list) list.innerHTML = renderMailCenterAccounts();
   try {
-    const result = await api<{ ok: boolean; host: string; inboxMessages: number; folders: Array<{ path: string }> }>(
-      `/api/mail-center/accounts/${encodeURIComponent(accountId)}/check`,
-      { method: "POST", body: "{}" }
-    );
-    openModal("邮箱体检结果", `
+    const result = await api<{
+      ok: boolean;
+      host: string;
+      inboxMessages: number;
+      folders: Array<{ path: string }>;
+    }>(`/api/mail-center/accounts/${encodeURIComponent(accountId)}/check`, {
+      method: "POST",
+      body: "{}",
+    });
+    openModal(
+      "邮箱体检结果",
+      `
       <div class="mc-form-note" style="margin-bottom:10px">
         <b>${escapeHtml(account.email)}</b> 连接正常。<br>
         IMAP 主机：${escapeHtml(result.host)} · 收件箱 ${result.inboxMessages} 封 · 可见文件夹 ${result.folders.length} 个
       </div>
       <div style="max-height:220px;overflow:auto;font-size:12px;color:#5b7591;line-height:1.9">
-        ${result.folders.slice(0, 20).map((folder) => `<div>${escapeHtml(folder.path)}</div>`).join("")}
-      </div>`, `<button class="btn primary" data-modal-close>知道了</button>`);
+        ${result.folders
+          .slice(0, 20)
+          .map((folder) => `<div>${escapeHtml(folder.path)}</div>`)
+          .join("")}
+      </div>`,
+      `<button class="btn primary" data-modal-close>知道了</button>`,
+    );
     qsa<HTMLElement>("[data-modal-close]", qs("#appModal") || document).forEach((node) => {
       node.addEventListener("click", closeModal);
     });
@@ -2017,7 +2365,9 @@ async function loadMailCenterLookup(options: { silent?: boolean } = {}) {
   renderMailCenterJourneyList();
   try {
     const params = new URLSearchParams({ q: mailCenterState.lookupKeyword.trim(), withMail: "1" });
-    const result = await api<{ items: MailCenterCustomerItem[] }>(`/api/mail-center/customers?${params.toString()}`);
+    const result = await api<{ items: MailCenterCustomerItem[] }>(
+      `/api/mail-center/customers?${params.toString()}`,
+    );
     mailCenterState.lookupItems = result.items || [];
   } catch (error) {
     if (!options.silent) toast(error instanceof Error ? error.message : "客户检索失败", "error");
@@ -2035,7 +2385,7 @@ async function openMailCenterCustomer(entityType: string, entityId: string) {
   renderMailCenterLookupDetail();
   try {
     const result = await api<MailCenterCustomerDetail>(
-      `/api/mail-center/customer/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`
+      `/api/mail-center/customer/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`,
     );
     if (mailCenterState.lookupActive !== `${entityType}:${entityId}`) return;
     mailCenterState.lookupDetail = result;
@@ -2056,7 +2406,7 @@ async function loadMailCenterJourney(entityType: string, entityId: string) {
   renderMailCenterJourneyDetail();
   try {
     const result = await api<MailCenterJourney>(
-      `/api/mail-center/journey/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`
+      `/api/mail-center/journey/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`,
     );
     if (mailCenterState.journeyKey !== key) return;
     mailCenterState.journey = result;
@@ -2077,7 +2427,10 @@ async function loadMailCenterJourney(entityType: string, entityId: string) {
  * 入口在邮件阅读栏的「形成旅程」按钮上 —— 原先只有归属了客户的信才能看旅程，
  * 没有归属的来信（新客户、退信、陌生询盘）就断在收件箱里了。
  */
-async function loadMailCenterMessageJourney(messageId: string, scope: "person" | "thread" = "person") {
+async function loadMailCenterMessageJourney(
+  messageId: string,
+  scope: "person" | "thread" = "person",
+) {
   if (!messageId) return;
   // 两个视角各自缓存键：切回「发信人」时不会被线程请求的返回盖掉
   const key = `${scope}:${messageId}`;
@@ -2096,13 +2449,12 @@ async function loadMailCenterMessageJourney(messageId: string, scope: "person" |
   void loadMailCenterLookup({ silent: true });
   try {
     const result = await api<MailCenterJourney>(
-      `/api/mail-center/journey/message/${encodeURIComponent(messageId)}?scope=${scope}`
+      `/api/mail-center/journey/message/${encodeURIComponent(messageId)}?scope=${scope}`,
     );
     if (mailCenterState.journeyKey !== key) return;
     mailCenterState.journey = result;
-    mailCenterState.journeyEventId = result.anchorEventId
-      || result.events.find((event) => event.mailId === messageId)?.id
-      || "";
+    mailCenterState.journeyEventId =
+      result.anchorEventId || result.events.find((event) => event.mailId === messageId)?.id || "";
     refreshMailCenterJourneyHint();
   } catch (error) {
     toast(error instanceof Error ? error.message : "旅程加载失败", "error");
@@ -2136,9 +2488,10 @@ function scrollMailCenterJourneyIntoView() {
 /** 从「邮件起点」的旅程回到那封信：按方向落回收件箱/已发送，再定位 */
 function backToJourneySourceMail() {
   const journey = mailCenterState.journey;
-  const anchorId = journey?.anchorEventId
-    || journey?.events.find((event) => event.mailId === journey?.anchorMailId)?.id
-    || "";
+  const anchorId =
+    journey?.anchorEventId ||
+    journey?.events.find((event) => event.mailId === journey?.anchorMailId)?.id ||
+    "";
   if (anchorId) {
     void locateMailCenterJourneyEvent(anchorId);
     return;
@@ -2152,14 +2505,20 @@ function backToJourneySourceMail() {
   mailCenterState.locatedMessageId = mailId;
   renderMailCenterPage();
   renderMailSectionNav();
-  void loadMailCenterMessages({ silent: true, focusId: mailId }).then(() => openMailCenterMessage(mailId));
+  void loadMailCenterMessages({ silent: true, focusId: mailId }).then(() =>
+    openMailCenterMessage(mailId),
+  );
 }
 
 /** 署名尾缀：优先用当前发件邮箱的专属尾缀（account.signature），其次个人设置里维护的
  *  邮件签名（emailSignature），都没设置才回落账号名+邮箱；随正文一起可编辑（富文本编辑器用 HTML 形态） */
 function mcComposeSignatureLines(account: MailCenterAccount | undefined) {
   const custom = (account?.signature || state.user?.emailSignature || "").trim();
-  if (custom) return custom.split(/\r?\n/).slice(0, 20).filter((line) => line.trim());
+  if (custom)
+    return custom
+      .split(/\r?\n/)
+      .slice(0, 20)
+      .filter((line) => line.trim());
   return [account?.fromName?.trim() || "", account?.email || ""].filter(Boolean);
 }
 
@@ -2182,10 +2541,15 @@ function mcSignatureInnerHtml(account: MailCenterAccount | undefined) {
  * - 清空 = 该邮箱不再有专属尾缀，回落「邮箱设置 → 邮件签名」的账号级签名
  */
 function openComposeSignatureModal(account: MailCenterAccount | undefined) {
-  if (!account) { toast("先选择发件邮箱", "error"); return; }
+  if (!account) {
+    toast("先选择发件邮箱", "error");
+    return;
+  }
   const current = (account.signature || "").trim();
   const fallback = (state.user?.emailSignature || "").trim();
-  openModal("设置署名尾缀", `
+  openModal(
+    "设置署名尾缀",
+    `
     <div class="form-grid">
       <div class="form-field full">
         <label>${escapeHtml(account.label || account.email)} 的署名尾缀</label>
@@ -2193,9 +2557,15 @@ function openComposeSignatureModal(account: MailCenterAccount | undefined) {
         <small>每行一段，会原样带在正文末尾（前面自动加 -- 分隔线）。留空 = 沿用账号级邮件签名${fallback ? `（当前：${escapeHtml(fallback.split("\n")[0] || "已设置")}）` : "（当前未设置）"}，切换发件邮箱时尾缀跟着换。</small>
       </div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="mcSignatureSaveButton">保存并更新正文</button>`, { closeOnBackdrop: false });
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="mcSignatureSaveButton">保存并更新正文</button>`,
+    { closeOnBackdrop: false },
+  );
   qsa("[data-modal-close]").forEach((node) => node.addEventListener("click", closeModal));
-  qs<HTMLButtonElement>("#mcSignatureSaveButton")?.addEventListener("click", (event) => void saveComposeSignature(event.currentTarget as HTMLButtonElement, account));
+  qs<HTMLButtonElement>("#mcSignatureSaveButton")?.addEventListener(
+    "click",
+    (event) => void saveComposeSignature(event.currentTarget as HTMLButtonElement, account),
+  );
 }
 
 async function saveComposeSignature(button: HTMLButtonElement, account: MailCenterAccount) {
@@ -2204,7 +2574,7 @@ async function saveComposeSignature(button: HTMLButtonElement, account: MailCent
   try {
     await api(`/api/sender-mailboxes/${encodeURIComponent(account.id)}/signature`, {
       method: "PATCH",
-      body: JSON.stringify({ signature })
+      body: JSON.stringify({ signature }),
     });
     account.signature = signature;
     account.fromName = account.fromName || "";
@@ -2217,7 +2587,10 @@ async function saveComposeSignature(button: HTMLButtonElement, account: MailCent
         if (inner) block.innerHTML = inner;
         else block.remove();
       } else if (inner) {
-        editor.insertAdjacentHTML("beforeend", `<div class="mc-signature" data-mc-signature="1">${inner}</div>`);
+        editor.insertAdjacentHTML(
+          "beforeend",
+          `<div class="mc-signature" data-mc-signature="1">${inner}</div>`,
+        );
       }
       mcComposeDraftSaveSoon();
     }
@@ -2239,15 +2612,18 @@ const MC_REPLY_DRAFT_PREFIX = "gj_mc_reply_draft:";
 
 /** 当前写信界面的根节点：阅读栏整块写信 / 就地回复 / 右下浮窗（三者互斥） */
 function mcComposeRoot(): HTMLElement | null {
-  return document.getElementById("mcComposePane")
-    || document.getElementById("mcComposeInline")
-    || document.getElementById("mcComposeDrawer");
+  return (
+    document.getElementById("mcComposePane") ||
+    document.getElementById("mcComposeInline") ||
+    document.getElementById("mcComposeDrawer")
+  );
 }
 
 /** 当前写信界面的草稿落在哪个 key：回复/转发（按原信 id）或新写信 */
 function mcComposeDraftKey() {
   // 回复已与写信共用 #mcComposePane，靠 data-mc-for-message 区分；旧的就地回复卡仍兼容
-  const root = document.getElementById("mcComposePane") || document.getElementById("mcComposeInline");
+  const root =
+    document.getElementById("mcComposePane") || document.getElementById("mcComposeInline");
   const forMessage = root?.dataset.mcForMessage || "";
   return forMessage ? MC_REPLY_DRAFT_PREFIX + forMessage : MC_DRAFT_KEY;
 }
@@ -2256,12 +2632,20 @@ const MC_ATTACH_MAX_ONE = 8 * 1024 * 1024;
 /** 附件按 base64 上传，体积会膨胀 4/3；整包 JSON 的预算要和后端 mail-center 那档对齐。 */
 const MC_SEND_BODY_BUDGET = 18 * 1024 * 1024;
 
-interface McComposeAttachment { filename: string; size: number; contentBase64: string; contentType: string }
+interface McComposeAttachment {
+  filename: string;
+  size: number;
+  contentBase64: string;
+  contentType: string;
+}
 let mcComposeAttachments: McComposeAttachment[] = [];
 let mcComposeDraftTimer = 0;
 
 function mcSplitEmailText(raw: string) {
-  return raw.split(/[,;\s]+/).map((item) => item.trim()).filter(Boolean);
+  return raw
+    .split(/[,;\s]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 /** 只提交合法地址，返回留在输入框里的残余（不合法不打断输入） */
@@ -2296,7 +2680,10 @@ function mcChipsRender(box: HTMLElement) {
     remove.title = "移除";
     remove.textContent = "×";
     remove.addEventListener("click", () => {
-      mcChipsTokens.set(box, (mcChipsTokens.get(box) || []).filter((item) => item !== token));
+      mcChipsTokens.set(
+        box,
+        (mcChipsTokens.get(box) || []).filter((item) => item !== token),
+      );
       mcChipsRender(box);
       mcComposeDraftSaveSoon();
     });
@@ -2322,7 +2709,9 @@ let mcContactPool: Array<{ email: string; label: string }> | null = null;
 async function mcEnsureContactPool() {
   if (mcContactPool) return;
   try {
-    const result = await api<{ items: MailCenterCustomerItem[] }>("/api/mail-center/customers?withMail=1");
+    const result = await api<{ items: MailCenterCustomerItem[] }>(
+      "/api/mail-center/customers?withMail=1",
+    );
     const pool = new Map<string, string>();
     for (const item of result.items || []) {
       const key = (item.email || "").trim().toLowerCase();
@@ -2349,16 +2738,27 @@ function mcContactSuggestions(query: string, exclude: string[]) {
   return out;
 }
 
-let mcSuggestState: { box: HTMLElement; items: Array<{ email: string; label: string }>; active: number; el: HTMLElement } | null = null;
+let mcSuggestState: {
+  box: HTMLElement;
+  items: Array<{ email: string; label: string }>;
+  active: number;
+  el: HTMLElement;
+} | null = null;
 
 function mcSuggestClose() {
-  if (mcSuggestState) { mcSuggestState.el.remove(); mcSuggestState = null; }
+  if (mcSuggestState) {
+    mcSuggestState.el.remove();
+    mcSuggestState = null;
+  }
 }
 
 function mcSuggestShow(box: HTMLElement, input: HTMLInputElement) {
   mcSuggestClose();
   const typed = mcSplitEmailText(input.value);
-  const items = mcContactSuggestions(typed[typed.length - 1] || "", [...(mcChipsTokens.get(box) || []), ...typed]);
+  const items = mcContactSuggestions(typed[typed.length - 1] || "", [
+    ...(mcChipsTokens.get(box) || []),
+    ...typed,
+  ]);
   if (!items.length) return;
   const el = document.createElement("div");
   el.className = "mc-suggest";
@@ -2390,7 +2790,8 @@ function mcSuggestShow(box: HTMLElement, input: HTMLInputElement) {
 
 function mcSuggestMove(delta: number) {
   if (!mcSuggestState) return;
-  mcSuggestState.active = (mcSuggestState.active + delta + mcSuggestState.items.length) % mcSuggestState.items.length;
+  mcSuggestState.active =
+    (mcSuggestState.active + delta + mcSuggestState.items.length) % mcSuggestState.items.length;
   mcSuggestState.el.querySelectorAll(".mc-suggest-item").forEach((node, index) => {
     node.classList.toggle("is-active", index === mcSuggestState!.active);
   });
@@ -2424,11 +2825,21 @@ function mcChipsInit(box: HTMLElement) {
       } else mcSuggestMove(1);
       return;
     }
-    if (event.key === "ArrowUp") { event.preventDefault(); mcSuggestMove(-1); return; }
-    if (event.key === "Escape") { mcSuggestClose(); return; }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      mcSuggestMove(-1);
+      return;
+    }
+    if (event.key === "Escape") {
+      mcSuggestClose();
+      return;
+    }
     if (event.key === "Enter") {
       event.preventDefault();
-      if (mcSuggestState && mcSuggestState.box === box && mcSuggestState.items.length) { mcSuggestPick(); return; }
+      if (mcSuggestState && mcSuggestState.box === box && mcSuggestState.items.length) {
+        mcSuggestPick();
+        return;
+      }
       input.value = mcChipsCommitValid(box, input.value);
       mcComposeDraftSaveSoon();
       return;
@@ -2461,7 +2872,9 @@ function mcChipsInit(box: HTMLElement) {
   });
   input.addEventListener("blur", () => {
     input.value = mcChipsCommitValid(box, input.value);
-    window.setTimeout(() => { if (mcSuggestState && mcSuggestState.box === box) mcSuggestClose(); }, 120);
+    window.setTimeout(() => {
+      if (mcSuggestState && mcSuggestState.box === box) mcSuggestClose();
+    }, 120);
     mcComposeDraftSaveSoon();
   });
 }
@@ -2484,7 +2897,7 @@ function mcComposeCollectDraft() {
     // 会话线程头（回复/转发时随草稿保存，恢复后发送仍能归进原会话）
     inReplyTo: root?.dataset.mcInReplyTo || "",
     references: root?.dataset.mcReferences || "",
-    ts: new Date().toISOString()
+    ts: new Date().toISOString(),
   };
 }
 
@@ -2507,8 +2920,13 @@ export function mcComposeDraftSaveNow() {
   } catch {
     // 正文里塞了大图（dataURL）可能超 localStorage 配额：去掉内嵌图再存一版
     try {
-      localStorage.setItem(draftKey, JSON.stringify({ ...draft, html: draft.html.replace(/<img[^>]*>/g, "") }));
-    } catch { /* 实在存不下就放弃，不影响编辑 */ }
+      localStorage.setItem(
+        draftKey,
+        JSON.stringify({ ...draft, html: draft.html.replace(/<img[^>]*>/g, "") }),
+      );
+    } catch {
+      /* 实在存不下就放弃，不影响编辑 */
+    }
   }
   const state = qs<HTMLElement>("#mcComposeDraftState");
   if (state) {
@@ -2588,10 +3006,13 @@ async function mcShrinkImage(file: File, maxSide: number, options?: { keepPng?: 
   let picked: { blob: Blob; ext: string } | null = jpeg ? { blob: jpeg, ext: "jpg" } : null;
   if (options?.keepPng) {
     const png = await encode("image/png");
-    if (png && png.size <= (jpeg?.size ?? Number.POSITIVE_INFINITY) * 1.5) picked = { blob: png, ext: "png" };
+    if (png && png.size <= (jpeg?.size ?? Number.POSITIVE_INFINITY) * 1.5)
+      picked = { blob: png, ext: "png" };
   }
   if (!picked || picked.blob.size >= file.size) return null;
-  return new File([picked.blob], mcImageFilename(file.name, picked.ext), { type: picked.blob.type });
+  return new File([picked.blob], mcImageFilename(file.name, picked.ext), {
+    type: picked.blob.type,
+  });
 }
 
 /** 附件：长边压到 1600px。GIF 不动（压了就变成一张静图），其余失败一律退回原文件。 */
@@ -2607,13 +3028,17 @@ async function mcPrepareAttachment(file: File) {
 function mcRenderAttachList() {
   const list = qs<HTMLElement>("#mcAttachList");
   if (!list) return;
-  list.innerHTML = mcComposeAttachments.map((item, index) => `
+  list.innerHTML = mcComposeAttachments
+    .map(
+      (item, index) => `
     <span class="mc-attach-chip" title="${escapeHtml(item.filename)}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
       <span class="mc-attach-name">${escapeHtml(item.filename)}</span>
       <small>${mcFormatSize(item.size)}</small>
       <button type="button" class="mc-attach-x" data-mc-attach-remove="${index}" title="移除附件">×</button>
-    </span>`).join("");
+    </span>`,
+    )
+    .join("");
   qsa<HTMLElement>("[data-mc-attach-remove]", list).forEach((node) => {
     node.addEventListener("click", () => {
       mcComposeAttachments.splice(Number(node.dataset.mcAttachRemove), 1);
@@ -2626,8 +3051,14 @@ async function mcAddComposeFiles(files: File[]) {
   for (const raw of files) {
     // 先压再算体积：限额和实际上传的都是压缩后的这一份
     const file = await mcPrepareAttachment(raw);
-    if (file.size > MC_ATTACH_MAX_ONE) { toast(`「${raw.name}」超过单文件 8MB 上限`, "error"); continue; }
-    if (mcComposeAttachments.reduce((sum, item) => sum + item.size, 0) + file.size > MC_ATTACH_MAX_TOTAL) {
+    if (file.size > MC_ATTACH_MAX_ONE) {
+      toast(`「${raw.name}」超过单文件 8MB 上限`, "error");
+      continue;
+    }
+    if (
+      mcComposeAttachments.reduce((sum, item) => sum + item.size, 0) + file.size >
+      MC_ATTACH_MAX_TOTAL
+    ) {
       toast("附件总大小超过 12MB 上限", "error");
       break;
     }
@@ -2636,14 +3067,20 @@ async function mcAddComposeFiles(files: File[]) {
       filename: file.name,
       size: file.size,
       contentBase64: "",
-      contentType: file.type || "application/octet-stream"
+      contentType: file.type || "application/octet-stream",
     };
     mcComposeAttachments.push(item);
     mcRenderAttachList();
-    if (compressed) toast(`「${raw.name}」已压到 ${mcFormatSize(file.size)}（原 ${mcFormatSize(raw.size)}）`, "info");
+    if (compressed)
+      toast(
+        `「${raw.name}」已压到 ${mcFormatSize(file.size)}（原 ${mcFormatSize(raw.size)}）`,
+        "info",
+      );
     try {
       const dataUrl = await mcReadFileAsDataUrl(file);
-      item.contentBase64 = dataUrl.includes(",") ? dataUrl.slice(dataUrl.indexOf(",") + 1) : dataUrl;
+      item.contentBase64 = dataUrl.includes(",")
+        ? dataUrl.slice(dataUrl.indexOf(",") + 1)
+        : dataUrl;
     } catch {
       toast(`「${file.name}」读取失败`, "error");
       mcComposeAttachments = mcComposeAttachments.filter((entry) => entry !== item);
@@ -2658,8 +3095,13 @@ function openMailCenterContactPicker() {
   const toBox = qs<HTMLElement>("#mcComposeToBox");
   const ccBox = qs<HTMLElement>("#mcComposeCcBox");
   const bccBox = qs<HTMLElement>("#mcComposeBccBox");
-  if (!toBox || !ccBox || !bccBox) { toast("写信界面已关闭", "warn"); return; }
-  openModal("从通讯录添加联系人", `
+  if (!toBox || !ccBox || !bccBox) {
+    toast("写信界面已关闭", "warn");
+    return;
+  }
+  openModal(
+    "从通讯录添加联系人",
+    `
     <div class="mc-picker">
       <div class="mc-picker-bar">
         <input id="mcPickerSearch" type="text" placeholder="搜公司、联系人或邮箱">
@@ -2672,7 +3114,8 @@ function openMailCenterContactPicker() {
       <div class="mc-picker-list" id="mcPickerList"><div class="mc-picker-loading">正在读取通讯录…</div></div>
       <div class="mc-picker-count" id="mcPickerCount"></div>
     </div>`,
-    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="mcPickerAdd">添加所选</button>`);
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="mcPickerAdd">添加所选</button>`,
+  );
   // 弹窗挂在 #appModal，不在 #mail-center 子树里，--mc-* 令牌必须自带
   qs("#appModal .modal")?.classList.add("mail-center-compose-modal");
   qsa<HTMLElement>("[data-modal-close]", qs("#appModal") || document).forEach((node) => {
@@ -2694,13 +3137,23 @@ function openMailCenterContactPicker() {
     const keyword = (searchInput?.value || "").trim().toLowerCase();
     const pool = mcContactPool || [];
     const rows = pool
-      .filter((item) => !keyword || item.email.toLowerCase().includes(keyword) || item.label.toLowerCase().includes(keyword))
-      .map((item) => `
+      .filter(
+        (item) =>
+          !keyword ||
+          item.email.toLowerCase().includes(keyword) ||
+          item.label.toLowerCase().includes(keyword),
+      )
+      .map(
+        (item) => `
         <label class="mc-picker-row">
           <input type="checkbox" value="${escapeHtml(item.email)}" ${picked.has(item.email) ? "checked" : ""}>
           <span class="mc-picker-row-text"><b>${escapeHtml(item.label || "（未命名）")}</b><small>${escapeHtml(item.email)}</small></span>
-        </label>`).join("");
-    listEl.innerHTML = rows || `<div class="mc-picker-loading">${keyword ? "没有匹配的联系人" : "通讯录是空的：先把客户/线索登记上邮箱"}</div>`;
+        </label>`,
+      )
+      .join("");
+    listEl.innerHTML =
+      rows ||
+      `<div class="mc-picker-loading">${keyword ? "没有匹配的联系人" : "通讯录是空的：先把客户/线索登记上邮箱"}</div>`;
     updateCount();
   };
   listEl?.addEventListener("change", (event) => {
@@ -2714,20 +3167,28 @@ function openMailCenterContactPicker() {
   void mcEnsureContactPool().then(renderList);
   qs("#mcPickerAdd")?.addEventListener("click", () => {
     const pickedEmails = Array.from(picked);
-    if (!pickedEmails.length) { toast("先勾选要添加的联系人", "warn"); return; }
+    if (!pickedEmails.length) {
+      toast("先勾选要添加的联系人", "warn");
+      return;
+    }
     const target = qs<HTMLSelectElement>("#mcPickerTarget")?.value || "to";
     const box = target === "cc" ? ccBox : target === "bcc" ? bccBox : toBox;
     const merged = Array.from(new Set([...(mcChipsTokens.get(box) || []), ...pickedEmails]));
     mcChipsSetValues(box, merged);
     if (target !== "to") {
       const row = qs<HTMLElement>(target === "cc" ? "#mcComposeCcRow" : "#mcComposeBccRow");
-      const toggle = qs<HTMLElement>(target === "cc" ? "#mcComposeCcToggle" : "#mcComposeBccToggle");
+      const toggle = qs<HTMLElement>(
+        target === "cc" ? "#mcComposeCcToggle" : "#mcComposeBccToggle",
+      );
       if (row) row.hidden = false;
       if (toggle) toggle.remove();
     }
     mcComposeDraftSaveSoon();
     closeModal();
-    toast(`已添加 ${pickedEmails.length} 个地址到${target === "to" ? "收件人" : target === "cc" ? "抄送" : "密送"}`, "success");
+    toast(
+      `已添加 ${pickedEmails.length} 个地址到${target === "to" ? "收件人" : target === "cc" ? "抄送" : "密送"}`,
+      "success",
+    );
   });
 }
 
@@ -2776,8 +3237,25 @@ function closeComposeDrawer(skipSave = false) {
   mcFocusWriting(false);
 }
 
-type McComposePrefill = { to?: string; cc?: string; subject?: string; quoteHtml?: string; inReplyTo?: string; references?: string; mailboxId?: string };
-type McComposeDraft = { mailboxId?: string; to?: string; cc?: string; bcc?: string; subject?: string; html?: string; inReplyTo?: string; references?: string };
+type McComposePrefill = {
+  to?: string;
+  cc?: string;
+  subject?: string;
+  quoteHtml?: string;
+  inReplyTo?: string;
+  references?: string;
+  mailboxId?: string;
+};
+type McComposeDraft = {
+  mailboxId?: string;
+  to?: string;
+  cc?: string;
+  bcc?: string;
+  subject?: string;
+  html?: string;
+  inReplyTo?: string;
+  references?: string;
+};
 
 /** 富文本工具栏（浮窗/就地回复共用）：B/I/U/S · 文字颜色/高亮/字号/字体 · 格式刷/插入图片 · 对齐 · 列表/链接/清除 */
 function mcComposeToolbarHtml() {
@@ -2915,7 +3393,7 @@ function openMailCenterComposePane(
   account: MailCenterAccount,
   prefill: McComposePrefill,
   draft: McComposeDraft | null,
-  options: McComposePaneOptions = {}
+  options: McComposePaneOptions = {},
 ) {
   const title = options.title || "写邮件";
   const sub = options.sub || "草稿自动保存 · Esc 关闭";
@@ -2965,9 +3443,15 @@ function openMailCenterCompose(prefill: McComposePrefill = {}) {
     try {
       const raw = localStorage.getItem(MC_DRAFT_KEY);
       if (raw) draft = JSON.parse(raw);
-    } catch { draft = null; }
+    } catch {
+      draft = null;
+    }
   }
-  if (!prefill.mailboxId && draft?.mailboxId && accounts.some((item) => item.id === draft!.mailboxId)) {
+  if (
+    !prefill.mailboxId &&
+    draft?.mailboxId &&
+    accounts.some((item) => item.id === draft!.mailboxId)
+  ) {
     account = accounts.find((item) => item.id === draft!.mailboxId) || account;
   }
   mcComposeTeardownAll();
@@ -3017,26 +3501,33 @@ function openMailCenterInlineCompose(message: MailCenterMessage, mode: McCompose
     return;
   }
   const prefill = mcComposePrefillForMessage(message, mode);
-  const account = accounts.find((item) => item.id === prefill.mailboxId)
-    || accounts.find((item) => item.id === (mailCenterState.activeAccountId || "")) || accounts[0];
+  const account =
+    accounts.find((item) => item.id === prefill.mailboxId) ||
+    accounts.find((item) => item.id === (mailCenterState.activeAccountId || "")) ||
+    accounts[0];
   // 这封信如果有写到一半的回复草稿，原样恢复（收件人/正文/引用都回来）
   let saved: McComposeDraft | null = null;
   try {
     const raw = localStorage.getItem(MC_REPLY_DRAFT_PREFIX + message.id);
     if (raw) saved = JSON.parse(raw);
-  } catch { saved = null; }
+  } catch {
+    saved = null;
+  }
   mcComposeAttachments = [];
   mcContactPool = null;
   void mcEnsureContactPool();
   mcComposeTeardownAll();
   const detail = qs<HTMLElement>("#mcMessageDetail");
-  if (!detail) { openMailCenterCompose(prefill); return; } // 阅读栏不在了就退回浮窗
+  if (!detail) {
+    openMailCenterCompose(prefill);
+    return;
+  } // 阅读栏不在了就退回浮窗
   const actionText = mode === "reply" ? "回复" : mode === "replyAll" ? "全部回复" : "转发";
   openMailCenterComposePane(detail, account, prefill, saved, {
     title: actionText,
     sub: `用 ${account.email} 发 · 引用原文已附在正文末尾`,
     forMessageId: message.id,
-    showCancel: true
+    showCancel: true,
   });
 }
 
@@ -3044,20 +3535,30 @@ function openMailCenterInlineCompose(message: MailCenterMessage, mode: McCompose
 function mcQuoteBlockHtml(quoteHtml: string) {
   const plain = editorTextOf(quoteHtml) || "";
   const collapsed = plain.length > 400 || quoteHtml.length > 2000;
-  return `<div class="mc-quote-block${collapsed ? " is-collapsed" : ""}" contenteditable="false">`
-    + `<button type="button" class="mc-quote-toggle">${collapsed ? "显示引用的原文" : "隐藏引用的原文"}</button>`
-    + `<div class="mc-quote-content">${quoteHtml}</div></div>`;
+  return (
+    `<div class="mc-quote-block${collapsed ? " is-collapsed" : ""}" contenteditable="false">` +
+    `<button type="button" class="mc-quote-toggle">${collapsed ? "显示引用的原文" : "隐藏引用的原文"}</button>` +
+    `<div class="mc-quote-content">${quoteHtml}</div></div>`
+  );
 }
 
 /** 写信界面接线（浮窗/就地回复共用；同一时间只有一个实例，全局 id 查询即当前实例） */
 
 // 工具栏选区与格式刷状态（单实例，全局即可）
 let mcSavedToolRange: Range | null = null;
-let mcFormatBrush: { bold: boolean; italic: boolean; underline: boolean; color: string; bg: string; size: string } | null = null;
+let mcFormatBrush: {
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  color: string;
+  bg: string;
+  size: string;
+} | null = null;
 
 function mcCaptureEditorRange(editor: HTMLElement | null): Range | null {
   const sel = window.getSelection();
-  if (editor && sel && sel.rangeCount && editor.contains(sel.anchorNode)) return sel.getRangeAt(0).cloneRange();
+  if (editor && sel && sel.rangeCount && editor.contains(sel.anchorNode))
+    return sel.getRangeAt(0).cloneRange();
   return null;
 }
 
@@ -3068,7 +3569,9 @@ function mcRestoreEditorRange(editor: HTMLElement | null) {
       const sel = window.getSelection();
       sel?.removeAllRanges();
       sel?.addRange(mcSavedToolRange);
-    } catch { /* 选区已失效就忽略 */ }
+    } catch {
+      /* 选区已失效就忽略 */
+    }
   }
 }
 
@@ -3076,7 +3579,11 @@ function mcRestoreEditorRange(editor: HTMLElement | null) {
 function mcCaptureBrushFormat() {
   const sel = window.getSelection();
   const anchor = sel && sel.rangeCount ? sel.anchorNode : null;
-  const node = anchor ? (anchor.nodeType === 3 ? anchor.parentElement : (anchor as HTMLElement)) : null;
+  const node = anchor
+    ? anchor.nodeType === 3
+      ? anchor.parentElement
+      : (anchor as HTMLElement)
+    : null;
   if (!node) return null;
   const s = window.getComputedStyle(node);
   const px = parseFloat(s.fontSize);
@@ -3086,7 +3593,7 @@ function mcCaptureBrushFormat() {
     underline: s.textDecorationLine.includes("underline"),
     color: s.color,
     bg: s.backgroundColor,
-    size: px >= 20 ? "6" : px >= 16.5 ? "5" : px <= 11.5 ? "2" : px <= 13.5 ? "3" : "4"
+    size: px >= 20 ? "6" : px >= 16.5 ? "5" : px <= 11.5 ? "2" : px <= 13.5 ? "3" : "4",
   };
 }
 
@@ -3099,7 +3606,8 @@ function mcApplyBrush() {
   if (b.italic) document.execCommand("italic");
   if (b.underline) document.execCommand("underline");
   document.execCommand("foreColor", false, b.color);
-  if (b.bg && b.bg !== "rgba(0, 0, 0, 0)" && b.bg !== "transparent") document.execCommand("hiliteColor", false, b.bg);
+  if (b.bg && b.bg !== "rgba(0, 0, 0, 0)" && b.bg !== "transparent")
+    document.execCommand("hiliteColor", false, b.bg);
   document.execCommand("fontSize", false, b.size);
 }
 
@@ -3109,7 +3617,10 @@ function mcApplyBrush() {
  *  只判宽度不够——手机长截图（780×4000）宽度没过线，体积却能把整个请求顶穿。 */
 async function mcInsertInlineImage(file: File) {
   const editor = qs<HTMLElement>("#mcComposeBody");
-  if (!editor || !file.type.startsWith("image/")) { toast("只能插入图片文件", "error"); return; }
+  if (!editor || !file.type.startsWith("image/")) {
+    toast("只能插入图片文件", "error");
+    return;
+  }
   try {
     const dataUrl = await mcReadFileAsDataUrl(file);
     const img = await mcDecodeImage(dataUrl);
@@ -3144,7 +3655,12 @@ async function mcInsertInlineImage(file: File) {
   }
 }
 
-function mcComposeWire(root: HTMLElement, prefill: McComposePrefill, draft: McComposeDraft | null, account: MailCenterAccount) {
+function mcComposeWire(
+  root: HTMLElement,
+  prefill: McComposePrefill,
+  draft: McComposeDraft | null,
+  account: MailCenterAccount,
+) {
   // 会话线程头挂根节点 dataset：发送与草稿保存都从这里取
   root.dataset.mcInReplyTo = prefill.inReplyTo || draft?.inReplyTo || "";
   root.dataset.mcReferences = prefill.references || draft?.references || "";
@@ -3160,14 +3676,20 @@ function mcComposeWire(root: HTMLElement, prefill: McComposePrefill, draft: McCo
     const title = root.querySelector(".mc-compose-drawer-head h3, .mc-compose-inline-head h3");
     if (title) title.setAttribute("title", "点击展开");
   });
-  root.querySelector(".mc-compose-drawer-head, .mc-compose-inline-head")?.addEventListener("click", (event) => {
-    if (root.classList.contains("is-min") && !(event.target as HTMLElement).closest("button")) {
-      root.classList.remove("is-min");
-    }
-  });
+  root
+    .querySelector(".mc-compose-drawer-head, .mc-compose-inline-head")
+    ?.addEventListener("click", (event) => {
+      if (root.classList.contains("is-min") && !(event.target as HTMLElement).closest("button")) {
+        root.classList.remove("is-min");
+      }
+    });
   root.addEventListener("keydown", (event: Event) => {
     const keyEvent = event as KeyboardEvent;
-    if (keyEvent.key === "Escape") { event.preventDefault(); closeComposeDrawer(); return; }
+    if (keyEvent.key === "Escape") {
+      event.preventDefault();
+      closeComposeDrawer();
+      return;
+    }
     if ((keyEvent.ctrlKey || keyEvent.metaKey) && keyEvent.key === "Enter") {
       event.preventDefault();
       void sendMailCenterCompose();
@@ -3194,12 +3716,17 @@ function mcComposeWire(root: HTMLElement, prefill: McComposePrefill, draft: McCo
         const selection = window.getSelection();
         selection?.removeAllRanges();
         selection?.addRange(range);
-      } catch { /* 个别环境拿不到 selection，不影响编辑 */ }
+      } catch {
+        /* 个别环境拿不到 selection，不影响编辑 */
+      }
     } else {
       editor.innerHTML = mcComposeSignatureHtml(account);
     }
     editor.addEventListener("input", () => mcComposeDraftSaveSoon());
-    editor.addEventListener("dragover", (event) => { event.preventDefault(); editor.classList.add("is-dragover"); });
+    editor.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      editor.classList.add("is-dragover");
+    });
     editor.addEventListener("dragleave", () => editor.classList.remove("is-dragover"));
     editor.addEventListener("drop", (event) => {
       event.preventDefault();
@@ -3223,11 +3750,15 @@ function mcComposeWire(root: HTMLElement, prefill: McComposePrefill, draft: McCo
       const block = toggle?.closest(".mc-quote-block");
       if (!toggle || !block) return;
       block.classList.toggle("is-collapsed");
-      toggle.textContent = block.classList.contains("is-collapsed") ? "显示引用的原文" : "隐藏引用的原文";
+      toggle.textContent = block.classList.contains("is-collapsed")
+        ? "显示引用的原文"
+        : "隐藏引用的原文";
     });
   }
   // 格式工具栏：mousedown 阻断是为了不丢编辑区选区；颜色选择器要真正点击，只存选区不拦默认
-  const captureRange = () => { mcSavedToolRange = mcCaptureEditorRange(editor); };
+  const captureRange = () => {
+    mcSavedToolRange = mcCaptureEditorRange(editor);
+  };
   const restoreRange = () => mcRestoreEditorRange(editor);
   const tools = qs("#mcComposeTools");
   tools?.addEventListener("mousedown", (event) => {
@@ -3269,7 +3800,8 @@ function mcComposeWire(root: HTMLElement, prefill: McComposePrefill, draft: McCo
     const cmd = btn.dataset.cmd || "";
     if (cmd === "createLink") {
       const url = window.prompt("链接地址（https://…）");
-      if (url && /^https?:\/\//i.test(url.trim())) document.execCommand("createLink", false, url.trim());
+      if (url && /^https?:\/\//i.test(url.trim()))
+        document.execCommand("createLink", false, url.trim());
       return;
     }
     if (cmd === "insertImage") {
@@ -3312,7 +3844,9 @@ function mcComposeWire(root: HTMLElement, prefill: McComposePrefill, draft: McCo
     if (file) void mcInsertInlineImage(file);
   });
   // 附件
-  qs("#mcAttachBtn")?.addEventListener("click", () => qs<HTMLInputElement>("#mcAttachInput")?.click());
+  qs("#mcAttachBtn")?.addEventListener("click", () =>
+    qs<HTMLInputElement>("#mcAttachInput")?.click(),
+  );
   qs("#mcAttachInput")?.addEventListener("change", (event) => {
     const input = event.currentTarget as HTMLInputElement;
     if (input.files?.length) void mcAddComposeFiles(Array.from(input.files));
@@ -3323,7 +3857,10 @@ function mcComposeWire(root: HTMLElement, prefill: McComposePrefill, draft: McCo
     qs("#" + toggleId)?.addEventListener("click", () => {
       qs("#" + toggleId)?.remove();
       const row = qs<HTMLElement>("#" + rowId);
-      if (row) { row.hidden = false; row.querySelector("input")?.focus(); }
+      if (row) {
+        row.hidden = false;
+        row.querySelector("input")?.focus();
+      }
     });
   };
   revealRow("mcComposeCcToggle", "mcComposeCcRow");
@@ -3347,13 +3884,18 @@ function mcComposeWire(root: HTMLElement, prefill: McComposePrefill, draft: McCo
     qs("#mcComposeCcToggle")?.remove();
     mcChipsSetValues(ccBox, mcSplitEmailText(ccPrefill));
   }
-  if (bccBox && draft?.bcc) { qs("#mcComposeBccRow")?.removeAttribute("hidden"); qs("#mcComposeBccToggle")?.remove(); mcChipsSetValues(bccBox, mcSplitEmailText(draft.bcc)); }
+  if (bccBox && draft?.bcc) {
+    qs("#mcComposeBccRow")?.removeAttribute("hidden");
+    qs("#mcComposeBccToggle")?.remove();
+    mcChipsSetValues(bccBox, mcSplitEmailText(draft.bcc));
+  }
   const subjectValue = draft?.subject || prefill.subject || "";
   if (subjectValue) {
     const subjectInput = qs<HTMLInputElement>("#mcComposeSubject");
     if (subjectInput) subjectInput.value = subjectValue;
   }
-  if (draft?.html) toast(prefill.quoteHtml ? "已恢复这封信的回复草稿" : "已恢复上次未发送的草稿", "info");
+  if (draft?.html)
+    toast(prefill.quoteHtml ? "已恢复这封信的回复草稿" : "已恢复上次未发送的草稿", "info");
   qs("#mcComposeSubject")?.addEventListener("input", () => mcComposeDraftSaveSoon());
   // 切换发件邮箱：尾缀跟着换。只在「正文除签名外还是空的」时替换，
   // 已经写了内容就不动（用户可能已经按上一位发件人改过落款）。
@@ -3367,7 +3909,9 @@ function mcComposeWire(root: HTMLElement, prefill: McComposePrefill, draft: McCo
     const written = (clone.textContent || "").replace(/\u00a0/g, " ").trim();
     if (written) return;
     const mailboxId = qs<HTMLSelectElement>("#mcComposeMailbox")?.value || "";
-    block.innerHTML = mcSignatureInnerHtml(mailCenterState.accounts.find((item) => item.id === mailboxId));
+    block.innerHTML = mcSignatureInnerHtml(
+      mailCenterState.accounts.find((item) => item.id === mailboxId),
+    );
     mcComposeDraftSaveSoon();
   });
   if (prefill.quoteHtml) {
@@ -3391,11 +3935,14 @@ async function runMailCenterPersonalize(btn: HTMLButtonElement) {
   if (mailCenterState.composeSending || btn.disabled) return;
   const toBox = qs<HTMLElement>("#mcComposeToBox");
   const to = toBox ? mcChipsValue(toBox) : "";
-  if (!to) { toast("请先填写收件人邮箱", "error"); return; }
+  if (!to) {
+    toast("请先填写收件人邮箱", "error");
+    return;
+  }
   const subject = qs<HTMLInputElement>("#mcComposeSubject")?.value.trim() || "";
   const editor = qs<HTMLElement>("#mcComposeBody");
   // 署名尾缀不参与改写，发送时统一再补
-  const content = (editor ? (editor.innerText || "") : "").replace(/\n--\n[\s\S]*$/, "").trim();
+  const content = (editor ? editor.innerText || "" : "").replace(/\n--\n[\s\S]*$/, "").trim();
   mailCenterState.composeSending = true;
   btn.disabled = true;
   btn.classList.add("is-busy");
@@ -3415,10 +3962,15 @@ async function runMailCenterPersonalize(btn: HTMLButtonElement) {
     if (label) label.textContent = "千人千面";
   };
   try {
-    const result = await api<{ text?: string; pending?: boolean; message?: string; research?: { matched: boolean; reused: boolean; ran: boolean } }>(
-      "/api/mail-center/personalize",
-      { method: "POST", body: JSON.stringify({ to, subject, content, lang: "" }) }
-    );
+    const result = await api<{
+      text?: string;
+      pending?: boolean;
+      message?: string;
+      research?: { matched: boolean; reused: boolean; ran: boolean };
+    }>("/api/mail-center/personalize", {
+      method: "POST",
+      body: JSON.stringify({ to, subject, content, lang: "" }),
+    });
     if (result.pending) {
       toast(result.message || "背调任务已排队，稍后再点一次", "warn");
       finish();
@@ -3431,7 +3983,9 @@ async function runMailCenterPersonalize(btn: HTMLButtonElement) {
       nextSubject = subjectMatch[1].trim();
       text = text.slice(subjectMatch.index + subjectMatch[0].length).replace(/^\s*\n+/, "");
     }
-    const mailbox = mailCenterState.accounts.find((item) => item.id === qs<HTMLSelectElement>("#mcComposeMailbox")?.value);
+    const mailbox = mailCenterState.accounts.find(
+      (item) => item.id === qs<HTMLSelectElement>("#mcComposeMailbox")?.value,
+    );
     if (editor) {
       // 千人千面只改写正文；回复场景的引用块原样保留在末尾
       const quoteBlock = editor.querySelector(".mc-quote-block");
@@ -3444,9 +3998,14 @@ async function runMailCenterPersonalize(btn: HTMLButtonElement) {
       if (subjectInput) subjectInput.value = nextSubject;
     }
     const research = result.research;
-    toast(research?.matched
-      ? (research.ran ? "已补跑背调并生成千人千面版本" : "已结合既有背调生成千人千面版本")
-      : "收件邮箱未匹配到客户/线索，已按邮件内容生成", "success");
+    toast(
+      research?.matched
+        ? research.ran
+          ? "已补跑背调并生成千人千面版本"
+          : "已结合既有背调生成千人千面版本"
+        : "收件邮箱未匹配到客户/线索，已按邮件内容生成",
+      "success",
+    );
     finish();
   } catch (error) {
     toast(error instanceof Error ? error.message : "千人千面生成失败", "error");
@@ -3463,7 +4022,11 @@ async function sendMailCenterCompose() {
   const bccBox = qs<HTMLElement>("#mcComposeBccBox");
   // 输入框里打了一半没回车的地址，先替用户提交掉（合法成签，非法拦下来）
   let invalid = "";
-  for (const [label, box] of [["收件人", toBox], ["抄送", ccBox], ["密送", bccBox]] as Array<[string, HTMLElement | null]>) {
+  for (const [label, box] of [
+    ["收件人", toBox],
+    ["抄送", ccBox],
+    ["密送", bccBox],
+  ] as Array<[string, HTMLElement | null]>) {
     const input = box?.querySelector<HTMLInputElement>("input");
     const raw = input?.value.trim() || "";
     if (!raw) continue;
@@ -3482,14 +4045,33 @@ async function sendMailCenterCompose() {
   const editor = qs<HTMLElement>("#mcComposeBody");
   const html = editor ? editor.innerHTML : "";
   const content = editor ? (editor.innerText || editor.textContent || "").trim() : "";
-  if (!to) { toast("请填写收件人邮箱", "error"); toBox?.querySelector<HTMLInputElement>("input")?.focus(); return; }
-  if (!content && !mcComposeAttachments.length) { toast("邮件正文不能为空", "error"); editor?.focus(); return; }
-  if (mcComposeAttachments.some((item) => !item.contentBase64)) { toast("附件还在读取中，等一下再发", "warn"); return; }
+  if (!to) {
+    toast("请填写收件人邮箱", "error");
+    toBox?.querySelector<HTMLInputElement>("input")?.focus();
+    return;
+  }
+  if (!content && !mcComposeAttachments.length) {
+    toast("邮件正文不能为空", "error");
+    editor?.focus();
+    return;
+  }
+  if (mcComposeAttachments.some((item) => !item.contentBase64)) {
+    toast("附件还在读取中，等一下再发", "warn");
+    return;
+  }
   // 体积守门：附件与内嵌图都要按 base64 计（×4/3），算准了再发，别等服务器 413 把提示丢给用户
-  const payloadBytes = html.length + content.length
-    + mcComposeAttachments.reduce((sum, item) => sum + (item.contentBase64.length || Math.ceil(item.size / 3) * 4), 0);
+  const payloadBytes =
+    html.length +
+    content.length +
+    mcComposeAttachments.reduce(
+      (sum, item) => sum + (item.contentBase64.length || Math.ceil(item.size / 3) * 4),
+      0,
+    );
   if (payloadBytes > MC_SEND_BODY_BUDGET) {
-    toast(`这封邮件约 ${mcFormatSize(payloadBytes)}，超过 ${mcFormatSize(MC_SEND_BODY_BUDGET)} 上限：请压缩图片，或把大文件改用网盘链接`, "error");
+    toast(
+      `这封邮件约 ${mcFormatSize(payloadBytes)}，超过 ${mcFormatSize(MC_SEND_BODY_BUDGET)} 上限：请压缩图片，或把大文件改用网盘链接`,
+      "error",
+    );
     return;
   }
   // 守门一：没主题（Gmail 式确认，不硬拦）
@@ -3498,9 +4080,12 @@ async function sendMailCenterCompose() {
       title: "发送没有主题的邮件？",
       message: "主题空着，对方在收件箱里会看到「（无主题）」，正式商务邮件建议补一句主题。",
       confirmLabel: "不写主题，直接发",
-      tone: "warning"
+      tone: "warning",
     });
-    if (!ok) { qs<HTMLInputElement>("#mcComposeSubject")?.focus(); return; }
+    if (!ok) {
+      qs<HTMLInputElement>("#mcComposeSubject")?.focus();
+      return;
+    }
   }
   // 守门二：正文提到附件却没带附件（经典翻车现场）
   if (!mcComposeAttachments.length && /附件|attached|attachment|enclosed|添付/i.test(content)) {
@@ -3508,7 +4093,7 @@ async function sendMailCenterCompose() {
       title: "正文提到了附件，但这封信没有附件",
       message: "要么补上附件再发，要么把正文里的附件说法改掉，避免对方空等。",
       confirmLabel: "确认没有附件，发送",
-      tone: "warning"
+      tone: "warning",
     });
     if (!ok) return;
   }
@@ -3519,17 +4104,31 @@ async function sendMailCenterCompose() {
   if (sendLabel) sendLabel.textContent = "发送中…";
   try {
     const root = mcComposeRoot();
-    await api("/api/mail-center/send", { method: "POST", body: JSON.stringify({
-      mailboxId, to, cc, bcc, subject, content, html,
-      inReplyTo: root?.dataset.mcInReplyTo || "",
-      references: root?.dataset.mcReferences || "",
-      attachments: mcComposeAttachments
-        .filter((item) => item.contentBase64)
-        .map((item) => ({ filename: item.filename, contentBase64: item.contentBase64, contentType: item.contentType }))
-    }) });
+    await api("/api/mail-center/send", {
+      method: "POST",
+      body: JSON.stringify({
+        mailboxId,
+        to,
+        cc,
+        bcc,
+        subject,
+        content,
+        html,
+        inReplyTo: root?.dataset.mcInReplyTo || "",
+        references: root?.dataset.mcReferences || "",
+        attachments: mcComposeAttachments
+          .filter((item) => item.contentBase64)
+          .map((item) => ({
+            filename: item.filename,
+            contentBase64: item.contentBase64,
+            contentType: item.contentType,
+          })),
+      }),
+    });
     // 发送成功：清掉对应草稿（新写信 / 按原信存的回复草稿），关界面时别再存回去
     localStorage.removeItem(MC_DRAFT_KEY);
-    if (root?.dataset.mcForMessage) localStorage.removeItem(MC_REPLY_DRAFT_PREFIX + root.dataset.mcForMessage);
+    if (root?.dataset.mcForMessage)
+      localStorage.removeItem(MC_REPLY_DRAFT_PREFIX + root.dataset.mcForMessage);
     closeComposeDrawer(true);
     toast("邮件已发送，副本已归档到「已发送」", "success");
     void loadMailCenterFolders();
@@ -3537,9 +4136,12 @@ async function sendMailCenterCompose() {
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     // 「请求内容过大」是网关/服务端的体积上限，不是账号配置问题：给出可操作的下一步
-    toast(/请求内容过大|entity\.too\.large|413/i.test(message)
-      ? "图片或附件太大，服务器拒收：把图片压缩后再发，或改用网盘链接"
-      : (message || "发送失败，请检查发件账号配置"), "error");
+    toast(
+      /请求内容过大|entity\.too\.large|413/i.test(message)
+        ? "图片或附件太大，服务器拒收：把图片压缩后再发，或改用网盘链接"
+        : message || "发送失败，请检查发件账号配置",
+      "error",
+    );
     mailCenterState.composeSending = false;
     sendBtn.disabled = false;
     sendBtn.classList.remove("is-sending");
@@ -3550,7 +4152,9 @@ async function sendMailCenterCompose() {
 function openMailCenterAccountModal(account?: MailCenterAccount) {
   const editing = Boolean(account);
   const passwordHint = editing ? "留空 = 保留原授权码" : "企业邮箱的客户端授权码 / 应用专用密码";
-  openModal(editing ? "编辑邮箱账号" : "绑定邮箱账号", `
+  openModal(
+    editing ? "编辑邮箱账号" : "绑定邮箱账号",
+    `
     <div class="form-grid">
       <div class="form-field">
         <label>账号名称</label>
@@ -3600,7 +4204,9 @@ function openMailCenterAccountModal(account?: MailCenterAccount) {
       <div class="form-field full">
         <div class="mc-probe" id="mcAccountProbe" hidden></div>
       </div>
-    </div>`, `<button class="btn" id="mcAccountTest" type="button">测试连接</button><span class="modal-foot-spacer"></span><button class="btn" data-modal-close>取消</button><button class="btn primary" id="mcAccountSave">${editing ? "保存修改" : "绑定并同步"}</button>`);
+    </div>`,
+    `<button class="btn" id="mcAccountTest" type="button">测试连接</button><span class="modal-foot-spacer"></span><button class="btn" data-modal-close>取消</button><button class="btn primary" id="mcAccountSave">${editing ? "保存修改" : "绑定并同步"}</button>`,
+  );
   qs("#appModal .modal")?.classList.add("mail-center-account-modal");
   qsa<HTMLElement>("[data-modal-close]", qs("#appModal") || document).forEach((node) => {
     node.addEventListener("click", closeModal);
@@ -3617,7 +4223,10 @@ function openMailCenterAccountModal(account?: MailCenterAccount) {
     hostInput.value = mcGuessSmtpHost(emailInput.value.trim());
   });
   qs("#mcAccountSave")?.addEventListener("click", () => void saveMailCenterAccount(account));
-  qs("#mcAccountTest")?.addEventListener("click", () => void testMailCenterAccountConnection(account));
+  qs("#mcAccountTest")?.addEventListener(
+    "click",
+    () => void testMailCenterAccountConnection(account),
+  );
 }
 
 interface MailProbeSide {
@@ -3640,8 +4249,14 @@ async function testMailCenterAccountConnection(account?: MailCenterAccount) {
   const smtpHostRaw = qs<HTMLInputElement>("#mcAccountSmtpHost")?.value.trim() || "";
   const smtpPort = Number(qs<HTMLInputElement>("#mcAccountSmtpPort")?.value || 465);
   const imapHost = qs<HTMLInputElement>("#mcAccountImapHost")?.value.trim() || "";
-  if (!email || !email.includes("@")) { toast("请先填写邮箱地址", "error"); return; }
-  if (!password && !account) { toast("请先填写 SMTP 授权码，测试连接需要它", "error"); return; }
+  if (!email || !email.includes("@")) {
+    toast("请先填写邮箱地址", "error");
+    return;
+  }
+  if (!password && !account) {
+    toast("请先填写 SMTP 授权码，测试连接需要它", "error");
+    return;
+  }
   const smtpHost = smtpHostRaw || mcGuessSmtpHost(email);
   if (!smtpHostRaw) {
     const input = qs<HTMLInputElement>("#mcAccountSmtpHost");
@@ -3657,16 +4272,23 @@ async function testMailCenterAccountConnection(account?: MailCenterAccount) {
   }
   setButtonPending(button, true, "测试连接", "测试中…");
   try {
-    const result = await api<{ ok: boolean; email: string; smtp: MailProbeSide; imap: MailProbeSide }>(
-      "/api/mail-center/test-connection",
-      { method: "POST", body: JSON.stringify({
+    const result = await api<{
+      ok: boolean;
+      email: string;
+      smtp: MailProbeSide;
+      imap: MailProbeSide;
+    }>("/api/mail-center/test-connection", {
+      method: "POST",
+      body: JSON.stringify({
         // 编辑态授权码留空 = 用库里那份，别逼用户重新输一遍
         mailboxId: account?.id || "",
-        email, password,
-        smtpHost, smtpPort,
-        imapHost
-      }) }
-    );
+        email,
+        password,
+        smtpHost,
+        smtpPort,
+        imapHost,
+      }),
+    });
     const line = (label: string, side: MailProbeSide | undefined) => {
       if (!side) return "";
       const ok = Boolean(side.ok);
@@ -3684,7 +4306,7 @@ async function testMailCenterAccountConnection(account?: MailCenterAccount) {
     }
     toast(
       result.ok ? "两个通道都连通了，可以保存" : "有通道没通，按下面提示改完再测",
-      result.ok ? "success" : "error"
+      result.ok ? "success" : "error",
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "测试失败";
@@ -3708,8 +4330,14 @@ async function saveMailCenterAccount(account?: MailCenterAccount) {
   const imapHost = qs<HTMLInputElement>("#mcAccountImapHost")?.value.trim() || "";
   const interval = Number(qs<HTMLSelectElement>("#mcAccountInterval")?.value || 60);
   const syncEnabled = (qs<HTMLSelectElement>("#mcAccountSyncEnabled")?.value || "1") === "1";
-  if (!email || !email.includes("@")) { toast("请填写有效的邮箱地址", "error"); return; }
-  if (!account && !password) { toast("请填写 SMTP 授权码", "error"); return; }
+  if (!email || !email.includes("@")) {
+    toast("请填写有效的邮箱地址", "error");
+    return;
+  }
+  if (!account && !password) {
+    toast("请填写 SMTP 授权码", "error");
+    return;
+  }
   const host = smtpHost || mcGuessSmtpHost(email);
   const button = qs<HTMLButtonElement>("#mcAccountSave");
   if (button?.disabled) return;
@@ -3723,27 +4351,27 @@ async function saveMailCenterAccount(account?: MailCenterAccount) {
       smtpSecure: smtpPort !== 587,
       smtpUser: email,
       enabled: true,
-      imapHost
+      imapHost,
     };
     if (password) payload.smtpPassword = password;
     let mailboxId = account?.id || "";
     if (account) {
       await api(`/api/sender-mailboxes/${encodeURIComponent(account.id)}`, {
         method: "PUT",
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
     } else {
       if (!password) throw new Error("请填写 SMTP 授权码");
       const created = await api<{ mailbox: { id: string } }>("/api/sender-mailboxes", {
         method: "POST",
-        body: JSON.stringify({ ...payload, smtpPassword: password })
+        body: JSON.stringify({ ...payload, smtpPassword: password }),
       });
       mailboxId = created.mailbox?.id || "";
     }
     if (mailboxId) {
       await api(`/api/mail-center/accounts/${encodeURIComponent(mailboxId)}/sync`, {
         method: "PATCH",
-        body: JSON.stringify({ syncEnabled, syncIntervalMinutes: interval })
+        body: JSON.stringify({ syncEnabled, syncIntervalMinutes: interval }),
       }).catch(() => undefined);
     }
     closeModal();
@@ -3755,7 +4383,13 @@ async function saveMailCenterAccount(account?: MailCenterAccount) {
     }
   } catch (error) {
     toast(error instanceof Error ? error.message : "保存失败", "error");
-    if (button) setButtonPending(button, false, account ? "保存修改" : "绑定并同步", account ? "保存修改" : "绑定并同步");
+    if (button)
+      setButtonPending(
+        button,
+        false,
+        account ? "保存修改" : "绑定并同步",
+        account ? "保存修改" : "绑定并同步",
+      );
   }
 }
 
@@ -3768,7 +4402,10 @@ function bindMailCenterPage() {
   page.onclick = (event) => {
     const target = event.target as HTMLElement;
     // AI 助手抽屉：先于工具卡判断，抽屉里的按钮不带 data-mc-tool
-    if (target.closest("[data-mc-assist-close]")) { closeMailCenterAssist(); return; }
+    if (target.closest("[data-mc-assist-close]")) {
+      closeMailCenterAssist();
+      return;
+    }
     const assistAction = target.closest<HTMLElement>("[data-mc-assist-action]");
     if (assistAction?.dataset.mcAssistAction) {
       mailCenterState.assistAction = assistAction.dataset.mcAssistAction as MailAssistAction;
@@ -3784,12 +4421,22 @@ function bindMailCenterPage() {
       renderMailCenterAssist();
       return;
     }
-    if (target.closest("[data-mc-assist-run]")) { void runMailCenterAssist(); return; }
-    if (target.closest("[data-mc-assist-pull]")) { pullMailCenterAssistMessage(); return; }
-    if (target.closest("[data-mc-assist-copy]")) { void copyMailCenterAssistResult(); return; }
+    if (target.closest("[data-mc-assist-run]")) {
+      void runMailCenterAssist();
+      return;
+    }
+    if (target.closest("[data-mc-assist-pull]")) {
+      pullMailCenterAssistMessage();
+      return;
+    }
+    if (target.closest("[data-mc-assist-copy]")) {
+      void copyMailCenterAssistResult();
+      return;
+    }
     if (target.closest("[data-mc-assist-write]")) {
-      const message = mailCenterState.activeMessage
-        || mailCenterState.messages.find((item) => item.id === mailCenterState.assistMessageId);
+      const message =
+        mailCenterState.activeMessage ||
+        mailCenterState.messages.find((item) => item.id === mailCenterState.assistMessageId);
       if (!message?.entityType || !message.entityId) {
         toast("这封邮件还没归属客户，先把它绑到客户名下再写信", "error");
         return;
@@ -3797,7 +4444,10 @@ function bindMailCenterPage() {
       closeMailCenterAssist();
       if (message.entityType === "customer") {
         const customer = state.customers.find((item) => item.id === message.entityId);
-        if (!customer) { toast("客户不存在或无权访问", "error"); return; }
+        if (!customer) {
+          toast("客户不存在或无权访问", "error");
+          return;
+        }
         activateNavView("customers", () => openCustomerDetailPage(customer));
       } else {
         activateNavView("leads", () => void openLead(message.entityId));
@@ -3830,7 +4480,9 @@ function bindMailCenterPage() {
     const tool = target.closest<HTMLElement>("[data-mc-tool]");
     if (tool) {
       const key = tool.dataset.mcTool || "";
-      const item = mailCenterToolSections().flatMap((section) => section.items).find((entry) => entry.key === key);
+      const item = mailCenterToolSections()
+        .flatMap((section) => section.items)
+        .find((entry) => entry.key === key);
       // 先记最近使用再执行：有些工具会跳走页面，跳走后就写不进去了
       mcToolRemember(key);
       item?.run();
@@ -3878,31 +4530,66 @@ function bindMailCenterPage() {
     }
     const action = target.closest<HTMLElement>("[data-mc-action]")?.dataset.mcAction;
     if (action) {
-      if (action === "compose") { openMailCenterCompose(); return; }
-      if (action === "add-account") { openMailCenterAccountModal(); return; }
-      if (action === "clear-account") { selectMailCenterAccount(mailCenterState.activeAccountId); return; }
-      if (action === "open-mailbox") { openMailCenterMailbox(); return; }
-      if (action === "sync-all") { void runMailCenterSync(""); return; }
-      if (action === "refresh") { void loadMailCenterMessages(); void loadMailCenterAccounts(); void loadMailCenterFolders(); return; }
-      if (action === "reload") { void loadMailCenter({ silent: false }); return; }
+      if (action === "compose") {
+        openMailCenterCompose();
+        return;
+      }
+      if (action === "add-account") {
+        openMailCenterAccountModal();
+        return;
+      }
+      if (action === "clear-account") {
+        selectMailCenterAccount(mailCenterState.activeAccountId);
+        return;
+      }
+      if (action === "open-mailbox") {
+        openMailCenterMailbox();
+        return;
+      }
+      if (action === "sync-all") {
+        void runMailCenterSync("");
+        return;
+      }
+      if (action === "refresh") {
+        void loadMailCenterMessages();
+        void loadMailCenterAccounts();
+        void loadMailCenterFolders();
+        return;
+      }
+      if (action === "reload") {
+        void loadMailCenter({ silent: false });
+        return;
+      }
       if (action === "open-journey") {
-        const [entityType, ...rest] = (target.closest<HTMLElement>("[data-mc-entity]")?.dataset.mcEntity || "").split(":");
+        const [entityType, ...rest] = (
+          target.closest<HTMLElement>("[data-mc-entity]")?.dataset.mcEntity || ""
+        ).split(":");
         if (!entityType) return;
         mailCenterState.tab = "journey";
         mailCenterState.lookupKeyword = "";
         renderMailCenterPage();
-        void loadMailCenterLookup({ silent: true }).then(() => loadMailCenterJourney(entityType, rest.join(":")));
+        void loadMailCenterLookup({ silent: true }).then(() =>
+          loadMailCenterJourney(entityType, rest.join(":")),
+        );
         return;
       }
       if (action === "write-mail") {
-        const [entityType, ...rest] = (target.closest<HTMLElement>("[data-mc-entity]")?.dataset.mcEntity || "").split(":");
+        const [entityType, ...rest] = (
+          target.closest<HTMLElement>("[data-mc-entity]")?.dataset.mcEntity || ""
+        ).split(":");
         const entityId = rest.join(":");
         // 速查列表的数据源是 /api/mail-center/customers（含邮箱）；state.customers 在邮件中心页可能根本没加载，别依赖它
-        const item = mailCenterState.lookupItems.find((entry) => entry.entityType === entityType && entry.entityId === entityId)
-          || (entityType === "customer"
+        const item =
+          mailCenterState.lookupItems.find(
+            (entry) => entry.entityType === entityType && entry.entityId === entityId,
+          ) ||
+          (entityType === "customer"
             ? state.customers.find((entry) => entry.id === entityId)
             : state.leads.find((entry) => entry.id === entityId));
-        if (!item) { openMailCenterCompose(); return; }
+        if (!item) {
+          openMailCenterCompose();
+          return;
+        }
         const email = ("email" in item ? item.email : "") || "";
         openMailCenterCompose({ to: email });
         if (!email) toast("该档案还没有维护邮箱，已打开写邮件；请先在资料里补上", "warn");
@@ -3910,12 +4597,17 @@ function bindMailCenterPage() {
       }
     }
     const message = target.closest<HTMLElement>("[data-mc-message]");
-    if (message?.dataset.mcMessage) { void openMailCenterMessage(message.dataset.mcMessage); return; }
+    if (message?.dataset.mcMessage) {
+      void openMailCenterMessage(message.dataset.mcMessage);
+      return;
+    }
     const openMessage = target.closest<HTMLElement>("[data-mc-open-message]");
     if (openMessage?.dataset.mcOpenMessage) {
       mailCenterState.tab = "inbox";
       renderMailCenterPage();
-      void loadMailCenterMessages({ silent: true }).then(() => openMailCenterMessage(openMessage.dataset.mcOpenMessage || ""));
+      void loadMailCenterMessages({ silent: true }).then(() =>
+        openMailCenterMessage(openMessage.dataset.mcOpenMessage || ""),
+      );
       return;
     }
     const customer = target.closest<HTMLElement>("[data-mc-customer]");
@@ -3967,7 +4659,7 @@ function bindMailCenterPage() {
       const scope = mailJourneyButton.dataset.mcJourneyScope === "thread" ? "thread" : "person";
       void loadMailCenterMessageJourney(
         mailJourneyButton.dataset.mcMailJourney || mailCenterState.activeMessageId,
-        scope
+        scope,
       );
       return;
     }
@@ -4011,7 +4703,8 @@ function bindMailCenterPage() {
     if (!node) return;
     const to = event.relatedTarget as HTMLElement | null;
     // 在节点内部移动（svg/path 之间），或者直接移进浮卡，都别收
-    if (to && (to.closest("[data-mc-journey-event]") === node || to.closest(".mc-node-tip"))) return;
+    if (to && (to.closest("[data-mc-journey-event]") === node || to.closest(".mc-node-tip")))
+      return;
     hideMcNodeTip();
   };
   // 键盘也要能用：Tab 到节点看内容，Enter/空格 执行定位
@@ -4020,7 +4713,9 @@ function bindMailCenterPage() {
     // focusin/focusout 只能走 addEventListener（HTMLElement 上没有这两个属性），
     // 而 #mailCenterPage 这个壳子在重绘时不会被换掉，所以只绑一次
     page.addEventListener("focusin", (event) => {
-      const node = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-mc-journey-event]");
+      const node = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        "[data-mc-journey-event]",
+      );
       if (node?.dataset.mcJourneyEvent) showMcNodeTip(node, node.dataset.mcJourneyEvent);
     });
     page.addEventListener("focusout", () => hideMcNodeTip(0));

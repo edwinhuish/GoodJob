@@ -6,27 +6,88 @@
  */
 import * as echarts from "echarts";
 import { isLeadSourceAutoSelected } from "../lead-source-selection";
-import { activateNavView, confirmAction, createCliAcquireJob, loadProspectRuns, renderMemos, renderProspectList, state } from "../prototype-api";
 import {
-  type AiEngineJobView, type AiModelConfig, type CaseStudy, type CommissionCalculation, type CommissionItem,
-  type CommissionOwner, type CommissionProduct, type CommissionRule, type Competitor, type Customer,
-  type DashboardSummary, type Deal, type DealEvent, type DocumentAssetsResponse, type DocumentDefaultProfile,
-  EXCHANGE_RATE_REFRESH_MS, type Exam, type ExamCandidate, type ExamReport, type ImportExportJob, type KnowledgeAsset,
-  type Lead, type LeadProviderStatus, type Memo, type MonthlySalesRecord, type OcrJob, type Peer, type PlanTask,
-  type PlanTemplate, type ProblemItem, type Product, type ProspectAssignee, type Reminder, type Shipment,
-  type TodayExchangeRates, type Todo, type TradeDocument, type User, type WebsiteOpportunity, type WecomMessage
+  activateNavView,
+  confirmAction,
+  createCliAcquireJob,
+  loadProspectRuns,
+  renderMemos,
+  renderProspectList,
+  state,
+} from "../prototype-api";
+import {
+  type AiEngineJobView,
+  type AiModelConfig,
+  type CaseStudy,
+  type CommissionCalculation,
+  type CommissionItem,
+  type CommissionOwner,
+  type CommissionProduct,
+  type CommissionRule,
+  type Competitor,
+  type Customer,
+  type DashboardSummary,
+  type Deal,
+  type DealEvent,
+  type DocumentAssetsResponse,
+  type DocumentDefaultProfile,
+  EXCHANGE_RATE_REFRESH_MS,
+  type Exam,
+  type ExamCandidate,
+  type ExamReport,
+  type ImportExportJob,
+  type KnowledgeAsset,
+  type Lead,
+  type LeadProviderStatus,
+  type Memo,
+  type MonthlySalesRecord,
+  type OcrJob,
+  type Peer,
+  type PlanTask,
+  type PlanTemplate,
+  type ProblemItem,
+  type Product,
+  type ProspectAssignee,
+  type Reminder,
+  type Shipment,
+  type TodayExchangeRates,
+  type Todo,
+  type TradeDocument,
+  type User,
+  type WebsiteOpportunity,
+  type WecomMessage,
 } from "./models";
 import { renderCustomerPool, renderCustomers } from "./customers";
 import {
-  renderSuperAiDiscoveryOption, renderSuperMapSearchOption, renderSuperWebSearchOption, renderWebsiteOpportunities,
-  websiteDomain
+  renderSuperAiDiscoveryOption,
+  renderSuperMapSearchOption,
+  renderSuperWebSearchOption,
+  renderWebsiteOpportunities,
+  websiteDomain,
 } from "./prospecting";
 import { renderExams } from "./exams";
 import {
-  type AppState, activeTodos, badge, currentLocalDateIso, escapeHtml, historyTodos, money, parseTodoDate, qs, qsa,
-  setFieldValue, storage, todoTypeText
+  type AppState,
+  activeTodos,
+  badge,
+  currentLocalDateIso,
+  escapeHtml,
+  historyTodos,
+  money,
+  parseTodoDate,
+  qs,
+  qsa,
+  setFieldValue,
+  storage,
+  todoTypeText,
 } from "./shared";
-import { loadIdentityConflicts, loadProspectFeedback, loadProspectSchedules, renderLeadFinderJobs, scheduleWebsiteProbeRefresh } from "./lead-finder";
+import {
+  loadIdentityConflicts,
+  loadProspectFeedback,
+  loadProspectSchedules,
+  renderLeadFinderJobs,
+  scheduleWebsiteProbeRefresh,
+} from "./lead-finder";
 import { cliWaitPanelHtml, startCliWaitTicker } from "./ai-engine-settings";
 import { loadAgentConversations, loadAgentRuns, renderAgent } from "./agent";
 import { renderAccounts } from "./access-control";
@@ -36,13 +97,26 @@ import { api, setButtonPending, toast } from "./ui";
 import { renderLeads } from "./leads";
 import { formatDateTime, refreshClosedDeals, renderPipeline } from "./deals";
 import { renderCommission } from "./commission";
-import { openReminderTaskResult, renderCaseStudies, renderCompetitors, renderPeers, renderProblems, renderReminders } from "./workspace";
+import {
+  openReminderTaskResult,
+  renderCaseStudies,
+  renderCompetitors,
+  renderPeers,
+  renderProblems,
+  renderReminders,
+} from "./workspace";
 import { renderJobs, renderTradeDocuments } from "./trade-documents";
 import { renderWecom } from "./wecom";
 import { renderKnowledge } from "./knowledge";
 import { renderProducts } from "./products";
 import { renderShipments } from "./shipments";
-import { type CliAcquirePayload, renderLeadFinder, renderLeadSourceChips, restoreCliAcquireJobs, runCliAcquireJob } from "./lead-sources";
+import {
+  type CliAcquirePayload,
+  renderLeadFinder,
+  renderLeadSourceChips,
+  restoreCliAcquireJobs,
+  runCliAcquireJob,
+} from "./lead-sources";
 import { openTodoModal, renderPlanTasks, renderPlanTemplates } from "./plan-tasks";
 import { refreshDailyReports, refreshInternalMessages } from "./collaboration";
 import { renderTopbarStats } from "./navigation";
@@ -62,10 +136,43 @@ export async function refreshAll(user: User) {
     return;
   }
   renderDashboardCache(user);
-  const [summary, customers, publicCustomers, leadsResp, leadTrashResp, todos, deals, reminders, jobs, tradeDocs, documentDefaults, documentAssets, wecom, knowledge, exams, ocr, websiteOps, prospectAssignees, aiConfig, problems, memos, deletedMemos, planTasks, planTemplates, competitors, peers, caseStudies, commissionProducts, commissionRecords, commissionCalculations] = await Promise.all([
+  const [
+    summary,
+    customers,
+    publicCustomers,
+    leadsResp,
+    leadTrashResp,
+    todos,
+    deals,
+    reminders,
+    jobs,
+    tradeDocs,
+    documentDefaults,
+    documentAssets,
+    wecom,
+    knowledge,
+    exams,
+    ocr,
+    websiteOps,
+    prospectAssignees,
+    aiConfig,
+    problems,
+    memos,
+    deletedMemos,
+    planTasks,
+    planTemplates,
+    competitors,
+    peers,
+    caseStudies,
+    commissionProducts,
+    commissionRecords,
+    commissionCalculations,
+  ] = await Promise.all([
     api<DashboardSummary>("/api/dashboard/summary"),
     api<{ customers: Customer[]; mineCount: number; publicCount: number }>("/api/customers"),
-    api<{ customers: Customer[]; mineCount: number; publicCount: number }>("/api/customers?scope=public"),
+    api<{ customers: Customer[]; mineCount: number; publicCount: number }>(
+      "/api/customers?scope=public",
+    ),
     api<{ leads: Lead[] }>("/api/leads"),
     api<{ leads: Lead[] }>("/api/leads?trash=true"),
     api<{ todos: Todo[] }>("/api/todos"),
@@ -77,7 +184,9 @@ export async function refreshAll(user: User) {
     api<DocumentAssetsResponse>("/api/document-assets"),
     api<{ messages: WecomMessage[] }>("/api/wecom/messages"),
     api<{ assets: KnowledgeAsset[] }>("/api/knowledge/assets"),
-    api<{ exams: Exam[]; report: ExamReport; canManage: boolean; candidates: ExamCandidate[] }>("/api/exams"),
+    api<{ exams: Exam[]; report: ExamReport; canManage: boolean; candidates: ExamCandidate[] }>(
+      "/api/exams",
+    ),
     api<{ job: OcrJob }>("/api/tools/ocr/jobs/current"),
     api<{ opportunities: WebsiteOpportunity[] }>("/api/tools/website-opportunities"),
     api<{ assignees: ProspectAssignee[] }>("/api/prospect-list/assignees"),
@@ -88,11 +197,35 @@ export async function refreshAll(user: User) {
     api<{ tasks: PlanTask[] }>("/api/plan-tasks"),
     api<{ templates: PlanTemplate[] }>("/api/plan-templates"),
     api<{ competitors: Competitor[] }>("/api/competitors"),
-    api<{ peers: Peer[]; mineCount?: number; sharedCount?: number; sharedByMeCount?: number }>("/api/peers"),
+    api<{ peers: Peer[]; mineCount?: number; sharedCount?: number; sharedByMeCount?: number }>(
+      "/api/peers",
+    ),
     api<{ caseStudies: CaseStudy[] }>("/api/case-studies"),
-    api<{ products: CommissionProduct[]; rules: CommissionRule[]; canManage: boolean; canSelectOwner: boolean; owners: CommissionOwner[] }>("/api/commission/products"),
-    api<{ records: MonthlySalesRecord[]; owners?: CommissionOwner[]; canSelectOwner?: boolean; selectedOwnerId?: string }>(`/api/commission/sales-records?month=${encodeURIComponent(state.commissionMonth)}&ownerId=${encodeURIComponent(state.selectedCommissionOwnerId || "")}`),
-    api<{ calculations: CommissionCalculation[]; items: CommissionItem[]; canReview: boolean; canSelectOwner?: boolean; owners?: CommissionOwner[]; selectedOwnerId?: string }>(`/api/commission/calculations?month=${encodeURIComponent(state.commissionMonth)}&ownerId=${encodeURIComponent(state.selectedCommissionOwnerId || "")}`)
+    api<{
+      products: CommissionProduct[];
+      rules: CommissionRule[];
+      canManage: boolean;
+      canSelectOwner: boolean;
+      owners: CommissionOwner[];
+    }>("/api/commission/products"),
+    api<{
+      records: MonthlySalesRecord[];
+      owners?: CommissionOwner[];
+      canSelectOwner?: boolean;
+      selectedOwnerId?: string;
+    }>(
+      `/api/commission/sales-records?month=${encodeURIComponent(state.commissionMonth)}&ownerId=${encodeURIComponent(state.selectedCommissionOwnerId || "")}`,
+    ),
+    api<{
+      calculations: CommissionCalculation[];
+      items: CommissionItem[];
+      canReview: boolean;
+      canSelectOwner?: boolean;
+      owners?: CommissionOwner[];
+      selectedOwnerId?: string;
+    }>(
+      `/api/commission/calculations?month=${encodeURIComponent(state.commissionMonth)}&ownerId=${encodeURIComponent(state.selectedCommissionOwnerId || "")}`,
+    ),
   ]);
   state.user = user;
   state.summary = summary;
@@ -100,7 +233,7 @@ export async function refreshAll(user: User) {
   state.publicCustomers = publicCustomers.customers;
   state.customerPoolCounts = {
     mineCount: customers.mineCount,
-    publicCount: publicCustomers.publicCount
+    publicCount: publicCustomers.publicCount,
   };
   state.leads = leadsResp.leads;
   state.leadTrash = leadTrashResp.leads;
@@ -125,9 +258,10 @@ export async function refreshAll(user: User) {
   state.prospectAssignees = prospectAssignees.assignees;
   state.aiConfig = aiConfig.config;
   state.aiConfigs = aiConfig.configs || (aiConfig.config ? [aiConfig.config] : []);
-  state.selectedAiConfigId = state.selectedAiConfigId && state.aiConfigs.some((item) => item.id === state.selectedAiConfigId)
-    ? state.selectedAiConfigId
-    : state.aiConfig?.id || state.aiConfigs[0]?.id || null;
+  state.selectedAiConfigId =
+    state.selectedAiConfigId && state.aiConfigs.some((item) => item.id === state.selectedAiConfigId)
+      ? state.selectedAiConfigId
+      : state.aiConfig?.id || state.aiConfigs[0]?.id || null;
   state.problems = problems.problems;
   state.memos = memos.memos;
   state.deletedMemos = deletedMemos.memos;
@@ -138,26 +272,34 @@ export async function refreshAll(user: User) {
   state.peerPoolCounts = {
     mineCount: peers.mineCount ?? peers.peers.length,
     sharedCount: peers.sharedCount ?? state.peerPoolCounts.sharedCount,
-    sharedByMeCount: peers.sharedByMeCount ?? 0
+    sharedByMeCount: peers.sharedByMeCount ?? 0,
   };
   state.caseStudies = caseStudies.caseStudies;
   state.commissionProducts = commissionProducts.products;
   state.commissionRules = commissionProducts.rules;
   state.commissionCanManage = commissionProducts.canManage;
   state.commissionCanSelectOwner = commissionProducts.canSelectOwner;
-  state.commissionOwners = commissionProducts.owners || commissionRecords.owners || commissionCalculations.owners || [];
+  state.commissionOwners =
+    commissionProducts.owners || commissionRecords.owners || commissionCalculations.owners || [];
   state.selectedCommissionOwnerId = state.commissionCanSelectOwner
-    ? (commissionRecords.selectedOwnerId || commissionCalculations.selectedOwnerId || state.selectedCommissionOwnerId || "all")
-    : (state.user?.id || "");
+    ? commissionRecords.selectedOwnerId ||
+      commissionCalculations.selectedOwnerId ||
+      state.selectedCommissionOwnerId ||
+      "all"
+    : state.user?.id || "";
   state.commissionRecords = commissionRecords.records;
   state.commissionCalculations = commissionCalculations.calculations;
   state.commissionItems = commissionCalculations.items;
   state.commissionCanReview = commissionCalculations.canReview;
-  const productsResp = await api<{ products: Product[]; categories: string[] }>("/api/tools/products").catch(() => ({ products: state.products || [], categories: state.productCategories || [] }));
+  const productsResp = await api<{ products: Product[]; categories: string[] }>(
+    "/api/tools/products",
+  ).catch(() => ({ products: state.products || [], categories: state.productCategories || [] }));
   state.products = productsResp.products;
   state.productCategories = productsResp.categories || [];
   renderProducts();
-  const shipmentsResp = await api<{ shipments: Shipment[] }>("/api/tools/shipments").catch(() => ({ shipments: state.shipments || [] }));
+  const shipmentsResp = await api<{ shipments: Shipment[] }>("/api/tools/shipments").catch(() => ({
+    shipments: state.shipments || [],
+  }));
   state.shipments = shipmentsResp.shipments;
   renderShipments();
   state.selectedCustomerId = state.selectedCustomerId || customers.customers[0]?.id || null;
@@ -200,10 +342,7 @@ export async function refreshAll(user: User) {
   renderLeadFinder(state.websiteOpportunities);
   renderProspectList();
   renderTopbarStats();
-  await Promise.all([
-    refreshDailyReports(false),
-    refreshInternalMessages(false)
-  ]);
+  await Promise.all([refreshDailyReports(false), refreshInternalMessages(false)]);
   void loadLeadProviders();
   void loadProspectFeedback(true, true);
   void loadProspectSchedules(true);
@@ -214,9 +353,7 @@ export async function refreshAll(user: User) {
 }
 
 export async function loadLeadProviders(force = false) {
-  if (!force
-    && state.leadProviders.length
-    && Date.now() - leadProvidersLoadedAt < 30_000) return;
+  if (!force && state.leadProviders.length && Date.now() - leadProvidersLoadedAt < 30_000) return;
   if (leadProvidersInFlight) return leadProvidersInFlight;
   leadProvidersInFlight = (async () => {
     try {
@@ -225,7 +362,9 @@ export async function loadLeadProviders(force = false) {
       leadProvidersLoadedAt = Date.now();
       if (!state.leadSourceSelectionTouched) {
         // 默认启用已配置 API 与可用 AI；内置免费源保留为手动选择，避免默认结果质量不可控。
-        state.selectedLeadSources = state.leadProviders.filter(isLeadSourceAutoSelected).map((item) => item.id);
+        state.selectedLeadSources = state.leadProviders
+          .filter(isLeadSourceAutoSelected)
+          .map((item) => item.id);
       }
       renderLeadSourceChips();
       renderSuperWebSearchOption();
@@ -251,7 +390,10 @@ function readDashboardCache(user: User) {
   try {
     const raw = localStorage.getItem(storage.dashboardCache);
     if (!raw) return null;
-    const cache = JSON.parse(raw) as Record<string, { summary: DashboardSummary; todos: Todo[]; customers: Customer[]; cachedAt: string }>;
+    const cache = JSON.parse(raw) as Record<
+      string,
+      { summary: DashboardSummary; todos: Todo[]; customers: Customer[]; cachedAt: string }
+    >;
     const item = cache[dashboardCacheKey(user)];
     if (!item) return null;
     const age = Date.now() - new Date(item.cachedAt).getTime();
@@ -261,11 +403,21 @@ function readDashboardCache(user: User) {
   }
 }
 
-function writeDashboardCache(user: User, summary: DashboardSummary, todos: Todo[], customers: Customer[]) {
+function writeDashboardCache(
+  user: User,
+  summary: DashboardSummary,
+  todos: Todo[],
+  customers: Customer[],
+) {
   try {
     const raw = localStorage.getItem(storage.dashboardCache);
-    const cache = raw ? JSON.parse(raw) as Record<string, unknown> : {};
-    cache[dashboardCacheKey(user)] = { summary, todos, customers, cachedAt: new Date().toISOString() };
+    const cache = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    cache[dashboardCacheKey(user)] = {
+      summary,
+      todos,
+      customers,
+      cachedAt: new Date().toISOString(),
+    };
     localStorage.setItem(storage.dashboardCache, JSON.stringify(cache));
   } catch {
     // Cache is an optimization; rendering must not depend on it.
@@ -297,16 +449,23 @@ function renderExchangeTickerContent(content: string) {
 }
 
 function renderExchangeTickerStatus(label: string, message: string) {
-  renderExchangeTickerContent(`<span class="dashboard-ticker-label">${escapeHtml(label)}</span><b>///</b><span class="dashboard-rate-empty">${escapeHtml(message)}</span>`);
+  renderExchangeTickerContent(
+    `<span class="dashboard-ticker-label">${escapeHtml(label)}</span><b>///</b><span class="dashboard-rate-empty">${escapeHtml(message)}</span>`,
+  );
 }
 
 function renderExchangeTicker(rates: TodayExchangeRates) {
   const label = exchangeRateDateLabel(rates.date);
   const items = rates.rates
     .filter((rate) => Number.isFinite(rate.value) && rate.value > 0)
-    .map((rate) => `<span class="dashboard-rate"><span class="dashboard-rate-key">${escapeHtml(rate.pair)}</span><strong class="dashboard-rate-value">${rate.value.toFixed(rate.decimals)}</strong></span>`)
+    .map(
+      (rate) =>
+        `<span class="dashboard-rate"><span class="dashboard-rate-key">${escapeHtml(rate.pair)}</span><strong class="dashboard-rate-value">${rate.value.toFixed(rate.decimals)}</strong></span>`,
+    )
     .join(`<b>///</b>`);
-  renderExchangeTickerContent(`<span class="dashboard-ticker-label">${escapeHtml(label)}</span><b>///</b>${items || `<span class="dashboard-rate-empty">暂无报价</span>`}<b>///</b><span class="dashboard-rate-meta" title="数据源：${escapeHtml(rates.source)}；公开参考汇率仅提供最近一个交易日">公开参考源 · 仅提供最近一个交易日</span>`);
+  renderExchangeTickerContent(
+    `<span class="dashboard-ticker-label">${escapeHtml(label)}</span><b>///</b>${items || `<span class="dashboard-rate-empty">暂无报价</span>`}<b>///</b><span class="dashboard-rate-meta" title="数据源：${escapeHtml(rates.source)}；公开参考汇率仅提供最近一个交易日">公开参考源 · 仅提供最近一个交易日</span>`,
+  );
 }
 
 export async function refreshExchangeTicker(force = false) {
@@ -339,7 +498,7 @@ export async function refreshDashboardOnly() {
     const [summary, todos, customers] = await Promise.all([
       api<DashboardSummary>("/api/dashboard/summary"),
       api<{ todos: Todo[] }>("/api/todos"),
-      api<{ customers: Customer[] }>("/api/customers")
+      api<{ customers: Customer[] }>("/api/customers"),
     ]);
     if (state.user?.id !== user.id) return;
     state.summary = summary;
@@ -369,13 +528,21 @@ export function refreshVisibleDashboard() {
   requestDashboardRefresh();
 }
 
-export function renderDashboard(summary: DashboardSummary, todos: Todo[], customers: Customer[], fromCache = false) {
+export function renderDashboard(
+  summary: DashboardSummary,
+  todos: Todo[],
+  customers: Customer[],
+  fromCache = false,
+) {
   const businessScopes = state.iamCapabilities?.permissions["workspace.dashboard.read"] || [];
-  const roleBusinessScope = businessScopes.includes("tenant") ? "全公司业务"
-    : businessScopes.includes("org_subtree") || businessScopes.includes("org_unit") ? "组织业务" : "本人业务";
+  const roleBusinessScope = businessScopes.includes("tenant")
+    ? "全公司业务"
+    : businessScopes.includes("org_subtree") || businessScopes.includes("org_unit")
+      ? "组织业务"
+      : "本人业务";
   const scopeLabels = summary.scopeLabels || {
     business: roleBusinessScope,
-    todos: "本人待办"
+    todos: "本人待办",
   };
   qs("#scopeText")!.textContent = summary.scope;
   qs<HTMLElement>("#businessScopeTag")!.textContent = scopeLabels.business;
@@ -397,15 +564,17 @@ export function renderDashboard(summary: DashboardSummary, todos: Todo[], custom
       description: summary.briefing.description,
       basis: summary.briefing.basis,
       action: summary.briefing.action,
-      impact: summary.briefing.impact
-    }
+      impact: summary.briefing.impact,
+    },
   };
   qsa<HTMLButtonElement>("[data-dashboard-period]").forEach((button) => {
     const active = button.dataset.dashboardPeriod === state.dashboardPeriod;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-  qs<HTMLElement>("#dashboardUpdatedAt")!.textContent = fromCache ? "缓存数据 · 后台刷新中" : `${formatTime(summary.updatedAt)} 已更新`;
+  qs<HTMLElement>("#dashboardUpdatedAt")!.textContent = fromCache
+    ? "缓存数据 · 后台刷新中"
+    : `${formatTime(summary.updatedAt)} 已更新`;
   qs<HTMLElement>(".focus-title h2")!.textContent = period.briefing.title;
   qs<HTMLElement>(".focus-title p")!.textContent = period.briefing.description;
   const basis = qs<HTMLElement>("#briefingBasis");
@@ -415,10 +584,14 @@ export function renderDashboard(summary: DashboardSummary, todos: Todo[], custom
   if (action) action.textContent = period.briefing.action;
   if (impact) impact.textContent = period.briefing.impact;
   const focusMetrics = qsa<HTMLElement>(".focus-metric");
-  if (focusMetrics[0]) focusMetrics[0].innerHTML = `<span>当前高风险金额 · ${escapeHtml(scopeLabels.business)}</span><b>${money(summary.briefing.riskAmount)}</b><small>${escapeHtml(summary.briefing.riskLabel)} · 实时快照</small>`;
-  if (focusMetrics[1]) focusMetrics[1].innerHTML = `<span>${escapeHtml(period.label)}高优先级待办 · ${escapeHtml(scopeLabels.todos)}</span><b>${period.highPriorityTodos} 项</b><small>${period.pendingTodos} 个周期待办</small>`;
-  if (focusMetrics[2]) focusMetrics[2].innerHTML = `<span>${escapeHtml(period.label)}预计成交金额 · ${escapeHtml(scopeLabels.business)}</span><b>${escapeHtml(dashboardMoneyText(period.expectedAmounts))}</b><small>${period.expectedDeals} 个预计成交商机 · ${escapeHtml(periodDateText(period.start, period.end))}</small>`;
-  if (focusMetrics[3]) focusMetrics[3].innerHTML = `<span>${escapeHtml(period.label)}新增线索 · ${escapeHtml(scopeLabels.business)}</span><b>${period.newLeads} 条</b><small>当前另有 ${summary.briefing.unreadWecom} 条客户消息待处理</small>`;
+  if (focusMetrics[0])
+    focusMetrics[0].innerHTML = `<span>当前高风险金额 · ${escapeHtml(scopeLabels.business)}</span><b>${money(summary.briefing.riskAmount)}</b><small>${escapeHtml(summary.briefing.riskLabel)} · 实时快照</small>`;
+  if (focusMetrics[1])
+    focusMetrics[1].innerHTML = `<span>${escapeHtml(period.label)}高优先级待办 · ${escapeHtml(scopeLabels.todos)}</span><b>${period.highPriorityTodos} 项</b><small>${period.pendingTodos} 个周期待办</small>`;
+  if (focusMetrics[2])
+    focusMetrics[2].innerHTML = `<span>${escapeHtml(period.label)}预计成交金额 · ${escapeHtml(scopeLabels.business)}</span><b>${escapeHtml(dashboardMoneyText(period.expectedAmounts))}</b><small>${period.expectedDeals} 个预计成交商机 · ${escapeHtml(periodDateText(period.start, period.end))}</small>`;
+  if (focusMetrics[3])
+    focusMetrics[3].innerHTML = `<span>${escapeHtml(period.label)}新增线索 · ${escapeHtml(scopeLabels.business)}</span><b>${period.newLeads} 条</b><small>当前另有 ${summary.briefing.unreadWecom} 条客户消息待处理</small>`;
   renderLeadFunnel(summary);
   renderTodoInsights(summary);
   renderPriorityTasks(summary);
@@ -434,30 +607,40 @@ async function loadBadges(containerId = "leaderboardBadges", tagId?: string) {
   const tag = tagId ? qs<HTMLElement>(`#${tagId}`) : null;
   if (!container) return;
   try {
-    const result = await api<{ badges: Array<{ id: string; name: string; icon: string; desc: string; earned: boolean; progress: string }>; earnedCount: number; totalCount: number }>("/api/dashboard/badges");
+    const result = await api<{
+      badges: Array<{
+        id: string;
+        name: string;
+        icon: string;
+        desc: string;
+        earned: boolean;
+        progress: string;
+      }>;
+      earnedCount: number;
+      totalCount: number;
+    }>("/api/dashboard/badges");
     if (tag) tag.textContent = `${result.earnedCount}/${result.totalCount}`;
-    container.innerHTML = result.badges.map((badge) => {
-      return `<div class="badge-card${badge.earned ? " earned" : " locked"}">
+    container.innerHTML = result.badges
+      .map((badge) => {
+        return `<div class="badge-card${badge.earned ? " earned" : " locked"}">
         <span class="badge-icon">${badge.icon}</span>
         <span class="badge-name">${escapeHtml(badge.name)}</span>
         <span class="badge-progress">${badge.earned ? "已达成" : escapeHtml(badge.progress)}</span>
         <div class="badge-tooltip">${escapeHtml(badge.desc)}</div>
       </div>`;
-    }).join("");
+      })
+      .join("");
   } catch {
     container.innerHTML = "";
   }
 }
 
 type LeaderboardMetric = "wonAmount" | "newCustomers" | "followUps" | "score";
-const leaderboardMetricLabels: Record<LeaderboardMetric, string> = {
-  wonAmount: "成交额",
-  newCustomers: "新客数",
-  followUps: "跟进数",
-  score: "综合战力"
-};
 
-let leaderboardState: { period: string; metric: LeaderboardMetric } = { period: "week", metric: "wonAmount" };
+const leaderboardState: { period: string; metric: LeaderboardMetric } = {
+  period: "week",
+  metric: "wonAmount",
+};
 
 export function renderLeaderboardPage() {
   const view = qs<HTMLElement>("#leaderboard");
@@ -506,14 +689,18 @@ export function renderLeaderboardPage() {
   qsa<HTMLButtonElement>("[data-lb-period]", view).forEach((button) => {
     button.addEventListener("click", () => {
       leaderboardState.period = button.dataset.lbPeriod || "week";
-      qsa<HTMLButtonElement>("[data-lb-period]", view).forEach((b) => b.classList.toggle("active", b === button));
+      qsa<HTMLButtonElement>("[data-lb-period]", view).forEach((b) =>
+        b.classList.toggle("active", b === button),
+      );
       void loadLeaderboardData();
     });
   });
   qsa<HTMLButtonElement>("[data-lb-metric]", view).forEach((button) => {
     button.addEventListener("click", () => {
       leaderboardState.metric = (button.dataset.lbMetric as LeaderboardMetric) || "wonAmount";
-      qsa<HTMLButtonElement>("[data-lb-metric]", view).forEach((b) => b.classList.toggle("active", b === button));
+      qsa<HTMLButtonElement>("[data-lb-metric]", view).forEach((b) =>
+        b.classList.toggle("active", b === button),
+      );
       void loadLeaderboardData();
     });
   });
@@ -543,43 +730,58 @@ async function loadLeaderboardData() {
       scope: string;
       period: string;
       entries: Array<{
-        userId: string; userName: string; avatar: string;
-        wonAmount: number; wonCount: number; newCustomers: number;
-        conversionRate: number; followUps: number; prevWonAmount: number;
-        score: number; rank: number;
+        userId: string;
+        userName: string;
+        avatar: string;
+        wonAmount: number;
+        wonCount: number;
+        newCustomers: number;
+        conversionRate: number;
+        followUps: number;
+        prevWonAmount: number;
+        score: number;
+        rank: number;
       }>;
     }>(`/api/dashboard/leaderboard?period=${encodeURIComponent(leaderboardState.period)}`);
 
     const metric = leaderboardState.metric;
-    const sorted = [...result.entries].sort((a, b) => (b[metric] as number) - (a[metric] as number) || a.rank - b.rank);
-    sorted.forEach((entry, index) => { entry.rank = index + 1; });
+    const sorted = [...result.entries].sort(
+      (a, b) => (b[metric] as number) - (a[metric] as number) || a.rank - b.rank,
+    );
+    sorted.forEach((entry, index) => {
+      entry.rank = index + 1;
+    });
 
     const top3 = sorted.slice(0, 3);
     const podiumOrder = [top3[1], top3[0], top3[2]].filter(Boolean);
-    const podiumHtml = podiumOrder.map((entry) => {
-      const place = entry.rank;
-      const medal = place === 1 ? "🥇" : place === 2 ? "🥈" : "🥉";
-      const isMe = entry.userId === state.user?.id;
-      return `<div class="lb-podium-card place${place}${isMe ? " me" : ""}">
+    const podiumHtml = podiumOrder
+      .map((entry) => {
+        const place = entry.rank;
+        const medal = place === 1 ? "🥇" : place === 2 ? "🥈" : "🥉";
+        const isMe = entry.userId === state.user?.id;
+        return `<div class="lb-podium-card place${place}${isMe ? " me" : ""}">
         <div class="lb-podium-medal">${medal}</div>
         <div class="lb-podium-avatar">${escapeHtml(entry.userName.slice(0, 2))}</div>
         <div class="lb-podium-name">${escapeHtml(entry.userName)}${isMe ? " (我)" : ""}</div>
         <div class="lb-podium-value">${formatLbMetric(metric, entry[metric] as number)}</div>
         <div class="lb-podium-sub">${entry.wonCount}单 · ${entry.newCustomers}新客</div>
       </div>`;
-    }).join("");
+      })
+      .join("");
     podium.innerHTML = podiumHtml || `<div class="lb-empty">暂无排行数据</div>`;
 
     const maxValue = Math.max(1, ...sorted.map((entry) => entry[metric] as number));
-    const tableHtml = sorted.map((entry) => {
-      const isMe = entry.userId === state.user?.id;
-      const value = entry[metric] as number;
-      const pct = Math.round((value / maxValue) * 100);
-      const delta = entry.wonAmount - entry.prevWonAmount;
-      const deltaHtml = entry.prevWonAmount > 0
-        ? `<span class="lb-delta ${delta >= 0 ? "up" : "down"}">${delta >= 0 ? "▲" : "▼"} ${formatLbAmount(Math.abs(delta))}</span>`
-        : `<span class="lb-delta flat">—</span>`;
-      return `<div class="lb-row${isMe ? " me" : ""}">
+    const tableHtml = sorted
+      .map((entry) => {
+        const isMe = entry.userId === state.user?.id;
+        const value = entry[metric] as number;
+        const pct = Math.round((value / maxValue) * 100);
+        const delta = entry.wonAmount - entry.prevWonAmount;
+        const deltaHtml =
+          entry.prevWonAmount > 0
+            ? `<span class="lb-delta ${delta >= 0 ? "up" : "down"}">${delta >= 0 ? "▲" : "▼"} ${formatLbAmount(Math.abs(delta))}</span>`
+            : `<span class="lb-delta flat">—</span>`;
+        return `<div class="lb-row${isMe ? " me" : ""}">
         <span class="lb-rank">${entry.rank}</span>
         <div class="lb-avatar">${escapeHtml(entry.userName.slice(0, 2))}</div>
         <span class="lb-name">${escapeHtml(entry.userName)}${isMe ? " (我)" : ""}</span>
@@ -587,11 +789,12 @@ async function loadLeaderboardData() {
         ${deltaHtml}
         <div class="lb-bar"><span style="width:${pct}%"></span></div>
       </div>`;
-    }).join("");
+      })
+      .join("");
     table.innerHTML = tableHtml || `<div class="lb-empty">暂无排行数据</div>`;
 
     const me = sorted.find((entry) => entry.userId === state.user?.id) || sorted[0];
-    const rankInMetric = sorted.findIndex((entry) => entry.userId === (state.user?.id)) + 1;
+    const rankInMetric = sorted.findIndex((entry) => entry.userId === state.user?.id) + 1;
     const myIndex = sorted.findIndex((entry) => entry.userId === state.user?.id);
     const above = myIndex > 0 ? sorted[myIndex - 1] : null;
     const gap = above ? (above[metric] as number) - (me[metric] as number) : 0;
@@ -618,13 +821,23 @@ async function loadLeaderboardData() {
 
 function dashboardMoneyText(rows: Array<{ currency: string; amount: number }>) {
   if (!rows.length) return "$0";
-  return rows.map((row) => {
-    const symbol = row.currency === "USD" ? "$" : row.currency === "CNY" ? "¥" : row.currency === "EUR" ? "€" : `${row.currency} `;
-    const amount = Math.abs(row.amount) >= 1000
-      ? `${Number((row.amount / 1000).toFixed(row.amount % 1000 === 0 ? 0 : 1))}k`
-      : new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(row.amount);
-    return `${symbol}${amount}`;
-  }).join(" / ");
+  return rows
+    .map((row) => {
+      const symbol =
+        row.currency === "USD"
+          ? "$"
+          : row.currency === "CNY"
+            ? "¥"
+            : row.currency === "EUR"
+              ? "€"
+              : `${row.currency} `;
+      const amount =
+        Math.abs(row.amount) >= 1000
+          ? `${Number((row.amount / 1000).toFixed(row.amount % 1000 === 0 ? 0 : 1))}k`
+          : new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(row.amount);
+      return `${symbol}${amount}`;
+    })
+    .join(" / ");
 }
 
 function periodDateText(start: string, end: string) {
@@ -701,7 +914,7 @@ const tenderLeadDispatched = new Set<string>();
 const TENDER_STATUS_META: Record<TenderDailyItemView["status"], { label: string; tone: string }> = {
   open: { label: "进行中", tone: "green" },
   upcoming: { label: "即将开始", tone: "amber" },
-  awarded: { label: "已开标", tone: "gray" }
+  awarded: { label: "已开标", tone: "gray" },
 };
 
 function ensureTenderDaily() {
@@ -719,7 +932,11 @@ async function loadTenderDailySnapshot() {
       pending: boolean;
     }>("/api/tender-daily/latest");
     if (snapshot.pending && snapshot.engineJob) {
-      tenderDailyCard = { phase: "loading", engineJobId: snapshot.engineJob.id, runnerName: "本机 CLI" };
+      tenderDailyCard = {
+        phase: "loading",
+        engineJobId: snapshot.engineJob.id,
+        runnerName: "本机 CLI",
+      };
       renderTenderDailyCard();
       void pollTenderDailyJob(snapshot.engineJob.id);
       return;
@@ -749,7 +966,10 @@ export async function loadTenderDaily(force = false) {
       message?: string;
       failed?: boolean;
       reused?: boolean;
-    }>("/api/tender-daily/run", { method: "POST", body: JSON.stringify(force ? { force: true } : {}) });
+    }>("/api/tender-daily/run", {
+      method: "POST",
+      body: JSON.stringify(force ? { force: true } : {}),
+    });
     if (result.report) {
       tenderDailyCard = { phase: "ready", report: result.report };
       renderTenderDailyCard();
@@ -760,7 +980,7 @@ export async function loadTenderDaily(force = false) {
       tenderDailyCard = {
         phase: "loading",
         engineJobId: result.engineJob.id,
-        runnerName: result.runnerName || result.engine || "本机 CLI"
+        runnerName: result.runnerName || result.engine || "本机 CLI",
       };
       renderTenderDailyCard();
       toast("竞标日报已交给本机 CLI 查询，期间可以继续处理其他工作", "info");
@@ -770,7 +990,11 @@ export async function loadTenderDaily(force = false) {
     tenderDailyCard = { phase: "error", message: result.message || "竞标日报查询失败，请稍后重试" };
     renderTenderDailyCard();
   } catch (error) {
-    tenderDailyCard = { phase: "error", message: error instanceof Error ? error.message : "竞标日报查询失败，请检查本机 Runner 是否在线" };
+    tenderDailyCard = {
+      phase: "error",
+      message:
+        error instanceof Error ? error.message : "竞标日报查询失败，请检查本机 Runner 是否在线",
+    };
     renderTenderDailyCard();
   }
 }
@@ -805,11 +1029,19 @@ async function pollTenderDailyJob(jobId: string) {
         return;
       }
       if (!snapshot.pending) {
-        tenderDailyCard = { phase: "error", message: snapshot.engineJob.errorMessage || "本机 CLI 没有返回日报，请到「集成中心 · 本地 Runner」查看任务日志" };
+        tenderDailyCard = {
+          phase: "error",
+          message:
+            snapshot.engineJob.errorMessage ||
+            "本机 CLI 没有返回日报，请到「集成中心 · 本地 Runner」查看任务日志",
+        };
         return;
       }
     }
-    tenderDailyCard = { phase: "error", message: "本机 CLI 执行时间过长，已停止等待；稍后可点「重新查询」取回结果" };
+    tenderDailyCard = {
+      phase: "error",
+      message: "本机 CLI 执行时间过长，已停止等待；稍后可点「重新查询」取回结果",
+    };
   } finally {
     tenderDailyPolling = false;
     renderTenderDailyCard();
@@ -817,12 +1049,19 @@ async function pollTenderDailyJob(jobId: string) {
 }
 
 /** 简报 → 获客 payload：单条公告按其国家/产品定向搜寻；整份日报按公告出现的国家与产品汇总 */
-function tenderLeadPayload(report: TenderDailyReportView, item?: TenderDailyItemView): CliAcquirePayload {
+function tenderLeadPayload(
+  report: TenderDailyReportView,
+  item?: TenderDailyItemView,
+): CliAcquirePayload {
   const industry = "public procurement / tender";
   const customerType = "project owner, procurement agency, local distributor";
   if (item) {
     const buyer = item.buyer ? `，采购方 ${item.buyer}` : "";
-    const goal = `围绕今日竞标日报公告「${item.title}」（${item.country || "海外"}${buyer}）搜寻线索：能参与该采购/供货的当地供应商、项目业主、代理与分销渠道`.slice(0, 480);
+    const goal =
+      `围绕今日竞标日报公告「${item.title}」（${item.country || "海外"}${buyer}）搜寻线索：能参与该采购/供货的当地供应商、项目业主、代理与分销渠道`.slice(
+        0,
+        480,
+      );
     return {
       goal,
       productKeywords: (item.products || "").slice(0, 280),
@@ -830,12 +1069,20 @@ function tenderLeadPayload(report: TenderDailyReportView, item?: TenderDailyItem
       industry,
       customerType,
       excludeKeywords: "",
-      limit: 8
+      limit: 8,
     };
   }
-  const countries = Array.from(new Set(report.tenders.map((t) => t.country.trim()).filter(Boolean))).slice(0, 6).join(", ");
-  const products = Array.from(new Set(report.tenders.map((t) => t.products.trim()).filter(Boolean))).slice(0, 3).join("; ");
-  const goal = `围绕今日海外竞标日报的 ${report.tenders.length} 条招标公告搜寻可合作线索：正在采购同类产品的当地采购方、项目业主、代理与分销渠道，优先核实有近期采购记录的主体`.slice(0, 480);
+  const countries = Array.from(new Set(report.tenders.map((t) => t.country.trim()).filter(Boolean)))
+    .slice(0, 6)
+    .join(", ");
+  const products = Array.from(new Set(report.tenders.map((t) => t.products.trim()).filter(Boolean)))
+    .slice(0, 3)
+    .join("; ");
+  const goal =
+    `围绕今日海外竞标日报的 ${report.tenders.length} 条招标公告搜寻可合作线索：正在采购同类产品的当地采购方、项目业主、代理与分销渠道，优先核实有近期采购记录的主体`.slice(
+      0,
+      480,
+    );
   return {
     goal,
     productKeywords: products.slice(0, 280),
@@ -843,7 +1090,7 @@ function tenderLeadPayload(report: TenderDailyReportView, item?: TenderDailyItem
     industry,
     customerType,
     excludeKeywords: "",
-    limit: 12
+    limit: 12,
   };
 }
 
@@ -858,30 +1105,35 @@ function dispatchTenderLeads(report: TenderDailyReportView, item?: TenderDailyIt
   const payload = tenderLeadPayload(report, item);
   const job = createCliAcquireJob(payload);
   void runCliAcquireJob(job, payload).finally(() => tenderLeadDispatched.delete(key));
-  toast(item
-    ? "已派给本机 CLI：按此公告搜寻线索，任务卡挂在搜客任务队列，候选实时入池"
-    : "已派给本机 CLI：按今日竞标日报搜寻线索，任务卡挂在搜客任务队列，候选实时入池", "success");
+  toast(
+    item
+      ? "已派给本机 CLI：按此公告搜寻线索，任务卡挂在搜客任务队列，候选实时入池"
+      : "已派给本机 CLI：按今日竞标日报搜寻线索，任务卡挂在搜客任务队列，候选实时入池",
+    "success",
+  );
 }
 
 function renderTenderDailyCard() {
   const body = qs<HTMLElement>("#tenderDailyBody");
-  if (!body) return;  const status = qs<HTMLElement>("#tenderDailyStatus");
+  if (!body) return;
+  const status = qs<HTMLElement>("#tenderDailyStatus");
   const sub = qs<HTMLElement>("#tenderDailySummary");
   if (status) {
     const map: Record<TenderDailyCardState["phase"], { text: string; cls: string }> = {
       idle: { text: "待查询", cls: "amber" },
       loading: { text: "CLI 查询中", cls: "amber" },
       ready: { text: "已更新", cls: "green" },
-      error: { text: "查询失败", cls: "red" }
+      error: { text: "查询失败", cls: "red" },
     };
     const meta = map[tenderDailyCard.phase];
     status.className = `badge ${meta.cls}`;
     status.textContent = meta.text;
   }
   if (sub) {
-    sub.textContent = tenderDailyCard.phase === "ready"
-      ? `报告日期 ${tenderDailyCard.report.reportDate} · 引擎 ${tenderDailyCard.report.engine} · 生成于 ${formatDateTime(tenderDailyCard.report.completedAt)}`
-      : "点「开始查询」才会调用本机 CLI 检索；不点不会消耗积分，同一天的结果全团队共享。";
+    sub.textContent =
+      tenderDailyCard.phase === "ready"
+        ? `报告日期 ${tenderDailyCard.report.reportDate} · 引擎 ${tenderDailyCard.report.engine} · 生成于 ${formatDateTime(tenderDailyCard.report.completedAt)}`
+        : "点「开始查询」才会调用本机 CLI 检索；不点不会消耗积分，同一天的结果全团队共享。";
   }
   const actionButton = qs<HTMLButtonElement>("#tenderDailyRefreshButton");
   if (actionButton) {
@@ -889,7 +1141,7 @@ function renderTenderDailyCard() {
       idle: "开始查询",
       loading: "查询中…",
       ready: "重新查询",
-      error: "重试"
+      error: "重试",
     };
     actionButton.textContent = actionLabel[tenderDailyCard.phase];
     actionButton.disabled = tenderDailyCard.phase === "loading";
@@ -901,7 +1153,10 @@ function renderTenderDailyCard() {
       <button class="btn primary" type="button" data-tender-start>开始查询</button>
       <small>约需 1-3 分钟，期间可以离开本页；完成后结果自动显示在这里，全团队共享。</small>
     </div>`;
-    qs<HTMLButtonElement>("[data-tender-start]", body)?.addEventListener("click", () => void loadTenderDaily(false));
+    qs<HTMLButtonElement>("[data-tender-start]", body)?.addEventListener(
+      "click",
+      () => void loadTenderDaily(false),
+    );
     return;
   }
   if (tenderDailyCard.phase === "loading") {
@@ -916,7 +1171,10 @@ function renderTenderDailyCard() {
       <span>${escapeHtml(tenderDailyCard.message)}</span>
       <button class="btn" type="button" data-tender-retry>重试</button>
     </div>`;
-    qs<HTMLButtonElement>("[data-tender-retry]", body)?.addEventListener("click", () => void loadTenderDaily(false));
+    qs<HTMLButtonElement>("[data-tender-retry]", body)?.addEventListener(
+      "click",
+      () => void loadTenderDaily(false),
+    );
     return;
   }
   const report = tenderDailyCard.report;
@@ -935,14 +1193,17 @@ function renderTenderDailyCard() {
       <small>按今日公告的国家与产品派本机 CLI 搜寻当地采购方 / 代理 / 分销商，候选实时入池</small>
     </div>
     <div class="tender-daily-list">
-      ${report.tenders.map((item, index) => {
-        const statusMeta = TENDER_STATUS_META[item.status] || TENDER_STATUS_META.open;
-        const dispatched = tenderLeadDispatched.has(`tender:${item.title}`);
-        return `<article class="tender-daily-item">
+      ${report.tenders
+        .map((item, index) => {
+          const statusMeta = TENDER_STATUS_META[item.status] || TENDER_STATUS_META.open;
+          const dispatched = tenderLeadDispatched.has(`tender:${item.title}`);
+          return `<article class="tender-daily-item">
           <div class="tender-item-head">
-            ${/^https?:\/\//iu.test(item.sourceUrl)
-              ? `<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noreferrer noopener"><b>${escapeHtml(item.title)}</b></a>`
-              : `<b>${escapeHtml(item.title)}</b>`}
+            ${
+              /^https?:\/\//iu.test(item.sourceUrl)
+                ? `<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noreferrer noopener"><b>${escapeHtml(item.title)}</b></a>`
+                : `<b>${escapeHtml(item.title)}</b>`
+            }
             <span class="tender-item-side">
               ${badge(statusMeta.label, statusMeta.tone)}
               ${item.relevance !== null ? badge(`相关 ${item.relevance}`, item.relevance >= 70 ? "green" : item.relevance >= 45 ? "amber" : "gray") : ""}
@@ -961,7 +1222,8 @@ function renderTenderDailyCard() {
             <button class="tender-item-lead-btn" type="button" data-tender-lead-item="${index}" ${dispatched ? "disabled" : ""}>${dispatched ? "已派单…" : "按此公告找线索"}</button>
           </div>
         </article>`;
-      }).join("")}
+        })
+        .join("")}
     </div>
     ${report.notes.length ? `<div class="tender-daily-notes">${report.notes.map((note) => `<span>${escapeHtml(note)}</span>`).join("")}</div>` : ""}
   `;
@@ -1015,8 +1277,14 @@ function formatTodoTime(value = ""): string {
 }
 
 const LEAD_FUNNEL_THEME_VARS = [
-  "--gj-funnel-entered", "--gj-funnel-pending", "--gj-funnel-valid", "--gj-funnel-customer", "--gj-funnel-deal",
-  "--gj-funnel-line", "--gj-funnel-label", "--gj-funnel-marker-ring"
+  "--gj-funnel-entered",
+  "--gj-funnel-pending",
+  "--gj-funnel-valid",
+  "--gj-funnel-customer",
+  "--gj-funnel-deal",
+  "--gj-funnel-line",
+  "--gj-funnel-label",
+  "--gj-funnel-marker-ring",
 ];
 
 function leadFunnelSignature(funnel: HTMLElement, data: DashboardSummary["leadFunnel"]) {
@@ -1024,7 +1292,7 @@ function leadFunnelSignature(funnel: HTMLElement, data: DashboardSummary["leadFu
   return JSON.stringify({
     data: data ?? null,
     theme: LEAD_FUNNEL_THEME_VARS.map((name) => style.getPropertyValue(name).trim()),
-    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   });
 }
 
@@ -1035,11 +1303,12 @@ function renderLeadFunnel(summary: DashboardSummary) {
   // 销毁重建会重跑 ECharts 入场动画并重播流光，空闲时也持续占用 CPU。
   const funnelSignature = leadFunnelSignature(funnel, summary.leadFunnel);
   if (
-    dashboardLeadFunnelChart
-    && leadFunnelRendered?.element === funnel
-    && leadFunnelRendered.signature === funnelSignature
-    && funnel.querySelector("[data-lead-funnel-chart]")
-  ) return;
+    dashboardLeadFunnelChart &&
+    leadFunnelRendered?.element === funnel &&
+    leadFunnelRendered.signature === funnelSignature &&
+    funnel.querySelector("[data-lead-funnel-chart]")
+  )
+    return;
   leadFunnelRendered = null;
   dashboardLeadFunnelResizeObserver?.disconnect();
   dashboardLeadFunnelResizeObserver = null;
@@ -1060,7 +1329,7 @@ function renderLeadFunnel(summary: DashboardSummary) {
     pending: themeColor("--gj-funnel-pending", "#a5b4fc"),
     valid: themeColor("--gj-funnel-valid", "#818cf8"),
     customer: themeColor("--gj-funnel-customer", "#6366f1"),
-    deal: themeColor("--gj-funnel-deal", "#4f46e5")
+    deal: themeColor("--gj-funnel-deal", "#4f46e5"),
   };
   const funnelLineColor = themeColor("--gj-funnel-line", "#6366f1");
   const funnelLabelColor = themeColor("--gj-funnel-label", "#1b2231");
@@ -1072,13 +1341,17 @@ function renderLeadFunnel(summary: DashboardSummary) {
       <span class="lead-funnel-travel-light" data-lead-funnel-light aria-hidden="true"></span>
     </div>
     <div class="lead-funnel-stage-list" aria-label="线索漏斗阶段">
-      ${data.stages.map((stage, index) => `
+      ${data.stages
+        .map(
+          (stage, index) => `
         <button type="button" class="lead-funnel-stage-row" data-lead-funnel-key="${escapeHtml(stage.key)}" aria-label="${escapeHtml(stage.label)} ${stage.count} 条，占进入系统 ${stage.conversionRate}%">
           <span class="lead-funnel-stage-dot" style="--stage-color:${colors[stage.key] || funnelLineColor}" aria-hidden="true"></span>
           <span>${escapeHtml(stage.label)}</span>
           <small>${index === 0 ? "总量" : `${stage.conversionRate}%`}</small>
         </button>
-      `).join("")}
+      `,
+        )
+        .join("")}
     </div>
     <div class="lead-funnel-filtered" aria-label="已过滤 ${data.filteredOut} 条无效或重复线索">
       <span class="lead-funnel-filter-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16l-6.4 7.1v5.2l-3.2 1.7v-6.9L4 5Z"/></svg></span>
@@ -1098,99 +1371,101 @@ function renderLeadFunnel(summary: DashboardSummary) {
       const chart = echarts.init(chartHost, undefined, { renderer: "svg" });
       dashboardLeadFunnelChart = chart;
       chart.setOption({
-      animation: !prefersReducedMotion,
-      animationDuration: 720,
-      animationDurationUpdate: 350,
-      animationEasing: "cubicOut",
-      grid: {
-        left: 22,
-        right: 22,
-        top: 28,
-        bottom: 8,
-        containLabel: false
-      },
-      tooltip: {
-        trigger: "item",
-        confine: true,
-        // 提示框跟随卡片语言：白底、细边、柔和投影。写死深色会在晨白页面上
-        // 变成一块突兀的黑方块，换肤时也不跟手。
-        backgroundColor: "#ffffff",
-        borderColor: "#e3e7f0",
-        borderWidth: 1,
-        padding: [8, 10],
-        extraCssText: "border-radius:8px;box-shadow:0 8px 24px rgba(23,28,40,.12);",
-        textStyle: { color: "#171c28", fontSize: 12 },
-        formatter: (params: { data: { label: string; value: number; conversionRate: number } }) =>
-          `${escapeHtml(params.data.label)}<br/><b>${params.data.value} 条</b> · 占进入 ${params.data.conversionRate}%`
-      },
-      xAxis: {
-        type: "category",
-        boundaryGap: false,
-        data: data.stages.map((stage) => stage.label),
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: { show: false },
-        splitLine: { show: false }
-      },
-      yAxis: {
-        type: "value",
-        min: 0,
-        max: Math.max(2, Math.ceil(maxCount * 1.28)),
-        show: false
-      },
-      series: [{
-        type: "line",
-        smooth: 0.34,
-        smoothMonotone: "x",
-        symbol: "circle",
-        symbolSize: 8,
-        showSymbol: true,
-        connectNulls: true,
-        lineStyle: {
-          width: 2,
-          color: funnelLineColor,
-          cap: "round",
-          shadowBlur: 0,
-          shadowColor: "transparent"
+        animation: !prefersReducedMotion,
+        animationDuration: 720,
+        animationDurationUpdate: 350,
+        animationEasing: "cubicOut",
+        grid: {
+          left: 22,
+          right: 22,
+          top: 28,
+          bottom: 8,
+          containLabel: false,
         },
-        areaStyle: {
-          opacity: 0,
-          color: "transparent"
+        tooltip: {
+          trigger: "item",
+          confine: true,
+          // 提示框跟随卡片语言：白底、细边、柔和投影。写死深色会在晨白页面上
+          // 变成一块突兀的黑方块，换肤时也不跟手。
+          backgroundColor: "#ffffff",
+          borderColor: "#e3e7f0",
+          borderWidth: 1,
+          padding: [8, 10],
+          extraCssText: "border-radius:8px;box-shadow:0 8px 24px rgba(23,28,40,.12);",
+          textStyle: { color: "#171c28", fontSize: 12 },
+          formatter: (params: { data: { label: string; value: number; conversionRate: number } }) =>
+            `${escapeHtml(params.data.label)}<br/><b>${params.data.value} 条</b> · 占进入 ${params.data.conversionRate}%`,
         },
-        label: {
-          show: true,
-          position: "top",
-          distance: 7,
-          color: funnelLabelColor,
-          fontSize: 13,
-          fontWeight: 700,
-          formatter: (params: { value: number }) => String(params.value)
+        xAxis: {
+          type: "category",
+          boundaryGap: false,
+          data: data.stages.map((stage) => stage.label),
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: { show: false },
+          splitLine: { show: false },
         },
-        emphasis: {
-          scale: 1.45,
-          focus: "self",
-          itemStyle: {
-            borderWidth: 3,
-            borderColor: funnelLineColor,
-            shadowBlur: 0,
-            shadowColor: "transparent"
-          }
+        yAxis: {
+          type: "value",
+          min: 0,
+          max: Math.max(2, Math.ceil(maxCount * 1.28)),
+          show: false,
         },
-        data: data.stages.map((stage) => ({
-          value: stage.count,
-          name: stage.label,
-          key: stage.key,
-          label: stage.label,
-          conversionRate: stage.conversionRate,
-          itemStyle: {
-            color: colors[stage.key] || funnelLineColor,
-            borderWidth: 2,
-            borderColor: funnelMarkerRing,
-            shadowBlur: 0,
-            shadowColor: "transparent"
-          }
-        }))
-      }]
+        series: [
+          {
+            type: "line",
+            smooth: 0.34,
+            smoothMonotone: "x",
+            symbol: "circle",
+            symbolSize: 8,
+            showSymbol: true,
+            connectNulls: true,
+            lineStyle: {
+              width: 2,
+              color: funnelLineColor,
+              cap: "round",
+              shadowBlur: 0,
+              shadowColor: "transparent",
+            },
+            areaStyle: {
+              opacity: 0,
+              color: "transparent",
+            },
+            label: {
+              show: true,
+              position: "top",
+              distance: 7,
+              color: funnelLabelColor,
+              fontSize: 13,
+              fontWeight: 700,
+              formatter: (params: { value: number }) => String(params.value),
+            },
+            emphasis: {
+              scale: 1.45,
+              focus: "self",
+              itemStyle: {
+                borderWidth: 3,
+                borderColor: funnelLineColor,
+                shadowBlur: 0,
+                shadowColor: "transparent",
+              },
+            },
+            data: data.stages.map((stage) => ({
+              value: stage.count,
+              name: stage.label,
+              key: stage.key,
+              label: stage.label,
+              conversionRate: stage.conversionRate,
+              itemStyle: {
+                color: colors[stage.key] || funnelLineColor,
+                borderWidth: 2,
+                borderColor: funnelMarkerRing,
+                shadowBlur: 0,
+                shadowColor: "transparent",
+              },
+            })),
+          },
+        ],
       });
       chart.on("click", (params) => {
         const stage = params.data as { key?: string } | undefined;
@@ -1205,7 +1480,7 @@ function renderLeadFunnel(summary: DashboardSummary) {
             chartHost.clientWidth,
             chartHost.clientHeight,
             data.stages.map((stage) => stage.count),
-            Math.max(2, Math.ceil(maxCount * 1.28))
+            Math.max(2, Math.ceil(maxCount * 1.28)),
           );
         } catch {
           // Chart resize is optional; the stage list remains usable if the host is replaced.
@@ -1228,7 +1503,12 @@ function renderLeadFunnel(summary: DashboardSummary) {
   });
 }
 
-function buildLeadFlowMotionPath(width: number, height: number, values: number[], maxValue: number) {
+function buildLeadFlowMotionPath(
+  width: number,
+  height: number,
+  values: number[],
+  maxValue: number,
+) {
   const left = 22;
   const right = 22;
   const top = 28;
@@ -1237,7 +1517,7 @@ function buildLeadFlowMotionPath(width: number, height: number, values: number[]
   const plotHeight = Math.max(1, height - top - bottom);
   const points = values.map((value, index) => ({
     x: left + (values.length === 1 ? plotWidth / 2 : (index * plotWidth) / (values.length - 1)),
-    y: top + (1 - value / maxValue) * plotHeight
+    y: top + (1 - value / maxValue) * plotHeight,
   }));
   if (!points.length) return "none";
   let path = `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
@@ -1262,19 +1542,37 @@ function openLeadFunnelStage(key: string) {
   activateNavView("leads", renderLeads);
 }
 
-export function renderDashboardKnowledgePanels(assets = state.knowledgeAssets, exams = state.exams) {
+export function renderDashboardKnowledgePanels(
+  assets = state.knowledgeAssets,
+  exams = state.exams,
+) {
   const assetBody = qs<HTMLElement>("#dashboard-knowledge-panel tbody");
   if (assetBody) {
-    assetBody.innerHTML = assets.length ? assets.slice(0, 4).map((asset) => {
-      const statusText = asset.status === "published" ? "已发布" : asset.status === "review" ? "待审" : "草稿";
-      const tone = asset.status === "published" ? "green" : asset.status === "review" ? "amber" : "";
-      return `<tr><td>${escapeHtml(asset.title)}</td><td>${escapeHtml(asset.category)}</td><td>${badge(statusText, tone)}</td><td>${escapeHtml(ownerName(asset.ownerId))}</td></tr>`;
-    }).join("") : `<tr><td colspan="4">暂无资料数据</td></tr>`;
+    assetBody.innerHTML = assets.length
+      ? assets
+          .slice(0, 4)
+          .map((asset) => {
+            const statusText =
+              asset.status === "published" ? "已发布" : asset.status === "review" ? "待审" : "草稿";
+            const tone =
+              asset.status === "published" ? "green" : asset.status === "review" ? "amber" : "";
+            return `<tr><td>${escapeHtml(asset.title)}</td><td>${escapeHtml(asset.category)}</td><td>${badge(statusText, tone)}</td><td>${escapeHtml(ownerName(asset.ownerId))}</td></tr>`;
+          })
+          .join("")
+      : `<tr><td colspan="4">暂无资料数据</td></tr>`;
   }
 
   const examBody = qs<HTMLElement>("#dashboard-exam-panel tbody");
   if (examBody) {
-    examBody.innerHTML = exams.length ? exams.slice(0, 4).map((exam) => `<tr><td>${escapeHtml(exam.title)}</td><td>${exam.questionCount}</td><td>${exam.passRate}%</td></tr>`).join("") : `<tr><td colspan="3">暂无考试数据</td></tr>`;
+    examBody.innerHTML = exams.length
+      ? exams
+          .slice(0, 4)
+          .map(
+            (exam) =>
+              `<tr><td>${escapeHtml(exam.title)}</td><td>${exam.questionCount}</td><td>${exam.passRate}%</td></tr>`,
+          )
+          .join("")
+      : `<tr><td colspan="3">暂无考试数据</td></tr>`;
   }
 
   const gapBody = qs<HTMLElement>("#dashboard-gap-panel tbody");
@@ -1286,13 +1584,21 @@ export function renderDashboardKnowledgePanels(assets = state.knowledgeAssets, e
     return acc;
   }, {});
   const rows = Object.entries(grouped)
-    .map(([category, item]) => ({ category, passRate: Math.round(item.total / Math.max(item.count, 1)) }))
+    .map(([category, item]) => ({
+      category,
+      passRate: Math.round(item.total / Math.max(item.count, 1)),
+    }))
     .sort((left, right) => left.passRate - right.passRate);
-  gapBody.innerHTML = rows.length ? rows.slice(0, 4).map((row) => {
-    const action = row.passRate < 70 ? "补考" : row.passRate < 85 ? "复训" : "达标";
-    const tone = row.passRate < 70 ? "red" : row.passRate < 85 ? "amber" : "green";
-    return `<tr><td>${escapeHtml(row.category)}</td><td>${row.passRate}%</td><td>${badge(action, tone)}</td></tr>`;
-  }).join("") : `<tr><td colspan="3">暂无考试类目数据</td></tr>`;
+  gapBody.innerHTML = rows.length
+    ? rows
+        .slice(0, 4)
+        .map((row) => {
+          const action = row.passRate < 70 ? "补考" : row.passRate < 85 ? "复训" : "达标";
+          const tone = row.passRate < 70 ? "red" : row.passRate < 85 ? "amber" : "green";
+          return `<tr><td>${escapeHtml(row.category)}</td><td>${row.passRate}%</td><td>${badge(action, tone)}</td></tr>`;
+        })
+        .join("")
+    : `<tr><td colspan="3">暂无考试类目数据</td></tr>`;
 }
 
 export function ownerName(ownerId: string) {
@@ -1309,23 +1615,43 @@ export function renderTodoInsights(summary: DashboardSummary) {
   if (scoreCards[3]) scoreCards[3].textContent = money(summary.todoInsights.impactAmount);
   const table = qs<HTMLElement>("#todo .todo-insights .mini-table tbody");
   if (table) {
-    table.innerHTML = summary.todoInsights.typeRows.length ? summary.todoInsights.typeRows.map((row) => `<tr><td>${escapeHtml(row.label)}</td><td>${row.count}</td><td>${badge(row.risk, row.risk === "高" ? "red" : row.risk === "中" ? "amber" : "")}</td></tr>`).join("") : `<tr><td>暂无待办</td><td>0</td><td>${badge("安全", "green")}</td></tr>`;
+    table.innerHTML = summary.todoInsights.typeRows.length
+      ? summary.todoInsights.typeRows
+          .map(
+            (row) =>
+              `<tr><td>${escapeHtml(row.label)}</td><td>${row.count}</td><td>${badge(row.risk, row.risk === "高" ? "red" : row.risk === "中" ? "amber" : "")}</td></tr>`,
+          )
+          .join("")
+      : `<tr><td>暂无待办</td><td>0</td><td>${badge("安全", "green")}</td></tr>`;
   }
   const calendar = qs<HTMLElement>("#todo .todo-calendar");
   if (calendar) {
-    calendar.innerHTML = summary.todoInsights.weekLoad.map((item) => `<div class="todo-day ${item.count >= 4 ? "hot" : item.count <= 1 ? "ok" : ""}">${escapeHtml(item.day)}<br>${item.count}</div>`).join("");
+    calendar.innerHTML = summary.todoInsights.weekLoad
+      .map(
+        (item) =>
+          `<div class="todo-day ${item.count >= 4 ? "hot" : item.count <= 1 ? "ok" : ""}">${escapeHtml(item.day)}<br>${item.count}</div>`,
+      )
+      .join("");
   }
 }
 
 function renderPriorityTasks(summary: DashboardSummary) {
   const list = qs<HTMLElement>("#dashboard .task-list");
   if (!list) return;
-  list.innerHTML = summary.priorityTasks.length ? summary.priorityTasks.map((task) => `<article class="task" data-priority-task-id="${escapeHtml(task.id)}" style="--accent: var(--${task.tone === "red" ? "rose" : task.tone})">
+  list.innerHTML = summary.priorityTasks.length
+    ? summary.priorityTasks
+        .map(
+          (
+            task,
+          ) => `<article class="task" data-priority-task-id="${escapeHtml(task.id)}" style="--accent: var(--${task.tone === "red" ? "rose" : task.tone})">
     <i class="task-line"></i>
     <div><h3>${escapeHtml(task.action)}</h3><p>${escapeHtml(task.subtitle)}</p><div class="priority-task-meta"><span>${escapeHtml(task.reason)}</span></div></div>
     <div class="priority-score">${task.score}<br>分</div>
     ${badge(task.badge, task.tone === "red" ? "red" : task.tone === "amber" ? "amber" : "")}
-  </article>`).join("") : `<div class="todo-history-empty">暂无高优先级跟进任务</div>`;
+  </article>`,
+        )
+        .join("")
+    : `<div class="todo-history-empty">暂无高优先级跟进任务</div>`;
 }
 
 export async function batchProcessPriorityTasks(button?: HTMLButtonElement) {
@@ -1334,14 +1660,21 @@ export async function batchProcessPriorityTasks(button?: HTMLButtonElement) {
     button.textContent = "生成中";
   }
   try {
-    const result = await api<{ created: Todo[]; processed: number; skipped: number }>("/api/dashboard/priority-tasks/batch-process", { method: "POST" });
+    const result = await api<{ created: Todo[]; processed: number; skipped: number }>(
+      "/api/dashboard/priority-tasks/batch-process",
+      { method: "POST" },
+    );
     if (result.created.length) {
       state.todos.unshift(...result.created);
       renderTodos(state.todos);
       updateTodoChips(state.todos);
     }
     await refreshDashboardOnly();
-    toast(result.created.length ? `已生成 ${result.created.length} 条跟进待办` : "推荐项已有待办，无需重复生成");
+    toast(
+      result.created.length
+        ? `已生成 ${result.created.length} 条跟进待办`
+        : "推荐项已有待办，无需重复生成",
+    );
   } finally {
     if (button) {
       button.disabled = false;
@@ -1361,31 +1694,44 @@ export function renderTodos(todos: Todo[]) {
   if (!visibleTodos.length) {
     list.innerHTML = `<div class="todo-history-empty">${isHistoryView ? "暂无隔天历史待办" : "暂无当前清单待办，使用上方快速新增开始安排。"}</div>`;
   } else {
-    list.innerHTML = visibleTodos.map((todo) => {
-    const tone = todo.priority === "high" ? "red" : todo.priority === "medium" ? "amber" : "green";
-    const sourceBadge = isAutoMaintenanceTodo(todo)
-      ? `<span class="todo-source-badge" title="由自动维护中心生成，可在「自动维护」筛选中单独查看">自动维护</span>`
-      : "";
-    const optionalMeta = [formatTodoTime(todo.dueAt), todo.related].filter(Boolean).map((item) => `<span>${escapeHtml(item)}</span>`).join("");
-    const isRunning = todo.status === "in_progress" && !todo.done;
-    const pinBadge = todo.pinState === "top" ? badge("置顶", "aqua") : todo.pinState === "bottom" ? badge("沉底", "gray") : "";
-    const statusBadge = isHistoryView
-      ? todo.cancelledAt
-        ? badge("已取消", "gray")
-        : badge(todo.done ? "历史完成" : "历史归档", todo.done ? "green" : tone)
-      : todo.done
-        ? badge("已完成", "green")
-        : isRunning
-          ? badge("进行中", "aqua")
-          : badge(todoTypeText(todo.type), tone);
-    const runIcon = isRunning ? `<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>` : `<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>`;
-    const menuOpen = state.openTodoMenuId === todo.id;
-    return `<article class="todo-row ${todo.priority === "high" ? "urgent" : ""} ${isRunning ? "in-progress" : ""} ${todo.done ? "done" : ""} ${state.draggingTodoId === todo.id ? "dragging" : ""}" data-todo-id="${escapeHtml(todo.id)}">
+    list.innerHTML = visibleTodos
+      .map((todo) => {
+        const tone =
+          todo.priority === "high" ? "red" : todo.priority === "medium" ? "amber" : "green";
+        const sourceBadge = isAutoMaintenanceTodo(todo)
+          ? `<span class="todo-source-badge" title="由自动维护中心生成，可在「自动维护」筛选中单独查看">自动维护</span>`
+          : "";
+        const optionalMeta = [formatTodoTime(todo.dueAt), todo.related]
+          .filter(Boolean)
+          .map((item) => `<span>${escapeHtml(item)}</span>`)
+          .join("");
+        const isRunning = todo.status === "in_progress" && !todo.done;
+        const pinBadge =
+          todo.pinState === "top"
+            ? badge("置顶", "aqua")
+            : todo.pinState === "bottom"
+              ? badge("沉底", "gray")
+              : "";
+        const statusBadge = isHistoryView
+          ? todo.cancelledAt
+            ? badge("已取消", "gray")
+            : badge(todo.done ? "历史完成" : "历史归档", todo.done ? "green" : tone)
+          : todo.done
+            ? badge("已完成", "green")
+            : isRunning
+              ? badge("进行中", "aqua")
+              : badge(todoTypeText(todo.type), tone);
+        const runIcon = isRunning
+          ? `<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>`
+          : `<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>`;
+        const menuOpen = state.openTodoMenuId === todo.id;
+        return `<article class="todo-row ${todo.priority === "high" ? "urgent" : ""} ${isRunning ? "in-progress" : ""} ${todo.done ? "done" : ""} ${state.draggingTodoId === todo.id ? "dragging" : ""}" data-todo-id="${escapeHtml(todo.id)}">
       <i class="todo-check" title="${todo.done ? "撤回未完成" : todo.reminderRuleId ? "记录跟进结果并完成" : "完成待办"}"></i>
       <div class="todo-main"><h3>${escapeHtml(todo.title)}</h3><div class="todo-meta"><i class="priority-dot" style="--color:var(--${tone === "red" ? "rose" : tone})"></i><span>${escapeHtml(priorityText(todo.priority))}</span>${sourceBadge}${optionalMeta}${pinBadge}${statusBadge}</div></div>
-      <div class="todo-side"><div class="todo-actions"><div class="assignee-stack"><span class="mini-avatar">我</span></div>${isHistoryView ? todo.cancelledAt ? "" : `<button class="btn" data-todo-restore>回到今日</button>` : todo.done ? "" : `<button class="todo-run ${isRunning ? "active" : ""}" title="${isRunning ? "停止执行" : "开始执行"}" aria-label="${isRunning ? "停止执行" : "开始执行"}">${runIcon}</button>`}<button class="todo-more ${menuOpen ? "active" : ""}" title="更多操作" aria-label="更多操作"><span></span><span></span><span></span></button>${menuOpen ? `<div class="todo-menu">${isHistoryView ? "" : `<button data-todo-action="edit">编辑</button><button data-todo-action="top">置顶</button><button data-todo-action="bottom">沉底</button>`}<button class="danger" data-todo-action="delete">删除</button></div>` : ""}</div><div class="subtask-bar ${isRunning ? "running" : ""}"><i style="--p:${todo.done ? "100%" : isRunning ? "74%" : "55%"}"></i></div></div>
+      <div class="todo-side"><div class="todo-actions"><div class="assignee-stack"><span class="mini-avatar">我</span></div>${isHistoryView ? (todo.cancelledAt ? "" : `<button class="btn" data-todo-restore>回到今日</button>`) : todo.done ? "" : `<button class="todo-run ${isRunning ? "active" : ""}" title="${isRunning ? "停止执行" : "开始执行"}" aria-label="${isRunning ? "停止执行" : "开始执行"}">${runIcon}</button>`}<button class="todo-more ${menuOpen ? "active" : ""}" title="更多操作" aria-label="更多操作"><span></span><span></span><span></span></button>${menuOpen ? `<div class="todo-menu">${isHistoryView ? "" : `<button data-todo-action="edit">编辑</button><button data-todo-action="top">置顶</button><button data-todo-action="bottom">沉底</button>`}<button class="danger" data-todo-action="delete">删除</button></div>` : ""}</div><div class="subtask-bar ${isRunning ? "running" : ""}"><i style="--p:${todo.done ? "100%" : isRunning ? "74%" : "55%"}"></i></div></div>
     </article>`;
-    }).join("");
+      })
+      .join("");
   }
   qsa<HTMLElement>(".todo-row [data-todo-restore]", list).forEach((node) => {
     node.addEventListener("click", async (event) => {
@@ -1405,7 +1751,8 @@ export function renderTodos(todos: Todo[]) {
     node.addEventListener("click", async (event) => {
       event.stopPropagation();
       const row = node.closest<HTMLElement>(".todo-row");
-      state.openTodoMenuId = state.openTodoMenuId === row?.dataset.todoId ? null : row?.dataset.todoId || null;
+      state.openTodoMenuId =
+        state.openTodoMenuId === row?.dataset.todoId ? null : row?.dataset.todoId || null;
       renderTodos(state.todos);
     });
   });
@@ -1444,8 +1791,12 @@ export function renderTodos(todos: Todo[]) {
   const scoreCards = qsa<HTMLElement>(".todo-score-card b");
   if (scoreCards[0]) scoreCards[0].textContent = String(total);
   if (scoreCards[1]) scoreCards[1].textContent = String(overdue);
-  if (scoreCards[2]) scoreCards[2].textContent = `${Math.round((done / Math.max(total, 1)) * 100)}%`;
-  if (scoreCards[3]) scoreCards[3].textContent = money(visibleTodos.reduce((sum, todo) => sum + (todo.impactAmount || 0), 0));
+  if (scoreCards[2])
+    scoreCards[2].textContent = `${Math.round((done / Math.max(total, 1)) * 100)}%`;
+  if (scoreCards[3])
+    scoreCards[3].textContent = money(
+      visibleTodos.reduce((sum, todo) => sum + (todo.impactAmount || 0), 0),
+    );
   renderTodoHistory(archivedTodos);
 }
 
@@ -1471,7 +1822,7 @@ async function setTodoDone(id: string, done: boolean) {
   try {
     const result = await api<{ todo: Todo }>(`/api/todos/${id}`, {
       method: "PATCH",
-      body: JSON.stringify({ done })
+      body: JSON.stringify({ done }),
     });
     Object.assign(todo, result.todo);
     renderTodos(state.todos);
@@ -1487,10 +1838,14 @@ function visibleTodoIds(todos: Todo[]) {
   return todos.map((todo) => todo.id);
 }
 
-async function persistTodoOrder(ids: string[], mode: "manual" | "top" | "bottom", targetId?: string) {
+async function persistTodoOrder(
+  ids: string[],
+  mode: "manual" | "top" | "bottom",
+  targetId?: string,
+) {
   const result = await api<{ todos: Todo[] }>("/api/todos/reorder", {
     method: "POST",
-    body: JSON.stringify({ ids, mode, targetId })
+    body: JSON.stringify({ ids, mode, targetId }),
   });
   result.todos.forEach((updated) => {
     const todo = state.todos.find((item) => item.id === updated.id);
@@ -1502,7 +1857,9 @@ async function persistTodoOrder(ids: string[], mode: "manual" | "top" | "bottom"
 
 async function pinTodo(id: string, mode: "top" | "bottom") {
   const current = filterTodos(activeTodos(state.todos));
-  const sameGroup = current.filter((todo) => todo.done === state.todos.find((item) => item.id === id)?.done);
+  const sameGroup = current.filter(
+    (todo) => todo.done === state.todos.find((item) => item.id === id)?.done,
+  );
   const rest = sameGroup.filter((todo) => todo.id !== id).map((todo) => todo.id);
   const ids = mode === "top" ? [id, ...rest] : [...rest, id];
   await persistTodoOrder(ids, mode, id);
@@ -1520,10 +1877,19 @@ function bindTodoDrag(list: HTMLElement, visibleTodos: Todo[], isHistoryView: bo
     holdTimer = 0;
   };
   const markDropTarget = (clientX: number, clientY: number) => {
-    const targetRow = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>(".todo-row");
-    if (!targetRow || targetRow.dataset.todoId === dragId || targetRow.closest("#todo .todo-list") !== list) return;
+    const targetRow = document
+      .elementFromPoint(clientX, clientY)
+      ?.closest<HTMLElement>(".todo-row");
+    if (
+      !targetRow ||
+      targetRow.dataset.todoId === dragId ||
+      targetRow.closest("#todo .todo-list") !== list
+    )
+      return;
     lastDropId = targetRow.dataset.todoId || "";
-    qsa<HTMLElement>(".todo-row.drop-target", list).forEach((item) => item.classList.remove("drop-target"));
+    qsa<HTMLElement>(".todo-row.drop-target", list).forEach((item) =>
+      item.classList.remove("drop-target"),
+    );
     targetRow.classList.add("drop-target");
   };
   const documentMove = (event: PointerEvent) => {
@@ -1544,13 +1910,18 @@ function bindTodoDrag(list: HTMLElement, visibleTodos: Todo[], isHistoryView: bo
     removeDocumentDragEvents();
     const dropRow = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>(".todo-row");
     const dragged = visibleTodos.find((todo) => todo.id === dragId);
-    const targetId = dropRow?.dataset.todoId && dropRow.closest("#todo .todo-list") === list ? dropRow.dataset.todoId : lastDropId;
+    const targetId =
+      dropRow?.dataset.todoId && dropRow.closest("#todo .todo-list") === list
+        ? dropRow.dataset.todoId
+        : lastDropId;
     const target = visibleTodos.find((todo) => todo.id === targetId);
     const draggedId = dragId;
     dragId = "";
     lastDropId = "";
     state.draggingTodoId = null;
-    qsa<HTMLElement>(".todo-row.dragging, .todo-row.drop-target", list).forEach((item) => item.classList.remove("dragging", "drop-target"));
+    qsa<HTMLElement>(".todo-row.dragging, .todo-row.drop-target", list).forEach((item) =>
+      item.classList.remove("dragging", "drop-target"),
+    );
     if (!dragged || !target || dragged.id === target.id || dragged.done !== target.done) {
       renderTodos(state.todos);
       return;
@@ -1572,7 +1943,8 @@ function bindTodoDrag(list: HTMLElement, visibleTodos: Todo[], isHistoryView: bo
   qsa<HTMLElement>(".todo-row", list).forEach((row) => {
     row.addEventListener("pointerdown", (event) => {
       const target = event.target as HTMLElement;
-      if (target.closest("button") || target.closest(".todo-check") || target.closest(".todo-menu")) return;
+      if (target.closest("button") || target.closest(".todo-check") || target.closest(".todo-menu"))
+        return;
       const id = row.dataset.todoId;
       if (!id) return;
       pointerId = event.pointerId;
@@ -1610,7 +1982,7 @@ async function toggleTodoExecution(id: string) {
   const nextStatus = todo.status === "in_progress" ? "pending" : "in_progress";
   const result = await api<{ todo: Todo }>(`/api/todos/${id}`, {
     method: "PATCH",
-    body: JSON.stringify({ status: nextStatus })
+    body: JSON.stringify({ status: nextStatus }),
   });
   Object.assign(todo, result.todo);
   renderTodos(state.todos);
@@ -1624,19 +1996,32 @@ function renderTodoHistory(todos: Todo[]) {
   const count = qs<HTMLElement>("#todo #todo-history-count");
   const amountNode = qs<HTMLElement>("#todo #todo-history-amount");
   if (count) count.textContent = `${todos.length} 条`;
-  if (amountNode) amountNode.textContent = money(todos.reduce((sum, todo) => sum + (todo.impactAmount || 0), 0));
+  if (amountNode)
+    amountNode.textContent = money(todos.reduce((sum, todo) => sum + (todo.impactAmount || 0), 0));
   if (!list) return;
   const recent = todos.slice(0, 5);
-  list.innerHTML = recent.length ? recent.map((todo) => {
-    const tone = todo.priority === "high" ? "red" : todo.priority === "medium" ? "amber" : "green";
-    const meta = [formatTodoTime(todo.dueAt), todo.related, todo.historyAt ? `归档 ${formatTodoTime(todo.historyAt)}` : ""].filter(Boolean).join(" · ") || "未设置上下文";
-    const menuOpen = state.openTodoMenuId === todo.id;
-    return `<article class="todo-history-row ${todo.done ? "done" : ""}" data-todo-id="${escapeHtml(todo.id)}">
+  list.innerHTML = recent.length
+    ? recent
+        .map((todo) => {
+          const tone =
+            todo.priority === "high" ? "red" : todo.priority === "medium" ? "amber" : "green";
+          const meta =
+            [
+              formatTodoTime(todo.dueAt),
+              todo.related,
+              todo.historyAt ? `归档 ${formatTodoTime(todo.historyAt)}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ") || "未设置上下文";
+          const menuOpen = state.openTodoMenuId === todo.id;
+          return `<article class="todo-history-row ${todo.done ? "done" : ""}" data-todo-id="${escapeHtml(todo.id)}">
       <span class="history-dot ${tone}"></span>
       <div><b>${escapeHtml(todo.title)}</b><span>${escapeHtml(meta)}</span></div>
       <div class="todo-actions">${todo.cancelledAt ? badge("已取消", "gray") : badge(todo.done ? "历史完成" : "历史归档", todo.done ? "green" : tone)}${todo.cancelledAt ? "" : `<button class="btn" data-todo-restore>回到今日</button>`}<button class="todo-more ${menuOpen ? "active" : ""}" title="更多操作" aria-label="更多操作"><span></span><span></span><span></span></button>${menuOpen ? `<div class="todo-menu"><button class="danger" data-todo-action="delete">删除</button></div>` : ""}</div>
     </article>`;
-  }).join("") : `<div class="todo-history-empty">暂无隔天历史待办</div>`;
+        })
+        .join("")
+    : `<div class="todo-history-empty">暂无隔天历史待办</div>`;
   qsa<HTMLElement>(".todo-history-row [data-todo-restore]", list).forEach((node) => {
     node.addEventListener("click", async (event) => {
       event.stopPropagation();
@@ -1648,7 +2033,8 @@ function renderTodoHistory(todos: Todo[]) {
     node.addEventListener("click", (event) => {
       event.stopPropagation();
       const row = node.closest<HTMLElement>(".todo-history-row");
-      state.openTodoMenuId = state.openTodoMenuId === row?.dataset.todoId ? null : row?.dataset.todoId || null;
+      state.openTodoMenuId =
+        state.openTodoMenuId === row?.dataset.todoId ? null : row?.dataset.todoId || null;
       renderTodoHistory(todos);
     });
   });
@@ -1681,12 +2067,14 @@ async function deleteTodo(id: string, button?: HTMLButtonElement) {
     detailLabel: "待删除待办",
     consequences: ["相关客户或商机不会被删除", "待办内容与执行记录无法恢复"],
     confirmLabel: "永久删除",
-    tone: "danger"
+    tone: "danger",
   });
   if (!confirmed) {
     renderTodos(state.todos);
     window.setTimeout(() => {
-      const row = qsa<HTMLElement>(".todo-row, .todo-history-row").find((item) => item.dataset.todoId === id);
+      const row = qsa<HTMLElement>(".todo-row, .todo-history-row").find(
+        (item) => item.dataset.todoId === id,
+      );
       row?.querySelector<HTMLButtonElement>(".todo-more")?.focus();
     }, 0);
     return;
@@ -1724,9 +2112,11 @@ async function restoreTodoFromHistory(id: string) {
 }
 
 export function filterTodos(todos: Todo[]) {
-  if (state.todoFilter === "overdue") return todos.filter((todo) => todo.priority === "high" && !todo.done);
+  if (state.todoFilter === "overdue")
+    return todos.filter((todo) => todo.priority === "high" && !todo.done);
   if (state.todoFilter === "customer") return todos.filter((todo) => todo.type === "customer");
-  if (state.todoFilter === "maintenance") return todos.filter((todo) => isAutoMaintenanceTodo(todo));
+  if (state.todoFilter === "maintenance")
+    return todos.filter((todo) => isAutoMaintenanceTodo(todo));
   return todos;
 }
 
@@ -1743,13 +2133,23 @@ export function updateTodoChips(todos: Todo[]) {
     `我负责 ${currentTodos.length}`,
     "客户跟进",
     `历史清单 ${historyTodos(todos).length}`,
-    `自动维护 ${currentTodos.filter((todo) => isAutoMaintenanceTodo(todo) && !todo.done).length}`
+    `自动维护 ${currentTodos.filter((todo) => isAutoMaintenanceTodo(todo) && !todo.done).length}`,
   ];
   chips.forEach((chip, index) => {
     chip.textContent = values[index] || chip.textContent || "";
-    const filters: AppState["todoFilter"][] = ["today", "overdue", "mine", "customer", "history", "maintenance"];
+    const filters: AppState["todoFilter"][] = [
+      "today",
+      "overdue",
+      "mine",
+      "customer",
+      "history",
+      "maintenance",
+    ];
     chip.dataset.todoFilter = filters[index] || "all";
-    chip.classList.toggle("active", state.todoFilter === chip.dataset.todoFilter || (state.todoFilter === "all" && index === 0));
+    chip.classList.toggle(
+      "active",
+      state.todoFilter === chip.dataset.todoFilter || (state.todoFilter === "all" && index === 0),
+    );
   });
 }
 
@@ -1788,9 +2188,29 @@ export function caseStatusText(status: string) {
 }
 
 export const LEAD_STAGES = ["新线索", "已联系", "已建联", "已报价", "已转化", "已放弃"];
-export const LEAD_STATUS_LABEL: Record<string, string> = { new: "待跟进", following: "跟进中", converted: "已转化", invalid: "无效" };
-export const LEAD_STATUS_TONE: Record<string, string> = { new: "gray", following: "amber", converted: "green", invalid: "red" };
-export const LEAD_ACTIVITY_LABEL: Record<string, string> = { call: "电话", wechat: "微信", whatsapp: "WhatsApp", linkedin: "LinkedIn", email: "邮件", meeting: "会面", note: "备注", stage: "阶段", system: "系统" };
+export const LEAD_STATUS_LABEL: Record<string, string> = {
+  new: "待跟进",
+  following: "跟进中",
+  converted: "已转化",
+  invalid: "无效",
+};
+export const LEAD_STATUS_TONE: Record<string, string> = {
+  new: "gray",
+  following: "amber",
+  converted: "green",
+  invalid: "red",
+};
+export const LEAD_ACTIVITY_LABEL: Record<string, string> = {
+  call: "电话",
+  wechat: "微信",
+  whatsapp: "WhatsApp",
+  linkedin: "LinkedIn",
+  email: "邮件",
+  meeting: "会面",
+  note: "备注",
+  stage: "阶段",
+  system: "系统",
+};
 export const LEAD_PAGE_SIZE = 10;
 
 export function leadStageTone(stage: string) {

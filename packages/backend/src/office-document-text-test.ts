@@ -15,7 +15,7 @@ import {
   OFFICE_BINARY_EXTENSIONS,
   officeDocumentToText,
   officeExtractionCapability,
-  officeExtensionHint
+  officeExtensionHint,
 } from "./office-document-text.js";
 
 const execFileAsync = promisify(execFile);
@@ -63,20 +63,28 @@ const capability = await officeExtractionCapability();
 assert.ok(Array.isArray(capability.supportedExtensions));
 
 if (!capability.available) {
-  console.log("⚠ 本机没有可用 Python：Office 文本化会在运行时降级为「把原件交给 CLI」，跳过转换断言");
+  console.log(
+    "⚠ 本机没有可用 Python：Office 文本化会在运行时降级为「把原件交给 CLI」，跳过转换断言",
+  );
 } else {
   const dir = await mkdtemp(path.join(tmpdir(), "gj-office-test-"));
   try {
     const samples = [
       { kind: "docx", extension: "docx", expected: "Blue Harbor Trading LLC" },
-      { kind: "xlsx", extension: "xlsx", expected: "PT Nusantara Jaya" }
+      { kind: "xlsx", extension: "xlsx", expected: "PT Nusantara Jaya" },
     ] as const;
     for (const sample of samples) {
       const target = path.join(dir, `sample.${sample.extension}`);
-      await execFileAsync(capability.pythonBin, ["-c", MAKE_SAMPLE_SCRIPT, sample.kind, target], { timeout: 30_000 });
+      await execFileAsync(capability.pythonBin, ["-c", MAKE_SAMPLE_SCRIPT, sample.kind, target], {
+        timeout: 30_000,
+      });
       const extracted = await officeDocumentToText(target, sample.extension);
       assert.ok(extracted, `${sample.extension} 应该能抽成文本`);
-      assert.match(extracted.text, new RegExp(sample.expected, "u"), `${sample.extension} 内容要能读出来`);
+      assert.match(
+        extracted.text,
+        new RegExp(sample.expected, "u"),
+        `${sample.extension} 内容要能读出来`,
+      );
       assert.match(extracted.note, /转为文本/u);
       assert.equal(extracted.pythonBin, capability.pythonBin);
     }
@@ -86,5 +94,7 @@ if (!capability.available) {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-  console.log(`✓ Office 文档文本化：扩展名归类 + docx/xlsx 端到端转换通过（解释器 ${capability.pythonBin}）`);
+  console.log(
+    `✓ Office 文档文本化：扩展名归类 + docx/xlsx 端到端转换通过（解释器 ${capability.pythonBin}）`,
+  );
 }

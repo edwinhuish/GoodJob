@@ -5,7 +5,7 @@ import {
   PROSPECT_SOURCE_RAW_SCHEMA_VERSION,
   appendProspectSourceRawBatch,
   prospectProviderRawArtifactHash,
-  type ProspectProviderSourceRecordInput
+  type ProspectProviderSourceRecordInput,
 } from "./prospect-source-raw.js";
 import { getStore } from "./store.js";
 import type { ProviderCatalogItem } from "./types.js";
@@ -35,16 +35,25 @@ function catalog(): ProviderCatalogItem {
     officialDocsUrl: "",
     capabilities: ["company"],
     allowedFields: [
-      "company", "officialWebsite", "country", "business", "contact",
-      "contactInfo", "description", "providerRecordId", "sourceUrl",
-      "recordType", "evidenceSummary", "matchedFields"
+      "company",
+      "officialWebsite",
+      "country",
+      "business",
+      "contact",
+      "contactInfo",
+      "description",
+      "providerRecordId",
+      "sourceUrl",
+      "recordType",
+      "evidenceSummary",
+      "matchedFields",
     ],
     fieldAuthority: {
       company: "discovery",
       officialWebsite: "discovery",
       contact: "discovery",
       contactInfo: "discovery",
-      providerRecordId: "discovery"
+      providerRecordId: "discovery",
     },
     licensePolicy: { tier: "free", requiresKey: false },
     defaultRatePolicy: {},
@@ -53,14 +62,11 @@ function catalog(): ProviderCatalogItem {
     version: "candidate-dedup-test-v1",
     reviewedAt: now,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
 }
 
-function sourceRecord(
-  sequence: number,
-  contactInfo = ""
-): ProspectProviderSourceRecordInput {
+function sourceRecord(sequence: number, contactInfo = ""): ProspectProviderSourceRecordInput {
   const fetchedAt = `2026-08-15T00:0${sequence}:00.000Z`;
   const providerRecordId = `directory-record-${sequence}`;
   return {
@@ -88,8 +94,8 @@ function sourceRecord(
       adapterVersion: "candidate-dedup-test-v1",
       catalogPolicyVersion: "candidate-dedup-test-v1",
       sourceLevel: "public_web",
-      retentionPolicyRef: "test-30-days"
-    }
+      retentionPolicyRef: "test-30-days",
+    },
   };
 }
 
@@ -116,11 +122,11 @@ function appendRun(sequence: number, contactInfo = "") {
     policy: {
       licensePolicy: "test-public-api",
       retentionPolicy: "test-30-days",
-      retentionDays: 30
+      retentionDays: 30,
     },
     envelopeSecret,
     identitySecret: "candidate-dedup-identity-secret-at-least-32-characters",
-    createdAt: `2026-08-15T00:0${sequence}:00.000Z`
+    createdAt: `2026-08-15T00:0${sequence}:00.000Z`,
   });
 }
 
@@ -130,7 +136,7 @@ const snapshots = {
   batches: structuredClone(store.prospectSourceRawBatches),
   records: structuredClone(store.prospectSourceRawRecords),
   hits: structuredClone(store.prospectSourceRawHits),
-  processing: structuredClone(store.prospectCandidateProcessingStates || [])
+  processing: structuredClone(store.prospectCandidateProcessingStates || []),
 };
 
 try {
@@ -141,7 +147,7 @@ try {
     store,
     rawEnvelopeSecret: envelopeSecret,
     identitySecret: "candidate-dedup-identity-secret-at-least-32-characters",
-    coverageSecret: "candidate-dedup-coverage-secret-at-least-32-characters"
+    coverageSecret: "candidate-dedup-coverage-secret-at-least-32-characters",
   });
 
   appendRun(1);
@@ -154,32 +160,26 @@ try {
   assert.deepEqual(duplicate.failures, []);
   assert.equal(duplicate.created, 0);
   assert.equal(duplicate.suppressed, 1, JSON.stringify(duplicate));
-  const duplicateState = store.prospectCandidateProcessingStates?.find((item) =>
-    item.runId === "candidate-dedup-run-2"
+  const duplicateState = store.prospectCandidateProcessingStates?.find(
+    (item) => item.runId === "candidate-dedup-run-2",
   );
   assert.equal(duplicateState?.candidateId, undefined);
-  assert.equal(
-    duplicateState?.failureCode,
-    "HISTORICAL_DUPLICATE_NO_CHANGE"
-  );
+  assert.equal(duplicateState?.failureCode, "HISTORICAL_DUPLICATE_NO_CHANGE");
 
   appendRun(3, "sales@northstar-lighting.example");
   const newContact = await pipeline.processPending({ teamId, ownerId });
   assert.equal(newContact.created, 0);
   assert.equal(newContact.suppressed, 0);
-  const newContactState = store.prospectCandidateProcessingStates?.find((item) =>
-    item.runId === "candidate-dedup-run-3"
+  const newContactState = store.prospectCandidateProcessingStates?.find(
+    (item) => item.runId === "candidate-dedup-run-3",
   );
   assert.ok(newContactState?.candidateId);
   assert.equal(newContactState?.failureCode, "");
-  const candidates = store.websiteOpportunities.filter((item) =>
-    item.teamId === teamId && item.ownerId === ownerId
+  const candidates = store.websiteOpportunities.filter(
+    (item) => item.teamId === teamId && item.ownerId === ownerId,
   );
   assert.equal(candidates.length, 1);
-  assert.equal(
-    candidates[0]?.contactInfo,
-    "sales@northstar-lighting.example"
-  );
+  assert.equal(candidates[0]?.contactInfo, "sales@northstar-lighting.example");
 
   console.log("Prospect candidate history dedup tests passed.");
 } finally {
@@ -189,27 +189,23 @@ try {
   store.websiteOpportunities.splice(
     0,
     store.websiteOpportunities.length,
-    ...snapshots.opportunities
+    ...snapshots.opportunities,
   );
   store.prospectSourceRawBatches.splice(
     0,
     store.prospectSourceRawBatches.length,
-    ...snapshots.batches
+    ...snapshots.batches,
   );
   store.prospectSourceRawRecords.splice(
     0,
     store.prospectSourceRawRecords.length,
-    ...snapshots.records
+    ...snapshots.records,
   );
-  store.prospectSourceRawHits.splice(
-    0,
-    store.prospectSourceRawHits.length,
-    ...snapshots.hits
-  );
+  store.prospectSourceRawHits.splice(0, store.prospectSourceRawHits.length, ...snapshots.hits);
   store.prospectCandidateProcessingStates ||= [];
   store.prospectCandidateProcessingStates.splice(
     0,
     store.prospectCandidateProcessingStates.length,
-    ...snapshots.processing
+    ...snapshots.processing,
   );
 }

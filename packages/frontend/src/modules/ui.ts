@@ -8,22 +8,32 @@ import { state } from "../prototype-api";
 import { cookieValue, escapeHtml, qs, storage } from "./shared";
 import { ensureUiLayer } from "./agent";
 
-export function toast(
-  message: string,
-  type: "ok" | "error" | "success" | "warn" | "info" = "ok"
-) {
+export function toast(message: string, type: "ok" | "error" | "success" | "warn" | "info" = "ok") {
   ensureUiLayer();
   const stack = qs<HTMLElement>(".toast-stack")!;
   const item = document.createElement("div");
   const normalizedType = type === "ok" ? "success" : type === "warn" ? "warning" : type;
-  const labels: Record<string, string> = { success: "已完成", error: "需要处理", warning: "请留意", info: "提示" };
+  const labels: Record<string, string> = {
+    success: "已完成",
+    error: "需要处理",
+    warning: "请留意",
+    info: "提示",
+  };
   const icons: Record<string, string> = { success: "✓", error: "!", warning: "!", info: "i" };
   item.className = `toast toast-${normalizedType}`;
   item.setAttribute("role", normalizedType === "error" ? "alert" : "status");
   item.innerHTML = `<span class="toast-icon" aria-hidden="true">${icons[normalizedType] || "i"}</span><span class="toast-copy"><b>${labels[normalizedType] || "提示"}</b><span>${escapeHtml(message)}</span></span><button class="toast-dismiss" type="button" aria-label="关闭提示">×</button>`;
-  item.querySelector<HTMLButtonElement>(".toast-dismiss")?.addEventListener("click", () => item.remove());
+  item
+    .querySelector<HTMLButtonElement>(".toast-dismiss")
+    ?.addEventListener("click", () => item.remove());
   stack.appendChild(item);
-  window.setTimeout(() => { item.classList.add("is-leaving"); window.setTimeout(() => item.remove(), 180); }, normalizedType === "error" ? 5200 : 3400);
+  window.setTimeout(
+    () => {
+      item.classList.add("is-leaving");
+      window.setTimeout(() => item.remove(), 180);
+    },
+    normalizedType === "error" ? 5200 : 3400,
+  );
 }
 
 export interface ModalOptions {
@@ -45,7 +55,12 @@ export interface ConfirmActionOptions {
   verificationText?: string;
 }
 
-export function setButtonPending(button: HTMLButtonElement | null, pending: boolean, idleLabel: string, pendingLabel: string) {
+export function setButtonPending(
+  button: HTMLButtonElement | null,
+  pending: boolean,
+  idleLabel: string,
+  pendingLabel: string,
+) {
   if (!button) return;
   button.disabled = pending;
   button.classList.toggle("is-loading", pending);
@@ -62,9 +77,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     credentials: "same-origin",
     headers: {
       "content-type": "application/json",
-      ...(!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken ? { "x-csrf-token": csrfToken } : {}),
-      ...(init.headers || {})
-    }
+      ...(!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken
+        ? { "x-csrf-token": csrfToken }
+        : {}),
+      ...(init.headers || {}),
+    },
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({ message: "请求失败" }));
@@ -74,7 +91,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       document.body.classList.remove("is-authenticated");
     }
     // 把机器码带出去：账号过期（TEAM_EXPIRED）这类状态要按码分别处理，不能一律弹「密码错误」
-    const error = new Error(body.message || "请求失败") as Error & { code?: string; status?: number; retryAfter?: number };
+    const error = new Error(body.message || "请求失败") as Error & {
+      code?: string;
+      status?: number;
+      retryAfter?: number;
+    };
     error.code = body.code;
     error.status = response.status;
     if (body.retryAfter) error.retryAfter = Number(body.retryAfter);

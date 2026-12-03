@@ -15,8 +15,8 @@ async function request(path: string, options: RequestInit = {}) {
     ...options,
     headers: {
       "content-type": "application/json",
-      ...(options.headers || {})
-    }
+      ...(options.headers || {}),
+    },
   });
   return { response, json: await response.json() };
 }
@@ -29,8 +29,8 @@ try {
     method: "POST",
     body: JSON.stringify({
       email: "shirley@goodjob.com",
-      password: "goodjob123"
-    })
+      password: "goodjob123",
+    }),
   });
   assert.equal(login.response.status, 200);
   const token = String(login.json.token || "");
@@ -52,13 +52,13 @@ try {
     ownerId: owner.id,
     teamId: owner.teamId,
     status: "preview",
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   };
   const otherCandidate: WebsiteOpportunity = {
     ...structuredClone(candidate),
     id: `prospect-shortlist-other-${suffix}`,
     ownerId: otherOwner.id,
-    website: `https://shortlist-other-${suffix}.example.test`
+    website: `https://shortlist-other-${suffix}.example.test`,
   };
   insertedIds.push(candidate.id, otherCandidate.id);
   store.websiteOpportunities.unshift(candidate, otherCandidate);
@@ -66,14 +66,14 @@ try {
 
   const anonymous = await request("/api/prospect-list/batch", {
     method: "PATCH",
-    body: JSON.stringify({ ids: [candidate.id], action: "shortlist" })
+    body: JSON.stringify({ ids: [candidate.id], action: "shortlist" }),
   });
   assert.equal(anonymous.response.status, 401);
 
   const crossOwner = await request("/api/prospect-list/batch", {
     method: "PATCH",
     headers: { authorization: `Bearer ${token}` },
-    body: JSON.stringify({ ids: [otherCandidate.id], action: "shortlist" })
+    body: JSON.stringify({ ids: [otherCandidate.id], action: "shortlist" }),
   });
   assert.equal(crossOwner.response.status, 404);
   assert.equal(otherCandidate.shortlistedAt, undefined);
@@ -87,8 +87,8 @@ try {
       action: "shortlist",
       sourceRunId: "run-shortlist-http-test",
       requestId: "prospect-shortlist-http-test",
-      effectiveAt
-    })
+      effectiveAt,
+    }),
   });
   assert.equal(shortlisted.response.status, 200);
   assert.equal(shortlisted.json.opportunities.length, 1);
@@ -105,25 +105,31 @@ try {
       ids: [candidate.id],
       action: "shortlist",
       sourceRunId: "different-run-must-not-rewrite",
-      requestId: "prospect-shortlist-http-replay"
-    })
+      requestId: "prospect-shortlist-http-replay",
+    }),
   });
   assert.equal(replay.response.status, 200);
   assert.equal(replay.json.opportunities[0].shortlistedAt, effectiveAt);
   assert.equal(replay.json.opportunities[0].shortlistSourceRunId, "run-shortlist-http-test");
 
-  console.log(JSON.stringify({
-    ok: true,
-    candidateId: candidate.id,
-    shortlistedAt: candidate.shortlistedAt,
-    isolatedOtherOwner: true,
-    leadCreated: false
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        candidateId: candidate.id,
+        shortlistedAt: candidate.shortlistedAt,
+        isolatedOtherOwner: true,
+        leadCreated: false,
+      },
+      null,
+      2,
+    ),
+  );
 } finally {
   store.websiteOpportunities.splice(
     0,
     store.websiteOpportunities.length,
-    ...store.websiteOpportunities.filter((item) => !insertedIds.includes(item.id))
+    ...store.websiteOpportunities.filter((item) => !insertedIds.includes(item.id)),
   );
   server.close();
 }

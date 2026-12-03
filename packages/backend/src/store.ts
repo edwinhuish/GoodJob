@@ -122,58 +122,174 @@ import {
   wecomCommandReceipts,
   websiteOpportunities,
   whatsappBindings,
-  whatsappMessages
+  whatsappMessages,
 } from "./data.js";
 import type {
   ResolveOrganizationStrongIdentityPersistedInput,
-  ResolveOrganizationStrongIdentityResult
+  ResolveOrganizationStrongIdentityResult,
 } from "./organization-strong-identity.js";
 import type {
   ReviewOrganizationIdentityConflictInput,
-  ReviewOrganizationIdentityConflictResult
+  ReviewOrganizationIdentityConflictResult,
 } from "./organization-identity-conflict-review.js";
 import type {
   RecordOrganizationAliasInput,
   RecordOrganizationAliasResult,
   RecordOrganizationRelationInput,
-  RecordOrganizationRelationResult
+  RecordOrganizationRelationResult,
 } from "./organization-relations.js";
 import type {
   RecordProspectCoveragePersistedInput,
   RecordProspectCoverageResult,
   SetTenantProspectDispositionPersistedInput,
-  SetTenantProspectDispositionResult
+  SetTenantProspectDispositionResult,
 } from "./prospect-coverage-memory.js";
-import {
-  convertProspectToCustomer
-} from "./prospect-customer-conversion.js";
+import { convertProspectToCustomer } from "./prospect-customer-conversion.js";
 import type {
   ConvertProspectToCustomerPersistedInput,
-  ConvertProspectToCustomerResult
+  ConvertProspectToCustomerResult,
 } from "./prospect-customer-conversion.js";
-import {
-  convertProspectToLead
-} from "./prospect-lead-conversion.js";
+import { convertProspectToLead } from "./prospect-lead-conversion.js";
 import type {
   ConvertProspectToLeadPersistedInput,
-  ConvertProspectToLeadResult
+  ConvertProspectToLeadResult,
 } from "./prospect-lead-conversion.js";
-import {
-  applyProspectQualificationCommand
-} from "./prospect-qualification.js";
-import {
-  ensureProspectVerificationReport
-} from "./prospect-verification.js";
+import { applyProspectQualificationCommand } from "./prospect-qualification.js";
+import { ensureProspectVerificationReport } from "./prospect-verification.js";
 import type {
   ProspectQualificationCommand,
-  ProspectQualificationCommandResult
+  ProspectQualificationCommandResult,
 } from "./prospect-qualification.js";
 import {
   readProspectRunFeedMemory,
   type ProspectRunFeedReadInput,
-  type ProspectRunFeedReadResult
+  type ProspectRunFeedReadResult,
 } from "./prospect-live-events.js";
-import type { AcquisitionOutcomeFeedback, AgentJob, AgentJobIdempotencyAlias, AgentMemoryRecord, AgentMissionCheckpointRecord, AgentRunEventRecord, AgentRunRecord, AgentRunStepRecord, AiModelConfig, CaseStudy, CommissionCalculation, CommissionExport, CommissionItem, CommissionProduct, CommissionRule, Competitor, Customer, CustomerAcquisitionSourceEvent, CustomerActivity, CustomerIntelligenceSuggestion, CustomerMaintenanceWatch, CustomerOwnershipEvent, CustomerOwnershipMutationInput, CustomerOwnershipMutationResult, DailyReport, DailyReportComment, Deal, DealEvent, DealRecommendation, Exam, ExamAssignment, ExamAttempt, ExamQuestion, ExamQuestionLink, ExamSnapshot, ImportExportJob, InternalMessage, KnowledgeAsset, Lead, LeadActivity, LeadSourceConfig, LeadSourceEvent, MarketOpportunityBatch, MarketOpportunityCalculationEvent, MarketOpportunitySnapshot, MarketTradeObservation, Memo, MonthlySalesRecord, OcrJob, Organization, OutboundEmailLog, OrganizationAcceptedIdentifier, OrganizationAliasFact, OrganizationCanonicalMapping, OrganizationIdentityClaim, OrganizationIdentityConflict, OrganizationIdentityConflictReview, OrganizationIdentityEvent, OrganizationIdentityResolution, OrganizationRelationFact, OrganizationSourceBinding, OutreachSequence, PlanTask, PlanTemplate, ProblemItem, ProcurementSignal, ProspectCampaign, ProspectCampaignEvent, ProspectCampaignVersion, ProspectCandidateProcessingState, ProspectCoverageEvent, ProspectExecutionAttempt, ProspectExecutionCheckpoint, ProspectExecutionEvent, ProspectExecutionKernelState, ProspectExecutionLease, ProspectExecutionPage, ProspectExecutionThrottleBucket, ProspectProviderRequestAccountingEvidence, ProspectProviderRequestAttemptBinding, ProspectProviderRequestDispatch, ProspectProviderRequestEvent, ProspectProviderRequestLedger, ProspectRunEvent, ProspectRunQueueChildBinding, ProspectRunQueueParentBinding, ProspectRunShard, ProspectSchedule, ProspectSearchRun, ProspectSourceRawBatch, ProspectSourceRawHit, ProspectSourceRawRecord, ProspectStrategy, ProspectStrategyEvent, ProspectStrategySourcePosition, ProspectStrategySuggestion, ProspectSuperSearchEvent, ProspectSuperSearchMission, ProspectSuperSearchRound, ProspectTouchpoint, Peer, ProviderCatalogItem, ProviderConnection, ProviderRequestLog, ProviderResponseCache, QuoteHistoryRecord, Reminder, SalesRecordAudit, SalesTrainingRun, SessionUser, SkillResource, TenantProspect, Todo, TradeDocument, TradeDocumentImportAnalysis, User, WecomCommandEndpoint, WecomCommandReceipt, WecomMemberBinding, WecomMessage, WebsiteOpportunity, WhatsAppMessage, WhatsAppBinding } from "./types.js";
+import type {
+  AcquisitionOutcomeFeedback,
+  AgentJob,
+  AgentJobIdempotencyAlias,
+  AgentMemoryRecord,
+  AgentMissionCheckpointRecord,
+  AgentRunEventRecord,
+  AgentRunRecord,
+  AgentRunStepRecord,
+  AiModelConfig,
+  CaseStudy,
+  CommissionCalculation,
+  CommissionExport,
+  CommissionItem,
+  CommissionProduct,
+  CommissionRule,
+  Competitor,
+  Customer,
+  CustomerAcquisitionSourceEvent,
+  CustomerActivity,
+  CustomerIntelligenceSuggestion,
+  CustomerMaintenanceWatch,
+  CustomerOwnershipEvent,
+  CustomerOwnershipMutationInput,
+  CustomerOwnershipMutationResult,
+  DailyReport,
+  DailyReportComment,
+  Deal,
+  DealEvent,
+  DealRecommendation,
+  Exam,
+  ExamAssignment,
+  ExamAttempt,
+  ExamQuestion,
+  ExamQuestionLink,
+  ExamSnapshot,
+  ImportExportJob,
+  InternalMessage,
+  KnowledgeAsset,
+  Lead,
+  LeadActivity,
+  LeadSourceConfig,
+  LeadSourceEvent,
+  MarketOpportunityBatch,
+  MarketOpportunityCalculationEvent,
+  MarketOpportunitySnapshot,
+  MarketTradeObservation,
+  Memo,
+  MonthlySalesRecord,
+  OcrJob,
+  Organization,
+  OutboundEmailLog,
+  OrganizationAcceptedIdentifier,
+  OrganizationAliasFact,
+  OrganizationCanonicalMapping,
+  OrganizationIdentityClaim,
+  OrganizationIdentityConflict,
+  OrganizationIdentityConflictReview,
+  OrganizationIdentityEvent,
+  OrganizationIdentityResolution,
+  OrganizationRelationFact,
+  OrganizationSourceBinding,
+  OutreachSequence,
+  PlanTask,
+  PlanTemplate,
+  ProblemItem,
+  ProcurementSignal,
+  ProspectCampaign,
+  ProspectCampaignEvent,
+  ProspectCampaignVersion,
+  ProspectCandidateProcessingState,
+  ProspectCoverageEvent,
+  ProspectExecutionAttempt,
+  ProspectExecutionCheckpoint,
+  ProspectExecutionEvent,
+  ProspectExecutionKernelState,
+  ProspectExecutionLease,
+  ProspectExecutionPage,
+  ProspectExecutionThrottleBucket,
+  ProspectProviderRequestAccountingEvidence,
+  ProspectProviderRequestAttemptBinding,
+  ProspectProviderRequestDispatch,
+  ProspectProviderRequestEvent,
+  ProspectProviderRequestLedger,
+  ProspectRunEvent,
+  ProspectRunQueueChildBinding,
+  ProspectRunQueueParentBinding,
+  ProspectRunShard,
+  ProspectSchedule,
+  ProspectSearchRun,
+  ProspectSourceRawBatch,
+  ProspectSourceRawHit,
+  ProspectSourceRawRecord,
+  ProspectStrategy,
+  ProspectStrategyEvent,
+  ProspectStrategySourcePosition,
+  ProspectStrategySuggestion,
+  ProspectSuperSearchEvent,
+  ProspectSuperSearchMission,
+  ProspectSuperSearchRound,
+  ProspectTouchpoint,
+  Peer,
+  ProviderCatalogItem,
+  ProviderConnection,
+  ProviderRequestLog,
+  ProviderResponseCache,
+  QuoteHistoryRecord,
+  Reminder,
+  SalesRecordAudit,
+  SalesTrainingRun,
+  SessionUser,
+  SkillResource,
+  TenantProspect,
+  Todo,
+  TradeDocument,
+  TradeDocumentImportAnalysis,
+  User,
+  WecomCommandEndpoint,
+  WecomCommandReceipt,
+  WecomMemberBinding,
+  WecomMessage,
+  WebsiteOpportunity,
+  WhatsAppMessage,
+  WhatsAppBinding,
+} from "./types.js";
 import { mutateCustomerOwnershipMemory } from "./customer-public-pool.js";
 import type { SalesDistillation, SalesPlaybookActivation } from "./types.js";
 import type { ProspectOutreachBatch, ProspectOutreachPlan } from "./types.js";
@@ -193,9 +309,19 @@ import type {
   ProspectEvidence,
   ProspectIcpAssessmentSnapshot,
   ProspectIcpPolicySnapshot,
-  ProspectSuppressionEvent
+  ProspectSuppressionEvent,
 } from "./types.js";
-import type { CompanyProfile, DocumentDefaultProfile, DocumentLetterhead, DocumentSignature, DocumentStamp, LogEntry, Product, Shipment, TeamSystemSettings } from "./types.js";
+import type {
+  CompanyProfile,
+  DocumentDefaultProfile,
+  DocumentLetterhead,
+  DocumentSignature,
+  DocumentStamp,
+  LogEntry,
+  Product,
+  Shipment,
+  TeamSystemSettings,
+} from "./types.js";
 import type { IamCapabilitySnapshot } from "./iam/iam-capabilities.js";
 import { buildLegacyCapabilitySnapshot } from "./iam/iam-capabilities.js";
 import type { IamManagementService } from "./iam/iam-management-service.js";
@@ -328,17 +454,14 @@ export interface CrmStore {
   tenantProspects: TenantProspect[];
   prospectCoverageEvents: ProspectCoverageEvent[];
   prospectEvidence: ProspectEvidence[];
-  prospectCandidateQualificationRevisions:
-    ProspectCandidateQualificationRevision[];
-  prospectCandidateQualificationCheckpoints:
-    ProspectCandidateQualificationCheckpoint[];
+  prospectCandidateQualificationRevisions: ProspectCandidateQualificationRevision[];
+  prospectCandidateQualificationCheckpoints: ProspectCandidateQualificationCheckpoint[];
   companyVerificationSnapshots: CompanyVerificationSnapshot[];
   prospectIcpPolicySnapshots: ProspectIcpPolicySnapshot[];
   prospectIcpAssessmentSnapshots: ProspectIcpAssessmentSnapshot[];
   prospectContacts: ProspectContact[];
   prospectContactChannels: ProspectContactChannel[];
-  prospectContactVerificationSnapshots:
-    ProspectContactVerificationSnapshot[];
+  prospectContactVerificationSnapshots: ProspectContactVerificationSnapshot[];
   prospectSuppressionEvents: ProspectSuppressionEvent[];
   prospectContactabilityDecisions: ProspectContactabilityDecision[];
   prospectTouchpoints: ProspectTouchpoint[];
@@ -371,60 +494,50 @@ export interface CrmStore {
   persistProducts(): Promise<void>;
   persistShipments(): Promise<void>;
   persistLogs(): Promise<void>;
-  persistMutation?<T>(
-    mutation: () => PersistedStoreMutation<T>
-  ): Promise<T>;
-  persistProspectExecutionMutation?<T>(
-    mutation: () => PersistedStoreMutation<T>
-  ): Promise<T>;
-  persistProspectCampaignMutation?<T>(
-    mutation: () => PersistedStoreMutation<T>
-  ): Promise<T>;
+  persistMutation?<T>(mutation: () => PersistedStoreMutation<T>): Promise<T>;
+  persistProspectExecutionMutation?<T>(mutation: () => PersistedStoreMutation<T>): Promise<T>;
+  persistProspectCampaignMutation?<T>(mutation: () => PersistedStoreMutation<T>): Promise<T>;
   persistProspectSuperSearches?(): Promise<void>;
-  persistProspectCandidateMutation?<T>(
-    mutation: () => PersistedStoreMutation<T>
-  ): Promise<T>;
+  persistProspectCandidateMutation?<T>(mutation: () => PersistedStoreMutation<T>): Promise<T>;
   persistProspectCandidates?(candidateIds: string[]): Promise<void>;
   mutateCustomerOwnership?(
-    input: CustomerOwnershipMutationInput
+    input: CustomerOwnershipMutationInput,
   ): Promise<CustomerOwnershipMutationResult>;
   reloadProspectCandidates?(): Promise<void>;
   reloadProspectRuns?(): Promise<void>;
   resolveOrganizationStrongIdentity?(
-    input: ResolveOrganizationStrongIdentityPersistedInput
+    input: ResolveOrganizationStrongIdentityPersistedInput,
   ): Promise<ResolveOrganizationStrongIdentityResult>;
   reloadOrganizationIdentityTeam?(teamId: string): Promise<void>;
   reviewOrganizationIdentityConflict?(
-    input: ReviewOrganizationIdentityConflictInput
+    input: ReviewOrganizationIdentityConflictInput,
   ): Promise<ReviewOrganizationIdentityConflictResult>;
   reloadOrganizationIdentityConflictReviewTeam?(teamId: string): Promise<void>;
   recordOrganizationAlias?(
-    input: RecordOrganizationAliasInput
+    input: RecordOrganizationAliasInput,
   ): Promise<RecordOrganizationAliasResult>;
   recordOrganizationRelation?(
-    input: RecordOrganizationRelationInput
+    input: RecordOrganizationRelationInput,
   ): Promise<RecordOrganizationRelationResult>;
   reloadOrganizationRelationsTeam?(teamId: string): Promise<void>;
   recordProspectCoverage?(
-    input: RecordProspectCoveragePersistedInput
+    input: RecordProspectCoveragePersistedInput,
   ): Promise<RecordProspectCoverageResult>;
   setTenantProspectDisposition?(
-    input: SetTenantProspectDispositionPersistedInput
+    input: SetTenantProspectDispositionPersistedInput,
   ): Promise<SetTenantProspectDispositionResult>;
   convertProspectToLead?(
-    input: ConvertProspectToLeadPersistedInput
+    input: ConvertProspectToLeadPersistedInput,
   ): Promise<ConvertProspectToLeadResult>;
   convertProspectToCustomer?(
-    input: ConvertProspectToCustomerPersistedInput
+    input: ConvertProspectToCustomerPersistedInput,
   ): Promise<ConvertProspectToCustomerResult>;
   reloadProspectCoverageTeam?(teamId: string): Promise<void>;
   applyProspectQualification?(
-    input: ProspectQualificationCommand
+    input: ProspectQualificationCommand,
   ): Promise<ProspectQualificationCommandResult>;
   reloadProspectQualificationTeam?(teamId: string): Promise<void>;
-  readProspectRunFeed?(
-    input: ProspectRunFeedReadInput
-  ): Promise<ProspectRunFeedReadResult>;
+  readProspectRunFeed?(input: ProspectRunFeedReadInput): Promise<ProspectRunFeedReadResult>;
   /**
    * 把 MySQL 里的探索执行状态重新读进内存（30 张表）。
    *
@@ -435,7 +548,10 @@ export interface CrmStore {
   readBarrier(maxAgeMs?: number): Promise<void>;
   getIamCapabilitySnapshot?(actor: SessionUser): Promise<IamCapabilitySnapshot>;
   validateIamSession?(actor: SessionUser): Promise<{ valid: boolean; message?: string }>;
-  resolveIamDataScope?(actor: SessionUser, permissionCode: string): Promise<{ tenantWide: boolean; ownerIds: string[] }>;
+  resolveIamDataScope?(
+    actor: SessionUser,
+    permissionCode: string,
+  ): Promise<{ tenantWide: boolean; ownerIds: string[] }>;
   iamManagement?: IamManagementService;
   platformOperations?: PlatformOperationsService;
   platformMfa?: PlatformMfaService;
@@ -488,9 +604,7 @@ export const memoryStore: CrmStore = {
   wecomMemberBindings,
   wecomCommandReceipts,
   ocrJobs,
-  websiteOpportunities: websiteOpportunities.map((item) =>
-    ensureProspectVerificationReport(item)
-  ),
+  websiteOpportunities: websiteOpportunities.map((item) => ensureProspectVerificationReport(item)),
   aiModelConfigs,
   providerCatalog,
   providerConnections,
@@ -526,67 +640,67 @@ export const memoryStore: CrmStore = {
   salesDistillations: [],
   salesPlaybookActivations: [],
   salesTrainingRuns: [],
-    prospectCampaigns,
-    prospectCampaignVersions,
-    prospectCampaignEvents,
-    prospectStrategies,
-    prospectStrategyEvents,
-    prospectSchedules,
-    prospectSearchRuns,
-    prospectSuperSearchMissions,
-    prospectSuperSearchRounds,
-    prospectSuperSearchEvents,
-    prospectRunShards,
-    prospectRunEvents,
-    prospectRunQueueParentBindings,
-    prospectRunQueueChildBindings,
-    prospectExecutionKernelStates,
-    prospectExecutionCheckpoints,
-    prospectStrategySourcePositions,
-    prospectExecutionLeases,
-    prospectExecutionAttempts,
-    prospectProviderRequestLedgers,
-    prospectProviderRequestDispatches,
-    prospectProviderRequestEvents,
-    prospectProviderRequestAttemptBindings,
-    prospectProviderRequestAccountingEvidence,
-    prospectSourceRawBatches,
-    prospectSourceRawRecords,
-    prospectSourceRawHits,
-    prospectCandidateProcessingStates: [],
-    organizations,
-    organizationIdentityClaims,
-    organizationAcceptedIdentifiers,
-    organizationIdentityResolutions,
-    organizationSourceBindings,
-    organizationIdentityConflicts,
-    organizationIdentityConflictReviews,
-    organizationCanonicalMappings,
-    organizationAliasFacts,
-    organizationRelationFacts,
-    organizationIdentityEvents,
-    tenantProspects,
-    prospectCoverageEvents,
-    prospectEvidence,
-    prospectCandidateQualificationRevisions,
-    prospectCandidateQualificationCheckpoints,
-    companyVerificationSnapshots,
-    prospectIcpPolicySnapshots,
-    prospectIcpAssessmentSnapshots,
-    prospectContacts,
-    prospectContactChannels,
-    prospectContactVerificationSnapshots,
-    prospectSuppressionEvents,
-    prospectContactabilityDecisions,
-    prospectTouchpoints,
-    outboundEmailLogs,
-    procurementSignals,
-    dealRecommendations,
-    acquisitionOutcomeFeedback,
-    prospectStrategySuggestions,
-    prospectExecutionPages,
-    prospectExecutionEvents,
-    prospectExecutionThrottleBuckets,
+  prospectCampaigns,
+  prospectCampaignVersions,
+  prospectCampaignEvents,
+  prospectStrategies,
+  prospectStrategyEvents,
+  prospectSchedules,
+  prospectSearchRuns,
+  prospectSuperSearchMissions,
+  prospectSuperSearchRounds,
+  prospectSuperSearchEvents,
+  prospectRunShards,
+  prospectRunEvents,
+  prospectRunQueueParentBindings,
+  prospectRunQueueChildBindings,
+  prospectExecutionKernelStates,
+  prospectExecutionCheckpoints,
+  prospectStrategySourcePositions,
+  prospectExecutionLeases,
+  prospectExecutionAttempts,
+  prospectProviderRequestLedgers,
+  prospectProviderRequestDispatches,
+  prospectProviderRequestEvents,
+  prospectProviderRequestAttemptBindings,
+  prospectProviderRequestAccountingEvidence,
+  prospectSourceRawBatches,
+  prospectSourceRawRecords,
+  prospectSourceRawHits,
+  prospectCandidateProcessingStates: [],
+  organizations,
+  organizationIdentityClaims,
+  organizationAcceptedIdentifiers,
+  organizationIdentityResolutions,
+  organizationSourceBindings,
+  organizationIdentityConflicts,
+  organizationIdentityConflictReviews,
+  organizationCanonicalMappings,
+  organizationAliasFacts,
+  organizationRelationFacts,
+  organizationIdentityEvents,
+  tenantProspects,
+  prospectCoverageEvents,
+  prospectEvidence,
+  prospectCandidateQualificationRevisions,
+  prospectCandidateQualificationCheckpoints,
+  companyVerificationSnapshots,
+  prospectIcpPolicySnapshots,
+  prospectIcpAssessmentSnapshots,
+  prospectContacts,
+  prospectContactChannels,
+  prospectContactVerificationSnapshots,
+  prospectSuppressionEvents,
+  prospectContactabilityDecisions,
+  prospectTouchpoints,
+  outboundEmailLogs,
+  procurementSignals,
+  dealRecommendations,
+  acquisitionOutcomeFeedback,
+  prospectStrategySuggestions,
+  prospectExecutionPages,
+  prospectExecutionEvents,
+  prospectExecutionThrottleBuckets,
   leadSourceConfigs,
   planTasks,
   planTemplates,
@@ -633,22 +747,22 @@ export const memoryStore: CrmStore = {
   },
   async convertProspectToLead(input) {
     const coverageSecret =
-      process.env.PROSPECT_COVERAGE_MASTER_SECRET
-      || process.env.ORGANIZATION_IDENTITY_MASTER_SECRET
-      || "";
+      process.env.PROSPECT_COVERAGE_MASTER_SECRET ||
+      process.env.ORGANIZATION_IDENTITY_MASTER_SECRET ||
+      "";
     return convertProspectToLead(memoryStore, {
       ...input,
-      coverageSecret
+      coverageSecret,
     });
   },
   async convertProspectToCustomer(input) {
     const coverageSecret =
-      process.env.PROSPECT_COVERAGE_MASTER_SECRET
-      || process.env.ORGANIZATION_IDENTITY_MASTER_SECRET
-      || "";
+      process.env.PROSPECT_COVERAGE_MASTER_SECRET ||
+      process.env.ORGANIZATION_IDENTITY_MASTER_SECRET ||
+      "";
     return convertProspectToCustomer(memoryStore, {
       ...input,
-      coverageSecret
+      coverageSecret,
     });
   },
   async applyProspectQualification(input) {
@@ -665,7 +779,7 @@ export const memoryStore: CrmStore = {
   },
   async close() {
     // Memory mode has no external resources.
-  }
+  },
 };
 
 let activeStore: CrmStore = memoryStore;

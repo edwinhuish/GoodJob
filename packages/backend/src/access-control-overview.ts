@@ -4,14 +4,17 @@ import {
   IAM_PERMISSION_CATALOG,
   legacyPermissionScope,
   type IamRiskLevel,
-  type IamScopeMode
+  type IamScopeMode,
 } from "./iam/iam-foundation.js";
 import { hasIamPermission, isPlatformIdentity } from "./auth.js";
 
 export type AccessScopePreview = "none" | IamScopeMode | "platform";
 
 export class AccessControlOverviewError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
     super(message);
     this.name = "AccessControlOverviewError";
   }
@@ -24,7 +27,7 @@ const roleDefinitions: Array<{
 }> = [
   { code: "admin", name: "公司管理员", summary: "当前公司的成员、配置与全部业务数据" },
   { code: "manager", name: "销售主管", summary: "当前公司的业务协作与经营数据" },
-  { code: "sales", name: "业务员", summary: "本人负责的客户、线索、商机与日常工作" }
+  { code: "sales", name: "业务员", summary: "本人负责的客户、线索、商机与日常工作" },
 ];
 
 const permissionDefinitions: Array<{
@@ -43,14 +46,18 @@ const permissionDefinitions: Array<{
   grants: {
     sales: legacyPermissionScope("sales", permission.code) || "none",
     manager: legacyPermissionScope("manager", permission.code) || "none",
-    admin: legacyPermissionScope("admin", permission.code) || "none"
-  }
+    admin: legacyPermissionScope("admin", permission.code) || "none",
+  },
 }));
 
 function uniqueTenantIds(users: User[]) {
-  return [...new Set(users
-    .filter((user) => user.role !== "super_admin" && user.teamId && user.teamId !== "all")
-    .map((user) => user.teamId))].sort((left, right) => left.localeCompare(right));
+  return [
+    ...new Set(
+      users
+        .filter((user) => user.role !== "super_admin" && user.teamId && user.teamId !== "all")
+        .map((user) => user.teamId),
+    ),
+  ].sort((left, right) => left.localeCompare(right));
 }
 
 function companyName(teamId: string, profiles: CompanyProfile[]) {
@@ -65,14 +72,19 @@ export function buildAccessControlOverview(input: {
   canView?: boolean;
 }) {
   const { actor, users, companyProfiles } = input;
-  if (input.canView !== true && !hasIamPermission(actor, "role.read") && !isPlatformIdentity(actor)) {
+  if (
+    input.canView !== true &&
+    !hasIamPermission(actor, "role.read") &&
+    !isPlatformIdentity(actor)
+  ) {
     throw new AccessControlOverviewError(403, "当前账号没有组织与权限查看权限");
   }
   const tenantIds = uniqueTenantIds(users);
   const companies = tenantIds.map((teamId) => ({
     id: teamId,
     name: companyName(teamId, companyProfiles),
-    memberCount: users.filter((user) => user.teamId === teamId && user.role !== "super_admin").length
+    memberCount: users.filter((user) => user.teamId === teamId && user.role !== "super_admin")
+      .length,
   }));
   const requestedTeamId = String(input.requestedTeamId || "").trim();
   const teamId = isPlatformIdentity(actor) ? requestedTeamId : actor.teamId;
@@ -84,7 +96,7 @@ export function buildAccessControlOverview(input: {
       foundation: {
         schemaVersion: IAM_FOUNDATION_SCHEMA_VERSION,
         mode: "legacy_compatibility" as const,
-        permissionCount: IAM_PERMISSION_CATALOG.length
+        permissionCount: IAM_PERMISSION_CATALOG.length,
       },
       companies,
       company: null,
@@ -92,24 +104,30 @@ export function buildAccessControlOverview(input: {
       organizationUnits: [],
       roles: [],
       permissions: [],
-      members: []
+      members: [],
     };
   }
   if (!tenantIds.includes(teamId)) throw new AccessControlOverviewError(404, "公司不存在");
 
   const companyUsers = users
     .filter((user) => user.teamId === teamId && user.role !== "super_admin")
-    .sort((left, right) => Number(right.status === "active") - Number(left.status === "active") || left.name.localeCompare(right.name));
+    .sort(
+      (left, right) =>
+        Number(right.status === "active") - Number(left.status === "active") ||
+        left.name.localeCompare(right.name),
+    );
   const company = { id: teamId, name: companyName(teamId, companyProfiles) };
   const roles = roleDefinitions.map((definition) => {
-    const rolePermissions = permissionDefinitions.filter((permission) => permission.grants[definition.code] !== "none");
+    const rolePermissions = permissionDefinitions.filter(
+      (permission) => permission.grants[definition.code] !== "none",
+    );
     return {
       ...definition,
       id: `legacy_${definition.code}`,
       memberCount: companyUsers.filter((user) => user.role === definition.code).length,
       permissionCount: rolePermissions.length,
       moduleCount: new Set(rolePermissions.map((permission) => permission.module)).size,
-      source: "legacy_policy" as const
+      source: "legacy_policy" as const,
     };
   });
   const members = companyUsers.map((user) => {
@@ -124,14 +142,14 @@ export function buildAccessControlOverview(input: {
       roleCode: user.role,
       roleName: role?.name || user.role,
       organizationUnitId: "",
-      organizationUnitName: "未分配组织"
+      organizationUnitName: "未分配组织",
     };
   });
   return {
     foundation: {
       schemaVersion: IAM_FOUNDATION_SCHEMA_VERSION,
       mode: "legacy_compatibility" as const,
-      permissionCount: IAM_PERMISSION_CATALOG.length
+      permissionCount: IAM_PERMISSION_CATALOG.length,
     },
     companies,
     company,
@@ -140,11 +158,23 @@ export function buildAccessControlOverview(input: {
       activeMemberCount: members.filter((member) => member.status === "active").length,
       roleCount: roles.length,
       organizationUnitCount: 1,
-      unassignedMemberCount: members.length
+      unassignedMemberCount: members.length,
     },
     organizationUnits: [
-      { id: `company_${teamId}`, parentId: "", name: company.name, type: "company" as const, memberCount: members.length },
-      { id: `unassigned_${teamId}`, parentId: `company_${teamId}`, name: "未分配组织", type: "unassigned" as const, memberCount: members.length }
+      {
+        id: `company_${teamId}`,
+        parentId: "",
+        name: company.name,
+        type: "company" as const,
+        memberCount: members.length,
+      },
+      {
+        id: `unassigned_${teamId}`,
+        parentId: `company_${teamId}`,
+        name: "未分配组织",
+        type: "unassigned" as const,
+        memberCount: members.length,
+      },
     ],
     roles,
     permissions: permissionDefinitions.map((permission) => ({
@@ -153,8 +183,8 @@ export function buildAccessControlOverview(input: {
       name: permission.name,
       riskLevel: permission.riskLevel,
       introducedVersion: permission.introducedVersion,
-      grants: Object.fromEntries(roles.map((role) => [role.id, permission.grants[role.code]]))
+      grants: Object.fromEntries(roles.map((role) => [role.id, permission.grants[role.code]])),
     })),
-    members
+    members,
   };
 }

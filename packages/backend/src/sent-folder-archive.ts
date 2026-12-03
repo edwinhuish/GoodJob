@@ -137,7 +137,7 @@ export function resolveSentFolderTarget(user: SentFolderArchiveUser): SentFolder
     secure: user.imapSecure ?? true,
     user: account,
     password,
-    derived: !explicitHost
+    derived: !explicitHost,
   };
 }
 
@@ -152,10 +152,14 @@ export function describeSentFolderTarget(target: SentFolderTarget | null) {
  * （腾讯企业邮的 path 是 `Sent Messages`），标记缺失时再按名称兜底。
  */
 export function pickSentFolderPath(boxes: MailboxLike[]) {
-  const bySpecialUse = boxes.find((box) => (box.specialUse || "").trim().toLowerCase() === "\\sent");
+  const bySpecialUse = boxes.find(
+    (box) => (box.specialUse || "").trim().toLowerCase() === "\\sent",
+  );
   if (bySpecialUse) return bySpecialUse.path;
 
-  const exact = boxes.find((box) => /^(sent|sent messages|sent items|已发送|已发送邮件)$/i.test(box.path.trim()));
+  const exact = boxes.find((box) =>
+    /^(sent|sent messages|sent items|已发送|已发送邮件)$/i.test(box.path.trim()),
+  );
   if (exact) return exact.path;
 
   const loose = boxes.find((box) => /sent|已发送/i.test(box.path));
@@ -178,11 +182,13 @@ function createArchiveClient(target: SentFolderTarget) {
     logger: false,
     emitLogs: false,
     greetingTimeout: 15_000,
-    socketTimeout: SOCKET_TIMEOUT_MS
+    socketTimeout: SOCKET_TIMEOUT_MS,
   });
   // ⚠️ 这一行是保命的：没有 error 监听时，一次套接字超时就能让整个后端进程退出。
   client.on("error", (error: unknown) => {
-    console.warn(`[outbound-email] 邮箱连接异常（已忽略，不影响发信）：${error instanceof Error ? error.message : String(error)}`);
+    console.warn(
+      `[outbound-email] 邮箱连接异常（已忽略，不影响发信）：${error instanceof Error ? error.message : String(error)}`,
+    );
   });
   return client;
 }
@@ -191,7 +197,9 @@ function touchConnection(key: string) {
   const entry = pool.get(key);
   if (!entry) return;
   if (entry.idleTimer) clearTimeout(entry.idleTimer);
-  entry.idleTimer = setTimeout(() => { void dropConnection(key); }, CONNECTION_IDLE_MS);
+  entry.idleTimer = setTimeout(() => {
+    void dropConnection(key);
+  }, CONNECTION_IDLE_MS);
   entry.idleTimer.unref?.();
 }
 
@@ -216,7 +224,7 @@ async function ensureConnection(key: string, target: SentFolderTarget): Promise<
     await client.connect();
     const boxes = await client.list();
     const folderPath = pickSentFolderPath(
-      boxes.map((box) => ({ path: box.path, specialUse: String(box.specialUse || "") }))
+      boxes.map((box) => ({ path: box.path, specialUse: String(box.specialUse || "") })),
     );
     if (!folderPath) throw new Error("邮箱里找不到「已发送」文件夹");
 
@@ -241,8 +249,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
     const timer = setTimeout(() => reject(new Error(message)), ms);
     timer.unref?.();
     promise.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (error) => { clearTimeout(timer); reject(error); }
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
     );
   });
 }
@@ -254,35 +268,56 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
 export async function archiveMessageToSentFolder(
   user: SentFolderArchiveUser,
   raw: Buffer | string,
-  options: { date?: Date; flags?: string[] } = {}
+  options: { date?: Date; flags?: string[] } = {},
 ): Promise<SentFolderArchiveResult> {
   if (!sentFolderArchiveEnabled()) {
-    debugLog("未归档：开关关闭（NODE_ENV 为 test/e2e，或 OUTBOUND_EMAIL_ARCHIVE_TO_SENT 显式关闭）");
+    debugLog(
+      "未归档：开关关闭（NODE_ENV 为 test/e2e，或 OUTBOUND_EMAIL_ARCHIVE_TO_SENT 显式关闭）",
+    );
     return { ok: false, skipped: true };
   }
   const target = resolveSentFolderTarget(user);
   if (!target) {
-    debugLog(`未归档：解析不出 IMAP 账号（smtpHost=${user.smtpHost ? "有" : "空"}，账号=${user.smtpUser ? "有" : "空"}，密码=${user.smtpPassword ? "有" : "空"}）`);
+    debugLog(
+      `未归档：解析不出 IMAP 账号（smtpHost=${user.smtpHost ? "有" : "空"}，账号=${user.smtpUser ? "有" : "空"}，密码=${user.smtpPassword ? "有" : "空"}）`,
+    );
     return { ok: false, skipped: true, error: "没有可用的 IMAP 账号，无法归档到已发送" };
   }
 
   const key = `${user.id}|${target.host}|${target.user}`;
   const until = backoffUntil.get(key) || 0;
   if (Date.now() < until) {
-    return { ok: false, skipped: true, error: `邮箱侧刚失败过，${Math.ceil((until - Date.now()) / 1000)} 秒内不再重试` };
+    return {
+      ok: false,
+      skipped: true,
+      error: `邮箱侧刚失败过，${Math.ceil((until - Date.now()) / 1000)} 秒内不再重试`,
+    };
   }
   // 已知该邮箱服务端自己会保存已发送：直接让路，连 IMAP 都不必连。
   const selfSaveAt = serverSavesItself.get(key) || 0;
   if (Date.now() - selfSaveAt < SERVER_SAVES_RECHECK_MS) {
-    return { ok: false, skipped: true, error: "邮箱服务端已开启「保存已发送至服务器」，无需客户端补写" };
+    return {
+      ok: false,
+      skipped: true,
+      error: "邮箱服务端已开启「保存已发送至服务器」，无需客户端补写",
+    };
   }
 
   try {
-    const entry = await withTimeout(ensureConnection(key, target), ARCHIVE_TIMEOUT_MS, "连接邮箱超时");
-    await withTimeout(
-      entry.client.append(entry.folderPath, raw, options.flags ?? ["\\Seen"], options.date ?? new Date()),
+    const entry = await withTimeout(
+      ensureConnection(key, target),
       ARCHIVE_TIMEOUT_MS,
-      "写入已发送超时"
+      "连接邮箱超时",
+    );
+    await withTimeout(
+      entry.client.append(
+        entry.folderPath,
+        raw,
+        options.flags ?? ["\\Seen"],
+        options.date ?? new Date(),
+      ),
+      ARCHIVE_TIMEOUT_MS,
+      "写入已发送超时",
     );
     touchConnection(key);
     backoffUntil.delete(key);
@@ -299,7 +334,9 @@ export async function archiveMessageToSentFolder(
       touchConnection(key);
       backoffUntil.delete(key);
       if (firstTime) {
-        console.info(`[outbound-email] ${target.user} 的邮箱已开启「保存已发送至服务器」，服务端会自行留存副本，CRM 侧归档让路。`);
+        console.info(
+          `[outbound-email] ${target.user} 的邮箱已开启「保存已发送至服务器」，服务端会自行留存副本，CRM 侧归档让路。`,
+        );
       }
       return { ok: true, note: "邮箱服务端已自行保存，客户端无需补写" };
     }

@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  decryptAgentJobPayload,
-  encryptAgentJobPayload
-} from "./agent-job-security.js";
+import { decryptAgentJobPayload, encryptAgentJobPayload } from "./agent-job-security.js";
 import { publicUser, signToken } from "./auth.js";
 import { setProviderHttpTestTransport } from "./provider-http-client.js";
 import { app } from "./server.js";
@@ -21,7 +18,7 @@ function testUser(id: string, teamId: string): User {
     teamId,
     avatar: id.slice(0, 2).toUpperCase(),
     status: "active",
-    authVersion: 1
+    authVersion: 1,
   };
 }
 
@@ -41,7 +38,8 @@ const tokenA2 = signToken(publicUser(teamAUser2));
 const tokenB = signToken(publicUser(teamBUser));
 const server = app.listen(0);
 const address = server.address();
-if (!address || typeof address === "string") throw new Error("Cannot start market analysis test server");
+if (!address || typeof address === "string")
+  throw new Error("Cannot start market analysis test server");
 const baseUrl = `http://127.0.0.1:${address.port}`;
 
 const baseBody = {
@@ -53,7 +51,7 @@ const baseBody = {
   commodityCodes: ["940542"],
   periods: ["2023"],
   frequency: "annual",
-  limit: 5
+  limit: 5,
 };
 
 const baseQuerySummary = {
@@ -64,51 +62,59 @@ const baseQuerySummary = {
   commodityCodes: baseBody.commodityCodes,
   periods: baseBody.periods,
   frequency: baseBody.frequency,
-  limit: baseBody.limit
+  limit: baseBody.limit,
 };
 
 async function request(
   token: string | null,
   idempotencyKey: string | null,
-  body: Record<string, unknown> = baseBody
+  body: Record<string, unknown> = baseBody,
 ) {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
   if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
-  const response = await fetch(`${baseUrl}/api/prospect-campaigns/campaign_shared/market-analysis-runs`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body)
-  });
+  const response = await fetch(
+    `${baseUrl}/api/prospect-campaigns/campaign_shared/market-analysis-runs`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    },
+  );
   return {
     response,
-    json: await response.json().catch(() => ({}))
+    json: await response.json().catch(() => ({})),
   };
 }
 
 let externalRequests = 0;
 setProviderHttpTestTransport(async () => {
   externalRequests += 1;
-  return new Response(JSON.stringify({
-    count: 1,
-    data: [{
-      reporterCode: 842,
-      reporterISO: "USA",
-      partnerCode: 0,
-      partnerDesc: "World",
-      flowCode: "M",
-      classificationCode: "H7",
-      classificationSearchCode: "HS",
-      cmdCode: "940542",
-      period: "2023",
-      primaryValue: 1000000,
-      netWgt: 12000,
-      qty: 12000,
-      qtyUnitAbbr: "kg",
-      isAggregate: true,
-      isReported: true
-    }]
-  }), { status: 200 });
+  return new Response(
+    JSON.stringify({
+      count: 1,
+      data: [
+        {
+          reporterCode: 842,
+          reporterISO: "USA",
+          partnerCode: 0,
+          partnerDesc: "World",
+          flowCode: "M",
+          classificationCode: "H7",
+          classificationSearchCode: "HS",
+          cmdCode: "940542",
+          period: "2023",
+          primaryValue: 1000000,
+          netWgt: 12000,
+          qty: 12000,
+          qtyUnitAbbr: "kg",
+          isAggregate: true,
+          isReported: true,
+        },
+      ],
+    }),
+    { status: 200 },
+  );
 });
 
 try {
@@ -122,7 +128,7 @@ try {
   const ownerInjection = await request(tokenA, "market-run-injection", {
     ...baseBody,
     ownerId: teamBUser.id,
-    teamId: teamBUser.teamId
+    teamId: teamBUser.teamId,
   });
   assert.equal(ownerInjection.response.status, 400);
   assert.equal(store.agentJobs.length, 0);
@@ -139,7 +145,7 @@ try {
   assert.equal(teamAFirst.json.job.aggregateType, "prospect_campaign_ref_compat_v1");
   assert.equal(
     teamAFirst.response.headers.get("location"),
-    `/api/prospect-agent-jobs/${teamAFirst.json.job.id}`
+    `/api/prospect-agent-jobs/${teamAFirst.json.job.id}`,
   );
   assert.equal(teamAFirst.json.job.ownerId, teamAUser.id);
   assert.equal(teamAFirst.json.job.teamId, teamAUser.teamId);
@@ -173,14 +179,8 @@ try {
   assert.equal(teamADuplicate.json.job.id, teamAFirst.json.job.id);
   assert.equal(teamADuplicate.json.result.resultScope, "job_execution");
   assert.equal(teamADuplicate.json.result.createdCount, 1);
-  assert.deepEqual(
-    teamADuplicate.json.result.querySummary,
-    teamAFirst.json.result.querySummary
-  );
-  assert.deepEqual(
-    teamADuplicate.json.result.observations,
-    teamAFirst.json.result.observations
-  );
+  assert.deepEqual(teamADuplicate.json.result.querySummary, teamAFirst.json.result.querySummary);
+  assert.deepEqual(teamADuplicate.json.result.observations, teamAFirst.json.result.observations);
   assert.equal(externalRequests, 1);
   assert.equal(store.agentJobs.length, 1);
   assert.equal(store.providerRequestLogs.length, teamALogCount);
@@ -188,18 +188,14 @@ try {
   const teamAJob = store.agentJobs.find((item) => item.id === teamAFirst.json.job.id);
   assert.ok(teamAJob);
   const validEncryptedOutput = teamAJob.outputJsonEncrypted;
-  const validOutput = decryptAgentJobPayload(
-    teamAJob,
-    "output",
-    teamAJob.outputJsonEncrypted
-  );
+  const validOutput = decryptAgentJobPayload(teamAJob, "output", teamAJob.outputJsonEncrypted);
   teamAJob.outputJsonEncrypted = encryptAgentJobPayload(teamAJob, "output", {
     ...validOutput,
     createdCount: -1,
     usage: {
       ...(validOutput.usage as Record<string, unknown>),
-      ownerId: teamBUser.id
-    }
+      ownerId: teamBUser.id,
+    },
   });
   const invalidHistoricalReplay = await request(tokenA, "market-run-shared-key");
   assert.equal(invalidHistoricalReplay.response.status, 200);
@@ -217,21 +213,21 @@ try {
   assert.equal(externalRequests, 1);
   assert.equal(store.marketTradeObservations.length, 2);
   assert.equal(
-    store.marketTradeObservations.filter((item) =>
-      item.teamId === teamAUser.teamId && item.ownerId === teamAUser.id
+    store.marketTradeObservations.filter(
+      (item) => item.teamId === teamAUser.teamId && item.ownerId === teamAUser.id,
     ).length,
-    1
+    1,
   );
   assert.equal(
-    store.marketTradeObservations.filter((item) =>
-      item.teamId === teamAUser2.teamId && item.ownerId === teamAUser2.id
+    store.marketTradeObservations.filter(
+      (item) => item.teamId === teamAUser2.teamId && item.ownerId === teamAUser2.id,
     ).length,
-    1
+    1,
   );
 
   const conflictingReuse = await request(tokenA, "market-run-shared-key", {
     ...baseBody,
-    periods: ["2022"]
+    periods: ["2022"],
   });
   assert.equal(conflictingReuse.response.status, 409);
   assert.equal(conflictingReuse.json.errorCode, "IDEMPOTENCY_KEY_REUSED");
@@ -250,19 +246,19 @@ try {
   assert.equal(store.marketTradeObservations.length, 3);
   assert.equal(
     store.marketTradeObservations.filter((item) => item.teamId === teamAUser.teamId).length,
-    2
+    2,
   );
   assert.equal(
     store.marketTradeObservations.filter((item) => item.teamId === teamBUser.teamId).length,
-    1
+    1,
   );
   assert.equal(
     store.providerRequestLogs.filter((item) => item.teamId === teamAUser.teamId).length,
-    2
+    2,
   );
   assert.equal(
     store.providerRequestLogs.filter((item) => item.teamId === teamBUser.teamId).length,
-    1
+    1,
   );
 
   let cooldownBypassProviderCalls = 0;
@@ -270,14 +266,14 @@ try {
     cooldownBypassProviderCalls += 1;
     return new Response("rate limited", {
       status: 429,
-      headers: { "retry-after": "60" }
+      headers: { "retry-after": "60" },
     });
   });
   const jobsBeforeRateLimit = store.agentJobs.length;
   const aliasesBeforeRateLimit = store.agentJobIdempotencyAliases.length;
   const rateLimited = await request(tokenA, "market-run-rate-limited", {
     ...baseBody,
-    periods: ["2022"]
+    periods: ["2022"],
   });
   assert.equal(rateLimited.response.status, 429);
   assert.equal(rateLimited.json.errorCode, "PROVIDER_RATE_LIMITED");
@@ -286,35 +282,25 @@ try {
   assert.equal(rateLimited.json.executionMode, "inline_single_instance_v1");
   assert.equal(rateLimited.json.job.status, "failed");
   assert.ok(rateLimited.json.job.nextAttemptAt);
-  assert.equal(
-    store.marketTradeObservations.filter((item) => item.period === "2022").length,
-    0
-  );
+  assert.equal(store.marketTradeObservations.filter((item) => item.period === "2022").length, 0);
   assert.equal(
     store.agentJobs.find((item) => item.id === rateLimited.json.job.id)?.teamId,
-    teamAUser.teamId
+    teamAUser.teamId,
   );
   assert.equal(
     rateLimited.response.headers.get("location"),
-    `/api/prospect-agent-jobs/${rateLimited.json.job.id}`
+    `/api/prospect-agent-jobs/${rateLimited.json.job.id}`,
   );
-  const rateLimitedWithNewKey = await request(
-    tokenA,
-    "market-run-rate-limited-new-key",
-    {
-      ...baseBody,
-      periods: ["2022"]
-    }
-  );
+  const rateLimitedWithNewKey = await request(tokenA, "market-run-rate-limited-new-key", {
+    ...baseBody,
+    periods: ["2022"],
+  });
   assert.equal(rateLimitedWithNewKey.response.status, 429);
   assert.equal(rateLimitedWithNewKey.json.errorCode, "PROVIDER_RATE_LIMITED");
   assert.equal(rateLimitedWithNewKey.json.job.id, rateLimited.json.job.id);
   assert.equal(cooldownBypassProviderCalls, 1);
   assert.equal(store.agentJobs.length, jobsBeforeRateLimit + 1);
-  assert.equal(
-    store.agentJobIdempotencyAliases.length,
-    aliasesBeforeRateLimit + 1
-  );
+  assert.equal(store.agentJobIdempotencyAliases.length, aliasesBeforeRateLimit + 1);
 
   const rateLimitedJob = store.agentJobs.find((item) => item.id === rateLimited.json.job.id);
   assert.ok(rateLimitedJob);
@@ -322,30 +308,35 @@ try {
   let rateLimitRetryCalls = 0;
   setProviderHttpTestTransport(async () => {
     rateLimitRetryCalls += 1;
-    return new Response(JSON.stringify({
-      count: 1,
-      data: [{
-        reporterCode: 842,
-        reporterISO: "USA",
-        partnerCode: 0,
-        partnerDesc: "World",
-        flowCode: "M",
-        classificationCode: "H7",
-        classificationSearchCode: "HS",
-        cmdCode: "940542",
-        period: "2022",
-        primaryValue: 900000,
-        netWgt: 10000,
-        qty: 10000,
-        qtyUnitAbbr: "kg",
-        isAggregate: true,
-        isReported: true
-      }]
-    }), { status: 200 });
+    return new Response(
+      JSON.stringify({
+        count: 1,
+        data: [
+          {
+            reporterCode: 842,
+            reporterISO: "USA",
+            partnerCode: 0,
+            partnerDesc: "World",
+            flowCode: "M",
+            classificationCode: "H7",
+            classificationSearchCode: "HS",
+            cmdCode: "940542",
+            period: "2022",
+            primaryValue: 900000,
+            netWgt: 10000,
+            qty: 10000,
+            qtyUnitAbbr: "kg",
+            isAggregate: true,
+            isReported: true,
+          },
+        ],
+      }),
+      { status: 200 },
+    );
   });
   const rateLimitedRetried = await request(tokenA, "market-run-rate-limited", {
     ...baseBody,
-    periods: ["2022"]
+    periods: ["2022"],
   });
   assert.equal(rateLimitedRetried.response.status, 200);
   assert.equal(rateLimitedRetried.json.duplicate, true);
@@ -353,50 +344,53 @@ try {
   assert.equal(rateLimitedRetried.json.job.status, "succeeded");
   assert.equal(rateLimitedRetried.json.job.attemptCount, 2);
   assert.equal(rateLimitRetryCalls, 1);
-  assert.equal(
-    store.marketTradeObservations.filter((item) => item.period === "2022").length,
-    1
-  );
+  assert.equal(store.marketTradeObservations.filter((item) => item.period === "2022").length, 1);
 
-  setProviderHttpTestTransport(async () =>
-    new Response("rate limited", {
-      status: 429,
-      headers: { "retry-after": "1" }
-    })
+  setProviderHttpTestTransport(
+    async () =>
+      new Response("rate limited", {
+        status: 429,
+        headers: { "retry-after": "1" },
+      }),
   );
   const genericRetryFailure = await request(tokenA, "market-run-generic-retry", {
     ...baseBody,
-    periods: ["2020"]
+    periods: ["2020"],
   });
   assert.equal(genericRetryFailure.response.status, 429);
   const genericRetryJob = store.agentJobs.find(
-    (item) => item.id === genericRetryFailure.json.job.id
+    (item) => item.id === genericRetryFailure.json.job.id,
   );
   assert.ok(genericRetryJob);
   genericRetryJob.nextAttemptAt = new Date(Date.now() - 1_000).toISOString();
   let genericRetryCalls = 0;
   setProviderHttpTestTransport(async () => {
     genericRetryCalls += 1;
-    return new Response(JSON.stringify({
-      count: 1,
-      data: [{
-        reporterCode: 842,
-        reporterISO: "USA",
-        partnerCode: 0,
-        partnerDesc: "World",
-        flowCode: "M",
-        classificationCode: "H7",
-        classificationSearchCode: "HS",
-        cmdCode: "940542",
-        period: "2020",
-        primaryValue: 800000,
-        netWgt: 9500,
-        qty: 9500,
-        qtyUnitAbbr: "kg",
-        isAggregate: true,
-        isReported: true
-      }]
-    }), { status: 200 });
+    return new Response(
+      JSON.stringify({
+        count: 1,
+        data: [
+          {
+            reporterCode: 842,
+            reporterISO: "USA",
+            partnerCode: 0,
+            partnerDesc: "World",
+            flowCode: "M",
+            classificationCode: "H7",
+            classificationSearchCode: "HS",
+            cmdCode: "940542",
+            period: "2020",
+            primaryValue: 800000,
+            netWgt: 9500,
+            qty: 9500,
+            qtyUnitAbbr: "kg",
+            isAggregate: true,
+            isReported: true,
+          },
+        ],
+      }),
+      { status: 200 },
+    );
   });
   const crossOwnerRetry = await fetch(
     `${baseUrl}/api/prospect-agent-jobs/${genericRetryJob.id}/retry`,
@@ -404,10 +398,10 @@ try {
       method: "POST",
       headers: {
         authorization: `Bearer ${tokenA2}`,
-        "content-type": "application/json"
+        "content-type": "application/json",
       },
-      body: "{}"
-    }
+      body: "{}",
+    },
   );
   assert.equal(crossOwnerRetry.status, 404);
   const genericRetryResponse = await fetch(
@@ -416,10 +410,10 @@ try {
       method: "POST",
       headers: {
         authorization: `Bearer ${tokenA}`,
-        "content-type": "application/json"
+        "content-type": "application/json",
       },
-      body: "{}"
-    }
+      body: "{}",
+    },
   );
   const genericRetryJson = await genericRetryResponse.json();
   assert.equal(genericRetryResponse.status, 200);
@@ -428,7 +422,7 @@ try {
   assert.equal(genericRetryCalls, 1);
   assert.equal(
     genericRetryResponse.headers.get("location"),
-    `/api/prospect-agent-jobs/${genericRetryJob.id}`
+    `/api/prospect-agent-jobs/${genericRetryJob.id}`,
   );
 
   let releaseInitialPersistFailure!: () => void;
@@ -451,32 +445,26 @@ try {
   const initialPersistFailureFirstPromise = request(
     tokenA,
     "market-run-initial-persist-a",
-    initialPersistFailureBody
+    initialPersistFailureBody,
   );
   await initialPersistStarted;
   const initialPersistFailureSecondPromise = request(
     tokenA,
     "market-run-initial-persist-b",
-    initialPersistFailureBody
+    initialPersistFailureBody,
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(
-    store.agentJobIdempotencyAliases.length,
-    aliasesBeforeInitialPersistFailure
-  );
+  assert.equal(store.agentJobIdempotencyAliases.length, aliasesBeforeInitialPersistFailure);
   releaseInitialPersistFailure();
   const [initialPersistFailureFirst, initialPersistFailureSecond] = await Promise.all([
     initialPersistFailureFirstPromise,
-    initialPersistFailureSecondPromise
+    initialPersistFailureSecondPromise,
   ]);
   store.persist = originalInitialPersist;
   assert.equal(initialPersistFailureFirst.response.status, 500);
   assert.equal(initialPersistFailureSecond.response.status, 500);
   assert.equal(store.agentJobs.length, jobsBeforeInitialPersistFailure);
-  assert.equal(
-    store.agentJobIdempotencyAliases.length,
-    aliasesBeforeInitialPersistFailure
-  );
+  assert.equal(store.agentJobIdempotencyAliases.length, aliasesBeforeInitialPersistFailure);
 
   let releaseConcurrentRequest!: () => void;
   let markConcurrentRequestStarted!: () => void;
@@ -491,64 +479,59 @@ try {
     concurrentProviderCalls += 1;
     markConcurrentRequestStarted();
     await concurrentGate;
-    return new Response(JSON.stringify({
-      count: 1,
-      data: [{
-        reporterCode: 842,
-        reporterISO: "USA",
-        partnerCode: 0,
-        partnerDesc: "World",
-        flowCode: "M",
-        classificationCode: "H7",
-        classificationSearchCode: "HS",
-        cmdCode: "940542",
-        period: "2021",
-        primaryValue: 750000,
-        netWgt: 9000,
-        qty: 9000,
-        qtyUnitAbbr: "kg",
-        isAggregate: true,
-        isReported: true
-      }]
-    }), { status: 200 });
+    return new Response(
+      JSON.stringify({
+        count: 1,
+        data: [
+          {
+            reporterCode: 842,
+            reporterISO: "USA",
+            partnerCode: 0,
+            partnerDesc: "World",
+            flowCode: "M",
+            classificationCode: "H7",
+            classificationSearchCode: "HS",
+            cmdCode: "940542",
+            period: "2021",
+            primaryValue: 750000,
+            netWgt: 9000,
+            qty: 9000,
+            qtyUnitAbbr: "kg",
+            isAggregate: true,
+            isReported: true,
+          },
+        ],
+      }),
+      { status: 200 },
+    );
   });
   const concurrentBody = { ...baseBody, periods: ["2021"] };
   const jobsBeforeConcurrent = store.agentJobs.length;
   const aliasesBeforeConcurrent = store.agentJobIdempotencyAliases.length;
   const concurrentFirstPromise = request(tokenA, "market-run-concurrent-a", concurrentBody);
   await concurrentRequestStarted;
-  const runningJob = store.agentJobs.find((item) =>
-    item.ownerId === teamAUser.id
-    && item.aggregateId === "campaign_shared"
-    && item.jobType === "prospect.market_analysis"
-    && item.status === "running"
+  const runningJob = store.agentJobs.find(
+    (item) =>
+      item.ownerId === teamAUser.id &&
+      item.aggregateId === "campaign_shared" &&
+      item.jobType === "prospect.market_analysis" &&
+      item.status === "running",
   );
   assert.ok(runningJob);
-  const cancelResponse = await fetch(
-    `${baseUrl}/api/prospect-agent-jobs/${runningJob.id}/cancel`,
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${tokenA}`,
-        "content-type": "application/json"
-      },
-      body: "{}"
-    }
-  );
+  const cancelResponse = await fetch(`${baseUrl}/api/prospect-agent-jobs/${runningJob.id}/cancel`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${tokenA}`,
+      "content-type": "application/json",
+    },
+    body: "{}",
+  });
   const cancelJson = await cancelResponse.json();
   assert.equal(cancelResponse.status, 409);
   assert.equal(cancelJson.errorCode, "INLINE_EXECUTION_NOT_CANCELLABLE");
   assert.equal(store.agentJobs.find((item) => item.id === runningJob.id)?.status, "running");
-  const concurrentSecondPromise = request(
-    tokenA,
-    "market-run-concurrent-b",
-    concurrentBody
-  );
-  const activeConflictingReuse = await request(
-    tokenA,
-    "market-run-shared-key",
-    concurrentBody
-  );
+  const concurrentSecondPromise = request(tokenA, "market-run-concurrent-b", concurrentBody);
+  const activeConflictingReuse = await request(tokenA, "market-run-shared-key", concurrentBody);
   assert.equal(activeConflictingReuse.response.status, 409);
   assert.equal(activeConflictingReuse.json.errorCode, "IDEMPOTENCY_KEY_REUSED");
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -557,7 +540,7 @@ try {
   releaseConcurrentRequest();
   const [concurrentFirst, concurrentSecond] = await Promise.all([
     concurrentFirstPromise,
-    concurrentSecondPromise
+    concurrentSecondPromise,
   ]);
   assert.equal(concurrentFirst.response.status, 201);
   assert.equal(concurrentFirst.json.duplicate, false);
@@ -566,45 +549,35 @@ try {
   assert.equal(concurrentFirst.json.job.id, concurrentSecond.json.job.id);
   assert.equal(concurrentSecond.json.job.status, "succeeded");
   assert.equal(concurrentProviderCalls, 1);
-  assert.equal(
-    store.agentJobIdempotencyAliases.length,
-    aliasesBeforeConcurrent + 1
-  );
+  assert.equal(store.agentJobIdempotencyAliases.length, aliasesBeforeConcurrent + 1);
   const concurrentAlias = store.agentJobIdempotencyAliases.find(
-    (item) => item.jobId === concurrentFirst.json.job.id
+    (item) => item.jobId === concurrentFirst.json.job.id,
   );
   assert.ok(concurrentAlias);
   assert.match(concurrentAlias.idempotencyKey, /^[a-f0-9]{64}$/);
-  assert.notEqual(
-    concurrentAlias.idempotencyKey,
-    "market-run-concurrent-b"
-  );
+  assert.notEqual(concurrentAlias.idempotencyKey, "market-run-concurrent-b");
   assert.equal(
-    store.agentJobs.filter((item) =>
-      item.ownerId === teamAUser.id
-      && item.aggregateId === "campaign_shared"
-      && item.jobType === "prospect.market_analysis"
-      && item.status === "succeeded"
-      && item.createdAt === concurrentFirst.json.job.createdAt
+    store.agentJobs.filter(
+      (item) =>
+        item.ownerId === teamAUser.id &&
+        item.aggregateId === "campaign_shared" &&
+        item.jobType === "prospect.market_analysis" &&
+        item.status === "succeeded" &&
+        item.createdAt === concurrentFirst.json.job.createdAt,
     ).length,
-    1
+    1,
   );
-  const concurrentSecondReplay = await request(
-    tokenA,
-    "market-run-concurrent-b",
-    concurrentBody
-  );
+  const concurrentSecondReplay = await request(tokenA, "market-run-concurrent-b", concurrentBody);
   assert.equal(concurrentSecondReplay.response.status, 200);
   assert.equal(concurrentSecondReplay.json.duplicate, true);
   assert.equal(concurrentSecondReplay.json.job.id, concurrentFirst.json.job.id);
   assert.equal(concurrentProviderCalls, 1);
   assert.equal(store.agentJobs.length, jobsBeforeConcurrent + 1);
 
-  const concurrentAliasConflict = await request(
-    tokenA,
-    "market-run-concurrent-b",
-    { ...baseBody, periods: ["2017"] }
-  );
+  const concurrentAliasConflict = await request(tokenA, "market-run-concurrent-b", {
+    ...baseBody,
+    periods: ["2017"],
+  });
   assert.equal(concurrentAliasConflict.response.status, 409);
   assert.equal(concurrentAliasConflict.json.errorCode, "IDEMPOTENCY_KEY_REUSED");
   assert.equal(concurrentProviderCalls, 1);
@@ -623,26 +596,31 @@ try {
     runtimeBindingProviderCalls += 1;
     markRuntimeBindingProviderStarted();
     await runtimeBindingProviderGate;
-    return new Response(JSON.stringify({
-      count: 1,
-      data: [{
-        reporterCode: 842,
-        reporterISO: "USA",
-        partnerCode: 0,
-        partnerDesc: "World",
-        flowCode: "M",
-        classificationCode: "H7",
-        classificationSearchCode: "HS",
-        cmdCode: "940542",
-        period: "2013",
-        primaryValue: 400000,
-        netWgt: 6000,
-        qty: 6000,
-        qtyUnitAbbr: "kg",
-        isAggregate: true,
-        isReported: true
-      }]
-    }), { status: 200 });
+    return new Response(
+      JSON.stringify({
+        count: 1,
+        data: [
+          {
+            reporterCode: 842,
+            reporterISO: "USA",
+            partnerCode: 0,
+            partnerDesc: "World",
+            flowCode: "M",
+            classificationCode: "H7",
+            classificationSearchCode: "HS",
+            cmdCode: "940542",
+            period: "2013",
+            primaryValue: 400000,
+            netWgt: 6000,
+            qty: 6000,
+            qtyUnitAbbr: "kg",
+            isAggregate: true,
+            isReported: true,
+          },
+        ],
+      }),
+      { status: 200 },
+    );
   });
   const runtimeBindingBody = { ...baseBody, periods: ["2013"] };
   const jobsBeforeRuntimeBinding = store.agentJobs.length;
@@ -650,7 +628,7 @@ try {
   const runtimeBindingPrimaryPromise = request(
     tokenA,
     "market-run-runtime-binding-primary",
-    runtimeBindingBody
+    runtimeBindingBody,
   );
   await runtimeBindingProviderStarted;
 
@@ -666,9 +644,7 @@ try {
   });
   let runtimeBindingMutationCount = 0;
   let runtimeBindingMutationTail: Promise<unknown> = Promise.resolve();
-  store.persistMutation = <T>(
-    mutation: () => PersistedStoreMutation<T>
-  ): Promise<T> => {
+  store.persistMutation = <T>(mutation: () => PersistedStoreMutation<T>): Promise<T> => {
     const current = runtimeBindingMutationTail.then(async () => {
       runtimeBindingMutationCount += 1;
       if (runtimeBindingMutationCount === 1) {
@@ -691,14 +667,13 @@ try {
   const runtimeBindingAliasPromise = request(
     tokenA,
     "market-run-runtime-binding-shared",
-    runtimeBindingBody
+    runtimeBindingBody,
   );
   await runtimeBindingMutationStarted;
-  const runtimeBindingConflictPromise = request(
-    tokenA,
-    "market-run-runtime-binding-shared",
-    { ...baseBody, periods: ["2012"] }
-  );
+  const runtimeBindingConflictPromise = request(tokenA, "market-run-runtime-binding-shared", {
+    ...baseBody,
+    periods: ["2012"],
+  });
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(store.agentJobIdempotencyAliases.length, aliasesBeforeRuntimeBinding);
   releaseRuntimeBindingMutation();
@@ -707,15 +682,12 @@ try {
   assert.equal(runtimeBindingConflict.json.errorCode, "IDEMPOTENCY_KEY_REUSED");
   assert.equal(runtimeBindingProviderCalls, 1);
   assert.equal(store.agentJobs.length, jobsBeforeRuntimeBinding + 1);
-  assert.equal(
-    store.agentJobIdempotencyAliases.length,
-    aliasesBeforeRuntimeBinding + 1
-  );
+  assert.equal(store.agentJobIdempotencyAliases.length, aliasesBeforeRuntimeBinding + 1);
   store.persistMutation = originalPersistMutation;
   releaseRuntimeBindingProvider();
   const [runtimeBindingPrimary, runtimeBindingAlias] = await Promise.all([
     runtimeBindingPrimaryPromise,
-    runtimeBindingAliasPromise
+    runtimeBindingAliasPromise,
   ]);
   assert.equal(runtimeBindingPrimary.response.status, 201);
   assert.equal(runtimeBindingAlias.response.status, 200);
@@ -737,7 +709,7 @@ try {
     await concurrentFailureGate;
     return new Response("rate limited", {
       status: 429,
-      headers: { "retry-after": "60" }
+      headers: { "retry-after": "60" },
     });
   });
   const concurrentFailureBody = { ...baseBody, periods: ["2016"] };
@@ -746,85 +718,78 @@ try {
   const concurrentFailureFirstPromise = request(
     tokenA,
     "market-run-concurrent-failure-a",
-    concurrentFailureBody
+    concurrentFailureBody,
   );
   await concurrentFailureStarted;
   const concurrentFailureSecondPromise = request(
     tokenA,
     "market-run-concurrent-failure-b",
-    concurrentFailureBody
+    concurrentFailureBody,
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(concurrentFailureProviderCalls, 1);
   assert.equal(store.agentJobs.length, jobsBeforeConcurrentFailure + 1);
-  assert.equal(
-    store.agentJobIdempotencyAliases.length,
-    aliasesBeforeConcurrentFailure + 1
-  );
+  assert.equal(store.agentJobIdempotencyAliases.length, aliasesBeforeConcurrentFailure + 1);
   releaseConcurrentFailure();
   const [concurrentFailureFirst, concurrentFailureSecond] = await Promise.all([
     concurrentFailureFirstPromise,
-    concurrentFailureSecondPromise
+    concurrentFailureSecondPromise,
   ]);
   assert.equal(concurrentFailureFirst.response.status, 429);
   assert.equal(concurrentFailureSecond.response.status, 429);
-  assert.equal(
-    concurrentFailureFirst.json.job.id,
-    concurrentFailureSecond.json.job.id
-  );
+  assert.equal(concurrentFailureFirst.json.job.id, concurrentFailureSecond.json.job.id);
   assert.equal(concurrentFailureFirst.json.job.status, "failed");
   assert.ok(concurrentFailureFirst.json.job.nextAttemptAt);
   const concurrentFailureReplay = await request(
     tokenA,
     "market-run-concurrent-failure-b",
-    concurrentFailureBody
+    concurrentFailureBody,
   );
   assert.equal(concurrentFailureReplay.response.status, 429);
-  assert.equal(
-    concurrentFailureReplay.json.job.id,
-    concurrentFailureFirst.json.job.id
-  );
+  assert.equal(concurrentFailureReplay.json.job.id, concurrentFailureFirst.json.job.id);
   assert.equal(concurrentFailureProviderCalls, 1);
   assert.equal(store.agentJobs.length, jobsBeforeConcurrentFailure + 1);
 
   const concurrentFailureJob = store.agentJobs.find(
-    (item) => item.id === concurrentFailureFirst.json.job.id
+    (item) => item.id === concurrentFailureFirst.json.job.id,
   );
   assert.ok(concurrentFailureJob);
   concurrentFailureJob.nextAttemptAt = new Date(Date.now() - 1_000).toISOString();
   setProviderHttpTestTransport(async () => {
     concurrentFailureProviderCalls += 1;
-    return new Response(JSON.stringify({
-      count: 1,
-      data: [{
-        reporterCode: 842,
-        reporterISO: "USA",
-        partnerCode: 0,
-        partnerDesc: "World",
-        flowCode: "M",
-        classificationCode: "H7",
-        classificationSearchCode: "HS",
-        cmdCode: "940542",
-        period: "2016",
-        primaryValue: 500000,
-        netWgt: 7000,
-        qty: 7000,
-        qtyUnitAbbr: "kg",
-        isAggregate: true,
-        isReported: true
-      }]
-    }), { status: 200 });
+    return new Response(
+      JSON.stringify({
+        count: 1,
+        data: [
+          {
+            reporterCode: 842,
+            reporterISO: "USA",
+            partnerCode: 0,
+            partnerDesc: "World",
+            flowCode: "M",
+            classificationCode: "H7",
+            classificationSearchCode: "HS",
+            cmdCode: "940542",
+            period: "2016",
+            primaryValue: 500000,
+            netWgt: 7000,
+            qty: 7000,
+            qtyUnitAbbr: "kg",
+            isAggregate: true,
+            isReported: true,
+          },
+        ],
+      }),
+      { status: 200 },
+    );
   });
   const concurrentFailureRetried = await request(
     tokenA,
     "market-run-concurrent-failure-b",
-    concurrentFailureBody
+    concurrentFailureBody,
   );
   assert.equal(concurrentFailureRetried.response.status, 200);
-  assert.equal(
-    concurrentFailureRetried.json.job.id,
-    concurrentFailureFirst.json.job.id
-  );
+  assert.equal(concurrentFailureRetried.json.job.id, concurrentFailureFirst.json.job.id);
   assert.equal(concurrentFailureRetried.json.job.attemptCount, 2);
   assert.equal(concurrentFailureProviderCalls, 2);
   assert.equal(store.agentJobs.length, jobsBeforeConcurrentFailure + 1);
@@ -842,32 +807,37 @@ try {
     aliasRollbackProviderCalls += 1;
     markAliasRollbackProviderStarted();
     await aliasRollbackProviderGate;
-    return new Response(JSON.stringify({
-      count: 1,
-      data: [{
-        reporterCode: 842,
-        reporterISO: "USA",
-        partnerCode: 0,
-        partnerDesc: "World",
-        flowCode: "M",
-        classificationCode: "H7",
-        classificationSearchCode: "HS",
-        cmdCode: "940542",
-        period: "2015",
-        primaryValue: 450000,
-        netWgt: 6500,
-        qty: 6500,
-        qtyUnitAbbr: "kg",
-        isAggregate: true,
-        isReported: true
-      }]
-    }), { status: 200 });
+    return new Response(
+      JSON.stringify({
+        count: 1,
+        data: [
+          {
+            reporterCode: 842,
+            reporterISO: "USA",
+            partnerCode: 0,
+            partnerDesc: "World",
+            flowCode: "M",
+            classificationCode: "H7",
+            classificationSearchCode: "HS",
+            cmdCode: "940542",
+            period: "2015",
+            primaryValue: 450000,
+            netWgt: 6500,
+            qty: 6500,
+            qtyUnitAbbr: "kg",
+            isAggregate: true,
+            isReported: true,
+          },
+        ],
+      }),
+      { status: 200 },
+    );
   });
   const aliasRollbackBody = { ...baseBody, periods: ["2015"] };
   const aliasRollbackFirstPromise = request(
     tokenA,
     "market-run-alias-rollback-a",
-    aliasRollbackBody
+    aliasRollbackBody,
   );
   await aliasRollbackProviderStarted;
   const aliasesBeforeRollback = store.agentJobIdempotencyAliases.length;
@@ -893,7 +863,7 @@ try {
   const aliasRollbackSecondPromise = request(
     tokenA,
     "market-run-alias-rollback-b",
-    aliasRollbackBody
+    aliasRollbackBody,
   );
   await aliasRollbackPersistStarted;
   let aliasRollbackFirstSettled = false;
@@ -902,11 +872,7 @@ try {
   });
   releaseAliasRollbackProvider();
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(
-    aliasRollbackFirstSettled,
-    false,
-    "主任务完成持久化必须等待并发别名写入完成或回滚"
-  );
+  assert.equal(aliasRollbackFirstSettled, false, "主任务完成持久化必须等待并发别名写入完成或回滚");
   releaseAliasRollbackPersist();
   const aliasRollbackSecond = await aliasRollbackSecondPromise;
   assert.equal(aliasRollbackSecond.response.status, 500);
@@ -919,15 +885,16 @@ try {
   assert.equal(aliasRollbackProviderCalls, 1);
   assert.ok(aliasRollbackPersistCalls >= 2);
 
-  setProviderHttpTestTransport(async () =>
-    new Response("rate limited", {
-      status: 429,
-      headers: { "retry-after": "0" }
-    })
+  setProviderHttpTestTransport(
+    async () =>
+      new Response("rate limited", {
+        status: 429,
+        headers: { "retry-after": "0" },
+      }),
   );
   const staleFailure = await request(tokenA, "market-run-stale", {
     ...baseBody,
-    periods: ["2019"]
+    periods: ["2019"],
   });
   assert.equal(staleFailure.response.status, 429);
   const staleJob = store.agentJobs.find((item) => item.id === staleFailure.json.job.id);
@@ -938,30 +905,35 @@ try {
   let staleRecoveryCalls = 0;
   setProviderHttpTestTransport(async () => {
     staleRecoveryCalls += 1;
-    return new Response(JSON.stringify({
-      count: 1,
-      data: [{
-        reporterCode: 842,
-        reporterISO: "USA",
-        partnerCode: 0,
-        partnerDesc: "World",
-        flowCode: "M",
-        classificationCode: "H7",
-        classificationSearchCode: "HS",
-        cmdCode: "940542",
-        period: "2019",
-        primaryValue: 700000,
-        netWgt: 8500,
-        qty: 8500,
-        qtyUnitAbbr: "kg",
-        isAggregate: true,
-        isReported: true
-      }]
-    }), { status: 200 });
+    return new Response(
+      JSON.stringify({
+        count: 1,
+        data: [
+          {
+            reporterCode: 842,
+            reporterISO: "USA",
+            partnerCode: 0,
+            partnerDesc: "World",
+            flowCode: "M",
+            classificationCode: "H7",
+            classificationSearchCode: "HS",
+            cmdCode: "940542",
+            period: "2019",
+            primaryValue: 700000,
+            netWgt: 8500,
+            qty: 8500,
+            qtyUnitAbbr: "kg",
+            isAggregate: true,
+            isReported: true,
+          },
+        ],
+      }),
+      { status: 200 },
+    );
   });
   const staleRecovered = await request(tokenA, "market-run-stale", {
     ...baseBody,
-    periods: ["2019"]
+    periods: ["2019"],
   });
   assert.equal(staleRecovered.response.status, 200);
   assert.equal(staleRecovered.json.duplicate, true);
@@ -992,61 +964,68 @@ try {
       jobType: "prospect.unrelated_rollback_test",
       aggregateId: "unrelated_campaign",
       idempotencyKey: "f".repeat(64),
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     });
     store.providerRequestLogs.unshift({
       ...structuredClone(logTemplate),
       id: unrelatedLogId,
-      runId: "unrelated_run"
+      runId: "unrelated_run",
     });
     store.marketTradeObservations.unshift({
       ...structuredClone(observationTemplate),
       id: unrelatedObservationId,
       campaignId: "unrelated_campaign",
-      period: "2018"
+      period: "2018",
     });
     throw new Error("simulated final persistence failure");
   };
-  setProviderHttpTestTransport(async () =>
-    new Response(JSON.stringify({
-      count: 1,
-      data: [{
-        reporterCode: 842,
-        reporterISO: "USA",
-        partnerCode: 0,
-        partnerDesc: "World",
-        flowCode: "M",
-        classificationCode: "H7",
-        classificationSearchCode: "HS",
-        cmdCode: "940542",
-        period: "2018",
-        primaryValue: 600000,
-        netWgt: 8000,
-        qty: 8000,
-        qtyUnitAbbr: "kg",
-        isAggregate: true,
-        isReported: true
-      }]
-    }), { status: 200 })
+  setProviderHttpTestTransport(
+    async () =>
+      new Response(
+        JSON.stringify({
+          count: 1,
+          data: [
+            {
+              reporterCode: 842,
+              reporterISO: "USA",
+              partnerCode: 0,
+              partnerDesc: "World",
+              flowCode: "M",
+              classificationCode: "H7",
+              classificationSearchCode: "HS",
+              cmdCode: "940542",
+              period: "2018",
+              primaryValue: 600000,
+              netWgt: 8000,
+              qty: 8000,
+              qtyUnitAbbr: "kg",
+              isAggregate: true,
+              isReported: true,
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
   );
   const rollbackFailure = await request(tokenA, "market-run-rollback", {
     ...baseBody,
-    periods: ["2018"]
+    periods: ["2018"],
   });
   store.persist = originalPersist;
   assert.equal(rollbackFailure.response.status, 500);
   assert.ok(store.agentJobs.some((item) => item.id === unrelatedJobId));
   assert.ok(store.providerRequestLogs.some((item) => item.id === unrelatedLogId));
   assert.ok(store.marketTradeObservations.some((item) => item.id === unrelatedObservationId));
-  const rollbackJob = store.agentJobs.find((item) =>
-    item.ownerId === teamAUser.id
-    && item.aggregateId === "campaign_shared"
-    && item.status === "running"
+  const rollbackJob = store.agentJobs.find(
+    (item) =>
+      item.ownerId === teamAUser.id &&
+      item.aggregateId === "campaign_shared" &&
+      item.status === "running",
   );
   assert.ok(rollbackJob);
   const rollbackRecovered = await request(tokenA, "market-run-rollback", {
     ...baseBody,
-    periods: ["2018"]
+    periods: ["2018"],
   });
   assert.equal(rollbackRecovered.response.status, 200);
   assert.equal(rollbackRecovered.json.duplicate, true);
@@ -1054,42 +1033,45 @@ try {
   assert.equal(rollbackRecovered.json.job.status, "succeeded");
 
   const document = createOpenApiDocument(app);
-  const operation = (document.paths as Record<string, Record<string, any>>)
-    ["/api/prospect-campaigns/{id}/market-analysis-runs"]?.post;
+  const operation = (document.paths as Record<string, Record<string, any>>)[
+    "/api/prospect-campaigns/{id}/market-analysis-runs"
+  ]?.post;
   assert.ok(operation);
   assert.equal(operation.tags[0], "获客项目");
-  assert.ok(operation.parameters.some((item: any) =>
-    item.in === "header" && item.name === "Idempotency-Key" && item.required === true
-  ));
+  assert.ok(
+    operation.parameters.some(
+      (item: any) =>
+        item.in === "header" && item.name === "Idempotency-Key" && item.required === true,
+    ),
+  );
   assert.equal(
     operation.requestBody.content["application/json"].schema.additionalProperties,
-    false
+    false,
   );
   assert.ok(operation.responses["201"]);
   assert.equal(
-    operation.responses["200"].content["application/json"].schema
-      .properties.retryMode.enum[0],
-    "manual"
+    operation.responses["200"].content["application/json"].schema.properties.retryMode.enum[0],
+    "manual",
   );
   assert.equal(
-    operation.responses["201"].content["application/json"].schema
-      .properties.result.properties.updatedCount.type,
-    "integer"
+    operation.responses["201"].content["application/json"].schema.properties.result.properties
+      .updatedCount.type,
+    "integer",
   );
   assert.equal(
-    operation.responses["201"].content["application/json"].schema
-      .properties.result.properties.resultScope.enum[0],
-    "job_execution"
+    operation.responses["201"].content["application/json"].schema.properties.result.properties
+      .resultScope.enum[0],
+    "job_execution",
   );
   assert.equal(
-    operation.responses["201"].content["application/json"].schema
-      .properties.result.properties.querySummary.additionalProperties,
-    false
+    operation.responses["201"].content["application/json"].schema.properties.result.properties
+      .querySummary.additionalProperties,
+    false,
   );
   assert.equal(
-    operation.responses["201"].content["application/json"].schema
-      .properties.result.properties.observations.items.additionalProperties,
-    false
+    operation.responses["201"].content["application/json"].schema.properties.result.properties
+      .observations.items.additionalProperties,
+    false,
   );
   assert.ok(operation.responses["400"].content["application/json"].schema.oneOf);
   for (const status of ["409", "413", "429", "500", "502", "504"]) {
@@ -1097,11 +1079,11 @@ try {
   }
   assert.equal(
     operation.responses["429"].content["application/json"].schema.$ref,
-    "#/components/schemas/MarketAnalysisProviderError"
+    "#/components/schemas/MarketAnalysisProviderError",
   );
   assert.match(
     operation.responses["201"].headers.Location.description,
-    /完整查询结果需重放本 POST/
+    /完整查询结果需重放本 POST/,
   );
   assert.match(operation.description, /inline_single_instance_v1/);
   assert.match(operation.description, /重放本 POST 可恢复完整/);
@@ -1122,16 +1104,18 @@ try {
     "executionMode",
     "retryMode",
     "autoRetryScheduled",
-    "job"
+    "job",
   ]) {
     assert.ok(providerErrorSchema.required.includes(field));
     assert.ok(providerErrorSchema.properties[field]);
   }
 
-  console.log("Market analysis run execution, retry, concurrency, rollback, isolation and Swagger tests passed");
+  console.log(
+    "Market analysis run execution, retry, concurrency, rollback, isolation and Swagger tests passed",
+  );
 } finally {
   setProviderHttpTestTransport(null);
   await new Promise<void>((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
+    server.close((error) => (error ? reject(error) : resolve()));
   });
 }

@@ -5,7 +5,13 @@ import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { PDFDocument } from "pdf-lib";
-import { buildZipStream, crc32, dedupeZipNames, mergePdfs, sanitizeZipName } from "./file-bundle.js";
+import {
+  buildZipStream,
+  crc32,
+  dedupeZipNames,
+  mergePdfs,
+  sanitizeZipName,
+} from "./file-bundle.js";
 
 let passed = 0;
 function check(name: string, fn: () => void) {
@@ -40,8 +46,16 @@ check("sanitizeZipName 超长按字节截断且保留扩展名", () => {
 });
 
 check("dedupeZipNames 同名递增不覆盖", () => {
-  assert.deepEqual(dedupeZipNames(["PI.pdf", "PI.pdf", "PI.pdf", "合同.docx"]), ["PI.pdf", "PI(2).pdf", "PI(3).pdf", "合同.docx"]);
-  assert.deepEqual(dedupeZipNames(["a/report.xlsx", "b/report.xlsx"]), ["report.xlsx", "report(2).xlsx"]);
+  assert.deepEqual(dedupeZipNames(["PI.pdf", "PI.pdf", "PI.pdf", "合同.docx"]), [
+    "PI.pdf",
+    "PI(2).pdf",
+    "PI(3).pdf",
+    "合同.docx",
+  ]);
+  assert.deepEqual(dedupeZipNames(["a/report.xlsx", "b/report.xlsx"]), [
+    "report.xlsx",
+    "report(2).xlsx",
+  ]);
 });
 
 check("sanitizeZipName 挡掉 Windows 解压端会炸的名字", () => {
@@ -57,16 +71,19 @@ check("sanitizeZipName 挡掉 Windows 解压端会炸的名字", () => {
 
 async function collect(stream: Readable) {
   const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  for await (const chunk of stream)
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   return Buffer.concat(chunks);
 }
 
 // 用真实 unzip 解一遍：只验签名等于自己骗自己
-const zip = await collect(buildZipStream([
-  { name: "合同 PI.pdf", size: 5, open: () => Readable.from([Buffer.from("aaaaa")]) },
-  { name: "合同 PI.pdf", size: 3, open: () => Readable.from([Buffer.from("bbb")]) },
-  { name: "notes.txt", size: 6, open: () => Readable.from([Buffer.from("hello!")]) }
-]));
+const zip = await collect(
+  buildZipStream([
+    { name: "合同 PI.pdf", size: 5, open: () => Readable.from([Buffer.from("aaaaa")]) },
+    { name: "合同 PI.pdf", size: 3, open: () => Readable.from([Buffer.from("bbb")]) },
+    { name: "notes.txt", size: 6, open: () => Readable.from([Buffer.from("hello!")]) },
+  ]),
+);
 assert.equal(zip.readUInt32LE(0), 0x04034b50, "缺少 local file header 签名");
 assert.ok(zip.includes(Buffer.from([0x50, 0x4b, 0x05, 0x06])), "缺少 EOCD");
 assert.ok(zip.includes(Buffer.from("合同 PI.pdf", "utf8")), "中文文件名没有按 UTF-8 写入");
@@ -82,7 +99,9 @@ const extractDir = path.join(workDir, "out");
 
 /** Windows 上通常只有 `python`；没有 Python 时跳过真实解压校验而不是让测试变红 */
 function pythonBin() {
-  for (const candidate of [process.env.PYTHON_BIN, "python3", "python"].filter(Boolean) as string[]) {
+  for (const candidate of [process.env.PYTHON_BIN, "python3", "python"].filter(
+    Boolean,
+  ) as string[]) {
     try {
       execFileSync(candidate, ["-c", "print(1)"], { stdio: "ignore" });
       return candidate;
@@ -99,20 +118,30 @@ try {
   if (python) {
     // 不用 unzip -l 验文件名：macOS 自带的 Info-ZIP 不认 Bit 11（UTF-8），
     // 会把中文按本地代码页显示成乱码，看着像我们写错了。Python zipfile 严格按 flag 解码。
-    const listing = execFileSync(python, ["-c", [
-      "import zipfile,json,sys",
-      "z=zipfile.ZipFile(sys.argv[1])",
-      "print(json.dumps({'names':z.namelist(),'bad':z.testzip()}))"
-    ].join("\n"), zipPath], { encoding: "utf8" });
+    const listing = execFileSync(
+      python,
+      [
+        "-c",
+        [
+          "import zipfile,json,sys",
+          "z=zipfile.ZipFile(sys.argv[1])",
+          "print(json.dumps({'names':z.namelist(),'bad':z.testzip()}))",
+        ].join("\n"),
+        zipPath,
+      ],
+      { encoding: "utf8" },
+    );
     const info = JSON.parse(listing) as { names: string[]; bad: string | null };
     assert.deepEqual(info.names, ["合同 PI.pdf", "合同 PI(2).pdf", "notes.txt"]);
     assert.equal(info.bad, null, `CRC 校验失败的文件：${info.bad}`);
 
     await fsp.mkdir(extractDir, { recursive: true });
-    execFileSync(python, ["-c", [
-      "import zipfile,sys",
-      "zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])"
-    ].join("\n"), zipPath, extractDir]);
+    execFileSync(python, [
+      "-c",
+      ["import zipfile,sys", "zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])"].join("\n"),
+      zipPath,
+      extractDir,
+    ]);
     assert.equal(await fsp.readFile(path.join(extractDir, "notes.txt"), "utf8"), "hello!");
     assert.equal(await fsp.readFile(path.join(extractDir, "合同 PI.pdf"), "utf8"), "aaaaa");
     passed += 1;
@@ -125,11 +154,22 @@ try {
 
 // 流中途读失败：整包不能崩，要留下零字节条目并回调报错
 const failedNames: string[] = [];
-const broken = await collect(buildZipStream([
-  { name: "good.txt", size: 2, open: () => Readable.from([Buffer.from("ok")]) },
-  { name: "bad.txt", size: 10, open: () => { throw new Error("模拟读盘失败"); } },
-  { name: "after.txt", size: 4, open: () => Readable.from([Buffer.from("last")]) }
-], (name) => failedNames.push(name)));
+const broken = await collect(
+  buildZipStream(
+    [
+      { name: "good.txt", size: 2, open: () => Readable.from([Buffer.from("ok")]) },
+      {
+        name: "bad.txt",
+        size: 10,
+        open: () => {
+          throw new Error("模拟读盘失败");
+        },
+      },
+      { name: "after.txt", size: 4, open: () => Readable.from([Buffer.from("last")]) },
+    ],
+    (name) => failedNames.push(name),
+  ),
+);
 assert.deepEqual(failedNames, ["bad.txt"]);
 assert.equal(broken.readUInt32LE(0), 0x04034b50);
 assert.ok(broken.includes(Buffer.from("after.txt", "utf8")), "一个文件失败不该让后面的条目丢失");

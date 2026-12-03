@@ -3,7 +3,7 @@ import {
   aiLeadFinderReadiness,
   aiWebSearchPolicy,
   isOpenAiModelConfig,
-  webSearchFailureSuggestion
+  webSearchFailureSuggestion,
 } from "./ai-web-search-policy.js";
 import type { AiModelConfig } from "./types.js";
 
@@ -26,13 +26,19 @@ function config(overrides: Partial<AiModelConfig> = {}): AiModelConfig {
     ownerId: "owner",
     teamId: "team",
     updatedAt: "2026-08-18T00:00:00.000Z",
-    ...overrides
+    ...overrides,
   };
 }
 
 assert.equal(isOpenAiModelConfig(config()), true);
-assert.equal(isOpenAiModelConfig(config({ provider: "compatible", model: "custom-chat-model" })), false);
-assert.equal(isOpenAiModelConfig(config({ provider: "anthropic", protocol: "anthropic", model: "claude-3" })), false);
+assert.equal(
+  isOpenAiModelConfig(config({ provider: "compatible", model: "custom-chat-model" })),
+  false,
+);
+assert.equal(
+  isOpenAiModelConfig(config({ provider: "anthropic", protocol: "anthropic", model: "claude-3" })),
+  false,
+);
 assert.equal(isOpenAiModelConfig(config({ provider: "custom", model: "o3-mini" })), true);
 
 const untested = aiWebSearchPolicy(config());
@@ -54,14 +60,21 @@ assert.equal(missingKey.reasonCode, "AI_WEB_SEARCH_API_KEY_MISSING");
 
 const ordinaryWithFallback = aiLeadFinderReadiness(
   config({ model: "deepseek-chat", lastTestStatus: "passed", webSearchStatus: "unsupported" }),
-  true
+  true,
 );
 assert.equal(ordinaryWithFallback.ready, true);
 assert.equal(ordinaryWithFallback.mode, "external_website_api");
 const ordinaryWithoutFallback = aiLeadFinderReadiness(
   config({ model: "deepseek-chat", lastTestStatus: "passed", webSearchStatus: "unsupported" }),
-  false
+  false,
 );
 assert.equal(ordinaryWithoutFallback.ready, false);
 
-console.log(JSON.stringify({ ok: true, openAiDetection: true, statusGate: true, unsupportedModelFallback: true }));
+console.log(
+  JSON.stringify({
+    ok: true,
+    openAiDetection: true,
+    statusGate: true,
+    unsupportedModelFallback: true,
+  }),
+);

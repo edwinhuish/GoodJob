@@ -1,20 +1,17 @@
 import { createHmac, randomUUID } from "node:crypto";
 import {
   ProspectExecutionKernel,
-  type ProspectExecutionProviderDispatcher
+  type ProspectExecutionProviderDispatcher,
 } from "./prospect-execution-kernel.js";
 import {
   ProspectCandidatePipeline,
-  type ProspectCandidatePipelineFilter
+  type ProspectCandidatePipelineFilter,
 } from "./prospect-candidate-pipeline.js";
 import type { ProspectProviderRawPolicy } from "./prospect-source-raw.js";
-import {
-  queueWebsiteProbe,
-  websiteProbeAutoEnrichmentEligible
-} from "./website-probe.js";
+import { queueWebsiteProbe, websiteProbeAutoEnrichmentEligible } from "./website-probe.js";
 import {
   discoverProspectWebsite,
-  type ProspectWebsiteDiscoverySearch
+  type ProspectWebsiteDiscoverySearch,
 } from "./prospect-website-discovery.js";
 import type { CrmStore } from "./store.js";
 
@@ -42,30 +39,33 @@ export interface ProspectWorkerOptions {
 
 function positiveInteger(value: unknown, fallback: number) {
   const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0
-    ? Math.trunc(parsed)
-    : fallback;
+  return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : fallback;
 }
 
 export function prospectProviderRawPolicies(
-  store: CrmStore
+  store: CrmStore,
 ): Record<string, ProspectProviderRawPolicy> {
-  return Object.fromEntries(store.providerCatalog.map((catalog) => {
-    const tier = typeof catalog.licensePolicy.tier === "string"
-      ? catalog.licensePolicy.tier
-      : "unknown";
-    const mode = typeof catalog.retentionPolicy.mode === "string"
-      ? catalog.retentionPolicy.mode
-      : "provider_terms";
-    return [catalog.code, {
-      licensePolicy: `provider_terms:${tier}`,
-      retentionPolicy: `provider_terms:${mode}`,
-      retentionDays: Math.min(
-        3_650,
-        positiveInteger(catalog.retentionPolicy.retentionDays, 365)
-      )
-    }];
-  }));
+  return Object.fromEntries(
+    store.providerCatalog.map((catalog) => {
+      const tier =
+        typeof catalog.licensePolicy.tier === "string" ? catalog.licensePolicy.tier : "unknown";
+      const mode =
+        typeof catalog.retentionPolicy.mode === "string"
+          ? catalog.retentionPolicy.mode
+          : "provider_terms";
+      return [
+        catalog.code,
+        {
+          licensePolicy: `provider_terms:${tier}`,
+          retentionPolicy: `provider_terms:${mode}`,
+          retentionDays: Math.min(
+            3_650,
+            positiveInteger(catalog.retentionPolicy.retentionDays, 365),
+          ),
+        },
+      ];
+    }),
+  );
 }
 
 export class ProspectWorker {
@@ -92,8 +92,8 @@ export class ProspectWorker {
   constructor(options: ProspectWorkerOptions) {
     const leaseMs = positiveInteger(options.leaseMs, 30_000);
     const providerRawEnvelopeSecret =
-      options.providerRawEnvelopeSecret
-      || createHmac("sha256", options.claimSecret)
+      options.providerRawEnvelopeSecret ||
+      createHmac("sha256", options.claimSecret)
         .update("goodjob-provider-raw-envelope-v1")
         .digest("hex");
     this.store = options.store;
@@ -102,39 +102,37 @@ export class ProspectWorker {
     // 空闲时每次轮询都要在数据库事务里重读执行状态（MySQL 下即「加锁 + 全量重读 + 写回」），
     // 不退避的话 3 个并发循环每秒 6 次，长期空转占用 CPU；默认最多退避到 15 秒。
     this.idleMaxPollMs = Math.max(this.pollMs, positiveInteger(options.idleMaxPollMs, 15_000));
-    this.concurrency = Math.max(1, Math.min(
-      8,
-      positiveInteger(options.concurrency, 3)
-    ));
-    this.contactEnrichmentScanMs = Math.max(5_000, Math.min(
-      5 * 60_000,
-      positiveInteger(process.env.WEBSITE_PROBE_AUTO_SCAN_MS, 30_000)
-    ));
+    this.concurrency = Math.max(1, Math.min(8, positiveInteger(options.concurrency, 3)));
+    this.contactEnrichmentScanMs = Math.max(
+      5_000,
+      Math.min(5 * 60_000, positiveInteger(process.env.WEBSITE_PROBE_AUTO_SCAN_MS, 30_000)),
+    );
     this.heartbeatMs = Math.max(500, Math.trunc(leaseMs / 3));
     this.onStateChanged = options.onStateChanged;
     this.websiteDiscoverySearch = options.websiteDiscoverySearch;
     this.kernel = new ProspectExecutionKernel({
       store: options.store,
-      workerId: options.workerId?.trim()
-        || `prospect-worker-${randomUUID()}`,
+      workerId: options.workerId?.trim() || `prospect-worker-${randomUUID()}`,
       allowPersistedRuns: true,
       claimSecret: options.claimSecret,
       providerRawEnvelopeSecret,
       leaseMs,
       deadlineMs: positiveInteger(options.deadlineMs, 120_000),
-      providerRawPolicies: prospectProviderRawPolicies(options.store)
+      providerRawPolicies: prospectProviderRawPolicies(options.store),
     });
     this.candidatePipeline = new ProspectCandidatePipeline({
       store: options.store,
       rawEnvelopeSecret: providerRawEnvelopeSecret,
-      identitySecret: options.organizationIdentitySecret
-        || createHmac("sha256", options.claimSecret)
+      identitySecret:
+        options.organizationIdentitySecret ||
+        createHmac("sha256", options.claimSecret)
           .update("goodjob-organization-identity-development-v1")
           .digest("hex"),
-      coverageSecret: options.prospectCoverageSecret
-        || createHmac("sha256", options.claimSecret)
+      coverageSecret:
+        options.prospectCoverageSecret ||
+        createHmac("sha256", options.claimSecret)
           .update("goodjob-prospect-coverage-development-v1")
-          .digest("hex")
+          .digest("hex"),
     });
   }
 
@@ -146,10 +144,7 @@ export class ProspectWorker {
       await this.settlePendingResponses();
       await this.processCandidates();
       await this.kernel.recoverExpiredLeases();
-      this.loopPromises = Array.from(
-        { length: this.concurrency },
-        () => this.runLoop()
-      );
+      this.loopPromises = Array.from({ length: this.concurrency }, () => this.runLoop());
     } catch (error) {
       this.running = false;
       throw error;
@@ -206,9 +201,7 @@ export class ProspectWorker {
   private async settlePendingResponses() {
     const pending = this.store.prospectProviderRequestLedgers
       .filter((item) => item.status === "response_received")
-      .sort((left, right) =>
-        left.responseReceivedAt.localeCompare(right.responseReceivedAt)
-      );
+      .sort((left, right) => left.responseReceivedAt.localeCompare(right.responseReceivedAt));
     let settled = 0;
     for (const ledger of pending) {
       let responseSettled = false;
@@ -218,23 +211,27 @@ export class ProspectWorker {
           ownerId: ledger.ownerId,
           runId: ledger.runId,
           ledgerId: ledger.id,
-          expectedResponseHash: ledger.responseHash
+          expectedResponseHash: ledger.responseHash,
         });
         settled += 1;
         responseSettled = true;
       } catch (error) {
-        this.logFailure("settlement_recovery_failed", {
-          runId: ledger.runId,
-          shardId: ledger.shardId,
-          ledgerId: ledger.id
-        }, error);
+        this.logFailure(
+          "settlement_recovery_failed",
+          {
+            runId: ledger.runId,
+            shardId: ledger.shardId,
+            ledgerId: ledger.id,
+          },
+          error,
+        );
       }
       if (responseSettled) {
         await this.processCandidates({
           teamId: ledger.teamId,
           ownerId: ledger.ownerId,
           runId: ledger.runId,
-          ledgerId: ledger.id
+          ledgerId: ledger.id,
         });
       }
     }
@@ -252,24 +249,23 @@ export class ProspectWorker {
     try {
       const prepared = await this.kernel.prepareProviderRequest({
         leaseId: claim.lease.id,
-        claimToken: claim.claimToken
+        claimToken: claim.claimToken,
       });
       const heartbeat = setInterval(() => {
-        void this.kernel.heartbeat({
-          leaseId: claim.lease.id,
-          claimToken: claim.claimToken
-        }).catch(() => undefined);
+        void this.kernel
+          .heartbeat({
+            leaseId: claim.lease.id,
+            claimToken: claim.claimToken,
+          })
+          .catch(() => undefined);
       }, this.heartbeatMs);
       let response;
       try {
-        response = await this.kernel.dispatchPreparedProviderRequest(
-          this.dispatcher,
-          {
-            leaseId: claim.lease.id,
-            claimToken: claim.claimToken,
-            ledgerId: prepared.ledger.id
-          }
-        );
+        response = await this.kernel.dispatchPreparedProviderRequest(this.dispatcher, {
+          leaseId: claim.lease.id,
+          claimToken: claim.claimToken,
+          ledgerId: prepared.ledger.id,
+        });
       } finally {
         clearInterval(heartbeat);
       }
@@ -280,17 +276,18 @@ export class ProspectWorker {
           ownerId: response.ledger.ownerId,
           runId: response.ledger.runId,
           ledgerId: response.ledger.id,
-          expectedResponseHash: response.ledger.responseHash
+          expectedResponseHash: response.ledger.responseHash,
         });
       } catch (error) {
         await this.settlePendingResponsesCoordinated();
-        const settled = this.store.prospectProviderRequestLedgers.find((item) =>
-          item.id === response.ledger.id
-          && item.teamId === response.ledger.teamId
-          && item.ownerId === response.ledger.ownerId
-          && item.runId === response.ledger.runId
-          && item.status === "settled"
-          && item.responseHash === response.ledger.responseHash
+        const settled = this.store.prospectProviderRequestLedgers.find(
+          (item) =>
+            item.id === response.ledger.id &&
+            item.teamId === response.ledger.teamId &&
+            item.ownerId === response.ledger.ownerId &&
+            item.runId === response.ledger.runId &&
+            item.status === "settled" &&
+            item.responseHash === response.ledger.responseHash,
         );
         if (!settled) throw error;
       }
@@ -298,15 +295,19 @@ export class ProspectWorker {
         teamId: response.ledger.teamId,
         ownerId: response.ledger.ownerId,
         runId: response.ledger.runId,
-        ledgerId: response.ledger.id
+        ledgerId: response.ledger.id,
       });
       return true;
     } catch (error) {
-      this.logFailure("execution_failed", {
-        runId: claim.run.id,
-        shardId: claim.shard.id,
-        leaseId: claim.lease.id
-      }, error);
+      this.logFailure(
+        "execution_failed",
+        {
+          runId: claim.run.id,
+          shardId: claim.shard.id,
+          leaseId: claim.lease.id,
+        },
+        error,
+      );
       return true;
     }
   }
@@ -338,9 +339,7 @@ export class ProspectWorker {
     }
   }
 
-  async processPendingCandidates(
-    filter: ProspectCandidatePipelineFilter = {}
-  ) {
+  async processPendingCandidates(filter: ProspectCandidatePipelineFilter = {}) {
     return this.processCandidates(filter);
   }
 
@@ -352,70 +351,69 @@ export class ProspectWorker {
     return await this.kernel.requestCancel(runId);
   }
 
-  private logFailure(
-    event: string,
-    ids: Record<string, string>,
-    error: unknown
-  ) {
-    const code = typeof error === "object"
-      && error !== null
-      && "code" in error
-      ? String((error as { code?: unknown }).code || "UNCLASSIFIED")
-      : "UNCLASSIFIED";
+  private logFailure(event: string, ids: Record<string, string>, error: unknown) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code || "UNCLASSIFIED")
+        : "UNCLASSIFIED";
     console.error("[prospect-worker]", {
       event,
       ...ids,
-      code
+      code,
     });
   }
 
-  private async processCandidates(
-    filter: ProspectCandidatePipelineFilter = {}
-  ) {
+  private async processCandidates(filter: ProspectCandidatePipelineFilter = {}) {
     try {
       const result = await this.candidatePipeline.processPending(filter);
       for (const failure of result.failures) {
-        this.logFailure("candidate_pipeline_failed", {
-          hitId: failure.hitId,
-          runId: failure.runId,
-          ledgerId: failure.ledgerId
-        }, { code: failure.code });
+        this.logFailure(
+          "candidate_pipeline_failed",
+          {
+            hitId: failure.hitId,
+            runId: failure.runId,
+            ledgerId: failure.ledgerId,
+          },
+          { code: failure.code },
+        );
       }
       await this.discoverMissingWebsites(filter);
       await this.queueMissingContactEnrichmentCoordinated(filter);
       return result;
     } catch (error) {
-      this.logFailure("candidate_pipeline_cycle_failed", {
-        runId: filter.runId || "",
-        ledgerId: filter.ledgerId || ""
-      }, error);
+      this.logFailure(
+        "candidate_pipeline_cycle_failed",
+        {
+          runId: filter.runId || "",
+          ledgerId: filter.ledgerId || "",
+        },
+        error,
+      );
       return null;
     }
   }
 
-  private async discoverMissingWebsites(
-    filter: ProspectCandidatePipelineFilter
-  ) {
+  private async discoverMissingWebsites(filter: ProspectCandidatePipelineFilter) {
     if (process.env.PROSPECT_WEBSITE_DISCOVERY === "false") return 0;
-    const limit = Math.max(1, Math.min(20, positiveInteger(
-      process.env.PROSPECT_WEBSITE_DISCOVERY_MAX_PER_CYCLE,
-      12
-    )));
+    const limit = Math.max(
+      1,
+      Math.min(20, positiveInteger(process.env.PROSPECT_WEBSITE_DISCOVERY_MAX_PER_CYCLE, 12)),
+    );
     const pairs = (this.store.prospectCandidateProcessingStates || [])
-      .filter((state) =>
-        state.status === "completed"
-        && Boolean(state.candidateId)
-        && this.store.prospectSearchRuns.some((run) =>
-          run.id === state.runId
-          && run.teamId === state.teamId
-          && (
-            ["queued", "running", "paused", "cancel_requested"].includes(run.status)
-            || Date.now() - new Date(run.updatedAt).getTime() < 6 * 60 * 60 * 1000
-          )
-        )
-        && (!filter.runId || state.runId === filter.runId)
-        && (!filter.teamId || state.teamId === filter.teamId)
-        && (!filter.ownerId || state.ownerId === filter.ownerId)
+      .filter(
+        (state) =>
+          state.status === "completed" &&
+          Boolean(state.candidateId) &&
+          this.store.prospectSearchRuns.some(
+            (run) =>
+              run.id === state.runId &&
+              run.teamId === state.teamId &&
+              (["queued", "running", "paused", "cancel_requested"].includes(run.status) ||
+                Date.now() - new Date(run.updatedAt).getTime() < 6 * 60 * 60 * 1000),
+          ) &&
+          (!filter.runId || state.runId === filter.runId) &&
+          (!filter.teamId || state.teamId === filter.teamId) &&
+          (!filter.ownerId || state.ownerId === filter.ownerId),
       )
       .map((state) => ({ candidateId: state.candidateId!, runId: state.runId }));
     const selectedPairs: Array<{ candidateId: string; runId: string }> = [];
@@ -424,17 +422,17 @@ export class ProspectWorker {
       const key = `${pair.runId}:${pair.candidateId}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const candidate = this.store.websiteOpportunities.find((item) =>
-        item.id === pair.candidateId
+      const candidate = this.store.websiteOpportunities.find(
+        (item) => item.id === pair.candidateId,
       );
       if (!candidate) continue;
-      const existingAttempt = (candidate.websiteDiscoveryAttempts || []).find((attempt) =>
-        attempt.runId === pair.runId
+      const existingAttempt = (candidate.websiteDiscoveryAttempts || []).find(
+        (attempt) => attempt.runId === pair.runId,
       );
       const retryLegacyMissingProvider = Boolean(
-        existingAttempt
-        && existingAttempt.outcome === "provider_unavailable"
-        && !existingAttempt.providerId
+        existingAttempt &&
+        existingAttempt.outcome === "provider_unavailable" &&
+        !existingAttempt.providerId,
       );
       if (existingAttempt && !retryLegacyMissingProvider) continue;
       selectedPairs.push(pair);
@@ -442,19 +440,20 @@ export class ProspectWorker {
     }
     let completed = 0;
     for (const pair of selectedPairs) {
-      const candidate = this.store.websiteOpportunities.find((item) =>
-        item.id === pair.candidateId
+      const candidate = this.store.websiteOpportunities.find(
+        (item) => item.id === pair.candidateId,
       );
       if (!candidate) continue;
       await discoverProspectWebsite({
         candidate,
         runId: pair.runId,
         retryExisting: Boolean(
-          candidate.websiteDiscoveryAttempts?.find((attempt) =>
-            attempt.runId === pair.runId
-            && attempt.outcome === "provider_unavailable"
-            && !attempt.providerId
-          )
+          candidate.websiteDiscoveryAttempts?.find(
+            (attempt) =>
+              attempt.runId === pair.runId &&
+              attempt.outcome === "provider_unavailable" &&
+              !attempt.providerId,
+          ),
         ),
         search: this.websiteDiscoverySearch,
         persist: async (changedCandidate) => {
@@ -463,48 +462,47 @@ export class ProspectWorker {
           } else {
             await this.store.persist();
           }
-        }
+        },
       });
       completed += 1;
     }
     return completed;
   }
 
-  private async queueMissingContactEnrichment(
-    filter: ProspectCandidatePipelineFilter
-  ) {
+  private async queueMissingContactEnrichment(filter: ProspectCandidatePipelineFilter) {
     if (process.env.WEBSITE_PROBE_AUTO_ENRICH === "false") return 0;
-    const limit = Math.max(1, Math.min(30, positiveInteger(
-      process.env.WEBSITE_PROBE_AUTO_MAX_PER_CYCLE,
-      20
-    )));
+    const limit = Math.max(
+      1,
+      Math.min(30, positiveInteger(process.env.WEBSITE_PROBE_AUTO_MAX_PER_CYCLE, 20)),
+    );
     const runCandidateIds = filter.runId
       ? new Set(
           (this.store.prospectCandidateProcessingStates || [])
-            .filter((state) =>
-              state.runId === filter.runId
-              && (!filter.teamId || state.teamId === filter.teamId)
-              && (!filter.ownerId || state.ownerId === filter.ownerId)
-              && state.status === "completed"
-              && Boolean(state.candidateId)
+            .filter(
+              (state) =>
+                state.runId === filter.runId &&
+                (!filter.teamId || state.teamId === filter.teamId) &&
+                (!filter.ownerId || state.ownerId === filter.ownerId) &&
+                state.status === "completed" &&
+                Boolean(state.candidateId),
             )
-            .map((state) => state.candidateId!)
+            .map((state) => state.candidateId!),
         )
       : null;
     if (runCandidateIds && !runCandidateIds.size) return 0;
     const eligibleCandidates = this.store.websiteOpportunities
-      .filter((candidate) =>
-        (!runCandidateIds || runCandidateIds.has(candidate.id))
-        && (!filter.teamId || candidate.teamId === filter.teamId)
-        && (!filter.ownerId || candidate.ownerId === filter.ownerId)
-        && ["preview", "contactable", "contacted"].includes(candidate.status)
-        && websiteProbeAutoEnrichmentEligible(candidate)
+      .filter(
+        (candidate) =>
+          (!runCandidateIds || runCandidateIds.has(candidate.id)) &&
+          (!filter.teamId || candidate.teamId === filter.teamId) &&
+          (!filter.ownerId || candidate.ownerId === filter.ownerId) &&
+          ["preview", "contactable", "contacted"].includes(candidate.status) &&
+          websiteProbeAutoEnrichmentEligible(candidate),
       )
       .sort((left, right) => {
         const leftAttempted = left.websiteProbeAttempts?.length ? 1 : 0;
         const rightAttempted = right.websiteProbeAttempts?.length ? 1 : 0;
-        return leftAttempted - rightAttempted
-          || left.createdAt.localeCompare(right.createdAt);
+        return leftAttempted - rightAttempted || left.createdAt.localeCompare(right.createdAt);
       });
     const selectedDomains = new Set<string>();
     const candidateIds: string[] = [];
@@ -527,9 +525,7 @@ export class ProspectWorker {
       try {
         // Candidate persistence may replace every in-memory object. Always
         // resolve the current object again before adding the next task.
-        const candidate = this.store.websiteOpportunities.find((item) =>
-          item.id === candidateId
-        );
+        const candidate = this.store.websiteOpportunities.find((item) => item.id === candidateId);
         if (!candidate || !websiteProbeAutoEnrichmentEligible(candidate)) continue;
         await queueWebsiteProbe(
           this.store,
@@ -541,22 +537,24 @@ export class ProspectWorker {
             } else {
               await this.store.persist();
             }
-          }
+          },
         );
         queued += 1;
       } catch (error) {
-        this.logFailure("website_contact_enrichment_skipped", {
-          candidateId,
-          runId: filter.runId || ""
-        }, error);
+        this.logFailure(
+          "website_contact_enrichment_skipped",
+          {
+            candidateId,
+            runId: filter.runId || "",
+          },
+          error,
+        );
       }
     }
     return queued;
   }
 
-  private queueMissingContactEnrichmentCoordinated(
-    filter: ProspectCandidatePipelineFilter
-  ) {
+  private queueMissingContactEnrichmentCoordinated(filter: ProspectCandidatePipelineFilter) {
     if (this.contactEnrichmentScan) return this.contactEnrichmentScan;
     const now = Date.now();
     if (!filter.runId && now < this.nextContactEnrichmentScanAt) {

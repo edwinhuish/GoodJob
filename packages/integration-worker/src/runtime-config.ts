@@ -23,7 +23,13 @@ function flag(value: string | undefined) {
   return value?.trim().toLowerCase() === "true";
 }
 
-function boundedNumber(value: string | undefined, fallback: number, min: number, max: number, name: string) {
+function boundedNumber(
+  value: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+  name: string,
+) {
   const parsed = Number(value || fallback);
   if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
     throw new Error(`${name} 必须是 ${min}-${max} 的整数`);
@@ -54,29 +60,36 @@ export function validateIntegrationRedisUrl(rawValue: string) {
 }
 
 export function loadIntegrationWorkerConfig(
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
 ): IntegrationWorkerConfig {
   const enabled = flag(env.INTEGRATION_ENABLED);
   const workerEnabled = flag(env.INTEGRATION_WORKER_ENABLED);
   const databaseUrl = String(env.DATABASE_URL || env.MYSQL_URL || "").trim();
   const redisUrl = String(env.REDIS_URL || "").trim();
   const credentialKey = String(env.INTEGRATION_CREDENTIAL_KEY || "").trim();
-  const webhookBaseUrl = String(env.INTEGRATION_WEBHOOK_BASE_URL || env.INTEGRATION_OAUTH_CALLBACK_BASE_URL || "").trim();
+  const webhookBaseUrl = String(
+    env.INTEGRATION_WEBHOOK_BASE_URL || env.INTEGRATION_OAUTH_CALLBACK_BASE_URL || "",
+  ).trim();
 
   if (enabled) {
-    if (!workerEnabled) throw new Error("INTEGRATION_ENABLED=true 时必须启用 INTEGRATION_WORKER_ENABLED");
+    if (!workerEnabled)
+      throw new Error("INTEGRATION_ENABLED=true 时必须启用 INTEGRATION_WORKER_ENABLED");
     if (!databaseUrl) throw new Error("集成平台启用时必须配置 DATABASE_URL 或 MYSQL_URL");
     if (!/^mysql:\/\//u.test(databaseUrl)) throw new Error("集成平台只允许 MySQL 持久化");
     if (!redisUrl) throw new Error("集成平台启用时必须配置 REDIS_URL");
     validateIntegrationRedisUrl(redisUrl);
-    if (credentialKey.length < 32) throw new Error("INTEGRATION_CREDENTIAL_KEY 必须至少包含 32 个字符");
+    if (credentialKey.length < 32)
+      throw new Error("INTEGRATION_CREDENTIAL_KEY 必须至少包含 32 个字符");
     if (env.INTEGRATION_MICROSOFT_CLIENT_ID && !webhookBaseUrl) {
       throw new Error("启用 Microsoft 365 时必须配置 INTEGRATION_WEBHOOK_BASE_URL");
     }
     if (webhookBaseUrl) {
       const webhookUrl = new URL(webhookBaseUrl);
       const loopback = ["127.0.0.1", "localhost", "::1"].includes(webhookUrl.hostname);
-      if (webhookUrl.protocol !== "https:" && !(env.NODE_ENV !== "production" && webhookUrl.protocol === "http:" && loopback)) {
+      if (
+        webhookUrl.protocol !== "https:" &&
+        !(env.NODE_ENV !== "production" && webhookUrl.protocol === "http:" && loopback)
+      ) {
         throw new Error("INTEGRATION_WEBHOOK_BASE_URL 必须使用 HTTPS");
       }
     }
@@ -96,13 +109,49 @@ export function loadIntegrationWorkerConfig(
     queueName: "goodjob:integration:tool-calls",
     controlQueueName: "goodjob:integration:control",
     eventQueueName: "goodjob:integration:events",
-    globalConcurrency: boundedNumber(env.INTEGRATION_GLOBAL_CONCURRENCY, 10, 1, 100, "INTEGRATION_GLOBAL_CONCURRENCY"),
-    connectionConcurrency: boundedNumber(env.INTEGRATION_CONNECTION_CONCURRENCY, 2, 1, 20, "INTEGRATION_CONNECTION_CONCURRENCY"),
-    httpTimeoutMs: boundedNumber(env.INTEGRATION_HTTP_TIMEOUT_MS, 15_000, 1_000, 120_000, "INTEGRATION_HTTP_TIMEOUT_MS"),
-    writeTimeoutMs: boundedNumber(env.INTEGRATION_WRITE_TIMEOUT_MS, 30_000, 1_000, 180_000, "INTEGRATION_WRITE_TIMEOUT_MS"),
-    maxResponseBytes: boundedNumber(env.INTEGRATION_MAX_RESPONSE_BYTES, 2_097_152, 1024, 10_485_760, "INTEGRATION_MAX_RESPONSE_BYTES"),
-    artifactRetentionDays: boundedNumber(env.INTEGRATION_ARTIFACT_RETENTION_DAYS, 7, 1, 30, "INTEGRATION_ARTIFACT_RETENTION_DAYS"),
-    webhookBaseUrl
+    globalConcurrency: boundedNumber(
+      env.INTEGRATION_GLOBAL_CONCURRENCY,
+      10,
+      1,
+      100,
+      "INTEGRATION_GLOBAL_CONCURRENCY",
+    ),
+    connectionConcurrency: boundedNumber(
+      env.INTEGRATION_CONNECTION_CONCURRENCY,
+      2,
+      1,
+      20,
+      "INTEGRATION_CONNECTION_CONCURRENCY",
+    ),
+    httpTimeoutMs: boundedNumber(
+      env.INTEGRATION_HTTP_TIMEOUT_MS,
+      15_000,
+      1_000,
+      120_000,
+      "INTEGRATION_HTTP_TIMEOUT_MS",
+    ),
+    writeTimeoutMs: boundedNumber(
+      env.INTEGRATION_WRITE_TIMEOUT_MS,
+      30_000,
+      1_000,
+      180_000,
+      "INTEGRATION_WRITE_TIMEOUT_MS",
+    ),
+    maxResponseBytes: boundedNumber(
+      env.INTEGRATION_MAX_RESPONSE_BYTES,
+      2_097_152,
+      1024,
+      10_485_760,
+      "INTEGRATION_MAX_RESPONSE_BYTES",
+    ),
+    artifactRetentionDays: boundedNumber(
+      env.INTEGRATION_ARTIFACT_RETENTION_DAYS,
+      7,
+      1,
+      30,
+      "INTEGRATION_ARTIFACT_RETENTION_DAYS",
+    ),
+    webhookBaseUrl,
   };
 }
 
@@ -115,6 +164,6 @@ export function redisConnectionOptions(redisUrl: string) {
     password: url.password ? decodeURIComponent(url.password) : undefined,
     db: Number(url.pathname.slice(1) || 0),
     tls: url.protocol === "rediss:" ? {} : undefined,
-    maxRetriesPerRequest: null as null
+    maxRetriesPerRequest: null as null,
   };
 }

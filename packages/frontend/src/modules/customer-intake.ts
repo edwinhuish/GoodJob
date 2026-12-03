@@ -9,7 +9,11 @@ import { type Customer, type OcrJob, type ReportMoneyRow } from "./models";
 import { refreshDashboardOnly } from "./dashboard";
 import { normalizeWhatsAppPhone, renderCustomers } from "./customers";
 import { badge, cookieValue, escapeHtml, qs, qsa } from "./shared";
-import { openCustomerDrawer, renderCustomerDetailPage, renderCustomerDrawer } from "./customer-detail";
+import {
+  openCustomerDrawer,
+  renderCustomerDetailPage,
+  renderCustomerDrawer,
+} from "./customer-detail";
 import { activeOcrJobId, collectOcrFields, renderOcr } from "./tools";
 import { api, setButtonPending, toast } from "./ui";
 import { customerDocumentName, customerGradeValue, reloadLeads } from "./leads";
@@ -53,7 +57,7 @@ const CUSTOMER_INTAKE_FIELD_INPUTS: Array<[string, string, string]> = [
   ["otherNotes", "其它说明", "#customerOtherNotesInput"],
   ["defaultPortDischarge", "默认目的港", "#customerPortDischargeInput"],
   ["defaultIncoterm", "默认贸易条款", "#customerIncotermInput"],
-  ["defaultPaymentTerm", "默认付款条款", "#customerPaymentTermInput"]
+  ["defaultPaymentTerm", "默认付款条款", "#customerPaymentTermInput"],
 ];
 
 /** 本机 CLI 的故障说明：后端已翻译成「结论 + 修复命令」，前端只负责显示 */
@@ -69,7 +73,13 @@ interface CustomerIntakeHealth {
   checkedAt: string;
   engine: string;
   adapter: string;
-  runner: { id: string; displayName: string; workspace: string; cliVersion: string; cliIssue?: string } | null;
+  runner: {
+    id: string;
+    displayName: string;
+    workspace: string;
+    cliVersion: string;
+    cliIssue?: string;
+  } | null;
   busy: { taskId: string; status: string; label: string; elapsedSeconds: number } | null;
   lastFailure: (CustomerIntakeIssue & { taskId: string; at: string; adapter: string }) | null;
   issue: CustomerIntakeIssue | null;
@@ -113,7 +123,12 @@ interface CustomerIntakeResult {
   errorMessage: string;
   outputTruncated: boolean;
   progress: string;
-  queue: { queuedSeconds: number; runningSeconds: number; runnerOnline: boolean; busy: boolean } | null;
+  queue: {
+    queuedSeconds: number;
+    runningSeconds: number;
+    runnerOnline: boolean;
+    busy: boolean;
+  } | null;
   diagnosis: CustomerIntakeIssue | null;
 }
 
@@ -159,7 +174,10 @@ function customerIntakePanelHtml() {
 }
 
 function customerIntakeFileText(file: File) {
-  const size = file.size >= 1024 * 1024 ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+  const size =
+    file.size >= 1024 * 1024
+      ? `${(file.size / 1024 / 1024).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(file.size / 1024))} KB`;
   return `${file.name} · ${size}`;
 }
 
@@ -194,7 +212,12 @@ function renderCustomerIntakeHealth() {
     return;
   }
   if (customerIntakeFailure) {
-    apply("error", `识别失败：${customerIntakeFailure.title}`, customerIntakeFailure.detail, customerIntakeFailure.command);
+    apply(
+      "error",
+      `识别失败：${customerIntakeFailure.title}`,
+      customerIntakeFailure.detail,
+      customerIntakeFailure.command,
+    );
     return;
   }
   const health = customerIntakeHealth;
@@ -203,7 +226,12 @@ function renderCustomerIntakeHealth() {
     return;
   }
   if (!health.ready) {
-    apply("error", health.issue?.title || "本机 CLI 不可用", health.issue?.detail || "", health.issue?.command || "");
+    apply(
+      "error",
+      health.issue?.title || "本机 CLI 不可用",
+      health.issue?.detail || "",
+      health.issue?.command || "",
+    );
     return;
   }
   if (health.lastFailure) {
@@ -211,7 +239,7 @@ function renderCustomerIntakeHealth() {
       "warn",
       `本机 CLI 最近一次任务失败：${health.lastFailure.title}`,
       `${health.lastFailure.detail}（这台机器最近一次跑完的 CLI 任务没有成功，识别前建议先按下面处理）`,
-      health.lastFailure.command
+      health.lastFailure.command,
     );
     return;
   }
@@ -221,7 +249,7 @@ function renderCustomerIntakeHealth() {
       "warn",
       `本机 CLI 忙：${busyLabel}（已 ${customerIntakeSeconds(health.busy.elapsedSeconds)}）`,
       `Runner 同一时间只执行一个任务，识别会先排队；CLI 顺起来后一件资料通常只要 10-20 秒`,
-      ""
+      "",
     );
     return;
   }
@@ -233,11 +261,15 @@ function renderCustomerIntakeHealth() {
       "warn",
       "本机 CLI 可用，但这台机器上报了故障",
       `${cliIssue}。CLI 账号在外部切换或 CLI 重装后，Runner 会自动重新探测（十几秒内恢复），不必改 CRM 配置。`,
-      ""
+      "",
     );
     return;
   }
-  apply("ok", `本机 CLI 就绪${health.engine ? ` · ${health.engine}` : ""}`, "识别通常 10-20 秒完成");
+  apply(
+    "ok",
+    `本机 CLI 就绪${health.engine ? ` · ${health.engine}` : ""}`,
+    "识别通常 10-20 秒完成",
+  );
 }
 
 async function refreshCustomerIntakeHealth() {
@@ -267,19 +299,25 @@ function renderCustomerIntake() {
   if (!list || !status) return;
   if (customerIntakeFiles.length) {
     list.hidden = false;
-    list.innerHTML = customerIntakeFiles.map((item) => `
+    list.innerHTML = customerIntakeFiles
+      .map(
+        (item) => `
       <div class="customer-intake-item is-${item.status}" data-intake-id="${escapeHtml(item.id)}">
         <span class="customer-intake-item-name">${escapeHtml(customerIntakeFileText(item.file))}</span>
         <span class="customer-intake-item-message">${escapeHtml(item.message || (item.status === "ready" ? "待识别" : ""))}</span>
         ${item.convertNote ? `<span class="customer-intake-item-convert">${escapeHtml(item.convertNote)}</span>` : ""}
         ${item.convertError ? `<span class="customer-intake-item-convert is-warn">${escapeHtml(item.convertError)}</span>` : ""}
       </div>
-    `).join("");
+    `,
+      )
+      .join("");
   } else {
     list.hidden = true;
     list.innerHTML = "";
   }
-  const pending = customerIntakeFiles.filter((item) => item.status === "ready" || item.status === "error").length;
+  const pending = customerIntakeFiles.filter(
+    (item) => item.status === "ready" || item.status === "error",
+  ).length;
   const cliReady = customerIntakeHealth ? customerIntakeHealth.ready : true;
   if (analyzeButton) {
     analyzeButton.disabled = customerIntakeBusy || !pending || !cliReady;
@@ -288,17 +326,29 @@ function renderCustomerIntake() {
   }
   if (clearButton) clearButton.disabled = customerIntakeBusy || !customerIntakeFiles.length;
   if (customerIntakeBusy) {
-    const running = customerIntakeFiles.find((item) => item.status === "running") || customerIntakeFiles.find((item) => item.status === "uploading");
-    status.textContent = running ? `${running.file.name}：${running.message || "识别中"}` : "识别中…";
+    const running =
+      customerIntakeFiles.find((item) => item.status === "running") ||
+      customerIntakeFiles.find((item) => item.status === "uploading");
+    status.textContent = running
+      ? `${running.file.name}：${running.message || "识别中"}`
+      : "识别中…";
     return;
   }
   const done = customerIntakeFiles.filter((item) => item.status === "done").length;
   const failed = customerIntakeFiles.filter((item) => item.status === "error").length;
   if (done || failed) {
-    status.textContent = [done ? `已识别 ${done} 个文件` : "", failed ? `${failed} 个失败` : "", pending ? `${pending} 个待识别` : ""].filter(Boolean).join(" · ");
+    status.textContent = [
+      done ? `已识别 ${done} 个文件` : "",
+      failed ? `${failed} 个失败` : "",
+      pending ? `${pending} 个待识别` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     return;
   }
-  status.textContent = customerIntakeFiles.length ? `${customerIntakeFiles.length} 个文件待识别` : "尚未选择文件";
+  status.textContent = customerIntakeFiles.length
+    ? `${customerIntakeFiles.length} 个文件待识别`
+    : "尚未选择文件";
 }
 
 function addCustomerIntakeFiles(input: FileList | File[]) {
@@ -316,18 +366,31 @@ function addCustomerIntakeFiles(input: FileList | File[]) {
       return;
     }
     if (file.size > CUSTOMER_INTAKE_MAX_BYTES) {
-      rejected.push(`${file.name}（超过 ${Math.round(CUSTOMER_INTAKE_MAX_BYTES / 1024 / 1024)} MB）`);
+      rejected.push(
+        `${file.name}（超过 ${Math.round(CUSTOMER_INTAKE_MAX_BYTES / 1024 / 1024)} MB）`,
+      );
       return;
     }
-    if (customerIntakeFiles.some((item) => item.file.name === file.name && item.file.size === file.size)) {
+    if (
+      customerIntakeFiles.some(
+        (item) => item.file.name === file.name && item.file.size === file.size,
+      )
+    ) {
       rejected.push(`${file.name}（已在列表中）`);
       return;
     }
-    customerIntakeFiles.push({ id: `cif_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, file, status: "ready", message: "", fileId: "" });
+    customerIntakeFiles.push({
+      id: `cif_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      file,
+      status: "ready",
+      message: "",
+      fileId: "",
+    });
     accepted += 1;
   });
   renderCustomerIntake();
-  if (accepted && !rejected.length) toast(`已选择 ${accepted} 个文件，点「开始识别并填入」由本机 CLI 读取`);
+  if (accepted && !rejected.length)
+    toast(`已选择 ${accepted} 个文件，点「开始识别并填入」由本机 CLI 读取`);
   if (rejected.length) toast(`已跳过：${rejected.join("、")}`, "error");
 }
 
@@ -361,7 +424,9 @@ function applyCustomerIntakeFields(fields: Record<string, string>): CustomerInta
 }
 
 /** 上传一个文件到本机暂存区；后端会在这一步就检查 Runner / CLI，连不上会直接带诊断回来 */
-async function stageCustomerIntakeFile(item: CustomerIntakeFile): Promise<{ fileId: string; convertNote: string; convertError: string }> {
+async function stageCustomerIntakeFile(
+  item: CustomerIntakeFile,
+): Promise<{ fileId: string; convertNote: string; convertError: string }> {
   const csrfToken = cookieValue("gj_csrf");
   const response = await fetch("/api/customers/intake/files", {
     method: "POST",
@@ -370,11 +435,11 @@ async function stageCustomerIntakeFile(item: CustomerIntakeFile): Promise<{ file
       "content-type": "application/octet-stream",
       "x-file-name": encodeURIComponent(item.file.name),
       "x-file-type": item.file.type || "application/octet-stream",
-      ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+      ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
     },
-    body: await item.file.arrayBuffer()
+    body: await item.file.arrayBuffer(),
   });
-  const body = await response.json().catch(() => ({ message: "上传失败" })) as {
+  const body = (await response.json().catch(() => ({ message: "上传失败" }))) as {
     fileId?: string;
     message?: string;
     diagnosis?: CustomerIntakeIssue;
@@ -386,7 +451,7 @@ async function stageCustomerIntakeFile(item: CustomerIntakeFile): Promise<{ file
   return {
     fileId: body.fileId,
     convertNote: body.convertNote || "",
-    convertError: body.convertError || ""
+    convertError: body.convertError || "",
   };
 }
 
@@ -408,25 +473,35 @@ function customerIntakeFallbackDiagnosis(error: unknown): CustomerIntakeIssue {
     code: "cli_failed",
     title: "本机 CLI 不可用",
     detail: message,
-    command: "cd ~/Desktop/GoodJob_private/goodjob-runner && node dist/cli.js start"
+    command: "cd ~/Desktop/GoodJob_private/goodjob-runner && node dist/cli.js start",
   };
 }
 
-async function runCustomerIntakeAnalysis(fileIds: string[], onProgress: (text: string) => void): Promise<CustomerIntakeResult> {
+async function runCustomerIntakeAnalysis(
+  fileIds: string[],
+  onProgress: (text: string) => void,
+): Promise<CustomerIntakeResult> {
   const csrfToken = cookieValue("gj_csrf");
   const response = await fetch("/api/customers/intake/analyze", {
     method: "POST",
     credentials: "same-origin",
-    headers: { "content-type": "application/json", ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) },
-    body: JSON.stringify({ fileIds })
+    headers: {
+      "content-type": "application/json",
+      ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
+    },
+    body: JSON.stringify({ fileIds }),
   });
-  const body = await response.json().catch(() => ({ message: "识别失败" })) as CustomerIntakeResult & { message?: string };
+  const body = (await response
+    .json()
+    .catch(() => ({ message: "识别失败" }))) as CustomerIntakeResult & { message?: string };
   if (!response.ok) throw customerIntakeError(body.message || "识别失败", body.diagnosis);
   let latest = body;
   const deadline = Date.now() + CUSTOMER_INTAKE_POLL_TIMEOUT_MS;
   while (latest.pending && latest.taskId && Date.now() < deadline) {
     await new Promise((resolve) => window.setTimeout(resolve, CUSTOMER_INTAKE_POLL_INTERVAL_MS));
-    latest = await api<CustomerIntakeResult>(`/api/customers/intake/analyze/${encodeURIComponent(latest.taskId)}`);
+    latest = await api<CustomerIntakeResult>(
+      `/api/customers/intake/analyze/${encodeURIComponent(latest.taskId)}`,
+    );
     onProgress(customerIntakeProgressText(latest));
     // 排队很久而且 Runner 心跳断了：顺手刷新顶部状态条，让提示条给出修复命令
     if (latest.diagnosis) {
@@ -441,8 +516,9 @@ async function runCustomerIntakeAnalysis(fileIds: string[], onProgress: (text: s
         code: "cli_timeout",
         title: "识别超时",
         detail: `任务已等待 ${customerIntakeSeconds(Math.round(CUSTOMER_INTAKE_POLL_TIMEOUT_MS / 1000))} 仍未结束。`,
-        command: "确认本机 Runner 在运行（cd ~/Desktop/GoodJob_private/goodjob-runner && node dist/cli.js start），或换更小的文件重试"
-      }
+        command:
+          "确认本机 Runner 在运行（cd ~/Desktop/GoodJob_private/goodjob-runner && node dist/cli.js start），或换更小的文件重试",
+      },
     );
   }
   return latest;
@@ -463,7 +539,9 @@ function customerIntakeProgressText(result: CustomerIntakeResult) {
 
 async function analyzeCustomerIntakeFiles() {
   if (customerIntakeBusy) return;
-  const targets = customerIntakeFiles.filter((item) => item.status === "ready" || item.status === "error");
+  const targets = customerIntakeFiles.filter(
+    (item) => item.status === "ready" || item.status === "error",
+  );
   if (!targets.length) {
     toast("请先选择要识别的文件", "error");
     return;
@@ -495,7 +573,8 @@ async function analyzeCustomerIntakeFiles() {
         item.message = "已就绪";
         fileIds.push(item.fileId);
       } catch (error) {
-        const diagnosis = customerIntakeErrorDiagnosis(error) || customerIntakeFallbackDiagnosis(error);
+        const diagnosis =
+          customerIntakeErrorDiagnosis(error) || customerIntakeFallbackDiagnosis(error);
         item.status = "error";
         item.message = `上传失败：${diagnosis.title}`;
         failure = failure || diagnosis.title;
@@ -521,7 +600,9 @@ async function analyzeCustomerIntakeFiles() {
     renderCustomerIntake();
     const startedAt = Date.now();
     const result = await runCustomerIntakeAnalysis(fileIds, (text) => {
-      activeItems.forEach((item) => { item.message = text || "本机 CLI 正在读文件…"; });
+      activeItems.forEach((item) => {
+        item.message = text || "本机 CLI 正在读文件…";
+      });
       renderCustomerIntake();
       const status = qs<HTMLElement>("#customerIntakeStatus");
       if (status && text) status.textContent = text;
@@ -538,7 +619,9 @@ async function analyzeCustomerIntakeFiles() {
       result.warnings.forEach((warning) => warnings.push(warning));
       emptyNotice = result.emptyReason || "识别完成，但没有从资料里抽到可回填的客户字段。";
     } else if (!result.usable) {
-      const diagnosis = result.diagnosis || customerIntakeFallbackDiagnosis(new Error(result.errorMessage || `任务${result.status}`));
+      const diagnosis =
+        result.diagnosis ||
+        customerIntakeFallbackDiagnosis(new Error(result.errorMessage || `任务${result.status}`));
       customerIntakeFailure = diagnosis;
       activeItems.forEach((item) => {
         item.status = "error";
@@ -563,8 +646,10 @@ async function analyzeCustomerIntakeFiles() {
           ? `已填入 ${outcome.applied.length} 项${result.confidence ? `（置信度 ${Math.round(result.confidence * 100)}%）` : ""} · 用时 ${customerIntakeSeconds(elapsed)}${result.salvaged ? " · CLI 收尾报错但结果已拿到" : ""}`
           : `未识别到可填入的字段 · 用时 ${customerIntakeSeconds(elapsed)}`;
       });
-      if (result.salvaged) toast("本机 CLI 收尾时报了错，但识别结果已经拿到，请核对后保存", "error");
-      if (!outcome.applied.length) failure = failure || "没有识别到能填入的字段，请检查文件内容或手工填写";
+      if (result.salvaged)
+        toast("本机 CLI 收尾时报了错，但识别结果已经拿到，请核对后保存", "error");
+      if (!outcome.applied.length)
+        failure = failure || "没有识别到能填入的字段，请检查文件内容或手工填写";
     }
   } catch (error) {
     if (!failureDiagnosis) failureDiagnosis = customerIntakeErrorDiagnosis(error);
@@ -586,12 +671,18 @@ async function analyzeCustomerIntakeFiles() {
   const uniqueApplied = Array.from(new Set(appliedLabels));
   const uniqueKept = Array.from(new Set(keptLabels));
   if (uniqueApplied.length) {
-    toast(`已填入：${uniqueApplied.join("、")}${uniqueKept.length ? `；已保留原有内容：${uniqueKept.join("、")}` : ""}`);
+    toast(
+      `已填入：${uniqueApplied.join("、")}${uniqueKept.length ? `；已保留原有内容：${uniqueKept.join("、")}` : ""}`,
+    );
   } else if (!failure) {
     toast(emptyNotice || "没有识别到可填入的字段，请手工核对");
   }
   if (warnings.length) toast(`识别提示：${warnings.slice(0, 3).join("；")}`);
-  if (!uniqueApplied.length && failure) toast(failureDiagnosis ? `${failureDiagnosis.title}：${failureDiagnosis.command}` : failure, "error");
+  if (!uniqueApplied.length && failure)
+    toast(
+      failureDiagnosis ? `${failureDiagnosis.title}：${failureDiagnosis.command}` : failure,
+      "error",
+    );
   // 失败后顺手刷新一次体检，让顶部提示条与实际情况保持一致
   if (failure) void refreshCustomerIntakeHealth();
 }
@@ -604,18 +695,28 @@ function bindCustomerIntake() {
     if (input.files) addCustomerIntakeFiles(input.files);
     input.value = "";
   });
-  ["dragenter", "dragover"].forEach((type) => drop.addEventListener(type, (event) => {
-    event.preventDefault();
-    drop.classList.add("is-dragging");
-  }));
-  ["dragleave", "dragend", "drop"].forEach((type) => drop.addEventListener(type, () => drop.classList.remove("is-dragging")));
+  ["dragenter", "dragover"].forEach((type) =>
+    drop.addEventListener(type, (event) => {
+      event.preventDefault();
+      drop.classList.add("is-dragging");
+    }),
+  );
+  ["dragleave", "dragend", "drop"].forEach((type) =>
+    drop.addEventListener(type, () => drop.classList.remove("is-dragging")),
+  );
   drop.addEventListener("drop", (event) => {
     event.preventDefault();
     const files = (event as DragEvent).dataTransfer?.files;
     if (files?.length) addCustomerIntakeFiles(files);
   });
-  qs<HTMLButtonElement>("#customerIntakeAnalyzeButton")?.addEventListener("click", () => void analyzeCustomerIntakeFiles());
-  qs<HTMLButtonElement>("#customerIntakeHealthRetry")?.addEventListener("click", () => void refreshCustomerIntakeHealth());
+  qs<HTMLButtonElement>("#customerIntakeAnalyzeButton")?.addEventListener(
+    "click",
+    () => void analyzeCustomerIntakeFiles(),
+  );
+  qs<HTMLButtonElement>("#customerIntakeHealthRetry")?.addEventListener(
+    "click",
+    () => void refreshCustomerIntakeHealth(),
+  );
   qs<HTMLButtonElement>("#customerIntakeClearButton")?.addEventListener("click", () => {
     if (customerIntakeBusy) return;
     customerIntakeFiles = [];
@@ -634,13 +735,15 @@ export function openCustomerModal(customer?: Customer) {
   customerIntakeFiles = [];
   customerIntakeHealth = null;
   customerIntakeFailure = null;
-  openModal(editing ? "编辑客户" : "新增客户", `
+  openModal(
+    editing ? "编辑客户" : "新增客户",
+    `
     ${editing ? "" : customerIntakePanelHtml()}
     <div class="form-grid">
       <div class="form-field full"><label>客户简称</label><input id="customerCompanyInput" placeholder="例如：Nordic Tools" value="${escapeHtml(customer?.company || "")}"><small class="form-hint">工作台、商机和跟进中使用的短名称</small></div>
       <div class="form-field"><label>联系人</label><input id="customerContactInput" value="${escapeHtml(customer?.contact || "")}"></div>
       <div class="form-field"><label>国家</label><input id="customerCountryInput" value="${escapeHtml(customer?.country || "")}"></div>
-      <div class="form-field full"><label>公司全名（单据 / 资料）</label><input id="customerCompanyFullNameInput" maxlength="200" value="${escapeHtml(customerDocumentName(customer || { company: "" } as Customer))}" placeholder="例如：Nordic Tools International Trading Co., Ltd."><small class="form-hint">报价、合同、发票、装箱单、报关资料优先使用此名称</small></div>
+      <div class="form-field full"><label>公司全名（单据 / 资料）</label><input id="customerCompanyFullNameInput" maxlength="200" value="${escapeHtml(customerDocumentName(customer || ({ company: "" } as Customer)))}" placeholder="例如：Nordic Tools International Trading Co., Ltd."><small class="form-hint">报价、合同、发票、装箱单、报关资料优先使用此名称</small></div>
       <div class="form-field full"><label>客户来源</label><input id="customerSourceInput" list="customerSourceOptions" maxlength="120" value="${escapeHtml(customer?.source || (editing ? "" : "手动新增"))}" placeholder="例如 官网询盘、展会、转介绍、Alibaba、LinkedIn"><datalist id="customerSourceOptions"><option value="手动新增"></option><option value="官网询盘"></option><option value="展会"></option><option value="转介绍"></option><option value="Alibaba"></option><option value="LinkedIn"></option><option value="WhatsApp"></option><option value="批量导入"></option><option value="智能获客"></option></datalist></div>
       <div class="form-field full"><label>WhatsApp</label><input id="customerWhatsappInput" inputmode="tel" value="${escapeHtml(customer?.whatsapp || customer?.whatsappPhone || "")}" data-initial="${escapeHtml(customer?.whatsapp || customer?.whatsappPhone || "")}" placeholder="例如 +49123456789（含国家码）"></div>
       <div class="form-field"><label>微信</label><input id="customerWechatInput" maxlength="100" value="${escapeHtml(customer?.wechat || "")}" placeholder="微信号或绑定手机号"></div>
@@ -659,10 +762,16 @@ export function openCustomerModal(customer?: Customer) {
       <div class="form-field"><label>默认贸易条款</label><input id="customerIncotermInput" value="${escapeHtml(customer?.defaultIncoterm || "")}" placeholder="例如 FOB、CIF、DAP"></div>
       <div class="form-field full"><label>默认付款条款</label><input id="customerPaymentTermInput" value="${escapeHtml(customer?.defaultPaymentTerm || "")}"></div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveCustomerButton" data-editing-id="${escapeHtml(customer?.id || "")}">${editing ? "保存修改" : "保存客户"}</button>`, { closeOnBackdrop: false, modalClass: "customer-editor-modal" });
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveCustomerButton" data-editing-id="${escapeHtml(customer?.id || "")}">${editing ? "保存修改" : "保存客户"}</button>`,
+    { closeOnBackdrop: false, modalClass: "customer-editor-modal" },
+  );
   qsa("[data-modal-close]").forEach((node) => node.addEventListener("click", closeModal));
   qs("#saveCustomerButton")?.addEventListener("click", () => void saveCustomer());
-  bindDateTimeField(qs<HTMLElement>(".dtp-field .dtp-trigger"), qs<HTMLInputElement>("#customerReminderInput"));
+  bindDateTimeField(
+    qs<HTMLElement>(".dtp-field .dtp-trigger"),
+    qs<HTMLInputElement>("#customerReminderInput"),
+  );
   if (!editing) bindCustomerIntake();
   qs<HTMLInputElement>("#customerCompanyInput")?.focus();
 }
@@ -696,76 +805,103 @@ async function saveCustomer() {
     // 新建、主动改号、主动清空（值变了）都照常提交。
     ...(editingId && whatsappInput === whatsappInitial ? {} : { whatsapp }),
     wechat: qs<HTMLInputElement>("#customerWechatInput")?.value.trim() || "",
-    source: qs<HTMLInputElement>("#customerSourceInput")?.value.trim() || (editingId ? "" : "手动新增"),
+    source:
+      qs<HTMLInputElement>("#customerSourceInput")?.value.trim() || (editingId ? "" : "手动新增"),
     phone: qs<HTMLInputElement>("#customerPhoneInput")?.value.trim() || "",
     email: qs<HTMLInputElement>("#customerEmailInput")?.value.trim() || "",
     contactRemark: qs<HTMLTextAreaElement>("#customerContactRemarkInput")?.value.trim() || "",
     website: qs<HTMLInputElement>("#customerWebsiteInput")?.value.trim() || "",
     otherNotes: qs<HTMLTextAreaElement>("#customerOtherNotesInput")?.value.trim() || "",
     grade: (qs<HTMLSelectElement>("#customerGradeInput")?.value || "C") as "A" | "B" | "C" | "D",
-    lifecycleStatus: (qs<HTMLSelectElement>("#customerLifecycleInput")?.value === "won" ? "won" : "open") as "open" | "won",
-    health: Math.max(0, Math.min(100, Number(qs<HTMLInputElement>("#customerHealthInput")?.value || 72))),
+    lifecycleStatus: (qs<HTMLSelectElement>("#customerLifecycleInput")?.value === "won"
+      ? "won"
+      : "open") as "open" | "won",
+    health: Math.max(
+      0,
+      Math.min(100, Number(qs<HTMLInputElement>("#customerHealthInput")?.value || 72)),
+    ),
     nextReminder: qs<HTMLInputElement>("#customerReminderInput")?.value.trim() || "",
     billingName: qs<HTMLInputElement>("#customerCompanyFullNameInput")?.value.trim() || company,
     billingAddress: qs<HTMLInputElement>("#customerBillingAddressInput")?.value.trim() || "",
-    documentContact: qs<HTMLInputElement>("#customerDocumentContactInput")?.value.trim() || qs<HTMLInputElement>("#customerContactInput")?.value || "待维护",
+    documentContact:
+      qs<HTMLInputElement>("#customerDocumentContactInput")?.value.trim() ||
+      qs<HTMLInputElement>("#customerContactInput")?.value ||
+      "待维护",
     defaultPortDischarge: qs<HTMLInputElement>("#customerPortDischargeInput")?.value.trim() || "",
     defaultIncoterm: qs<HTMLInputElement>("#customerIncotermInput")?.value.trim() || "",
-    defaultPaymentTerm: qs<HTMLInputElement>("#customerPaymentTermInput")?.value.trim() || ""
+    defaultPaymentTerm: qs<HTMLInputElement>("#customerPaymentTermInput")?.value.trim() || "",
   };
   try {
-    const result = await api<{ customer: Customer }>(editingId ? `/api/customers/${editingId}` : "/api/customers", {
-      method: editingId ? "PATCH" : "POST",
-      body: JSON.stringify(payload)
-    });
-  if (editingId) {
-    state.customers = state.customers.map((customer) => customer.id === result.customer.id ? result.customer : customer);
-  } else {
-    state.customers.unshift(result.customer);
-  }
-  state.selectedCustomerId = result.customer.id;
-  renderCustomers(state.customers);
-  if (editingId) {
-    if (qs<HTMLElement>(".view.active")?.id === "customer-detail") {
-      renderCustomerDetailPage(result.customer);
+    const result = await api<{ customer: Customer }>(
+      editingId ? `/api/customers/${editingId}` : "/api/customers",
+      {
+        method: editingId ? "PATCH" : "POST",
+        body: JSON.stringify(payload),
+      },
+    );
+    if (editingId) {
+      state.customers = state.customers.map((customer) =>
+        customer.id === result.customer.id ? result.customer : customer,
+      );
     } else {
-      renderCustomerDrawer(result.customer);
-      openCustomerDrawer();
+      state.customers.unshift(result.customer);
     }
-  }
-  void refreshDashboardOnly();
-  closeModal();
-  toast(editingId ? "客户已保存" : "客户已新增");
+    state.selectedCustomerId = result.customer.id;
+    renderCustomers(state.customers);
+    if (editingId) {
+      if (qs<HTMLElement>(".view.active")?.id === "customer-detail") {
+        renderCustomerDetailPage(result.customer);
+      } else {
+        renderCustomerDrawer(result.customer);
+        openCustomerDrawer();
+      }
+    }
+    void refreshDashboardOnly();
+    closeModal();
+    toast(editingId ? "客户已保存" : "客户已新增");
   } catch (error) {
     toast(error instanceof Error ? error.message : "保存失败", "error");
   }
 }
 
 export async function bulkDeleteCustomers() {
-  const ids = state.selectedCustomerIds.filter((id) => state.customers.some((customer) => customer.id === id));
+  const ids = state.selectedCustomerIds.filter((id) =>
+    state.customers.some((customer) => customer.id === id),
+  );
   if (!ids.length) {
     toast("请先勾选要删除的客户", "error");
     return;
   }
-  const names = state.customers.filter((customer) => ids.includes(customer.id)).map((customer) => customer.company);
-  if (!await confirmAction({
-    title: `批量删除 ${ids.length} 个客户`,
-    message: "客户及其关联业务数据将被永久删除。",
-    detail: `${names.slice(0, 6).join("、")}${names.length > 6 ? `等 ${ids.length} 个` : ""}`,
-    consequences: ["客户资料和跟进记录会被删除", "关联商机和待办会同步清理", "此操作无法撤销"],
-    confirmLabel: `删除 ${ids.length} 个客户`,
-    verificationText: String(ids.length)
-  })) return;
+  const names = state.customers
+    .filter((customer) => ids.includes(customer.id))
+    .map((customer) => customer.company);
+  if (
+    !(await confirmAction({
+      title: `批量删除 ${ids.length} 个客户`,
+      message: "客户及其关联业务数据将被永久删除。",
+      detail: `${names.slice(0, 6).join("、")}${names.length > 6 ? `等 ${ids.length} 个` : ""}`,
+      consequences: ["客户资料和跟进记录会被删除", "关联商机和待办会同步清理", "此操作无法撤销"],
+      confirmLabel: `删除 ${ids.length} 个客户`,
+      verificationText: String(ids.length),
+    }))
+  )
+    return;
   const button = qs<HTMLButtonElement>("#customers [data-bulk-delete-customers]");
   try {
     setButtonPending(button, true, "批量删除", `正在删除 ${ids.length} 个`);
-    const result = await api<{ deleted: Customer[]; customers: Customer[] }>("/api/customers/bulk-delete", {
-      method: "POST",
-      body: JSON.stringify({ ids })
-    });
+    const result = await api<{ deleted: Customer[]; customers: Customer[] }>(
+      "/api/customers/bulk-delete",
+      {
+        method: "POST",
+        body: JSON.stringify({ ids }),
+      },
+    );
     state.customers = result.customers;
     state.selectedCustomerIds = [];
-    state.selectedCustomerId = state.customers.find((customer) => customer.id === state.selectedCustomerId)?.id || state.customers[0]?.id || null;
+    state.selectedCustomerId =
+      state.customers.find((customer) => customer.id === state.selectedCustomerId)?.id ||
+      state.customers[0]?.id ||
+      null;
     renderCustomers(state.customers);
     void refreshDashboardOnly();
     toast(`已批量删除 ${result.deleted.length} 个客户`);
@@ -777,15 +913,25 @@ export async function bulkDeleteCustomers() {
 }
 
 export function addFollowRecord(customer: Customer) {
-  openModal(`新增跟进 · ${customer.company}`, `
+  openModal(
+    `新增跟进 · ${customer.company}`,
+    `
     <div class="form-grid">
       <label class="form-field"><span>跟进方式</span><select id="customerFollowType"><option value="call">电话</option><option value="email">邮件</option><option value="whatsapp">WhatsApp</option><option value="wechat">微信</option><option value="meeting">会议</option><option value="note">备注</option></select></label>
       <div class="form-field"><label>下次提醒</label>${dateTimeFieldHtml("customerFollowNext", customer.nextReminder || defaultReminderValue())}</div>
       <div class="form-field full"><label>沟通结果与下一步</label><textarea id="customerFollowContent" placeholder="记录客户反馈、关键需求、承诺事项与下一动作"></textarea></div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveCustomerFollowButton">保存跟进</button>`);
-  qs("#saveCustomerFollowButton")?.addEventListener("click", () => void saveCustomerFollow(customer.id));
-  bindDateTimeField(qs<HTMLElement>(".dtp-field .dtp-trigger"), qs<HTMLInputElement>("#customerFollowNext"));
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveCustomerFollowButton">保存跟进</button>`,
+  );
+  qs("#saveCustomerFollowButton")?.addEventListener(
+    "click",
+    () => void saveCustomerFollow(customer.id),
+  );
+  bindDateTimeField(
+    qs<HTMLElement>(".dtp-field .dtp-trigger"),
+    qs<HTMLInputElement>("#customerFollowNext"),
+  );
   qs<HTMLTextAreaElement>("#customerFollowContent")?.focus();
 }
 
@@ -797,16 +943,21 @@ async function saveCustomerFollow(customerId: string) {
   }
   const button = qs<HTMLButtonElement>("#saveCustomerFollowButton");
   try {
-    if (button) { button.disabled = true; button.textContent = "保存中"; }
+    if (button) {
+      button.disabled = true;
+      button.textContent = "保存中";
+    }
     const result = await api<{ customer: Customer }>(`/api/customers/${customerId}/activities`, {
       method: "POST",
       body: JSON.stringify({
         type: qs<HTMLSelectElement>("#customerFollowType")?.value || "note",
         content,
-        nextReminder: qs<HTMLInputElement>("#customerFollowNext")?.value.trim() || ""
-      })
+        nextReminder: qs<HTMLInputElement>("#customerFollowNext")?.value.trim() || "",
+      }),
     });
-    state.customers = state.customers.map((customer) => customer.id === customerId ? result.customer : customer);
+    state.customers = state.customers.map((customer) =>
+      customer.id === customerId ? result.customer : customer,
+    );
     renderCustomers(state.customers);
     if (qs<HTMLElement>("#customer-detail")?.classList.contains("active")) {
       renderCustomerDetailPage(result.customer);
@@ -818,7 +969,10 @@ async function saveCustomerFollow(customerId: string) {
   } catch (error) {
     toast(error instanceof Error ? error.message : "保存跟进失败", "error");
   } finally {
-    if (button) { button.disabled = false; button.textContent = "保存跟进"; }
+    if (button) {
+      button.disabled = false;
+      button.textContent = "保存跟进";
+    }
   }
 }
 
@@ -829,34 +983,57 @@ export async function syncOcrLead(button: HTMLButtonElement) {
     return;
   }
   const syncButtons = qsa<HTMLButtonElement>("#ocrSyncTopButton, #ocrSyncButton");
-  syncButtons.forEach((item) => { item.disabled = true; item.textContent = "同步中"; });
+  syncButtons.forEach((item) => {
+    item.disabled = true;
+    item.textContent = "同步中";
+  });
   try {
     await api(`/api/tools/ocr/jobs/${encodeURIComponent(activeOcrJobId())}/recognize`, {
       method: "POST",
-      body: JSON.stringify(fields)
+      body: JSON.stringify(fields),
     });
-    const result = await api<{ job: OcrJob }>(`/api/tools/ocr/jobs/${encodeURIComponent(activeOcrJobId())}/sync-lead`, { method: "POST" });
+    const result = await api<{ job: OcrJob }>(
+      `/api/tools/ocr/jobs/${encodeURIComponent(activeOcrJobId())}/sync-lead`,
+      { method: "POST" },
+    );
     state.ocrJob = result.job;
     await reloadLeads();
     renderOcr(result.job);
-    syncButtons.forEach((item) => { item.textContent = "已同步"; });
+    syncButtons.forEach((item) => {
+      item.textContent = "已同步";
+    });
     const targetRow = qsa<HTMLElement>("#business-card .sync-row").at(2);
-    if (targetRow) targetRow.innerHTML = `<span>目标模块</span><b>线索中心 / 当前账号范围</b>${badge("已同步", "green")}`;
+    if (targetRow)
+      targetRow.innerHTML = `<span>目标模块</span><b>线索中心 / 当前账号范围</b>${badge("已同步", "green")}`;
     toast("OCR 线索已同步");
   } catch (error) {
-    syncButtons.forEach((item) => { item.disabled = false; item.textContent = item === button ? "重新同步" : item.id === "ocrSyncTopButton" ? "同步到线索" : "确认同步"; });
+    syncButtons.forEach((item) => {
+      item.disabled = false;
+      item.textContent =
+        item === button ? "重新同步" : item.id === "ocrSyncTopButton" ? "同步到线索" : "确认同步";
+    });
     toast(error instanceof Error ? error.message : "同步失败", "error");
   }
 }
 
 export function reportMoneyText(rows: ReportMoneyRow[]) {
   return rows.length
-    ? rows.map((row) => `${row.currency} ${Number(row.amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`).join(" / ")
+    ? rows
+        .map(
+          (row) =>
+            `${row.currency} ${Number(row.amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`,
+        )
+        .join(" / ")
     : "暂无金额";
 }
 
 export function reportMoneyHtml(rows: ReportMoneyRow[], tag = "b") {
   return rows.length
-    ? rows.map((row) => `<${tag}>${escapeHtml(row.currency)} ${Number(row.amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}</${tag}>`).join("")
+    ? rows
+        .map(
+          (row) =>
+            `<${tag}>${escapeHtml(row.currency)} ${Number(row.amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}</${tag}>`,
+        )
+        .join("")
     : `<span class="report-empty">暂无金额</span>`;
 }

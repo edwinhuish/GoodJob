@@ -1,8 +1,5 @@
 import type { ProviderNetworkPolicy } from "./provider-contract.js";
-import {
-  assertProviderBaseUrlAllowed,
-  createProviderHttpClient
-} from "./provider-http-client.js";
+import { assertProviderBaseUrlAllowed, createProviderHttpClient } from "./provider-http-client.js";
 
 const AI_HTTP_TIMEOUT_MS = 120_000;
 const AI_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -20,7 +17,7 @@ function aiNetworkPolicy(rawBaseUrl: string): ProviderNetworkPolicy {
     allowedPathPrefixes: [basePath],
     allowedMethods: ["POST"],
     timeoutMs: AI_HTTP_TIMEOUT_MS,
-    maxResponseBytes: AI_MAX_RESPONSE_BYTES
+    maxResponseBytes: AI_MAX_RESPONSE_BYTES,
   };
 }
 

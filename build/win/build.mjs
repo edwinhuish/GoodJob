@@ -27,11 +27,7 @@ import {
   walkEntries,
   writeSha256Manifest,
 } from "../common.mjs";
-import {
-  createZipWithRoot,
-  extractZipFile,
-  requireSingleTopLevelDir,
-} from "../archive.mjs";
+import { createZipWithRoot, extractZipFile, requireSingleTopLevelDir } from "../archive.mjs";
 
 const BUILD_ROOT = path.join(PROJECT_ROOT, ".build", "win");
 const PAYLOAD_DIR = path.join(PROJECT_ROOT, "build", "win", "payload");
@@ -59,7 +55,10 @@ const README_FIRST = `GoodJob CRM Windows x64 便携版
 // ── 任务一：构建 Windows x64 便携包 ─────────────────────────────────────
 async function packagePortable(versionArgument) {
   const productConfig = JSON.parse(
-    await fs.readFile(path.join(PROJECT_ROOT, "packages", "frontend", "public", "product-config.json"), "utf8"),
+    await fs.readFile(
+      path.join(PROJECT_ROOT, "packages", "frontend", "public", "product-config.json"),
+      "utf8",
+    ),
   );
   const VERSION = versionArgument || productConfig.version;
   if (!/^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/u.test(VERSION)) {
@@ -77,7 +76,12 @@ async function packagePortable(versionArgument) {
 
   log("2/9 创建最小生产依赖树");
   await removeTree(BUILD_ROOT);
-  await Promise.all([ensureDir(APP_ROOT), ensureDir(RUNTIME_ROOT), ensureDir(DIST_DIR), ensureDir(CACHE_ROOT)]);
+  await Promise.all([
+    ensureDir(APP_ROOT),
+    ensureDir(RUNTIME_ROOT),
+    ensureDir(DIST_DIR),
+    ensureDir(CACHE_ROOT),
+  ]);
   const stagingDeps = path.join(BUILD_ROOT, "production-dependencies");
   await ensureDir(stagingDeps);
 
@@ -85,7 +89,10 @@ async function packagePortable(versionArgument) {
     await fs.readFile(path.join(PROJECT_ROOT, "packages", "backend", "package.json"), "utf8"),
   );
   const communicationPackage = JSON.parse(
-    await fs.readFile(path.join(PROJECT_ROOT, "packages", "whatsapp-plugin", "package.json"), "utf8"),
+    await fs.readFile(
+      path.join(PROJECT_ROOT, "packages", "whatsapp-plugin", "package.json"),
+      "utf8",
+    ),
   );
   const communicationServerDependencies = { ...communicationPackage.dependencies };
   for (const name of [
@@ -102,7 +109,10 @@ async function packagePortable(versionArgument) {
 
   // npm 不认 workspace: 协议，因此把 workspace 包从依赖表里摘出来，
   // 安装完第三方依赖后再把它们的构建产物直接放进 node_modules。
-  const runtimeDependencies = { ...backendPackage.dependencies, ...communicationServerDependencies };
+  const runtimeDependencies = {
+    ...backendPackage.dependencies,
+    ...communicationServerDependencies,
+  };
   const workspacePackages = new Map();
   for (const [name, spec] of Object.entries(runtimeDependencies)) {
     if (!String(spec).startsWith("workspace:")) continue;
@@ -150,8 +160,14 @@ async function packagePortable(versionArgument) {
   }
 
   log("3/9 组装仅运行所需应用文件");
-  await copyTree(path.join(PROJECT_ROOT, "packages", "backend", "dist"), path.join(APP_ROOT, "backend", "dist"));
-  await copyTree(path.join(PROJECT_ROOT, "packages", "frontend", "dist"), path.join(APP_ROOT, "frontend", "dist"));
+  await copyTree(
+    path.join(PROJECT_ROOT, "packages", "backend", "dist"),
+    path.join(APP_ROOT, "backend", "dist"),
+  );
+  await copyTree(
+    path.join(PROJECT_ROOT, "packages", "frontend", "dist"),
+    path.join(APP_ROOT, "frontend", "dist"),
+  );
   await copyTree(
     path.join(PROJECT_ROOT, "packages", "whatsapp-plugin", "dist"),
     path.join(APP_ROOT, "communication", "dist"),
@@ -165,7 +181,14 @@ async function packagePortable(versionArgument) {
   await pruneDistTests(path.join(APP_ROOT, "backend", "dist"));
   await pruneDistTests(path.join(APP_ROOT, "communication", "dist-server"));
   await fs.rm(
-    path.join(APP_ROOT, "communication", "dist-server", "server", "scripts", "migrate-postgres-to-mysql.js"),
+    path.join(
+      APP_ROOT,
+      "communication",
+      "dist-server",
+      "server",
+      "scripts",
+      "migrate-postgres-to-mysql.js",
+    ),
     { force: true },
   );
 
@@ -174,10 +197,7 @@ async function packagePortable(versionArgument) {
     await copyTree(resourcesDir, path.join(APP_ROOT, "backend", "resources"));
   }
   for (const file of ["LICENSE", "NOTICE", path.join("docs", "THIRD_PARTY_NOTICES.md")]) {
-    await fs.copyFile(
-      path.join(PROJECT_ROOT, file),
-      path.join(APP_ROOT, path.basename(file)),
-    );
+    await fs.copyFile(path.join(PROJECT_ROOT, file), path.join(APP_ROOT, path.basename(file)));
   }
   await fs.writeFile(
     path.join(APP_ROOT, "package.json"),
@@ -214,7 +234,11 @@ async function packagePortable(versionArgument) {
 
   log("5/9 下载并校验 Node.js Windows x64");
   const nodeCache = path.join(CACHE_ROOT, NODE_ARCHIVE);
-  await downloadCached(`https://nodejs.org/dist/${NODE_VERSION}/${NODE_ARCHIVE}`, nodeCache, NODE_SHA256);
+  await downloadCached(
+    `https://nodejs.org/dist/${NODE_VERSION}/${NODE_ARCHIVE}`,
+    nodeCache,
+    NODE_SHA256,
+  );
   const nodeExtract = path.join(BUILD_ROOT, "node-extract");
   await extractZipFile(nodeCache, nodeExtract);
   await ensureDir(path.join(RUNTIME_ROOT, "node"));
@@ -308,7 +332,12 @@ async function packagePortable(versionArgument) {
     );
   });
   if (forbidden.length > 0) {
-    fail(`包内出现禁止文件：\n${forbidden.slice(0, 10).map((entry) => entry.name).join("\n")}`);
+    fail(
+      `包内出现禁止文件：\n${forbidden
+        .slice(0, 10)
+        .map((entry) => entry.name)
+        .join("\n")}`,
+    );
   }
 
   const required = [
@@ -332,8 +361,14 @@ async function packagePortable(versionArgument) {
   await ensureDir(DIST_DIR);
   // ZIP 内需要保留 GoodJob-CRM-Windows-vX 顶层目录，因此以 PACKAGE_ROOT 为根打包。
   await createZipWithRoot(PACKAGE_ROOT, OUTPUT_FILE);
-  const outputSha = createHash("sha256").update(await fs.readFile(OUTPUT_FILE)).digest("hex");
-  await fs.writeFile(`${OUTPUT_FILE}.sha256`, `${outputSha}  ${path.basename(OUTPUT_FILE)}\n`, "utf8");
+  const outputSha = createHash("sha256")
+    .update(await fs.readFile(OUTPUT_FILE))
+    .digest("hex");
+  await fs.writeFile(
+    `${OUTPUT_FILE}.sha256`,
+    `${outputSha}  ${path.basename(OUTPUT_FILE)}\n`,
+    "utf8",
+  );
   const { size } = await fs.stat(OUTPUT_FILE);
   log(`完成：${OUTPUT_FILE}`);
   log(`体积：${(size / 1024 / 1024).toFixed(1)} MB`);
@@ -395,7 +430,7 @@ async function testPackage(archiveArgument) {
     const manifestFile = path.join(app, "PACKAGE-MANIFEST.sha256");
     const expected = new Map();
     for (const line of (await fs.readFile(manifestFile, "utf8")).trim().split(/\r?\n/u)) {
-      const match = /^([a-f0-9]{64})  (.+)$/u.exec(line);
+      const match = /^([a-f0-9]{64}) {2}(.+)$/u.exec(line);
       if (!match) fail("PACKAGE-MANIFEST.sha256 格式错误");
       expected.set(match[2], match[1]);
     }
@@ -419,7 +454,8 @@ async function testPackage(archiveArgument) {
     if (forbidden.length) fail(`包内含禁止文件：${forbidden.slice(0, 5).join(", ")}`);
 
     const nativeModules = actualFiles.filter((file) => file.endsWith(".node"));
-    if (nativeModules.some((file) => !file.includes("win32-x64"))) fail("包含非 Windows x64 原生模块");
+    if (nativeModules.some((file) => !file.includes("win32-x64")))
+      fail("包含非 Windows x64 原生模块");
 
     const runtimeRoot = path.join(root, "runtime");
     let scripts = "";
@@ -439,7 +475,13 @@ async function testPackage(archiveArgument) {
 
     console.log(
       JSON.stringify(
-        { ok: true, archive, files: actualFiles.length, nativeModules: nativeModules.length, bytes: stat.size },
+        {
+          ok: true,
+          archive,
+          files: actualFiles.length,
+          nativeModules: nativeModules.length,
+          bytes: stat.size,
+        },
         null,
         2,
       ),
@@ -499,8 +541,16 @@ async function buildUpdateMirror(version, mirrorArgument, assetBaseUrl = "") {
     const manifestPath = path.join(mirrorDir, "manifest.json");
     await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
 
-    const signature = sign(null, await fs.readFile(manifestPath), await fs.readFile(privateKeyPath, "utf8"));
-    await fs.writeFile(path.join(mirrorDir, "manifest.sig"), `${signature.toString("base64")}\n`, "utf8");
+    const signature = sign(
+      null,
+      await fs.readFile(manifestPath),
+      await fs.readFile(privateKeyPath, "utf8"),
+    );
+    await fs.writeFile(
+      path.join(mirrorDir, "manifest.sig"),
+      `${signature.toString("base64")}\n`,
+      "utf8",
+    );
 
     log(`更新镜像已生成：${mirrorDir}`);
     log(`请发布 manifest.json、manifest.sig 和 releases/${version}/${assetName}`);

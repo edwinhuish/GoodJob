@@ -84,7 +84,9 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   // 本机 CLI 不可用是「可恢复的执行环境问题」，不是服务器故障：
   // 必须把原因和 code 原样回给前端，否则用户只看到「服务器处理请求失败」，不知道该去起 Runner 还是换来源。
   if (error instanceof EngineUnavailableError) {
-    res.status(error.status).json({ message: error.message, code: error.code, engineUnavailable: true });
+    res
+      .status(error.status)
+      .json({ message: error.message, code: error.code, engineUnavailable: true });
     return;
   }
   if (error instanceof z.ZodError) {
@@ -120,5 +122,5 @@ export {
   setBusinessCardRecognizerForTest,
   setOutboundEmailDispatchObserverForTest,
   normalizeCrmCompanyName,
-  isSameProviderOpportunity
+  isSameProviderOpportunity,
 } from "./server-core.js";

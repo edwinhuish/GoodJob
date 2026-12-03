@@ -10,7 +10,13 @@ import { api, toast } from "./ui";
 import { formatDateTime } from "./deals";
 
 interface LeadAdsSettingsView {
-  settings: { enabled: boolean; ownerId: string; token: string; tokenMasked: string; canReveal: boolean };
+  settings: {
+    enabled: boolean;
+    ownerId: string;
+    token: string;
+    tokenMasked: string;
+    canReveal: boolean;
+  };
   webhook: { path: string; publicUrl: string; localUrl: string };
   owners: Array<{ id: string; name: string; email: string }>;
   stats: { today: number; total: number; lastReceivedAt: string };
@@ -63,7 +69,7 @@ function copyText(text: string, label: string, button?: HTMLElement | null) {
       toast(`${label}已复制`, "success");
       flashCopied(button || null);
     },
-    () => toast("复制失败，请手动选中文本", "error")
+    () => toast("复制失败，请手动选中文本", "error"),
   );
 }
 
@@ -97,7 +103,7 @@ function renderLeadAdsSummary() {
     `<div class="la-meter-cell is-primary"><span class="la-meter-label">今日接收</span><b class="la-meter-value">${stats.today}<i>条</i></b><small>表单提交</small></div>`,
     `<div class="la-meter-cell"><span class="la-meter-label">累计接收</span><b class="la-meter-value">${stats.total}<i>条</i></b><small>已进线索池</small></div>`,
     `<div class="la-meter-cell is-time"><span class="la-meter-label">最近接收</span><b class="la-meter-value">${last ? escapeHtml(formatDateTime(last)) : "—"}</b><small>${last ? "后端已写入线索" : "还没有数据进来"}</small></div>`,
-    `<div class="la-meter-cell is-state${settings.enabled ? " is-on" : ""}"><span class="la-meter-label">接入状态</span><b class="la-meter-value">${settings.enabled ? "接收中" : "已停用"}</b><small>${settings.tokenMasked ? "令牌已生成" : "尚未生成令牌"}</small></div>`
+    `<div class="la-meter-cell is-state${settings.enabled ? " is-on" : ""}"><span class="la-meter-label">接入状态</span><b class="la-meter-value">${settings.enabled ? "接收中" : "已停用"}</b><small>${settings.tokenMasked ? "令牌已生成" : "尚未生成令牌"}</small></div>`,
   ].join("");
   renderLeadAdsStatusPill();
 }
@@ -179,11 +185,12 @@ function renderLeadAdsRows() {
     return;
   }
   const dash = `<span class="la-dash">—</span>`;
-  body.innerHTML = leadAdsRows.map((row, index) => {
-    const company = row.company || "";
-    const initial = company.trim().charAt(0) || "?";
-    const stage = row.stage || "";
-    return `
+  body.innerHTML = leadAdsRows
+    .map((row, index) => {
+      const company = row.company || "";
+      const initial = company.trim().charAt(0) || "?";
+      const stage = row.stage || "";
+      return `
     <tr style="--la-i:${index}">
       <td class="la-time">${escapeHtml(formatDateTime(row.createdAt))}</td>
       <td><div class="la-company"><span class="la-avatar">${escapeHtml(initial)}</span><b>${escapeHtml(company || "—")}</b></div></td>
@@ -193,7 +200,8 @@ function renderLeadAdsRows() {
       <td>${row.sourceCampaign ? `<span class="la-campaign" title="${escapeHtml(row.sourceCampaign)}">${escapeHtml(row.sourceCampaign)}</span>` : dash}</td>
       <td>${stage ? `<span class="badge ${stageTone(stage)}">${escapeHtml(stage)}</span>` : dash}</td>
     </tr>`;
-  }).join("");
+    })
+    .join("");
 }
 
 export function renderLeadAdsWorkspace() {
@@ -208,7 +216,7 @@ export async function loadLeadAdsData() {
   try {
     const [settings, rows] = await Promise.all([
       api<LeadAdsSettingsView>("/api/lead-ads/settings"),
-      api<{ leads: LeadAdsLeadView[] }>("/api/lead-ads/leads")
+      api<{ leads: LeadAdsLeadView[] }>("/api/lead-ads/leads"),
     ]);
     leadAdsSettings = settings;
     leadAdsRows = rows.leads || [];
@@ -222,7 +230,11 @@ export async function loadLeadAdsData() {
   }
 }
 
-async function saveLeadAdsSettings(payload: { enabled: boolean; ownerId: string; rotateToken: boolean }, button: HTMLButtonElement | null, doneText: string) {
+async function saveLeadAdsSettings(
+  payload: { enabled: boolean; ownerId: string; rotateToken: boolean },
+  button: HTMLButtonElement | null,
+  doneText: string,
+) {
   button?.setAttribute("disabled", "disabled");
   try {
     await api("/api/lead-ads/settings", { method: "POST", body: JSON.stringify(payload) });
@@ -276,30 +288,43 @@ export function bindLeadAdsEvents() {
     }
     const saveButton = target.closest<HTMLButtonElement>("#leadAdsSaveButton");
     if (saveButton && leadAdsSettings) {
-      void saveLeadAdsSettings({
-        enabled: true,
-        ownerId: qs<HTMLSelectElement>("#leadAdsOwnerSelect")?.value || "",
-        rotateToken: false
-      }, saveButton, "已启用表单线索接收");
+      void saveLeadAdsSettings(
+        {
+          enabled: true,
+          ownerId: qs<HTMLSelectElement>("#leadAdsOwnerSelect")?.value || "",
+          rotateToken: false,
+        },
+        saveButton,
+        "已启用表单线索接收",
+      );
       return;
     }
     const disableButton = target.closest<HTMLButtonElement>("#leadAdsDisableButton");
     if (disableButton && leadAdsSettings) {
-      void saveLeadAdsSettings({
-        enabled: false,
-        ownerId: qs<HTMLSelectElement>("#leadAdsOwnerSelect")?.value || "",
-        rotateToken: false
-      }, disableButton, "已停用表单线索接收");
+      void saveLeadAdsSettings(
+        {
+          enabled: false,
+          ownerId: qs<HTMLSelectElement>("#leadAdsOwnerSelect")?.value || "",
+          rotateToken: false,
+        },
+        disableButton,
+        "已停用表单线索接收",
+      );
       return;
     }
     const rotateButton = target.closest<HTMLButtonElement>("#leadAdsRotateButton");
     if (rotateButton && leadAdsSettings) {
-      if (!window.confirm("重置后旧令牌立即失效，Make / Zapier 那边必须同步改成新令牌。继续？")) return;
-      void saveLeadAdsSettings({
-        enabled: leadAdsSettings.settings.enabled,
-        ownerId: qs<HTMLSelectElement>("#leadAdsOwnerSelect")?.value || "",
-        rotateToken: true
-      }, rotateButton, "令牌已重置，请同步更新中转服务");
+      if (!window.confirm("重置后旧令牌立即失效，Make / Zapier 那边必须同步改成新令牌。继续？"))
+        return;
+      void saveLeadAdsSettings(
+        {
+          enabled: leadAdsSettings.settings.enabled,
+          ownerId: qs<HTMLSelectElement>("#leadAdsOwnerSelect")?.value || "",
+          rotateToken: true,
+        },
+        rotateButton,
+        "令牌已重置，请同步更新中转服务",
+      );
     }
   });
 }

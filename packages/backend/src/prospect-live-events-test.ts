@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { memoryStore } from "./store.js";
 import { readProspectRunFeedMemory } from "./prospect-live-events.js";
-import type {
-  ProspectExecutionAttempt,
-  ProspectSearchRun
-} from "./types.js";
+import type { ProspectExecutionAttempt, ProspectSearchRun } from "./types.js";
 
 const original = {
   runs: structuredClone(memoryStore.prospectSearchRuns),
@@ -17,7 +14,7 @@ const original = {
   processing: structuredClone(memoryStore.prospectCandidateProcessingStates || []),
   missions: structuredClone(memoryStore.prospectSuperSearchMissions),
   rounds: structuredClone(memoryStore.prospectSuperSearchRounds),
-  missionEvents: structuredClone(memoryStore.prospectSuperSearchEvents)
+  missionEvents: structuredClone(memoryStore.prospectSuperSearchEvents),
 };
 
 const now = "2026-07-26T08:00:00.000Z";
@@ -55,8 +52,8 @@ const run: ProspectSearchRun = {
         applicationScenarios: [],
         icpRules: [],
         exclusionRules: [],
-        sourceProviderIds: ["gleif"]
-      }
+        sourceProviderIds: ["gleif"],
+      },
     },
     strategy: {
       id: strategyId,
@@ -77,8 +74,8 @@ const run: ProspectSearchRun = {
         customerTypes: ["distributor"],
         exclusionKeywords: [],
         exclusionDomains: [],
-        timeWindow: { mode: "all", from: "", to: "" }
-      }
+        timeWindow: { mode: "all", from: "", to: "" },
+      },
     },
     resolvedQuery: {
       positiveKeywords: ["pump"],
@@ -90,9 +87,9 @@ const run: ProspectSearchRun = {
       customerTypes: ["distributor"],
       exclusionKeywords: [],
       exclusionDomains: [],
-      timeWindow: { mode: "all", from: "", to: "" }
+      timeWindow: { mode: "all", from: "", to: "" },
     },
-    providerPlan: []
+    providerPlan: [],
   },
   executionSnapshotHash: "e".repeat(64),
   queueBridgeVersion: "v1",
@@ -101,7 +98,7 @@ const run: ProspectSearchRun = {
   createdAt: now,
   updatedAt: now,
   pausedAt: "",
-  cancelledAt: ""
+  cancelledAt: "",
 };
 
 try {
@@ -119,7 +116,7 @@ try {
     fromRevision: 0,
     toRevision: 1,
     reason: "任务事实已创建",
-    createdAt: now
+    createdAt: now,
   });
   memoryStore.prospectExecutionPages.push({
     id: `pep_${randomUUID()}`,
@@ -138,7 +135,7 @@ try {
     invalidCount: 1,
     duplicateCount: 0,
     partial: false,
-    createdAt: now
+    createdAt: now,
   });
   (memoryStore.prospectCandidateProcessingStates ||= []).push({
     hitId: `psrh_${randomUUID()}`,
@@ -150,21 +147,24 @@ try {
     failureCode: "",
     candidateId: `lf_gleif_${randomUUID()}`,
     processedAt: now,
-    updatedAt: now
+    updatedAt: now,
   });
 
   const first = await readProspectRunFeedMemory(memoryStore, {
     teamId,
     runId,
     after: "0",
-    limit: 100
+    limit: 100,
   });
   assert.equal(first.terminal, false);
   assert.deepEqual(
     first.events.map((event) => event.type),
-    ["candidate.persisted", "page.persisted", "run.created"].sort()
+    ["candidate.persisted", "page.persisted", "run.created"].sort(),
   );
-  assert.equal(first.events.every((event, index) => event.sequence === index + 1), true);
+  assert.equal(
+    first.events.every((event, index) => event.sequence === index + 1),
+    true,
+  );
   assert.equal(JSON.stringify(first.events).includes("encrypted"), false);
   assert.equal(JSON.stringify(first.events).includes("apiKey"), false);
 
@@ -173,7 +173,7 @@ try {
     teamId,
     runId,
     after: cursor,
-    limit: 100
+    limit: 100,
   });
   assert.equal(replay.events.length, 0);
 
@@ -203,14 +203,14 @@ try {
     startedAt: now,
     finishedAt: "",
     createdAt: now,
-    version: 1
+    version: 1,
   };
   memoryStore.prospectExecutionAttempts.push(attempt);
   const attemptStarted = await readProspectRunFeedMemory(memoryStore, {
     teamId,
     runId,
     after: cursor,
-    limit: 100
+    limit: 100,
   });
   assert.equal(attemptStarted.events.length, 1);
   assert.equal(attemptStarted.events[0].type, "attempt.request_started");
@@ -226,7 +226,7 @@ try {
     teamId,
     runId,
     after: attemptStarted.events[0].id,
-    limit: 100
+    limit: 100,
   });
   assert.equal(attemptFinished.events.length, 1);
   assert.equal(attemptFinished.events[0].type, "attempt.succeeded");
@@ -239,7 +239,7 @@ try {
     ownerId,
     campaignId,
     strategyId,
-    status: "running"
+    status: "running",
   } as any);
   memoryStore.prospectSuperSearchRounds.push({
     id: `pssr_${randomUUID()}`,
@@ -251,7 +251,7 @@ try {
     roundKind: "deep_mining",
     queryCells: [],
     createdAt: now,
-    completedAt: ""
+    completedAt: "",
   } as any);
   memoryStore.prospectSuperSearchEvents.push({
     id: `psse_${randomUUID()}`,
@@ -262,13 +262,13 @@ try {
     type: "deep_evidence_found",
     message: "归档 2 条可追溯证据",
     metadata: { evidenceCount: 2, candidateId: "candidate-a" },
-    createdAt: "2026-07-26T08:00:02.000Z"
+    createdAt: "2026-07-26T08:00:02.000Z",
   });
   const deepEvent = await readProspectRunFeedMemory(memoryStore, {
     teamId,
     runId,
     after: attemptFinished.events[0].id,
-    limit: 100
+    limit: 100,
   });
   assert.equal(deepEvent.events.length, 1);
   assert.equal(deepEvent.events[0].type, "mission.deep_evidence_found");
@@ -279,7 +279,7 @@ try {
     teamId: "another-team",
     runId,
     after: "0",
-    limit: 100
+    limit: 100,
   });
   assert.equal(hidden.events.length, 0);
 
@@ -288,7 +288,7 @@ try {
     teamId,
     runId,
     after: deepEvent.events[0].id,
-    limit: 100
+    limit: 100,
   });
   assert.equal(terminal.terminal, true);
 
@@ -296,16 +296,44 @@ try {
 } finally {
   memoryStore.prospectSearchRuns.splice(0, memoryStore.prospectSearchRuns.length, ...original.runs);
   memoryStore.prospectRunShards.splice(0, memoryStore.prospectRunShards.length, ...original.shards);
-  memoryStore.prospectRunEvents.splice(0, memoryStore.prospectRunEvents.length, ...original.runEvents);
-  memoryStore.prospectExecutionEvents.splice(0, memoryStore.prospectExecutionEvents.length, ...original.executionEvents);
-  memoryStore.prospectExecutionPages.splice(0, memoryStore.prospectExecutionPages.length, ...original.pages);
-  memoryStore.prospectExecutionAttempts.splice(0, memoryStore.prospectExecutionAttempts.length, ...original.attempts);
+  memoryStore.prospectRunEvents.splice(
+    0,
+    memoryStore.prospectRunEvents.length,
+    ...original.runEvents,
+  );
+  memoryStore.prospectExecutionEvents.splice(
+    0,
+    memoryStore.prospectExecutionEvents.length,
+    ...original.executionEvents,
+  );
+  memoryStore.prospectExecutionPages.splice(
+    0,
+    memoryStore.prospectExecutionPages.length,
+    ...original.pages,
+  );
+  memoryStore.prospectExecutionAttempts.splice(
+    0,
+    memoryStore.prospectExecutionAttempts.length,
+    ...original.attempts,
+  );
   (memoryStore.prospectCandidateProcessingStates ||= []).splice(
     0,
     memoryStore.prospectCandidateProcessingStates!.length,
-    ...original.processing
+    ...original.processing,
   );
-  memoryStore.prospectSuperSearchMissions.splice(0, memoryStore.prospectSuperSearchMissions.length, ...original.missions);
-  memoryStore.prospectSuperSearchRounds.splice(0, memoryStore.prospectSuperSearchRounds.length, ...original.rounds);
-  memoryStore.prospectSuperSearchEvents.splice(0, memoryStore.prospectSuperSearchEvents.length, ...original.missionEvents);
+  memoryStore.prospectSuperSearchMissions.splice(
+    0,
+    memoryStore.prospectSuperSearchMissions.length,
+    ...original.missions,
+  );
+  memoryStore.prospectSuperSearchRounds.splice(
+    0,
+    memoryStore.prospectSuperSearchRounds.length,
+    ...original.rounds,
+  );
+  memoryStore.prospectSuperSearchEvents.splice(
+    0,
+    memoryStore.prospectSuperSearchEvents.length,
+    ...original.missionEvents,
+  );
 }

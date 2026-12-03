@@ -3,7 +3,7 @@ import {
   applyProspectQualificationCommand,
   currentContactabilityDecision,
   prospectCandidateQualificationBasisHash,
-  prospectCandidateQualificationChangedFields
+  prospectCandidateQualificationChangedFields,
 } from "./prospect-qualification.js";
 import {
   approveProspectContactability,
@@ -13,12 +13,12 @@ import {
   prospectQualificationView,
   recordProspectChannelQualification,
   recordProspectCompanyQualification,
-  recordProspectIcpQualification
+  recordProspectIcpQualification,
 } from "./prospect-qualification-workflow.js";
 import {
   assertCrmOutreachEligible,
   assertProspectEmailOutreachEligible,
-  ProspectOutreachEligibilityError
+  ProspectOutreachEligibilityError,
 } from "./prospect-outreach-eligibility.js";
 import { prospectCandidateQualificationCounts } from "./prospect-scorecard.js";
 import { getStore, type CrmStore } from "./store.js";
@@ -30,7 +30,7 @@ import type {
   ProspectCampaignVersion,
   ProspectSearchRun,
   TenantProspect,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 
 process.env.PROSPECT_QUALIFICATION_MASTER_SECRET =
@@ -57,7 +57,7 @@ function fixture() {
     legalName: "Workflow Test Limited",
     normalizedName: "workflow test limited",
     organizationHash: hash(1),
-    createdAt: at(-5)
+    createdAt: at(-5),
   };
   const prospect: TenantProspect = {
     id: prospectId,
@@ -90,7 +90,7 @@ function fixture() {
     eventTailHash: hash(4),
     prospectHash: hash(5),
     createdAt: at(-5),
-    updatedAt: at(-5)
+    updatedAt: at(-5),
   };
   const campaign: ProspectCampaign = {
     id: campaignId,
@@ -103,7 +103,7 @@ function fixture() {
     createdBy: ownerId,
     createdAt: at(-5),
     updatedAt: at(-5),
-    archivedAt: ""
+    archivedAt: "",
   };
   const campaignVersion: ProspectCampaignVersion = {
     id: "campaign-version-workflow",
@@ -118,12 +118,12 @@ function fixture() {
       applicationScenarios: ["industrial retrofit"],
       icpRules: ["Official catalog confirms product match"],
       exclusionRules: [],
-      sourceProviderIds: ["companies_house"]
+      sourceProviderIds: ["companies_house"],
     },
     contentHash: hash(6),
     changeSummary: "Workflow test",
     createdBy: ownerId,
-    createdAt: at(-5)
+    createdAt: at(-5),
   };
   const run = {
     id: "run-workflow",
@@ -134,7 +134,7 @@ function fixture() {
     ownerId,
     status: "succeeded",
     createdAt: at(-4),
-    updatedAt: at(-4)
+    updatedAt: at(-4),
   } as ProspectSearchRun;
   const candidate: WebsiteOpportunity = {
     id: candidateId,
@@ -151,7 +151,7 @@ function fixture() {
     createdAt: at(-4),
     tenantProspectId: prospectId,
     organizationId,
-    outreachState: "uncontacted"
+    outreachState: "uncontacted",
   };
   const store = {
     ...base,
@@ -161,18 +161,20 @@ function fixture() {
     prospectCampaigns: [campaign],
     prospectCampaignVersions: [campaignVersion],
     prospectSearchRuns: [run],
-    prospectCandidateProcessingStates: [{
-      hitId: "hit-workflow",
-      teamId,
-      ownerId,
-      runId: run.id,
-      ledgerId: "ledger-workflow",
-      status: "completed",
-      failureCode: "",
-      candidateId,
-      processedAt: at(-4),
-      updatedAt: at(-4)
-    }],
+    prospectCandidateProcessingStates: [
+      {
+        hitId: "hit-workflow",
+        teamId,
+        ownerId,
+        runId: run.id,
+        ledgerId: "ledger-workflow",
+        status: "completed",
+        failureCode: "",
+        candidateId,
+        processedAt: at(-4),
+        updatedAt: at(-4),
+      },
+    ],
     prospectCoverageEvents: [],
     prospectEvidence: [],
     prospectCandidateQualificationRevisions: [],
@@ -200,7 +202,7 @@ function fixture() {
     async applyProspectQualification(command) {
       return applyProspectQualificationCommand(store, command);
     },
-    setTenantProspectDisposition: undefined
+    setTenantProspectDisposition: undefined,
   } as CrmStore;
   return { store, candidate, prospect, ownerId };
 }
@@ -209,17 +211,17 @@ async function amendCandidateBasis(
   store: CrmStore,
   candidate: WebsiteOpportunity,
   ownerId: string,
-  patch: Partial<Pick<WebsiteOpportunity,
-    "company" | "business" | "country" | "website" | "contact"
-    | "contactInfo" | "description">>,
-  requestId: string
+  patch: Partial<
+    Pick<
+      WebsiteOpportunity,
+      "company" | "business" | "country" | "website" | "contact" | "contactInfo" | "description"
+    >
+  >,
+  requestId: string,
 ) {
   const before = { ...candidate };
   Object.assign(candidate, patch);
-  const changedFields = prospectCandidateQualificationChangedFields(
-    before,
-    candidate
-  );
+  const changedFields = prospectCandidateQualificationChangedFields(before, candidate);
   if (!changedFields.length) return null;
   return store.applyProspectQualification!({
     kind: "amend_candidate_qualification_basis",
@@ -231,7 +233,7 @@ async function amendCandidateBasis(
     candidateId: candidate.id,
     changedFields,
     beforeBasisHash: prospectCandidateQualificationBasisHash(before),
-    afterBasisHash: prospectCandidateQualificationBasisHash(candidate)
+    afterBasisHash: prospectCandidateQualificationBasisHash(candidate),
   });
 }
 
@@ -246,19 +248,21 @@ function icpInput(requestId: string) {
       companyAuthenticity: 15,
       purchasingChannelCapability: 13,
       contactability: 9,
-      freshness: 5
+      freshness: 5,
     },
-    evidence: [{
-      field: "product_match" as const,
-      value: "Official industrial lighting distributor catalog",
-      sourceType: "official_website" as const,
-      providerCode: "official_website_manual_review",
-      sourceRef: "https://workflow.example.test/products",
-      excerpt: "Industrial lighting distribution",
-      observedAt: at(-1),
-      expiresAt: at(30)
-    }],
-    hardGateReasonCodes: []
+    evidence: [
+      {
+        field: "product_match" as const,
+        value: "Official industrial lighting distributor catalog",
+        sourceType: "official_website" as const,
+        providerCode: "official_website_manual_review",
+        sourceRef: "https://workflow.example.test/products",
+        excerpt: "Industrial lighting distribution",
+        observedAt: at(-1),
+        expiresAt: at(30),
+      },
+    ],
+    hardGateReasonCodes: [],
   };
 }
 
@@ -275,22 +279,13 @@ async function approvedFixture() {
     authorityCode: "GB-COMPANIES-HOUSE",
     observedAt: at(-1),
     validUntil: at(90),
-    officialDomain: candidate.website
+    officialDomain: candidate.website,
   });
-  await recordProspectIcpQualification(
-    store,
-    candidate,
-    ownerId,
-    icpInput("workflow-icp-request")
-  );
+  await recordProspectIcpQualification(store, candidate, ownerId, icpInput("workflow-icp-request"));
   const assessment = store.prospectIcpAssessmentSnapshots.at(-1)!;
-  await approveProspectIcpQualification(
-    store,
-    candidate,
-    ownerId,
-    assessment.id,
-    { requestId: "workflow-icp-approval" }
-  );
+  await approveProspectIcpQualification(store, candidate, ownerId, assessment.id, {
+    requestId: "workflow-icp-approval",
+  });
   await recordProspectChannelQualification(store, candidate, ownerId, {
     requestId: "workflow-channel-request",
     contactType: "department",
@@ -310,86 +305,79 @@ async function approvedFixture() {
     verificationReasonCode: "public_channel_confirmed",
     verifiedAt: at(-1),
     expiresAt: at(30),
-    humanConfirmed: true
+    humanConfirmed: true,
   });
   assert.deepEqual(
     prospectCandidateQualificationCounts(store, {
       teamId: candidate.teamId,
       ownerId,
-      candidateIds: new Set([candidate.id])
+      candidateIds: new Set([candidate.id]),
     }),
     { reviewReadyCount: 1, vqaCount: 0 },
-    "verified company, approved ICP and verified channel must enter RRQ before final approval"
+    "verified company, approved ICP and verified channel must enter RRQ before final approval",
   );
   await evaluateProspectContactability(store, candidate, ownerId, {
     requestId: "workflow-contactability-evaluation",
-    channelId: ""
+    channelId: "",
   });
   const eligible = store.prospectContactabilityDecisions.at(-1)!;
   assert.equal(eligible.status, "eligible");
-  await approveProspectContactability(
-    store,
-    candidate,
-    ownerId,
-    eligible.id,
-    { requestId: "workflow-contactability-approval" }
-  );
+  await approveProspectContactability(store, candidate, ownerId, eligible.id, {
+    requestId: "workflow-contactability-approval",
+  });
   assert.deepEqual(
     prospectCandidateQualificationCounts(store, {
       teamId: candidate.teamId,
       ownerId,
-      candidateIds: new Set([candidate.id])
+      candidateIds: new Set([candidate.id]),
     }),
     { reviewReadyCount: 1, vqaCount: 1 },
-    "final approval must retain RRQ and add VQA"
+    "final approval must retain RRQ and add VQA",
   );
   return context;
 }
 
-assert.equal(prospectIcpQualificationSchema.safeParse({
-  requestId: "ai-only-evidence-request",
-  dimensionScores: {
-    productApplicationMatch: 30,
-    customerType: 15,
-    marketCountry: 10,
-    companyAuthenticity: 15,
-    purchasingChannelCapability: 15,
-    contactability: 10,
-    freshness: 5
-  },
-  evidence: [{
-    field: "product_match",
-    value: "AI says this company matches",
-    sourceType: "ai_assisted",
-    providerCode: "ai",
-    sourceRef: "ai://answer",
-    observedAt: at(-1)
-  }]
-}).success, false);
+assert.equal(
+  prospectIcpQualificationSchema.safeParse({
+    requestId: "ai-only-evidence-request",
+    dimensionScores: {
+      productApplicationMatch: 30,
+      customerType: 15,
+      marketCountry: 10,
+      companyAuthenticity: 15,
+      purchasingChannelCapability: 15,
+      contactability: 10,
+      freshness: 5,
+    },
+    evidence: [
+      {
+        field: "product_match",
+        value: "AI says this company matches",
+        sourceType: "ai_assisted",
+        providerCode: "ai",
+        sourceRef: "ai://answer",
+        observedAt: at(-1),
+      },
+    ],
+  }).success,
+  false,
+);
 
 {
   const { store, candidate } = await approvedFixture();
   const view = prospectQualificationView(store, candidate);
-  assert.equal(
-    view.vqaQualified,
-    true,
-    JSON.stringify(view.scorecard, null, 2)
-  );
+  assert.equal(view.vqaQualified, true, JSON.stringify(view.scorecard, null, 2));
   assert.equal(view.nextStep, "ready");
   const eligibility = assertProspectEmailOutreachEligible(
     store,
     candidate,
-    "SALES@WORKFLOW.EXAMPLE.TEST"
+    "SALES@WORKFLOW.EXAMPLE.TEST",
   );
   assert.equal(eligibility.channel.value, "sales@workflow.example.test");
   // 资格审核链已移除：不再校验收件邮箱与批准通道一致，任意邮箱均可发信。
   assert.equal(
-    assertProspectEmailOutreachEligible(
-      store,
-      candidate,
-      "attacker@other.example.test"
-    ).recipient,
-    "attacker@other.example.test"
+    assertProspectEmailOutreachEligible(store, candidate, "attacker@other.example.test").recipient,
+    "attacker@other.example.test",
   );
 
   const lead: Lead = {
@@ -417,7 +405,7 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
     sourceCampaign: "campaign-workflow",
     externalId: candidate.tenantProspectId!,
     sourceUrl: candidate.website,
-    createdAt: at(0)
+    createdAt: at(0),
   };
   candidate.leadId = lead.id;
   store.leads.push(lead);
@@ -433,18 +421,21 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
     receivedAt: at(0),
     rawPayload: JSON.stringify({ prospectId: candidate.tenantProspectId }),
     ownerId: candidate.ownerId,
-    teamId: candidate.teamId
+    teamId: candidate.teamId,
   });
   const formalProspect = store.tenantProspects[0]!;
   formalProspect.status = "converted";
   formalProspect.queueState = "converted";
   formalProspect.leadId = lead.id;
-  assert.equal(assertCrmOutreachEligible(store, {
-    target: { entityType: "lead", entity: lead },
-    actorId: lead.ownerId,
-    channel: "email",
-    recipient: lead.email
-  }).mode, "prospect_managed");
+  assert.equal(
+    assertCrmOutreachEligible(store, {
+      target: { entityType: "lead", entity: lead },
+      actorId: lead.ownerId,
+      channel: "email",
+      recipient: lead.email,
+    }).mode,
+    "prospect_managed",
+  );
 
   const customer: Customer = {
     id: "customer-workflow",
@@ -464,7 +455,7 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
     defaultPortDischarge: "",
     defaultIncoterm: "",
     defaultPaymentTerm: "",
-    poolStatus: "owned"
+    poolStatus: "owned",
   };
   candidate.customerId = customer.id;
   store.customers.push(customer);
@@ -483,14 +474,17 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
     mode: "create_new",
     processingKeyHash: hash(20),
     requestHash: hash(21),
-    createdAt: at(0)
+    createdAt: at(0),
   });
-  assert.equal(assertCrmOutreachEligible(store, {
-    target: { entityType: "customer", entity: customer },
-    actorId: customer.ownerId,
-    channel: "email",
-    recipient: candidate.contactInfo
-  }).mode, "prospect_managed");
+  assert.equal(
+    assertCrmOutreachEligible(store, {
+      target: { entityType: "customer", entity: customer },
+      actorId: customer.ownerId,
+      channel: "email",
+      recipient: candidate.contactInfo,
+    }).mode,
+    "prospect_managed",
+  );
 }
 
 {
@@ -499,18 +493,14 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
   prospect.queueState = "suppressed";
   prospect.exclusionMode = "permanent";
   assert.throws(
-    () => assertProspectEmailOutreachEligible(
-      store,
-      candidate,
-      candidate.contactInfo
-    ),
+    () => assertProspectEmailOutreachEligible(store, candidate, candidate.contactInfo),
     (error: unknown) =>
-      error instanceof ProspectOutreachEligibilityError
-      && error.code === "PROSPECT_OUTREACH_DO_NOT_CONTACT"
+      error instanceof ProspectOutreachEligibilityError &&
+      error.code === "PROSPECT_OUTREACH_DO_NOT_CONTACT",
   );
   assert.equal(
     prospectQualificationView(store, candidate).scorecard?.contactReadiness.status,
-    "blocked"
+    "blocked",
   );
 }
 
@@ -524,28 +514,19 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
     campaignId: approved.campaignId,
     campaignVersion: approved.campaignVersion,
     channelId: approved.channelId,
-    at: at(31)
+    at: at(31),
   });
-  assert.equal(
-    expiredDecision?.status,
-    "stale",
-    JSON.stringify(expiredDecision, null, 2)
-  );
+  assert.equal(expiredDecision?.status, "stale", JSON.stringify(expiredDecision, null, 2));
   const expiredView = prospectQualificationView(store, candidate, at(31));
   assert.equal(
     expiredView.scorecard?.vqa.qualified,
     false,
-    JSON.stringify(expiredView.scorecard, null, 2)
+    JSON.stringify(expiredView.scorecard, null, 2),
   );
   // 资格审核链已移除：批准过期不再阻断发信。
   assert.equal(
-    assertProspectEmailOutreachEligible(
-      store,
-      candidate,
-      candidate.contactInfo,
-      at(31)
-    ).recipient,
-    candidate.contactInfo
+    assertProspectEmailOutreachEligible(store, candidate, candidate.contactInfo, at(31)).recipient,
+    candidate.contactInfo,
   );
 }
 
@@ -564,32 +545,33 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
     providerCode: "outreach_delivery",
     reasonCode: "smtp_bounce",
     verifiedAt: at(1),
-    createdAt: at(1)
+    createdAt: at(1),
   });
   // 资格审核链已移除：通道退信不再阻断发信（改由回复/退信监测处理）。
   assert.equal(
-    assertProspectEmailOutreachEligible(
-      store,
-      candidate,
-      candidate.contactInfo,
-      at(2)
-    ).recipient,
-    candidate.contactInfo
+    assertProspectEmailOutreachEligible(store, candidate, candidate.contactInfo, at(2)).recipient,
+    candidate.contactInfo,
   );
 }
 
 {
   const { store, candidate, ownerId } = await approvedFixture();
-  await amendCandidateBasis(store, candidate, ownerId, {
-    company: "Workflow Test Holdings Limited"
-  }, "workflow-amend-company");
+  await amendCandidateBasis(
+    store,
+    candidate,
+    ownerId,
+    {
+      company: "Workflow Test Holdings Limited",
+    },
+    "workflow-amend-company",
+  );
   const view = prospectQualificationView(store, candidate);
   assert.equal(view.vqaQualified, false);
   assert.deepEqual(view.stageCurrency, {
     company: false,
     icp: false,
     channel: false,
-    contactability: false
+    contactability: false,
   });
   assert.equal(view.nextStep, "verify_company");
 }
@@ -597,22 +579,34 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
 {
   const { store, candidate, ownerId } = await approvedFixture();
   const originalBusiness = candidate.business;
-  await amendCandidateBasis(store, candidate, ownerId, {
-    business: "Industrial automation distributor"
-  }, "workflow-amend-business");
+  await amendCandidateBasis(
+    store,
+    candidate,
+    ownerId,
+    {
+      business: "Industrial automation distributor",
+    },
+    "workflow-amend-business",
+  );
   let view = prospectQualificationView(store, candidate);
   assert.equal(view.vqaQualified, false);
   assert.deepEqual(view.stageCurrency, {
     company: true,
     icp: false,
     channel: true,
-    contactability: false
+    contactability: false,
   });
   assert.equal(view.nextStep, "assess_icp");
 
-  await amendCandidateBasis(store, candidate, ownerId, {
-    business: originalBusiness
-  }, "workflow-revert-business");
+  await amendCandidateBasis(
+    store,
+    candidate,
+    ownerId,
+    {
+      business: originalBusiness,
+    },
+    "workflow-revert-business",
+  );
   view = prospectQualificationView(store, candidate);
   assert.equal(view.vqaQualified, false, "restoring old text must not revive approval");
   assert.equal(view.stageCurrency.icp, false);
@@ -623,16 +617,12 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
     store,
     candidate,
     ownerId,
-    icpInput("workflow-requalified-icp")
+    icpInput("workflow-requalified-icp"),
   );
   const assessment = store.prospectIcpAssessmentSnapshots.at(-1)!;
-  await approveProspectIcpQualification(
-    store,
-    candidate,
-    ownerId,
-    assessment.id,
-    { requestId: "workflow-requalified-icp-approval" }
-  );
+  await approveProspectIcpQualification(store, candidate, ownerId, assessment.id, {
+    requestId: "workflow-requalified-icp-approval",
+  });
   view = prospectQualificationView(store, candidate);
   assert.equal(view.stageCurrency.icp, true);
   assert.equal(view.stageCurrency.contactability, false);
@@ -640,17 +630,13 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
 
   await evaluateProspectContactability(store, candidate, ownerId, {
     requestId: "workflow-requalified-contactability",
-    channelId: ""
+    channelId: "",
   });
   const decision = store.prospectContactabilityDecisions.at(-1)!;
   assert.equal(decision.status, "eligible");
-  await approveProspectContactability(
-    store,
-    candidate,
-    ownerId,
-    decision.id,
-    { requestId: "workflow-requalified-contactability-approval" }
-  );
+  await approveProspectContactability(store, candidate, ownerId, decision.id, {
+    requestId: "workflow-requalified-contactability-approval",
+  });
   view = prospectQualificationView(store, candidate);
   assert.equal(view.stageCurrency.contactability, true);
   assert.equal(view.vqaQualified, true);
@@ -658,16 +644,22 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
 
 {
   const { store, candidate, ownerId } = await approvedFixture();
-  await amendCandidateBasis(store, candidate, ownerId, {
-    contactInfo: "new.sales@workflow.example.test"
-  }, "workflow-amend-channel");
+  await amendCandidateBasis(
+    store,
+    candidate,
+    ownerId,
+    {
+      contactInfo: "new.sales@workflow.example.test",
+    },
+    "workflow-amend-channel",
+  );
   const view = prospectQualificationView(store, candidate);
   assert.equal(view.vqaQualified, false);
   assert.deepEqual(view.stageCurrency, {
     company: true,
     icp: true,
     channel: false,
-    contactability: false
+    contactability: false,
   });
   assert.equal(view.nextStep, "verify_channel");
 }
@@ -675,18 +667,20 @@ assert.equal(prospectIcpQualificationSchema.safeParse({
 {
   const { store, candidate, ownerId } = await approvedFixture();
   const beforeHash = prospectCandidateQualificationBasisHash(candidate);
-  const beforeRevisionCount =
-    store.prospectCandidateQualificationRevisions.length;
-  const result = await amendCandidateBasis(store, candidate, ownerId, {
-    company: `  ${candidate.company.toLocaleUpperCase("en-US")}  `,
-    website: "HTTPS://WWW.WORKFLOW.EXAMPLE.TEST"
-  }, "workflow-normalized-equivalent");
+  const beforeRevisionCount = store.prospectCandidateQualificationRevisions.length;
+  const result = await amendCandidateBasis(
+    store,
+    candidate,
+    ownerId,
+    {
+      company: `  ${candidate.company.toLocaleUpperCase("en-US")}  `,
+      website: "HTTPS://WWW.WORKFLOW.EXAMPLE.TEST",
+    },
+    "workflow-normalized-equivalent",
+  );
   assert.equal(result, null);
   assert.equal(prospectCandidateQualificationBasisHash(candidate), beforeHash);
-  assert.equal(
-    store.prospectCandidateQualificationRevisions.length,
-    beforeRevisionCount
-  );
+  assert.equal(store.prospectCandidateQualificationRevisions.length, beforeRevisionCount);
   assert.equal(prospectQualificationView(store, candidate).vqaQualified, true);
 }
 

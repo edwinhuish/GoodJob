@@ -14,7 +14,7 @@ import {
   resolveCliBinary,
   resolveSkillsDirs,
   sanitizeCliEffort,
-  sanitizeCliModel
+  sanitizeCliModel,
 } from "../src/server/services/cli-engine";
 
 /**
@@ -121,22 +121,42 @@ describe("CLI 子进程环境", () => {
       NODE_OPTIONS: "--require /tmp/patch.cjs",
       ELECTRON_RUN_AS_NODE: "1",
       BASH_ENV: "/tmp/host.sh",
-      TRACEPARENT: "00-abc-def-01"
+      TRACEPARENT: "00-abc-def-01",
     });
 
     for (const key of [
-      "SERVER__HOST", "SERVER__PORT", "CODEBUDDY_CONFIG_DIR", "CODEBUDDY_HOST", "CODEBUDDY_GATEWAY_AUTH",
-      "CODEBUDDY_API_KEY_HELPER_DISABLED", "CODEBUDDY_INTERNET_ENVIRONMENT", "WORKBUDDY_PAC_RPC_SOCKET",
-      "WORKBUDDY_PAC_RPC_TOKEN", "CODEBUDDY_IDE_PORT", "CODEBUDDY_SERVICE_PROXY_URL", "CODEBUDDY_MCP_CONFIG",
-      "CODEBUDDY_SESSION_ID", "CODEBUDDY_SAFE_DELETE_TOKEN", "CODEBUDDY_SANDBOX_ROOT", "CLIENT_INFO_OS",
-      "NODE_OPTIONS", "ELECTRON_RUN_AS_NODE", "BASH_ENV", "TRACEPARENT"
+      "SERVER__HOST",
+      "SERVER__PORT",
+      "CODEBUDDY_CONFIG_DIR",
+      "CODEBUDDY_HOST",
+      "CODEBUDDY_GATEWAY_AUTH",
+      "CODEBUDDY_API_KEY_HELPER_DISABLED",
+      "CODEBUDDY_INTERNET_ENVIRONMENT",
+      "WORKBUDDY_PAC_RPC_SOCKET",
+      "WORKBUDDY_PAC_RPC_TOKEN",
+      "CODEBUDDY_IDE_PORT",
+      "CODEBUDDY_SERVICE_PROXY_URL",
+      "CODEBUDDY_MCP_CONFIG",
+      "CODEBUDDY_SESSION_ID",
+      "CODEBUDDY_SAFE_DELETE_TOKEN",
+      "CODEBUDDY_SANDBOX_ROOT",
+      "CLIENT_INFO_OS",
+      "NODE_OPTIONS",
+      "ELECTRON_RUN_AS_NODE",
+      "BASH_ENV",
+      "TRACEPARENT",
     ]) {
       expect(environment[key], `${key} 必须被剥掉`).toBeUndefined();
     }
     // 无关变量必须原样保留，否则 CLI 读不到自己的登录凭据目录。
     expect(environment.PATH).toBe("/usr/bin");
     expect(environment.HOME).toBe("/Users/someone");
-    expect(environment).toMatchObject({ NO_COLOR: "1", FORCE_COLOR: "0", NO_PROXY: "*", no_proxy: "*" });
+    expect(environment).toMatchObject({
+      NO_COLOR: "1",
+      FORCE_COLOR: "0",
+      NO_PROXY: "*",
+      no_proxy: "*",
+    });
   });
 
   it("只剥指向本机的代理，保留真正的远程出网代理", () => {
@@ -145,7 +165,7 @@ describe("CLI 子进程环境", () => {
       HTTPS_PROXY: "http://localhost:7897",
       ALL_PROXY: "http://[::1]:1080",
       http_proxy: "http://proxy.corp.example:8080",
-      https_proxy: "socks5://proxy.corp.example:1080"
+      https_proxy: "socks5://proxy.corp.example:1080",
     });
     expect(environment.HTTP_PROXY).toBeUndefined();
     expect(environment.HTTPS_PROXY).toBeUndefined();
@@ -167,11 +187,16 @@ describe("CLI 子进程环境", () => {
       WORKBUDDY_STARTUP_PID: "123",
       CLAUDE_PROJECT_DIR: "/tmp/proj",
       // 插件自己下发的技能目录不属于「宿主残留」——它由 childEnvironment() 在剥离之后设置。
-      CODEBUDDY_SESSION_SKILL_DIRS: "/tmp/skills"
+      CODEBUDDY_SESSION_SKILL_DIRS: "/tmp/skills",
     });
     for (const key of [
-      "CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS", "CODEBUDDY_CURRENT_MODEL_ID", "CODEBUDDY_QIMEI36",
-      "CODEBUDDY_TOOL_CALL_ID", "CODEBUDDY_PROJECT_DIR", "WORKBUDDY_STARTUP_PID", "CLAUDE_PROJECT_DIR"
+      "CODEBUDDY_CODE_EXPERIMENTAL_AGENT_TEAMS",
+      "CODEBUDDY_CURRENT_MODEL_ID",
+      "CODEBUDDY_QIMEI36",
+      "CODEBUDDY_TOOL_CALL_ID",
+      "CODEBUDDY_PROJECT_DIR",
+      "WORKBUDDY_STARTUP_PID",
+      "CLAUDE_PROJECT_DIR",
     ]) {
       expect(environment[key], `${key} 必须被剥掉`).toBeUndefined();
     }
@@ -202,16 +227,36 @@ describe("stream-json 解析", () => {
   it("从 system 事件取自报模型，从 result 事件取终态文本", () => {
     const parsed = parseCliStream([
       JSON.stringify({ type: "system", subtype: "init", session_id: "s1", model: "glm-5.3" }),
-      JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "hello" }] } }),
-      JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "{\"reply\":\"hi\"}", session_id: "s1" })
+      JSON.stringify({
+        type: "assistant",
+        message: { content: [{ type: "text", text: "hello" }] },
+      }),
+      JSON.stringify({
+        type: "result",
+        subtype: "success",
+        is_error: false,
+        result: '{"reply":"hi"}',
+        session_id: "s1",
+      }),
     ]);
-    expect(parsed).toMatchObject({ model: "glm-5.3", sessionId: "s1", failed: false, text: "{\"reply\":\"hi\"}" });
+    expect(parsed).toMatchObject({
+      model: "glm-5.3",
+      sessionId: "s1",
+      failed: false,
+      text: '{"reply":"hi"}',
+    });
   });
 
   it("没有 result 事件时退到逐条累积的正文", () => {
     const parsed = parseCliStream([
-      JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "part-1" }] } }),
-      JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "part-2" }] } })
+      JSON.stringify({
+        type: "assistant",
+        message: { content: [{ type: "text", text: "part-1" }] },
+      }),
+      JSON.stringify({
+        type: "assistant",
+        message: { content: [{ type: "text", text: "part-2" }] },
+      }),
     ]);
     expect(parsed.text).toBe("part-1\n\npart-2");
     expect(parsed.failed).toBe(false);
@@ -219,7 +264,12 @@ describe("stream-json 解析", () => {
 
   it("未登录时失败原因只在 errors 数组里，必须兜底到它（退出码是 0）", () => {
     const parsed = parseCliStream([
-      JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true, errors: ["Authentication required. Please use /login"] })
+      JSON.stringify({
+        type: "result",
+        subtype: "error_during_execution",
+        is_error: true,
+        errors: ["Authentication required. Please use /login"],
+      }),
     ]);
     expect(parsed.failed).toBe(true);
     expect(parsed.error).toContain("Authentication required");
@@ -228,8 +278,11 @@ describe("stream-json 解析", () => {
   it("忽略非 JSON 行与工具调用事件，不让它们污染回复正文", () => {
     const parsed = parseCliStream([
       "warning: remote config unavailable",
-      JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "Grep", input: { pattern: "x" } }] } }),
-      JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "final" })
+      JSON.stringify({
+        type: "assistant",
+        message: { content: [{ type: "tool_use", name: "Grep", input: { pattern: "x" } }] },
+      }),
+      JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "final" }),
     ]);
     expect(parsed.text).toBe("final");
     expect(parsed.error).toBe("");
@@ -240,10 +293,18 @@ describe("CliEngine 探测", () => {
   it("假 CLI 报出版本号即视为可用；路径不存在时给出可读原因", async () => {
     const engine = new CliEngine({ binary: fakeCli, workspacePath: directory });
     const status = await engine.status();
-    expect(status).toMatchObject({ available: true, binary: fakeCli, version: "2.161.4 (fake)", reason: "" });
+    expect(status).toMatchObject({
+      available: true,
+      binary: fakeCli,
+      version: "2.161.4 (fake)",
+      reason: "",
+    });
     expect(status.models).toContain(CLI_MODEL_DEFAULT);
 
-    const missing = new CliEngine({ binary: path.join(directory, "not-here"), workspacePath: directory });
+    const missing = new CliEngine({
+      binary: path.join(directory, "not-here"),
+      workspacePath: directory,
+    });
     const missingStatus = await missing.status();
     expect(missingStatus.available).toBe(false);
     expect(missingStatus.reason).toContain("未找到可执行文件");
@@ -331,7 +392,10 @@ describe("自动回复技能装载", () => {
 
   it("技能目录名与 frontmatter 的 name 必须逐字一致", async () => {
     // 目录名与 name 不一致时 CLI 不会报错，只是找不到这个技能——最难查的一类失败。
-    const content = await readFile(path.join(resolveSkillsDirs(""), AUTO_REPLY_SKILL, "SKILL.md"), "utf8");
+    const content = await readFile(
+      path.join(resolveSkillsDirs(""), AUTO_REPLY_SKILL, "SKILL.md"),
+      "utf8",
+    );
     const name = /^---\n[\s\S]*?^name:\s*(\S+)\s*$/mu.exec(content)?.[1];
     expect(name).toBe(AUTO_REPLY_SKILL);
     expect(content).toContain("description:");
@@ -347,7 +411,10 @@ describe("自动回复技能装载", () => {
     await mkdir(path.join(scratch, "not-a-skill"), { recursive: true });
     await writeFile(path.join(scratch, "other.txt"), "x");
     await mkdir(path.join(scratch, "real-skill"), { recursive: true });
-    await writeFile(path.join(scratch, "real-skill", "SKILL.md"), "---\nname: real-skill\ndescription: d\n---\n");
+    await writeFile(
+      path.join(scratch, "real-skill", "SKILL.md"),
+      "---\nname: real-skill\ndescription: d\n---\n",
+    );
     expect(listInstalledSkills(scratch)).toEqual(["real-skill"]);
     expect(listInstalledSkills("")).toEqual([]);
   });
@@ -361,7 +428,11 @@ describe("自动回复技能装载", () => {
   it("把技能扫描目录真的下发给 CLI 子进程", async () => {
     process.env.FAKE_CLI_MODE = "env-dump";
     try {
-      const engine = new CliEngine({ binary: fakeCli, workspacePath: directory, skillsDirs: "/srv/shared-skills" });
+      const engine = new CliEngine({
+        binary: fakeCli,
+        workspacePath: directory,
+        skillsDirs: "/srv/shared-skills",
+      });
       const result = await engine.run({ prompt: "hi" });
       expect(JSON.parse(result.text)).toMatchObject({ skillsDirs: "/srv/shared-skills" });
       expect((await engine.status()).skillsDirs).toBe("/srv/shared-skills");

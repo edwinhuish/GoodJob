@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {
   buildProspectProviderResolvedQueries,
   planProspectSearchRound,
-  validateProspectSearchQueryPlan
+  validateProspectSearchQueryPlan,
 } from "./prospect-search-planner.js";
 import { prospectSuperSearchConvergenceReason } from "./prospect-super-search.js";
 import { probableOfficialWebsite } from "./lead-providers.js";
@@ -12,12 +12,12 @@ import {
   planProspectDeepMiningRound,
   selectNextDeepMiningTask,
   settleDeepMiningRound,
-  synchronizeDeepMiningCandidates
+  synchronizeDeepMiningCandidates,
 } from "./prospect-deep-mining.js";
 import type {
   ProspectResolvedQuerySnapshot,
   ProspectSuperSearchMission,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 
 const query: ProspectResolvedQuerySnapshot = {
@@ -30,7 +30,7 @@ const query: ProspectResolvedQuerySnapshot = {
   customerTypes: ["distributor"],
   exclusionKeywords: [],
   exclusionDomains: [],
-  timeWindow: { mode: "all", from: "", to: "" }
+  timeWindow: { mode: "all", from: "", to: "" },
 };
 
 function evidence(providerId: string, sourceUrl: string, payloadHash: string, summary: string) {
@@ -48,7 +48,7 @@ function evidence(providerId: string, sourceUrl: string, payloadHash: string, su
     catalogPolicyVersion: "test-v1",
     sourceLevel: "public",
     fieldAuthority: { officialWebsite: "official" as const },
-    retentionPolicyRef: "test"
+    retentionPolicyRef: "test",
   };
 }
 
@@ -67,7 +67,16 @@ function candidate(id: string, teamId = "team_a", score = 70, source = true): We
     status: "preview",
     createdAt: "2026-07-31T00:00:00.000Z",
     source: "web_search",
-    sourceEvidence: source ? [evidence("web_search", `https://${id}.example.com/products`, `${id}-hash`, "authorized distributor and supplier relationship")] : [],
+    sourceEvidence: source
+      ? [
+          evidence(
+            "web_search",
+            `https://${id}.example.com/products`,
+            `${id}-hash`,
+            "authorized distributor and supplier relationship",
+          ),
+        ]
+      : [],
     scorecard: {
       version: "prospect-scorecard-v1",
       generatedAt: "2026-07-31T00:00:00.000Z",
@@ -75,8 +84,8 @@ function candidate(id: string, teamId = "team_a", score = 70, source = true): We
       icpMatch: { score, status: "partial", reasonCodes: [], evidenceRefs: [] },
       contactReadiness: { score: 55, status: "partial", reasonCodes: [], evidenceRefs: [] },
       actionPriority: { score, status: "partial", reasonCodes: [], evidenceRefs: [] },
-      vqa: { qualified: false, reasonCodes: [] }
-    }
+      vqa: { qualified: false, reasonCodes: [] },
+    },
   };
 }
 
@@ -112,7 +121,10 @@ function mission(depth: "balanced" | "deep" | "extreme" = "deep"): ProspectSuper
     createdBy: "owner_a",
     createdAt: "2026-07-31T00:00:00.000Z",
     updatedAt: "2026-07-31T00:00:00.000Z",
-    deepMining: createProspectDeepMiningState(depth, depth === "balanced" ? 4 : depth === "deep" ? 8 : 16)
+    deepMining: createProspectDeepMiningState(
+      depth,
+      depth === "balanced" ? 4 : depth === "deep" ? 8 : 16,
+    ),
   };
 }
 
@@ -126,31 +138,37 @@ function baseStore(m: ProspectSuperSearchMission) {
     prospectVerificationReports: [],
     prospectIcpAssessmentSnapshots: [],
     prospectContactabilityDecisions: [],
-    companyVerificationSnapshots: []
+    companyVerificationSnapshots: [],
   } as any;
 }
 
 function run() {
   assert.equal(
     probableOfficialWebsite("https://www.example.com/products/industrial-pumps?ref=search"),
-    "https://www.example.com"
+    "https://www.example.com",
   );
   assert.equal(
     webDiscoveryWebsite("web", "https://www.example.com/products/industrial-pumps"),
-    "https://www.example.com"
+    "https://www.example.com",
   );
   assert.equal(webDiscoveryWebsite("company", "https://registry.example/record/1"), "");
   const providerQueries = buildProspectProviderResolvedQueries({
     resolvedQuery: query,
-    providerIds: ["web_search", "google_places", "procurement_tenders", "companies_house", "ai_search"],
+    providerIds: [
+      "web_search",
+      "google_places",
+      "procurement_tenders",
+      "companies_house",
+      "ai_search",
+    ],
     providerKinds: {
       web_search: "web",
       google_places: "maps",
       procurement_tenders: "procurement",
       companies_house: "registry",
-      ai_search: "ai"
+      ai_search: "ai",
     },
-    focusCompany: "Root Pumps"
+    focusCompany: "Root Pumps",
   });
   assert.notDeepEqual(providerQueries.web_search, providerQueries.google_places);
   assert.match(providerQueries.google_places.purchaseScenarioTerms.join(" "), /distributor/);
@@ -164,23 +182,30 @@ function run() {
     maxRounds: 4,
     depth: "balanced",
     providerIds: ["web_search", "google_places"],
-    providerKinds: { web_search: "web", google_places: "maps" }
+    providerKinds: { web_search: "web", google_places: "maps" },
   });
   assert.ok(plan.providerResolvedQueries.google_places);
   assert.notEqual(plan.queryCells[0]?.queryText, plan.queryCells[1]?.queryText);
   validateProspectSearchQueryPlan({
     metadata: plan.metadata,
     resolvedQuery: plan.resolvedQuery,
-    providerResolvedQueries: plan.providerResolvedQueries
+    providerResolvedQueries: plan.providerResolvedQueries,
   });
-  assert.throws(() => validateProspectSearchQueryPlan({
-    metadata: plan.metadata,
-    resolvedQuery: plan.resolvedQuery,
-    providerResolvedQueries: {
-      ...plan.providerResolvedQueries,
-      web_search: { ...plan.providerResolvedQueries.web_search!, positiveKeywords: ["tampered"] }
-    }
-  }), /完整性校验失败/u);
+  assert.throws(
+    () =>
+      validateProspectSearchQueryPlan({
+        metadata: plan.metadata,
+        resolvedQuery: plan.resolvedQuery,
+        providerResolvedQueries: {
+          ...plan.providerResolvedQueries,
+          web_search: {
+            ...plan.providerResolvedQueries.web_search!,
+            positiveKeywords: ["tampered"],
+          },
+        },
+      }),
+    /完整性校验失败/u,
+  );
 
   const depthLimit = createProspectDeepMiningState("balanced", 4);
   depthLimit.tasks.push({
@@ -201,7 +226,7 @@ function run() {
     stopReason: "",
     createdAt: "2026-07-31T00:00:00.000Z",
     startedAt: "",
-    completedAt: ""
+    completedAt: "",
   });
   assert.equal(selectNextDeepMiningTask(depthLimit), undefined);
 
@@ -217,7 +242,7 @@ function run() {
     candidate: store.websiteOpportunities[0],
     baseQuery: query,
     providerIds: ["web_search"],
-    providerKinds: { web_search: "web" }
+    providerKinds: { web_search: "web" },
   });
   assert.equal(deepPlan.metadata.theme, "deep_candidate");
   assert.match(deepPlan.queryCells[0]!.queryText, /root pumps/);
@@ -236,7 +261,7 @@ function run() {
     failureCode: "",
     candidateId: "child",
     processedAt: "2026-07-31T00:00:00.000Z",
-    updatedAt: "2026-07-31T00:00:00.000Z"
+    updatedAt: "2026-07-31T00:00:00.000Z",
   });
   const settled = settleDeepMiningRound(store, m, {
     id: "round",
@@ -259,14 +284,23 @@ function run() {
     decision: "pending",
     decisionReason: "",
     createdAt: "2026-07-31T00:00:00.000Z",
-    completedAt: "2026-07-31T00:00:01.000Z"
+    completedAt: "2026-07-31T00:00:01.000Z",
   });
   assert.equal(settled.newNodes, 1);
   assert.equal(settled.relations, 1);
   assert.equal(m.deepMining?.summary.evidenceCount, 1);
   assert.equal(m.deepMining?.edges[0]?.relationType, "brand_distributor");
-  assert.equal(m.deepMining?.tasks.filter((item) => item.rootCandidateId === "root" && item.candidateId === "child").length, 1);
-  assert.equal(selectNextDeepMiningTask(m.deepMining!)?.depth, 1, "new relationship nodes should be recursively mined before untouched roots");
+  assert.equal(
+    m.deepMining?.tasks.filter(
+      (item) => item.rootCandidateId === "root" && item.candidateId === "child",
+    ).length,
+    1,
+  );
+  assert.equal(
+    selectNextDeepMiningTask(m.deepMining!)?.depth,
+    1,
+    "new relationship nodes should be recursively mined before untouched roots",
+  );
 
   const before = m.deepMining?.summary.evidenceCount;
   task!.status = "searching";
@@ -293,7 +327,7 @@ function run() {
     decision: "pending",
     decisionReason: "",
     createdAt: "2026-07-31T00:00:00.000Z",
-    completedAt: "2026-07-31T00:00:01.000Z"
+    completedAt: "2026-07-31T00:00:01.000Z",
   });
   assert.equal(second.evidence, 0);
   assert.equal(m.deepMining?.summary.evidenceCount, before);
@@ -301,7 +335,10 @@ function run() {
   const isolated = candidate("team-b-child", "team_b");
   store.websiteOpportunities.push(isolated);
   assert.equal(synchronizeDeepMiningCandidates(store, m, [isolated.id]), 0);
-  assert.equal(m.deepMining?.nodes.some((node) => node.candidateId === isolated.id), false);
+  assert.equal(
+    m.deepMining?.nodes.some((node) => node.candidateId === isolated.id),
+    false,
+  );
 
   const noSource = candidate("no-source", "team_a", 90, false);
   store.websiteOpportunities.push(noSource);
@@ -312,7 +349,7 @@ function run() {
     candidateId: "root",
     nodeId: m.deepMining!.nodes.find((node) => node.candidateId === "root")!.id,
     runId: "pr_no-source",
-    status: "searching" as const
+    status: "searching" as const,
   };
   m.deepMining!.tasks.push(taskNoSource);
   m.deepMining!.activeTaskId = taskNoSource.id;
@@ -326,7 +363,7 @@ function run() {
     failureCode: "",
     candidateId: "no-source",
     processedAt: "2026-07-31T00:00:00.000Z",
-    updatedAt: "2026-07-31T00:00:00.000Z"
+    updatedAt: "2026-07-31T00:00:00.000Z",
   });
   const rejected = settleDeepMiningRound(store, m, {
     id: "round-no-source",
@@ -349,7 +386,7 @@ function run() {
     decision: "pending",
     decisionReason: "",
     createdAt: "2026-07-31T00:00:00.000Z",
-    completedAt: "2026-07-31T00:00:01.000Z"
+    completedAt: "2026-07-31T00:00:01.000Z",
   });
   assert.equal(rejected.newNodes, 0);
   assert.equal(m.deepMining?.nodes.length, beforeNodes);
@@ -365,11 +402,11 @@ function run() {
   const completionStore = {
     prospectSuperSearchRounds: [],
     prospectCandidateProcessingStates: [],
-    websiteOpportunities: []
+    websiteOpportunities: [],
   } as any;
   assert.match(
     prospectSuperSearchConvergenceReason(completionStore, completedMission),
-    /目标候选数量/u
+    /目标候选数量/u,
   );
 
   console.log("prospect-deep-mining-test: ok");

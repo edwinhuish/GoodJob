@@ -7,13 +7,10 @@ import {
   organizationIdentityConflictEtag,
   organizationIdentityConflictReviewHash,
   type ReviewOrganizationIdentityConflictInput,
-  type ReviewOrganizationIdentityConflictResult
+  type ReviewOrganizationIdentityConflictResult,
 } from "./organization-identity-conflict-review.js";
 import type { CrmStore } from "./store.js";
-import type {
-  OrganizationCanonicalMapping,
-  OrganizationIdentityConflictReview
-} from "./types.js";
+import type { OrganizationCanonicalMapping, OrganizationIdentityConflictReview } from "./types.js";
 
 type QuerySource = Pick<mysql.Pool | mysql.PoolConnection, "query">;
 
@@ -30,11 +27,7 @@ function iso(value: unknown) {
   return date.toISOString();
 }
 
-async function rows<T>(
-  source: QuerySource,
-  sql: string,
-  values: unknown[] = []
-) {
+async function rows<T>(source: QuerySource, sql: string, values: unknown[] = []) {
   const [result] = await source.query(sql, values);
   return result as T[];
 }
@@ -55,9 +48,7 @@ function verifyMapping(mapping: OrganizationCanonicalMapping) {
   return mapping;
 }
 
-export async function ensureOrganizationIdentityConflictReviewSchema(
-  pool: mysql.Pool
-) {
+export async function ensureOrganizationIdentityConflictReviewSchema(pool: mysql.Pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS organization_identity_conflict_reviews (
       id VARCHAR(90) PRIMARY KEY,
@@ -120,7 +111,7 @@ export async function ensureOrganizationIdentityConflictReviewSchema(
 
 export async function loadOrganizationIdentityConflictReviewState(
   source: QuerySource,
-  teamId?: string
+  teamId?: string,
 ): Promise<OrganizationIdentityConflictReviewState> {
   const where = teamId ? " WHERE team_id = ?" : "";
   const values = teamId ? [teamId] : [];
@@ -129,85 +120,80 @@ export async function loadOrganizationIdentityConflictReviewState(
       source,
       `SELECT * FROM organization_identity_conflict_reviews${where}
        ORDER BY team_id, created_at, id`,
-      values
+      values,
     ),
     rows<Record<string, unknown>>(
       source,
       `SELECT * FROM organization_canonical_mappings${where}
        ORDER BY team_id, created_at, id`,
-      values
-    )
+      values,
+    ),
   ]);
-  const reviews = reviewRows.map((row) => verifyReview({
-    id: String(row.id),
-    conflictId: String(row.conflict_id),
-    teamId: String(row.team_id),
-    action: String(row.action) as OrganizationIdentityConflictReview["action"],
-    canonicalOrganizationId: String(row.canonical_organization_id),
-    note: String(row.note),
-    reviewedBy: String(row.reviewed_by),
-    reviewHash: String(row.review_hash),
-    createdAt: iso(row.created_at)
-  }));
-  const mappings = mappingRows.map((row) => verifyMapping({
-    id: String(row.id),
-    conflictId: String(row.conflict_id),
-    teamId: String(row.team_id),
-    sourceOrganizationId: String(row.source_organization_id),
-    canonicalOrganizationId: String(row.canonical_organization_id),
-    createdBy: String(row.created_by),
-    mappingHash: String(row.mapping_hash),
-    createdAt: iso(row.created_at)
-  }));
+  const reviews = reviewRows.map((row) =>
+    verifyReview({
+      id: String(row.id),
+      conflictId: String(row.conflict_id),
+      teamId: String(row.team_id),
+      action: String(row.action) as OrganizationIdentityConflictReview["action"],
+      canonicalOrganizationId: String(row.canonical_organization_id),
+      note: String(row.note),
+      reviewedBy: String(row.reviewed_by),
+      reviewHash: String(row.review_hash),
+      createdAt: iso(row.created_at),
+    }),
+  );
+  const mappings = mappingRows.map((row) =>
+    verifyMapping({
+      id: String(row.id),
+      conflictId: String(row.conflict_id),
+      teamId: String(row.team_id),
+      sourceOrganizationId: String(row.source_organization_id),
+      canonicalOrganizationId: String(row.canonical_organization_id),
+      createdBy: String(row.created_by),
+      mappingHash: String(row.mapping_hash),
+      createdAt: iso(row.created_at),
+    }),
+  );
   return {
     organizationIdentityConflictReviews: reviews,
-    organizationCanonicalMappings: mappings
+    organizationCanonicalMappings: mappings,
   };
 }
 
 function replaceTeamState(
   store: CrmStore,
   teamId: string,
-  state: OrganizationIdentityConflictReviewState
+  state: OrganizationIdentityConflictReviewState,
 ) {
   store.organizationIdentityConflictReviews.splice(
     0,
     store.organizationIdentityConflictReviews.length,
-    ...store.organizationIdentityConflictReviews.filter(
-      (item) => item.teamId !== teamId
-    ),
-    ...structuredClone(state.organizationIdentityConflictReviews)
+    ...store.organizationIdentityConflictReviews.filter((item) => item.teamId !== teamId),
+    ...structuredClone(state.organizationIdentityConflictReviews),
   );
   store.organizationCanonicalMappings.splice(
     0,
     store.organizationCanonicalMappings.length,
-    ...store.organizationCanonicalMappings.filter(
-      (item) => item.teamId !== teamId
-    ),
-    ...structuredClone(state.organizationCanonicalMappings)
+    ...store.organizationCanonicalMappings.filter((item) => item.teamId !== teamId),
+    ...structuredClone(state.organizationCanonicalMappings),
   );
 }
 
 export async function ensureOrganizationIdentityConflictReviewTeamCache(
   pool: mysql.Pool,
   store: CrmStore,
-  teamId: string
+  teamId: string,
 ) {
-  replaceTeamState(
-    store,
-    teamId,
-    await loadOrganizationIdentityConflictReviewState(pool, teamId)
-  );
+  replaceTeamState(store, teamId, await loadOrganizationIdentityConflictReviewState(pool, teamId));
 }
 
 export async function reviewOrganizationIdentityConflictMysql(
   pool: mysql.Pool,
   store: CrmStore,
-  input: ReviewOrganizationIdentityConflictInput
+  input: ReviewOrganizationIdentityConflictInput,
 ): Promise<ReviewOrganizationIdentityConflictResult> {
   const connection = await pool.getConnection();
-  let built: ReturnType<typeof buildOrganizationIdentityConflictReview> | null =
-    null;
+  let built: ReturnType<typeof buildOrganizationIdentityConflictReview> | null = null;
   try {
     await connection.beginTransaction();
     const conflictRows = await rows<{
@@ -219,13 +205,13 @@ export async function reviewOrganizationIdentityConflictMysql(
        FROM organization_identity_conflicts
        WHERE id = ? AND team_id = ?
        FOR UPDATE`,
-      [input.conflictId, input.user.teamId]
+      [input.conflictId, input.user.teamId],
     );
     if (!conflictRows.length) {
       throw new OrganizationIdentityConflictReviewError(
         "IDENTITY_CONFLICT_NOT_FOUND",
         "企业身份冲突不存在或无权访问",
-        404
+        404,
       );
     }
     const organizationRows = await rows<{ organization_id: string }>(
@@ -235,36 +221,32 @@ export async function reviewOrganizationIdentityConflictMysql(
        WHERE conflict_id = ? AND team_id = ?
        ORDER BY ordinal
        FOR UPDATE`,
-      [input.conflictId, input.user.teamId]
+      [input.conflictId, input.user.teamId],
     );
     const persistedState = await loadOrganizationIdentityConflictReviewState(
       connection,
-      input.user.teamId
+      input.user.teamId,
     );
     const conflict = store.organizationIdentityConflicts.find(
-      (item) =>
-        item.id === input.conflictId
-        && item.teamId === input.user.teamId
+      (item) => item.id === input.conflictId && item.teamId === input.user.teamId,
     );
     if (!conflict) {
       throw new OrganizationIdentityConflictReviewError(
         "IDENTITY_CONFLICT_NOT_FOUND",
         "企业身份冲突缓存尚未就绪，请刷新后重试",
-        409
+        409,
       );
     }
     const transactionStore: CrmStore = {
       ...store,
-      organizationIdentityConflicts: [{
-        ...conflict,
-        organizationIds: organizationRows.map((item) =>
-          String(item.organization_id)
-        )
-      }],
-      organizationIdentityConflictReviews:
-        persistedState.organizationIdentityConflictReviews,
-      organizationCanonicalMappings:
-        persistedState.organizationCanonicalMappings
+      organizationIdentityConflicts: [
+        {
+          ...conflict,
+          organizationIds: organizationRows.map((item) => String(item.organization_id)),
+        },
+      ],
+      organizationIdentityConflictReviews: persistedState.organizationIdentityConflictReviews,
+      organizationCanonicalMappings: persistedState.organizationCanonicalMappings,
     };
     built = buildOrganizationIdentityConflictReview(transactionStore, input);
     for (const mapping of built.mappings) {
@@ -281,8 +263,8 @@ export async function reviewOrganizationIdentityConflictMysql(
           mapping.canonicalOrganizationId,
           mapping.createdBy,
           mapping.mappingHash,
-          new Date(mapping.createdAt)
-        ]
+          new Date(mapping.createdAt),
+        ],
       );
     }
     await connection.query(
@@ -299,22 +281,22 @@ export async function reviewOrganizationIdentityConflictMysql(
         built.review.note,
         built.review.reviewedBy,
         built.review.reviewHash,
-        new Date(built.review.createdAt)
-      ]
+        new Date(built.review.createdAt),
+      ],
     );
     await connection.commit();
   } catch (error) {
     await connection.rollback();
     if (
-      error
-      && typeof error === "object"
-      && "code" in error
-      && (error as { code?: string }).code === "ER_DUP_ENTRY"
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: string }).code === "ER_DUP_ENTRY"
     ) {
       throw new OrganizationIdentityConflictReviewError(
         "IDENTITY_CONFLICT_ALREADY_REVIEWED",
         "该企业身份冲突已被其他管理员处理，请刷新后查看",
-        409
+        409,
       );
     }
     throw error;
@@ -325,28 +307,25 @@ export async function reviewOrganizationIdentityConflictMysql(
     throw new Error("企业身份冲突复核事务未生成提交结果");
   }
 
-  const state = await loadOrganizationIdentityConflictReviewState(
-    pool,
-    input.user.teamId
-  );
+  const state = await loadOrganizationIdentityConflictReviewState(pool, input.user.teamId);
   replaceTeamState(store, input.user.teamId, state);
   const review = state.organizationIdentityConflictReviews.find(
-    (item) => item.id === built.review.id
+    (item) => item.id === built.review.id,
   );
   if (!review) {
     throw new Error(
       `企业身份冲突复核提交后无法读取：${canonicalJsonStringify({
         conflictId: input.conflictId,
-        reviewId: built.review.id
-      })}`
+        reviewId: built.review.id,
+      })}`,
     );
   }
   return {
     review,
     mappings: state.organizationCanonicalMappings.filter(
-      (item) => item.conflictId === input.conflictId
+      (item) => item.conflictId === input.conflictId,
     ),
     revision: 2,
-    etag: organizationIdentityConflictEtag(input.conflictId, 2)
+    etag: organizationIdentityConflictEtag(input.conflictId, 2),
   };
 }

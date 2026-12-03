@@ -18,7 +18,7 @@ const rows = [
     last_error_message: "",
     created_at: new Date("2026-08-07T00:00:00.000Z"),
     updated_at: new Date("2026-08-07T00:00:00.000Z"),
-    disconnected_at: null
+    disconnected_at: null,
   },
   {
     id: "connection_b",
@@ -35,8 +35,8 @@ const rows = [
     last_error_message: "",
     created_at: new Date("2026-08-07T00:00:00.000Z"),
     updated_at: new Date("2026-08-07T00:00:00.000Z"),
-    disconnected_at: null
-  }
+    disconnected_at: null,
+  },
 ];
 
 const observedQueries: Array<{ sql: string; values: unknown[] }> = [];
@@ -45,27 +45,57 @@ const pool = {
     observedQueries.push({ sql, values });
     let visible = rows.slice();
     const readsById = sql.includes("WHERE id = ?");
-    if (sql.includes("team_id = ?")) visible = visible.filter((row) => row.team_id === values[readsById ? 1 : 0]);
-    if (sql.includes("owner_id = ?")) visible = visible.filter((row) => row.owner_id === values[readsById ? 2 : 1]);
+    if (sql.includes("team_id = ?"))
+      visible = visible.filter((row) => row.team_id === values[readsById ? 1 : 0]);
+    if (sql.includes("owner_id = ?"))
+      visible = visible.filter((row) => row.owner_id === values[readsById ? 2 : 1]);
     if (readsById) visible = visible.filter((row) => row.id === values[0]);
     return [visible, []];
-  }
+  },
 } as unknown as Pool;
 
 const repository = new MysqlIntegrationRepository(pool);
-const personalA = await repository.listConnections({ type: "personal", teamId: "team_a", ownerId: "sales_a" });
-assert.deepEqual(personalA.map((item) => item.id), ["connection_a"]);
+const personalA = await repository.listConnections({
+  type: "personal",
+  teamId: "team_a",
+  ownerId: "sales_a",
+});
+assert.deepEqual(
+  personalA.map((item) => item.id),
+  ["connection_a"],
+);
 const teamA = await repository.listConnections({ type: "team", teamId: "team_a" });
-assert.deepEqual(teamA.map((item) => item.id), ["connection_a"]);
+assert.deepEqual(
+  teamA.map((item) => item.id),
+  ["connection_a"],
+);
 const platform = await repository.listConnections({ type: "platform" });
-assert.deepEqual(platform.map((item) => item.id), ["connection_a", "connection_b"]);
-assert.equal(await repository.getConnection("connection_b", { type: "team", teamId: "team_a" }), null);
-assert.ok(observedQueries.every((query) => !query.sql.includes("SELECT * FROM integration_connections WHERE 1=1") || query.values.length === 2));
+assert.deepEqual(
+  platform.map((item) => item.id),
+  ["connection_a", "connection_b"],
+);
+assert.equal(
+  await repository.getConnection("connection_b", { type: "team", teamId: "team_a" }),
+  null,
+);
+assert.ok(
+  observedQueries.every(
+    (query) =>
+      !query.sql.includes("SELECT * FROM integration_connections WHERE 1=1") ||
+      query.values.length === 2,
+  ),
+);
 
-console.log(JSON.stringify({
-  ok: true,
-  personalScope: personalA.length,
-  teamScope: teamA.length,
-  platformScopeRequiresExplicitDecision: platform.length,
-  crossTeamConnectionHidden: true
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      personalScope: personalA.length,
+      teamScope: teamA.length,
+      platformScopeRequiresExplicitDecision: platform.length,
+      crossTeamConnectionHidden: true,
+    },
+    null,
+    2,
+  ),
+);

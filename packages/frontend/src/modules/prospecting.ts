@@ -5,34 +5,105 @@
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
 import { isLeadSourceExecutable } from "../lead-source-selection";
-import { type ProspectRadarCandidate, type ProspectRadarController, type ProspectRadarFrame, type ProspectRadarFrameTone, type ProspectRadarModel, type ProspectRadarRelation } from "../prospect-radar";
-import { activateNavView, closeModal, leadBriefMode, leadFinderJobs, openModal, renderProspectList, state } from "../prototype-api";
 import {
-  type AiEngineJobView, type DealRecommendation, type EmailEngineSource, type LeadFinderJob,
-  type LeadFinderSourceStat, type LeadSyncResult, type LeadTaskStreamLog, type ProcurementContext,
-  type ProcurementEvidenceType, type ProcurementSignal, type ProspectIdentityAuthorityProvider,
-  type ProspectIdentityBootstrapAttempt, type ProspectIdentityBootstrapProgress,
-  type ProspectIdentityBootstrapProviderGuide, type ProspectIdentityBootstrapView, type ProspectOutreachChannel,
-  type ProspectQualificationViewApi, type ProspectReplyClassification, type ProspectTouchpoint,
-  type ResearchEngineSource, type Todo, type User, type WebsiteOpportunity, type WebsiteProbeAttempt,
-  type WebsiteProbeEvent, type WebsiteProbeStage
+  type ProspectRadarCandidate,
+  type ProspectRadarController,
+  type ProspectRadarFrame,
+  type ProspectRadarFrameTone,
+  type ProspectRadarModel,
+  type ProspectRadarRelation,
+} from "../prospect-radar";
+import {
+  activateNavView,
+  closeModal,
+  leadBriefMode,
+  leadFinderJobs,
+  openModal,
+  renderProspectList,
+  state,
+} from "../prototype-api";
+import {
+  type AiEngineJobView,
+  type DealRecommendation,
+  type EmailEngineSource,
+  type LeadFinderJob,
+  type LeadFinderSourceStat,
+  type LeadSyncResult,
+  type LeadTaskStreamLog,
+  type ProcurementContext,
+  type ProcurementEvidenceType,
+  type ProcurementSignal,
+  type ProspectIdentityAuthorityProvider,
+  type ProspectIdentityBootstrapAttempt,
+  type ProspectIdentityBootstrapProgress,
+  type ProspectIdentityBootstrapProviderGuide,
+  type ProspectIdentityBootstrapView,
+  type ProspectOutreachChannel,
+  type ProspectQualificationViewApi,
+  type ProspectReplyClassification,
+  type ProspectTouchpoint,
+  type ResearchEngineSource,
+  type Todo,
+  type User,
+  type WebsiteOpportunity,
+  type WebsiteProbeAttempt,
+  type WebsiteProbeEvent,
+  type WebsiteProbeStage,
 } from "./models";
 import { ACQUISITION_ROLE_LABELS } from "./models";
-import { formatTime, loadLeadProviders, renderTodos, requestDashboardRefresh, updateTodoChips } from "./dashboard";
-import { type LeadAiParsed, badge, bindContactChannelCopy, contactChannelsHtml, contactScoreDimensionsHtml, escapeHtml, extractedContactTagsHtml, extractedContactsSummary, leadFinderDisplayText, prospectQualificationLoading, qs, qsa, sortExtractedContacts } from "./shared";
 import {
-  leadFinderStreamConnected, leadFinderStreamRunId, leadTaskDetailLogs, leadTaskDetailTime, renderLeadFinderDetail,
-  renderProspectScorecard, scheduleWebsiteProbeRefresh
+  formatTime,
+  loadLeadProviders,
+  renderTodos,
+  requestDashboardRefresh,
+  updateTodoChips,
+} from "./dashboard";
+import {
+  type LeadAiParsed,
+  badge,
+  bindContactChannelCopy,
+  contactChannelsHtml,
+  contactScoreDimensionsHtml,
+  escapeHtml,
+  extractedContactTagsHtml,
+  extractedContactsSummary,
+  leadFinderDisplayText,
+  prospectQualificationLoading,
+  qs,
+  qsa,
+  sortExtractedContacts,
+} from "./shared";
+import {
+  leadFinderStreamConnected,
+  leadFinderStreamRunId,
+  leadTaskDetailLogs,
+  leadTaskDetailTime,
+  renderLeadFinderDetail,
+  renderProspectScorecard,
+  scheduleWebsiteProbeRefresh,
 } from "./lead-finder";
 import {
-  aiEngineSourceHint, aiEngineSourceLabelValue, awaitAiEngineJob, cliWaitPanelHtml, effectiveEmailSource,
-  effectiveResearchSource, engineSourceOptionsFor, startCliWaitTicker, stopCliWaitTicker
+  aiEngineSourceHint,
+  aiEngineSourceLabelValue,
+  awaitAiEngineJob,
+  cliWaitPanelHtml,
+  effectiveEmailSource,
+  effectiveResearchSource,
+  engineSourceOptionsFor,
+  startCliWaitTicker,
+  stopCliWaitTicker,
 } from "./ai-engine-settings";
 import { api, toast } from "./ui";
 import { updateStoredUser } from "./profile";
 import { customerDocumentName, openLead, openLeadConversion, renderLeads } from "./leads";
 import { formatDateTime, openDealModal } from "./deals";
-import { leadFinderValues, openLeadSourceCenter, refreshCandidatesAfterAcquire, renderLeadFinder, renderLeadSourceChips } from "./lead-sources";
+import {
+  leadFinderValues,
+  openLeadSourceCenter,
+  refreshCandidatesAfterAcquire,
+  renderLeadFinder,
+  renderLeadSourceChips,
+} from "./lead-sources";
 import { localDateTimeValue } from "./plan-tasks";
 import { renderTopbarStats } from "./navigation";
 
@@ -46,8 +117,16 @@ export function renderWebsiteOpportunities(opportunities: WebsiteOpportunity[]) 
   const tbody = qs<HTMLElement>("#websiteOpportunityRows");
   const count = qs<HTMLElement>("#websiteOpportunityCount");
   const status = qs<HTMLElement>("#websiteScrapeStatus");
-  const modeText = (mode?: WebsiteOpportunity["parseMode"]) => mode === "reference" ? "链接登记" : mode === "ai" ? "AI归纳" : mode === "fallback" ? "AI回退" : "来源归纳";
-  const modeTone = (mode?: WebsiteOpportunity["parseMode"]) => mode === "ai" ? "green" : mode === "fallback" ? "amber" : "";
+  const modeText = (mode?: WebsiteOpportunity["parseMode"]) =>
+    mode === "reference"
+      ? "链接登记"
+      : mode === "ai"
+        ? "AI归纳"
+        : mode === "fallback"
+          ? "AI回退"
+          : "来源归纳";
+  const modeTone = (mode?: WebsiteOpportunity["parseMode"]) =>
+    mode === "ai" ? "green" : mode === "fallback" ? "amber" : "";
   if (count) count.textContent = `${opportunities.length} 条`;
   if (status && opportunities.length) {
     const synced = opportunities.filter((item) => item.status === "synced").length;
@@ -55,9 +134,12 @@ export function renderWebsiteOpportunities(opportunities: WebsiteOpportunity[]) 
     status.innerHTML = `<b>${opportunities.length}</b><span>已登记链接</span>${badge(`${synced} 条已同步`, synced ? "green" : "")}${badge(aiCount ? `${aiCount} 条AI归纳` : "公开资料待补全", aiCount ? "green" : "")}`;
   }
   if (!tbody) return;
-  tbody.innerHTML = opportunities.length ? opportunities.map((item) => `
+  tbody.innerHTML = opportunities.length
+    ? opportunities
+        .map(
+          (item) => `
     <tr data-website-opportunity-id="${escapeHtml(item.id)}">
-      <td><input type="checkbox" ${item.selected ?? item.status !== "synced" ? "checked" : ""} data-website-select></td>
+      <td><input type="checkbox" ${(item.selected ?? item.status !== "synced") ? "checked" : ""} data-website-select></td>
       <td><input value="${escapeHtml(item.company)}" data-website-field="company"></td>
       <td><input value="${escapeHtml(item.business)}" data-website-field="business"></td>
       <td><input value="${escapeHtml(item.country)}" data-website-field="country"></td>
@@ -67,7 +149,10 @@ export function renderWebsiteOpportunities(opportunities: WebsiteOpportunity[]) 
       <td><textarea data-website-field="description">${escapeHtml(item.description)}</textarea></td>
       <td>${badge(item.status === "synced" ? "已入线索" : "待处理", item.status === "synced" ? "green" : "amber")}${badge(modeText(item.parseMode), modeTone(item.parseMode))}</td>
     </tr>
-  `).join("") : `<tr><td colspan="9" class="empty-cell">暂无待核验企业</td></tr>`;
+  `,
+        )
+        .join("")
+    : `<tr><td colspan="9" class="empty-cell">暂无待核验企业</td></tr>`;
 }
 
 export function collectWebsiteRows() {
@@ -75,7 +160,9 @@ export function collectWebsiteRows() {
     .filter((row) => row.querySelector<HTMLInputElement>("[data-website-select]")?.checked)
     .map((row) => {
       const value = (field: string) => {
-        const node = row.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-website-field="${field}"]`);
+        const node = row.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+          `[data-website-field="${field}"]`,
+        );
         return node?.value.trim() || "";
       };
       return {
@@ -86,16 +173,23 @@ export function collectWebsiteRows() {
         website: value("website"),
         contact: value("contact"),
         contactInfo: value("contactInfo"),
-        description: value("description")
+        description: value("description"),
       };
-    }).filter((item) => item.company && item.website);
+    })
+    .filter((item) => item.company && item.website);
 }
 
 export function websiteDomain(value: string) {
   try {
-    return new URL(value.startsWith("http") ? value : `https://${value}`).hostname.replace(/^www\./, "").toLowerCase();
+    return new URL(value.startsWith("http") ? value : `https://${value}`).hostname
+      .replace(/^www\./, "")
+      .toLowerCase();
   } catch {
-    return value.replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].toLowerCase();
+    return value
+      .replace(/^https?:\/\//, "")
+      .replace(/^www\./, "")
+      .split("/")[0]
+      .toLowerCase();
   }
 }
 
@@ -106,16 +200,15 @@ export function normalizeWebsiteLink(value: string) {
 }
 
 export function leadFinderScore(item: WebsiteOpportunity) {
-  return Math.max(0, Math.min(100, Math.round(
-    item.scorecard?.actionPriority.score || 0
-  )));
+  return Math.max(0, Math.min(100, Math.round(item.scorecard?.actionPriority.score || 0)));
 }
 
 export function leadFinderDuplicateState(item: WebsiteOpportunity) {
   const domain = websiteDomain(item.website);
   const duplicatedCustomer = state.customers.find((customer) => {
     const sameCompany = customer.company.trim().toLowerCase() === item.company.trim().toLowerCase();
-    const docText = `${customerDocumentName(customer)} ${customer.documentContact || ""}`.toLowerCase();
+    const docText =
+      `${customerDocumentName(customer)} ${customer.documentContact || ""}`.toLowerCase();
     return sameCompany || (domain && docText.includes(domain));
   });
   if (item.customerId || duplicatedCustomer) return { text: "已有客户", tone: "amber" };
@@ -135,24 +228,23 @@ export function leadFinderFilteredRows(opportunities: WebsiteOpportunity[]) {
   });
 }
 
-function contactEmail(value: string) {
-  return value.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] || "";
-}
-
 export const PROSPECT_PAGE_SIZE = 10;
 
-const PROSPECT_STATUS_META: Record<WebsiteOpportunity["status"], { label: string; tone: string; action: string }> = {
+const PROSPECT_STATUS_META: Record<
+  WebsiteOpportunity["status"],
+  { label: string; tone: string; action: string }
+> = {
   preview: { label: "待处理", tone: "amber", action: "查找公开联系人与联系方式" },
   contactable: { label: "可联系", tone: "green", action: "发送开发信或加入线索" },
   contacted: { label: "已联系", tone: "green", action: "等待回复，必要时加入线索跟进" },
   synced: { label: "已入线索", tone: "green", action: "在线索中心继续跟进" },
-  excluded: { label: "已排除", tone: "gray", action: "确认原因，必要时恢复处理" }
+  excluded: { label: "已排除", tone: "gray", action: "确认原因，必要时恢复处理" },
 };
 
 const PROSPECT_CHANNEL_LABELS: Record<ProspectOutreachChannel, string> = {
   email: "邮件",
   whatsapp: "WhatsApp",
-  call: "电话"
+  call: "电话",
 };
 
 const PROSPECT_REPLY_LABELS: Record<ProspectReplyClassification, string> = {
@@ -163,7 +255,7 @@ const PROSPECT_REPLY_LABELS: Record<ProspectReplyClassification, string> = {
   rejected: "明确拒绝",
   unsubscribed: "要求退订",
   bounced: "联系方式退信",
-  auto_unknown: "自动回复/待判断"
+  auto_unknown: "自动回复/待判断",
 };
 const PROCUREMENT_EVIDENCE_LABELS: Record<ProcurementEvidenceType, string> = {
   quote_request: "要求报价",
@@ -175,13 +267,13 @@ const PROCUREMENT_EVIDENCE_LABELS: Record<ProcurementEvidenceType, string> = {
   certification: "认证要求",
   delivery: "交付要求",
   project_tender: "项目/招标",
-  manual_confirmation: "业务员确认"
+  manual_confirmation: "业务员确认",
 };
 const prospectProcurementLoading = new Set<string>();
 
 export function renderProcurementContextPanel(
   context: ProcurementContext | undefined,
-  item: WebsiteOpportunity
+  item: WebsiteOpportunity,
 ) {
   if (!context) {
     return `<section class="procurement-panel"><div class="procurement-panel-head"><div><span>采购信号</span><b>正在读取</b></div></div></section>`;
@@ -190,63 +282,79 @@ export function renderProcurementContextPanel(
   const recommendation = context.recommendations[0];
   if (!signal && !recommendation) return "";
   const canWrite = item.ownerId === state.user?.id;
-  const signalDetails = signal ? [
-    signal.product,
-    signal.specification,
-    signal.quantity ? `数量 ${signal.quantity}` : "",
-    signal.targetPrice ? `${signal.currency} ${signal.targetPrice}` : "",
-    signal.purchaseTimeline
-  ].filter(Boolean).join(" · ") : "";
-  const recommendationAction = recommendation?.status === "generated" && canWrite
-    ? item.customerId
-      ? `<button class="btn primary tiny" data-use-deal-recommendation="${escapeHtml(recommendation.id)}">使用建议</button>`
-      : item.leadId
-        ? `<button class="btn primary tiny" data-convert-with-recommendation="${escapeHtml(recommendation.id)}">转客户并使用</button>`
-        : `<span class="procurement-action-hint">先加入线索，再确认客户和商机</span>`
+  const signalDetails = signal
+    ? [
+        signal.product,
+        signal.specification,
+        signal.quantity ? `数量 ${signal.quantity}` : "",
+        signal.targetPrice ? `${signal.currency} ${signal.targetPrice}` : "",
+        signal.purchaseTimeline,
+      ]
+        .filter(Boolean)
+        .join(" · ")
     : "";
+  const recommendationAction =
+    recommendation?.status === "generated" && canWrite
+      ? item.customerId
+        ? `<button class="btn primary tiny" data-use-deal-recommendation="${escapeHtml(recommendation.id)}">使用建议</button>`
+        : item.leadId
+          ? `<button class="btn primary tiny" data-convert-with-recommendation="${escapeHtml(recommendation.id)}">转客户并使用</button>`
+          : `<span class="procurement-action-hint">先加入线索，再确认客户和商机</span>`
+      : "";
   return `
     <section class="procurement-panel">
       <div class="procurement-panel-head">
         <div><span>采购信号</span><b>${signal?.status === "confirmed" ? "已确认" : signal ? "待补充" : "暂无有效信号"}</b></div>
         ${recommendation ? badge(`建议 ${recommendation.recommendationScore} 分`, recommendation.status === "generated" ? "green" : "gray") : ""}
       </div>
-      ${signal ? `
+      ${
+        signal
+          ? `
         <p>${escapeHtml(signal.evidenceSummary || "已记录客户明确需求")}</p>
         ${signalDetails ? `<small>${escapeHtml(signalDetails)}</small>` : ""}
         <div class="procurement-tags">${signal.evidenceTypes.map((type) => badge(PROCUREMENT_EVIDENCE_LABELS[type] || type, "gray")).join("")}</div>
-      ` : ""}
-      ${recommendation ? `
+      `
+          : ""
+      }
+      ${
+        recommendation
+          ? `
         <div class="procurement-recommendation">
           <div><b>${escapeHtml(recommendation.suggestedTitle)}</b><span>${escapeHtml(recommendation.nextAction)}</span></div>
           <small>推荐依据：${escapeHtml(recommendation.reasonTexts.join("、") || "客户明确回复")}</small>
           ${recommendation.missingFields.length ? `<small>待补充：${escapeHtml(recommendation.missingFields.join("、"))}</small>` : ""}
-          ${recommendation.duplicateDeals.length ? `
+          ${
+            recommendation.duplicateDeals.length
+              ? `
             <div class="procurement-duplicates">
               <span>发现相似活跃商机</span>
               ${recommendation.duplicateDeals.map((deal) => `<button class="btn tiny" data-link-recommendation="${escapeHtml(recommendation.id)}" data-link-deal="${escapeHtml(deal.id)}">${escapeHtml(deal.title)} · ${escapeHtml(deal.stage)}</button>`).join("")}
             </div>
-          ` : ""}
+          `
+              : ""
+          }
           <div class="procurement-actions">
             ${recommendationAction}
             ${recommendation.status === "generated" && canWrite ? `<button class="btn tiny" data-dismiss-recommendation="${escapeHtml(recommendation.id)}">暂不建立</button>` : ""}
             ${recommendation.linkedDealId ? `<span>已关联商机</span>` : ""}
           </div>
         </div>
-      ` : signal?.status === "needs_review" ? `<div class="procurement-note">已保留需求证据；产品或真实采购动作不足时，系统不会建议建立商机。</div>` : ""}
+      `
+          : signal?.status === "needs_review"
+            ? `<div class="procurement-note">已保留需求证据；产品或真实采购动作不足时，系统不会建议建立商机。</div>`
+            : ""
+      }
     </section>
   `;
 }
 
-async function loadProspectProcurementContext(
-  item: WebsiteOpportunity,
-  force = false
-) {
+async function loadProspectProcurementContext(item: WebsiteOpportunity, force = false) {
   if (!force && state.procurementContexts[item.id]) return;
   if (prospectProcurementLoading.has(item.id)) return;
   prospectProcurementLoading.add(item.id);
   try {
     const context = await api<ProcurementContext>(
-      `/api/prospect-list/${encodeURIComponent(item.id)}/procurement-context`
+      `/api/prospect-list/${encodeURIComponent(item.id)}/procurement-context`,
     );
     state.procurementContexts[item.id] = context;
     if (state.selectedProspectId === item.id) renderProspectDetail(item);
@@ -260,49 +368,50 @@ async function loadProspectProcurementContext(
 export function bindProcurementContextActions(
   root: ParentNode,
   item: WebsiteOpportunity,
-  context?: ProcurementContext
+  context?: ProcurementContext,
 ) {
   qsa<HTMLButtonElement>("[data-use-deal-recommendation]", root).forEach((button) => {
     button.addEventListener("click", () => {
-      const recommendation = context?.recommendations.find((row) =>
-        row.id === button.dataset.useDealRecommendation
+      const recommendation = context?.recommendations.find(
+        (row) => row.id === button.dataset.useDealRecommendation,
       );
       if (recommendation) openDealModal(undefined, recommendation, item.customerId);
     });
   });
   qsa<HTMLButtonElement>("[data-convert-with-recommendation]", root).forEach((button) => {
     button.addEventListener("click", () => {
-      const recommendation = context?.recommendations.find((row) =>
-        row.id === button.dataset.convertWithRecommendation
+      const recommendation = context?.recommendations.find(
+        (row) => row.id === button.dataset.convertWithRecommendation,
       );
       if (!recommendation || !item.leadId) return;
       void openLeadConversion(item.leadId, recommendation);
     });
   });
   qsa<HTMLButtonElement>("[data-dismiss-recommendation]", root).forEach((button) => {
-    button.addEventListener("click", () => void dismissDealRecommendation(
-      item,
-      button.dataset.dismissRecommendation || ""
-    ));
+    button.addEventListener(
+      "click",
+      () => void dismissDealRecommendation(item, button.dataset.dismissRecommendation || ""),
+    );
   });
   qsa<HTMLButtonElement>("[data-link-recommendation]", root).forEach((button) => {
-    button.addEventListener("click", () => void linkDealRecommendation(
-      item,
-      button.dataset.linkRecommendation || "",
-      button.dataset.linkDeal || ""
-    ));
+    button.addEventListener(
+      "click",
+      () =>
+        void linkDealRecommendation(
+          item,
+          button.dataset.linkRecommendation || "",
+          button.dataset.linkDeal || "",
+        ),
+    );
   });
 }
 
-async function dismissDealRecommendation(
-  item: WebsiteOpportunity,
-  recommendationId: string
-) {
+async function dismissDealRecommendation(item: WebsiteOpportunity, recommendationId: string) {
   if (!recommendationId) return;
   try {
     await api(`/api/deal-recommendations/${encodeURIComponent(recommendationId)}/dismiss`, {
       method: "POST",
-      body: JSON.stringify({ reason: "业务员判断暂不建立商机" })
+      body: JSON.stringify({ reason: "业务员判断暂不建立商机" }),
     });
     delete state.procurementContexts[item.id];
     await loadProspectProcurementContext(item, true);
@@ -315,13 +424,13 @@ async function dismissDealRecommendation(
 async function linkDealRecommendation(
   item: WebsiteOpportunity,
   recommendationId: string,
-  dealId: string
+  dealId: string,
 ) {
   if (!recommendationId || !dealId) return;
   try {
     await api(`/api/deal-recommendations/${encodeURIComponent(recommendationId)}/link-deal`, {
       method: "POST",
-      body: JSON.stringify({ dealId })
+      body: JSON.stringify({ dealId }),
     });
     delete state.procurementContexts[item.id];
     await loadProspectProcurementContext(item, true);
@@ -344,7 +453,12 @@ function localDateInputBoundary(value: string, dayOffset = 0) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value.trim());
   if (!match) return null;
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  if (date.getFullYear() !== Number(match[1]) || date.getMonth() !== Number(match[2]) - 1 || date.getDate() !== Number(match[3])) return null;
+  if (
+    date.getFullYear() !== Number(match[1]) ||
+    date.getMonth() !== Number(match[2]) - 1 ||
+    date.getDate() !== Number(match[3])
+  )
+    return null;
   date.setDate(date.getDate() + dayOffset);
   return date.getTime();
 }
@@ -352,7 +466,9 @@ function localDateInputBoundary(value: string, dayOffset = 0) {
 function prospectJoinedWindow(now = new Date()) {
   if (state.prospectJoinedRange === "all") return null;
   if (state.prospectJoinedRange === "custom") {
-    const start = state.prospectJoinedFrom ? localDateInputBoundary(state.prospectJoinedFrom) : null;
+    const start = state.prospectJoinedFrom
+      ? localDateInputBoundary(state.prospectJoinedFrom)
+      : null;
     const end = state.prospectJoinedTo ? localDateInputBoundary(state.prospectJoinedTo, 1) : null;
     return start === null && end === null ? null : { start, end };
   }
@@ -372,7 +488,7 @@ export function formatProspectJoinedAt(value: string) {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false
+    hour12: false,
   });
 }
 
@@ -382,21 +498,27 @@ export function formatProspectJoinedAt(value: string) {
  * 不再重算职位正则——两处判定迟早会分叉。
  */
 function prospectBuyerContacts(item: WebsiteOpportunity) {
-  return (item.extractedContacts || []).filter((contact) =>
-    (contact.emails || []).length > 0
-    && (contact.reasonCodes || []).some((code) =>
-      code in ACQUISITION_ROLE_LABELS && code !== "other")
+  return (item.extractedContacts || []).filter(
+    (contact) =>
+      (contact.emails || []).length > 0 &&
+      (contact.reasonCodes || []).some(
+        (code) => code in ACQUISITION_ROLE_LABELS && code !== "other",
+      ),
   );
 }
 
 /** 列表行上的角色徽章：保留旧文案，新增部门角色用通用标签 */
 export function prospectBuyerRoleBadge(item: WebsiteOpportunity) {
   // 全岗位多联系人：除角色徽章外，人数 > 1 时同时显示联系人总数，避免看起来「一家只有一个人」
-  const people = (item.extractedContacts || []).filter((contact) => contact.kind === "person").length;
+  const people = (item.extractedContacts || []).filter(
+    (contact) => contact.kind === "person",
+  ).length;
   const countBadge = people > 1 ? ` ${badge(`${people} 位联系人`, "gray")}` : "";
   const contacts = prospectBuyerContacts(item);
   if (!contacts.length) return countBadge.trim();
-  const codes = new Set(contacts.flatMap((contact) => [...(contact.reasonCodes || []), ...(contact.roles || [])]));
+  const codes = new Set(
+    contacts.flatMap((contact) => [...(contact.reasonCodes || []), ...(contact.roles || [])]),
+  );
   if (codes.has("decision_maker")) return badge("决策人邮箱", "green") + countBadge;
   if (codes.has("purchasing")) return badge("采购人邮箱", "blue") + countBadge;
   const other = [...codes].find((code) => code in ACQUISITION_ROLE_LABELS && code !== "other");
@@ -411,13 +533,14 @@ export function prospectFilteredRows() {
     preview: 1,
     contacted: 2,
     synced: 3,
-    excluded: 4
+    excluded: 4,
   };
   return state.websiteOpportunities
     .filter((item) => Boolean(item.shortlistedAt))
     .slice()
     .filter((item) => {
-      const haystack = `${item.company} ${item.business} ${item.country} ${item.website} ${item.contact} ${item.contactInfo} ${item.description}`.toLowerCase();
+      const haystack =
+        `${item.company} ${item.business} ${item.country} ${item.website} ${item.contact} ${item.contactInfo} ${item.description}`.toLowerCase();
       if (keyword && !haystack.includes(keyword)) return false;
       if (state.prospectFilter !== "all" && item.status !== state.prospectFilter) return false;
       if (state.prospectBuyerOnly && !prospectBuyerContacts(item).length) return false;
@@ -436,11 +559,15 @@ export function prospectFilteredRows() {
       if (state.prospectSort === "joined_desc" || state.prospectSort === "joined_asc") {
         if (leftJoined === null && rightJoined !== null) return 1;
         if (leftJoined !== null && rightJoined === null) return -1;
-        difference = ((rightJoined || 0) - (leftJoined || 0)) * (state.prospectSort === "joined_desc" ? 1 : -1);
+        difference =
+          ((rightJoined || 0) - (leftJoined || 0)) *
+          (state.prospectSort === "joined_desc" ? 1 : -1);
       } else if (state.prospectSort === "status_changed") {
         const leftChanged = new Date(left.statusChangedAt || left.createdAt).getTime();
         const rightChanged = new Date(right.statusChangedAt || right.createdAt).getTime();
-        difference = (Number.isFinite(rightChanged) ? rightChanged : 0) - (Number.isFinite(leftChanged) ? leftChanged : 0);
+        difference =
+          (Number.isFinite(rightChanged) ? rightChanged : 0) -
+          (Number.isFinite(leftChanged) ? leftChanged : 0);
       } else {
         difference = statusWeight[left.status] - statusWeight[right.status];
         if (!difference) difference = leadFinderScore(right) - leadFinderScore(left);
@@ -450,9 +577,11 @@ export function prospectFilteredRows() {
 }
 
 export function selectedProspect() {
-  return state.websiteOpportunities.find((item) =>
-    item.id === state.selectedProspectId && Boolean(item.shortlistedAt)
-  ) || null;
+  return (
+    state.websiteOpportunities.find(
+      (item) => item.id === state.selectedProspectId && Boolean(item.shortlistedAt),
+    ) || null
+  );
 }
 
 let prospectTechnicalAuditOpenId = "";
@@ -467,11 +596,9 @@ export function researchRunningBadgeHtml() {
 export function prospectResearchRunning(item: WebsiteOpportunity) {
   return Boolean(item.researchRunning) || localResearchRunningIds.has(item.id);
 }
-let prospectOutreachGateOpenId = "";
 
 export function renderProspectMailPreview() {
   const preview = qs<HTMLElement>("#prospectMailPreview");
-  const item = selectedProspect();
   if (!preview) return;
   const sender = state.user?.emailSenderName || state.user?.name || "GoodJob Sales";
   const from = state.user?.outboundEmail || "";
@@ -480,13 +607,14 @@ export function renderProspectMailPreview() {
     `To: ${qs<HTMLInputElement>("#prospectMailTo")?.value.trim() || "未填写"}`,
     `Subject: ${qs<HTMLInputElement>("#prospectMailSubject")?.value.trim() || "未填写"}`,
     "",
-    qs<HTMLTextAreaElement>("#prospectMailBody")?.value.trim() || "暂无开发信"
+    qs<HTMLTextAreaElement>("#prospectMailBody")?.value.trim() || "暂无开发信",
   ].join("\n");
 }
 
 function localProspectMailTemplate(item: WebsiteOpportunity) {
   const sender = state.user?.emailSenderName || state.user?.name || "GoodJob Sales";
-  const signature = state.user?.emailSignature?.trim() || `Best regards,\n${sender}\nGoodJob Sales Team`;
+  const signature =
+    state.user?.emailSignature?.trim() || `Best regards,\n${sender}\nGoodJob Sales Team`;
   return {
     subject: `${item.business || "Product"} supplier support for ${item.company}`,
     body: [
@@ -497,8 +625,8 @@ function localProspectMailTemplate(item: WebsiteOpportunity) {
       "",
       "May I know which product categories you are currently sourcing, and whether you have any upcoming project requirements?",
       "",
-      signature
-    ].join("\n")
+      signature,
+    ].join("\n"),
   };
 }
 
@@ -520,17 +648,25 @@ export function prospectMailGenerateLabel(source: string) {
 }
 
 /** 背调「执行方式」选择器：搜客清单详情面板与候选校验抽屉共用，默认跟随团队设置 */
-export function fillProspectResearchSourceSelect(root?: HTMLElement | null, selectId = "prospectResearchSourceSelect") {
+export function fillProspectResearchSourceSelect(
+  root?: HTMLElement | null,
+  selectId = "prospectResearchSourceSelect",
+) {
   const select = qs<HTMLSelectElement>(`#${selectId}`, root || undefined);
   if (!select) return;
   const current = select.value || effectiveResearchSource();
   select.innerHTML = engineSourceOptionsFor("research")
-    .map((value) => `<option value="${value}"${value === current ? " selected" : ""}>${escapeHtml(aiEngineSourceLabelValue(value))}</option>`)
+    .map(
+      (value) =>
+        `<option value="${value}"${value === current ? " selected" : ""}>${escapeHtml(aiEngineSourceLabelValue(value))}</option>`,
+    )
     .join("");
   select.title = aiEngineSourceHint(current);
   const button = qs<HTMLButtonElement>(
-    selectId === "prospectResearchSourceSelect" ? "#prospectBackgroundResearchButton" : "#leadFinderResearchButton",
-    root || undefined
+    selectId === "prospectResearchSourceSelect"
+      ? "#prospectBackgroundResearchButton"
+      : "#leadFinderResearchButton",
+    root || undefined,
   );
   if (button) button.textContent = prospectResearchButtonLabel(current);
   // 面板/抽屉每次打开都会重建 DOM，这里的监听不会累积
@@ -546,11 +682,15 @@ function fillProspectMailSourceSelect() {
   if (!select) return;
   const current = select.value || effectiveEmailSource();
   select.innerHTML = engineSourceOptionsFor("email")
-    .map((value) => `<option value="${value}"${value === current ? " selected" : ""}>${escapeHtml(aiEngineSourceLabelValue(value))}</option>`)
+    .map(
+      (value) =>
+        `<option value="${value}"${value === current ? " selected" : ""}>${escapeHtml(aiEngineSourceLabelValue(value))}</option>`,
+    )
     .join("");
   // 生成按钮文案跟随来源：选本机 CLI 时按钮直接显示「本机 CLI 生成」
   const generateButton = qs<HTMLButtonElement>("#prospectGenerateMailButton");
-  if (generateButton && !generateButton.disabled) generateButton.textContent = prospectMailGenerateLabel(current);
+  if (generateButton && !generateButton.disabled)
+    generateButton.textContent = prospectMailGenerateLabel(current);
 }
 
 export async function generateProspectMailDraft(button?: HTMLButtonElement) {
@@ -562,12 +702,13 @@ export async function generateProspectMailDraft(button?: HTMLButtonElement) {
   const mailTo = qs<HTMLInputElement>("#prospectMailTo");
   const subject = qs<HTMLInputElement>("#prospectMailSubject");
   const body = qs<HTMLTextAreaElement>("#prospectMailBody");
-  const approvedEmail = state.prospectQualifications[item.id]
-    ?.approvedChannel?.channelType === "email"
-    ? state.prospectQualifications[item.id]!.approvedChannel!.value
-    : (item.emailEligibility?.recipient || "");
+  const approvedEmail =
+    state.prospectQualifications[item.id]?.approvedChannel?.channelType === "email"
+      ? state.prospectQualifications[item.id]!.approvedChannel!.value
+      : item.emailEligibility?.recipient || "";
   if (mailTo && !mailTo.value.trim()) mailTo.value = approvedEmail;
-  const source = (qs<HTMLSelectElement>("#prospectMailSourceSelect")?.value || effectiveEmailSource()) as EmailEngineSource;
+  const source = (qs<HTMLSelectElement>("#prospectMailSourceSelect")?.value ||
+    effectiveEmailSource()) as EmailEngineSource;
   let draft = localProspectMailTemplate(item);
   let engineNote = "本地模板";
   if (button) button.disabled = true;
@@ -575,7 +716,10 @@ export async function generateProspectMailDraft(button?: HTMLButtonElement) {
   // 选了本机 CLI 就立刻亮等待动画（点按钮即出现，不等接口返回）——
   // 后端约 10 秒才回 202+jobId，CLI 完整写作要 1-2 分钟。
   if (source === "cli" && workspace && !workspace.querySelector(".cli-wait")) {
-    qs<HTMLElement>(".prospect-action-row", workspace)?.insertAdjacentHTML("beforebegin", cliWaitPanelHtml("email", "本机 CLI"));
+    qs<HTMLElement>(".prospect-action-row", workspace)?.insertAdjacentHTML(
+      "beforebegin",
+      cliWaitPanelHtml("email", "本机 CLI"),
+    );
     startCliWaitTicker("email");
   }
   try {
@@ -592,26 +736,33 @@ export async function generateProspectMailDraft(button?: HTMLButtonElement) {
         entityType: "prospect",
         entityId: item.id,
         scenario: "first_touch",
-        source
-      })
+        source,
+      }),
     });
     if (result.draft?.subject && result.draft?.body) {
       draft = { subject: result.draft.subject, body: result.draft.body };
-      engineNote = result.readiness?.aiGenerated ? "AI 生成" : source === "cli" ? "本机 CLI" : "基础模板";
+      engineNote = result.readiness?.aiGenerated
+        ? "AI 生成"
+        : source === "cli"
+          ? "本机 CLI"
+          : "基础模板";
     } else if (result.pending && result.engineJob) {
       // 后端约 10 秒就返回 202+jobId：轮询到终态再回填正文。
       // 期间可切换页面，作业由后端留档，回到本页可重新点一次生成取回结果。
       toast("已形成后台任务，本机智能体正在撰写开发信；期间可以切换页面，写完自动回填", "info");
       const payload = await awaitAiEngineJob(result.engineJob, (job) => {
         qsa<HTMLElement>("#prospectMailWorkspace .cli-wait-found").forEach((node) => {
-          node.textContent = job.status === "running" ? `本机 CLI 执行中 · 作业号 ${job.id.slice(-8)}` : "";
+          node.textContent =
+            job.status === "running" ? `本机 CLI 执行中 · 作业号 ${job.id.slice(-8)}` : "";
           node.toggleAttribute("hidden", !node.textContent);
         });
       });
       const written = (payload as { draft?: { subject: string; body: string } }).draft;
       if (written?.subject && written?.body) {
         draft = { subject: written.subject, body: written.body };
-        engineNote = (payload as { readiness?: { aiGenerated?: boolean } }).readiness?.aiGenerated ? "AI 生成" : "本机 CLI";
+        engineNote = (payload as { readiness?: { aiGenerated?: boolean } }).readiness?.aiGenerated
+          ? "AI 生成"
+          : "本机 CLI";
       } else {
         engineNote = "本地模板（CLI 未返回草稿）";
         toast("本机 CLI 没有返回开发信正文，请到「集成中心 · 本地 Runner」查看执行日志", "error");
@@ -630,55 +781,10 @@ export async function generateProspectMailDraft(button?: HTMLButtonElement) {
   toast(`开发信草稿已生成（${engineNote}）`);
 }
 
-const PROSPECT_QUALIFICATION_REASON_LABELS: Record<string, string> = {
-  CANDIDATE_FORMAL_IDENTITY_MISSING: "尚未完成正式企业身份归一",
-  CANDIDATE_FORMAL_IDENTITY_STALE: "企业身份关联已失效",
-  CAMPAIGN_CONTEXT_MISSING: "缺少原始获客项目版本",
-  PROSPECT_DO_NOT_CONTACT: "企业处于永久禁止联系状态",
-  PROSPECT_NOT_ACTIVE: "候选不在可审查状态",
-  COMPANY_VERIFICATION_MISSING_OR_EXPIRED: "企业核验缺失或已过期",
-  COMPANY_UNVERIFIED: "企业身份未验证",
-  COMPANY_INACTIVE: "企业登记状态非存续",
-  COMPANY_IDENTITY_CONFLICT: "企业身份来源存在冲突",
-  ICP_ASSESSMENT_MISSING: "尚未完成 ICP 评估",
-  ICP_REVIEW_REQUIRED: "ICP 评估等待人工批准",
-  ICP_NOT_QUALIFIED: "ICP 评估未达到准入条件",
-  CONTACT_VERIFICATION_MISSING_OR_EXPIRED: "联系方式验证缺失或已过期",
-  CONTACT_DISCOVERED: "联系方式仅为发现状态",
-  CONTACT_SYNTAX_VALID: "联系方式仅通过格式校验",
-  CONTACT_DOMAIN_VALID: "联系方式仅通过域名校验",
-  CONTACT_BOUNCED: "联系方式已退信",
-  CONTACT_OPTED_OUT: "联系人已退订",
-  CONTACT_INVALID: "联系方式无效",
-  SUPPRESSED: "当前存在有效抑制记录",
-  QUALIFICATION_FACTS_CHANGED: "资格事实已变化，需要重新评估",
-  QUALIFICATION_CONTRACT_CHANGED: "资格门禁规则已升级，需要重新评估并批准",
-  CANDIDATE_IDENTITY_CHANGED: "企业资料已变化，需要重新核验",
-  CANDIDATE_ICP_INPUT_CHANGED: "ICP 输入已变化，需要重新评估",
-  CANDIDATE_CHANNEL_CHANGED: "渠道资料已变化，需要重新核验"
-};
-
-function qualificationReasonLabel(code: string) {
-  return PROSPECT_QUALIFICATION_REASON_LABELS[code]
-    || code.split("_").join(" ");
-}
-
-function prospectQualificationResult(
-  result: { qualification: ProspectQualificationViewApi; opportunity: WebsiteOpportunity }
-) {
-  state.prospectQualifications[result.opportunity.id] = result.qualification;
-  const existing = state.websiteOpportunities.find((item) =>
-    item.id === result.opportunity.id
-  );
-  if (existing) Object.assign(existing, result.opportunity);
-  renderProspectList();
-  renderLeadFinder(state.websiteOpportunities);
-}
-
 export async function loadProspectQualification(
   item: WebsiteOpportunity,
   quiet = true,
-  force = false
+  force = false,
 ) {
   if (!force && state.prospectQualifications[item.id]) {
     return state.prospectQualifications[item.id];
@@ -705,268 +811,16 @@ export async function loadProspectQualification(
   }
 }
 
-function qualificationStep(
-  label: string,
-  stateText: string,
-  tone: "passed" | "current" | "blocked" | "pending"
-) {
-  return `<div class="prospect-qualification-step ${tone}"><span></span><div><b>${escapeHtml(label)}</b><small>${escapeHtml(stateText)}</small></div></div>`;
-}
-
-function qualificationSummaryItem(
-  label: string,
-  value: string,
-  detail: string,
-  tone: "passed" | "current" | "pending"
-) {
-  return `<div class="prospect-qualification-summary-item ${tone}"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b><small>${escapeHtml(detail)}</small></div>`;
-}
-
-function focusProspectQualification(item: WebsiteOpportunity, step?: ProspectQualificationViewApi["nextStep"]) {
-  state.selectedProspectId = item.id;
-  prospectOutreachGateOpenId = item.id;
-  if (step === "resolve_identity") prospectTechnicalAuditOpenId = item.id;
-  renderProspectList();
-  window.requestAnimationFrame(() => {
-    const detail = qs<HTMLElement>("#prospectDetail");
-    const audit = detail?.querySelector<HTMLDetailsElement>(".prospect-technical-audit");
-    if (step === "resolve_identity") audit?.setAttribute("open", "");
-    const panel = detail?.querySelector<HTMLElement>("#prospectQualificationPanel");
-    panel?.classList.add("is-attention");
-    panel?.scrollIntoView({ behavior: "smooth", block: "center" });
-    window.setTimeout(() => panel?.classList.remove("is-attention"), 1600);
-  });
-}
-
-function openProspectQualificationStep(item: WebsiteOpportunity, step: ProspectQualificationViewApi["nextStep"]) {
-  if (step === "ready") {
-    const workspace = qs<HTMLDetailsElement>("#prospectMailWorkspace");
-    if (workspace) {
-      workspace.open = true;
-      workspace.scrollIntoView({ behavior: "smooth", block: "center" });
-      qs<HTMLButtonElement>("#prospectGenerateMailButton")?.focus();
-    }
-    toast("资格审核已通过，可以转为线索或继续编写开发信");
-    return;
-  }
-  if (step === "resolve_campaign") {
-    toast("请回到获客任务，为该候选补充获客项目后再继续审核", "error");
-    return;
-  }
-  if (step === "resolve_identity") {
-    void openProspectIdentityConfirmation(item);
-    return;
-  }
-  const actionIds: Partial<Record<Exclude<ProspectQualificationViewApi["nextStep"], "ready" | "resolve_campaign" | "resolve_identity">, string>> = {
-    verify_company: "prospectVerifyCompanyButton",
-    assess_icp: "prospectAssessIcpButton",
-    approve_icp: "prospectApproveIcpButton",
-    verify_channel: "prospectVerifyChannelButton",
-    evaluate_contactability: "prospectEvaluateContactabilityButton",
-    approve_contactability: "prospectApproveContactabilityButton"
-  };
-  const actionId = actionIds[step as keyof typeof actionIds];
-  const action = actionId ? qs<HTMLButtonElement>(`#${actionId}`) : null;
-  if (action && !action.disabled) {
-    action.click();
-    return;
-  }
-  focusProspectQualification(item, step);
-  toast("请先完成前置审核步骤，系统会在完成后开放此操作", "error");
-}
-
-async function mutateProspectQualification(
-  item: WebsiteOpportunity,
-  path: string,
-  body: Record<string, unknown>,
-  button: HTMLButtonElement | undefined,
-  successMessage: string
-) {
-  if (button) button.disabled = true;
-  try {
-    const result = await api<{
-      qualification: ProspectQualificationViewApi;
-      opportunity: WebsiteOpportunity;
-    }>(`/api/prospect-list/${encodeURIComponent(item.id)}/qualification${path}`, {
-      method: "POST",
-      body: JSON.stringify(body)
-    });
-    prospectQualificationResult(result);
-    closeModal();
-    toast(successMessage);
-    return result.qualification;
-  } catch (error) {
-    toast(error instanceof Error ? error.message : "资格审查操作失败", "error");
-    return null;
-  } finally {
-    if (button) button.disabled = false;
-  }
-}
-
-function daysFromNow(days: number) {
-  return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
-}
-
-function openProspectCompanyQualification(item: WebsiteOpportunity) {
-  const provider = item.country.toUpperCase() === "GB" ? "companies_house"
-    : item.country.toUpperCase() === "US" ? "sec_edgar"
-      : item.country.toUpperCase() === "FR" ? "fr_company_search" : "gleif";
-  openModal(`企业核验 · ${item.company}`, `
-    <div class="form-grid">
-      <div class="form-field"><label>权威登记源</label><select id="prospectCompanyProvider"><option value="companies_house" ${provider === "companies_house" ? "selected" : ""}>UK Companies House</option><option value="sec_edgar" ${provider === "sec_edgar" ? "selected" : ""}>SEC EDGAR</option><option value="fr_company_search" ${provider === "fr_company_search" ? "selected" : ""}>法国政府企业库</option><option value="gleif" ${provider === "gleif" ? "selected" : ""}>GLEIF</option></select></div>
-      <div class="form-field"><label>注册号 / LEI</label><input id="prospectCompanyRegistration" placeholder="Companies House 8 位；CIK:10 位；SIREN:9 位"></div>
-      <div class="form-field"><label>登记状态</label><select id="prospectCompanyStatus"><option value="active">存续 / Active</option><option value="registered">已登记 / Registered</option><option value="inactive">非活跃 / Inactive</option><option value="dissolved">已注销 / Dissolved</option></select></div>
-      <div class="form-field"><label>司法辖区</label><input id="prospectCompanyJurisdiction" value="${escapeHtml(item.country || "GLOBAL")}"></div>
-      <div class="form-field full"><label>权威来源 URL</label><input id="prospectCompanySource" placeholder="https:// 官方登记详情页"></div>
-      <div class="form-field"><label>登记机关代码</label><input id="prospectCompanyAuthority" value="${provider === "companies_house" ? "GB-COMPANIES-HOUSE" : provider === "sec_edgar" ? "US-SEC" : provider === "fr_company_search" ? "FR-INPI" : "GLOBAL-LEI"}"></div>
-      <div class="form-field"><label>有效至</label><input id="prospectCompanyValidUntil" type="date" value="${daysFromNow(90)}"></div>
-      <div class="form-field full"><label>人工确认的官网</label><input id="prospectCompanyOfficialDomain" value="${escapeHtml(item.website)}"></div>
-    </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="prospectCompanySubmit">保存企业核验</button>`);
-  qs<HTMLButtonElement>("#prospectCompanySubmit")?.addEventListener("click", (event) => {
-    const value = (selector: string) => qs<HTMLInputElement | HTMLSelectElement>(selector)?.value.trim() || "";
-    const validDate = value("#prospectCompanyValidUntil");
-    void mutateProspectQualification(item, "/company", {
-      requestId: prospectRequestId("company-qualification"),
-      providerCode: value("#prospectCompanyProvider"),
-      registrationNumber: value("#prospectCompanyRegistration"),
-      operatingStatus: value("#prospectCompanyStatus"),
-      jurisdiction: value("#prospectCompanyJurisdiction"),
-      sourceRef: value("#prospectCompanySource"),
-      authorityCode: value("#prospectCompanyAuthority"),
-      observedAt: new Date().toISOString(),
-      validUntil: new Date(`${validDate}T23:59:59.000Z`).toISOString(),
-      officialDomain: value("#prospectCompanyOfficialDomain")
-    }, event.currentTarget as HTMLButtonElement, "企业核验快照已保存");
-  });
-}
-
-function openProspectIcpQualification(item: WebsiteOpportunity) {
-  openModal(`ICP 评估 · ${item.company}`, `
-    <div class="form-grid prospect-icp-form">
-      <div class="form-field full"><label>产品 / 应用匹配证据</label><textarea id="prospectIcpEvidence" placeholder="填写来源页面中能支持目标产品与应用匹配的事实"></textarea></div>
-      <div class="form-field full"><label>证据来源 URL</label><input id="prospectIcpSource" value="${escapeHtml(item.website)}"></div>
-      ${[["Product", "产品应用", 30], ["Customer", "客户类型", 15], ["Market", "市场国家", 10], ["Authenticity", "企业真实性", 15], ["Purchase", "采购渠道能力", 15], ["Contact", "可联系性", 10], ["Freshness", "新鲜度", 5]].map(([id, label, max]) => `<div class="form-field"><label>${label}（0-${max}）</label><input id="prospectIcp${id}" type="number" min="0" max="${max}" value="0"></div>`).join("")}
-    </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="prospectIcpSubmit">生成评估快照</button>`);
-  qs<HTMLButtonElement>("#prospectIcpSubmit")?.addEventListener("click", (event) => {
-    const value = (selector: string) => qs<HTMLInputElement | HTMLTextAreaElement>(selector)?.value.trim() || "";
-    const score = (id: string) => Number(value(`#prospectIcp${id}`) || 0);
-    void mutateProspectQualification(item, "/icp", {
-      requestId: prospectRequestId("icp-qualification"),
-      dimensionScores: {
-        productApplicationMatch: score("Product"),
-        customerType: score("Customer"),
-        marketCountry: score("Market"),
-        companyAuthenticity: score("Authenticity"),
-        purchasingChannelCapability: score("Purchase"),
-        contactability: score("Contact"),
-        freshness: score("Freshness")
-      },
-      evidence: [{
-        field: "product_match",
-        value: value("#prospectIcpEvidence"),
-        sourceType: "official_website",
-        providerCode: "official_website_manual_review",
-        sourceRef: value("#prospectIcpSource"),
-        excerpt: value("#prospectIcpEvidence"),
-        observedAt: new Date().toISOString(),
-        expiresAt: new Date(`${daysFromNow(90)}T23:59:59.000Z`).toISOString()
-      }],
-      hardGateReasonCodes: []
-    }, event.currentTarget as HTMLButtonElement, "ICP 评估已生成，等待人工批准");
-  });
-}
-
-function openProspectChannelQualification(item: WebsiteOpportunity) {
-  const email = contactEmail(item.contactInfo) || contactEmail(item.contact);
-  openModal(`渠道核验 · ${item.company}`, `
-    <div class="form-grid">
-      <div class="form-field"><label>联系人类型</label><select id="prospectChannelContactType"><option value="department">部门</option><option value="named_person">具名联系人</option><option value="company_public">企业公开通道</option></select></div>
-      <div class="form-field"><label>姓名</label><input id="prospectChannelName" value="${escapeHtml(item.contact)}"></div>
-      <div class="form-field"><label>部门</label><input id="prospectChannelDepartment" value="${escapeHtml(item.contact || "Sales")}"></div>
-      <div class="form-field"><label>职位</label><input id="prospectChannelTitle" placeholder="例如 Purchasing Manager"></div>
-      <div class="form-field"><label>通道</label><select id="prospectChannelType"><option value="email">Email</option><option value="phone">电话</option><option value="whatsapp">WhatsApp</option><option value="website_form">官网表单</option></select></div>
-      <div class="form-field full"><label>联系方式</label><input id="prospectChannelValue" value="${escapeHtml(email || item.contactInfo)}"></div>
-      <div class="form-field full"><label>公开来源 URL</label><input id="prospectChannelSource" value="${escapeHtml(item.website)}"></div>
-      <div class="form-field"><label>有效至</label><input id="prospectChannelExpires" type="date" value="${daysFromNow(30)}"></div>
-      <label class="form-check full"><input id="prospectChannelConfirmed" type="checkbox">我已打开证据链接，确认该联系方式仍在官网公开展示，可以用于本次业务触达</label>
-    </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="prospectChannelSubmit">保存渠道核验</button>`);
-  qs<HTMLButtonElement>("#prospectChannelSubmit")?.addEventListener("click", (event) => {
-    const value = (selector: string) => qs<HTMLInputElement | HTMLSelectElement>(selector)?.value.trim() || "";
-    if (!qs<HTMLInputElement>("#prospectChannelConfirmed")?.checked) {
-      toast("请先完成官方来源逐字核对", "error");
-      return;
-    }
-    const contactType = value("#prospectChannelContactType");
-    const contactValue = value("#prospectChannelValue");
-    void mutateProspectQualification(item, "/channel", {
-      requestId: prospectRequestId("channel-qualification"),
-      contactType,
-      name: value("#prospectChannelName"),
-      department: value("#prospectChannelDepartment"),
-      title: value("#prospectChannelTitle"),
-      identityStatus: "source_confirmed",
-      channelType: value("#prospectChannelType"),
-      value: contactValue,
-      sourceType: "official_website",
-      sourceProviderCode: "official_website_manual_review",
-      sourceRef: value("#prospectChannelSource"),
-      excerpt: `人工核对公开联系方式：${contactValue}`,
-      acquiredAt: new Date().toISOString(),
-      verificationBasis: "official_source_manual",
-      verificationProviderCode: "human_official_source_review",
-      verificationReasonCode: "public_channel_confirmed",
-      verifiedAt: new Date().toISOString(),
-      expiresAt: new Date(`${value("#prospectChannelExpires")}T23:59:59.000Z`).toISOString(),
-      humanConfirmed: true
-    }, event.currentTarget as HTMLButtonElement, "联系方式来源和有效期已保存");
-  });
-}
-
-function openProspectSuppression(item: WebsiteOpportunity) {
-  openModal(`禁止联系 · ${item.company}`, `
-    <div class="form-field"><label>原因</label><textarea id="prospectSuppressionReason" placeholder="例如：明确退订、法务要求、客户明确拒绝"></textarea></div>
-    <label class="form-check"><input id="prospectSuppressionDnc" type="checkbox" checked>永久禁止联系（普通恢复操作不能撤销）</label>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn danger" id="prospectSuppressionSubmit">确认禁止联系</button>`);
-  qs<HTMLButtonElement>("#prospectSuppressionSubmit")?.addEventListener("click", (event) => {
-    const reason = qs<HTMLTextAreaElement>("#prospectSuppressionReason")?.value.trim() || "";
-    const dnc = Boolean(qs<HTMLInputElement>("#prospectSuppressionDnc")?.checked);
-    if (!reason) {
-      toast("请填写禁止联系原因", "error");
-      return;
-    }
-    void mutateProspectQualification(item, "/suppress", {
-      requestId: prospectRequestId("suppression"),
-      scope: "organization_all",
-      action: "imposed",
-      reasonCode: dnc ? "HUMAN_DO_NOT_CONTACT" : "HUMAN_TEMPORARY_SUPPRESSION",
-      reasonNote: reason,
-      effectiveAt: new Date().toISOString(),
-      expiresAt: dnc ? "" : new Date(`${daysFromNow(90)}T23:59:59.000Z`).toISOString(),
-      doNotContact: dnc
-    }, event.currentTarget as HTMLButtonElement, "禁止联系状态已生效");
-  });
-}
-
 const prospectIdentityBootstrapViews = new Map<string, ProspectIdentityBootstrapView>();
 const prospectIdentityBootstrapProgress = new Map<string, ProspectIdentityBootstrapProgress>();
 const prospectIdentityBootstrapLoading = new Set<string>();
 let prospectIdentityBootstrapPollKey = "";
 let prospectIdentityBootstrapPollTimer = 0;
 
-const PROSPECT_IDENTITY_OUTCOME_LABELS: Record<ProspectIdentityBootstrapAttempt["outcome"], string> = {
-  pending: "等待权威来源结果",
-  linked: "正式企业身份已绑定",
-  not_found: "权威来源未找到该注册号",
-  identity_conflict: "企业身份存在冲突，等待人工复核",
-  failed: "权威来源任务失败"
-};
-
 function latestProspectIdentityBootstrap(item: WebsiteOpportunity) {
-  return [...(item.identityBootstrapAttempts || [])]
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+  return [...(item.identityBootstrapAttempts || [])].sort((left, right) =>
+    right.createdAt.localeCompare(left.createdAt),
+  )[0];
 }
 
 function identityBootstrapProviderHint(provider?: ProspectIdentityBootstrapProviderGuide) {
@@ -986,7 +840,7 @@ async function loadProspectIdentityBootstrap(item: WebsiteOpportunity, quiet = t
   prospectIdentityBootstrapLoading.add(item.id);
   try {
     const view = await api<ProspectIdentityBootstrapView>(
-      `/api/prospect-list/${encodeURIComponent(item.id)}/identity-bootstrap`
+      `/api/prospect-list/${encodeURIComponent(item.id)}/identity-bootstrap`,
     );
     prospectIdentityBootstrapViews.set(item.id, view);
     item.identityBootstrapAttempts = view.attempts;
@@ -996,86 +850,6 @@ async function loadProspectIdentityBootstrap(item: WebsiteOpportunity, quiet = t
   } finally {
     prospectIdentityBootstrapLoading.delete(item.id);
   }
-}
-
-async function openProspectIdentityConfirmation(item: WebsiteOpportunity) {
-  if (!prospectIdentityBootstrapViews.has(item.id)) {
-    await loadProspectIdentityBootstrap(item, false);
-  }
-  const view = prospectIdentityBootstrapViews.get(item.id);
-  if (!view) return;
-  const country = item.country.trim().toLocaleUpperCase("en-US");
-  const preferredId: ProspectIdentityAuthorityProvider = ["GB", "UK", "UNITED KINGDOM"].includes(country)
-    ? "companies_house"
-    : ["US", "USA", "UNITED STATES"].includes(country)
-      ? "sec_edgar"
-      : ["FR", "FRANCE", "法国"].includes(country)
-        ? "fr_company_search"
-        : "gleif";
-  const defaultProvider = view.providers.find((provider) =>
-    provider.id === preferredId && provider.runtime?.ready
-  ) || view.providers.find((provider) => provider.runtime?.ready)
-    || view.providers[0];
-  const options = view.providers.map((provider) => `
-    <option value="${escapeHtml(provider.id)}" ${provider.id === defaultProvider?.id ? "selected" : ""}>${escapeHtml(provider.name)}${provider.runtime?.ready ? "" : "（暂不可用）"}</option>`).join("");
-  openModal(`确认公司 · ${item.company}`, `
-    <div class="inline-alert"><b>只需确认一次</b><span>系统会通过官方企业登记接口核对公司主体，后续审核会自动沿用结果。</span></div>
-    <div class="form-grid" style="margin-top:12px">
-      <div class="form-field"><label>登记来源</label><select id="prospectIdentityModalProvider">${options}</select></div>
-      <div class="form-field"><label>公司注册号</label><input id="prospectIdentityModalRegistration" maxlength="80" placeholder="${escapeHtml(defaultProvider?.example || "填写公开注册号")}"></div>
-      <div class="form-field full"><small id="prospectIdentityModalHint">${escapeHtml(identityBootstrapProviderHint(defaultProvider))}</small></div>
-    </div>
-    <div class="prospect-company-discovery" id="prospectIdentityDiscoveryResults"><span>不知道注册号时，可让系统从所选官方来源按公司名查找。</span></div>
-    <div class="prospect-company-confirm-note"><b>注册号在哪里找</b><span>可从客户官网页脚、公司注册证书或当地官方企业查询结果中取得。系统不会用 AI 猜测注册号。</span></div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn" id="prospectIdentityModalDiscover">自动查找</button><button class="btn primary" id="prospectIdentityModalSubmit">确认公司</button>`);
-  const providerSelect = qs<HTMLSelectElement>("#prospectIdentityModalProvider");
-  const registrationInput = qs<HTMLInputElement>("#prospectIdentityModalRegistration");
-  const hint = qs<HTMLElement>("#prospectIdentityModalHint");
-  providerSelect?.addEventListener("change", () => {
-    const provider = view.providers.find((entry) => entry.id === providerSelect.value);
-    if (hint) hint.textContent = identityBootstrapProviderHint(provider);
-    if (registrationInput) registrationInput.placeholder = provider?.example || "填写公开注册号";
-  });
-  qs<HTMLButtonElement>("#prospectIdentityModalDiscover")?.addEventListener("click", async (event) => {
-    const button = event.currentTarget as HTMLButtonElement;
-    const resultsBox = qs<HTMLElement>("#prospectIdentityDiscoveryResults");
-    const providerId = (providerSelect?.value || "") as ProspectIdentityAuthorityProvider;
-    if (!providerId || !resultsBox) return;
-    button.disabled = true;
-    button.textContent = "查找中";
-    resultsBox.innerHTML = `<span>正在查询官方企业登记记录...</span>`;
-    try {
-      const result = await api<{
-        candidates: Array<{ company: string; country: string; registrationNumber: string; evidenceSummary: string }>;
-        provider: string;
-        query: string;
-      }>(`/api/prospect-list/${encodeURIComponent(item.id)}/identity-bootstrap/discover`, {
-        method: "POST",
-        body: JSON.stringify({ providerId })
-      });
-      resultsBox.innerHTML = result.candidates.length
-        ? `<div class="prospect-company-discovery-head"><b>请选择正确公司</b><span>${escapeHtml(result.provider)} 返回 ${result.candidates.length} 条</span></div>${result.candidates.map((candidate) => `<button type="button" data-identity-registration="${escapeHtml(candidate.registrationNumber)}"><b>${escapeHtml(candidate.company)}</b><span>${escapeHtml([candidate.country, candidate.registrationNumber].filter(Boolean).join(" · "))}</span><small>${escapeHtml(candidate.evidenceSummary || "官方登记记录")}</small></button>`).join("")}`
-        : `<div class="prospect-company-discovery-empty"><b>未找到匹配记录</b><span>可更换登记来源，或从客户资料中取得注册号后手工填写。</span></div>`;
-      resultsBox.querySelectorAll<HTMLButtonElement>("[data-identity-registration]").forEach((candidateButton) => {
-        candidateButton.addEventListener("click", () => {
-          if (registrationInput) registrationInput.value = candidateButton.dataset.identityRegistration || "";
-          resultsBox.querySelectorAll("button").forEach((node) => node.classList.toggle("selected", node === candidateButton));
-        });
-      });
-    } catch (error) {
-      resultsBox.innerHTML = `<div class="prospect-company-discovery-empty"><b>自动查找未完成</b><span>${escapeHtml(error instanceof Error ? error.message : "请稍后重试或手工填写")}</span></div>`;
-    } finally {
-      button.disabled = false;
-      button.textContent = "自动查找";
-    }
-  });
-  qs<HTMLButtonElement>("#prospectIdentityModalSubmit")?.addEventListener("click", (event) => {
-    void startProspectIdentityBootstrap(item, event.currentTarget as HTMLButtonElement, {
-      providerId: (providerSelect?.value || "") as ProspectIdentityAuthorityProvider,
-      registrationNumber: registrationInput?.value.trim() || ""
-    });
-  });
-  registrationInput?.focus();
 }
 
 function stopProspectIdentityBootstrapPolling() {
@@ -1100,13 +874,18 @@ function pollProspectIdentityBootstrap(item: WebsiteOpportunity, attemptId: stri
         attempt: ProspectIdentityBootstrapAttempt;
         candidate: WebsiteOpportunity;
         progress: ProspectIdentityBootstrapProgress | null;
-      }>(`/api/prospect-list/${encodeURIComponent(item.id)}/identity-bootstrap/${encodeURIComponent(attemptId)}/reconcile`, {
-        method: "POST",
-        body: JSON.stringify({})
-      });
+      }>(
+        `/api/prospect-list/${encodeURIComponent(item.id)}/identity-bootstrap/${encodeURIComponent(attemptId)}/reconcile`,
+        {
+          method: "POST",
+          body: JSON.stringify({}),
+        },
+      );
       Object.assign(item, result.candidate);
       item.identityBootstrapAttempts ||= [];
-      const index = item.identityBootstrapAttempts.findIndex((entry) => entry.id === result.attempt.id);
+      const index = item.identityBootstrapAttempts.findIndex(
+        (entry) => entry.id === result.attempt.id,
+      );
       if (index >= 0) item.identityBootstrapAttempts[index] = result.attempt;
       else item.identityBootstrapAttempts.unshift(result.attempt);
       const view = prospectIdentityBootstrapViews.get(item.id);
@@ -1135,13 +914,16 @@ function pollProspectIdentityBootstrap(item: WebsiteOpportunity, attemptId: stri
 async function startProspectIdentityBootstrap(
   item: WebsiteOpportunity,
   button: HTMLButtonElement,
-  input?: { providerId: ProspectIdentityAuthorityProvider | ""; registrationNumber: string }
+  input?: { providerId: ProspectIdentityAuthorityProvider | ""; registrationNumber: string },
 ) {
-  const providerId = input?.providerId
-    || qs<HTMLSelectElement>("#prospectIdentityProvider")?.value as ProspectIdentityAuthorityProvider | "";
-  const registrationNumber = input?.registrationNumber
-    || qs<HTMLInputElement>("#prospectIdentityRegistration")?.value.trim()
-    || "";
+  const providerId =
+    input?.providerId ||
+    (qs<HTMLSelectElement>("#prospectIdentityProvider")?.value as
+      ProspectIdentityAuthorityProvider | "");
+  const registrationNumber =
+    input?.registrationNumber ||
+    qs<HTMLInputElement>("#prospectIdentityRegistration")?.value.trim() ||
+    "";
   const view = prospectIdentityBootstrapViews.get(item.id);
   const provider = view?.providers.find((entry) => entry.id === providerId);
   if (!providerId || !registrationNumber) {
@@ -1163,17 +945,20 @@ async function startProspectIdentityBootstrap(
       body: JSON.stringify({
         providerId,
         registrationNumber,
-        requestId: prospectRequestId("identity-bootstrap")
-      })
+        requestId: prospectRequestId("identity-bootstrap"),
+      }),
     });
     item.identityBootstrapAttempts ||= [];
-    const existing = item.identityBootstrapAttempts.findIndex((entry) => entry.id === result.attempt.id);
+    const existing = item.identityBootstrapAttempts.findIndex(
+      (entry) => entry.id === result.attempt.id,
+    );
     if (existing >= 0) item.identityBootstrapAttempts[existing] = result.attempt;
     else item.identityBootstrapAttempts.unshift(result.attempt);
     if (view) view.attempts = item.identityBootstrapAttempts;
     closeModal();
     renderProspectDetail(item);
-    if (result.taskStatus === "ended") toast("Identity review completed. See the detail panel for results.");
+    if (result.taskStatus === "ended")
+      toast("Identity review completed. See the detail panel for results.");
     else pollProspectIdentityBootstrap(item, result.attempt.id);
   } catch (error) {
     toast(error instanceof Error ? error.message : "企业身份核验启动失败", "error");
@@ -1187,13 +972,18 @@ function bindProspectIdentityBootstrapActions(root: ParentNode, item: WebsiteOpp
   const hint = qs<HTMLElement>("#prospectIdentityProviderHint", root);
   const registration = qs<HTMLInputElement>("#prospectIdentityRegistration", root);
   select?.addEventListener("change", () => {
-    const provider = prospectIdentityBootstrapViews.get(item.id)?.providers.find((entry) => entry.id === select.value);
+    const provider = prospectIdentityBootstrapViews
+      .get(item.id)
+      ?.providers.find((entry) => entry.id === select.value);
     if (hint) hint.textContent = identityBootstrapProviderHint(provider);
     if (registration) registration.placeholder = provider?.example || "输入正式注册号";
   });
-  qs<HTMLButtonElement>("#prospectIdentityStartButton", root)?.addEventListener("click", (event) => {
-    void startProspectIdentityBootstrap(item, event.currentTarget as HTMLButtonElement);
-  });
+  qs<HTMLButtonElement>("#prospectIdentityStartButton", root)?.addEventListener(
+    "click",
+    (event) => {
+      void startProspectIdentityBootstrap(item, event.currentTarget as HTMLButtonElement);
+    },
+  );
 }
 
 const WEBSITE_PROBE_STAGE_LABELS: Record<WebsiteProbeStage, string> = {
@@ -1206,7 +996,7 @@ const WEBSITE_PROBE_STAGE_LABELS: Record<WebsiteProbeStage, string> = {
   ai_extract: "AI-assisted extraction",
   evidence: "Evidence review",
   completed: "Completed",
-  failed: "Ended"
+  failed: "Ended",
 };
 
 const WEBSITE_PROBE_OUTCOME_LABELS: Record<WebsiteProbeAttempt["outcome"], string> = {
@@ -1218,24 +1008,27 @@ const WEBSITE_PROBE_OUTCOME_LABELS: Record<WebsiteProbeAttempt["outcome"], strin
   policy_blocked: "Security policy blocked the request",
   rate_limited: "Site request limit reached",
   circuit_open: "Temporary same-domain pause",
-  interrupted: "Review interrupted"
+  interrupted: "Review interrupted",
 };
 
 let activeWebsiteProbeStream: EventSource | null = null;
 
 export function latestWebsiteProbe(item: WebsiteOpportunity) {
-  return [...(item.websiteProbeAttempts || [])]
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+  return [...(item.websiteProbeAttempts || [])].sort((left, right) =>
+    right.createdAt.localeCompare(left.createdAt),
+  )[0];
 }
 
 function latestWebsiteDiscovery(item: WebsiteOpportunity) {
-  return [...(item.websiteDiscoveryAttempts || [])]
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+  return [...(item.websiteDiscoveryAttempts || [])].sort((left, right) =>
+    right.createdAt.localeCompare(left.createdAt),
+  )[0];
 }
 
 export function latestContactEnrichment(item: WebsiteOpportunity) {
-  return [...(item.contactEnrichmentAttempts || [])]
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+  return [...(item.contactEnrichmentAttempts || [])].sort((left, right) =>
+    right.createdAt.localeCompare(left.createdAt),
+  )[0];
 }
 
 const WEBSITE_DISCOVERY_PROVIDER_IDS = new Set([
@@ -1245,16 +1038,16 @@ const WEBSITE_DISCOVERY_PROVIDER_IDS = new Set([
   "brave",
   "serper",
   "serpapi",
-  "google_places"
+  "google_places",
 ]);
 
 function renderWebsiteDiscoverySourceGuide() {
   const providers = state.leadProviders.filter((provider) =>
-    WEBSITE_DISCOVERY_PROVIDER_IDS.has(provider.id)
+    WEBSITE_DISCOVERY_PROVIDER_IDS.has(provider.id),
   );
   if (!providers.length) return "";
-  const configurable = providers.find((provider) =>
-    provider.requiresKey && (!provider.ready || !provider.enabled)
+  const configurable = providers.find(
+    (provider) => provider.requiresKey && (!provider.ready || !provider.enabled),
   );
   return `
     <div class="prospect-website-source-guide">
@@ -1263,19 +1056,27 @@ function renderWebsiteDiscoverySourceGuide() {
         ${configurable ? `<button class="btn" type="button" data-website-source-config="${escapeHtml(configurable.id)}">Configure source</button>` : ""}
       </div>
       <div class="prospect-website-source-list">
-        ${providers.map((provider) => {
-          const ready = provider.ready && provider.enabled;
-          const isAiSearch = provider.id === "ai_search";
-          const stateText = isAiSearch
-            ? ready ? "Web Search verified" : provider.hasApiKey ? "Web Search not tested" : "Model not configured"
-            : provider.requiresKey
-            ? ready ? "Connected" : "Not configured"
-            : "Built-in free source";
-          const note = isAiSearch
-            ? `${provider.costNote} Official-site discovery requires a model interface with Responses Web Search.`
-            : provider.costNote;
-          return `<div><b>${escapeHtml(provider.name)}</b><span>${escapeHtml(note)}</span><em class="${ready ? "is-ready" : ""}">${stateText}</em></div>`;
-        }).join("")}
+        ${providers
+          .map((provider) => {
+            const ready = provider.ready && provider.enabled;
+            const isAiSearch = provider.id === "ai_search";
+            const stateText = isAiSearch
+              ? ready
+                ? "Web Search verified"
+                : provider.hasApiKey
+                  ? "Web Search not tested"
+                  : "Model not configured"
+              : provider.requiresKey
+                ? ready
+                  ? "Connected"
+                  : "Not configured"
+                : "Built-in free source";
+            const note = isAiSearch
+              ? `${provider.costNote} Official-site discovery requires a model interface with Responses Web Search.`
+              : provider.costNote;
+            return `<div><b>${escapeHtml(provider.name)}</b><span>${escapeHtml(note)}</span><em class="${ready ? "is-ready" : ""}">${stateText}</em></div>`;
+          })
+          .join("")}
       </div>
     </div>`;
 }
@@ -1290,15 +1091,16 @@ export function renderWebsiteDiscoveryPanel(item: WebsiteOpportunity) {
       </section>`;
   }
   const successful = attempt.outcome === "source_provided" || attempt.outcome === "discovered";
-  const outcomeLabel = attempt.outcome === "source_provided"
-        ? "Source provided"
-    : attempt.outcome === "discovered"
-      ? "Search confirmed"
-      : attempt.outcome === "not_found"
-        ? "Not confirmed"
-        : attempt.outcome === "provider_unavailable"
-          ? "Search source unavailable"
-          : "Search failed";
+  const outcomeLabel =
+    attempt.outcome === "source_provided"
+      ? "Source provided"
+      : attempt.outcome === "discovered"
+        ? "Search confirmed"
+        : attempt.outcome === "not_found"
+          ? "Not confirmed"
+          : attempt.outcome === "provider_unavailable"
+            ? "Search source unavailable"
+            : "Search failed";
   const candidates = attempt.candidates.length
     ? `<div class="prospect-probe-detail"><b>候选域名</b><span>${attempt.candidates.map((candidate) => `${escapeHtml(candidate.website)}（${candidate.score} 分）`).join("；")}</span></div>`
     : "";
@@ -1324,11 +1126,34 @@ export function websiteProbePolicyBlockReason(item: WebsiteOpportunity) {
     .toLocaleLowerCase("en-US")
     .replace(/[.\s_()\-]+/gu, "");
   const blockedCountries = new Set([
-    "", "unknown", "未知", "待维护", "na", "n/a",
-    "cn", "chn", "china", "中国", "中国大陆", "mainlandchina",
-    "hk", "hkg", "hongkong", "香港", "中国香港",
-    "mo", "mac", "macao", "macau", "澳门", "中国澳门",
-    "tw", "twn", "taiwan", "台湾", "中国台湾"
+    "",
+    "unknown",
+    "未知",
+    "待维护",
+    "na",
+    "n/a",
+    "cn",
+    "chn",
+    "china",
+    "中国",
+    "中国大陆",
+    "mainlandchina",
+    "hk",
+    "hkg",
+    "hongkong",
+    "香港",
+    "中国香港",
+    "mo",
+    "mac",
+    "macao",
+    "macau",
+    "澳门",
+    "中国澳门",
+    "tw",
+    "twn",
+    "taiwan",
+    "台湾",
+    "中国台湾",
   ]);
   if (blockedCountries.has(country)) {
     return country
@@ -1346,11 +1171,15 @@ export function websiteProbePolicyBlockReason(item: WebsiteOpportunity) {
   return "";
 }
 
-function candidateContactFieldIsTrusted(item: WebsiteOpportunity, field: "contact" | "contactInfo") {
+function candidateContactFieldIsTrusted(
+  item: WebsiteOpportunity,
+  field: "contact" | "contactInfo",
+) {
   if (!["ai_search", "openai_web_search"].includes(item.source || "")) return true;
-  return (item.sourceEvidence || []).some((evidence) =>
-    evidence.matchedFields.includes(field)
-    && ["official", "corroborated"].includes(evidence.fieldAuthority?.[field] || "")
+  return (item.sourceEvidence || []).some(
+    (evidence) =>
+      evidence.matchedFields.includes(field) &&
+      ["official", "corroborated"].includes(evidence.fieldAuthority?.[field] || ""),
   );
 }
 
@@ -1360,22 +1189,23 @@ export function websiteContactDisplay(item: WebsiteOpportunity) {
     return {
       value: recommended.channelValue,
       detail: `${recommended.sourceLabel} · ${recommended.reason}`,
-      tone: "ready"
+      tone: "ready",
     };
   }
-  const extracted = (item.extractedContacts || []).flatMap((contact) => [
-    ...contact.emails,
-    ...contact.phones,
-    ...contact.whatsapp
-  ]).find(Boolean) || "";
-  const value = (candidateContactFieldIsTrusted(item, "contactInfo")
-    ? item.contactInfo?.trim()
-    : "") || extracted;
+  const extracted =
+    (item.extractedContacts || [])
+      .flatMap((contact) => [...contact.emails, ...contact.phones, ...contact.whatsapp])
+      .find(Boolean) || "";
+  const value =
+    (candidateContactFieldIsTrusted(item, "contactInfo") ? item.contactInfo?.trim() : "") ||
+    extracted;
   if (value) {
     return {
       value,
-      detail: item.contact?.trim() || "Public contact detail from the official site; confirm it before outreach",
-      tone: "ready"
+      detail:
+        item.contact?.trim() ||
+        "Public contact detail from the official site; confirm it before outreach",
+      tone: "ready",
     };
   }
   if (!item.website?.trim()) {
@@ -1383,11 +1213,15 @@ export function websiteContactDisplay(item: WebsiteOpportunity) {
     return {
       value: "Official site pending",
       detail: discovery?.reason || "Official-site discovery is not complete",
-      tone: discovery?.status === "failed" ? "blocked" : "empty"
+      tone: discovery?.status === "failed" ? "blocked" : "empty",
     };
   }
   if (!/^https:\/\//iu.test(item.website)) {
-    return { value: "Website address needs review", detail: "Automated review accepts HTTPS websites only", tone: "empty" };
+    return {
+      value: "Website address needs review",
+      detail: "Automated review accepts HTTPS websites only",
+      tone: "empty",
+    };
   }
   const policyBlockReason = websiteProbePolicyBlockReason(item);
   if (policyBlockReason) {
@@ -1395,24 +1229,36 @@ export function websiteContactDisplay(item: WebsiteOpportunity) {
   }
   const attempt = latestWebsiteProbe(item);
   if (!attempt) {
-    return { value: "Pending background review", detail: "The task will run through the controlled queue", tone: "pending" };
+    return {
+      value: "Pending background review",
+      detail: "The task will run through the controlled queue",
+      tone: "pending",
+    };
   }
   if (attempt.status === "queued") {
-    return { value: "Pending background review", detail: "The website review task is queued", tone: "pending" };
+    return {
+      value: "Pending background review",
+      detail: "The website review task is queued",
+      tone: "pending",
+    };
   }
   if (attempt.status === "running") {
     const stage = attempt.events.at(-1)?.stage;
     return {
       value: "Official-site review in progress",
-      detail: stage ? `Current stage: ${WEBSITE_PROBE_STAGE_LABELS[stage]}` : "Reviewing public company information under controlled access rules",
-      tone: "running"
+      detail: stage
+        ? `Current stage: ${WEBSITE_PROBE_STAGE_LABELS[stage]}`
+        : "Reviewing public company information under controlled access rules",
+      tone: "running",
     };
   }
   if (attempt.outcome === "interrupted") {
     return {
       value: "Official-site review interrupted",
-      detail: attempt.failureMessage || "The background service restarted or the task made no progress. You can start it again.",
-      tone: "blocked"
+      detail:
+        attempt.failureMessage ||
+        "The background service restarted or the task made no progress. You can start it again.",
+      tone: "blocked",
     };
   }
   if (["unreachable", "rate_limited", "circuit_open"].includes(attempt.outcome)) {
@@ -1425,71 +1271,87 @@ export function websiteContactDisplay(item: WebsiteOpportunity) {
       HTTP_401: "Website declined the request",
       HTTP_403: "Website declined the request",
       HTTP_406: "Website declined the request",
-      DOMAIN_CIRCUIT_OPEN: "Website review is temporarily paused"
+      DOMAIN_CIRCUIT_OPEN: "Website review is temporarily paused",
     };
     return {
       value: failureLabels[attempt.failureCode] || "Official site temporarily unavailable",
       detail: attempt.failureMessage || WEBSITE_PROBE_OUTCOME_LABELS[attempt.outcome],
-      tone: "blocked"
+      tone: "blocked",
     };
   }
   if (attempt.outcome === "robots_denied") {
-    return { value: "Site policy declined the request", detail: "Open the official site manually to verify", tone: "blocked" };
+    return {
+      value: "Site policy declined the request",
+      detail: "Open the official site manually to verify",
+      tone: "blocked",
+    };
   }
   if (attempt.outcome === "policy_blocked") {
-    return { value: "Access policy not satisfied", detail: attempt.failureMessage || "Manual website verification is required", tone: "blocked" };
+    return {
+      value: "Access policy not satisfied",
+      detail: attempt.failureMessage || "Manual website verification is required",
+      tone: "blocked",
+    };
   }
   return {
     value: "No public contact details identified",
     detail: "Review completed. See the report on the right for the process.",
-    tone: "empty"
+    tone: "empty",
   };
 }
 
 export function websiteContactPersonDisplay(item: WebsiteOpportunity) {
   const recommended = latestContactEnrichment(item)?.recommendedContact;
-  if (recommended?.contactName
-    && !/^(?:待维护|待确认|未知|-|—)$/u.test(recommended.contactName)) {
+  if (recommended?.contactName && !/^(?:待维护|待确认|未知|-|—)$/u.test(recommended.contactName)) {
     return {
       value: recommended.contactName,
       detail: recommended.contactTitle || `${recommended.sourceLabel} public contact`,
-      tone: "ready"
+      tone: "ready",
     };
   }
   const explicit = item.contact?.trim() || "";
-  const matchedExtracted = (item.extractedContacts || []).find((contact) =>
-    contact.kind === "person" && contact.name.trim() === explicit
+  const matchedExtracted = (item.extractedContacts || []).find(
+    (contact) => contact.kind === "person" && contact.name.trim() === explicit,
   );
-  const extracted = (item.extractedContacts || []).find((contact) =>
-    contact.kind === "person"
-    && contact.name.trim().split(/\s+/u).length >= 2
+  const extracted = (item.extractedContacts || []).find(
+    (contact) => contact.kind === "person" && contact.name.trim().split(/\s+/u).length >= 2,
   );
-  const extractedExplicitLooksLikeName = !matchedExtracted
-    || explicit.split(/\s+/u).length >= 2;
-  const explicitTrusted = candidateContactFieldIsTrusted(item, "contact")
-    || Boolean(matchedExtracted);
-  if (explicitTrusted
-    && explicit
-    && !/^(?:待维护|待确认|未知|-|—)$/u.test(explicit)
-    && extractedExplicitLooksLikeName) {
+  const extractedExplicitLooksLikeName = !matchedExtracted || explicit.split(/\s+/u).length >= 2;
+  const explicitTrusted =
+    candidateContactFieldIsTrusted(item, "contact") || Boolean(matchedExtracted);
+  if (
+    explicitTrusted &&
+    explicit &&
+    !/^(?:待维护|待确认|未知|-|—)$/u.test(explicit) &&
+    extractedExplicitLooksLikeName
+  ) {
     return {
       value: explicit,
       detail: extracted?.title || "Contact title not identified",
-      tone: "ready"
+      tone: "ready",
     };
   }
   if (extracted) {
     return {
       value: extracted.name,
-      detail: extracted.title || "Public contact from the official site; manual confirmation recommended",
-      tone: "ready"
+      detail:
+        extracted.title || "Public contact from the official site; manual confirmation recommended",
+      tone: "ready",
     };
   }
   const attempt = latestWebsiteProbe(item);
   if (attempt?.status === "queued" || attempt?.status === "running") {
-    return { value: "Contact review in progress", detail: "Reviewing public information from an eligible international site", tone: "pending" };
+    return {
+      value: "Contact review in progress",
+      detail: "Reviewing public information from an eligible international site",
+      tone: "pending",
+    };
   }
-  return { value: "Contact name pending", detail: "No contact name was provided by the public sources", tone: "empty" };
+  return {
+    value: "Contact name pending",
+    detail: "No contact name was provided by the public sources",
+    tone: "empty",
+  };
 }
 
 function prospectLookupDiagnosis(item: WebsiteOpportunity) {
@@ -1505,53 +1367,94 @@ function prospectLookupDiagnosis(item: WebsiteOpportunity) {
   const suggestions: string[] = [];
   if (!item.website?.trim()) {
     const discovery = latestWebsiteDiscovery(item);
-    reasons.push(discovery?.reason || "The candidate source did not provide an official site, and official-site discovery is not complete.");
-    suggestions.push(discovery?.outcome === "provider_unavailable"
-      ? "The system will first try OpenAI Web Search and free Wikidata. You can configure Brave Search, Serper, SerpApi, or Google Places if needed."
-      : "Review the candidate domains and confidence scores in Official-site discovery, or add the official site manually.");
+    reasons.push(
+      discovery?.reason ||
+        "The candidate source did not provide an official site, and official-site discovery is not complete.",
+    );
+    suggestions.push(
+      discovery?.outcome === "provider_unavailable"
+        ? "The system will first try OpenAI Web Search and free Wikidata. You can configure Brave Search, Serper, SerpApi, or Google Places if needed."
+        : "Review the candidate domains and confidence scores in Official-site discovery, or add the official site manually.",
+    );
   } else if (!/^https:\/\//iu.test(item.website)) {
-    reasons.push("The current address is not an HTTPS official site and does not meet the secure review requirements.");
-    suggestions.push("Confirm the address manually, replace it with the correct HTTPS link, and try again.");
+    reasons.push(
+      "The current address is not an HTTPS official site and does not meet the secure review requirements.",
+    );
+    suggestions.push(
+      "Confirm the address manually, replace it with the correct HTTPS link, and try again.",
+    );
   } else if (websiteProbePolicyBlockReason(item)) {
     reasons.push(websiteProbePolicyBlockReason(item));
-    suggestions.push("Open the official site manually. The system will not bypass country or domain restrictions.");
+    suggestions.push(
+      "Open the official site manually. The system will not bypass country or domain restrictions.",
+    );
   } else if (!attempt) {
-    reasons.push("The candidate is eligible for background completion, but no website review record exists yet.");
-    suggestions.push("Wait for the background queue, or start one website review from the report below.");
+    reasons.push(
+      "The candidate is eligible for background completion, but no website review record exists yet.",
+    );
+    suggestions.push(
+      "Wait for the background queue, or start one website review from the report below.",
+    );
   } else if (attempt.status === "queued") {
     reasons.push("The website review task is queued and has not started yet.");
     suggestions.push("No resubmission is needed. Results will update when the task runs.");
   } else if (attempt.status === "running") {
     const stage = attempt.events.at(-1)?.stage;
-    reasons.push(stage
-      ? `Official-site review is in progress at “${WEBSITE_PROBE_STAGE_LABELS[stage]}”.`
-      : "Official-site review is in progress under controlled access rules; this is not the final result.");
-    suggestions.push("Wait for the task to finish. The page will update the contact details automatically.");
+    reasons.push(
+      stage
+        ? `Official-site review is in progress at “${WEBSITE_PROBE_STAGE_LABELS[stage]}”.`
+        : "Official-site review is in progress under controlled access rules; this is not the final result.",
+    );
+    suggestions.push(
+      "Wait for the task to finish. The page will update the contact details automatically.",
+    );
   } else {
     reasons.push(WEBSITE_PROBE_OUTCOME_LABELS[attempt.outcome]);
     if (attempt.failureMessage) reasons.push(attempt.failureMessage);
     if (attempt.outcome === "interrupted") {
-      suggestions.push("This task did not establish site availability. You can start the review again.");
+      suggestions.push(
+        "This task did not establish site availability. You can start the review again.",
+      );
     } else if (attempt.failureCode === "HTTP_404" || attempt.failureCode === "DNS_NOT_FOUND") {
-      suggestions.push("Confirm the official site address. The system will try the same-domain homepage before treating the site as unavailable.");
+      suggestions.push(
+        "Confirm the official site address. The system will try the same-domain homepage before treating the site as unavailable.",
+      );
     } else if (attempt.failureCode === "TLS_CERTIFICATE_INVALID") {
-      suggestions.push("The website certificate has a security issue. The system will not bypass certificate validation; verify manually or wait for the site to be fixed.");
+      suggestions.push(
+        "The website certificate has a security issue. The system will not bypass certificate validation; verify manually or wait for the site to be fixed.",
+      );
     } else if (["HTTP_401", "HTTP_403", "HTTP_406"].includes(attempt.failureCode)) {
-      suggestions.push("The site declined the request. Open the official site manually; the system will not imitate a login or bypass site restrictions.");
+      suggestions.push(
+        "The site declined the request. Open the official site manually; the system will not imitate a login or bypass site restrictions.",
+      );
     } else if (["unreachable", "rate_limited", "circuit_open"].includes(attempt.outcome)) {
-      suggestions.push("The site may be responding slowly or limiting requests. Try the review again later.");
+      suggestions.push(
+        "The site may be responding slowly or limiting requests. Try the review again later.",
+      );
     } else if (["robots_denied", "policy_blocked"].includes(attempt.outcome)) {
-      suggestions.push("The system will not bypass website rules. Ask the account owner to verify the official site manually.");
+      suggestions.push(
+        "The system will not bypass website rules. Ask the account owner to verify the official site manually.",
+      );
     } else {
-      suggestions.push("Review the official contact page manually, or add a business contact from the original public source.");
+      suggestions.push(
+        "Review the official contact page manually, or add a business contact from the original public source.",
+      );
     }
   }
   if (!personReady && channelReady) {
-    reasons.push("A company-level channel was found, but no reliable contact name or title was identified on the public pages.");
-    suggestions.push("Use the company-level channel first and confirm the right contact in the first message.");
+    reasons.push(
+      "A company-level channel was found, but no reliable contact name or title was identified on the public pages.",
+    );
+    suggestions.push(
+      "Use the company-level channel first and confirm the right contact in the first message.",
+    );
   } else if (personReady && !channelReady) {
-    reasons.push("A contact name was identified, but no matching email, phone number, or WhatsApp channel was found on the public pages.");
-    suggestions.push("Do not guess an email address. Confirm the channel through the official contact form or company switchboard.");
+    reasons.push(
+      "A contact name was identified, but no matching email, phone number, or WhatsApp channel was found on the public pages.",
+    );
+    suggestions.push(
+      "Do not guess an email address. Confirm the channel through the official contact form or company switchboard.",
+    );
   }
   return {
     pending,
@@ -1567,7 +1470,7 @@ function prospectLookupDiagnosis(item: WebsiteOpportunity) {
       : "This does not mean the company is inactive. It means the available authorized sources and controlled site review did not provide enough evidence.",
     reasons: [...new Set(reasons)],
     suggestions: [...new Set(suggestions)],
-    attempt
+    attempt,
   };
 }
 
@@ -1594,7 +1497,7 @@ export function renderProspectLookupDiagnosis(item: WebsiteOpportunity) {
 export function leadFinderLookupValue(
   item: WebsiteOpportunity,
   display: { value: string; detail: string; tone: string },
-  label: string
+  label: string,
 ) {
   if (display.tone === "ready") {
     return `<b class="is-ready" title="${escapeHtml(display.detail)}">${escapeHtml(display.value)}</b>`;
@@ -1604,7 +1507,7 @@ export function leadFinderLookupValue(
 
 export function renderWebsiteProbePanel(
   item: WebsiteOpportunity,
-  buttonId = "prospectWebsiteProbeButton"
+  buttonId = "prospectWebsiteProbeButton",
 ) {
   const attempt = latestWebsiteProbe(item);
   const canStart = item.ownerId === state.user?.id && /^https:\/\//iu.test(item.website);
@@ -1628,13 +1531,17 @@ export function renderWebsiteProbePanel(
         <b>${escapeHtml(WEBSITE_PROBE_OUTCOME_LABELS[attempt.outcome])}</b>
         <span>${terminal ? "The result does not change company or ICP gates; site evidence is used only for supporting cross-checks." : "Stages are running and results will be appended in real time."}</span>
       </div>
-      ${evidence ? `<dl class="prospect-probe-evidence">
+      ${
+        evidence
+          ? `<dl class="prospect-probe-evidence">
         <div><dt>Organization</dt><dd>${escapeHtml(evidence.legalName || evidence.organizationName || "Not identified")}</dd></div>
         <div><dt>Country / language</dt><dd>${escapeHtml([evidence.addressCountry, evidence.language].filter(Boolean).join(" · ") || "Not identified")}</dd></div>
         <div><dt>Business category</dt><dd>${escapeHtml(evidence.businessCategory || "Not identified")}</dd></div>
         <div><dt>Public business email</dt><dd>${escapeHtml(evidence.publicContactEmail || "Not identified")}</dd></div>
         <div><dt>Page title</dt><dd>${escapeHtml(evidence.pageTitle || "Not identified")}</dd></div>
-      </dl>` : ""}
+      </dl>`
+          : ""
+      }
       <div class="prospect-probe-timeline">
         ${attempt.events.map((event) => `<div class="prospect-probe-event ${event.status}"><span></span><div><b>${escapeHtml(WEBSITE_PROBE_STAGE_LABELS[event.stage])}</b><small>${escapeHtml(leadFinderDisplayText(event.message))}</small></div><time>${formatTime(event.createdAt)}</time></div>`).join("")}
       </div>
@@ -1649,13 +1556,18 @@ const PROSPECT_SOURCE_LABELS: Record<string, string> = {
   lfind: "Lfind 公开来源获客",
   website_probe: "境外企业官网",
   native_web_search: "AI 联网搜索",
-  codex_runner: "Codex Runner"
+  codex_runner: "Codex Runner",
 };
 
 /** 候选的全部获客来源：首个来源 + 来源证据里的全部 provider（后来的入口不覆盖首个来源） */
 export function prospectAllSources(item: WebsiteOpportunity) {
-  const ids = [item.source || "", ...(item.sourceEvidence || []).map((evidence) => evidence.providerId)].filter(Boolean);
-  return [...new Set(ids)].map((id) => PROSPECT_SOURCE_LABELS[id] || (id === item.source ? item.sourceLabel || id : id));
+  const ids = [
+    item.source || "",
+    ...(item.sourceEvidence || []).map((evidence) => evidence.providerId),
+  ].filter(Boolean);
+  return [...new Set(ids)].map(
+    (id) => PROSPECT_SOURCE_LABELS[id] || (id === item.source ? item.sourceLabel || id : id),
+  );
 }
 
 export function renderExtractedContactsPanel(item: WebsiteOpportunity) {
@@ -1666,18 +1578,20 @@ export function renderExtractedContactsPanel(item: WebsiteOpportunity) {
   const attemptStartedAt = new Date(attempt?.startedAt || attempt?.createdAt || 0).getTime();
   const attemptDeadlineAt = new Date(attempt?.deadlineAt || 0).getTime();
   const recoverable = Boolean(
-    running
-    && Number.isFinite(attemptStartedAt)
-    && Date.now() > (Number.isFinite(attemptDeadlineAt) && attemptDeadlineAt > 0
-      ? attemptDeadlineAt + 5_000
-      : attemptStartedAt + 4 * 60_000)
-    && !(item.websiteProbeAttempts || []).some((probe) =>
-      new Date(probe.createdAt).getTime() >= attemptStartedAt
-      && (probe.status === "queued" || probe.status === "running")
-    )
+    running &&
+    Number.isFinite(attemptStartedAt) &&
+    Date.now() >
+      (Number.isFinite(attemptDeadlineAt) && attemptDeadlineAt > 0
+        ? attemptDeadlineAt + 5_000
+        : attemptStartedAt + 4 * 60_000) &&
+    !(item.websiteProbeAttempts || []).some(
+      (probe) =>
+        new Date(probe.createdAt).getTime() >= attemptStartedAt &&
+        (probe.status === "queued" || probe.status === "running"),
+    ),
   );
-  const legacyContact = contacts.find((contact) =>
-    contact.emails[0] || contact.whatsapp[0] || contact.phones[0]
+  const legacyContact = contacts.find(
+    (contact) => contact.emails[0] || contact.whatsapp[0] || contact.phones[0],
   );
   const legacyChannel = legacyContact?.emails[0]
     ? { type: "email" as const, value: legacyContact.emails[0] }
@@ -1686,19 +1600,31 @@ export function renderExtractedContactsPanel(item: WebsiteOpportunity) {
       : legacyContact?.phones[0]
         ? { type: "phone" as const, value: legacyContact.phones[0] }
         : null;
-  const recommendation = attempt?.recommendedContact || (legacyContact && legacyChannel ? {
-    contactName: legacyContact.name,
-    contactTitle: legacyContact.title,
-    channelType: legacyChannel.type,
-    channelValue: legacyChannel.value,
-    sourceId: legacyContact.source,
-    sourceLabel: legacyContact.sourceLabel || (legacyContact.source === "website_probe" ? "Foreign company website" : legacyContact.source),
-    confidence: legacyContact.confidence ?? (legacyContact.source === "website_probe" ? 82 : 65),
-    verificationStatus: legacyContact.verificationStatus || (legacyContact.source === "website_probe" ? "source_confirmed" : "unverified"),
-    reason: legacyContact.source === "website_probe"
-      ? "Public official-site page"
-      : "Existing public-source record"
-  } : null);
+  const recommendation =
+    attempt?.recommendedContact ||
+    (legacyContact && legacyChannel
+      ? {
+          contactName: legacyContact.name,
+          contactTitle: legacyContact.title,
+          channelType: legacyChannel.type,
+          channelValue: legacyChannel.value,
+          sourceId: legacyContact.source,
+          sourceLabel:
+            legacyContact.sourceLabel ||
+            (legacyContact.source === "website_probe"
+              ? "Foreign company website"
+              : legacyContact.source),
+          confidence:
+            legacyContact.confidence ?? (legacyContact.source === "website_probe" ? 82 : 65),
+          verificationStatus:
+            legacyContact.verificationStatus ||
+            (legacyContact.source === "website_probe" ? "source_confirmed" : "unverified"),
+          reason:
+            legacyContact.source === "website_probe"
+              ? "Public official-site page"
+              : "Existing public-source record",
+        }
+      : null);
   const statusText = running
     ? "Multi-source review in progress"
     : recommendation
@@ -1707,16 +1633,21 @@ export function renderExtractedContactsPanel(item: WebsiteOpportunity) {
         ? "Review complete"
         : "Not started";
   const statusTone = running ? "blue" : recommendation ? "green" : "gray";
-  const verificationLabel = (status: string) => status === "verified"
-    ? "Verified"
-    : status === "source_confirmed"
-      ? "Source confirmed"
-      : status === "syntax_valid"
-        ? "Format valid"
-        : "Manual confirmation pending";
-  const sourceState = (source: NonNullable<WebsiteOpportunity["contactEnrichmentAttempts"]>[number]["sources"][number]) => {
-    if (source.status === "queued" || source.status === "running") return { text: "In progress", cls: "is-running" };
-    if (source.outcome === "contact_found") return { text: `Found ${source.contactCount}`, cls: "is-found" };
+  const verificationLabel = (status: string) =>
+    status === "verified"
+      ? "Verified"
+      : status === "source_confirmed"
+        ? "Source confirmed"
+        : status === "syntax_valid"
+          ? "Format valid"
+          : "Manual confirmation pending";
+  const sourceState = (
+    source: NonNullable<WebsiteOpportunity["contactEnrichmentAttempts"]>[number]["sources"][number],
+  ) => {
+    if (source.status === "queued" || source.status === "running")
+      return { text: "In progress", cls: "is-running" };
+    if (source.outcome === "contact_found")
+      return { text: `Found ${source.contactCount}`, cls: "is-found" };
     if (source.outcome === "not_needed") return { text: "Not needed", cls: "is-muted" };
     if (source.outcome === "not_configured") return { text: "Not configured", cls: "is-muted" };
     if (source.outcome === "timed_out") return { text: "Timed out", cls: "is-blocked" };
@@ -1732,33 +1663,55 @@ export function renderExtractedContactsPanel(item: WebsiteOpportunity) {
         <div><b>Contact enrichment</b><small>Public sources · Contact providers · Eligible international official sites</small></div>
         ${badge(statusText, statusTone)}
       </div>
-      ${recommendation ? `
+      ${
+        recommendation
+          ? `
         <div class="prospect-contact-recommendation">
           <div><span>Recommended contact</span><b>${escapeHtml(recommendation.channelValue)}</b><small>${escapeHtml([recommendation.contactName, recommendation.contactTitle].filter(Boolean).join(" · ") || "Public company channel")}</small></div>
           <div class="prospect-contact-trust"><strong>${Math.round(recommendation.confidence)}%</strong><span>${escapeHtml(verificationLabel(recommendation.verificationStatus))}</span></div>
           <p>${escapeHtml(recommendation.sourceLabel)} · ${escapeHtml(recommendation.reason)}</p>
         </div>`
-        : `<div class="prospect-contact-empty"><b>${running ? "Reviewing multiple sources" : "No usable contact channel identified from the available sources"}</b><span>${escapeHtml(attempt?.summary || "Start the review and continue working; results will update in the background.")}</span></div>`}
-      ${attempt?.sources.length ? `<div class="prospect-contact-sources">
-        ${attempt.sources.map((source) => {
-          const state = sourceState(source);
-          const retryAt = source.retryAfterAt ? new Date(source.retryAfterAt) : null;
-          const retryHint = retryAt && !Number.isNaN(retryAt.getTime())
-            ? ` · Retry after ${retryAt.toLocaleString("en-US", { hour12: false })}`
-            : source.retryable ? " · Retry later" : "";
-          const taskHint = source.taskId ? ` · Task ${source.taskId}` : "";
-          const evidenceLinks = (source.evidenceUrls || []).slice(0, 3).map((url, index) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">Evidence ${index + 1}</a>`).join("");
-          return `<div><span class="prospect-contact-source-mark ${state.cls}"></span><p><b>${escapeHtml(leadFinderDisplayText(source.sourceLabel))}</b><small>${escapeHtml(leadFinderDisplayText(source.message) + retryHint + taskHint)}</small>${source.suggestion ? `<small class="prospect-contact-source-advice">Next step: ${escapeHtml(source.suggestion)}</small>` : ""}${evidenceLinks ? `<span class="prospect-contact-source-links">${evidenceLinks}</span>` : ""}</p><em class="${state.cls}">${escapeHtml(state.text)}</em></div>`;
-        }).join("")}
-      </div>` : ""}
+          : `<div class="prospect-contact-empty"><b>${running ? "Reviewing multiple sources" : "No usable contact channel identified from the available sources"}</b><span>${escapeHtml(attempt?.summary || "Start the review and continue working; results will update in the background.")}</span></div>`
+      }
+      ${
+        attempt?.sources.length
+          ? `<div class="prospect-contact-sources">
+        ${attempt.sources
+          .map((source) => {
+            const state = sourceState(source);
+            const retryAt = source.retryAfterAt ? new Date(source.retryAfterAt) : null;
+            const retryHint =
+              retryAt && !Number.isNaN(retryAt.getTime())
+                ? ` · Retry after ${retryAt.toLocaleString("en-US", { hour12: false })}`
+                : source.retryable
+                  ? " · Retry later"
+                  : "";
+            const taskHint = source.taskId ? ` · Task ${source.taskId}` : "";
+            const evidenceLinks = (source.evidenceUrls || [])
+              .slice(0, 3)
+              .map(
+                (url, index) =>
+                  `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">Evidence ${index + 1}</a>`,
+              )
+              .join("");
+            return `<div><span class="prospect-contact-source-mark ${state.cls}"></span><p><b>${escapeHtml(leadFinderDisplayText(source.sourceLabel))}</b><small>${escapeHtml(leadFinderDisplayText(source.message) + retryHint + taskHint)}</small>${source.suggestion ? `<small class="prospect-contact-source-advice">Next step: ${escapeHtml(source.suggestion)}</small>` : ""}${evidenceLinks ? `<span class="prospect-contact-source-links">${evidenceLinks}</span>` : ""}</p><em class="${state.cls}">${escapeHtml(state.text)}</em></div>`;
+          })
+          .join("")}
+      </div>`
+          : ""
+      }
       <div class="prospect-contact-actions">
         ${item.ownerId === state.user?.id ? `<button class="btn prospect-contact-enrichment-button" type="button" id="prospectContactEnrichmentButton" ${running && !recoverable ? "disabled" : ""}>${running && !recoverable ? "查询中" : "深入查询"}</button>` : ""}
         <span>No qualification review is required first; AI organizes public contact details from the reviewed pages and does not guess channels.</span>
       </div>
       ${contactSummary.people ? `<div class="prospect-contact-coverage"><b>联系人覆盖</b><span>${escapeHtml(contactSummary.text)}</span></div>` : ""}
-      ${contacts.length ? `<details class="prospect-contact-evidence" ${contactSummary.people > 1 ? "open" : ""}><summary>查看全部 ${contacts.length} 条联系人记录</summary>
+      ${
+        contacts.length
+          ? `<details class="prospect-contact-evidence" ${contactSummary.people > 1 ? "open" : ""}><summary>查看全部 ${contacts.length} 条联系人记录</summary>
         <div class="prospect-extracted-list">
-          ${contacts.map((c) => `
+          ${contacts
+            .map(
+              (c) => `
             <div class="prospect-extracted-row ${c.kind === "person" ? "is-person" : "is-company"}">
               <div class="prospect-extracted-head">
                 <b>${escapeHtml(c.name || (c.kind === "person" ? "Contact" : "Public company channel"))}</b>
@@ -1771,9 +1724,13 @@ export function renderExtractedContactsPanel(item: WebsiteOpportunity) {
               ${c.evidenceExcerpt ? `<blockquote class="prospect-contact-evidence-quote">${escapeHtml(c.evidenceExcerpt)}</blockquote>` : ""}
               ${contactScoreDimensionsHtml(c)}
               <div class="prospect-extracted-meta"><span>Confidence ${Math.round(c.confidence ?? (c.source === "website_probe" ? 82 : 65))}%</span>${typeof c.contactScore === "number" ? `<span>综合分 ${Math.round(c.contactScore)}</span>` : ""}${c.alternateTitles?.length ? `<span>其它来源职位 ${escapeHtml(c.alternateTitles.join(" / "))}</span>` : ""}<span>${(c.corroboratedSources || []).length > 1 ? `${c.corroboratedSources!.length} sources cross-checked` : "Single source"}</span>${c.evidenceUrl ? `<a class="prospect-extracted-src" href="${escapeHtml(c.evidenceUrl)}" target="_blank" rel="noopener">View evidence</a>` : ""}</div>
-            </div>`).join("")}
+            </div>`,
+            )
+            .join("")}
         </div>
-      </details>` : ""}
+      </details>`
+          : ""
+      }
     </section>`;
 }
 
@@ -1789,7 +1746,7 @@ export async function startContactEnrichment(item: WebsiteOpportunity, button?: 
       replayed: boolean;
     }>(`/api/prospect-list/${encodeURIComponent(item.id)}/contact-enrichment`, {
       method: "POST",
-      body: JSON.stringify({ force: true })
+      body: JSON.stringify({ force: true }),
     });
     Object.assign(item, result.opportunity);
     renderProspectDetail(item);
@@ -1798,7 +1755,11 @@ export async function startContactEnrichment(item: WebsiteOpportunity, button?: 
       renderLeadFinderDetail(item);
     }
     scheduleWebsiteProbeRefresh();
-    toast(result.replayed ? "Contact review is already in progress" : "Multi-source contact review started");
+    toast(
+      result.replayed
+        ? "Contact review is already in progress"
+        : "Multi-source contact review started",
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "Could not start contact review", "error");
     if (button) {
@@ -1809,10 +1770,11 @@ export async function startContactEnrichment(item: WebsiteOpportunity, button?: 
 }
 
 export async function enrichSelectedProspectContacts(button?: HTMLButtonElement) {
-  const candidates = state.websiteOpportunities.filter((item) =>
-    state.selectedProspectIds.includes(item.id)
-    && item.ownerId === state.user?.id
-    && item.status !== "excluded"
+  const candidates = state.websiteOpportunities.filter(
+    (item) =>
+      state.selectedProspectIds.includes(item.id) &&
+      item.ownerId === state.user?.id &&
+      item.status !== "excluded",
   );
   if (!candidates.length) {
     toast("Select at least one candidate for contact review", "error");
@@ -1829,7 +1791,7 @@ export async function enrichSelectedProspectContacts(button?: HTMLButtonElement)
         opportunity: WebsiteOpportunity;
       }>(`/api/prospect-list/${encodeURIComponent(item.id)}/contact-enrichment`, {
         method: "POST",
-        body: JSON.stringify({ force: true })
+        body: JSON.stringify({ force: true }),
       });
       Object.assign(item, result.opportunity);
       started += 1;
@@ -1844,20 +1806,22 @@ export async function enrichSelectedProspectContacts(button?: HTMLButtonElement)
     button.disabled = false;
     button.textContent = originalText;
   }
-  toast(failed
-    ? `${started} started; ${failed} could not start`
-    : `${started} contact review(s) started; results will update automatically`, failed ? "error" : "success");
+  toast(
+    failed
+      ? `${started} started; ${failed} could not start`
+      : `${started} contact review(s) started; results will update automatically`,
+    failed ? "error" : "success",
+  );
 }
 
-async function refreshWebsiteProbe(
-  item: WebsiteOpportunity,
-  attemptId: string
-) {
+async function refreshWebsiteProbe(item: WebsiteOpportunity, attemptId: string) {
   const result = await api<{
     attempt: WebsiteProbeAttempt;
     terminal: boolean;
     opportunity: WebsiteOpportunity;
-  }>(`/api/prospect-list/${encodeURIComponent(item.id)}/website-probe/${encodeURIComponent(attemptId)}`);
+  }>(
+    `/api/prospect-list/${encodeURIComponent(item.id)}/website-probe/${encodeURIComponent(attemptId)}`,
+  );
   Object.assign(item, result.opportunity);
   renderWebsiteOpportunities(state.websiteOpportunities);
   renderLeadFinder(state.websiteOpportunities);
@@ -1882,7 +1846,9 @@ function streamWebsiteProbe(item: WebsiteOpportunity, attemptId: string) {
   activeWebsiteProbeStream?.close();
   const attempt = item.websiteProbeAttempts?.find((row) => row.id === attemptId);
   const after = attempt?.events.at(-1)?.sequence || 0;
-  const stream = new EventSource(`/api/prospect-list/${encodeURIComponent(item.id)}/website-probe/${encodeURIComponent(attemptId)}/events?after=${after}`);
+  const stream = new EventSource(
+    `/api/prospect-list/${encodeURIComponent(item.id)}/website-probe/${encodeURIComponent(attemptId)}/events?after=${after}`,
+  );
   activeWebsiteProbeStream = stream;
   stream.addEventListener("probe_event", (raw) => {
     const event = JSON.parse((raw as MessageEvent).data) as WebsiteProbeEvent;
@@ -1917,7 +1883,7 @@ export async function startWebsiteProbe(item: WebsiteOpportunity, button?: HTMLB
       opportunity: WebsiteOpportunity;
     }>(`/api/prospect-list/${encodeURIComponent(item.id)}/website-probe`, {
       method: "POST",
-      body: JSON.stringify({})
+      body: JSON.stringify({}),
     });
     Object.assign(item, result.opportunity);
     renderProspectDetail(item);
@@ -2023,14 +1989,37 @@ export function renderProspectDetail(item?: WebsiteOpportunity | null) {
     </div>
   `;
   bindContactChannelCopy(box);
-  qs<HTMLButtonElement>("#prospectSaveButton", box)?.addEventListener("click", (event) => void saveProspectVerification(item, event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#prospectRestoreButton", box)?.addEventListener("click", (event) => void updateProspectBatch("restore", [item.id], event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#prospectDetailSyncButton", box)?.addEventListener("click", (event) => void syncProspects([item.id], event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#prospectViewLeadButton", box)?.addEventListener("click", () => void openProspectLead(item));
-  qs<HTMLButtonElement>("#prospectTodoButton", box)?.addEventListener("click", (event) => void createSelectedProspectTodo(event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#prospectTouchpointButton", box)?.addEventListener("click", () => openProspectTouchpointModal(item));
-  qs<HTMLButtonElement>("#prospectReplyButton", box)?.addEventListener("click", () => openProspectReplyModal(item));
-  qs<HTMLButtonElement>("#prospectTouchpointHistoryButton", box)?.addEventListener("click", () => void openProspectTouchpointHistory(item));
+  qs<HTMLButtonElement>("#prospectSaveButton", box)?.addEventListener(
+    "click",
+    (event) => void saveProspectVerification(item, event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#prospectRestoreButton", box)?.addEventListener(
+    "click",
+    (event) =>
+      void updateProspectBatch("restore", [item.id], event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#prospectDetailSyncButton", box)?.addEventListener(
+    "click",
+    (event) => void syncProspects([item.id], event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#prospectViewLeadButton", box)?.addEventListener(
+    "click",
+    () => void openProspectLead(item),
+  );
+  qs<HTMLButtonElement>("#prospectTodoButton", box)?.addEventListener(
+    "click",
+    (event) => void createSelectedProspectTodo(event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#prospectTouchpointButton", box)?.addEventListener("click", () =>
+    openProspectTouchpointModal(item),
+  );
+  qs<HTMLButtonElement>("#prospectReplyButton", box)?.addEventListener("click", () =>
+    openProspectReplyModal(item),
+  );
+  qs<HTMLButtonElement>("#prospectTouchpointHistoryButton", box)?.addEventListener(
+    "click",
+    () => void openProspectTouchpointHistory(item),
+  );
   qs<HTMLDetailsElement>(".prospect-technical-audit", box)?.addEventListener("toggle", (event) => {
     prospectTechnicalAuditOpenId = (event.currentTarget as HTMLDetailsElement).open ? item.id : "";
   });
@@ -2038,11 +2027,23 @@ export function renderProspectDetail(item?: WebsiteOpportunity | null) {
     prospectResearchOpenId = (event.currentTarget as HTMLDetailsElement).open ? item.id : "";
   });
   bindProspectIdentityBootstrapActions(box, item);
-  qs<HTMLButtonElement>("#prospectContactEnrichmentButton", box)?.addEventListener("click", (event) => void startContactEnrichment(item, event.currentTarget as HTMLButtonElement));
-  qs<HTMLButtonElement>("#prospectBackgroundResearchButton", box)?.addEventListener("click", (event) => {
-    const source = (qs<HTMLSelectElement>("#prospectResearchSourceSelect", box)?.value || effectiveResearchSource()) as ResearchEngineSource;
-    void runProspectBackgroundResearch(item, event.currentTarget as HTMLButtonElement, null, source);
-  });
+  qs<HTMLButtonElement>("#prospectContactEnrichmentButton", box)?.addEventListener(
+    "click",
+    (event) => void startContactEnrichment(item, event.currentTarget as HTMLButtonElement),
+  );
+  qs<HTMLButtonElement>("#prospectBackgroundResearchButton", box)?.addEventListener(
+    "click",
+    (event) => {
+      const source = (qs<HTMLSelectElement>("#prospectResearchSourceSelect", box)?.value ||
+        effectiveResearchSource()) as ResearchEngineSource;
+      void runProspectBackgroundResearch(
+        item,
+        event.currentTarget as HTMLButtonElement,
+        null,
+        source,
+      );
+    },
+  );
   fillProspectResearchSourceSelect(box);
   const researchResultBox = qs<HTMLElement>("#prospectResearchResult");
   if (prospectResearchRunning(item) && researchResultBox) {
@@ -2053,11 +2054,16 @@ export function renderProspectDetail(item?: WebsiteOpportunity | null) {
   } else {
     void loadProspectResearchHistory(item, researchResultBox);
   }
-  qs<HTMLButtonElement>("#prospectWebsiteProbeButton", box)?.addEventListener("click", (event) => void startWebsiteProbe(item, event.currentTarget as HTMLButtonElement));
+  qs<HTMLButtonElement>("#prospectWebsiteProbeButton", box)?.addEventListener(
+    "click",
+    (event) => void startWebsiteProbe(item, event.currentTarget as HTMLButtonElement),
+  );
   bindProcurementContextActions(box, item, procurementContext);
   if (!procurementContext) void loadProspectProcurementContext(item);
-  if (!prospectIdentityBootstrapViews.has(item.id)
-    && !prospectIdentityBootstrapLoading.has(item.id)) {
+  if (
+    !prospectIdentityBootstrapViews.has(item.id) &&
+    !prospectIdentityBootstrapLoading.has(item.id)
+  ) {
     void loadProspectIdentityBootstrap(item);
   }
   const identityAttempt = latestProspectIdentityBootstrap(item);
@@ -2069,8 +2075,8 @@ export function renderProspectDetail(item?: WebsiteOpportunity | null) {
     mailWorkspace.dataset.prospectId = item.id;
   }
   // 资格审核链已移除：收件邮箱不再锁定人工批准邮箱，按候选资料自动带入。
-  const suggestedEmail = (item.contactInfo || "")
-    .match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu)?.[0] || "";
+  const suggestedEmail =
+    (item.contactInfo || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu)?.[0] || "";
   const mailTo = qs<HTMLInputElement>("#prospectMailTo");
   if (mailTo) {
     if (suggestedEmail && !mailTo.value) mailTo.value = suggestedEmail;
@@ -2092,7 +2098,13 @@ interface ProspectBackgroundResearchView {
     contacts: Array<{ channel: string; value: string }>;
     opportunities: string[];
     risks: Array<{ level: "high" | "medium" | "low"; title: string; detail: string }>;
-    sources: Array<{ title: string; url: string; observedAt: string; detail?: string; authority?: string }>;
+    sources: Array<{
+      title: string;
+      url: string;
+      observedAt: string;
+      detail?: string;
+      authority?: string;
+    }>;
     sourceChecks: Array<{ providerName?: string; status: string; message: string }>;
     nextAction: string;
     engine: string;
@@ -2100,18 +2112,24 @@ interface ProspectBackgroundResearchView {
   };
 }
 
-const PROSPECT_RESEARCH_FACT_FIELD_MAP: Array<{ label: RegExp; field: "company" | "website" | "business" | "country" }> = [
+const PROSPECT_RESEARCH_FACT_FIELD_MAP: Array<{
+  label: RegExp;
+  field: "company" | "website" | "business" | "country";
+}> = [
   { label: /^主体$/u, field: "company" },
   { label: /^官网\s*\/\s*域名$/u, field: "website" },
   { label: /^业务$/u, field: "business" },
-  { label: /^国家\s*\/\s*地区$/u, field: "country" }
+  { label: /^国家\s*\/\s*地区$/u, field: "country" },
 ];
 
 function prospectResearchConfidence(authority?: string) {
   switch (authority) {
-    case "controlled_website": return "高（受控官网）";
-    case "native_web_search": return "中（联网检索引用）";
-    default: return "参考";
+    case "controlled_website":
+      return "高（受控官网）";
+    case "native_web_search":
+      return "中（联网检索引用）";
+    default:
+      return "参考";
   }
 }
 
@@ -2120,12 +2138,23 @@ function prospectResearchConfidence(authority?: string) {
  * 以证据卡呈现，落实「不自动覆盖候选资料」——写回必须逐字段勾选确认。
  */
 /** 候选背调历史缓存：详情/抽屉打开时回填最近一次背调卡，60 秒内不重复拉取 */
-const prospectResearchCache = new Map<string, { at: number; research: ProspectBackgroundResearchView["research"] | null }>();
+const prospectResearchCache = new Map<
+  string,
+  { at: number; research: ProspectBackgroundResearchView["research"] | null }
+>();
 const prospectResearchDismissed = new Set<string>();
 
-type ProspectResearchWriteBackField = { field: "company" | "website" | "business" | "country"; label: string; value: string; current: string };
+type ProspectResearchWriteBackField = {
+  field: "company" | "website" | "business" | "country";
+  label: string;
+  value: string;
+  current: string;
+};
 
-function prospectResearchWriteBackFields(item: WebsiteOpportunity, research: ProspectBackgroundResearchView["research"]): ProspectResearchWriteBackField[] {
+function prospectResearchWriteBackFields(
+  item: WebsiteOpportunity,
+  research: ProspectBackgroundResearchView["research"],
+): ProspectResearchWriteBackField[] {
   return research.facts
     .map((fact) => {
       const mapped = PROSPECT_RESEARCH_FACT_FIELD_MAP.find((rule) => rule.label.test(fact.label));
@@ -2139,7 +2168,12 @@ function prospectResearchWriteBackFields(item: WebsiteOpportunity, research: Pro
 }
 
 /** 背调证据卡：新跑的背调与历史回填共用同一渲染；非归属人查看时只读 */
-function renderProspectResearchCard(item: WebsiteOpportunity, research: ProspectBackgroundResearchView["research"], box: HTMLElement, allowWriteback = true) {
+function renderProspectResearchCard(
+  item: WebsiteOpportunity,
+  research: ProspectBackgroundResearchView["research"],
+  box: HTMLElement,
+  allowWriteback = true,
+) {
   const writeBackFields = allowWriteback ? prospectResearchWriteBackFields(item, research) : [];
   const riskTone = { high: "red", medium: "amber", low: "gray" } as const;
   box.innerHTML = `
@@ -2160,18 +2194,28 @@ function renderProspectResearchCard(item: WebsiteOpportunity, research: Prospect
       <details class="prospect-research-sources">
         <summary>证据来源（${research.sources.length}）与检查记录（${research.sourceChecks.length}）</summary>
         <ul>
-          ${research.sources.map((source) => `<li>
+          ${
+            research.sources
+              .map(
+                (source) => `<li>
             <span>[${escapeHtml(prospectResearchConfidence(source.authority))}]</span>
             ${/^https?:\/\//i.test(source.url) ? `<a href="${escapeHtml(source.url)}" target="_blank" rel="noreferrer noopener">${escapeHtml(source.title || source.url)}</a>` : `<b>${escapeHtml(source.title)}</b>`}
             <small>${source.observedAt ? escapeHtml(formatDateTime(source.observedAt)) : ""}${source.detail ? ` · ${escapeHtml(source.detail)}` : ""}</small>
-          </li>`).join("") || "<li>无外部来源</li>"}
+          </li>`,
+              )
+              .join("") || "<li>无外部来源</li>"
+          }
           ${research.sourceChecks.map((check) => `<li><span>[${escapeHtml(check.providerName || "检查")} · ${escapeHtml(check.status)}]</span><small>${escapeHtml(check.message)}</small></li>`).join("")}
         </ul>
       </details>
       <div class="prospect-action-row">
-        ${writeBackFields.length ? `<div class="prospect-research-writeback">
+        ${
+          writeBackFields.length
+            ? `<div class="prospect-research-writeback">
           ${writeBackFields.map((row, index) => `<label class="prospect-research-field"><input type="checkbox" data-research-field="${row.field}" data-research-value="${escapeHtml(row.value)}" ${index === 0 ? "checked" : ""}> ${escapeHtml(row.label)}：${escapeHtml(row.current || "（空）")} → <b>${escapeHtml(row.value)}</b></label>`).join("")}
-        </div>` : `<small class="prospect-research-note">${allowWriteback ? "本次背调没有与候选字段冲突的可写回信息。" : "该候选归属其他业务员，背调结果仅供参考。"}</small>`}
+        </div>`
+            : `<small class="prospect-research-note">${allowWriteback ? "本次背调没有与候选字段冲突的可写回信息。" : "该候选归属其他业务员，背调结果仅供参考。"}</small>`
+        }
         ${writeBackFields.length ? `<button class="btn" id="prospectResearchWritebackButton">采信并写回</button>` : ""}
         <button class="btn" id="prospectResearchDismissButton">仅参考</button>
       </div>
@@ -2181,29 +2225,45 @@ function renderProspectResearchCard(item: WebsiteOpportunity, research: Prospect
     prospectResearchDismissed.add(item.id);
     toast("背调结果仅作参考，未写回任何字段");
   });
-  qs<HTMLButtonElement>("#prospectResearchWritebackButton", box)?.addEventListener("click", (event) =>
-    void applyProspectResearchWriteback(item, writeBackFields, event.currentTarget as HTMLButtonElement, box));
+  qs<HTMLButtonElement>("#prospectResearchWritebackButton", box)?.addEventListener(
+    "click",
+    (event) =>
+      void applyProspectResearchWriteback(
+        item,
+        writeBackFields,
+        event.currentTarget as HTMLButtonElement,
+        box,
+      ),
+  );
 }
 
 /** 打开详情/抽屉时回填最近一次背调记录（后端留档 background_research_records） */
-export async function loadProspectResearchHistory(item: WebsiteOpportunity, box: HTMLElement | null) {
+export async function loadProspectResearchHistory(
+  item: WebsiteOpportunity,
+  box: HTMLElement | null,
+) {
   if (!box || box.dataset.researchBusy === "1") return;
   const allowWriteback = !item.ownerId || item.ownerId === state.user?.id;
   const cached = prospectResearchCache.get(item.id);
   if (cached && Date.now() - cached.at < 60_000) {
     if (cached.research && !prospectResearchDismissed.has(item.id)) {
       renderProspectResearchCard(item, cached.research, box, allowWriteback);
-      box.closest<HTMLDetailsElement>("details") && (box.closest<HTMLDetailsElement>("details")!.open = true);
+      const details = box.closest<HTMLDetailsElement>("details");
+      if (details) details.open = true;
     }
     return;
   }
   try {
     const result = await api<{ research: ProspectBackgroundResearchView["research"] | null }>(
-      `/api/prospect-list/${encodeURIComponent(item.id)}/background-research`
+      `/api/prospect-list/${encodeURIComponent(item.id)}/background-research`,
     );
     prospectResearchCache.set(item.id, { at: Date.now(), research: result.research || null });
     // 拉取期间用户可能已点了新背调（busy）或容器已换内容，避免覆盖
-    if (box.isConnected && box.dataset.researchBusy !== "1" && !box.querySelector(".prospect-research-card")) {
+    if (
+      box.isConnected &&
+      box.dataset.researchBusy !== "1" &&
+      !box.querySelector(".prospect-research-card")
+    ) {
       if (result.research && !prospectResearchDismissed.has(item.id)) {
         renderProspectResearchCard(item, result.research, box, allowWriteback);
         const details = box.closest<HTMLDetailsElement>("details");
@@ -2221,7 +2281,7 @@ export async function runProspectBackgroundResearch(
   item: WebsiteOpportunity,
   button: HTMLButtonElement,
   resultBox?: HTMLElement | null,
-  sourceOverride?: ResearchEngineSource
+  sourceOverride?: ResearchEngineSource,
 ) {
   const box = resultBox || qs<HTMLElement>("#prospectResearchResult");
   const allowWriteback = !item.ownerId || item.ownerId === state.user?.id;
@@ -2244,14 +2304,16 @@ export async function runProspectBackgroundResearch(
     startCliWaitTicker("research");
   }
   try {
-    const result = await api<ProspectBackgroundResearchView & {
-      pending?: boolean;
-      engineJob?: AiEngineJobView;
-      runnerName?: string;
-      engine?: string;
-    }>("/api/ai-background-research", {
+    const result = await api<
+      ProspectBackgroundResearchView & {
+        pending?: boolean;
+        engineJob?: AiEngineJobView;
+        runnerName?: string;
+        engine?: string;
+      }
+    >("/api/ai-background-research", {
       method: "POST",
-      body: JSON.stringify({ entityType: "prospect", entityId: item.id, source })
+      body: JSON.stringify({ entityType: "prospect", entityId: item.id, source }),
     });
     let research: ProspectBackgroundResearchView["research"] | null = result.research;
     if (!research && result.pending && result.engineJob) {
@@ -2265,7 +2327,8 @@ export async function runProspectBackgroundResearch(
       toast("已形成后台任务，本机 CLI 正在调研；期间可以切换页面，结果不会丢", "info");
       const payload = await awaitAiEngineJob(result.engineJob, (job) => {
         qsa<HTMLElement>(".cli-wait-found", box || undefined).forEach((node) => {
-          node.textContent = job.status === "running" ? `本机 CLI 执行中 · 作业号 ${job.id.slice(-8)}` : "";
+          node.textContent =
+            job.status === "running" ? `本机 CLI 执行中 · 作业号 ${job.id.slice(-8)}` : "";
           node.toggleAttribute("hidden", !node.textContent);
         });
       });
@@ -2277,9 +2340,14 @@ export async function runProspectBackgroundResearch(
     if (box) renderProspectResearchCard(item, research, box, allowWriteback);
     prospectResearchCache.set(item.id, { at: Date.now(), research });
     prospectResearchDismissed.delete(item.id);
-    toast(research.sources.length ? `背调完成：${research.sources.length} 条来源证据` : "背调完成：暂无外部来源，结果仅基于本库资料");
+    toast(
+      research.sources.length
+        ? `背调完成：${research.sources.length} 条来源证据`
+        : "背调完成：暂无外部来源，结果仅基于本库资料",
+    );
   } catch (error) {
-    if (box) box.innerHTML = `<div class="empty-cell">${escapeHtml(error instanceof Error ? error.message : "背调失败，请稍后重试")}</div>`;
+    if (box)
+      box.innerHTML = `<div class="empty-cell">${escapeHtml(error instanceof Error ? error.message : "背调失败，请稍后重试")}</div>`;
     toast(error instanceof Error ? error.message : "背调失败", "error");
   } finally {
     stopCliWaitTicker("research");
@@ -2296,12 +2364,18 @@ export async function runProspectBackgroundResearch(
 
 async function applyProspectResearchWriteback(
   item: WebsiteOpportunity,
-  fields: Array<{ field: "company" | "website" | "business" | "country"; label: string; value: string; current: string }>,
+  fields: Array<{
+    field: "company" | "website" | "business" | "country";
+    label: string;
+    value: string;
+    current: string;
+  }>,
   button: HTMLButtonElement,
-  root?: HTMLElement | null
+  root?: HTMLElement | null,
 ) {
-  const checked = qsa<HTMLInputElement>("input[data-research-field]", root || undefined)
-    .filter((input) => input.checked);
+  const checked = qsa<HTMLInputElement>("input[data-research-field]", root || undefined).filter(
+    (input) => input.checked,
+  );
   if (!checked.length) {
     toast("请至少勾选一个要写回的字段", "error");
     return;
@@ -2326,25 +2400,27 @@ async function applyProspectResearchWriteback(
   }
   button.disabled = true;
   try {
-    const result = await api<{ opportunity: WebsiteOpportunity; qualificationInvalidated: boolean }>(
-      `/api/prospect-list/${encodeURIComponent(item.id)}/details`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({
-          ...patch,
-          business: patch.business ?? item.business,
-          country: patch.country ?? item.country,
-          contact: item.contact,
-          contactInfo: item.contactInfo,
-          description: item.description,
-          requestId: prospectRequestId("research-writeback")
-        })
-      }
-    );
+    const result = await api<{
+      opportunity: WebsiteOpportunity;
+      qualificationInvalidated: boolean;
+    }>(`/api/prospect-list/${encodeURIComponent(item.id)}/details`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        ...patch,
+        business: patch.business ?? item.business,
+        country: patch.country ?? item.country,
+        contact: item.contact,
+        contactInfo: item.contactInfo,
+        description: item.description,
+        requestId: prospectRequestId("research-writeback"),
+      }),
+    });
     Object.assign(item, result.opportunity);
     renderProspectList();
     renderProspectDetail();
-    toast(`已采信写回 ${Object.keys(patch).length} 个字段${result.qualificationInvalidated ? "；受影响资格步骤已失效，请重新核验" : ""}`);
+    toast(
+      `已采信写回 ${Object.keys(patch).length} 个字段${result.qualificationInvalidated ? "；受影响资格步骤已失效，请重新核验" : ""}`,
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "写回失败", "error");
   } finally {
@@ -2353,7 +2429,8 @@ async function applyProspectResearchWriteback(
 }
 
 async function saveProspectVerification(item: WebsiteOpportunity, button?: HTMLButtonElement) {
-  const value = (selector: string) => qs<HTMLInputElement | HTMLTextAreaElement>(selector)?.value.trim() || "";
+  const value = (selector: string) =>
+    qs<HTMLInputElement | HTMLTextAreaElement>(selector)?.value.trim() || "";
   const payload = {
     company: value("#prospectEditCompany"),
     website: value("#prospectEditWebsite"),
@@ -2362,7 +2439,7 @@ async function saveProspectVerification(item: WebsiteOpportunity, button?: HTMLB
     contact: value("#prospectEditContact"),
     contactInfo: value("#prospectEditContactInfo"),
     description: value("#prospectEditDescription"),
-    requestId: prospectRequestId("candidate-details")
+    requestId: prospectRequestId("candidate-details"),
   };
   if (!payload.company || !payload.website) {
     toast("公司和官网不能为空", "error");
@@ -2377,16 +2454,18 @@ async function saveProspectVerification(item: WebsiteOpportunity, button?: HTMLB
       changedFields: string[];
     }>(`/api/prospect-list/${encodeURIComponent(item.id)}/details`, {
       method: "PATCH",
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     });
     Object.assign(item, result.opportunity);
     if (result.qualification) {
       state.prospectQualifications[item.id] = result.qualification;
     }
     renderProspectList();
-    toast(result.qualificationInvalidated
-      ? "资料已保存；受影响的资格步骤已失效，请按提示重新核验"
-      : "核验资料已保存");
+    toast(
+      result.qualificationInvalidated
+        ? "资料已保存；受影响的资格步骤已失效，请按提示重新核验"
+        : "核验资料已保存",
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "保存核验资料失败", "error");
   } finally {
@@ -2402,24 +2481,30 @@ async function saveProspectVerification(item: WebsiteOpportunity, button?: HTMLB
 export function prospectEmailEligibilityBadge(item: WebsiteOpportunity) {
   const eligibility = item.emailEligibility;
   if (!eligibility) return "";
-  const tone = eligibility.ready ? "green" : eligibility.state === "missing_email" ? "amber" : "red";
+  const tone = eligibility.ready
+    ? "green"
+    : eligibility.state === "missing_email"
+      ? "amber"
+      : "red";
   const title = `[${eligibility.code}] ${eligibility.message}`;
   return `<span class="prospect-eligibility" title="${escapeHtml(title)}">${badge(eligibility.label, tone)}</span>`;
 }
 
 function prospectsAsSyncRows(ids: string[]) {
-  return state.websiteOpportunities.filter((item) => ids.includes(item.id)).map((item) => ({
-    id: item.id,
-    company: item.company,
-    business: item.business,
-    country: item.country,
-    website: item.website,
-    contact: item.contact,
-    contactInfo: item.contactInfo,
-    description: item.description,
-    source: item.source || "",
-    sourceLabel: item.sourceLabel || ""
-  }));
+  return state.websiteOpportunities
+    .filter((item) => ids.includes(item.id))
+    .map((item) => ({
+      id: item.id,
+      company: item.company,
+      business: item.business,
+      country: item.country,
+      website: item.website,
+      contact: item.contact,
+      contactInfo: item.contactInfo,
+      description: item.description,
+      source: item.source || "",
+      sourceLabel: item.sourceLabel || "",
+    }));
 }
 
 async function syncProspects(ids: string[], button?: HTMLButtonElement) {
@@ -2429,11 +2514,11 @@ async function syncProspects(ids: string[], button?: HTMLButtonElement) {
     toast("请先选择要入线索的候选", "error");
     return;
   }
-  const selectedCandidates = state.websiteOpportunities.filter((item) =>
-    ids.includes(item.id)
-  );
   // 资格审核链已移除：转线索不再要求资格审核通过。
-  const invalid = state.websiteOpportunities.filter((item) => ids.includes(item.id) && !["preview", "contactable", "contacted"].includes(item.status));
+  const invalid = state.websiteOpportunities.filter(
+    (item) =>
+      ids.includes(item.id) && !["preview", "contactable", "contacted"].includes(item.status),
+  );
   if (invalid.length) {
     toast("已排除或已入线索的候选不能重复同步", "error");
     return;
@@ -2443,16 +2528,21 @@ async function syncProspects(ids: string[], button?: HTMLButtonElement) {
     button.textContent = "加入中";
   }
   try {
-    const result = await api<{ created: LeadSyncResult[] }>("/api/tools/website-scrape/sync-opportunities", {
-      method: "POST",
-      body: JSON.stringify({
-        requestId: prospectRequestId("lead-conversion"),
-        opportunities
-      })
-    });
+    const result = await api<{ created: LeadSyncResult[] }>(
+      "/api/tools/website-scrape/sync-opportunities",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          requestId: prospectRequestId("lead-conversion"),
+          opportunities,
+        }),
+      },
+    );
     result.created.forEach((item) => {
       if (!state.leads.some((lead) => lead.id === item.lead.id)) state.leads.unshift(item.lead);
-      const existing = state.websiteOpportunities.find((row) => row.id === item.opportunity.id || row.website === item.opportunity.website);
+      const existing = state.websiteOpportunities.find(
+        (row) => row.id === item.opportunity.id || row.website === item.opportunity.website,
+      );
       if (existing) Object.assign(existing, item.opportunity);
       else state.websiteOpportunities.unshift(item.opportunity);
       state.selectedProspectId = item.opportunity.id;
@@ -2484,34 +2574,44 @@ export function requestProspectExclusion(ids: string[], button?: HTMLButtonEleme
   openModal(
     "排除候选",
     `<div class="form-field"><label>排除原因</label><textarea id="prospectExcludeReasonInput" placeholder="例如：非目标行业、官网失效、联系方式无效"></textarea></div>`,
-    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="confirmProspectExcludeButton">确认排除</button>`
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="confirmProspectExcludeButton">确认排除</button>`,
   );
-  qs<HTMLButtonElement>("#confirmProspectExcludeButton")?.addEventListener("click", async (event) => {
-    const reason = qs<HTMLTextAreaElement>("#prospectExcludeReasonInput")?.value.trim() || "";
-    closeModal();
-    await updateProspectBatch("exclude", ids, button || event.currentTarget as HTMLButtonElement, reason);
-  });
+  qs<HTMLButtonElement>("#confirmProspectExcludeButton")?.addEventListener(
+    "click",
+    async (event) => {
+      const reason = qs<HTMLTextAreaElement>("#prospectExcludeReasonInput")?.value.trim() || "";
+      closeModal();
+      await updateProspectBatch(
+        "exclude",
+        ids,
+        button || (event.currentTarget as HTMLButtonElement),
+        reason,
+      );
+    },
+  );
 }
 
 export async function updateProspectBatch(
   action: "shortlist" | "exclude" | "restore" | "assign",
   ids: string[],
   button?: HTMLButtonElement,
-  reason = ""
+  reason = "",
 ) {
   if (!ids.length) {
     toast("请先选择候选", "error");
     return;
   }
-  const ownerId = action === "assign" ? qs<HTMLSelectElement>("#prospectAssigneeSelect")?.value || "" : "";
+  const ownerId =
+    action === "assign" ? qs<HTMLSelectElement>("#prospectAssigneeSelect")?.value || "" : "";
   if (action === "assign" && !ownerId) {
     toast("请选择目标业务员", "error");
     return;
   }
   if (button) button.disabled = true;
   try {
-    const requestId = globalThis.crypto?.randomUUID?.()
-      || `prospect-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const requestId =
+      globalThis.crypto?.randomUUID?.() ||
+      `prospect-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const effectiveAt = new Date().toISOString();
     const result = await api<{ opportunities: WebsiteOpportunity[] }>("/api/prospect-list/batch", {
       method: "PATCH",
@@ -2521,8 +2621,8 @@ export async function updateProspectBatch(
         ownerId: ownerId || undefined,
         reason,
         requestId,
-        effectiveAt
-      })
+        effectiveAt,
+      }),
     });
     result.opportunities.forEach((updated) => {
       const existing = state.websiteOpportunities.find((item) => item.id === updated.id);
@@ -2530,7 +2630,15 @@ export async function updateProspectBatch(
     });
     state.selectedProspectIds = state.selectedProspectIds.filter((id) => !ids.includes(id));
     renderProspectList();
-    toast(action === "shortlist" ? "已加入搜客清单" : action === "exclude" ? "已排除所选候选" : action === "restore" ? "已恢复为待核验" : "已完成分配");
+    toast(
+      action === "shortlist"
+        ? "已加入搜客清单"
+        : action === "exclude"
+          ? "已排除所选候选"
+          : action === "restore"
+            ? "已恢复为待核验"
+            : "已完成分配",
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "批量处理失败", "error");
   } finally {
@@ -2562,13 +2670,16 @@ async function createSelectedProspectTodo(button?: HTMLButtonElement) {
     button.textContent = "生成中";
   }
   try {
-    const result = await api<{ todo: Todo; opportunity: WebsiteOpportunity }>(`/api/prospect-list/${encodeURIComponent(item.id)}/follow-up`, {
-      method: "POST",
-      body: JSON.stringify({
-        channel: item.lastTouchpointChannel || "email",
-        priority: leadFinderScore(item) >= 76 ? "high" : "medium"
-      })
-    });
+    const result = await api<{ todo: Todo; opportunity: WebsiteOpportunity }>(
+      `/api/prospect-list/${encodeURIComponent(item.id)}/follow-up`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          channel: item.lastTouchpointChannel || "email",
+          priority: leadFinderScore(item) >= 76 ? "high" : "medium",
+        }),
+      },
+    );
     syncProspectTodo(result.todo);
     Object.assign(item, result.opportunity);
     renderTodos(state.todos);
@@ -2592,12 +2703,16 @@ function syncProspectTodo(todo?: Todo) {
 }
 
 export function prospectRequestId(prefix: string) {
-  return globalThis.crypto?.randomUUID?.()
-    || `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return (
+    globalThis.crypto?.randomUUID?.() ||
+    `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  );
 }
 
 function openProspectTouchpointModal(item: WebsiteOpportunity) {
-  openModal("补录历史触达", `
+  openModal(
+    "补录历史触达",
+    `
     <div class="form-grid">
       <div class="form-field"><label>触达方式</label><select id="prospectTouchChannel"><option value="email">邮件</option><option value="whatsapp">WhatsApp</option><option value="call">电话</option></select></div>
       <div class="form-field"><label>触达时间</label><input id="prospectTouchOccurredAt" type="datetime-local" value="${escapeHtml(localDateTimeValue())}"></div>
@@ -2605,37 +2720,48 @@ function openProspectTouchpointModal(item: WebsiteOpportunity) {
       <div class="form-field full"><label>主题/目的</label><input id="prospectTouchSubject" placeholder="例如：首次产品介绍"></div>
       <div class="form-field full"><label>沟通摘要</label><textarea id="prospectTouchContent" placeholder="记录发送内容、电话结论或下一步约定"></textarea></div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveProspectTouchpointButton">保存历史记录</button>`);
-  qs<HTMLButtonElement>("#saveProspectTouchpointButton")?.addEventListener("click", async (event) => {
-    const button = event.currentTarget as HTMLButtonElement;
-    const occurredValue = qs<HTMLInputElement>("#prospectTouchOccurredAt")?.value || "";
-    button.disabled = true;
-    try {
-      const result = await api<{ touchpoint: ProspectTouchpoint; todo?: Todo; opportunity: WebsiteOpportunity }>(`/api/prospect-list/${encodeURIComponent(item.id)}/touchpoints`, {
-        method: "POST",
-        body: JSON.stringify({
-          recordMode: "historical",
-          channel: qs<HTMLSelectElement>("#prospectTouchChannel")?.value || "email",
-          contactValue: qs<HTMLInputElement>("#prospectTouchContact")?.value.trim() || "",
-          subject: qs<HTMLInputElement>("#prospectTouchSubject")?.value.trim() || "",
-          content: qs<HTMLTextAreaElement>("#prospectTouchContent")?.value.trim() || "",
-          occurredAt: occurredValue ? new Date(occurredValue).toISOString() : undefined,
-          requestId: prospectRequestId("touchpoint")
-        })
-      });
-      Object.assign(item, result.opportunity);
-      closeModal();
-      renderProspectList();
-      toast("历史触达事实已保存，当前状态和待办未变更");
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "保存触达失败", "error");
-      button.disabled = false;
-    }
-  });
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveProspectTouchpointButton">保存历史记录</button>`,
+  );
+  qs<HTMLButtonElement>("#saveProspectTouchpointButton")?.addEventListener(
+    "click",
+    async (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      const occurredValue = qs<HTMLInputElement>("#prospectTouchOccurredAt")?.value || "";
+      button.disabled = true;
+      try {
+        const result = await api<{
+          touchpoint: ProspectTouchpoint;
+          todo?: Todo;
+          opportunity: WebsiteOpportunity;
+        }>(`/api/prospect-list/${encodeURIComponent(item.id)}/touchpoints`, {
+          method: "POST",
+          body: JSON.stringify({
+            recordMode: "historical",
+            channel: qs<HTMLSelectElement>("#prospectTouchChannel")?.value || "email",
+            contactValue: qs<HTMLInputElement>("#prospectTouchContact")?.value.trim() || "",
+            subject: qs<HTMLInputElement>("#prospectTouchSubject")?.value.trim() || "",
+            content: qs<HTMLTextAreaElement>("#prospectTouchContent")?.value.trim() || "",
+            occurredAt: occurredValue ? new Date(occurredValue).toISOString() : undefined,
+            requestId: prospectRequestId("touchpoint"),
+          }),
+        });
+        Object.assign(item, result.opportunity);
+        closeModal();
+        renderProspectList();
+        toast("历史触达事实已保存，当前状态和待办未变更");
+      } catch (error) {
+        toast(error instanceof Error ? error.message : "保存触达失败", "error");
+        button.disabled = false;
+      }
+    },
+  );
 }
 
 function openProspectReplyModal(item: WebsiteOpportunity) {
-  openModal("记录客户回复", `
+  openModal(
+    "记录客户回复",
+    `
     <div class="form-grid">
       <div class="form-field"><label>回复渠道</label><select id="prospectReplyChannel"><option value="email">邮件</option><option value="whatsapp">WhatsApp</option><option value="call">电话</option></select></div>
       <div class="form-field"><label>回复结论</label><select id="prospectReplyClassification">
@@ -2671,32 +2797,51 @@ function openProspectReplyModal(item: WebsiteOpportunity) {
         <div class="form-field full"><label>下一步动作</label><input id="prospectProcurementNextAction" placeholder="例如：明天下午发送正式报价并确认样品数量"></div>
       </div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveProspectReplyButton">保存回复</button>`);
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveProspectReplyButton">保存回复</button>`,
+  );
   qs<HTMLSelectElement>("#prospectReplyChannel")!.value = item.lastTouchpointChannel || "email";
   const toggleProcurementFields = () => {
-    const clearDemand = qs<HTMLSelectElement>("#prospectReplyClassification")?.value === "clear_demand";
+    const clearDemand =
+      qs<HTMLSelectElement>("#prospectReplyClassification")?.value === "clear_demand";
     qs<HTMLElement>("#prospectProcurementFields")?.classList.toggle("is-hidden", !clearDemand);
   };
-  qs<HTMLSelectElement>("#prospectReplyClassification")?.addEventListener("change", toggleProcurementFields);
+  qs<HTMLSelectElement>("#prospectReplyClassification")?.addEventListener(
+    "change",
+    toggleProcurementFields,
+  );
   toggleProcurementFields();
   qs<HTMLButtonElement>("#saveProspectReplyButton")?.addEventListener("click", async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     const occurredValue = qs<HTMLInputElement>("#prospectReplyOccurredAt")?.value || "";
-    const classification = (qs<HTMLSelectElement>("#prospectReplyClassification")?.value || "auto_unknown") as ProspectReplyClassification;
-    const procurement = classification === "clear_demand" ? {
-      product: qs<HTMLInputElement>("#prospectProcurementProduct")?.value.trim() || "",
-      specification: qs<HTMLInputElement>("#prospectProcurementSpecification")?.value.trim() || "",
-      quantity: Number(qs<HTMLInputElement>("#prospectProcurementQuantity")?.value || 0),
-      quantityType: qs<HTMLSelectElement>("#prospectProcurementQuantityType")?.value || "unknown",
-      targetPrice: Number(qs<HTMLInputElement>("#prospectProcurementTargetPrice")?.value || 0),
-      currency: qs<HTMLSelectElement>("#prospectProcurementCurrency")?.value || "USD",
-      purchaseTimeline: qs<HTMLInputElement>("#prospectProcurementTimeline")?.value.trim() || "",
-      buyerRole: qs<HTMLInputElement>("#prospectProcurementBuyerRole")?.value.trim() || "",
-      deliveryRequirement: qs<HTMLInputElement>("#prospectProcurementDelivery")?.value.trim() || "",
-      certificationRequirement: qs<HTMLInputElement>("#prospectProcurementCertification")?.value.trim() || "",
-      evidenceTypes: qsa<HTMLInputElement>("#prospectProcurementFields input[type=checkbox]:checked").map((input) => input.value),
-      nextAction: qs<HTMLInputElement>("#prospectProcurementNextAction")?.value.trim() || ""
-    } : undefined;
+    const classification = (qs<HTMLSelectElement>("#prospectReplyClassification")?.value ||
+      "auto_unknown") as ProspectReplyClassification;
+    const procurement =
+      classification === "clear_demand"
+        ? {
+            product: qs<HTMLInputElement>("#prospectProcurementProduct")?.value.trim() || "",
+            specification:
+              qs<HTMLInputElement>("#prospectProcurementSpecification")?.value.trim() || "",
+            quantity: Number(qs<HTMLInputElement>("#prospectProcurementQuantity")?.value || 0),
+            quantityType:
+              qs<HTMLSelectElement>("#prospectProcurementQuantityType")?.value || "unknown",
+            targetPrice: Number(
+              qs<HTMLInputElement>("#prospectProcurementTargetPrice")?.value || 0,
+            ),
+            currency: qs<HTMLSelectElement>("#prospectProcurementCurrency")?.value || "USD",
+            purchaseTimeline:
+              qs<HTMLInputElement>("#prospectProcurementTimeline")?.value.trim() || "",
+            buyerRole: qs<HTMLInputElement>("#prospectProcurementBuyerRole")?.value.trim() || "",
+            deliveryRequirement:
+              qs<HTMLInputElement>("#prospectProcurementDelivery")?.value.trim() || "",
+            certificationRequirement:
+              qs<HTMLInputElement>("#prospectProcurementCertification")?.value.trim() || "",
+            evidenceTypes: qsa<HTMLInputElement>(
+              "#prospectProcurementFields input[type=checkbox]:checked",
+            ).map((input) => input.value),
+            nextAction: qs<HTMLInputElement>("#prospectProcurementNextAction")?.value.trim() || "",
+          }
+        : undefined;
     button.disabled = true;
     try {
       const result = await api<{
@@ -2718,8 +2863,8 @@ function openProspectReplyModal(item: WebsiteOpportunity) {
           content: qs<HTMLTextAreaElement>("#prospectReplyContent")?.value.trim() || "",
           occurredAt: occurredValue ? new Date(occurredValue).toISOString() : undefined,
           requestId: prospectRequestId("reply"),
-          procurement
-        })
+          procurement,
+        }),
       });
       Object.assign(item, result.opportunity);
       syncProspectTodo(result.todo);
@@ -2735,10 +2880,10 @@ function openProspectReplyModal(item: WebsiteOpportunity) {
         result.procurement?.recommendationCreated
           ? "客户需求已保存，并生成可解释商机建议"
           : savedClassification === "rejected" || savedClassification === "unsubscribed"
-          ? "客户回复已保存，相关跟进待办已取消"
-          : savedClassification === "bounced"
-            ? "退信已记录，请补充有效联系方式"
-            : "客户回复已保存，下一次跟进已联动"
+            ? "客户回复已保存，相关跟进待办已取消"
+            : savedClassification === "bounced"
+              ? "退信已记录，请补充有效联系方式"
+              : "客户回复已保存，下一次跟进已联动",
       );
     } catch (error) {
       toast(error instanceof Error ? error.message : "保存回复失败", "error");
@@ -2749,18 +2894,30 @@ function openProspectReplyModal(item: WebsiteOpportunity) {
 
 async function openProspectTouchpointHistory(item: WebsiteOpportunity) {
   try {
-    const result = await api<{ touchpoints: ProspectTouchpoint[] }>(`/api/prospect-list/${encodeURIComponent(item.id)}/touchpoints`);
-    openModal(`触达记录 · ${item.company}`, result.touchpoints.length ? `
+    const result = await api<{ touchpoints: ProspectTouchpoint[] }>(
+      `/api/prospect-list/${encodeURIComponent(item.id)}/touchpoints`,
+    );
+    openModal(
+      `触达记录 · ${item.company}`,
+      result.touchpoints.length
+        ? `
       <div class="activity-list">
-        ${result.touchpoints.map((touchpoint) => `
+        ${result.touchpoints
+          .map(
+            (touchpoint) => `
           <div class="activity-item">
             <b>${escapeHtml(PROSPECT_CHANNEL_LABELS[touchpoint.channel])} · ${touchpoint.direction === "inbound" ? "客户回复" : "主动触达"}</b>
             <span>${escapeHtml(formatTime(touchpoint.occurredAt))}${touchpoint.replyClassification ? ` · ${escapeHtml(PROSPECT_REPLY_LABELS[touchpoint.replyClassification])}` : ""}</span>
             <p>${escapeHtml(touchpoint.subject || touchpoint.content || "未填写摘要")}</p>
           </div>
-        `).join("")}
+        `,
+          )
+          .join("")}
       </div>
-    ` : `<div class="empty-cell">暂无触达记录。</div>`, `<button class="btn primary" data-modal-close>关闭</button>`);
+    `
+        : `<div class="empty-cell">暂无触达记录。</div>`,
+      `<button class="btn primary" data-modal-close>关闭</button>`,
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "读取触达记录失败", "error");
   }
@@ -2789,9 +2946,19 @@ export async function sendProspectDevelopmentEmail(button?: HTMLButtonElement) {
     button.textContent = "发送中";
   }
   try {
-    const result = await api<{ sent: { simulated: boolean; replayed?: boolean }; opportunity: WebsiteOpportunity; user: User; todo?: Todo }>(`/api/prospect-list/${encodeURIComponent(item.id)}/send-development-email`, {
+    const result = await api<{
+      sent: { simulated: boolean; replayed?: boolean };
+      opportunity: WebsiteOpportunity;
+      user: User;
+      todo?: Todo;
+    }>(`/api/prospect-list/${encodeURIComponent(item.id)}/send-development-email`, {
       method: "POST",
-      body: JSON.stringify({ to, subject, body, requestId: prospectRequestId("development-email") })
+      body: JSON.stringify({
+        to,
+        subject,
+        body,
+        requestId: prospectRequestId("development-email"),
+      }),
     });
     updateStoredUser(result.user);
     syncProspectTodo(result.todo);
@@ -2801,7 +2968,13 @@ export async function sendProspectDevelopmentEmail(button?: HTMLButtonElement) {
     renderLeadFinder(state.websiteOpportunities);
     renderTodos(state.todos);
     updateTodoChips(state.todos);
-    toast(result.sent.replayed ? "开发信发送结果已确认，无重复发送" : result.sent.simulated ? "开发信已发送（测试模拟记录）" : "开发信已发送");
+    toast(
+      result.sent.replayed
+        ? "开发信发送结果已确认，无重复发送"
+        : result.sent.simulated
+          ? "开发信已发送（测试模拟记录）"
+          : "开发信已发送",
+    );
   } catch (error) {
     toast(error instanceof Error ? error.message : "开发信发送失败", "error");
   } finally {
@@ -2813,17 +2986,20 @@ export async function sendProspectDevelopmentEmail(button?: HTMLButtonElement) {
 }
 
 export function currentLeadFinderTitle() {
-  const product = qs<HTMLInputElement>("#leadProductKeywords")?.value.trim().split(/,|，/)[0]?.trim() || "产品";
-  const country = qs<HTMLInputElement>("#leadCountries")?.value.trim().split(/,|，/)[0]?.trim() || "目标市场";
+  const product =
+    qs<HTMLInputElement>("#leadProductKeywords")?.value.trim().split(/,|，/)[0]?.trim() || "产品";
+  const country =
+    qs<HTMLInputElement>("#leadCountries")?.value.trim().split(/,|，/)[0]?.trim() || "目标市场";
   const customerType = qs<HTMLSelectElement>("#leadCustomerTypes");
-  const type = customerType?.value === "*"
-    ? "全部客户"
-    : customerType?.value.split("/")[0]?.trim() || "客户";
+  const type =
+    customerType?.value === "*" ? "全部客户" : customerType?.value.split("/")[0]?.trim() || "客户";
   return `${country} · ${product} · ${type}`;
 }
 
 export function currentLeadFinderSubtitle() {
-  const industry = qs<HTMLInputElement>("#leadIndustryInput")?.value.trim().split(/,|，/)[0]?.trim() || "行业待补充";
+  const industry =
+    qs<HTMLInputElement>("#leadIndustryInput")?.value.trim().split(/,|，/)[0]?.trim() ||
+    "行业待补充";
   const limit = qs<HTMLSelectElement>("#leadLimit")?.value || "20";
   return `${industry} · 目标 ${limit} 条 · 人工核验后入线索`;
 }
@@ -2838,11 +3014,12 @@ const superWebProviderPriority = ["anysearch", "serper", "brave", "serpapi"];
 
 export function superWebProviders(executableOnly = false) {
   return state.leadProviders
-    .filter((provider) =>
-      provider.category === "web"
-      && provider.accessMode === "api"
-      && provider.capabilities.includes("web")
-      && (!executableOnly || isLeadSourceExecutable(provider))
+    .filter(
+      (provider) =>
+        provider.category === "web" &&
+        provider.accessMode === "api" &&
+        provider.capabilities.includes("web") &&
+        (!executableOnly || isLeadSourceExecutable(provider)),
     )
     .sort((left, right) => {
       const leftIndex = superWebProviderPriority.indexOf(left.id);
@@ -2857,10 +3034,11 @@ export function selectedSuperWebProviderIds() {
 }
 
 export function superMapProviders(executableOnly = false) {
-  return state.leadProviders.filter((provider) =>
-    provider.accessMode === "api"
-    && provider.capabilities.includes("maps")
-    && (!executableOnly || isLeadSourceExecutable(provider))
+  return state.leadProviders.filter(
+    (provider) =>
+      provider.accessMode === "api" &&
+      provider.capabilities.includes("maps") &&
+      (!executableOnly || isLeadSourceExecutable(provider)),
   );
 }
 
@@ -2870,10 +3048,11 @@ export function selectedSuperMapProviderIds() {
 }
 
 function superAiDiscoveryProvider() {
-  return state.leadProviders.find((provider) =>
-    provider.id === "ai_search"
-    && provider.accessMode === "api"
-    && provider.capabilities.includes("ai")
+  return state.leadProviders.find(
+    (provider) =>
+      provider.id === "ai_search" &&
+      provider.accessMode === "api" &&
+      provider.capabilities.includes("ai"),
   );
 }
 
@@ -2895,7 +3074,8 @@ export function superMapSearchMode(): "off" | "google_places" {
 }
 
 export function superAiDiscoveryMode(): "off" | "model" {
-  return leadFinderMode === "super" && Boolean(qs<HTMLInputElement>("#leadSuperAiDiscovery")?.checked)
+  return leadFinderMode === "super" &&
+    Boolean(qs<HTMLInputElement>("#leadSuperAiDiscovery")?.checked)
     ? "model"
     : "off";
 }
@@ -2904,11 +3084,14 @@ export function renderSuperWebSearchOption() {
   const checkbox = qs<HTMLInputElement>("#leadSuperWebSearch");
   const status = qs<HTMLElement>("#leadSuperWebStatus");
   if (!checkbox || !status) return;
-  const selectedNames = selectedSuperWebProviderIds().map((providerId) =>
-    state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId
+  const selectedNames = selectedSuperWebProviderIds().map(
+    (providerId) =>
+      state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId,
   );
   status.textContent = checkbox.checked
-    ? selectedNames.length ? selectedNames.join("、") : "等待配置可用来源"
+    ? selectedNames.length
+      ? selectedNames.join("、")
+      : "等待配置可用来源"
     : "未启用";
 }
 
@@ -2916,11 +3099,14 @@ export function renderSuperMapSearchOption() {
   const checkbox = qs<HTMLInputElement>("#leadSuperMapSearch");
   const status = qs<HTMLElement>("#leadSuperMapStatus");
   if (!checkbox || !status) return;
-  const selectedNames = selectedSuperMapProviderIds().map((providerId) =>
-    state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId
+  const selectedNames = selectedSuperMapProviderIds().map(
+    (providerId) =>
+      state.leadProviders.find((provider) => provider.id === providerId)?.name || providerId,
   );
   status.textContent = checkbox.checked
-    ? selectedNames.length ? selectedNames.join("、") : "等待配置可用来源"
+    ? selectedNames.length
+      ? selectedNames.join("、")
+      : "等待配置可用来源"
     : "未启用";
 }
 
@@ -2930,7 +3116,9 @@ export function renderSuperAiDiscoveryOption() {
   if (!checkbox || !status) return;
   const provider = superAiDiscoveryProvider();
   status.textContent = checkbox.checked
-    ? provider && isLeadSourceExecutable(provider) ? provider.name : "等待配置可用模型"
+    ? provider && isLeadSourceExecutable(provider)
+      ? provider.name
+      : "等待配置可用模型"
     : "未启用";
 }
 
@@ -2939,7 +3127,9 @@ export async function toggleSuperWebSearch(enabled: boolean) {
   if (!checkbox) return;
   if (!enabled) {
     const webIds = new Set(superWebProviders().map((provider) => provider.id));
-    state.selectedLeadSources = state.selectedLeadSources.filter((providerId) => !webIds.has(providerId));
+    state.selectedLeadSources = state.selectedLeadSources.filter(
+      (providerId) => !webIds.has(providerId),
+    );
     state.leadSourceSelectionTouched = true;
     renderLeadSourceChips();
     renderSuperWebSearchOption();
@@ -2948,7 +3138,7 @@ export async function toggleSuperWebSearch(enabled: boolean) {
   }
   await loadLeadProviders();
   const selectedExecutable = selectedSuperWebProviderIds().filter((providerId) =>
-    superWebProviders(true).some((provider) => provider.id === providerId)
+    superWebProviders(true).some((provider) => provider.id === providerId),
   );
   if (!selectedExecutable.length) {
     const provider = superWebProviders(true)[0];
@@ -2973,7 +3163,9 @@ export async function toggleSuperMapSearch(enabled: boolean) {
   if (!checkbox) return;
   if (!enabled) {
     const mapIds = new Set(superMapProviders().map((provider) => provider.id));
-    state.selectedLeadSources = state.selectedLeadSources.filter((providerId) => !mapIds.has(providerId));
+    state.selectedLeadSources = state.selectedLeadSources.filter(
+      (providerId) => !mapIds.has(providerId),
+    );
     state.leadSourceSelectionTouched = true;
     renderLeadSourceChips();
     renderSuperMapSearchOption();
@@ -3000,7 +3192,9 @@ export async function toggleSuperAiDiscovery(enabled: boolean) {
   const checkbox = qs<HTMLInputElement>("#leadSuperAiDiscovery");
   if (!checkbox) return;
   if (!enabled) {
-    state.selectedLeadSources = state.selectedLeadSources.filter((providerId) => providerId !== "ai_search");
+    state.selectedLeadSources = state.selectedLeadSources.filter(
+      (providerId) => providerId !== "ai_search",
+    );
     state.leadSourceSelectionTouched = true;
     renderLeadSourceChips();
     renderSuperAiDiscoveryOption();
@@ -3039,13 +3233,16 @@ export function renderSuperSearchPreview() {
   const mapSearchMode = superMapSearchMode();
   renderSuperAiDiscoveryOption();
   const aiDiscoveryMode = superAiDiscoveryMode();
-  const providerIds = state.selectedLeadSources.filter((id) => state.leadProviders.some((provider) =>
-    provider.id === id
-    && provider.accessMode === "api"
-    && (webSearchMode === "api" || provider.category !== "web")
-    && (mapSearchMode === "google_places" || !provider.capabilities.includes("maps"))
-    && (aiDiscoveryMode === "model" || provider.id !== "ai_search")
-  ));
+  const providerIds = state.selectedLeadSources.filter((id) =>
+    state.leadProviders.some(
+      (provider) =>
+        provider.id === id &&
+        provider.accessMode === "api" &&
+        (webSearchMode === "api" || provider.category !== "web") &&
+        (mapSearchMode === "google_places" || !provider.capabilities.includes("maps")) &&
+        (aiDiscoveryMode === "model" || provider.id !== "ai_search"),
+    ),
+  );
   if (!products.length || !markets.length || !customerTypes.length || !providerIds.length) {
     box.innerHTML = `<span>填写产品、市场、客户类型并选择数据源后生成搜索计划</span>`;
     return;
@@ -3053,16 +3250,36 @@ export function renderSuperSearchPreview() {
   window.clearTimeout(leadSuperPreviewTimer);
   leadSuperPreviewTimer = window.setTimeout(async () => {
     try {
-      const result = await api<{ preview: { maxRounds: number; maximumCells: number; cellsPerRound: number; coverageCombinations: number; providerCount: number; webProviderCount: number; mapProviderCount: number; aiDiscoveryProviderCount: number; targetCandidateCount: number; maxDurationMinutes: number } }>("/api/prospect-super-search/preview", {
+      const result = await api<{
+        preview: {
+          maxRounds: number;
+          maximumCells: number;
+          cellsPerRound: number;
+          coverageCombinations: number;
+          providerCount: number;
+          webProviderCount: number;
+          mapProviderCount: number;
+          aiDiscoveryProviderCount: number;
+          targetCandidateCount: number;
+          maxDurationMinutes: number;
+        };
+      }>("/api/prospect-super-search/preview", {
         method: "POST",
         body: JSON.stringify({
-          products, markets, customerTypes, industries, providerIds, webSearchMode, mapSearchMode, aiDiscoveryMode,
+          products,
+          markets,
+          customerTypes,
+          industries,
+          providerIds,
+          webSearchMode,
+          mapSearchMode,
+          aiDiscoveryMode,
           depth: qs<HTMLSelectElement>("#leadSuperDepth")?.value || "deep",
           targetCandidateCount: Number(qs<HTMLInputElement>("#leadSuperTarget")?.value || 300),
           maxDurationMinutes: Number(qs<HTMLSelectElement>("#leadSuperDuration")?.value || 480),
           costLimit: Number(qs<HTMLInputElement>("#leadSuperCost")?.value || 0),
-          currency: Number(qs<HTMLInputElement>("#leadSuperCost")?.value || 0) > 0 ? "USD" : ""
-        })
+          currency: Number(qs<HTMLInputElement>("#leadSuperCost")?.value || 0) > 0 ? "USD" : "",
+        }),
       });
       const plan = result.preview;
       box.innerHTML = `<span><b>${plan.coverageCombinations}</b> 个覆盖组合</span><span><b>${plan.maximumCells}</b> 个来源执行单元</span>${plan.webProviderCount ? `<span><b>${plan.webProviderCount}</b> 个实时 Web API</span>` : ""}${plan.mapProviderCount ? `<span><b>${plan.mapProviderCount}</b> 个地图来源</span>` : ""}${plan.aiDiscoveryProviderCount ? `<span><b>${plan.aiDiscoveryProviderCount}</b> 个 AI 发现来源</span>` : ""}<span><b>${plan.maxRounds}</b> 轮</span><span>目标 <b>${plan.targetCandidateCount}</b> 条</span>`;
@@ -3074,7 +3291,9 @@ export function renderSuperSearchPreview() {
 
 export function setLeadFinderMode(mode: "standard" | "super") {
   leadFinderMode = mode;
-  qsa<HTMLButtonElement>("[data-lead-search-mode]").forEach((button) => button.classList.toggle("active", button.dataset.leadSearchMode === mode));
+  qsa<HTMLButtonElement>("[data-lead-search-mode]").forEach((button) =>
+    button.classList.toggle("active", button.dataset.leadSearchMode === mode),
+  );
   const config = qs<HTMLElement>("#leadSuperSearchConfig");
   if (config) config.hidden = mode !== "super";
   const webSearch = qs<HTMLInputElement>("#leadSuperWebSearch");
@@ -3110,67 +3329,80 @@ export function setLeadFinderMode(mode: "standard" | "super") {
   syncLeadFinderStartState();
 }
 
-const OFFICIAL_WEBSITE_SEARCH_PROVIDER_IDS = new Set(["anysearch", "brave", "serper", "serpapi", "google_places"]);
+const OFFICIAL_WEBSITE_SEARCH_PROVIDER_IDS = new Set([
+  "anysearch",
+  "brave",
+  "serper",
+  "serpapi",
+  "google_places",
+]);
 
 export function leadFinderAiReadiness() {
   const config = state.aiConfig;
   if (!config?.enabled || !config.hasApiKey || !config.useLeadFinder) {
     return {
       ready: false,
-      message: "请先在「AI 配置」中保存 API Key、启用模型并勾选搜客"
+      message: "请先在「AI 配置」中保存 API Key、启用模型并勾选搜客",
     };
   }
   if (config.webSearchStatus === "passed") {
     return {
       ready: true,
-      message: "OpenAI Web Search 已验证，官网将从联网引用中确认"
+      message: "OpenAI Web Search 已验证，官网将从联网引用中确认",
     };
   }
-  const externalSearchReady = state.leadProviders.some((provider) =>
-    OFFICIAL_WEBSITE_SEARCH_PROVIDER_IDS.has(provider.id)
-    && provider.ready
-    && provider.enabled
+  const externalSearchReady = state.leadProviders.some(
+    (provider) =>
+      OFFICIAL_WEBSITE_SEARCH_PROVIDER_IDS.has(provider.id) && provider.ready && provider.enabled,
   );
   if (config.webSearchStatus === "unsupported" && config.lastTestStatus === "passed") {
     return externalSearchReady
       ? {
           ready: true,
-          message: "普通 AI 负责生成候选，官网由已配置的搜索 API 补查"
+          message: "普通 AI 负责生成候选，官网由已配置的搜索 API 补查",
         }
       : {
           ready: false,
-          message: "当前模型可以生成企业候选，但不能联网确认官网。请在数据源中心配置 Brave、Serper、SerpApi 或 Google Places"
+          message:
+            "当前模型可以生成企业候选，但不能联网确认官网。请在数据源中心配置 Brave、Serper、SerpApi 或 Google Places",
         };
   }
   if (config.webSearchStatus === "failed") {
     return {
       ready: false,
-      message: "普通 AI 调用可用，但 Web Search 测试失败。请检查 Base URL、模型权限后重新测试，或更换 OpenAI 配置"
+      message:
+        "普通 AI 调用可用，但 Web Search 测试失败。请检查 Base URL、模型权限后重新测试，或更换 OpenAI 配置",
     };
   }
   return {
     ready: false,
-    message: "请先在「AI 配置」中点击测试连接；普通 AI 调用成功不代表可以联网确认官网"
+    message: "请先在「AI 配置」中点击测试连接；普通 AI 调用成功不代表可以联网确认官网",
   };
 }
 
 // 搜客按钮始终可点击：未配置 AI 模型且未贴链接时，点击后由 runLeadFinder 提示先配置 AI 模型
 export function syncLeadFinderStartState() {
   const aiReady = leadFinderAiReadiness().ready;
-  const hasExecutableApiSource = state.leadProviders.some((provider) =>
-    provider.id !== "ai_search"
-    && isLeadSourceExecutable(provider)
+  const hasExecutableApiSource = state.leadProviders.some(
+    (provider) => provider.id !== "ai_search" && isLeadSourceExecutable(provider),
   );
   const urlInput = qs<HTMLTextAreaElement>("#leadFinderUrlInput");
-  const urlCount = (urlInput?.value || "").split(/\n|,|，/).map((item) => item.trim()).filter(Boolean).length;
+  const urlCount = (urlInput?.value || "")
+    .split(/\n|,|，/)
+    .map((item) => item.trim())
+    .filter(Boolean).length;
   const needsSource = !aiReady && !hasExecutableApiSource && urlCount === 0;
-  ["#leadFinderStartButton", "#leadFinderStartButtonInline", "[data-lead-empty-start]"].forEach((sel) => {
-    const button = qs<HTMLButtonElement>(sel);
-    if (!button) return;
-    button.disabled = false;
-    button.title = needsSource ? "自动搜客需要至少一个可执行来源：可配置搜索 API，或启用 AI 搜索" : "";
-    button.classList.remove("is-blocked");
-  });
+  ["#leadFinderStartButton", "#leadFinderStartButtonInline", "[data-lead-empty-start]"].forEach(
+    (sel) => {
+      const button = qs<HTMLButtonElement>(sel);
+      if (!button) return;
+      button.disabled = false;
+      button.title = needsSource
+        ? "自动搜客需要至少一个可执行来源：可配置搜索 API，或启用 AI 搜索"
+        : "";
+      button.classList.remove("is-blocked");
+    },
+  );
   const hint = qs<HTMLElement>("#leadFinderAiRequiredHint");
   if (hint) hint.hidden = !needsSource;
 }
@@ -3186,11 +3418,15 @@ export function applyBriefMode() {
   if (fg) fg.hidden = false;
   if (bm) bm.hidden = false;
   const nl = leadBriefMode === "nl";
-  document.querySelectorAll<HTMLElement>("[data-brief='nl']").forEach((el) => { el.hidden = !nl; });
+  document.querySelectorAll<HTMLElement>("[data-brief='nl']").forEach((el) => {
+    el.hidden = !nl;
+  });
   // AI 解析预览面板仅在 NL 模式下、且已解析后由解析逻辑显示；切换模式时此处负责收起
   const leadAiPreview = qs<HTMLElement>("#leadAiPreview");
   if (leadAiPreview && !nl) leadAiPreview.hidden = true;
-  document.querySelectorAll<HTMLElement>("[data-brief='form']").forEach((el) => { el.hidden = nl; });
+  document.querySelectorAll<HTMLElement>("[data-brief='form']").forEach((el) => {
+    el.hidden = nl;
+  });
   const links = qs<HTMLElement>("#leadFinderSearchLinks");
   if (links) links.hidden = nl; // 人工检索链接由表单派生，自然语言模式下无意义
   qsa<HTMLButtonElement>("[data-lead-brief-mode]").forEach((button) => {
@@ -3215,20 +3451,69 @@ export function fillLeadAiPreview(data: LeadAiParsed) {
 }
 
 const LEAD_COUNTRY_OPTIONS = [
-  "Global", "United States", "China", "Germany", "United Kingdom", "France", "Japan", "South Korea",
-  "India", "Canada", "Mexico", "Brazil", "Turkey", "Italy", "Spain", "Netherlands", "Poland", "Australia",
-  "Singapore", "Thailand", "Vietnam", "Malaysia", "Indonesia", "Philippines", "Russia", "UAE", "Saudi Arabia",
-  "South Africa", "Chile", "Argentina", "Colombia", "Egypt", "Nigeria", "Sweden", "Switzerland", "Belgium",
-  "Austria", "Denmark", "Norway", "Finland", "Portugal", "Ireland", "New Zealand", "Israel", "Qatar",
-  "Bangladesh", "Pakistan", "Kazakhstan", "Ukraine", "Southeast Asia", "Europe", "Middle East", "South America",
-  "North America"
+  "Global",
+  "United States",
+  "China",
+  "Germany",
+  "United Kingdom",
+  "France",
+  "Japan",
+  "South Korea",
+  "India",
+  "Canada",
+  "Mexico",
+  "Brazil",
+  "Turkey",
+  "Italy",
+  "Spain",
+  "Netherlands",
+  "Poland",
+  "Australia",
+  "Singapore",
+  "Thailand",
+  "Vietnam",
+  "Malaysia",
+  "Indonesia",
+  "Philippines",
+  "Russia",
+  "UAE",
+  "Saudi Arabia",
+  "South Africa",
+  "Chile",
+  "Argentina",
+  "Colombia",
+  "Egypt",
+  "Nigeria",
+  "Sweden",
+  "Switzerland",
+  "Belgium",
+  "Austria",
+  "Denmark",
+  "Norway",
+  "Finland",
+  "Portugal",
+  "Ireland",
+  "New Zealand",
+  "Israel",
+  "Qatar",
+  "Bangladesh",
+  "Pakistan",
+  "Kazakhstan",
+  "Ukraine",
+  "Southeast Asia",
+  "Europe",
+  "Middle East",
+  "South America",
+  "North America",
 ];
 
 // 给 AI 解析结果提供可编辑的标准英文市场候选。
 export function populateLeadCountryDatalist() {
   const list = qs<HTMLDataListElement>("#leadCountryList");
   if (!list) return;
-  list.innerHTML = LEAD_COUNTRY_OPTIONS.map((country) => `<option value="${escapeHtml(country)}"></option>`).join("");
+  list.innerHTML = LEAD_COUNTRY_OPTIONS.map(
+    (country) => `<option value="${escapeHtml(country)}"></option>`,
+  ).join("");
 }
 
 export function buildLeadFinderJobDetails(resultIds: string[] = []) {
@@ -3243,9 +3528,10 @@ export function buildLeadFinderJobDetails(resultIds: string[] = []) {
     `市场：${countries}`,
     `行业：${industry}`,
     `客户类型：${customerType}`,
-    `渠道：${sourceText}`
+    `渠道：${sourceText}`,
   ];
-  if (resultIds.length) lines.unshift(`本次已搜到 ${resultIds.length} 条候选，展开可查看公司、国家和官网。`);
+  if (resultIds.length)
+    lines.unshift(`本次已搜到 ${resultIds.length} 条候选，展开可查看公司、国家和官网。`);
   return lines;
 }
 
@@ -3269,7 +3555,9 @@ export function isLeadFinderJobTerminal(job: LeadFinderJob) {
 }
 
 export function primaryLeadFinderLiveJob() {
-  const active = leadFinderJobs.find((job) => ["running", "paused", "needs_input", "ready"].includes(job.status));
+  const active = leadFinderJobs.find((job) =>
+    ["running", "paused", "needs_input", "ready"].includes(job.status),
+  );
   return active || leadFinderJobs[0] || null;
 }
 
@@ -3288,17 +3576,21 @@ export function currentLeadFinderResults(opportunities = state.websiteOpportunit
 
 export function leadFinderLiveStage(job: LeadFinderJob) {
   const phases = job.processPhases || [];
-  const current = phases.find((phase) => phase.status === "running")
-    || phases.find((phase) => ["failed", "blocked", "partial"].includes(phase.status))
-    || [...phases].reverse().find((phase) => phase.status === "succeeded");
+  const current =
+    phases.find((phase) => phase.status === "running") ||
+    phases.find((phase) => ["failed", "blocked", "partial"].includes(phase.status)) ||
+    [...phases].reverse().find((phase) => phase.status === "succeeded");
   if (current) return { name: current.name, result: current.result };
-  if (job.superSearchRound) return {
-    name: `超级搜索第 ${job.superSearchRound}/${job.superSearchMaxRounds || job.superSearchRound} 轮`,
-    result: job.progressValue || "等待当前轮次回传"
-  };
+  if (job.superSearchRound)
+    return {
+      name: `超级搜索第 ${job.superSearchRound}/${job.superSearchMaxRounds || job.superSearchRound} 轮`,
+      result: job.progressValue || "等待当前轮次回传",
+    };
   return {
-    name: ["done", "partial", "failed", "cancelled"].includes(job.status) ? "任务已结束" : "正在建立搜索任务",
-    result: job.progressValue || job.subtitle
+    name: ["done", "partial", "failed", "cancelled"].includes(job.status)
+      ? "任务已结束"
+      : "正在建立搜索任务",
+    result: job.progressValue || job.subtitle,
   };
 }
 
@@ -3318,7 +3610,9 @@ function leadFinderWaitElapsed(value?: string) {
   const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
   if (seconds < 60) return `${seconds} 秒`;
   const minutes = Math.floor(seconds / 60);
-  return minutes < 60 ? `${minutes} 分 ${seconds % 60} 秒` : `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`;
+  return minutes < 60
+    ? `${minutes} 分 ${seconds % 60} 秒`
+    : `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`;
 }
 
 export function leadFinderSourceWaitText(source: LeadFinderSourceStat, job: LeadFinderJob) {
@@ -3328,9 +3622,11 @@ export function leadFinderSourceWaitText(source: LeadFinderSourceStat, job: Lead
   const waited = leadFinderWaitElapsed(waitStartedAt);
   const waitedMs = Date.now() - new Date(waitStartedAt || "").getTime();
   const waitSuffix = waited ? ` · 已等待 ${waited}` : "";
-  if (["queued", "running", "retry_scheduled", "pause_requested"].includes(status)
-    && Number.isFinite(waitedMs)
-    && waitedMs >= 130_000) {
+  if (
+    ["queued", "running", "retry_scheduled", "pause_requested"].includes(status) &&
+    Number.isFinite(waitedMs) &&
+    waitedMs >= 130_000
+  ) {
     return source.id === "ai_search"
       ? `响应超时：AI 模型超过 2 分钟没有新返回，后台应结束本次调用。调整建议：检查 API Key、额度、Base URL 与模型联网能力，并减少单次结果数量${waitSuffix}`
       : `响应超时：数据源超过 2 分钟没有新返回，后台应结束本次调用。调整建议：检查数据源连接、限流状态，或减少同时启用的来源${waitSuffix}`;
@@ -3341,9 +3637,7 @@ export function leadFinderSourceWaitText(source: LeadFinderSourceStat, job: Lead
       : `来源暂时不可用，等待自动重试${waitSuffix}`;
   }
   if (["queued", "pause_requested"].includes(status)) {
-    return source.id === "ai_search"
-      ? "AI 搜索正在等待空闲执行通道"
-      : "正在等待空闲执行通道";
+    return source.id === "ai_search" ? "AI 搜索正在等待空闲执行通道" : "正在等待空闲执行通道";
   }
   if (status === "running") {
     if (source.id === "ai_search") {
@@ -3361,43 +3655,65 @@ export function leadFinderSourceWaitText(source: LeadFinderSourceStat, job: Lead
 
 export function leadFinderWaitState(job: LeadFinderJob) {
   if (isLeadFinderJobTerminal(job) || job.status === "paused") return null;
-  const planningEvent = [...(job.liveEvents || [])].reverse().find((event) =>
-    ["mission.ai_planning_started", "mission.ai_planning_completed", "mission.ai_planning_fallback"].includes(event.type)
-  );
+  const planningEvent = [...(job.liveEvents || [])]
+    .reverse()
+    .find((event) =>
+      [
+        "mission.ai_planning_started",
+        "mission.ai_planning_completed",
+        "mission.ai_planning_fallback",
+      ].includes(event.type),
+    );
   if (planningEvent?.type === "mission.ai_planning_started") {
     const waited = leadFinderWaitElapsed(planningEvent.occurredAt);
     return {
       tone: "is-ai",
-      title: job.resultIds?.length ? `已先展示 ${job.resultIds.length} 个候选，AI 正在规划下一轮` : "AI 正在规划下一轮搜索",
-      detail: `${waited ? `AI 规划已等待 ${waited}；` : ""}其他来源结果和已入池客户会继续实时展示`
+      title: job.resultIds?.length
+        ? `已先展示 ${job.resultIds.length} 个候选，AI 正在规划下一轮`
+        : "AI 正在规划下一轮搜索",
+      detail: `${waited ? `AI 规划已等待 ${waited}；` : ""}其他来源结果和已入池客户会继续实时展示`,
     };
   }
   const activeSources = (job.sourceStats || []).filter((source) =>
-    ["queued", "running", "retry_scheduled", "pause_requested"].includes(source.status || "queued")
+    ["queued", "running", "retry_scheduled", "pause_requested"].includes(source.status || "queued"),
   );
   const aiSource = activeSources.find((source) => source.id === "ai_search");
-  const source = aiSource || activeSources.find((item) => item.status === "retry_scheduled") || activeSources[0];
+  const source =
+    aiSource || activeSources.find((item) => item.status === "retry_scheduled") || activeSources[0];
   if (!source) {
     return {
       tone: "is-queued",
       title: "正在分配搜索执行通道",
-      detail: "任务不会阻塞页面，来源结果会在保存后立即出现"
+      detail: "任务不会阻塞页面，来源结果会在保存后立即出现",
     };
   }
   const detail = leadFinderSourceWaitText(source, job);
   return {
-    tone: source.status === "retry_scheduled" ? "is-retry" : source.id === "ai_search" ? "is-ai" : "is-source",
-    title: source.id === "ai_search"
-      ? source.status === "queued" ? "AI 搜索正在排队" : source.status === "retry_scheduled" ? "AI 搜索准备重试" : "AI 模型响应中"
-      : source.status === "retry_scheduled" ? `${source.name} 准备重试` : `等待 ${source.name} 返回`,
-    detail
+    tone:
+      source.status === "retry_scheduled"
+        ? "is-retry"
+        : source.id === "ai_search"
+          ? "is-ai"
+          : "is-source",
+    title:
+      source.id === "ai_search"
+        ? source.status === "queued"
+          ? "AI 搜索正在排队"
+          : source.status === "retry_scheduled"
+            ? "AI 搜索准备重试"
+            : "AI 模型响应中"
+        : source.status === "retry_scheduled"
+          ? `${source.name} 准备重试`
+          : `等待 ${source.name} 返回`,
+    detail,
   };
 }
 
 export function leadFinderLiveTransportLabel(job: LeadFinderJob) {
   const live = leadFinderStreamConnected && leadFinderStreamRunId === job.backendRunId;
   if (live) return { text: "事实事件实时连接", tone: "is-live" };
-  if (["done", "partial", "failed", "cancelled"].includes(job.status)) return { text: "任务记录已归档", tone: "" };
+  if (["done", "partial", "failed", "cancelled"].includes(job.status))
+    return { text: "任务记录已归档", tone: "" };
   if (!job.backendRunId) return { text: "本地解析自动更新", tone: "is-live" };
   return { text: "实时连接中断，5 秒自动刷新", tone: "is-fallback" };
 }
@@ -3428,7 +3744,8 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
 
   (job.deepMining?.nodes || []).forEach((node) => {
     const opportunity = opportunityById.get(node.candidateId);
-    const score = node.enterpriseVerificationScore || opportunity?.scorecard?.enterpriseConfidence.score || 0;
+    const score =
+      node.enterpriseVerificationScore || opportunity?.scorecard?.enterpriseConfidence.score || 0;
     candidates.push({
       id: node.id,
       candidateId: node.candidateId,
@@ -3437,7 +3754,7 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
       website: node.website || opportunity?.website || "",
       createdAt: node.createdAt || opportunity?.createdAt || job.createdAt,
       kind: node.depth > 0 ? "related" : "candidate",
-      verificationScore: Math.max(0, Math.min(100, Math.round(score)))
+      verificationScore: Math.max(0, Math.min(100, Math.round(score))),
     });
     candidateRadarIdByCandidateId.set(node.candidateId, node.id);
   });
@@ -3453,7 +3770,13 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
       website: item.website || "",
       createdAt: item.createdAt || job.createdAt,
       kind: "candidate",
-      verificationScore: Math.max(0, Math.min(100, Math.round(item.scorecard?.enterpriseConfidence.score || item.confidence || 0)))
+      verificationScore: Math.max(
+        0,
+        Math.min(
+          100,
+          Math.round(item.scorecard?.enterpriseConfidence.score || item.confidence || 0),
+        ),
+      ),
     });
     candidateRadarIdByCandidateId.set(item.id, radarId);
   });
@@ -3463,9 +3786,15 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
     fromId: edge.fromNodeId,
     toId: edge.toNodeId,
     relationType: edge.relationType || "企业关系",
-    confidence: Math.max(0, Math.min(100, edge.confidence <= 1 ? Math.round(edge.confidence * 100) : Math.round(edge.confidence))),
+    confidence: Math.max(
+      0,
+      Math.min(
+        100,
+        edge.confidence <= 1 ? Math.round(edge.confidence * 100) : Math.round(edge.confidence),
+      ),
+    ),
     verified: edge.verified,
-    createdAt: edge.createdAt || job.createdAt
+    createdAt: edge.createdAt || job.createdAt,
   }));
   const candidateById = new Map(candidates.map((item) => [item.id, item]));
   const frames: ProspectRadarFrame[] = leadTaskDetailLogs(job).map((log) => ({
@@ -3476,7 +3805,7 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
     source: log.source,
     title: log.title,
     detail: log.detail,
-    result: log.result
+    result: log.result,
   }));
 
   candidates.forEach((candidate) => {
@@ -3488,9 +3817,11 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
       source: candidate.kind === "related" ? "深挖关系图" : "候选池",
       title: candidate.kind === "related" ? "发现关联企业" : "新候选已进入搜索视野",
       detail: [candidate.company, candidate.country, candidate.website].filter(Boolean).join(" / "),
-      result: candidate.verificationScore ? `企业验证 ${candidate.verificationScore} 分` : "等待验证",
+      result: candidate.verificationScore
+        ? `企业验证 ${candidate.verificationScore} 分`
+        : "等待验证",
       country: candidate.country,
-      candidateId: candidate.id
+      candidateId: candidate.id,
     });
   });
 
@@ -3500,13 +3831,21 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
       id: `evidence:${evidence.id}`,
       at: evidence.observedAt || job.createdAt,
       kind: "evidence",
-      tone: evidence.authority === "official" || evidence.authority === "corroborated" ? "gain" : "review",
+      tone:
+        evidence.authority === "official" || evidence.authority === "corroborated"
+          ? "gain"
+          : "review",
       source: evidence.providerId || "证据搜索",
       title: evidence.authority === "official" ? "发现官方来源证据" : "发现可核验来源",
       detail: evidence.summary || evidence.sourceUrl || "来源已写入证据图谱",
-      result: evidence.authority === "official" ? "官方来源" : evidence.authority === "corroborated" ? "交叉印证" : "待验证",
+      result:
+        evidence.authority === "official"
+          ? "官方来源"
+          : evidence.authority === "corroborated"
+            ? "交叉印证"
+            : "待验证",
       country: candidate?.country,
-      candidateId: evidence.nodeId
+      candidateId: evidence.nodeId,
     });
   });
 
@@ -3522,7 +3861,7 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
       detail: relation.verified ? "关系已有来源证据支持" : "关系已记录，等待更多来源交叉验证",
       result: `${relation.confidence} 分置信度`,
       country: target?.country,
-      relationId: relation.id
+      relationId: relation.id,
     });
   });
 
@@ -3531,7 +3870,8 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
     const radarId = candidateRadarIdByCandidateId.get(item.id);
     frames.push({
       id: `verification:${item.id}:${item.verifiedAt || item.verificationReport?.generatedAt || item.createdAt}`,
-      at: item.verifiedAt || item.verificationReport?.generatedAt || item.createdAt || job.createdAt,
+      at:
+        item.verifiedAt || item.verificationReport?.generatedAt || item.createdAt || job.createdAt,
       kind: "verification",
       tone: item.verificationReport?.level === "L0" ? "review" : "gain",
       source: "官网验证",
@@ -3539,15 +3879,14 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
       detail: item.verificationReport?.conclusion || "验证结果已写入候选档案",
       result: item.verificationReport?.levelLabel || item.verificationReport?.level || "已验证",
       country: item.country,
-      candidateId: radarId
+      candidateId: radarId,
     });
   });
 
   if (isLeadFinderJobTerminal(job)) {
-    const lastAt = [
-      job.deepMining?.endedAt,
-      ...frames.map((item) => item.at)
-    ].filter(Boolean).sort().at(-1) || job.createdAt;
+    const lastAt =
+      [job.deepMining?.endedAt, ...frames.map((item) => item.at)].filter(Boolean).sort().at(-1) ||
+      job.createdAt;
     frames.push({
       id: `complete:${job.id}:${job.status}`,
       at: lastAt,
@@ -3556,7 +3895,7 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
       source: "任务报告",
       title: "任务已结束",
       detail: `候选 ${opportunities.length || job.resultCount || 0} 家，证据 ${job.deepMining?.summary.evidenceCount || 0} 条，关系 ${job.deepMining?.summary.relationCount || 0} 条`,
-      result: job.status === "failed" ? "查看详细失败项" : "结果已归档"
+      result: job.status === "failed" ? "查看详细失败项" : "结果已归档",
     });
   }
 
@@ -3566,13 +3905,15 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
     evidence: 2,
     relation: 3,
     verification: 4,
-    complete: 5
+    complete: 5,
   };
   frames.sort((left, right) => {
     const byTime = new Date(left.at).getTime() - new Date(right.at).getTime();
-    return (Number.isFinite(byTime) && byTime !== 0 ? byTime : 0)
-      || frameOrder[left.kind] - frameOrder[right.kind]
-      || left.id.localeCompare(right.id);
+    return (
+      (Number.isFinite(byTime) && byTime !== 0 ? byTime : 0) ||
+      frameOrder[left.kind] - frameOrder[right.kind] ||
+      left.id.localeCompare(right.id)
+    );
   });
   if (!frames.length) {
     frames.push({
@@ -3583,7 +3924,7 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
       source: "任务调度",
       title: "搜索任务已建立",
       detail: "等待真实来源事件回传",
-      result: "等待中"
+      result: "等待中",
     });
   }
 
@@ -3591,7 +3932,11 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
   (job.detailLines || []).forEach((line) => {
     const match = line.match(/^(?:市场|本轮市场)：(.+)$/u);
     if (!match) return;
-    match[1].split(/[、,，/]/u).map((item) => item.trim()).filter((item) => item && item !== "全球").forEach((item) => focusCountries.add(item));
+    match[1]
+      .split(/[、,，/]/u)
+      .map((item) => item.trim())
+      .filter((item) => item && item !== "全球")
+      .forEach((item) => focusCountries.add(item));
   });
   return {
     title: job.title,
@@ -3599,7 +3944,7 @@ function buildProspectRadarModel(job: LeadFinderJob): ProspectRadarModel {
     frames,
     candidates,
     relations,
-    focusCountries: [...focusCountries]
+    focusCountries: [...focusCountries],
   };
 }
 
@@ -3607,12 +3952,20 @@ function renderProspectRadarMetrics(job: LeadFinderJob, model: ProspectRadarMode
   const pipeline = job.cleaningReport?.summary;
   const values: Record<string, string> = {
     prospectRadarSourceCount: String(job.sourceStats?.length || job.channelCount || 0),
-    prospectRadarCandidateCount: String(model.candidates.filter((item) => item.kind === "candidate").length || job.resultCount || 0),
+    prospectRadarCandidateCount: String(
+      model.candidates.filter((item) => item.kind === "candidate").length || job.resultCount || 0,
+    ),
     prospectRadarEvidenceCount: String(job.deepMining?.summary.evidenceCount || 0),
     prospectRadarReadyCount: String(job.deepMining?.summary.researchReadyCount || 0),
-    prospectRadarRemovedCount: String(pipeline
-      ? pipeline.providerInvalidCount + pipeline.providerDuplicateCount + pipeline.rejectedCount + pipeline.suppressedCount + pipeline.mergedCount
-      : job.incrementalStats?.deduplicatedCount || 0)
+    prospectRadarRemovedCount: String(
+      pipeline
+        ? pipeline.providerInvalidCount +
+            pipeline.providerDuplicateCount +
+            pipeline.rejectedCount +
+            pipeline.suppressedCount +
+            pipeline.mergedCount
+        : job.incrementalStats?.deduplicatedCount || 0,
+    ),
   };
   Object.entries(values).forEach(([id, value]) => {
     const element = qs<HTMLElement>(`#${id}`);
@@ -3632,7 +3985,7 @@ export function buildProspectPoolRadarModel(): ProspectRadarModel {
     website: item.website || "",
     createdAt: item.createdAt,
     kind: "candidate",
-    verificationScore: leadFinderScore(item)
+    verificationScore: leadFinderScore(item),
   }));
   const frames: ProspectRadarFrame[] = [];
   opportunities.forEach((item) => {
@@ -3647,7 +4000,7 @@ export function buildProspectPoolRadarModel(): ProspectRadarModel {
       detail: [item.company, item.country, item.business, item.website].filter(Boolean).join(" / "),
       result: `搜索验证 ${leadFinderScore(item)} 分`,
       country: item.country,
-      candidateId
+      candidateId,
     });
     (item.sourceEvidence || []).forEach((evidence, index) => {
       frames.push({
@@ -3660,7 +4013,7 @@ export function buildProspectPoolRadarModel(): ProspectRadarModel {
         detail: evidence.evidenceSummary || evidence.sourceUrl || "来源记录已写入候选档案",
         result: evidence.sourceLevel || "可核验来源",
         country: item.country,
-        candidateId
+        candidateId,
       });
     });
     if (item.verificationReport || item.verifiedAt) {
@@ -3674,7 +4027,7 @@ export function buildProspectPoolRadarModel(): ProspectRadarModel {
         detail: item.verificationReport?.conclusion || "验证结果已写入候选档案",
         result: item.verificationReport?.levelLabel || item.verificationReport?.level || "已验证",
         country: item.country,
-        candidateId
+        candidateId,
       });
     }
   });
@@ -3689,7 +4042,7 @@ export function buildProspectPoolRadarModel(): ProspectRadarModel {
       source: "全球雷达",
       title: "全球雷达已就绪",
       detail: "候选池暂时为空，新的搜索结果会在任务完成后按真实事件显示",
-      result: "等待首个候选"
+      result: "等待首个候选",
     });
   }
   return {
@@ -3698,18 +4051,24 @@ export function buildProspectPoolRadarModel(): ProspectRadarModel {
     frames,
     candidates,
     relations: [],
-    focusCountries: [...new Set(candidates.map((item) => item.country).filter(Boolean))]
+    focusCountries: [...new Set(candidates.map((item) => item.country).filter(Boolean))],
   };
 }
 
 export function renderProspectPoolRadarMetrics(model: ProspectRadarModel) {
   const opportunities = state.websiteOpportunities;
   const values: Record<string, string> = {
-    prospectRadarSourceCount: String(new Set(opportunities.map((item) => item.sourceLabel || item.source).filter(Boolean)).size),
+    prospectRadarSourceCount: String(
+      new Set(opportunities.map((item) => item.sourceLabel || item.source).filter(Boolean)).size,
+    ),
     prospectRadarCandidateCount: String(model.candidates.length),
-    prospectRadarEvidenceCount: String(opportunities.reduce((sum, item) => sum + (item.sourceEvidence?.length || 0), 0)),
-    prospectRadarReadyCount: String(opportunities.filter((item) => item.scorecard?.vqa.qualified).length),
-    prospectRadarRemovedCount: "--"
+    prospectRadarEvidenceCount: String(
+      opportunities.reduce((sum, item) => sum + (item.sourceEvidence?.length || 0), 0),
+    ),
+    prospectRadarReadyCount: String(
+      opportunities.filter((item) => item.scorecard?.vqa.qualified).length,
+    ),
+    prospectRadarRemovedCount: "--",
   };
   Object.entries(values).forEach(([id, value]) => {
     const element = qs<HTMLElement>(`#${id}`);
@@ -3727,7 +4086,7 @@ function renderProspectRadarFrame(frame: ProspectRadarFrame, index: number, tota
     prospectRadarFrameDetail: frame.detail,
     prospectRadarFrameResult: frame.result,
     prospectRadarFrameTime: leadTaskDetailTime(frame.at),
-    prospectRadarFrameCount: `${index + 1} / ${total}`
+    prospectRadarFrameCount: `${index + 1} / ${total}`,
   };
   Object.entries(values).forEach(([id, value]) => {
     const element = qs<HTMLElement>(`#${id}`);
@@ -3764,7 +4123,7 @@ async function openProspectRadarStage(
   stageId: string,
   model: ProspectRadarModel,
   labels: { title: string; mode: string; state: string },
-  renderMetrics: () => void
+  renderMetrics: () => void,
 ) {
   const dialog = qs<HTMLDialogElement>("#prospectRadarDialog");
   const host = qs<HTMLElement>("#prospectRadarGlobe");
@@ -3787,11 +4146,14 @@ async function openProspectRadarStage(
       host,
       model,
       onFrameChange: renderProspectRadarFrame,
-      onPlaybackChange: setProspectRadarPlaybackUi
+      onPlaybackChange: setProspectRadarPlaybackUi,
     });
   } catch (error) {
     host.innerHTML = `<div class="prospect-radar-error"><b>动画加载失败</b><span>${escapeHtml(error instanceof Error ? error.message : "当前浏览器不支持 WebGL")}</span><button type="button" data-prospect-radar-close>关闭</button></div>`;
-    qs<HTMLButtonElement>("[data-prospect-radar-close]", host)?.addEventListener("click", closeProspectRadar);
+    qs<HTMLButtonElement>("[data-prospect-radar-close]", host)?.addEventListener(
+      "click",
+      closeProspectRadar,
+    );
   } finally {
     prospectRadarLoading = false;
   }
@@ -3799,20 +4161,30 @@ async function openProspectRadarStage(
 
 export async function openProspectRadar(job: LeadFinderJob) {
   const model = buildProspectRadarModel(job);
-  await openProspectRadarStage(job.id, model, {
-    title: job.title,
-    mode: job.superSearchMissionId ? "超级搜索实况" : "标准搜索实况",
-    state: isLeadFinderJobTerminal(job) ? "任务记录回放" : "正在跟随实时事件"
-  }, () => renderProspectRadarMetrics(job, model));
+  await openProspectRadarStage(
+    job.id,
+    model,
+    {
+      title: job.title,
+      mode: job.superSearchMissionId ? "超级搜索实况" : "标准搜索实况",
+      state: isLeadFinderJobTerminal(job) ? "任务记录回放" : "正在跟随实时事件",
+    },
+    () => renderProspectRadarMetrics(job, model),
+  );
 }
 
 export async function openProspectPoolRadar() {
   const model = buildProspectPoolRadarModel();
-  await openProspectRadarStage("prospect-pool", model, {
-    title: model.title,
-    mode: model.candidates.length ? "候选池历史数据" : "全球雷达待命",
-    state: model.candidates.length ? "按真实加入时间回放" : "等待首个真实候选"
-  }, () => renderProspectPoolRadarMetrics(model));
+  await openProspectRadarStage(
+    "prospect-pool",
+    model,
+    {
+      title: model.title,
+      mode: model.candidates.length ? "候选池历史数据" : "全球雷达待命",
+      state: model.candidates.length ? "按真实加入时间回放" : "等待首个真实候选",
+    },
+    () => renderProspectPoolRadarMetrics(model),
+  );
 }
 
 export function syncProspectRadar(job: LeadFinderJob) {
@@ -3820,7 +4192,9 @@ export function syncProspectRadar(job: LeadFinderJob) {
   if (!dialog?.open || prospectRadarActiveJobId !== job.id || !prospectRadarController) return;
   const model = buildProspectRadarModel(job);
   renderProspectRadarMetrics(job, model);
-  qs<HTMLElement>("#prospectRadarLiveState")!.textContent = isLeadFinderJobTerminal(job) ? "任务记录回放" : "正在跟随实时事件";
+  qs<HTMLElement>("#prospectRadarLiveState")!.textContent = isLeadFinderJobTerminal(job)
+    ? "任务记录回放"
+    : "正在跟随实时事件";
   prospectRadarController.update(model);
 }
 
@@ -3833,5 +4207,7 @@ export function scrollLeadFinderLiveToLatest() {
   thread.dataset.follow = "true";
   thread.scrollTop = thread.scrollHeight;
   if (button) button.hidden = true;
-  requestAnimationFrame(() => { thread.style.scrollBehavior = previousBehavior; });
+  requestAnimationFrame(() => {
+    thread.style.scrollBehavior = previousBehavior;
+  });
 }

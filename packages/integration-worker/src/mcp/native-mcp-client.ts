@@ -2,9 +2,13 @@ import {
   Client,
   StreamableHTTPClientTransport,
   type CallToolResult,
-  type Tool
+  type Tool,
 } from "@modelcontextprotocol/client";
-import { createValidatedFetch, validateMcpEndpoint, type EndpointPolicy } from "../network-policy.js";
+import {
+  createValidatedFetch,
+  validateMcpEndpoint,
+  type EndpointPolicy,
+} from "../network-policy.js";
 import { normalizeToolList, type DiscoveredToolSnapshot } from "./tool-schema.js";
 
 export interface NativeMcpClientOptions {
@@ -36,8 +40,10 @@ export class NativeMcpClient {
     const endpoint = await validateMcpEndpoint(this.options.endpoint, this.options.endpointPolicy);
     const transport = new StreamableHTTPClientTransport(endpoint, {
       fetch: createValidatedFetch(this.options.endpointPolicy),
-      authProvider: this.options.accessToken ? { token: async () => this.options.accessToken } : undefined,
-      requestInit: { headers: { "user-agent": "GoodJob-Integration-Worker/1.0" } }
+      authProvider: this.options.accessToken
+        ? { token: async () => this.options.accessToken }
+        : undefined,
+      requestInit: { headers: { "user-agent": "GoodJob-Integration-Worker/1.0" } },
     });
     const client = new Client(
       { name: "goodjob-integration-worker", version: "1.0.0" },
@@ -45,11 +51,17 @@ export class NativeMcpClient {
         capabilities: {},
         enforceStrictCapabilities: true,
         listMaxPages: 16,
-        versionNegotiation: { mode: "auto", probe: { timeoutMs: this.options.timeoutMs, maxRetries: 0 } }
-      }
+        versionNegotiation: {
+          mode: "auto",
+          probe: { timeoutMs: this.options.timeoutMs, maxRetries: 0 },
+        },
+      },
     );
     try {
-      await client.connect(transport, { timeout: this.options.timeoutMs, maxTotalTimeout: this.options.timeoutMs });
+      await client.connect(transport, {
+        timeout: this.options.timeoutMs,
+        maxTotalTimeout: this.options.timeoutMs,
+      });
       this.client = client;
       this.transport = transport;
     } catch (error) {
@@ -63,7 +75,7 @@ export class NativeMcpClient {
     const result = await this.client!.listTools(undefined, {
       timeout: this.options.timeoutMs,
       maxTotalTimeout: this.options.timeoutMs,
-      cacheMode: "refresh"
+      cacheMode: "refresh",
     });
     const normalized = normalizeToolList(result.tools, 200);
     this.tools = new Map(result.tools.map((tool) => [tool.name, tool]));
@@ -73,24 +85,26 @@ export class NativeMcpClient {
       serverName: server?.name || "unknown",
       serverVersion: server?.version || "",
       capabilities: (this.client!.getServerCapabilities() || {}) as Record<string, unknown>,
-      tools: normalized
+      tools: normalized,
     };
   }
 
   async callTool(name: string, input: Record<string, unknown>): Promise<CallToolResult> {
     await this.connect();
     const tool = this.tools.get(name);
-    if (!tool) throw new Error("INTEGRATION_TOOL_NOT_APPROVED: 调用前必须完成工具发现并使用对应快照");
+    if (!tool)
+      throw new Error("INTEGRATION_TOOL_NOT_APPROVED: 调用前必须完成工具发现并使用对应快照");
     const result = await this.client!.callTool(
       { name, arguments: input },
       {
         timeout: this.options.timeoutMs,
         maxTotalTimeout: this.options.timeoutMs,
-        toolDefinition: tool
-      }
+        toolDefinition: tool,
+      },
     );
     const bytes = Buffer.byteLength(JSON.stringify(result), "utf8");
-    if (bytes > this.options.maxResponseBytes) throw new Error("INTEGRATION_RESULT_TOO_LARGE: MCP 返回结果超过限制");
+    if (bytes > this.options.maxResponseBytes)
+      throw new Error("INTEGRATION_RESULT_TOO_LARGE: MCP 返回结果超过限制");
     return result;
   }
 

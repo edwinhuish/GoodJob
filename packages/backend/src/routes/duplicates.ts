@@ -17,32 +17,36 @@ const duplicateCheckSchema = z.object({
   country: z.string().trim().max(120).optional().default(""),
   includeCustomers: z.boolean().optional().default(true),
   includeLeads: z.boolean().optional().default(true),
-  excludeId: z.string().trim().max(120).optional().default("")
+  excludeId: z.string().trim().max(120).optional().default(""),
 });
 
 export function registerDuplicateRoutes(app: Express) {
-  app.post("/api/duplicates/check", requireAuth, asyncRoute(async (req, res) => {
-    const body = duplicateCheckSchema.parse(req.body);
-    const store = getStore();
-    const matches = ownedDuplicates(
-      { customers: store.customers, leads: store.leads },
-      req.user!.id,
-      body.company,
-      body.country,
-      {
-        excludeId: body.excludeId,
-        includeCustomers: body.includeCustomers,
-        includeLeads: body.includeLeads
-      }
-    );
-    res.json({
-      scope: "self",
-      ownerId: req.user!.id,
-      company: body.company,
-      country: body.country,
-      key: entityDuplicateKey(body.company, body.country),
-      duplicate: matches.length > 0,
-      matches
-    });
-  }));
+  app.post(
+    "/api/duplicates/check",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      const body = duplicateCheckSchema.parse(req.body);
+      const store = getStore();
+      const matches = ownedDuplicates(
+        { customers: store.customers, leads: store.leads },
+        req.user!.id,
+        body.company,
+        body.country,
+        {
+          excludeId: body.excludeId,
+          includeCustomers: body.includeCustomers,
+          includeLeads: body.includeLeads,
+        },
+      );
+      res.json({
+        scope: "self",
+        ownerId: req.user!.id,
+        company: body.company,
+        country: body.country,
+        key: entityDuplicateKey(body.company, body.country),
+        duplicate: matches.length > 0,
+        matches,
+      });
+    }),
+  );
 }

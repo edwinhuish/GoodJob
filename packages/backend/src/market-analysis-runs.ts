@@ -8,7 +8,7 @@ import {
   findAgentJobByIdempotency,
   publicAgentJob,
   retryAgentJob,
-  startAgentJob
+  startAgentJob,
 } from "./agent-jobs.js";
 import {
   applyMarketTradeObservations,
@@ -22,13 +22,10 @@ import {
   type NormalizedTradeQuery,
   type ProviderErrorCode,
   type TradeObservation,
-  type TradeQuery
+  type TradeQuery,
 } from "./provider-contract.js";
 import { providerRequestFingerprint } from "./provider-request-logging.js";
-import {
-  createProviderExecutionContext,
-  executeProviderTradeQuery
-} from "./provider-runtime.js";
+import { createProviderExecutionContext, executeProviderTradeQuery } from "./provider-runtime.js";
 import type { CrmStore, PersistedStoreMutation } from "./store.js";
 import { getTradeProvider } from "./trade-providers.js";
 import type { AgentJob, MarketTradeObservation, SessionUser } from "./types.js";
@@ -115,80 +112,95 @@ interface MarketAnalysisExecutionResult extends Record<string, unknown> {
   } | null;
 }
 
-const normalizedTradeQueryResultSchema = z.object({
-  reporterCodes: z.array(z.string()).min(1).max(20),
-  partnerCodes: z.array(z.string()).min(1).max(20),
-  flow: z.enum(["import", "export"]),
-  hsVersion: z.enum(["HS", "HS2017", "HS2022"]),
-  commodityCodes: z.array(z.string()).min(1).max(50),
-  periods: z.array(z.string()).min(1).max(36),
-  frequency: z.enum(["annual", "monthly"]),
-  limit: z.number().int().min(1).max(500)
-}).strict();
+const normalizedTradeQueryResultSchema = z
+  .object({
+    reporterCodes: z.array(z.string()).min(1).max(20),
+    partnerCodes: z.array(z.string()).min(1).max(20),
+    flow: z.enum(["import", "export"]),
+    hsVersion: z.enum(["HS", "HS2017", "HS2022"]),
+    commodityCodes: z.array(z.string()).min(1).max(50),
+    periods: z.array(z.string()).min(1).max(36),
+    frequency: z.enum(["annual", "monthly"]),
+    limit: z.number().int().min(1).max(500),
+  })
+  .strict();
 
-const marketAnalysisObservationResultSchema = z.object({
-  id: z.string().min(1).max(100),
-  providerId: z.string().min(1).max(80),
-  reporterCountry: z.string().max(100),
-  reporterCode: z.string().max(16),
-  partnerCountry: z.string().max(100),
-  partnerCode: z.string().max(16),
-  tradeFlow: z.enum(["IMPORT", "EXPORT"]),
-  classification: z.string().max(40),
-  commodityCode: z.string().max(32),
-  commodityDescription: z.string().max(500),
-  period: z.string().max(16),
-  tradeValueUsd: z.number().finite().nonnegative().nullable(),
-  netWeightKg: z.number().finite().nonnegative().nullable(),
-  quantity: z.number().finite().nonnegative().nullable(),
-  quantityUnit: z.string().max(40).nullable(),
-  isAggregate: z.boolean(),
-  suppressed: z.boolean(),
-  statusFlags: z.array(z.string().max(80)).max(30),
-  adapterVersion: z.string().min(1).max(40),
-  sourceRevision: z.string().max(120).nullable(),
-  observedAt: z.string().datetime()
-}).strict();
+const marketAnalysisObservationResultSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    providerId: z.string().min(1).max(80),
+    reporterCountry: z.string().max(100),
+    reporterCode: z.string().max(16),
+    partnerCountry: z.string().max(100),
+    partnerCode: z.string().max(16),
+    tradeFlow: z.enum(["IMPORT", "EXPORT"]),
+    classification: z.string().max(40),
+    commodityCode: z.string().max(32),
+    commodityDescription: z.string().max(500),
+    period: z.string().max(16),
+    tradeValueUsd: z.number().finite().nonnegative().nullable(),
+    netWeightKg: z.number().finite().nonnegative().nullable(),
+    quantity: z.number().finite().nonnegative().nullable(),
+    quantityUnit: z.string().max(40).nullable(),
+    isAggregate: z.boolean(),
+    suppressed: z.boolean(),
+    statusFlags: z.array(z.string().max(80)).max(30),
+    adapterVersion: z.string().min(1).max(40),
+    sourceRevision: z.string().max(120).nullable(),
+    observedAt: z.string().datetime(),
+  })
+  .strict();
 
-const marketAnalysisUsageResultSchema = z.object({
-  requestCount: z.number().int().nonnegative().nullable(),
-  quotaUsed: z.number().nonnegative().nullable(),
-  quotaRemaining: z.number().nonnegative().nullable(),
-  costAmount: z.number().nonnegative().nullable(),
-  currency: z.string().max(20).nullable(),
-  estimated: z.boolean(),
-  display: z.string().max(500)
-}).strict();
+const marketAnalysisUsageResultSchema = z
+  .object({
+    requestCount: z.number().int().nonnegative().nullable(),
+    quotaUsed: z.number().nonnegative().nullable(),
+    quotaRemaining: z.number().nonnegative().nullable(),
+    costAmount: z.number().nonnegative().nullable(),
+    currency: z.string().max(20).nullable(),
+    estimated: z.boolean(),
+    display: z.string().max(500),
+  })
+  .strict();
 
-const legacyMarketAnalysisExecutionResultSchema = z.object({
-  providerId: z.string().min(1).max(80),
-  status: z.enum(["success", "success_empty", "partial_success", "failed", "skipped"]),
-  cacheStatus: z.enum(["live", "cache"]),
-  rawCount: z.number().int().nonnegative(),
-  validCount: z.number().int().nonnegative(),
-  invalidCount: z.number().int().nonnegative(),
-  duplicateCount: z.number().int().nonnegative(),
-  createdCount: z.number().int().nonnegative(),
-  updatedCount: z.number().int().nonnegative(),
-  exhausted: z.boolean(),
-  nextCursor: z.string().nullable(),
-  warnings: z.array(z.string().max(1000)).max(100),
-  usage: marketAnalysisUsageResultSchema
-}).strict();
+const legacyMarketAnalysisExecutionResultSchema = z
+  .object({
+    providerId: z.string().min(1).max(80),
+    status: z.enum(["success", "success_empty", "partial_success", "failed", "skipped"]),
+    cacheStatus: z.enum(["live", "cache"]),
+    rawCount: z.number().int().nonnegative(),
+    validCount: z.number().int().nonnegative(),
+    invalidCount: z.number().int().nonnegative(),
+    duplicateCount: z.number().int().nonnegative(),
+    createdCount: z.number().int().nonnegative(),
+    updatedCount: z.number().int().nonnegative(),
+    exhausted: z.boolean(),
+    nextCursor: z.string().nullable(),
+    warnings: z.array(z.string().max(1000)).max(100),
+    usage: marketAnalysisUsageResultSchema,
+  })
+  .strict();
 
-const marketAnalysisExecutionResultSchema = legacyMarketAnalysisExecutionResultSchema.extend({
-  resultScope: z.literal("job_execution"),
-  querySummary: normalizedTradeQueryResultSchema,
-  observations: z.array(marketAnalysisObservationResultSchema).max(500),
-  marketOpportunityCalculation: z.object({
-    batchId: z.string().min(1).max(100),
-    eventId: z.string().min(1).max(100),
-    datasetFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-    policyVersion: z.string().min(1).max(80),
-    outcome: z.enum(["metrics_ready", "partial", "insufficient_data"]),
-    reusedBatch: z.boolean()
-  }).strict().nullable().optional().default(null)
-}).strict();
+const marketAnalysisExecutionResultSchema = legacyMarketAnalysisExecutionResultSchema
+  .extend({
+    resultScope: z.literal("job_execution"),
+    querySummary: normalizedTradeQueryResultSchema,
+    observations: z.array(marketAnalysisObservationResultSchema).max(500),
+    marketOpportunityCalculation: z
+      .object({
+        batchId: z.string().min(1).max(100),
+        eventId: z.string().min(1).max(100),
+        datasetFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+        policyVersion: z.string().min(1).max(80),
+        outcome: z.enum(["metrics_ready", "partial", "insufficient_data"]),
+        reusedBatch: z.boolean(),
+      })
+      .strict()
+      .nullable()
+      .optional()
+      .default(null),
+  })
+  .strict();
 
 interface ActiveMarketAnalysisRun {
   job: AgentJob;
@@ -240,7 +252,7 @@ export function marketAnalysisRunMetadata() {
     campaignScope: CAMPAIGN_SCOPE,
     executionMode: EXECUTION_MODE,
     retryMode: "manual",
-    autoRetryScheduled: false
+    autoRetryScheduled: false,
   } as const;
 }
 
@@ -256,7 +268,7 @@ function activeRunKey(input: {
     input.ownerId,
     input.campaignId,
     input.providerId,
-    input.requestFingerprint
+    input.requestFingerprint,
   ].join("\u001f");
 }
 
@@ -266,7 +278,7 @@ function runScope(job: AgentJob, storedInput: StoredMarketAnalysisInput): RunSco
     teamId: job.teamId,
     ownerId: job.ownerId,
     campaignId: storedInput.campaignId,
-    providerId: storedInput.providerId
+    providerId: storedInput.providerId,
   };
 }
 
@@ -274,8 +286,8 @@ function snapshotRunState(store: CrmStore, scope: RunScope): RunStateSnapshot {
   return {
     job: structuredClone(store.agentJobs.find((item) => item.id === scope.jobId) || null),
     providerRequestLogs: structuredClone(
-      store.providerRequestLogs.filter((item) => item.runId === scope.jobId)
-    )
+      store.providerRequestLogs.filter((item) => item.runId === scope.jobId),
+    ),
   };
 }
 
@@ -293,75 +305,73 @@ function restoreRunState(store: CrmStore, scope: RunScope, snapshot: RunStateSna
     0,
     store.providerRequestLogs.length,
     ...snapshot.providerRequestLogs,
-    ...unrelatedLogs
+    ...unrelatedLogs,
   );
 }
 
 function snapshotObservationState(
   store: CrmStore,
   scope: RunScope,
-  observations: TradeObservation[]
+  observations: TradeObservation[],
 ): ObservationStateSnapshot {
-  const identities = new Set(observations.map((observation) =>
-    marketTradeObservationIdentity({
-      teamId: scope.teamId,
-      ownerId: scope.ownerId,
-      campaignId: scope.campaignId,
-      providerId: scope.providerId,
-      reporterCountry: observation.reporterCountry,
-      partnerCountry: observation.partnerCountry,
-      tradeFlow: observation.tradeFlow,
-      classification: observation.classification,
-      commodityCode: observation.commodityCode,
-      period: observation.period
-    })
-  ));
+  const identities = new Set(
+    observations.map((observation) =>
+      marketTradeObservationIdentity({
+        teamId: scope.teamId,
+        ownerId: scope.ownerId,
+        campaignId: scope.campaignId,
+        providerId: scope.providerId,
+        reporterCountry: observation.reporterCountry,
+        partnerCountry: observation.partnerCountry,
+        tradeFlow: observation.tradeFlow,
+        classification: observation.classification,
+        commodityCode: observation.commodityCode,
+        period: observation.period,
+      }),
+    ),
+  );
   return {
     identities,
     observations: structuredClone(
       store.marketTradeObservations.filter((item) =>
-        identities.has(marketTradeObservationIdentity(item))
-      )
-    )
+        identities.has(marketTradeObservationIdentity(item)),
+      ),
+    ),
   };
 }
 
-function restoreObservationState(
-  store: CrmStore,
-  snapshot: ObservationStateSnapshot
-) {
-  const unrelated = store.marketTradeObservations.filter((item) =>
-    !snapshot.identities.has(marketTradeObservationIdentity(item))
+function restoreObservationState(store: CrmStore, snapshot: ObservationStateSnapshot) {
+  const unrelated = store.marketTradeObservations.filter(
+    (item) => !snapshot.identities.has(marketTradeObservationIdentity(item)),
   );
   store.marketTradeObservations.splice(
     0,
     store.marketTradeObservations.length,
     ...snapshot.observations,
-    ...unrelated
+    ...unrelated,
   );
 }
 
-function requestFingerprint(
-  campaignId: string,
-  providerId: string,
-  query: NormalizedTradeQuery
-) {
+function requestFingerprint(campaignId: string, providerId: string, query: NormalizedTradeQuery) {
   return providerRequestFingerprint({
     operation: MARKET_ANALYSIS_JOB_TYPE,
     campaignId,
     providerId,
-    query
+    query,
   });
 }
 
 function providerFailureStatus(failure: ProviderContractError) {
   if (failure.code === "PROVIDER_RATE_LIMITED") return 429;
   if (failure.code === "PROVIDER_TIMEOUT") return 504;
-  if (failure.code === "PROVIDER_AUTH_FAILED"
-    || failure.code === "PROVIDER_CONNECTION_INVALID"
-    || failure.code === "PROVIDER_DISABLED"
-    || failure.code === "PROVIDER_QUOTA_EXHAUSTED"
-    || failure.code === "PROVIDER_POLICY_BLOCKED") return 409;
+  if (
+    failure.code === "PROVIDER_AUTH_FAILED" ||
+    failure.code === "PROVIDER_CONNECTION_INVALID" ||
+    failure.code === "PROVIDER_DISABLED" ||
+    failure.code === "PROVIDER_QUOTA_EXHAUSTED" ||
+    failure.code === "PROVIDER_POLICY_BLOCKED"
+  )
+    return 409;
   return 502;
 }
 
@@ -379,26 +389,24 @@ function isProviderErrorCode(value: string): value is ProviderErrorCode {
     "PROVIDER_CATALOG_MISSING",
     "PROVIDER_NOT_REGISTERED",
     "PROVIDER_UNAVAILABLE",
-    "PROVIDER_INTERNAL_ERROR"
+    "PROVIDER_INTERNAL_ERROR",
   ]).has(value as ProviderErrorCode);
 }
 
 function cooldownFailure(job: AgentJob) {
-  const code = isProviderErrorCode(job.errorCode)
-    ? job.errorCode
-    : "PROVIDER_UNAVAILABLE";
+  const code = isProviderErrorCode(job.errorCode) ? job.errorCode : "PROVIDER_UNAVAILABLE";
   return new ProviderContractError({
     code,
     retryable: true,
     retryAfterAt: job.nextAttemptAt || null,
     publicMessage: job.errorMessage || "当前任务尚未到允许重试时间",
     httpStatus: code === "PROVIDER_RATE_LIMITED" ? 429 : null,
-    phase: "trade"
+    phase: "trade",
   });
 }
 
 function publicMarketAnalysisObservation(
-  item: MarketTradeObservation
+  item: MarketTradeObservation,
 ): MarketAnalysisObservationResult {
   return {
     id: item.id,
@@ -421,13 +429,13 @@ function publicMarketAnalysisObservation(
     statusFlags: [...item.statusFlags],
     adapterVersion: item.adapterVersion,
     sourceRevision: item.sourceRevision || null,
-    observedAt: item.observedAt
+    observedAt: item.observedAt,
   };
 }
 
 function completedSummary(
   job: AgentJob,
-  fallbackQuery: NormalizedTradeQuery
+  fallbackQuery: NormalizedTradeQuery,
 ): MarketAnalysisExecutionResult | null {
   if (!job.outputJsonEncrypted) return null;
   try {
@@ -441,7 +449,7 @@ function completedSummary(
       resultScope: "job_execution",
       querySummary: fallbackQuery,
       observations: [],
-      marketOpportunityCalculation: null
+      marketOpportunityCalculation: null,
     };
   } catch {
     return null;
@@ -456,14 +464,13 @@ function storedInputForJob(job: AgentJob): StoredMarketAnalysisInput {
     throw new MarketAnalysisRunRequestError(
       409,
       "IDEMPOTENCY_STATE_INVALID",
-      "历史运行状态不可读取，请更换幂等键后重试"
+      "历史运行状态不可读取，请更换幂等键后重试",
     );
   }
   const campaignId = typeof payload.campaignId === "string" ? payload.campaignId : "";
   const providerId = typeof payload.providerId === "string" ? payload.providerId : "";
-  const storedFingerprint = typeof payload.requestFingerprint === "string"
-    ? payload.requestFingerprint
-    : "";
+  const storedFingerprint =
+    typeof payload.requestFingerprint === "string" ? payload.requestFingerprint : "";
   let query: NormalizedTradeQuery;
   try {
     query = normalizeTradeQuery(payload.query as TradeQuery);
@@ -471,26 +478,28 @@ function storedInputForJob(job: AgentJob): StoredMarketAnalysisInput {
     throw new MarketAnalysisRunRequestError(
       409,
       "IDEMPOTENCY_STATE_INVALID",
-      "历史市场分析参数已损坏，请更换幂等键后重试"
+      "历史市场分析参数已损坏，请更换幂等键后重试",
     );
   }
-  if (!campaignId
-    || !providerId
-    || !storedFingerprint
-    || requestFingerprint(campaignId, providerId, query) !== storedFingerprint
-    || job.aggregateType !== MARKET_ANALYSIS_AGGREGATE_TYPE
-    || job.aggregateId !== campaignId) {
+  if (
+    !campaignId ||
+    !providerId ||
+    !storedFingerprint ||
+    requestFingerprint(campaignId, providerId, query) !== storedFingerprint ||
+    job.aggregateType !== MARKET_ANALYSIS_AGGREGATE_TYPE ||
+    job.aggregateId !== campaignId
+  ) {
     throw new MarketAnalysisRunRequestError(
       409,
       "IDEMPOTENCY_STATE_INVALID",
-      "历史市场分析任务与兼容项目引用不一致，请更换幂等键后重试"
+      "历史市场分析任务与兼容项目引用不一致，请更换幂等键后重试",
     );
   }
   return {
     campaignId,
     providerId,
     requestFingerprint: storedFingerprint,
-    query
+    query,
   };
 }
 
@@ -505,11 +514,7 @@ function assertRetryDue(job: AgentJob) {
   const retryAt = new Date(job.nextAttemptAt);
   if (Number.isFinite(retryAt.getTime()) && retryAt.getTime() > Date.now()) {
     const failure = cooldownFailure(job);
-    throw new MarketAnalysisRunProviderError(
-      providerFailureStatus(failure),
-      failure,
-      job
-    );
+    throw new MarketAnalysisRunProviderError(providerFailureStatus(failure), failure, job);
   }
 }
 
@@ -520,36 +525,35 @@ function findMatchingCooldownJob(
     campaignId: string;
     providerId: string;
     requestFingerprint: string;
-  }
+  },
 ) {
   const now = Date.now();
   const candidates = store.agentJobs
-    .filter((job) =>
-      job.teamId === input.user.teamId
-      && job.ownerId === input.user.id
-      && job.jobType === MARKET_ANALYSIS_JOB_TYPE
-      && job.aggregateType === MARKET_ANALYSIS_AGGREGATE_TYPE
-      && job.aggregateId === input.campaignId
-      && Boolean(job.nextAttemptAt)
-      && new Date(job.nextAttemptAt).getTime() > now
+    .filter(
+      (job) =>
+        job.teamId === input.user.teamId &&
+        job.ownerId === input.user.id &&
+        job.jobType === MARKET_ANALYSIS_JOB_TYPE &&
+        job.aggregateType === MARKET_ANALYSIS_AGGREGATE_TYPE &&
+        job.aggregateId === input.campaignId &&
+        Boolean(job.nextAttemptAt) &&
+        new Date(job.nextAttemptAt).getTime() > now,
     )
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 
   for (const job of candidates) {
     const storedInput = storedInputForJob(job);
-    if (storedInput.providerId === input.providerId
-      && storedInput.requestFingerprint === input.requestFingerprint) {
+    if (
+      storedInput.providerId === input.providerId &&
+      storedInput.requestFingerprint === input.requestFingerprint
+    ) {
       return job;
     }
   }
   return undefined;
 }
 
-async function attachAndPersistAlias(
-  store: CrmStore,
-  job: AgentJob,
-  idempotencyScope: string
-) {
+async function attachAndPersistAlias(store: CrmStore, job: AgentJob, idempotencyScope: string) {
   try {
     await persistStoreMutation(store, () => {
       const attached = attachAgentJobIdempotencyAlias(store, job, idempotencyScope);
@@ -559,10 +563,10 @@ async function attachAndPersistAlias(
         rollback: () => {
           if (!attachedAliasId) return;
           const aliasIndex = store.agentJobIdempotencyAliases.findIndex(
-            (item) => item.id === attachedAliasId
+            (item) => item.id === attachedAliasId,
           );
           if (aliasIndex >= 0) store.agentJobIdempotencyAliases.splice(aliasIndex, 1);
-        }
+        },
       };
     });
   } catch (error) {
@@ -570,17 +574,14 @@ async function attachAndPersistAlias(
       throw new MarketAnalysisRunRequestError(
         409,
         "IDEMPOTENCY_KEY_REUSED",
-        "该幂等键已用于不同的市场分析请求"
+        "该幂等键已用于不同的市场分析请求",
       );
     }
     throw error;
   }
 }
 
-async function persistStoreMutation<T>(
-  store: CrmStore,
-  mutation: () => PersistedStoreMutation<T>
-) {
+async function persistStoreMutation<T>(store: CrmStore, mutation: () => PersistedStoreMutation<T>) {
   if (store.persistMutation) return store.persistMutation(mutation);
   const applied = mutation();
   try {
@@ -609,23 +610,25 @@ function prepareJobForExecution(job: AgentJob) {
 }
 
 function assertJobIdempotencyBindingAvailable(store: CrmStore, job: AgentJob) {
-  const conflictingPrimary = store.agentJobs.find((item) =>
-    item.id !== job.id
-    && item.teamId === job.teamId
-    && item.jobType === job.jobType
-    && item.idempotencyKey === job.idempotencyKey
+  const conflictingPrimary = store.agentJobs.find(
+    (item) =>
+      item.id !== job.id &&
+      item.teamId === job.teamId &&
+      item.jobType === job.jobType &&
+      item.idempotencyKey === job.idempotencyKey,
   );
-  const conflictingAlias = store.agentJobIdempotencyAliases.find((item) =>
-    item.jobId !== job.id
-    && item.teamId === job.teamId
-    && item.jobType === job.jobType
-    && item.idempotencyKey === job.idempotencyKey
+  const conflictingAlias = store.agentJobIdempotencyAliases.find(
+    (item) =>
+      item.jobId !== job.id &&
+      item.teamId === job.teamId &&
+      item.jobType === job.jobType &&
+      item.idempotencyKey === job.idempotencyKey,
   );
   if (conflictingPrimary || conflictingAlias) {
     throw new MarketAnalysisRunRequestError(
       409,
       "IDEMPOTENCY_KEY_REUSED",
-      "该幂等键已用于不同的市场分析请求"
+      "该幂等键已用于不同的市场分析请求",
     );
   }
 }
@@ -646,34 +649,35 @@ async function executeMarketAnalysisJob(input: {
   }
   const catalog = store.providerCatalog.find((item) => item.code === provider.id);
   if (!catalog) {
-    throw new MarketAnalysisRunRequestError(409, "PROVIDER_CATALOG_MISSING", "市场分析数据源目录缺失");
+    throw new MarketAnalysisRunRequestError(
+      409,
+      "PROVIDER_CATALOG_MISSING",
+      "市场分析数据源目录缺失",
+    );
   }
   assertRetryDue(job);
   const scope = runScope(job, storedInput);
-  try {
-    await persistStoreMutation(store, () => {
-      const beforeStart = snapshotRunState(store, scope);
-      assertJobIdempotencyBindingAvailable(store, job);
-      if (!beforeStart.job) store.agentJobs.unshift(job);
-      prepareJobForExecution(job);
-      job.policyVersion = catalog.version;
-      startAgentJob(job);
-      return {
-        value: undefined,
-        rollback: () => restoreRunState(store, scope, beforeStart)
-      };
-    });
-    input.onInitialPersisted?.();
-  } catch (error) {
-    throw error;
-  }
+  await persistStoreMutation(store, () => {
+    const beforeStart = snapshotRunState(store, scope);
+    assertJobIdempotencyBindingAvailable(store, job);
+    if (!beforeStart.job) store.agentJobs.unshift(job);
+    prepareJobForExecution(job);
+    job.policyVersion = catalog.version;
+    startAgentJob(job);
+    return {
+      value: undefined,
+      rollback: () => restoreRunState(store, scope, beforeStart),
+    };
+  });
+  input.onInitialPersisted?.();
 
   const runningSnapshot = snapshotRunState(store, scope);
-  const connection = store.providerConnections.find((item) =>
-    item.providerId === provider.id
-    && item.scope === "personal"
-    && item.ownerId === user.id
-    && item.teamId === user.teamId
+  const connection = store.providerConnections.find(
+    (item) =>
+      item.providerId === provider.id &&
+      item.scope === "personal" &&
+      item.ownerId === user.id &&
+      item.teamId === user.teamId,
   );
 
   let page;
@@ -687,30 +691,24 @@ async function executeMarketAnalysisJob(input: {
         runId: job.id,
         providerId: provider.id,
         operation: "trade",
-        purpose: "prospect_campaign_market_analysis"
+        purpose: "prospect_campaign_market_analysis",
       }),
       connection,
       credential: connection ? undefined : { apiKey: "", baseUrl: "" },
       query: storedInput.query,
-      onLogs: (logs) => store.providerRequestLogs.unshift(...logs)
+      onLogs: (logs) => store.providerRequestLogs.unshift(...logs),
     });
   } catch (error) {
     const failure = providerErrorFromUnknown(error, "trade");
     failAgentJob(job, failure.code);
-    job.nextAttemptAt = failure.retryable && failure.retryAfterAt
-      ? failure.retryAfterAt
-      : "";
+    job.nextAttemptAt = failure.retryable && failure.retryAfterAt ? failure.retryAfterAt : "";
     try {
       await store.persist();
     } catch (persistError) {
       restoreRunState(store, scope, runningSnapshot);
       throw persistError;
     }
-    throw new MarketAnalysisRunProviderError(
-      providerFailureStatus(failure),
-      failure,
-      job
-    );
+    throw new MarketAnalysisRunProviderError(providerFailureStatus(failure), failure, job);
   }
 
   await input.beforeFinalPersist?.();
@@ -722,8 +720,8 @@ async function executeMarketAnalysisJob(input: {
         batchIds: new Set(store.marketOpportunityBatches.map((item) => item.id)),
         snapshotIds: new Set(store.marketOpportunitySnapshots.map((item) => item.id)),
         calculationEventIds: new Set(
-          store.marketOpportunityCalculationEvents.map((item) => item.id)
-        )
+          store.marketOpportunityCalculationEvents.map((item) => item.id),
+        ),
       };
       const createdBatchIds = new Set<string>();
       const createdSnapshotIds = new Set<string>();
@@ -732,38 +730,40 @@ async function executeMarketAnalysisJob(input: {
         store.marketOpportunityBatches.splice(
           0,
           store.marketOpportunityBatches.length,
-          ...store.marketOpportunityBatches.filter((item) => !createdBatchIds.has(item.id))
+          ...store.marketOpportunityBatches.filter((item) => !createdBatchIds.has(item.id)),
         );
         store.marketOpportunitySnapshots.splice(
           0,
           store.marketOpportunitySnapshots.length,
-          ...store.marketOpportunitySnapshots.filter((item) => !createdSnapshotIds.has(item.id))
+          ...store.marketOpportunitySnapshots.filter((item) => !createdSnapshotIds.has(item.id)),
         );
         store.marketOpportunityCalculationEvents.splice(
           0,
           store.marketOpportunityCalculationEvents.length,
           ...store.marketOpportunityCalculationEvents.filter(
-            (item) => !createdCalculationEventIds.has(item.id)
-          )
+            (item) => !createdCalculationEventIds.has(item.id),
+          ),
         );
       };
       const restorePartiallyCreatedOpportunityFacts = () => {
         store.marketOpportunityBatches.splice(
           0,
           store.marketOpportunityBatches.length,
-          ...store.marketOpportunityBatches.filter((item) => beforeFinal.batchIds.has(item.id))
+          ...store.marketOpportunityBatches.filter((item) => beforeFinal.batchIds.has(item.id)),
         );
         store.marketOpportunitySnapshots.splice(
           0,
           store.marketOpportunitySnapshots.length,
-          ...store.marketOpportunitySnapshots.filter((item) => beforeFinal.snapshotIds.has(item.id))
+          ...store.marketOpportunitySnapshots.filter((item) =>
+            beforeFinal.snapshotIds.has(item.id),
+          ),
         );
         store.marketOpportunityCalculationEvents.splice(
           0,
           store.marketOpportunityCalculationEvents.length,
-          ...store.marketOpportunityCalculationEvents.filter(
-            (item) => beforeFinal.calculationEventIds.has(item.id)
-          )
+          ...store.marketOpportunityCalculationEvents.filter((item) =>
+            beforeFinal.calculationEventIds.has(item.id),
+          ),
         );
       };
       try {
@@ -773,13 +773,13 @@ async function executeMarketAnalysisJob(input: {
           campaignId: storedInput.campaignId,
           providerId: provider.id,
           observations: page.observations,
-          persist: false
+          persist: false,
         });
         const opportunity = materializeMarketOpportunityFacts(store, {
           teamId: user.teamId,
           ownerId: user.id,
           campaignId: storedInput.campaignId,
-          triggerJobId: job.id
+          triggerJobId: job.id,
         });
         if (!opportunity.reusedBatch) createdBatchIds.add(opportunity.batch.id);
         for (const snapshot of opportunity.snapshots) createdSnapshotIds.add(snapshot.id);
@@ -807,8 +807,8 @@ async function executeMarketAnalysisJob(input: {
             datasetFingerprint: opportunity.batch.datasetFingerprint,
             policyVersion: opportunity.batch.policyVersion,
             outcome: opportunity.batch.status,
-            reusedBatch: opportunity.reusedBatch
-          }
+            reusedBatch: opportunity.reusedBatch,
+          },
         };
         completeAgentJob(job, result);
         return {
@@ -817,7 +817,7 @@ async function executeMarketAnalysisJob(input: {
             restoreRunState(store, scope, beforeFinal.run);
             restoreObservationState(store, beforeFinal.observations);
             restoreCreatedOpportunityFacts();
-          }
+          },
         };
       } catch (error) {
         restoreRunState(store, scope, beforeFinal.run);
@@ -843,14 +843,14 @@ async function executeAsActiveRun(input: {
     ownerId: input.job.ownerId,
     campaignId: input.storedInput.campaignId,
     providerId: input.storedInput.providerId,
-    requestFingerprint: input.storedInput.requestFingerprint
+    requestFingerprint: input.storedInput.requestFingerprint,
   });
   const active = activeMarketAnalysisRuns.get(key);
   if (active) {
     return {
       duplicate: true,
       job: active.job,
-      result: await active.promise
+      result: await active.promise,
     };
   }
 
@@ -867,7 +867,7 @@ async function executeAsActiveRun(input: {
   const promise = executeMarketAnalysisJob({
     ...input,
     onInitialPersisted: () => resolveReady(true),
-    beforeFinalPersist: () => aliasPersistenceTail
+    beforeFinalPersist: () => aliasPersistenceTail,
   }).catch((error) => {
     resolveReady(false);
     throw error;
@@ -876,13 +876,13 @@ async function executeAsActiveRun(input: {
     job: input.job,
     ready,
     promise,
-    persistAlias
+    persistAlias,
   });
   try {
     return {
       duplicate: false,
       job: input.job,
-      result: await promise
+      result: await promise,
     };
   } finally {
     if (activeMarketAnalysisRuns.get(key)?.promise === promise) {
@@ -894,13 +894,13 @@ async function executeAsActiveRun(input: {
 function responseFor(
   duplicate: boolean,
   job: AgentJob,
-  result: MarketAnalysisExecutionResult | null
+  result: MarketAnalysisExecutionResult | null,
 ) {
   return {
     duplicate,
     ...marketAnalysisRunMetadata(),
     job: publicAgentJob(job),
-    result
+    result,
   };
 }
 
@@ -912,7 +912,11 @@ export async function createMarketAnalysisRun(input: CreateMarketAnalysisRunInpu
   }
   const catalog = store.providerCatalog.find((item) => item.code === provider.id);
   if (!catalog) {
-    throw new MarketAnalysisRunRequestError(409, "PROVIDER_CATALOG_MISSING", "市场分析数据源目录缺失");
+    throw new MarketAnalysisRunRequestError(
+      409,
+      "PROVIDER_CATALOG_MISSING",
+      "市场分析数据源目录缺失",
+    );
   }
   const query = normalizeTradeQuery(input.query);
   const fingerprint = requestFingerprint(input.campaignId, provider.id, query);
@@ -920,39 +924,43 @@ export async function createMarketAnalysisRun(input: CreateMarketAnalysisRunInpu
     MARKET_ANALYSIS_JOB_TYPE,
     user.id,
     input.campaignId,
-    input.idempotencyKey
+    input.idempotencyKey,
   ].join("|");
   const existingByIdempotency = findAgentJobByIdempotency(store, {
     teamId: user.teamId,
     jobType: MARKET_ANALYSIS_JOB_TYPE,
-    idempotencyKey: idempotencyScope
+    idempotencyKey: idempotencyScope,
   });
   if (existingByIdempotency) {
     assertJobOwner(existingByIdempotency, user);
     const storedInput = storedInputForJob(existingByIdempotency);
-    if (storedInput.requestFingerprint !== fingerprint
-      || storedInput.campaignId !== input.campaignId
-      || storedInput.providerId !== provider.id) {
+    if (
+      storedInput.requestFingerprint !== fingerprint ||
+      storedInput.campaignId !== input.campaignId ||
+      storedInput.providerId !== provider.id
+    ) {
       throw new MarketAnalysisRunRequestError(
         409,
         "IDEMPOTENCY_KEY_REUSED",
-        "该幂等键已用于不同的市场分析请求"
+        "该幂等键已用于不同的市场分析请求",
       );
     }
-    if (existingByIdempotency.status === "succeeded"
-      || existingByIdempotency.status === "cancelled"
-      || existingByIdempotency.status === "dead_letter") {
+    if (
+      existingByIdempotency.status === "succeeded" ||
+      existingByIdempotency.status === "cancelled" ||
+      existingByIdempotency.status === "dead_letter"
+    ) {
       return responseFor(
         true,
         existingByIdempotency,
-        completedSummary(existingByIdempotency, storedInput.query)
+        completedSummary(existingByIdempotency, storedInput.query),
       );
     }
     const executed = await executeAsActiveRun({
       store,
       user,
       job: existingByIdempotency,
-      storedInput
+      storedInput,
     });
     return responseFor(true, executed.job, executed.result);
   }
@@ -962,7 +970,7 @@ export async function createMarketAnalysisRun(input: CreateMarketAnalysisRunInpu
     ownerId: user.id,
     campaignId: input.campaignId,
     providerId: provider.id,
-    requestFingerprint: fingerprint
+    requestFingerprint: fingerprint,
   });
   const active = activeMarketAnalysisRuns.get(activeKey);
   if (active) {
@@ -972,12 +980,10 @@ export async function createMarketAnalysisRun(input: CreateMarketAnalysisRunInpu
       throw new MarketAnalysisRunRequestError(
         409,
         "IDEMPOTENCY_STATE_CHANGED",
-        "幂等状态已变化，请重新提交请求"
+        "幂等状态已变化，请重新提交请求",
       );
     }
-    await active.persistAlias(() =>
-      attachAndPersistAlias(store, active.job, idempotencyScope)
-    );
+    await active.persistAlias(() => attachAndPersistAlias(store, active.job, idempotencyScope));
     const result = await active.promise;
     return responseFor(true, active.job, result);
   }
@@ -986,7 +992,7 @@ export async function createMarketAnalysisRun(input: CreateMarketAnalysisRunInpu
     user,
     campaignId: input.campaignId,
     providerId: provider.id,
-    requestFingerprint: fingerprint
+    requestFingerprint: fingerprint,
   });
   if (cooldownJob) {
     await attachAndPersistAlias(store, cooldownJob, idempotencyScope);
@@ -994,7 +1000,7 @@ export async function createMarketAnalysisRun(input: CreateMarketAnalysisRunInpu
     throw new MarketAnalysisRunRequestError(
       409,
       "IDEMPOTENCY_STATE_CHANGED",
-      "幂等状态已变化，请重新提交请求"
+      "幂等状态已变化，请重新提交请求",
     );
   }
 
@@ -1013,15 +1019,15 @@ export async function createMarketAnalysisRun(input: CreateMarketAnalysisRunInpu
       executionMode: EXECUTION_MODE,
       providerId: provider.id,
       requestFingerprint: fingerprint,
-      query
-    }
+      query,
+    },
   });
 
   if (enqueued.duplicate) {
     throw new MarketAnalysisRunRequestError(
       409,
       "IDEMPOTENCY_STATE_CHANGED",
-      "幂等状态已变化，请重新提交请求"
+      "幂等状态已变化，请重新提交请求",
     );
   }
   const enqueuedIndex = store.agentJobs.findIndex((item) => item.id === enqueued.job.id);
@@ -1031,22 +1037,18 @@ export async function createMarketAnalysisRun(input: CreateMarketAnalysisRunInpu
     campaignId: input.campaignId,
     providerId: provider.id,
     requestFingerprint: fingerprint,
-    query
+    query,
   };
   const executed = await executeAsActiveRun({
     store,
     user,
     job: enqueued.job,
-    storedInput
+    storedInput,
   });
   return responseFor(executed.duplicate, executed.job, executed.result);
 }
 
-export async function retryMarketAnalysisJob(
-  store: CrmStore,
-  user: SessionUser,
-  job: AgentJob
-) {
+export async function retryMarketAnalysisJob(store: CrmStore, user: SessionUser, job: AgentJob) {
   assertJobOwner(job, user);
   if (job.jobType !== MARKET_ANALYSIS_JOB_TYPE) {
     throw new MarketAnalysisRunRequestError(409, "JOB_TYPE_NOT_SUPPORTED", "该任务不属于市场分析");
@@ -1059,7 +1061,7 @@ export async function retryMarketAnalysisJob(
     store,
     user,
     job,
-    storedInput
+    storedInput,
   });
   return responseFor(false, executed.job, executed.result);
 }

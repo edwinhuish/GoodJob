@@ -16,13 +16,12 @@ const defaultMysqlUrl = "mysql://goodjob:goodjob@127.0.0.1:3306/goodjob_crm_dev"
 const profileFiles = {
   personal: ".env.personal.local",
   development: ".env.development.local",
-  test: ".env.test.local"
+  test: ".env.test.local",
 };
 
 if (!(profile in profileFiles) || !command.length) {
   console.error(
-    "用法：node scripts/run-with-profile.mjs "
-    + "<personal|development|test> <command...>"
+    "用法：node scripts/run-with-profile.mjs " + "<personal|development|test> <command...>",
   );
   process.exit(2);
 }
@@ -34,7 +33,7 @@ function runCommand(env) {
   const child = spawn(command[0], command.slice(1), {
     cwd: projectRoot,
     env,
-    stdio: "inherit"
+    stdio: "inherit",
   });
   child.once("error", (error) => {
     console.error(error.message);
@@ -53,7 +52,10 @@ function parseEnv(text) {
     if (!trimmed || trimmed.startsWith("#") || !trimmed.includes("=")) continue;
     const index = trimmed.indexOf("=");
     const key = trimmed.slice(0, index).trim();
-    const value = trimmed.slice(index + 1).trim().replace(/^["']|["']$/gu, "");
+    const value = trimmed
+      .slice(index + 1)
+      .trim()
+      .replace(/^["']|["']$/gu, "");
     if (key) result[key] = value;
   }
   return result;
@@ -95,12 +97,13 @@ if (!existsSync(envPath)) {
   delete childEnv.DATABASE_URL;
   delete childEnv.MYSQL_URL;
   Object.assign(childEnv, profileEnv, {
-    GOODJOB_ENV_FILE: envPath
+    GOODJOB_ENV_FILE: envPath,
   });
   if (forcedStore === "mysql") {
     childEnv.CRM_STORE = "mysql";
     childEnv.DATABASE_URL = profileEnv.DATABASE_URL || profileEnv.MYSQL_URL || defaultMysqlUrl;
-    childEnv.CRM_SEED_DEVELOPMENT_DATA = process.env.CRM_SEED_DEVELOPMENT_DATA || profileEnv.CRM_SEED_DEVELOPMENT_DATA || "true";
+    childEnv.CRM_SEED_DEVELOPMENT_DATA =
+      process.env.CRM_SEED_DEVELOPMENT_DATA || profileEnv.CRM_SEED_DEVELOPMENT_DATA || "true";
   } else if (forcedStore === "sqlite") {
     childEnv.CRM_STORE = "sqlite";
     delete childEnv.DATABASE_URL;

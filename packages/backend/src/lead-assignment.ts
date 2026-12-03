@@ -70,11 +70,12 @@ export function canAssignLead(user: SessionUser, lead: Lead) {
 /** 可被指派的员工：同团队、在职、非平台身份 */
 export function assignableMembersFor(users: User[], user: SessionUser): AssignableMember[] {
   return users
-    .filter((item) =>
-      item.teamId === user.teamId
-      && item.status === "active"
-      && item.id !== user.id
-      && item.role !== "super_admin"
+    .filter(
+      (item) =>
+        item.teamId === user.teamId &&
+        item.status === "active" &&
+        item.id !== user.id &&
+        item.role !== "super_admin",
     )
     .map((item) => ({ id: item.id, name: item.name, role: item.role, avatar: item.avatar || "" }));
 }
@@ -113,7 +114,7 @@ export function applyLeadAssignment(input: ApplyAssignmentInput) {
 export function leadAssignmentRows(
   leads: Lead[],
   users: User[],
-  user: SessionUser
+  user: SessionUser,
 ): LeadAssignmentRow[] {
   const nameOf = (id: string) => users.find((item) => item.id === id)?.name || "已删除账号";
   const tenantWide = isTenantWideAssigner(user);
@@ -123,7 +124,7 @@ export function leadAssignmentRows(
       if (lead.teamId !== user.teamId) return false;
       return tenantWide || lead.assignedBy === user.id || lead.ownerId === user.id;
     })
-    .sort((a, b) => (a.assignedAt || "") < (b.assignedAt || "") ? 1 : -1)
+    .sort((a, b) => ((a.assignedAt || "") < (b.assignedAt || "") ? 1 : -1))
     .map((lead) => ({
       leadId: lead.id,
       company: lead.company,
@@ -137,6 +138,6 @@ export function leadAssignmentRows(
       assignedBy: lead.assignedBy || "",
       assignedByName: lead.assignedBy ? nameOf(lead.assignedBy) : "",
       assignedAt: lead.assignedAt || "",
-      note: lead.assignmentNote || ""
+      note: lead.assignmentNote || "",
     }));
 }

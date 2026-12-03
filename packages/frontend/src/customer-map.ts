@@ -71,43 +71,43 @@ isoCountries.registerLocale(zhLocale);
 isoCountries.registerLocale(enLocale);
 
 const countryAliases: Record<string, string> = {
-  "中国大陆": "CN",
-  "中国香港": "HK",
-  "中国澳门": "MO",
-  "中国台湾": "CN",
-  "香港": "HK",
-  "澳门": "MO",
-  "台湾": "CN",
-  "美国": "US",
-  "英国": "GB",
-  "德国": "DE",
-  "法国": "FR",
-  "瑞典": "SE",
-  "日本": "JP",
-  "韩国": "KR",
-  "新加坡": "SG",
-  "阿联酋": "AE",
-  "越南": "VN",
-  "泰国": "TH",
-  "马来西亚": "MY",
-  "印度尼西亚": "ID",
-  "俄罗斯": "RU",
-  "捷克": "CZ",
-  "荷兰": "NL",
-  "西班牙": "ES",
-  "意大利": "IT",
-  "加拿大": "CA",
-  "墨西哥": "MX",
-  "巴西": "BR",
-  "澳大利亚": "AU",
-  "新西兰": "NZ",
-  "南非": "ZA",
-  "沙特": "SA",
-  "沙特阿拉伯": "SA",
-  "土耳其": "TR",
-  "TW": "CN",
-  "UK": "GB",
-  "UAE": "AE"
+  中国大陆: "CN",
+  中国香港: "HK",
+  中国澳门: "MO",
+  中国台湾: "CN",
+  香港: "HK",
+  澳门: "MO",
+  台湾: "CN",
+  美国: "US",
+  英国: "GB",
+  德国: "DE",
+  法国: "FR",
+  瑞典: "SE",
+  日本: "JP",
+  韩国: "KR",
+  新加坡: "SG",
+  阿联酋: "AE",
+  越南: "VN",
+  泰国: "TH",
+  马来西亚: "MY",
+  印度尼西亚: "ID",
+  俄罗斯: "RU",
+  捷克: "CZ",
+  荷兰: "NL",
+  西班牙: "ES",
+  意大利: "IT",
+  加拿大: "CA",
+  墨西哥: "MX",
+  巴西: "BR",
+  澳大利亚: "AU",
+  新西兰: "NZ",
+  南非: "ZA",
+  沙特: "SA",
+  沙特阿拉伯: "SA",
+  土耳其: "TR",
+  TW: "CN",
+  UK: "GB",
+  UAE: "AE",
 };
 
 const CHINA_NUMERIC_ID = "156";
@@ -121,18 +121,19 @@ const mapColors = {
   marketPoint: "#237b68",
   won: "#c4872d",
   selected: "#d9aa50",
-  atmosphere: "#8db7c6"
+  atmosphere: "#8db7c6",
 };
 
 function numericCountryCode(rawCountry: string) {
   const country = rawCountry.trim();
   if (!country) return "";
   const alias = countryAliases[country] || countryAliases[country.toUpperCase()];
-  const alpha2 = alias
-    || (/^[a-z]{2}$/i.test(country) ? country.toUpperCase() : "")
-    || isoCountries.getAlpha2Code(country, "zh")
-    || isoCountries.getAlpha2Code(country, "en")
-    || (/^[a-z]{3}$/i.test(country) ? isoCountries.alpha3ToAlpha2(country.toUpperCase()) : "");
+  const alpha2 =
+    alias ||
+    (/^[a-z]{2}$/i.test(country) ? country.toUpperCase() : "") ||
+    isoCountries.getAlpha2Code(country, "zh") ||
+    isoCountries.getAlpha2Code(country, "en") ||
+    (/^[a-z]{3}$/i.test(country) ? isoCountries.alpha3ToAlpha2(country.toUpperCase()) : "");
   const numeric = alpha2 ? isoCountries.alpha2ToNumeric(alpha2) : undefined;
   const normalized = numeric ? String(numeric).padStart(3, "0") : "";
   return normalized === TAIWAN_SOURCE_NUMERIC_ID ? CHINA_NUMERIC_ID : normalized;
@@ -172,7 +173,10 @@ function countryCenter(item: CountryFeature) {
 
 export function createCustomerMap(options: CustomerMapOptions): CustomerMapController {
   const topology = countriesTopology as unknown as CountryTopology;
-  const countryCollection = feature(topology, topology.objects.countries) as unknown as FeatureCollection<Polygon | MultiPolygon, CountryProperties>;
+  const countryCollection = feature(
+    topology,
+    topology.objects.countries,
+  ) as unknown as FeatureCollection<Polygon | MultiPolygon, CountryProperties>;
   const countryFeatures = countryCollection.features as CountryFeature[];
   const featureById = new Map<string, CountryFeature>();
   countryFeatures.forEach((item) => {
@@ -189,7 +193,10 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
   let active = true;
   let resumeTimer = 0;
 
-  const globe: GlobeInstance = new Globe(options.host, { animateIn: false, waitForGlobeReady: true })
+  const globe: GlobeInstance = new Globe(options.host, {
+    animateIn: false,
+    waitForGlobeReady: true,
+  })
     .backgroundColor(mapColors.background)
     .showAtmosphere(true)
     .atmosphereColor(mapColors.atmosphere)
@@ -203,7 +210,11 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
     .pointAltitude((item) => 0.035 + Math.min((item as CountryPoint).customers.length, 12) * 0.004)
     .pointRadius((item) => 0.19 + Math.min((item as CountryPoint).customers.length, 12) * 0.018)
     .pointResolution(18)
-    .pointColor((item) => (item as CountryPoint).customers.some((customer) => customer.hasWonDeal) ? mapColors.won : mapColors.marketPoint)
+    .pointColor((item) =>
+      (item as CountryPoint).customers.some((customer) => customer.hasWonDeal)
+        ? mapColors.won
+        : mapColors.marketPoint,
+    )
     .pointLabel((item) => {
       const point = item as CountryPoint;
       return labelNode(point.name, `${point.customers.length} 家客户`);
@@ -222,7 +233,10 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
     .polygonLabel((item) => {
       const country = item as CountryFeature;
       const group = customersByCountry.get(countryId(country)) || [];
-      return labelNode(countryDisplayName(country), group.length ? `${group.length} 家客户` : "暂无客户");
+      return labelNode(
+        countryDisplayName(country),
+        group.length ? `${group.length} 家客户` : "暂无客户",
+      );
     })
     .onPolygonHover((item) => {
       hoveredCountryId = item ? countryId(item as CountryFeature) : "";
@@ -262,7 +276,8 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
   function polygonColor(item: CountryFeature) {
     const id = countryId(item);
     if (id === selectedCountryId) return mapColors.selected;
-    if (id === hoveredCountryId) return customersByCountry.has(id) ? "rgba(89, 229, 184, .72)" : "rgba(255, 255, 255, .16)";
+    if (id === hoveredCountryId)
+      return customersByCountry.has(id) ? "rgba(89, 229, 184, .72)" : "rgba(255, 255, 255, .16)";
     const count = customersByCountry.get(id)?.length || 0;
     if (count >= 8) return mapColors.marketHigh;
     if (count >= 4) return mapColors.marketMedium;
@@ -271,7 +286,9 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
   }
 
   function polygonStroke(item: CountryFeature) {
-    return countryId(item) === selectedCountryId ? "rgba(105, 75, 22, .95)" : "rgba(92, 119, 119, .58)";
+    return countryId(item) === selectedCountryId
+      ? "rgba(105, 75, 22, .95)"
+      : "rgba(92, 119, 119, .58)";
   }
 
   function polygonAltitude(item: CountryFeature) {
@@ -300,7 +317,7 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
       id: selectedCountryId,
       name: countryDisplayName(country),
       center,
-      customers: customersByCountry.get(selectedCountryId) || []
+      customers: customersByCountry.get(selectedCountryId) || [],
     });
   }
 
@@ -320,7 +337,7 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
         id,
         name: id === CHINA_NUMERIC_ID ? "中国" : group[0]?.country || countryDisplayName(country),
         ...center,
-        customers: group
+        customers: group,
       };
     });
     globe.pointsData(points);
@@ -335,7 +352,7 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
           id: selectedCountryId,
           name: countryDisplayName(selected),
           center,
-          customers: customersByCountry.get(selectedCountryId) || []
+          customers: customersByCountry.get(selectedCountryId) || [],
         });
       }
     }
@@ -355,7 +372,9 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
     globe.pointOfView({ lat: 18, lng: 20, altitude: 2.15 }, 720);
     window.setTimeout(updateCountryLabelVisibility, 760);
     if (active && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      resumeTimer = window.setTimeout(() => { controls.autoRotate = true; }, 800);
+      resumeTimer = window.setTimeout(() => {
+        controls.autoRotate = true;
+      }, 800);
     }
   }
 
@@ -366,8 +385,15 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
 
   function resumeAfterInteraction() {
     window.clearTimeout(resumeTimer);
-    if (!active || selectedCountryId || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    resumeTimer = window.setTimeout(() => { controls.autoRotate = true; }, 4500);
+    if (
+      !active ||
+      selectedCountryId ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    resumeTimer = window.setTimeout(() => {
+      controls.autoRotate = true;
+    }, 4500);
   }
 
   function onVisibilityChange() {
@@ -411,6 +437,6 @@ export function createCustomerMap(options: CustomerMapOptions): CustomerMapContr
       options.host.removeEventListener("pointerup", resumeAfterInteraction);
       options.host.removeEventListener("wheel", resumeAfterInteraction);
       globe._destructor();
-    }
+    },
   };
 }

@@ -59,7 +59,7 @@ const RECOMMENDATIONS = [
     headline: "「led」「规格书」都在这份资料里",
     match: { lexical: 8, strategic: 0, structured: 0.18, semantic: 4, vector: 0 },
     reasons: [{ kind: "lexical", text: "「led」「规格书」都在这份资料里" }],
-    hitTerms: ["led"]
+    hitTerms: ["led"],
   },
   {
     id: KNOWLEDGE_ID,
@@ -78,8 +78,8 @@ const RECOMMENDATIONS = [
     headline: "命中「最小起订」",
     match: { lexical: 5, structured: 0, semantic: 1.2, vector: 0 },
     reasons: [{ kind: "lexical", text: "命中「最小起订」" }],
-    hitTerms: ["moq"]
-  }
+    hitTerms: ["moq"],
+  },
 ];
 
 const CRM_CUSTOMERS = {
@@ -99,9 +99,16 @@ const CRM_CUSTOMERS = {
       activeDealCount: 1,
       wonDealCount: 0,
       lastActivityAt: "2026-10-01T08:00:00.000Z",
-      activities: [{ type: "whatsapp", content: "asked for spec", createdAt: "2026-10-01T08:00:00.000Z", operatorName: "张三" }]
-    }
-  ]
+      activities: [
+        {
+          type: "whatsapp",
+          content: "asked for spec",
+          createdAt: "2026-10-01T08:00:00.000Z",
+          operatorName: "张三",
+        },
+      ],
+    },
+  ],
 };
 
 /**
@@ -117,11 +124,11 @@ const CATALOG = {
     generatedAt: "2026-10-14T08:00:00.000Z",
     latestUpdatedAt: "2026-10-14T07:59:00.000Z",
     total: 411,
-    fingerprint: `419:411:2:7:4:${CATALOG_MARKER}`
+    fingerprint: `419:411:2:7:4:${CATALOG_MARKER}`,
   },
   vocabulary: {
     categories: [{ value: "规格书", usageCount: 12 }],
-    tags: [{ value: "led", usageCount: 30 }]
+    tags: [{ value: "led", usageCount: 30 }],
   },
   governance: {
     total: 419,
@@ -136,7 +143,7 @@ const CATALOG = {
     missingLink: 4,
     orphans: 0,
     qualityFlags: { 缺少说明: 415 },
-    byCategory: [{ category: "规格书", total: 12, verified: 2, missingLink: 0 }]
+    byCategory: [{ category: "规格书", total: 12, verified: 2, missingLink: 0 }],
   },
   items: [
     {
@@ -155,11 +162,11 @@ const CATALOG = {
       accessCount: 4,
       author: "张三",
       createdAt: "2026-09-01T00:00:00.000Z",
-      updatedAt: "2026-10-14T07:59:00.000Z"
-    }
+      updatedAt: "2026-10-14T07:59:00.000Z",
+    },
   ],
   truncated: 0,
-  warnings: []
+  warnings: [],
 };
 
 describe("资源推荐：插件 ↔ CRM ↔ CLI 的闭环", () => {
@@ -171,7 +178,13 @@ describe("资源推荐：插件 ↔ CRM ↔ CLI 的闭环", () => {
   let crmPort = 0;
   let crmDown = false;
   /** 每次 CRM 请求的 method / path / 身份 / body，断言用。 */
-  const crmCalls: Array<{ method: string; path: string; subject: string; authorized: boolean; body: Record<string, unknown> | null }> = [];
+  const crmCalls: Array<{
+    method: string;
+    path: string;
+    subject: string;
+    authorized: boolean;
+    body: Record<string, unknown> | null;
+  }> = [];
   /**
    * 假 CLI 每次收到的提示词，**由子进程自己写进日志文件**。
    *
@@ -184,7 +197,10 @@ describe("资源推荐：插件 ↔ CRM ↔ CLI 的闭环", () => {
     if (!promptLog) return [];
     try {
       const raw = await readFile(promptLog, "utf8");
-      return raw.split("\n\u0000\n").map((item) => item.trim()).filter(Boolean);
+      return raw
+        .split("\n\u0000\n")
+        .map((item) => item.trim())
+        .filter(Boolean);
     } catch {
       return [];
     }
@@ -195,13 +211,13 @@ describe("资源推荐：插件 ↔ CRM ↔ CLI 的闭环", () => {
     issuer: "goodjob-crm",
     audience: "goodjob-crm-web",
     expiresIn: "2h",
-    algorithm: "HS256"
+    algorithm: "HS256",
   });
 
   const authorized = () => ({ authorization: `Bearer ${ownerToken}` });
   const api = () => ({
     get: (url: string) => request(httpServer).get(url).set(authorized()),
-    post: (url: string) => request(httpServer).post(url).set(authorized())
+    post: (url: string) => request(httpServer).post(url).set(authorized()),
   });
 
   /**
@@ -255,13 +271,23 @@ process.stdin.on("end", () => {
 `;
 
   const TRANSCRIPT = [
-    { direction: "inbound", body: "Hi, can you send the LED panel specification?", occurredAt: "2026-10-01T07:50:00.000Z" },
+    {
+      direction: "inbound",
+      body: "Hi, can you send the LED panel specification?",
+      occurredAt: "2026-10-01T07:50:00.000Z",
+    },
     { direction: "outbound", body: "Let me look it up.", occurredAt: "2026-10-01T07:55:00.000Z" },
-    { direction: "inbound", body: "Also what is your MOQ?", occurredAt: "2026-10-01T08:00:00.000Z" }
+    {
+      direction: "inbound",
+      body: "Also what is your MOQ?",
+      occurredAt: "2026-10-01T08:00:00.000Z",
+    },
   ];
 
-  const search = (body: Record<string, unknown>) => api().post("/api/v1/resources/search").send(body);
-  const suggest = (body: Record<string, unknown>) => api().post("/api/v1/auto-chat/suggest").send(body);
+  const search = (body: Record<string, unknown>) =>
+    api().post("/api/v1/resources/search").send(body);
+  const suggest = (body: Record<string, unknown>) =>
+    api().post("/api/v1/auto-chat/suggest").send(body);
 
   beforeAll(async () => {
     directory = await mkdtemp(path.join(os.tmpdir(), "wa-resource-"));
@@ -278,7 +304,10 @@ process.stdin.on("end", () => {
       let subject = "";
       let authorized = false;
       try {
-        const payload = jwt.verify(token, SECRET, { issuer: "goodjob-crm", audience: "goodjob-crm-web" });
+        const payload = jwt.verify(token, SECRET, {
+          issuer: "goodjob-crm",
+          audience: "goodjob-crm-web",
+        });
         subject = String((payload as { sub?: string }).sub ?? "");
         authorized = Boolean(subject);
       } catch {
@@ -295,7 +324,13 @@ process.stdin.on("end", () => {
         } catch {
           body = null;
         }
-        crmCalls.push({ method: req.method ?? "GET", path: url.pathname + url.search, subject, authorized, body });
+        crmCalls.push({
+          method: req.method ?? "GET",
+          path: url.pathname + url.search,
+          subject,
+          authorized,
+          body,
+        });
         if (crmDown) {
           res.writeHead(503, { "content-type": "application/json" });
           res.end(JSON.stringify({ message: "CRM 暂时不可用" }));
@@ -311,16 +346,29 @@ process.stdin.on("end", () => {
           res.end(
             JSON.stringify({
               recommendations: RECOMMENDATIONS,
-              retrieval: { mode: "lexical+structured", scanned: 40, candidates: 2, vectorEnabled: false, tookMs: 7 },
+              retrieval: {
+                mode: "lexical+structured",
+                scanned: 40,
+                candidates: 2,
+                vectorEnabled: false,
+                tookMs: 7,
+              },
               customer: { matched: true, id: "cust-res-1", company: "ACME-RESOURCE-MARKER GmbH" },
-              warnings: ["向量库为空（未启用）"]
-            })
+              warnings: ["向量库为空（未启用）"],
+            }),
           );
           return;
         }
         if (url.pathname === "/api/agent/resources") {
           res.writeHead(200, { "content-type": "application/json" });
-          res.end(JSON.stringify({ resources: RECOMMENDATIONS, total: 2, retrievalMode: "list", vectorEnabled: false }));
+          res.end(
+            JSON.stringify({
+              resources: RECOMMENDATIONS,
+              total: 2,
+              retrievalMode: "list",
+              vectorEnabled: false,
+            }),
+          );
           return;
         }
         if (url.pathname === `/api/agent/resources/file/${FILE_ID}/reveal`) {
@@ -329,8 +377,8 @@ process.stdin.on("end", () => {
             JSON.stringify({
               resource: { id: FILE_ID, sourceType: "file", title: FILE_TITLE, fileType: "pdf" },
               access: { kind: "external", url: REAL_URL, shareCode: SHARE_CODE },
-              accessId: "rae_test_1"
-            })
+              accessId: "rae_test_1",
+            }),
           );
           return;
         }
@@ -380,7 +428,7 @@ process.stdin.on("end", () => {
       cliWorkspacePath: path.join(directory, "cli-ws"),
       autoChatSweep: false,
       crmBaseUrl: `http://127.0.0.1:${crmPort}`,
-      crmJwtSecret: SECRET
+      crmJwtSecret: SECRET,
     } as const;
     const fixtureDatabase = await createDatabase(config);
     await migrate(fixtureDatabase);
@@ -406,10 +454,17 @@ process.stdin.on("end", () => {
     const response = await search({
       messages: TRANSCRIPT,
       customerId: "cust-res-1",
-      conversationKey: "wa:+491234567890"
+      conversationKey: "wa:+491234567890",
     }).expect(200);
     const result = response.body as {
-      resources: Array<{ id: string; key: string; title: string; why: string; suggestedLine: string; hasExternalLink: boolean }>;
+      resources: Array<{
+        id: string;
+        key: string;
+        title: string;
+        why: string;
+        suggestedLine: string;
+        hasExternalLink: boolean;
+      }>;
       customer: { matched: boolean; company: string };
       retrieval: { vectorEnabled: boolean };
       warnings: string[];
@@ -428,12 +483,18 @@ process.stdin.on("end", () => {
     expect(JSON.stringify(response.body)).not.toContain("http");
     expect(JSON.stringify(response.body)).not.toContain(SHARE_CODE);
 
-    const recommendCalls = crmCalls.filter((call) => call.path === "/api/agent/resources/recommend");
+    const recommendCalls = crmCalls.filter(
+      (call) => call.path === "/api/agent/resources/recommend",
+    );
     expect(recommendCalls).toHaveLength(1);
     expect(recommendCalls[0].method).toBe("POST");
     expect(recommendCalls[0].authorized).toBe(true);
     expect(recommendCalls[0].subject).toBe(OWNER);
-    expect(recommendCalls[0].body).toMatchObject({ customerId: "cust-res-1", conversationKey: "wa:+491234567890", signal: "manual" });
+    expect(recommendCalls[0].body).toMatchObject({
+      customerId: "cust-res-1",
+      conversationKey: "wa:+491234567890",
+      signal: "manual",
+    });
   });
 
   it("目录式检索走 GET，q 原样带给 CRM", async () => {
@@ -458,10 +519,16 @@ process.stdin.on("end", () => {
       messages: TRANSCRIPT,
       contact: { phone: "+49 1234 567890", name: "Ann Weber" },
       engine: "cli",
-      conversationKey: "wa:+491234567890"
+      conversationKey: "wa:+491234567890",
     }).expect(200);
     const result = response.body as {
-      reply: { action: string; reply: string; engine: string; model: string | null; evidence: { sources: string[]; crm: { customer: string } } };
+      reply: {
+        action: string;
+        reply: string;
+        engine: string;
+        model: string | null;
+        evidence: { sources: string[]; crm: { customer: string } };
+      };
       resources: Array<{ key: string; why: string; suggestedLine: string; sourceType: string }>;
       curatorNote: string;
       curated: boolean;
@@ -484,7 +551,9 @@ process.stdin.on("end", () => {
     expect(result.curatorNote).toBe("这批资料里规格书最对口");
     expect(result.resources[0].key).toBe(`file:${FILE_ID}`);
     expect(result.resources[0].why).toBe(`客户点名要 ${FILE_TITLE}`);
-    expect(result.resources[0].suggestedLine).toBe("Sure, please find the specification sheet attached.");
+    expect(result.resources[0].suggestedLine).toBe(
+      "Sure, please find the specification sheet attached.",
+    );
     // 模型夹带的「不在清单里的资料」被丢掉了。
     expect(result.resources.map((item) => item.key)).not.toContain("file:NOT-IN-LIST");
     expect(result.warnings.join()).toContain("臆造");
@@ -502,7 +571,11 @@ process.stdin.on("end", () => {
   });
 
   it("withReply:false 时不出回复，只出资料", async () => {
-    const response = await suggest({ messages: TRANSCRIPT, withReply: false, withAi: false }).expect(200);
+    const response = await suggest({
+      messages: TRANSCRIPT,
+      withReply: false,
+      withAi: false,
+    }).expect(200);
     const result = response.body as { reply: null; resources: unknown[]; curated: boolean };
     expect(result.reply).toBeNull();
     expect(result.resources).toHaveLength(2);
@@ -513,9 +586,19 @@ process.stdin.on("end", () => {
     crmCalls.length = 0;
     const response = await api()
       .post("/api/v1/resources/reveal")
-      .send({ sourceType: "file", id: FILE_ID, reason: "manual", conversationKey: "wa:+491234567890" })
+      .send({
+        sourceType: "file",
+        id: FILE_ID,
+        reason: "manual",
+        conversationKey: "wa:+491234567890",
+      })
       .expect(200);
-    const result = response.body as { ok: boolean; resource: { title: string }; access: { kind: string; url: string; shareCode: string }; accessId: string };
+    const result = response.body as {
+      ok: boolean;
+      resource: { title: string };
+      access: { kind: string; url: string; shareCode: string };
+      accessId: string;
+    };
     expect(result.ok).toBe(true);
     expect(result.resource.title).toBe(FILE_TITLE);
     expect(result.access).toEqual({ kind: "external", url: REAL_URL, shareCode: SHARE_CODE });
@@ -525,7 +608,10 @@ process.stdin.on("end", () => {
     expect(revealCalls).toHaveLength(1);
     expect(revealCalls[0].method).toBe("POST");
     expect(revealCalls[0].subject).toBe(OWNER);
-    expect(revealCalls[0].body).toMatchObject({ reason: "manual", conversationKey: "wa:+491234567890" });
+    expect(revealCalls[0].body).toMatchObject({
+      reason: "manual",
+      conversationKey: "wa:+491234567890",
+    });
   });
 
   it("reveal 失败时给的是可显示的原因，不是 HTTP 错误", async () => {
@@ -542,13 +628,18 @@ process.stdin.on("end", () => {
     crmCalls.length = 0;
     await api()
       .post("/api/v1/resources/feedback")
-      .send({ items: [{ resourceId: FILE_ID, sourceType: "file", action: "accepted" }], conversationKey: "wa:+491234567890" })
+      .send({
+        items: [{ resourceId: FILE_ID, sourceType: "file", action: "accepted" }],
+        conversationKey: "wa:+491234567890",
+      })
       .expect(202);
     const feedbackCalls = crmCalls.filter((call) => call.path === "/api/agent/resources/feedback");
     // 旁路：接口先回，写请求是异步发的，给它一点点时间。
     for (let attempt = 0; attempt < 40 && !feedbackCalls.length; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 25));
-      feedbackCalls.push(...crmCalls.filter((call) => call.path === "/api/agent/resources/feedback"));
+      feedbackCalls.push(
+        ...crmCalls.filter((call) => call.path === "/api/agent/resources/feedback"),
+      );
     }
     expect(feedbackCalls).toHaveLength(1);
     expect(feedbackCalls[0].body).toMatchObject({ conversationKey: "wa:+491234567890" });
@@ -572,7 +663,9 @@ process.stdin.on("end", () => {
     expect(result.revision.latestUpdatedAt).toBe("2026-10-14T07:59:00.000Z");
     // 草稿也进治理计数（才催得动），而两池相加必须等于已发布（同一份数据不能算出两个结论）
     expect(result.governance.draft).toBe(5);
-    expect(result.governance.corePool + result.governance.longTailPool).toBe(result.governance.published);
+    expect(result.governance.corePool + result.governance.longTailPool).toBe(
+      result.governance.published,
+    );
     expect(result.vocabulary.categories[0].value).toBe("规格书");
     // 两池归属一路带到这里 —— 在此之前插件的类型声明里连字段都没有，整个丢掉
     expect(result.items[0].verified).toBe(true);
@@ -582,7 +675,9 @@ process.stdin.on("end", () => {
     expect(JSON.stringify(response.body)).not.toContain("http");
     expect(JSON.stringify(response.body)).not.toContain(SHARE_CODE);
 
-    const catalogCalls = crmCalls.filter((call) => call.path.startsWith("/api/agent/resources/catalog"));
+    const catalogCalls = crmCalls.filter((call) =>
+      call.path.startsWith("/api/agent/resources/catalog"),
+    );
     expect(catalogCalls).toHaveLength(1);
     expect(catalogCalls[0].method).toBe("GET");
     expect(catalogCalls[0].authorized).toBe(true);
@@ -606,7 +701,12 @@ process.stdin.on("end", () => {
     crmDown = true;
     try {
       const response = await suggest({ messages: TRANSCRIPT, engine: "cli" }).expect(200);
-      const result = response.body as { reply: { action: string; reply: string }; resources: unknown[]; warnings: string[]; curated: boolean };
+      const result = response.body as {
+        reply: { action: string; reply: string };
+        resources: unknown[];
+        warnings: string[];
+        curated: boolean;
+      };
       // 回复那一半本来就允许没有 CRM 依据（buildCrmContext 永不抛错）。
       expect(result.reply.action).toBe("reply");
       // 资料那一半整块降级：空列表 + 一句可显示的原因，**不是** 500。
@@ -620,15 +720,27 @@ process.stdin.on("end", () => {
 
   it("未登录一律 401（三个新接口都不能绕开身份）", async () => {
     await request(httpServer).post("/api/v1/resources/search").send({ q: "x" }).expect(401);
-    await request(httpServer).post("/api/v1/resources/reveal").send({ sourceType: "file", id: FILE_ID }).expect(401);
-    await request(httpServer).post("/api/v1/auto-chat/suggest").send({ messages: TRANSCRIPT }).expect(401);
+    await request(httpServer)
+      .post("/api/v1/resources/reveal")
+      .send({ sourceType: "file", id: FILE_ID })
+      .expect(401);
+    await request(httpServer)
+      .post("/api/v1/auto-chat/suggest")
+      .send({ messages: TRANSCRIPT })
+      .expect(401);
   });
 
   it("入参乱给一律 400，不会带着坏数据去碰 CRM", async () => {
     crmCalls.length = 0;
-    await api().post("/api/v1/resources/reveal").send({ sourceType: "nope", id: FILE_ID }).expect(400);
+    await api()
+      .post("/api/v1/resources/reveal")
+      .send({ sourceType: "nope", id: FILE_ID })
+      .expect(400);
     await api().post("/api/v1/resources/feedback").send({ items: [] }).expect(400);
-    await api().post("/api/v1/auto-chat/suggest").send({ messages: [{ direction: "sideways", body: "x" }] }).expect(400);
+    await api()
+      .post("/api/v1/auto-chat/suggest")
+      .send({ messages: [{ direction: "sideways", body: "x" }] })
+      .expect(400);
     expect(crmCalls.filter((call) => call.path.startsWith("/api/agent/resources"))).toEqual([]);
   });
 });

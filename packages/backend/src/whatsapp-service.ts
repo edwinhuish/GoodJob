@@ -3,7 +3,7 @@ import type { Client as WhatsAppClient, Message } from "whatsapp-web.js";
 import qrcode from "qrcode-terminal";
 import twilio from "twilio";
 import { randomBytes } from "node:crypto";
-import type { WhatsAppBinding, WhatsAppMessage } from "./types.js";
+import type { WhatsAppMessage } from "./types.js";
 
 const { Client, LocalAuth } = whatsappWeb;
 
@@ -22,12 +22,12 @@ class WhatsAppWebManager {
     const client = new Client({
       authStrategy: new LocalAuth({
         clientId: clientId,
-        dataPath: "./.wwebjs_auth"
+        dataPath: "./.wwebjs_auth",
       }),
       puppeteer: {
         headless: true,
-        args: ["--no-sandbox", "--disable-setuid-sandbox"]
-      }
+        args: ["--no-sandbox", "--disable-setuid-sandbox"],
+      },
     });
 
     // QR 码生成事件
@@ -56,7 +56,7 @@ class WhatsAppWebManager {
         mediaUrl: message.hasMedia ? "pending" : "",
         status: "received",
         waMessageId: message.id._serialized,
-        createdAt: new Date(message.timestamp * 1000).toISOString()
+        createdAt: new Date(message.timestamp * 1000).toISOString(),
       };
 
       const callback = this.messageCallbacks.get(clientId);
@@ -185,7 +185,7 @@ class TwilioManager {
       const message = await this.client.messages.create({
         from: fromNumber,
         to: toNumber,
-        body: body
+        body: body,
       });
 
       console.log(`Twilio message sent: ${message.sid}`);
@@ -197,7 +197,12 @@ class TwilioManager {
   }
 
   // 发送模板消息（用于首次联系）
-  async sendTemplateMessage(from: string, to: string, templateSid: string, variables: Record<string, string>): Promise<boolean> {
+  async sendTemplateMessage(
+    from: string,
+    to: string,
+    templateSid: string,
+    variables: Record<string, string>,
+  ): Promise<boolean> {
     if (!this.client) {
       throw new Error("Twilio client not initialized");
     }
@@ -210,7 +215,7 @@ class TwilioManager {
         from: fromNumber,
         to: toNumber,
         contentSid: templateSid,
-        contentVariables: JSON.stringify(variables)
+        contentVariables: JSON.stringify(variables),
       });
 
       console.log(`Twilio template message sent: ${message.sid}`);

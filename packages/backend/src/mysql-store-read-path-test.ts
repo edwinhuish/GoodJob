@@ -25,7 +25,7 @@ import type { CrmStore } from "./store.js";
     prospectSearchRuns: runs,
     persist: async () => {
       persistCalls += 1;
-    }
+    },
   } as unknown as CrmStore;
 
   const view = validationView(store);
@@ -34,18 +34,10 @@ import type { CrmStore } from "./store.js";
   assert.equal(
     view.prospectCampaigns,
     campaigns,
-    "校验视图不允许深拷贝业务数组（必须是同一个引用）"
+    "校验视图不允许深拷贝业务数组（必须是同一个引用）",
   );
-  assert.equal(
-    view.prospectSearchRuns,
-    runs,
-    "校验视图不允许深拷贝业务数组（必须是同一个引用）"
-  );
-  assert.equal(
-    view.prospectCampaigns[0],
-    campaigns[0],
-    "校验视图连元素都不应该被复制"
-  );
+  assert.equal(view.prospectSearchRuns, runs, "校验视图不允许深拷贝业务数组（必须是同一个引用）");
+  assert.equal(view.prospectCampaigns[0], campaigns[0], "校验视图连元素都不应该被复制");
 
   const reloaded = [{ id: "pr_2", teamId: "team_1" }];
   view.prospectSearchRuns = reloaded as never;
@@ -63,9 +55,12 @@ import type { CrmStore } from "./store.js";
 {
   let reloads = 0;
   let clock = 1_000_000;
-  const guard = createReloadGuard(async () => {
-    reloads += 1;
-  }, () => clock);
+  const guard = createReloadGuard(
+    async () => {
+      reloads += 1;
+    },
+    () => clock,
+  );
 
   // 不传窗口 → 每次都读（写路径/调度路径的既有行为，不能被改掉）
   await guard();
@@ -87,14 +82,17 @@ import type { CrmStore } from "./store.js";
   let failures = 0;
   let failNext = true;
   let flakyReloads = 0;
-  const flaky = createReloadGuard(async () => {
-    flakyReloads += 1;
-    if (failNext) {
-      failNext = false;
-      failures += 1;
-      throw new Error("boom");
-    }
-  }, () => clock);
+  const flaky = createReloadGuard(
+    async () => {
+      flakyReloads += 1;
+      if (failNext) {
+        failNext = false;
+        failures += 1;
+        throw new Error("boom");
+      }
+    },
+    () => clock,
+  );
   await assert.rejects(() => flaky(1_000), /boom/);
   assert.equal(failures, 1);
   await flaky(1_000);

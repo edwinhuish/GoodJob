@@ -1,9 +1,4 @@
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  timingSafeEqual
-} from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { currentMarketOpportunityDatasetFingerprint } from "./market-opportunity-facts.js";
 import type { CrmStore } from "./store.js";
@@ -11,7 +6,7 @@ import type {
   MarketOpportunityCalculationEvent,
   MarketOpportunityEvidence,
   MarketOpportunitySnapshot,
-  SessionUser
+  SessionUser,
 } from "./types.js";
 
 const CURSOR_VERSION = 1;
@@ -21,29 +16,45 @@ const MAX_LIMIT = 100;
 const DEVELOPMENT_CURSOR_SECRET = randomBytes(48).toString("base64url");
 
 const optionalCode = (max: number) =>
-  z.string().trim().min(1).max(max).regex(/^[A-Za-z0-9._-]+$/).optional();
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .regex(/^[A-Za-z0-9._-]+$/)
+    .optional();
 
-const querySchema = z.object({
-  batchId: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9._:-]+$/).optional(),
-  countryCode: optionalCode(16),
-  classification: optionalCode(40),
-  commodityCode: optionalCode(32),
-  snapshotStatus: z.enum(["metrics_ready", "insufficient_data"]).optional(),
-  cursor: z.string().trim().min(1).max(2048).optional(),
-  limit: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT)
-}).strict();
+const querySchema = z
+  .object({
+    batchId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .regex(/^[A-Za-z0-9._:-]+$/)
+      .optional(),
+    countryCode: optionalCode(16),
+    classification: optionalCode(40),
+    commodityCode: optionalCode(32),
+    snapshotStatus: z.enum(["metrics_ready", "insufficient_data"]).optional(),
+    cursor: z.string().trim().min(1).max(2048).optional(),
+    limit: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
+  })
+  .strict();
 
-const cursorPayloadSchema = z.object({
-  v: z.literal(CURSOR_VERSION),
-  filterFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-  batchId: z.string().min(1).max(80),
-  sort: z.literal(CURSOR_SORT),
-  reporterCountry: z.string().max(100),
-  reporterCode: z.string().max(16),
-  classification: z.string().max(40),
-  commodityCode: z.string().max(32),
-  id: z.string().min(1).max(80)
-}).strict();
+const cursorPayloadSchema = z
+  .object({
+    v: z.literal(CURSOR_VERSION),
+    filterFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    batchId: z.string().min(1).max(80),
+    sort: z.literal(CURSOR_SORT),
+    reporterCountry: z.string().max(100),
+    reporterCode: z.string().max(16),
+    classification: z.string().max(40),
+    commodityCode: z.string().max(32),
+    id: z.string().min(1).max(80),
+  })
+  .strict();
 
 type ParsedQuery = z.infer<typeof querySchema>;
 type CursorPayload = z.infer<typeof cursorPayloadSchema>;
@@ -91,7 +102,7 @@ function normalizedFilters(query: ParsedQuery): NormalizedFilters {
     countryCode: query.countryCode || null,
     classification: query.classification?.toUpperCase() || null,
     commodityCode: query.commodityCode?.toUpperCase() || null,
-    snapshotStatus: query.snapshotStatus || null
+    snapshotStatus: query.snapshotStatus || null,
   };
 }
 
@@ -115,39 +126,46 @@ function encodeCursor(payload: CursorPayload, context: string) {
 function validSignature(actual: string, expected: string) {
   const actualBuffer = Buffer.from(actual, "utf8");
   const expectedBuffer = Buffer.from(expected, "utf8");
-  return actualBuffer.length === expectedBuffer.length
-    && timingSafeEqual(actualBuffer, expectedBuffer);
+  return (
+    actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer)
+  );
 }
 
 function decodeCursor(value: string, context: string) {
   const [encoded, signature, ...rest] = value.split(".");
-  if (!encoded || !signature || rest.length
-    || !validSignature(signature, cursorSignature(encoded, context))) {
+  if (
+    !encoded ||
+    !signature ||
+    rest.length ||
+    !validSignature(signature, cursorSignature(encoded, context))
+  ) {
     throw new MarketOpportunityListRequestError(
       400,
       "MARKET_OPPORTUNITY_CURSOR_INVALID",
-      "分页游标无效、已过期或不属于当前查询"
+      "分页游标无效、已过期或不属于当前查询",
     );
   }
   try {
     return cursorPayloadSchema.parse(
-      JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"))
+      JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")),
     );
   } catch {
     throw new MarketOpportunityListRequestError(
       400,
       "MARKET_OPPORTUNITY_CURSOR_INVALID",
-      "分页游标无效、已过期或不属于当前查询"
+      "分页游标无效、已过期或不属于当前查询",
     );
   }
 }
 
 function compareSnapshots(left: MarketOpportunitySnapshot, right: MarketOpportunitySnapshot) {
-  return left.reporterCountry.localeCompare(right.reporterCountry)
-    || left.reporterCode.localeCompare(right.reporterCode)
-    || left.classification.localeCompare(right.classification)
-    || left.commodityCode.localeCompare(right.commodityCode)
-    || left.id.localeCompare(right.id);
+  return (
+    left.reporterCountry.localeCompare(right.reporterCountry) ||
+    left.reporterCode.localeCompare(right.reporterCode) ||
+    left.classification.localeCompare(right.classification) ||
+    left.commodityCode.localeCompare(right.commodityCode) ||
+    left.id.localeCompare(right.id)
+  );
 }
 
 function afterCursor(item: MarketOpportunitySnapshot, cursor: CursorPayload) {
@@ -157,17 +175,17 @@ function afterCursor(item: MarketOpportunitySnapshot, cursor: CursorPayload) {
     reporterCode: cursor.reporterCode,
     classification: cursor.classification,
     commodityCode: cursor.commodityCode,
-    id: cursor.id
+    id: cursor.id,
   };
   return compareSnapshots(item, cursorItem) > 0;
 }
 
 function matchesFilters(item: MarketOpportunitySnapshot, filters: NormalizedFilters) {
   if (filters.countryCode && item.reporterCode !== filters.countryCode) return false;
-  if (filters.classification
-    && item.classification.toUpperCase() !== filters.classification) return false;
-  if (filters.commodityCode
-    && item.commodityCode.toUpperCase() !== filters.commodityCode) return false;
+  if (filters.classification && item.classification.toUpperCase() !== filters.classification)
+    return false;
+  if (filters.commodityCode && item.commodityCode.toUpperCase() !== filters.commodityCode)
+    return false;
   if (filters.snapshotStatus && item.snapshotStatus !== filters.snapshotStatus) return false;
   return true;
 }
@@ -188,7 +206,7 @@ function publicEvidence(item: MarketOpportunityEvidence) {
     commodityCode: item.commodityCode,
     reportedImportValueUsd: item.tradeValueUsd,
     suppressed: item.suppressed,
-    statusFlags: [...item.statusFlags]
+    statusFlags: [...item.statusFlags],
   };
 }
 
@@ -209,36 +227,37 @@ function publicSnapshot(item: MarketOpportunitySnapshot) {
       reportedImportValueSeries: item.metrics.reportedImportValueSeries.map((point) => ({
         period: point.period,
         reportedImportValueUsd: point.tradeValueUsd,
-        evidence: publicEvidence(point.evidence)
+        evidence: publicEvidence(point.evidence),
       })),
       yoyChanges: item.metrics.yoyChanges.map((change) => ({ ...change })),
       twoYearCagr: item.metrics.twoYearCagr,
       twoYearCagrReason: item.metrics.twoYearCagrReason || null,
       chinaMainlandSupplyShare: item.metrics.chinaMainlandSupplyShare,
-      chinaMainlandSupplyShareReason:
-        item.metrics.chinaMainlandSupplyShareReason || null,
+      chinaMainlandSupplyShareReason: item.metrics.chinaMainlandSupplyShareReason || null,
       chinaMainlandEvidence: item.metrics.chinaMainlandEvidence
         ? publicEvidence(item.metrics.chinaMainlandEvidence)
-        : null
-    }
+        : null,
+    },
   };
 }
 
 function publicCalculation(item: MarketOpportunityCalculationEvent | undefined) {
-  return item ? {
-    eventId: item.id,
-    triggerJobId: item.triggerJobId,
-    batchId: item.batchId,
-    outcome: item.outcome,
-    reusedBatch: item.reusedBatch,
-    sequence: item.sequence,
-    calculatedAt: item.calculatedAt
-  } : null;
+  return item
+    ? {
+        eventId: item.id,
+        triggerJobId: item.triggerJobId,
+        batchId: item.batchId,
+        outcome: item.outcome,
+        reusedBatch: item.reusedBatch,
+        sequence: item.sequence,
+        calculatedAt: item.calculatedAt,
+      }
+    : null;
 }
 
 function latestFirst<T extends { calculatedAt?: string; createdAt?: string; id: string }>(
   left: T,
-  right: T
+  right: T,
 ) {
   const leftAt = left.calculatedAt || left.createdAt || "";
   const rightAt = right.calculatedAt || right.createdAt || "";
@@ -247,11 +266,13 @@ function latestFirst<T extends { calculatedAt?: string; createdAt?: string; id: 
 
 function latestCalculationFirst(
   left: MarketOpportunityCalculationEvent,
-  right: MarketOpportunityCalculationEvent
+  right: MarketOpportunityCalculationEvent,
 ) {
-  return right.sequence - left.sequence
-    || right.calculatedAt.localeCompare(left.calculatedAt)
-    || right.id.localeCompare(left.id);
+  return (
+    right.sequence - left.sequence ||
+    right.calculatedAt.localeCompare(left.calculatedAt) ||
+    right.id.localeCompare(left.id)
+  );
 }
 
 export function parseMarketOpportunityListQuery(value: unknown) {
@@ -265,22 +286,21 @@ export function listMarketOpportunities(input: {
   campaignContractMode?: "compat_v1" | "formal_v1";
   query: ParsedQuery;
 }) {
-  const inScope = <T extends { teamId: string; ownerId: string; campaignId: string }>(
-    item: T
-  ) => item.teamId === input.user.teamId
-    && item.ownerId === input.user.id
-    && item.campaignId === input.campaignId;
+  const inScope = <T extends { teamId: string; ownerId: string; campaignId: string }>(item: T) =>
+    item.teamId === input.user.teamId &&
+    item.ownerId === input.user.id &&
+    item.campaignId === input.campaignId;
   const calculations = input.store.marketOpportunityCalculationEvents
     .filter(inScope)
     .sort(latestCalculationFirst);
   const latestCalculation = calculations[0];
   const selectedBatch = input.query.batchId
-    ? input.store.marketOpportunityBatches.find((item) =>
-        item.id === input.query.batchId && inScope(item)
+    ? input.store.marketOpportunityBatches.find(
+        (item) => item.id === input.query.batchId && inScope(item),
       )
     : latestCalculation
-      ? input.store.marketOpportunityBatches.find((item) =>
-          item.id === latestCalculation.batchId && inScope(item)
+      ? input.store.marketOpportunityBatches.find(
+          (item) => item.id === latestCalculation.batchId && inScope(item),
         )
       : undefined;
 
@@ -288,7 +308,7 @@ export function listMarketOpportunities(input: {
     throw new MarketOpportunityListRequestError(
       404,
       "MARKET_OPPORTUNITY_BATCH_NOT_FOUND",
-      "市场机会事实批次不存在或无权访问"
+      "市场机会事实批次不存在或无权访问",
     );
   }
 
@@ -323,7 +343,7 @@ export function listMarketOpportunities(input: {
       pageCount: 0,
       hasMore: false,
       nextCursor: null,
-      opportunities: []
+      opportunities: [],
     };
   }
 
@@ -335,49 +355,55 @@ export function listMarketOpportunities(input: {
   const filterHash = stableFingerprint(filters);
   const context = scopeContext(input.user, input.campaignId, selectedBatch.id);
   const cursor = input.query.cursor ? decodeCursor(input.query.cursor, context) : null;
-  if (cursor && (cursor.filterFingerprint !== filterHash
-    || cursor.batchId !== selectedBatch.id)) {
+  if (cursor && (cursor.filterFingerprint !== filterHash || cursor.batchId !== selectedBatch.id)) {
     throw new MarketOpportunityListRequestError(
       400,
       "MARKET_OPPORTUNITY_CURSOR_INVALID",
-      "分页游标无效、已过期或不属于当前查询"
+      "分页游标无效、已过期或不属于当前查询",
     );
   }
   const remaining = cursor ? matched.filter((item) => afterCursor(item, cursor)) : matched;
   const page = remaining.slice(0, input.query.limit);
   const hasMore = remaining.length > page.length;
   const last = page.at(-1);
-  const nextCursor = hasMore && last
-    ? encodeCursor({
-        v: CURSOR_VERSION,
-        filterFingerprint: filterHash,
-        batchId: selectedBatch.id,
-        sort: CURSOR_SORT,
-        reporterCountry: last.reporterCountry,
-        reporterCode: last.reporterCode,
-        classification: last.classification,
-        commodityCode: last.commodityCode,
-        id: last.id
-      }, context)
-    : null;
+  const nextCursor =
+    hasMore && last
+      ? encodeCursor(
+          {
+            v: CURSOR_VERSION,
+            filterFingerprint: filterHash,
+            batchId: selectedBatch.id,
+            sort: CURSOR_SORT,
+            reporterCountry: last.reporterCountry,
+            reporterCode: last.reporterCode,
+            classification: last.classification,
+            commodityCode: last.commodityCode,
+            id: last.id,
+          },
+          context,
+        )
+      : null;
   const currentFingerprint = currentMarketOpportunityDatasetFingerprint(input.store, {
     teamId: input.user.teamId,
     ownerId: input.user.id,
-    campaignId: input.campaignId
+    campaignId: input.campaignId,
   });
-  const publicBatch = (batch: typeof selectedBatch | undefined) => batch ? {
-    id: batch.id,
-    providerId: batch.providerId,
-    policyVersion: batch.policyVersion,
-    status: batch.status,
-    emptyReason: batch.emptyReason || null,
-    candidateCount: batch.candidateCount,
-    readyCount: batch.readyCount,
-    comparisonPeriods: [...batch.comparisonPeriods],
-    firstTriggerJobId: batch.firstTriggerJobId,
-    observationCutoffAt: batch.observationCutoffAt,
-    createdAt: batch.createdAt
-  } : null;
+  const publicBatch = (batch: typeof selectedBatch | undefined) =>
+    batch
+      ? {
+          id: batch.id,
+          providerId: batch.providerId,
+          policyVersion: batch.policyVersion,
+          status: batch.status,
+          emptyReason: batch.emptyReason || null,
+          candidateCount: batch.candidateCount,
+          readyCount: batch.readyCount,
+          comparisonPeriods: [...batch.comparisonPeriods],
+          firstTriggerJobId: batch.firstTriggerJobId,
+          observationCutoffAt: batch.observationCutoffAt,
+          createdAt: batch.createdAt,
+        }
+      : null;
 
   return {
     campaignId: input.campaignId,
@@ -404,6 +430,6 @@ export function listMarketOpportunities(input: {
     pageCount: page.length,
     hasMore,
     nextCursor,
-    opportunities: page.map(publicSnapshot)
+    opportunities: page.map(publicSnapshot),
   };
 }

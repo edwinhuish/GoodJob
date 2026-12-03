@@ -8,7 +8,7 @@ import {
   createProspectCampaign,
   createProspectCampaignVersion,
   prospectCampaignEtag,
-  prospectCampaignSnapshotHash
+  prospectCampaignSnapshotHash,
 } from "./prospect-campaigns.js";
 import { prospectStrategyFingerprint } from "./prospect-strategies.js";
 import type { AgentJob, ProspectCampaignVersion } from "./types.js";
@@ -18,7 +18,7 @@ function connectionOptions(databaseUrl: URL) {
     host: databaseUrl.hostname,
     port: Number(databaseUrl.port || 3306),
     user: decodeURIComponent(databaseUrl.username),
-    password: decodeURIComponent(databaseUrl.password)
+    password: decodeURIComponent(databaseUrl.password),
   };
 }
 
@@ -30,15 +30,13 @@ const fullSnapshot = {
   applicationScenarios: ["Warehouse and outdoor project lighting"],
   icpRules: ["Has a public industrial lighting catalog"],
   exclusionRules: ["Consumer-only retailer"],
-  sourceProviderIds: ["un_comtrade"]
+  sourceProviderIds: ["un_comtrade"],
 };
 
 async function main() {
   const configuredUrl = process.env.MYSQL_TEST_ADMIN_URL;
   if (!configuredUrl) {
-    throw new Error(
-      "Prospect Campaign MySQL test requires MYSQL_TEST_ADMIN_URL"
-    );
+    throw new Error("Prospect Campaign MySQL test requires MYSQL_TEST_ADMIN_URL");
   }
 
   const adminUrl = new URL(configuredUrl);
@@ -49,7 +47,7 @@ async function main() {
 
   try {
     await admin.query(
-      `CREATE DATABASE \`${databaseName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      `CREATE DATABASE \`${databaseName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
     );
     databaseCreated = true;
     const testUrl = new URL(configuredUrl);
@@ -66,58 +64,48 @@ async function main() {
       store: firstStore,
       user: session,
       body: { name: "德国工业照明获客项目" },
-      requestId: "mysql-campaign-create"
+      requestId: "mysql-campaign-create",
     });
     const campaignId = created.campaign.id;
     assert.match(
       campaignId,
-      /^pc_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      /^pc_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     );
     assert.equal(created.campaign.currentVersion, 1);
     assert.equal(created.versions.length, 1);
     assert.equal(created.events.length, 1);
 
     const secondStore = await createMysqlStore();
-    const reloadedDraft = secondStore.prospectCampaigns.find(
-      (item) => item.id === campaignId
-    );
+    const reloadedDraft = secondStore.prospectCampaigns.find((item) => item.id === campaignId);
     assert.ok(reloadedDraft);
     assert.equal(reloadedDraft.name, "德国工业照明获客项目");
     assert.equal(reloadedDraft.currentVersion, 1);
     assert.equal(
-      secondStore.prospectCampaignVersions.filter(
-        (item) => item.campaignId === campaignId
-      ).length,
-      1
+      secondStore.prospectCampaignVersions.filter((item) => item.campaignId === campaignId).length,
+      1,
     );
     assert.equal(
-      secondStore.prospectCampaignEvents.filter(
-        (item) => item.campaignId === campaignId
-      ).length,
-      1
+      secondStore.prospectCampaignEvents.filter((item) => item.campaignId === campaignId).length,
+      1,
     );
 
     const versioned = await createProspectCampaignVersion({
       store: secondStore,
-      user: publicUser(
-        secondStore.users.find((item) => item.id === owner.id)!
-      ),
+      user: publicUser(secondStore.users.find((item) => item.id === owner.id)!),
       campaignId,
       ifMatch: prospectCampaignEtag(reloadedDraft),
       body: {
         snapshot: fullSnapshot,
-        changeSummary: "补齐首版 ICP 与排除规则"
+        changeSummary: "补齐首版 ICP 与排除规则",
       },
-      requestId: "mysql-campaign-version-2"
+      requestId: "mysql-campaign-version-2",
     });
     assert.equal(versioned.created, true);
     assert.equal(versioned.campaign.currentVersion, 2);
     assert.equal(versioned.campaign.revision, 2);
 
     const thirdStore = await createMysqlStore();
-    const reloadedVersioned = thirdStore.prospectCampaigns.find(
-      (item) => item.id === campaignId
-    );
+    const reloadedVersioned = thirdStore.prospectCampaigns.find((item) => item.id === campaignId);
     assert.ok(reloadedVersioned);
     assert.equal(reloadedVersioned.currentVersion, 2);
     const persistedVersions = thirdStore.prospectCampaignVersions
@@ -125,63 +113,41 @@ async function main() {
       .sort((left, right) => left.version - right.version);
     assert.equal(persistedVersions.length, 2);
     assert.deepEqual(persistedVersions[1]?.snapshot, fullSnapshot);
+    assert.equal(persistedVersions[1]?.contentHash, prospectCampaignSnapshotHash(fullSnapshot));
     assert.equal(
-      persistedVersions[1]?.contentHash,
-      prospectCampaignSnapshotHash(fullSnapshot)
-    );
-    assert.equal(
-      thirdStore.prospectCampaignEvents.filter(
-        (item) => item.campaignId === campaignId
-      ).length,
-      2
+      thirdStore.prospectCampaignEvents.filter((item) => item.campaignId === campaignId).length,
+      2,
     );
 
     const persistedVersion = persistedVersions[0]!;
     const originalVersion = structuredClone(persistedVersion);
     const linkedStrategy = thirdStore.prospectStrategies.find(
-      (item) =>
-        item.campaignId === campaignId
-        && item.campaignVersion === persistedVersion.version
+      (item) => item.campaignId === campaignId && item.campaignVersion === persistedVersion.version,
     )!;
     const originalStrategyFingerprint = linkedStrategy.queryFingerprint;
     persistedVersion.snapshot.goal = "试图改写不可变历史";
-    persistedVersion.contentHash = prospectCampaignSnapshotHash(
-      persistedVersion.snapshot
-    );
+    persistedVersion.contentHash = prospectCampaignSnapshotHash(persistedVersion.snapshot);
     linkedStrategy.queryFingerprint = prospectStrategyFingerprint({
       version: persistedVersion,
       query: linkedStrategy.query,
-      providerPlan: linkedStrategy.providerPlan
+      providerPlan: linkedStrategy.providerPlan,
     });
-    await assert.rejects(
-      thirdStore.persist(),
-      /获客项目版本不可变历史被删除或修改/
-    );
+    await assert.rejects(thirdStore.persist(), /获客项目版本不可变历史被删除或修改/);
     Object.assign(persistedVersion, originalVersion);
     linkedStrategy.queryFingerprint = originalStrategyFingerprint;
 
-    const campaign = thirdStore.prospectCampaigns.find(
-      (item) => item.id === campaignId
-    )!;
+    const campaign = thirdStore.prospectCampaigns.find((item) => item.id === campaignId)!;
     const originalCurrentVersion = campaign.currentVersion;
     campaign.currentVersion = 99;
-    await assert.rejects(
-      thirdStore.persist(),
-      /获客项目当前版本指针无效/
-    );
+    await assert.rejects(thirdStore.persist(), /获客项目当前版本指针无效/);
     campaign.currentVersion = originalCurrentVersion;
 
-    const malformedVersion = structuredClone(
-      persistedVersions[1]!
-    ) as ProspectCampaignVersion;
+    const malformedVersion = structuredClone(persistedVersions[1]!) as ProspectCampaignVersion;
     malformedVersion.id = `pcv_${randomUUID()}`;
     malformedVersion.version = 3;
     malformedVersion.contentHash = "0".repeat(64);
     thirdStore.prospectCampaignVersions.push(malformedVersion);
-    await assert.rejects(
-      thirdStore.persist(),
-      /获客项目版本快照或内容哈希不一致/
-    );
+    await assert.rejects(thirdStore.persist(), /获客项目版本快照或内容哈希不一致/);
     thirdStore.prospectCampaignVersions.pop();
 
     const formalNamespaceJob: AgentJob = {
@@ -206,17 +172,14 @@ async function main() {
       traceId: `trace_${randomUUID()}`,
       startedAt: "",
       finishedAt: "",
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     };
     thirdStore.agentJobs.push(formalNamespaceJob);
-    await assert.rejects(
-      thirdStore.persist(),
-      /pc_ 正式命名空间中的旧兼容市场数据/
-    );
+    await assert.rejects(thirdStore.persist(), /pc_ 正式命名空间中的旧兼容市场数据/);
     thirdStore.agentJobs.pop();
 
     const invalidExistingVersion = structuredClone(
-      persistedVersions[1]!
+      persistedVersions[1]!,
     ) as ProspectCampaignVersion;
     invalidExistingVersion.id = `pcv_${randomUUID()}`;
     invalidExistingVersion.version = 3;
@@ -226,38 +189,26 @@ async function main() {
     const eventCountBeforeRollback = thirdStore.prospectCampaignEvents.length;
     await createProspectCampaign({
       store: thirdStore,
-      user: publicUser(
-        thirdStore.users.find((item) => item.id === owner.id)!
-      ),
+      user: publicUser(thirdStore.users.find((item) => item.id === owner.id)!),
       body: { name: "权威刷新后创建的项目" },
-      requestId: "mysql-campaign-authoritative-refresh"
+      requestId: "mysql-campaign-authoritative-refresh",
     });
+    assert.equal(thirdStore.prospectCampaigns.length, campaignCountBeforeRollback + 1);
+    assert.equal(thirdStore.prospectCampaignEvents.length, eventCountBeforeRollback + 1);
     assert.equal(
-      thirdStore.prospectCampaigns.length,
-      campaignCountBeforeRollback + 1
+      thirdStore.prospectCampaigns.some((item) => item.name === "权威刷新后创建的项目"),
+      true,
     );
     assert.equal(
-      thirdStore.prospectCampaignEvents.length,
-      eventCountBeforeRollback + 1
-    );
-    assert.equal(
-      thirdStore.prospectCampaigns.some(
-        (item) => item.name === "权威刷新后创建的项目"
-      ),
-      true
-    );
-    assert.equal(
-      thirdStore.prospectCampaignVersions.some(
-        (item) => item.id === invalidExistingVersion.id
-      ),
-      false
+      thirdStore.prospectCampaignVersions.some((item) => item.id === invalidExistingVersion.id),
+      false,
     );
 
     await thirdStore.persist();
     const [campaignRows] = await admin.query<Array<RowDataPacket>>(
       `SELECT id, current_version, revision_no
        FROM \`${databaseName}\`.prospect_campaigns WHERE id = ?`,
-      [campaignId]
+      [campaignId],
     );
     assert.equal(campaignRows.length, 1);
     assert.equal(Number(campaignRows[0]?.current_version), 2);
@@ -265,20 +216,16 @@ async function main() {
 
     const finalStore = await createMysqlStore();
     assert.equal(
-      finalStore.prospectCampaignVersions.filter(
-        (item) => item.campaignId === campaignId
-      ).length,
-      2
+      finalStore.prospectCampaignVersions.filter((item) => item.campaignId === campaignId).length,
+      2,
     );
     assert.equal(
-      finalStore.prospectCampaignEvents.filter(
-        (item) => item.campaignId === campaignId
-      ).length,
-      2
+      finalStore.prospectCampaignEvents.filter((item) => item.campaignId === campaignId).length,
+      2,
     );
 
     console.log(
-      "Prospect Campaign MySQL cold restart, append-only, rollback and validation tests passed"
+      "Prospect Campaign MySQL cold restart, append-only, rollback and validation tests passed",
     );
     exitCode = 0;
   } catch (error) {

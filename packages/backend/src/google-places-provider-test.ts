@@ -15,9 +15,9 @@ const page = await provider.search(
       industries: ["water treatment"],
       customerTypes: ["Distributor"],
       excludeKeywords: [],
-      limit: 20
+      limit: 20,
     },
-    cursor: ""
+    cursor: "",
   },
   { apiKey: "google-places-test-key" },
   {
@@ -25,22 +25,27 @@ const page = await provider.search(
       async fetch(url, init) {
         requestedUrl = url;
         requestedInit = init;
-        return new Response(JSON.stringify({
-          places: [{
-            id: "ChIJ-test-place",
-            displayName: { text: "Berlin Pump Technik GmbH" },
-            formattedAddress: "Industriestrasse 8, Berlin, Germany",
-            internationalPhoneNumber: "+49 30 123456",
-            websiteUri: "https://berlin-pump.example",
-            businessStatus: "OPERATIONAL",
-            types: ["industrial_equipment_supplier"],
-            googleMapsUri: "https://maps.google.com/?cid=123"
-          }],
-          nextPageToken: "next-page"
-        }), { status: 200, headers: { "content-type": "application/json" } });
-      }
-    }
-  }
+        return new Response(
+          JSON.stringify({
+            places: [
+              {
+                id: "ChIJ-test-place",
+                displayName: { text: "Berlin Pump Technik GmbH" },
+                formattedAddress: "Industriestrasse 8, Berlin, Germany",
+                internationalPhoneNumber: "+49 30 123456",
+                websiteUri: "https://berlin-pump.example",
+                businessStatus: "OPERATIONAL",
+                types: ["industrial_equipment_supplier"],
+                googleMapsUri: "https://maps.google.com/?cid=123",
+              },
+            ],
+            nextPageToken: "next-page",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    },
+  },
 );
 
 assert.equal(requestedUrl, "https://places.googleapis.com/v1/places:searchText");
@@ -60,10 +65,16 @@ assert.equal(page.records[0]?.sourceUrl, "https://maps.google.com/?cid=123");
 assert.equal(page.nextCursor, "next-page");
 assert.equal(page.exhausted, false);
 
-console.log(JSON.stringify({
-  ok: true,
-  provider: provider.id,
-  officialApi: requestedUrl,
-  normalizedRecords: page.records.length,
-  pagination: page.nextCursor
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      provider: provider.id,
+      officialApi: requestedUrl,
+      normalizedRecords: page.records.length,
+      pagination: page.nextCursor,
+    },
+    null,
+    2,
+  ),
+);

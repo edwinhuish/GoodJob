@@ -1,14 +1,36 @@
 import {
   ProviderContractError,
   type NormalizedProviderQuery,
-  type ProviderUsage
+  type ProviderUsage,
 } from "./provider-contract.js";
 
 const SEARCH_STOP_WORDS = new Set([
-  "buyer", "buyers", "company", "companies", "customer", "customers",
-  "find", "finding", "importer", "importers", "lead", "leads", "procurement",
-  "purchase", "purchasing", "search", "target", "采购", "采购商", "公司",
-  "客户", "获客", "进口商", "目标", "搜索", "寻找"
+  "buyer",
+  "buyers",
+  "company",
+  "companies",
+  "customer",
+  "customers",
+  "find",
+  "finding",
+  "importer",
+  "importers",
+  "lead",
+  "leads",
+  "procurement",
+  "purchase",
+  "purchasing",
+  "search",
+  "target",
+  "采购",
+  "采购商",
+  "公司",
+  "客户",
+  "获客",
+  "进口商",
+  "目标",
+  "搜索",
+  "寻找",
 ]);
 
 const COUNTRY_ALIASES: Record<string, string> = {
@@ -68,7 +90,7 @@ const COUNTRY_ALIASES: Record<string, string> = {
   turkey: "Turkey",
   土耳其: "Turkey",
   uae: "United Arab Emirates",
-  阿联酋: "United Arab Emirates"
+  阿联酋: "United Arab Emirates",
 };
 
 function normalizedWords(value: string) {
@@ -91,28 +113,23 @@ export function firstCountryInEnglish(query: NormalizedProviderQuery) {
   return COUNTRY_ALIASES[country.toLocaleLowerCase()] || country;
 }
 
-export function isExcludedProcurement(
-  value: string,
-  query: NormalizedProviderQuery
-) {
+export function isExcludedProcurement(value: string, query: NormalizedProviderQuery) {
   const normalized = plainText(value).toLocaleLowerCase();
   return query.excludeKeywords.some((keyword) =>
-    normalized.includes(plainText(keyword).toLocaleLowerCase())
+    normalized.includes(plainText(keyword).toLocaleLowerCase()),
   );
 }
 
 export function plainText(value: string) {
   return value
     .replace(/<[^>]*>/g, " ")
-    .replace(/&#(\d+);/g, (_match, code: string) =>
-      String.fromCodePoint(Number(code))
-    )
+    .replace(/&#(\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
     .replace(/&#x([\da-f]+);/gi, (_match, code: string) =>
-      String.fromCodePoint(Number.parseInt(code, 16))
+      String.fromCodePoint(Number.parseInt(code, 16)),
     )
     .replace(/&nbsp;|&#xa0;/gi, " ")
     .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, "\"")
+    .replace(/&quot;/gi, '"')
     .replace(/&#0?39;|&apos;/gi, "'")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
@@ -126,9 +143,7 @@ export function textLimit(value: string, length: number) {
 
 export function positiveCursor(value: string, fallback: number, maximum = 10_000) {
   const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) && parsed >= 0
-    ? Math.min(parsed, maximum)
-    : fallback;
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.min(parsed, maximum) : fallback;
 }
 
 export function freeProcurementUsage(display: string): Partial<ProviderUsage> {
@@ -139,17 +154,20 @@ export function freeProcurementUsage(display: string): Partial<ProviderUsage> {
     costAmount: 0,
     currency: "USD",
     estimated: false,
-    display
+    display,
   };
 }
 
 export function procurementSchemaError(source: string, cause: unknown) {
-  return new ProviderContractError({
-    code: "PROVIDER_SCHEMA_CHANGED",
-    retryable: false,
-    retryAfterAt: null,
-    publicMessage: `${source} 返回字段发生变化，已暂停本次查询`,
-    httpStatus: null,
-    phase: "search"
-  }, { cause });
+  return new ProviderContractError(
+    {
+      code: "PROVIDER_SCHEMA_CHANGED",
+      retryable: false,
+      retryAfterAt: null,
+      publicMessage: `${source} 返回字段发生变化，已暂停本次查询`,
+      httpStatus: null,
+      phase: "search",
+    },
+    { cause },
+  );
 }

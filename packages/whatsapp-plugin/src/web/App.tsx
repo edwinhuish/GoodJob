@@ -1,4 +1,12 @@
-import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Component,
+  type ErrorInfo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Activity,
   Bot,
@@ -11,7 +19,7 @@ import {
   GraduationCap,
   Smartphone,
   Wifi,
-  TimerReset
+  TimerReset,
 } from "lucide-react";
 import type { RealtimeEvent } from "@shared/types";
 import { useAccounts, useRealtimeInvalidation } from "./data";
@@ -26,7 +34,17 @@ import { AutomationPage } from "./pages/AutomationPage";
 import { CommercialReadinessPage } from "./pages/CommercialReadinessPage";
 import { TrainingPage } from "./pages/TrainingPage";
 
-type View = "accounts" | "workspace" | "contacts" | "routing" | "access" | "ai" | "diagnostics" | "automation" | "training" | "readiness";
+type View =
+  | "accounts"
+  | "workspace"
+  | "contacts"
+  | "routing"
+  | "access"
+  | "ai"
+  | "diagnostics"
+  | "automation"
+  | "training"
+  | "readiness";
 
 const views: Array<{ id: View; label: string; icon: typeof Smartphone }> = [
   { id: "accounts", label: "账号与扫码", icon: Smartphone },
@@ -37,8 +55,8 @@ const views: Array<{ id: View; label: string; icon: typeof Smartphone }> = [
   { id: "ai", label: "AI 翻译", icon: Bot },
   { id: "training", label: "训练与自动回复", icon: GraduationCap },
   { id: "diagnostics", label: "诊断", icon: Activity },
-  { id: "automation", label: "自动化节奏", icon: TimerReset }
-  ,{ id: "readiness", label: "商业上线", icon: ClipboardCheck }
+  { id: "automation", label: "自动化节奏", icon: TimerReset },
+  { id: "readiness", label: "商业上线", icon: ClipboardCheck },
 ];
 
 class WorkspaceErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -49,7 +67,11 @@ class WorkspaceErrorBoundary extends Component<{ children: ReactNode }, { failed
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("[communication-workspace]", { event: "workspace_render_failed", error: error.message, componentStack: info.componentStack });
+    console.error("[communication-workspace]", {
+      event: "workspace_render_failed",
+      error: error.message,
+      componentStack: info.componentStack,
+    });
   }
 
   render() {
@@ -57,8 +79,17 @@ class WorkspaceErrorBoundary extends Component<{ children: ReactNode }, { failed
     return (
       <section className="workspace-fallback" role="alert">
         <CircleAlert size={24} />
-        <div><h2>客户工作台暂时无法显示</h2><p>会话数据仍然安全保留。刷新工作台即可重新加载，不会重复生成待办。</p></div>
-        <button className="button primary" type="button" onClick={() => this.setState({ failed: false })}>重新加载工作台</button>
+        <div>
+          <h2>客户工作台暂时无法显示</h2>
+          <p>会话数据仍然安全保留。刷新工作台即可重新加载，不会重复生成待办。</p>
+        </div>
+        <button
+          className="button primary"
+          type="button"
+          onClick={() => this.setState({ failed: false })}
+        >
+          重新加载工作台
+        </button>
       </section>
     );
   }
@@ -69,9 +100,15 @@ export function App() {
   const embedded = launchParams.get("embedded") === "1";
   const requestedView = launchParams.get("view");
   const accountsQuery = useAccounts();
-  const [view, setView] = useState<View>(() => views.some((item) => item.id === requestedView) ? requestedView as View : "workspace");
-  const [selectedAccountId, setSelectedAccountId] = useState<string | undefined>(launchParams.get("accountId") || undefined);
-  const [requestedConversationId, setRequestedConversationId] = useState<string | undefined>(launchParams.get("conversationId") || undefined);
+  const [view, setView] = useState<View>(() =>
+    views.some((item) => item.id === requestedView) ? (requestedView as View) : "workspace",
+  );
+  const [selectedAccountId, setSelectedAccountId] = useState<string | undefined>(
+    launchParams.get("accountId") || undefined,
+  );
+  const [requestedConversationId, setRequestedConversationId] = useState<string | undefined>(
+    launchParams.get("conversationId") || undefined,
+  );
   const [lastEvent, setLastEvent] = useState<RealtimeEvent | null>(null);
   const initialQrRouteHandled = useRef(false);
   const onEvent = useCallback((event: RealtimeEvent) => setLastEvent(event), []);
@@ -84,8 +121,13 @@ export function App() {
   useRealtimeInvalidation(onEvent);
 
   useEffect(() => {
-    if (!selectedAccountId && accountsQuery.data?.[0]) setSelectedAccountId(accountsQuery.data[0].id);
-    if (selectedAccountId && accountsQuery.data && !accountsQuery.data.some((item) => item.id === selectedAccountId)) {
+    if (!selectedAccountId && accountsQuery.data?.[0])
+      setSelectedAccountId(accountsQuery.data[0].id);
+    if (
+      selectedAccountId &&
+      accountsQuery.data &&
+      !accountsQuery.data.some((item) => item.id === selectedAccountId)
+    ) {
       setSelectedAccountId(accountsQuery.data[0]?.id);
     }
   }, [accountsQuery.data, selectedAccountId]);
@@ -93,7 +135,10 @@ export function App() {
   useEffect(() => {
     if (initialQrRouteHandled.current || !accountsQuery.data) return;
     initialQrRouteHandled.current = true;
-    if (!requestedConversationId && accountsQuery.data.some((account) => account.status === "waiting_qr" && account.qrDataUrl)) {
+    if (
+      !requestedConversationId &&
+      accountsQuery.data.some((account) => account.status === "waiting_qr" && account.qrDataUrl)
+    ) {
       setView("accounts");
     }
   }, [accountsQuery.data, requestedConversationId]);
@@ -104,7 +149,9 @@ export function App() {
     <div className={`app-shell ${embedded ? "is-embedded" : ""}`}>
       <header className="app-header">
         <div className="product-mark" aria-label="即刻沟通">
-          <span className="product-logo"><MessageSquareText size={19} /></span>
+          <span className="product-logo">
+            <MessageSquareText size={19} />
+          </span>
           <span className="product-name">即刻沟通</span>
         </div>
         <nav className="primary-nav" aria-label="主导航">
@@ -128,7 +175,9 @@ export function App() {
           })}
         </nav>
         <div className="header-status">
-          <span className={`live-dot ${selectedAccount?.status === "connected" ? "is-online" : ""}`} />
+          <span
+            className={`live-dot ${selectedAccount?.status === "connected" ? "is-online" : ""}`}
+          />
           <span>{selectedAccount?.name ?? "未选择账号"}</span>
           <Wifi size={15} />
         </div>
@@ -136,7 +185,12 @@ export function App() {
 
       <main className="app-main">
         {view === "accounts" && (
-          <AccountsPage selectedAccountId={selectedAccountId} onSelectAccount={setSelectedAccountId} onOpenWorkspace={() => setView("workspace")} onOpenAccessSettings={() => setView("access")} />
+          <AccountsPage
+            selectedAccountId={selectedAccountId}
+            onSelectAccount={setSelectedAccountId}
+            onOpenWorkspace={() => setView("workspace")}
+            onOpenAccessSettings={() => setView("access")}
+          />
         )}
         {view === "workspace" && (
           <WorkspaceErrorBoundary>
@@ -149,9 +203,20 @@ export function App() {
             />
           </WorkspaceErrorBoundary>
         )}
-        {view === "contacts" && <ContactsPage selectedAccountId={selectedAccountId} onSelectAccount={setSelectedAccountId} onOpenConversation={openConversation} />}
+        {view === "contacts" && (
+          <ContactsPage
+            selectedAccountId={selectedAccountId}
+            onSelectAccount={setSelectedAccountId}
+            onOpenConversation={openConversation}
+          />
+        )}
         {view === "routing" && <RoutingPage />}
-        {view === "access" && <AccessSettingsPage selectedAccountId={selectedAccountId} onManageAccounts={() => setView("accounts")} />}
+        {view === "access" && (
+          <AccessSettingsPage
+            selectedAccountId={selectedAccountId}
+            onManageAccounts={() => setView("accounts")}
+          />
+        )}
         {view === "ai" && <AiSettingsPage />}
         {view === "training" && <TrainingPage />}
         {view === "diagnostics" && <DiagnosticsPage lastEvent={lastEvent} />}

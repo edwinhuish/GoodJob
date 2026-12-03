@@ -7,7 +7,10 @@ import { getStore } from "./store.js";
 const store = getStore();
 let persistCalls = 0;
 const originalPersist = store.persist.bind(store);
-store.persist = async () => { persistCalls += 1; return originalPersist(); };
+store.persist = async () => {
+  persistCalls += 1;
+  return originalPersist();
+};
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const worker = new ProspectWorker({
@@ -17,7 +20,7 @@ const worker = new ProspectWorker({
   workerId: "worker-idle-backoff-test",
   pollMs: 100,
   idleMaxPollMs: 800,
-  concurrency: 1
+  concurrency: 1,
 });
 
 try {
@@ -32,8 +35,10 @@ try {
 
   worker.wakeNow();
   await sleep(80);
-  assert.ok((worker as unknown as { idleStreak: number }).idleStreak <= 1,
-    "唤醒后退避清零，重新从 pollMs 开始");
+  assert.ok(
+    (worker as unknown as { idleStreak: number }).idleStreak <= 1,
+    "唤醒后退避清零，重新从 pollMs 开始",
+  );
   assert.ok(worker.idleDelayMs() <= 200, "唤醒后从 pollMs 重新开始");
 } finally {
   await worker.stop();
@@ -46,7 +51,7 @@ const fixed = new ProspectWorker({
   claimSecret: "prospect-worker-idle-backoff-test-secret-at-least-32",
   pollMs: 250,
   idleMaxPollMs: 250,
-  concurrency: 1
+  concurrency: 1,
 });
 assert.equal(fixed.idleDelayMs(), 250);
 

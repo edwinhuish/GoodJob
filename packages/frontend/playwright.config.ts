@@ -6,13 +6,13 @@ export default defineConfig({
   expect: { timeout: 8_000 },
   use: {
     baseURL: "http://127.0.0.1:5288",
-    trace: "retain-on-failure"
+    trace: "retain-on-failure",
   },
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], channel: "chrome" }
-    }
+      use: { ...devices["Desktop Chrome"], channel: "chrome" },
+    },
   ],
   webServer: [
     {
@@ -20,14 +20,15 @@ export default defineConfig({
       cwd: "../..",
       url: "http://127.0.0.1:4288/api/health",
       reuseExistingServer: false,
-      timeout: 20_000
+      timeout: 20_000,
     },
     {
-      command: "VITE_API_TARGET=http://127.0.0.1:4288 pnpm --filter goodjob-crm-frontend run dev --port 5288",
+      command:
+        "VITE_API_TARGET=http://127.0.0.1:4288 pnpm --filter goodjob-crm-frontend run dev --port 5288",
       cwd: "../..",
       url: "http://127.0.0.1:5288/",
       reuseExistingServer: false,
-      timeout: 20_000
-    }
-  ]
+      timeout: 20_000,
+    },
+  ],
 });

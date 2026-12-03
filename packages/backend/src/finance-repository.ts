@@ -14,8 +14,8 @@ import { randomUUID } from "node:crypto";
 export const FINANCE_INVOICE_SOURCES = ["pdf", "manual"] as const;
 export const FINANCE_PARSE_STATUSES = ["parsed", "partial", "failed", "manual"] as const;
 
-export type FinanceInvoiceSource = typeof FINANCE_INVOICE_SOURCES[number];
-export type FinanceParseStatus = typeof FINANCE_PARSE_STATUSES[number];
+export type FinanceInvoiceSource = (typeof FINANCE_INVOICE_SOURCES)[number];
+export type FinanceParseStatus = (typeof FINANCE_PARSE_STATUSES)[number];
 
 export interface FinanceInvoiceRecord {
   id: string;
@@ -172,7 +172,9 @@ function isoOf(value: unknown): string {
 }
 
 function dateOnly(value: unknown): string {
-  return String(value || "").trim().slice(0, 20);
+  return String(value || "")
+    .trim()
+    .slice(0, 20);
 }
 
 function integerOf(value: unknown): number {
@@ -212,12 +214,12 @@ function toInvoiceRecord(row: Record<string, unknown>): FinanceInvoiceRecord {
     issueDate: String(row.issue_date || ""),
     fileId: String(row.file_id || ""),
     fileName: String(row.file_name || ""),
-    sourceType: (String(row.source_type || "manual") as FinanceInvoiceSource),
-    parseStatus: (String(row.parse_status || "manual") as FinanceParseStatus),
+    sourceType: String(row.source_type || "manual") as FinanceInvoiceSource,
+    parseStatus: String(row.parse_status || "manual") as FinanceParseStatus,
     rawText: String(row.raw_text || ""),
     note: String(row.note || ""),
     createdAt: isoOf(row.created_at),
-    updatedAt: isoOf(row.updated_at)
+    updatedAt: isoOf(row.updated_at),
   };
 }
 
@@ -234,22 +236,35 @@ function toBankRecord(row: Record<string, unknown>): BankTransactionRecord {
     summary: String(row.summary || ""),
     balanceCents: nullableIntegerOf(row.balance_cents),
     invoiceId: String(row.invoice_id || ""),
-    matchStatus: (String(row.match_status || "unmatched") as BankTransactionRecord["matchStatus"]),
+    matchStatus: String(row.match_status || "unmatched") as BankTransactionRecord["matchStatus"],
     note: String(row.note || ""),
     createdAt: isoOf(row.created_at),
-    updatedAt: isoOf(row.updated_at)
+    updatedAt: isoOf(row.updated_at),
   };
 }
 
 // ---------------------------- 进项发票 ----------------------------
 
-export async function listFinanceInvoices(filter: { ownerId?: string; teamId?: string; month?: string }): Promise<FinanceInvoiceRecord[]> {
+export async function listFinanceInvoices(filter: {
+  ownerId?: string;
+  teamId?: string;
+  month?: string;
+}): Promise<FinanceInvoiceRecord[]> {
   if (!poolRef) return [];
   const where: string[] = [];
   const params: unknown[] = [];
-  if (filter.ownerId) { where.push("owner_id = ?"); params.push(filter.ownerId); }
-  if (filter.teamId) { where.push("team_id = ?"); params.push(filter.teamId); }
-  if (filter.month) { where.push("issue_date LIKE ?"); params.push(`${filter.month}%`); }
+  if (filter.ownerId) {
+    where.push("owner_id = ?");
+    params.push(filter.ownerId);
+  }
+  if (filter.teamId) {
+    where.push("team_id = ?");
+    params.push(filter.teamId);
+  }
+  if (filter.month) {
+    where.push("issue_date LIKE ?");
+    params.push(`${filter.month}%`);
+  }
   const sql = `SELECT * FROM finance_invoices${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY issue_date DESC, created_at DESC`;
   const [rows] = await poolRef.query(sql, params);
   return (rows as Record<string, unknown>[]).map(toInvoiceRecord);
@@ -262,14 +277,22 @@ export async function findFinanceInvoice(id: string): Promise<FinanceInvoiceReco
   return row ? toInvoiceRecord(row) : null;
 }
 
-export async function findFinanceInvoiceByNo(ownerId: string, invoiceNo: string): Promise<FinanceInvoiceRecord | null> {
+export async function findFinanceInvoiceByNo(
+  ownerId: string,
+  invoiceNo: string,
+): Promise<FinanceInvoiceRecord | null> {
   if (!poolRef || !invoiceNo) return null;
-  const [rows] = await poolRef.query("SELECT * FROM finance_invoices WHERE owner_id = ? AND invoice_no = ? LIMIT 1", [ownerId, invoiceNo]);
+  const [rows] = await poolRef.query(
+    "SELECT * FROM finance_invoices WHERE owner_id = ? AND invoice_no = ? LIMIT 1",
+    [ownerId, invoiceNo],
+  );
   const row = (rows as Record<string, unknown>[])[0];
   return row ? toInvoiceRecord(row) : null;
 }
 
-export async function createFinanceInvoice(input: FinanceInvoiceInput): Promise<FinanceInvoiceRecord> {
+export async function createFinanceInvoice(
+  input: FinanceInvoiceInput,
+): Promise<FinanceInvoiceRecord> {
   if (!poolRef) throw new Error("票据仓库未初始化");
   const id = `finv_${Date.now()}_${randomUUID().slice(0, 8)}`;
   await poolRef.query(
@@ -299,8 +322,8 @@ export async function createFinanceInvoice(input: FinanceInvoiceInput): Promise<
       input.sourceType || "manual",
       input.parseStatus || "manual",
       String(input.rawText || "").slice(0, 20000),
-      (input.note || "").slice(0, 1000)
-    ]
+      (input.note || "").slice(0, 1000),
+    ],
   );
   const created = await findFinanceInvoice(id);
   if (!created) throw new Error("票据写入失败");
@@ -326,10 +349,13 @@ const INVOICE_COLUMNS: Record<string, string> = {
   sourceType: "source_type",
   parseStatus: "parse_status",
   rawText: "raw_text",
-  note: "note"
+  note: "note",
 };
 
-export async function updateFinanceInvoice(id: string, patch: Partial<FinanceInvoiceInput>): Promise<FinanceInvoiceRecord | null> {
+export async function updateFinanceInvoice(
+  id: string,
+  patch: Partial<FinanceInvoiceInput>,
+): Promise<FinanceInvoiceRecord | null> {
   if (!poolRef) throw new Error("票据仓库未初始化");
   const sets: string[] = [];
   const params: unknown[] = [];
@@ -359,13 +385,26 @@ export async function removeFinanceInvoice(id: string): Promise<boolean> {
 
 // ---------------------------- 银行流水 ----------------------------
 
-export async function listBankTransactions(filter: { ownerId?: string; teamId?: string; month?: string }): Promise<BankTransactionRecord[]> {
+export async function listBankTransactions(filter: {
+  ownerId?: string;
+  teamId?: string;
+  month?: string;
+}): Promise<BankTransactionRecord[]> {
   if (!poolRef) return [];
   const where: string[] = [];
   const params: unknown[] = [];
-  if (filter.ownerId) { where.push("owner_id = ?"); params.push(filter.ownerId); }
-  if (filter.teamId) { where.push("team_id = ?"); params.push(filter.teamId); }
-  if (filter.month) { where.push("transaction_date LIKE ?"); params.push(`${filter.month}%`); }
+  if (filter.ownerId) {
+    where.push("owner_id = ?");
+    params.push(filter.ownerId);
+  }
+  if (filter.teamId) {
+    where.push("team_id = ?");
+    params.push(filter.teamId);
+  }
+  if (filter.month) {
+    where.push("transaction_date LIKE ?");
+    params.push(`${filter.month}%`);
+  }
   const sql = `SELECT * FROM bank_transactions${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY transaction_date DESC, created_at DESC`;
   const [rows] = await poolRef.query(sql, params);
   return (rows as Record<string, unknown>[]).map(toBankRecord);
@@ -378,7 +417,9 @@ export async function findBankTransaction(id: string): Promise<BankTransactionRe
   return row ? toBankRecord(row) : null;
 }
 
-export async function createBankTransaction(input: BankTransactionInput): Promise<BankTransactionRecord> {
+export async function createBankTransaction(
+  input: BankTransactionInput,
+): Promise<BankTransactionRecord> {
   if (!poolRef) throw new Error("流水仓库未初始化");
   const id = `btx_${Date.now()}_${randomUUID().slice(0, 8)}`;
   await poolRef.query(
@@ -395,11 +436,13 @@ export async function createBankTransaction(input: BankTransactionInput): Promis
       Math.abs(integerOf(input.amountCents)),
       (input.counterparty || "").slice(0, 200),
       (input.summary || "").slice(0, 500),
-      input.balanceCents === null || input.balanceCents === undefined ? null : integerOf(input.balanceCents),
+      input.balanceCents === null || input.balanceCents === undefined
+        ? null
+        : integerOf(input.balanceCents),
       (input.invoiceId || "").slice(0, 64),
       input.matchStatus || (input.invoiceId ? "matched" : "unmatched"),
-      (input.note || "").slice(0, 1000)
-    ]
+      (input.note || "").slice(0, 1000),
+    ],
   );
   const created = await findBankTransaction(id);
   if (!created) throw new Error("流水写入失败");
@@ -416,10 +459,13 @@ const BANK_COLUMNS: Record<string, string> = {
   balanceCents: "balance_cents",
   invoiceId: "invoice_id",
   matchStatus: "match_status",
-  note: "note"
+  note: "note",
 };
 
-export async function updateBankTransaction(id: string, patch: Partial<BankTransactionInput>): Promise<BankTransactionRecord | null> {
+export async function updateBankTransaction(
+  id: string,
+  patch: Partial<BankTransactionInput>,
+): Promise<BankTransactionRecord | null> {
   if (!poolRef) throw new Error("流水仓库未初始化");
   const sets: string[] = [];
   const params: unknown[] = [];
@@ -452,7 +498,7 @@ export async function detachBankTransactionsFromInvoice(invoiceId: string): Prom
   if (!poolRef) return 0;
   const [result] = await poolRef.query(
     "UPDATE bank_transactions SET invoice_id = '', match_status = 'unmatched', updated_at = NOW(3) WHERE invoice_id = ?",
-    [invoiceId]
+    [invoiceId],
   );
   return Number((result as { affectedRows?: number }).affectedRows || 0);
 }
@@ -489,9 +535,12 @@ function daysBetween(a: string, b: string): number | null {
  * 阈值 60 才给建议，避免噪声。
  */
 export function suggestInvoicesForTransaction(
-  transaction: Pick<BankTransactionRecord, "amountCents" | "transactionDate" | "counterparty" | "direction">,
+  transaction: Pick<
+    BankTransactionRecord,
+    "amountCents" | "transactionDate" | "counterparty" | "direction"
+  >,
   invoices: FinanceInvoiceRecord[],
-  limit = 3
+  limit = 3,
 ): InvoiceMatchSuggestion[] {
   if (!transaction.amountCents) return [];
   const result: InvoiceMatchSuggestion[] = [];
@@ -500,19 +549,36 @@ export function suggestInvoicesForTransaction(
     const reasons: string[] = [];
     let score = 0;
     const diff = Math.abs(invoice.totalCents - transaction.amountCents);
-    if (diff === 0) { score += 60; reasons.push("金额一致"); }
-    else if (diff <= 100) { score += 45; reasons.push(`金额相差 ${(diff / 100).toFixed(2)} 元`); }
-    else if (diff <= invoice.totalCents * 0.02) { score += 30; reasons.push("金额接近"); }
-    else continue;
+    if (diff === 0) {
+      score += 60;
+      reasons.push("金额一致");
+    } else if (diff <= 100) {
+      score += 45;
+      reasons.push(`金额相差 ${(diff / 100).toFixed(2)} 元`);
+    } else if (diff <= invoice.totalCents * 0.02) {
+      score += 30;
+      reasons.push("金额接近");
+    } else continue;
     const gap = daysBetween(invoice.issueDate, transaction.transactionDate);
     if (gap !== null) {
-      if (gap <= 3) { score += 25; reasons.push("日期接近"); }
-      else if (gap <= 15) { score += 15; reasons.push(`${gap} 天内`); }
-      else if (gap <= 45) { score += 5; reasons.push("同月附近"); }
+      if (gap <= 3) {
+        score += 25;
+        reasons.push("日期接近");
+      } else if (gap <= 15) {
+        score += 15;
+        reasons.push(`${gap} 天内`);
+      } else if (gap <= 45) {
+        score += 5;
+        reasons.push("同月附近");
+      }
     }
     const counterparty = String(transaction.counterparty || "").trim();
     const seller = String(invoice.sellerName || "").trim();
-    if (counterparty && seller && (counterparty.includes(seller) || seller.includes(counterparty))) {
+    if (
+      counterparty &&
+      seller &&
+      (counterparty.includes(seller) || seller.includes(counterparty))
+    ) {
       score += 15;
       reasons.push("对手方与销方吻合");
     }
@@ -526,13 +592,18 @@ export function suggestInvoicesForTransaction(
 export function suggestTransactionsForInvoice(
   invoice: FinanceInvoiceRecord,
   transactions: BankTransactionRecord[],
-  limit = 3
+  limit = 3,
 ): BankMatchSuggestion[] {
   const result: BankMatchSuggestion[] = [];
   for (const transaction of transactions) {
     const [best] = suggestInvoicesForTransaction(transaction, [invoice], 1);
     if (!best) continue;
-    result.push({ transactionId: transaction.id, invoiceId: invoice.id, score: best.score, reasons: best.reasons });
+    result.push({
+      transactionId: transaction.id,
+      invoiceId: invoice.id,
+      score: best.score,
+      reasons: best.reasons,
+    });
   }
   result.sort((a, b) => b.score - a.score);
   return result.slice(0, limit);

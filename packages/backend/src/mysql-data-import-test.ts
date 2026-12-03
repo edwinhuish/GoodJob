@@ -7,7 +7,7 @@ import {
   completeMysqlDataImport,
   importMysqlDataBatch,
   mysqlImportableSchema,
-  MysqlDataImportError
+  MysqlDataImportError,
 } from "./mysql-data-import.js";
 
 const url = process.env.DATABASE_URL;
@@ -18,7 +18,7 @@ process.env.MYSQL_DATA_IMPORT_TOKEN ||= "goodjob-mysql-import-test-token-2026072
 assertMysqlDataImportToken(process.env.MYSQL_DATA_IMPORT_TOKEN);
 assert.throws(
   () => assertMysqlDataImportToken("wrong-token"),
-  (error) => error instanceof MysqlDataImportError && error.status === 403
+  (error) => error instanceof MysqlDataImportError && error.status === 403,
 );
 
 const pool = mysql.createPool({ uri: url, connectionLimit: 1 });
@@ -36,14 +36,14 @@ const skipJob = await beginMysqlDataImport({
   fileName: "old-goodjob.sql",
   fileSize: 1024,
   fileSha256: "a".repeat(64),
-  conflictMode: "skip"
+  conflictMode: "skip",
 });
 const first = await importMysqlDataBatch({
   jobId: skipJob.id,
   actorId: "u_test",
   table: "customers",
   columns: ["id", "company", "amount"],
-  rows: [["c1", "Old Company", "10.50"]]
+  rows: [["c1", "Old Company", "10.50"]],
 });
 assert.deepEqual(first, { imported: 1, skipped: 0, failed: 0, unsupported: false });
 const duplicate = await importMysqlDataBatch({
@@ -51,7 +51,7 @@ const duplicate = await importMysqlDataBatch({
   actorId: "u_test",
   table: "customers",
   columns: ["id", "company", "amount"],
-  rows: [["c1", "Skipped Company", "99.00"]]
+  rows: [["c1", "Skipped Company", "99.00"]],
 });
 assert.equal(duplicate.imported, 0);
 assert.equal(duplicate.skipped, 1);
@@ -64,14 +64,14 @@ const overwriteJob = await beginMysqlDataImport({
   fileName: "old-goodjob.sql",
   fileSize: 1024,
   fileSha256: "b".repeat(64),
-  conflictMode: "overwrite"
+  conflictMode: "overwrite",
 });
 const overwritten = await importMysqlDataBatch({
   jobId: overwriteJob.id,
   actorId: "u_test",
   table: "customers",
   columns: ["id", "company", "amount"],
-  rows: [["c1", "New Company", "88.00"]]
+  rows: [["c1", "New Company", "88.00"]],
 });
 assert.equal(overwritten.imported, 1);
 await completeMysqlDataImport(overwriteJob.id, "u_test");
@@ -82,11 +82,13 @@ assert.equal(customer.company, "New Company");
 assert.equal(Number(customer.amount), 88);
 
 const [auditColumns] = await pool.query(
-  "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='goodjob_data_import_jobs'"
+  "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='goodjob_data_import_jobs'",
 );
 assert.equal(
-  (auditColumns as Array<{ COLUMN_NAME: string }>).some((row) => /content|sql|raw|data/i.test(row.COLUMN_NAME)),
-  false
+  (auditColumns as Array<{ COLUMN_NAME: string }>).some((row) =>
+    /content|sql|raw|data/i.test(row.COLUMN_NAME),
+  ),
+  false,
 );
 
 await pool.end();

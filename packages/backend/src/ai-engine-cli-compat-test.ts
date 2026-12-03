@@ -9,13 +9,17 @@ import {
   defaultTeamAiEngineSettings,
   engineCliProfile,
   otherAiEngineAdapter,
-  sanitizeTeamAiEngineSettings
+  sanitizeTeamAiEngineSettings,
 } from "./ai-engine-settings.js";
-import { applyCliProfileToPrompt, chooseEngineRunner, classifyEngineCliIssue } from "./ai-engine-service.js";
+import {
+  applyCliProfileToPrompt,
+  chooseEngineRunner,
+  classifyEngineCliIssue,
+} from "./ai-engine-service.js";
 import {
   adaptEngineCliPromptForAdapter,
   buildAcquisitionCliPrompt,
-  buildTenderDailyCliPrompt
+  buildTenderDailyCliPrompt,
 } from "./ai-engine-prompts.js";
 import { parseCodexStream, resolveDirectCliAdapter, runCliSummary } from "./cli-ai.js";
 import type { SessionUser } from "./types.js";
@@ -29,70 +33,182 @@ import type { SessionUser } from "./types.js";
   assert.equal(defaults.codexModel, "gpt-5.6-sol");
   assert.equal(AI_ENGINE_CODEX_MODEL_DEFAULT, "gpt-5.6-sol");
   // 老数据：没有 codexModel / codexEffort 字段
-  const legacy = sanitizeTeamAiEngineSettings("t1", { cliAdapter: "codex", cliModel: "deep-model" } as never, defaults);
+  const legacy = sanitizeTeamAiEngineSettings(
+    "t1",
+    { cliAdapter: "codex", cliModel: "deep-model" } as never,
+    defaults,
+  );
   assert.equal(legacy.codexModel, "gpt-5.6-sol", "老数据读出时补上 Codex 出厂默认");
   assert.equal(legacy.cliModel, "deep-model");
-  const custom = sanitizeTeamAiEngineSettings("t1", { codexModel: "gpt-6.0-preview", codexEffort: "HIGH" } as never, defaults);
-  assert.equal(custom.codexModel, "gpt-6.0-preview", "Codex 模型名随版本变化，安全字符内的自定义名可以保存");
+  const custom = sanitizeTeamAiEngineSettings(
+    "t1",
+    { codexModel: "gpt-6.0-preview", codexEffort: "HIGH" } as never,
+    defaults,
+  );
+  assert.equal(
+    custom.codexModel,
+    "gpt-6.0-preview",
+    "Codex 模型名随版本变化，安全字符内的自定义名可以保存",
+  );
   assert.equal(custom.codexEffort, "high");
-  const bad = sanitizeTeamAiEngineSettings("t1", { codexModel: "x; rm -rf /", codexEffort: "max" } as never, custom);
+  const bad = sanitizeTeamAiEngineSettings(
+    "t1",
+    { codexModel: "x; rm -rf /", codexEffort: "max" } as never,
+    custom,
+  );
   assert.equal(bad.codexModel, "gpt-6.0-preview", "非法模型名回落到上一次的值");
   assert.equal(bad.codexEffort, "high", "Codex 不支持的档位回落");
-  assert.equal(sanitizeTeamAiEngineSettings("t1", { codexModel: "" } as never, custom).codexModel, "", "空串 = 跟随本机 Codex 配置");
+  assert.equal(
+    sanitizeTeamAiEngineSettings("t1", { codexModel: "" } as never, custom).codexModel,
+    "",
+    "空串 = 跟随本机 Codex 配置",
+  );
 }
 
 // ---- 2. 模型 / 档位按实际派给的 CLI 取，互不串用
 {
-  const settings = { ...defaultTeamAiEngineSettings("t1"), cliModel: "deepseek-v4.1-flash", cliEffort: "xhigh", codexModel: "gpt-5.6-sol", codexEffort: "medium" };
-  assert.deepEqual(engineCliProfile(settings, "workbuddy"), { model: "deepseek-v4.1-flash", effort: "xhigh" });
+  const settings = {
+    ...defaultTeamAiEngineSettings("t1"),
+    cliModel: "deepseek-v4.1-flash",
+    cliEffort: "xhigh",
+    codexModel: "gpt-5.6-sol",
+    codexEffort: "medium",
+  };
+  assert.deepEqual(engineCliProfile(settings, "workbuddy"), {
+    model: "deepseek-v4.1-flash",
+    effort: "xhigh",
+  });
   assert.deepEqual(engineCliProfile(settings, "codex"), { model: "gpt-5.6-sol", effort: "medium" });
   assert.equal(otherAiEngineAdapter("codex"), "workbuddy");
   const marked = applyCliProfileToPrompt("正文", engineCliProfile(settings, "codex"));
-  assert.ok(marked.startsWith('[[gj-cli-options {"model":"gpt-5.6-sol","effort":"medium"}]]'), "Codex 任务也带执行档位标记（Runner 会翻译成 -m / reasoning effort）");
+  assert.ok(
+    marked.startsWith('[[gj-cli-options {"model":"gpt-5.6-sol","effort":"medium"}]]'),
+    "Codex 任务也带执行档位标记（Runner 会翻译成 -m / reasoning effort）",
+  );
 }
 
 // ---- 3. 选机器 + 选 CLI：首选不可用时自动改用另一个
 {
   const actor = { id: "u1", teamId: "t1" } as SessionUser;
   const runner = (id: string, capabilities: string[], online = true) => ({
-    id, ownerId: "u1", displayName: id, online, capabilities, workspaces: ["/work"],
-    workbuddyVersion: capabilities.includes("workbuddy") ? "wb 1.0" : "", codexVersion: capabilities.includes("codex") ? "codex 1.0" : "", lastError: ""
+    id,
+    ownerId: "u1",
+    displayName: id,
+    online,
+    capabilities,
+    workspaces: ["/work"],
+    workbuddyVersion: capabilities.includes("workbuddy") ? "wb 1.0" : "",
+    codexVersion: capabilities.includes("codex") ? "codex 1.0" : "",
+    lastError: "",
   });
   const base = defaultTeamAiEngineSettings("t1");
-  assert.equal(chooseEngineRunner([runner("r1", ["workbuddy", "codex"])], actor, { ...base, cliAdapter: "codex" }).adapter, "codex", "两个都配了：按团队选择");
-  assert.equal(chooseEngineRunner([runner("r1", ["workbuddy", "codex"])], actor, { ...base, cliAdapter: "workbuddy" }).adapter, "workbuddy");
-  const onlyWb = chooseEngineRunner([runner("r1", ["workbuddy"])], actor, { ...base, cliAdapter: "codex" });
+  assert.equal(
+    chooseEngineRunner([runner("r1", ["workbuddy", "codex"])], actor, {
+      ...base,
+      cliAdapter: "codex",
+    }).adapter,
+    "codex",
+    "两个都配了：按团队选择",
+  );
+  assert.equal(
+    chooseEngineRunner([runner("r1", ["workbuddy", "codex"])], actor, {
+      ...base,
+      cliAdapter: "workbuddy",
+    }).adapter,
+    "workbuddy",
+  );
+  const onlyWb = chooseEngineRunner([runner("r1", ["workbuddy"])], actor, {
+    ...base,
+    cliAdapter: "codex",
+  });
   assert.equal(onlyWb.adapter, "workbuddy", "只配了 WorkBuddy：选了 Codex 也自动用 WorkBuddy");
   assert.equal(onlyWb.cliVersion, "wb 1.0");
-  assert.equal(chooseEngineRunner([runner("r1", ["codex"])], actor, { ...base, cliAdapter: "workbuddy" }).adapter, "codex", "只配了 Codex：自动用 Codex");
+  assert.equal(
+    chooseEngineRunner([runner("r1", ["codex"])], actor, { ...base, cliAdapter: "workbuddy" })
+      .adapter,
+    "codex",
+    "只配了 Codex：自动用 Codex",
+  );
   // 首选 CLI 在另一台机器上：优先换机器保持首选，而不是在第一台上改用另一个 CLI
-  const prefersMachine = chooseEngineRunner([runner("r1", ["workbuddy"]), runner("r2", ["codex"])], actor, { ...base, cliAdapter: "codex" });
+  const prefersMachine = chooseEngineRunner(
+    [runner("r1", ["workbuddy"]), runner("r2", ["codex"])],
+    actor,
+    { ...base, cliAdapter: "codex" },
+  );
   assert.deepEqual([prefersMachine.runnerId, prefersMachine.adapter], ["r2", "codex"]);
   // 指定 Runner：只在那台上找，那台只有另一个 CLI 就用另一个
-  const pinned = chooseEngineRunner([runner("r1", ["workbuddy"]), runner("r2", ["codex"])], actor, { ...base, cliAdapter: "codex", runnerId: "r1" });
-  assert.deepEqual([pinned.runnerId, pinned.adapter], ["r1", "workbuddy"], "指定的 Runner 不静默换机器");
-  assert.throws(() => chooseEngineRunner([runner("r1", [])], actor, base), (error: unknown) => (error as { code?: string }).code === "AI_ENGINE_CLI_MISSING");
-  assert.throws(() => chooseEngineRunner([runner("r1", ["codex"], false)], actor, base), (error: unknown) => (error as { code?: string }).code === "AI_ENGINE_RUNNER_MISSING");
+  const pinned = chooseEngineRunner([runner("r1", ["workbuddy"]), runner("r2", ["codex"])], actor, {
+    ...base,
+    cliAdapter: "codex",
+    runnerId: "r1",
+  });
+  assert.deepEqual(
+    [pinned.runnerId, pinned.adapter],
+    ["r1", "workbuddy"],
+    "指定的 Runner 不静默换机器",
+  );
+  assert.throws(
+    () => chooseEngineRunner([runner("r1", [])], actor, base),
+    (error: unknown) => (error as { code?: string }).code === "AI_ENGINE_CLI_MISSING",
+  );
+  assert.throws(
+    () => chooseEngineRunner([runner("r1", ["codex"], false)], actor, base),
+    (error: unknown) => (error as { code?: string }).code === "AI_ENGINE_RUNNER_MISSING",
+  );
 }
 
 // ---- 4. 提示词：Codex 版不再要求 Skill 工具 / WebFetch，改为读取同一份技能包文件
 {
-  const tender = buildTenderDailyCliPrompt({ reportDate: "2026-11-05", companyName: "GoodJob", productSummary: "water pumps", regions: "Asia", focusNote: "" });
-  assert.equal(adaptEngineCliPromptForAdapter(tender, "workbuddy"), tender, "WorkBuddy 提示词原样不变");
+  const tender = buildTenderDailyCliPrompt({
+    reportDate: "2026-11-05",
+    companyName: "GoodJob",
+    productSummary: "water pumps",
+    regions: "Asia",
+    focusNote: "",
+  });
+  assert.equal(
+    adaptEngineCliPromptForAdapter(tender, "workbuddy"),
+    tender,
+    "WorkBuddy 提示词原样不变",
+  );
   const codexTender = adaptEngineCliPromptForAdapter(tender, "codex");
   assert.ok(!/Skill tool|WebFetch/u.test(codexTender), "Codex 版不含 WorkBuddy 专属工具名");
   assert.ok(codexTender.includes(".workbuddy/skills/goodjob-tender-daily/SKILL.md"));
   assert.ok(codexTender.includes("read-only sandbox"));
-  const acquisition = adaptEngineCliPromptForAdapter(buildAcquisitionCliPrompt({ goal: "pump distributors", productKeywords: "", countries: "", industry: "", customerType: "", excludeKeywords: "", limit: 5 }), "codex");
-  assert.ok(acquisition.includes(".workbuddy/skills/goodjob-lead-acquisition/SKILL.md") && !acquisition.includes("Skill tool"));
+  const acquisition = adaptEngineCliPromptForAdapter(
+    buildAcquisitionCliPrompt({
+      goal: "pump distributors",
+      productKeywords: "",
+      countries: "",
+      industry: "",
+      customerType: "",
+      excludeKeywords: "",
+      limit: 5,
+    }),
+    "codex",
+  );
+  assert.ok(
+    acquisition.includes(".workbuddy/skills/goodjob-lead-acquisition/SKILL.md") &&
+      !acquisition.includes("Skill tool"),
+  );
 }
 
 // ---- 5. 故障话术按 CLI 区分
 {
   assert.match(classifyEngineCliIssue("Authentication required", "codex").command, /codex login/u);
-  assert.doesNotMatch(classifyEngineCliIssue("Authentication required", "codex").command, /codebuddy/u);
-  assert.match(classifyEngineCliIssue("Authentication required").command, /codebuddy/u, "默认（WorkBuddy）话术不变");
-  assert.equal(classifyEngineCliIssue("model gpt-x not supported", "codex").title, "Codex CLI 不认识所选模型");
+  assert.doesNotMatch(
+    classifyEngineCliIssue("Authentication required", "codex").command,
+    /codebuddy/u,
+  );
+  assert.match(
+    classifyEngineCliIssue("Authentication required").command,
+    /codebuddy/u,
+    "默认（WorkBuddy）话术不变",
+  );
+  assert.equal(
+    classifyEngineCliIssue("model gpt-x not supported", "codex").title,
+    "Codex CLI 不认识所选模型",
+  );
 }
 
 // ---- 6. 后端直连通道：Codex 事件流解析、CLI 自动选择、真实子进程调用
@@ -101,21 +217,39 @@ import type { SessionUser } from "./types.js";
     JSON.stringify({ type: "thread.started", thread_id: "th1" }),
     JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "草稿一" } }),
     JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "最终答案" } }),
-    JSON.stringify({ type: "turn.completed" })
+    JSON.stringify({ type: "turn.completed" }),
   ]);
   assert.deepEqual([parsed.text, parsed.failed], ["最终答案", false]);
-  const failedStream = parseCodexStream([JSON.stringify({ type: "turn.failed", error: { message: "model not found" } })]);
+  const failedStream = parseCodexStream([
+    JSON.stringify({ type: "turn.failed", error: { message: "model not found" } }),
+  ]);
   assert.deepEqual([failedStream.failed, failedStream.error], [true, "model not found"]);
 
-  assert.equal(resolveDirectCliAdapter("codex", (adapter) => adapter === "workbuddy"), "workbuddy", "首选没装就用另一个");
-  assert.equal(resolveDirectCliAdapter("workbuddy", (adapter) => adapter === "codex"), "codex");
-  assert.equal(resolveDirectCliAdapter("codex", () => true), "codex");
-  assert.equal(resolveDirectCliAdapter("codex", () => false), "codex", "都没装按首选，随后如实报错");
+  assert.equal(
+    resolveDirectCliAdapter("codex", (adapter) => adapter === "workbuddy"),
+    "workbuddy",
+    "首选没装就用另一个",
+  );
+  assert.equal(
+    resolveDirectCliAdapter("workbuddy", (adapter) => adapter === "codex"),
+    "codex",
+  );
+  assert.equal(
+    resolveDirectCliAdapter("codex", () => true),
+    "codex",
+  );
+  assert.equal(
+    resolveDirectCliAdapter("codex", () => false),
+    "codex",
+    "都没装按首选，随后如实报错",
+  );
 
   const dir = mkdtempSync(path.join(tmpdir(), "fake-codex-"));
   const invocation = path.join(dir, "invocation.json");
   const fake = path.join(dir, "codex");
-  writeFileSync(fake, `#!${process.execPath}
+  writeFileSync(
+    fake,
+    `#!${process.execPath}
 const { writeFileSync } = require("node:fs");
 let prompt = "";
 process.stdin.on("data", (chunk) => { prompt += chunk; });
@@ -126,20 +260,38 @@ process.stdin.on("end", () => {
   console.log(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "{\\"ok\\":true}" } }));
   console.log(JSON.stringify({ type: "turn.completed" }));
 });
-`);
+`,
+  );
   chmodSync(fake, 0o755);
-  const result = await runCliSummary("总结一下", { adapter: "codex", binary: fake, timeoutMs: 15_000 });
+  const result = await runCliSummary("总结一下", {
+    adapter: "codex",
+    binary: fake,
+    timeoutMs: 15_000,
+  });
   assert.equal(result.text, '{"ok":true}');
   const call = JSON.parse(readFileSync(invocation, "utf8")) as { argv: string[]; prompt: string };
   assert.equal(call.prompt, "总结一下", "提示词走 stdin");
   const execAt = call.argv.indexOf("exec");
   assert.ok(execAt >= 0 && call.argv.includes("--json") && call.argv.at(-1) === "-");
-  assert.deepEqual(call.argv.slice(call.argv.indexOf("--sandbox"), call.argv.indexOf("--sandbox") + 2), ["--sandbox", "read-only"], "直连 Codex 只读执行");
+  assert.deepEqual(
+    call.argv.slice(call.argv.indexOf("--sandbox"), call.argv.indexOf("--sandbox") + 2),
+    ["--sandbox", "read-only"],
+    "直连 Codex 只读执行",
+  );
   assert.ok(call.argv.indexOf('model_reasoning_effort="low"') < execAt, "总结类任务默认 low 档位");
-  await assert.rejects(runCliSummary("FAIL", { adapter: "codex", binary: fake, timeoutMs: 15_000 }), /Authentication required/u);
-  await assert.rejects(runCliSummary("x", { adapter: "codex", binary: path.join(dir, "missing-codex"), timeoutMs: 15_000 }), /Codex CLI 不存在/u);
+  await assert.rejects(
+    runCliSummary("FAIL", { adapter: "codex", binary: fake, timeoutMs: 15_000 }),
+    /Authentication required/u,
+  );
+  await assert.rejects(
+    runCliSummary("x", {
+      adapter: "codex",
+      binary: path.join(dir, "missing-codex"),
+      timeoutMs: 15_000,
+    }),
+    /Codex CLI 不存在/u,
+  );
 }
-
 
 // ---- Muse Code（Meta 的 muse CLI）：第三个 CLI 适配器 ----
 {
@@ -147,40 +299,78 @@ process.stdin.on("end", () => {
   assert.equal(defaults.museModel, AI_ENGINE_MUSE_MODEL_DEFAULT);
   assert.equal(AI_ENGINE_MUSE_MODEL_DEFAULT, "muse-spark-1.3");
   // 老数据（没有 museModel 字段）读出时补默认，且不影响其它 CLI 的模型
-  const legacy = sanitizeTeamAiEngineSettings("t1", { cliAdapter: "codex", cliModel: "deep-model", codexModel: "gpt-5.6-sol" } as never, defaults);
+  const legacy = sanitizeTeamAiEngineSettings(
+    "t1",
+    { cliAdapter: "codex", cliModel: "deep-model", codexModel: "gpt-5.6-sol" } as never,
+    defaults,
+  );
   assert.equal(legacy.museModel, "muse-spark-1.3");
   assert.equal(legacy.codexModel, "gpt-5.6-sol");
-  const custom = sanitizeTeamAiEngineSettings("t1", { museModel: "muse-wonder-1.0" } as never, defaults);
+  const custom = sanitizeTeamAiEngineSettings(
+    "t1",
+    { museModel: "muse-wonder-1.0" } as never,
+    defaults,
+  );
   assert.equal(custom.museModel, "muse-wonder-1.0", "Muse 模型名随版本变化，安全字符内可保存");
   const bad = sanitizeTeamAiEngineSettings("t1", { museModel: "x; rm -rf /" } as never, custom);
   assert.equal(bad.museModel, "muse-wonder-1.0", "非法模型名回落到上一次的值");
-  assert.equal(sanitizeTeamAiEngineSettings("t1", { museModel: "" } as never, custom).museModel, "", "空串 = 跟随 Muse 账号默认");
+  assert.equal(
+    sanitizeTeamAiEngineSettings("t1", { museModel: "" } as never, custom).museModel,
+    "",
+    "空串 = 跟随 Muse 账号默认",
+  );
 
   // 模型按实际派给的 CLI 取；Muse 没有思考档位
-  const settings = { ...defaults, cliModel: "deepseek-v4.1-flash", cliEffort: "xhigh", codexModel: "gpt-5.6-sol", codexEffort: "medium", museModel: "muse-spark-1.3" };
+  const settings = {
+    ...defaults,
+    cliModel: "deepseek-v4.1-flash",
+    cliEffort: "xhigh",
+    codexModel: "gpt-5.6-sol",
+    codexEffort: "medium",
+    museModel: "muse-spark-1.3",
+  };
   assert.deepEqual(engineCliProfile(settings, "muse"), { model: "muse-spark-1.3", effort: "" });
-  assert.equal(engineCliProfile(settings, "workbuddy").model, "deepseek-v4.1-flash", "Muse 的模型不得串到 WorkBuddy");
+  assert.equal(
+    engineCliProfile(settings, "workbuddy").model,
+    "deepseek-v4.1-flash",
+    "Muse 的模型不得串到 WorkBuddy",
+  );
 
   // 替换顺序：WorkBuddy / Codex 互为第一替补，Muse 排在其后（历史行为不变）
   assert.deepEqual(aiEngineFallbackAdapters("workbuddy"), ["codex", "muse"]);
   assert.deepEqual(aiEngineFallbackAdapters("codex"), ["workbuddy", "muse"]);
   assert.deepEqual(aiEngineFallbackAdapters("muse"), ["workbuddy", "codex"]);
-  assert.equal(otherAiEngineAdapter("codex"), "workbuddy", "历史语义：Codex 的第一替补仍是 WorkBuddy");
+  assert.equal(
+    otherAiEngineAdapter("codex"),
+    "workbuddy",
+    "历史语义：Codex 的第一替补仍是 WorkBuddy",
+  );
 
   // 选机器：只装 Muse 的执行机在首选 Muse 时必须被选中
   const actor = { id: "u1", teamId: "t1" } as SessionUser;
   const runner = (id: string, capabilities: string[], online = true) => ({
-    id, ownerId: "u1", displayName: id, online, capabilities, workspaces: ["/work"],
+    id,
+    ownerId: "u1",
+    displayName: id,
+    online,
+    capabilities,
+    workspaces: ["/work"],
     workbuddyVersion: capabilities.includes("workbuddy") ? "wb 1.0" : "",
     codexVersion: capabilities.includes("codex") ? "codex 1.0" : "",
     museVersion: capabilities.includes("muse") ? "Muse Code 1.4.23" : "",
-    lastError: ""
+    lastError: "",
   });
   const base = defaultTeamAiEngineSettings("t1");
-  const museOnly = chooseEngineRunner([runner("r-muse", ["muse"])], actor, { ...base, cliAdapter: "muse" });
+  const museOnly = chooseEngineRunner([runner("r-muse", ["muse"])], actor, {
+    ...base,
+    cliAdapter: "muse",
+  });
   assert.equal(museOnly.adapter, "muse");
   assert.equal(museOnly.cliVersion, "Muse Code 1.4.23", "版本要如实带出，便于界面显示");
-  const museMissing = chooseEngineRunner([runner("r-wb", ["workbuddy"])], actor, { ...base, cliAdapter: "muse" });
+  const museMissing = chooseEngineRunner([runner("r-wb", ["workbuddy"])], actor, {
+    ...base,
+    cliAdapter: "muse",
+  });
   assert.equal(museMissing.adapter, "workbuddy", "只装了 WorkBuddy 时自动改用它，而不是直接报错");
 
   // 故障话术：Muse 的登录/网络提示不能照抄 WorkBuddy 的 ~/.codebuddy
@@ -192,8 +382,15 @@ process.stdin.on("end", () => {
   assert.match(network.command, /GOODJOB_MUSE_PROXY/u);
 
   // 直连通道：首选 Muse 没装时按替补顺序落到真正装着的那个
-  assert.equal(resolveDirectCliAdapter("muse", (adapter) => adapter === "codex"), "codex");
-  assert.equal(resolveDirectCliAdapter("muse", () => false), "muse", "都没装按首选，随后如实报错");
+  assert.equal(
+    resolveDirectCliAdapter("muse", (adapter) => adapter === "codex"),
+    "codex",
+  );
+  assert.equal(
+    resolveDirectCliAdapter("muse", () => false),
+    "muse",
+    "都没装按首选，随后如实报错",
+  );
 }
 
 console.log(JSON.stringify({ ok: true, checked: "ai-engine-cli-compat" }, null, 2));

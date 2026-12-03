@@ -4,8 +4,16 @@ import { hostname, platform, release } from "node:os";
 import { promisify } from "node:util";
 import { executeCodexTask, resolveCodexBinary } from "./codex-adapter.js";
 import { executeMuseTask, museProcessEnvironment, resolveMuseBinary } from "./muse-adapter.js";
-import { executeWorkbuddyTask, resolveWorkbuddyBinary, workbuddyProcessEnvironment } from "./workbuddy-adapter.js";
-import { isBrowserCdpReady, isBrowserServiceReachable, tryStartBrowserService } from "./browser-service.js";
+import {
+  executeWorkbuddyTask,
+  resolveWorkbuddyBinary,
+  workbuddyProcessEnvironment,
+} from "./workbuddy-adapter.js";
+import {
+  isBrowserCdpReady,
+  isBrowserServiceReachable,
+  tryStartBrowserService,
+} from "./browser-service.js";
 import { GoodJobRunnerClient } from "./client.js";
 import type { RunnerConfig, RunnerIdentity, TaskEventInput } from "./types.js";
 
@@ -29,18 +37,31 @@ function describeProbeFailure(binary: string, error: unknown) {
     // 宿主升级 Node 会清掉旧版本目录，链接就成了悬空，CLI 一夜之间全任务 Authentication required。
     const link = lstatSync(binary, { throwIfNoEntry: false });
     if (link?.isSymbolicLink()) {
-      return { missing: false, reason: `符号链接已悬空：${binary} → ${readlinkSync(binary)}（目标已不存在，常见于宿主升级 Node 清掉旧版本目录）` };
+      return {
+        missing: false,
+        reason: `符号链接已悬空：${binary} → ${readlinkSync(binary)}（目标已不存在，常见于宿主升级 Node 清掉旧版本目录）`,
+      };
     }
     return { missing: true, reason: `未找到可执行文件 ${binary}` };
   }
-  const failure = error as { killed?: boolean; signal?: string | null; stderr?: unknown; code?: unknown };
+  const failure = error as {
+    killed?: boolean;
+    signal?: string | null;
+    stderr?: unknown;
+    code?: unknown;
+  };
   if (failure?.killed || failure?.signal === "SIGTERM") {
     return { missing: false, reason: `${binary} 启动超时（探测未在时限内退出）` };
   }
-  const stderr = String(failure?.stderr ?? "").replace(/\s+/gu, " ").trim().slice(0, 160);
+  const stderr = String(failure?.stderr ?? "")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .slice(0, 160);
   return {
     missing: false,
-    reason: stderr ? `${binary} 启动失败：${stderr}` : `${binary} 启动失败（退出码 ${String(failure?.code ?? "未知")}）`
+    reason: stderr
+      ? `${binary} 启动失败：${stderr}`
+      : `${binary} 启动失败（退出码 ${String(failure?.code ?? "未知")}）`,
   };
 }
 
@@ -48,10 +69,16 @@ function describeProbeFailure(binary: string, error: unknown) {
 const probeFailures: Record<CliKind, { missing: boolean; reason: string }> = {
   codex: { missing: false, reason: "" },
   workbuddy: { missing: false, reason: "" },
-  muse: { missing: false, reason: "" }
+  muse: { missing: false, reason: "" },
 };
 
-async function probeCliVersion(binary: string, args: string[], timeout: number, kind: CliKind, env?: NodeJS.ProcessEnv) {
+async function probeCliVersion(
+  binary: string,
+  args: string[],
+  timeout: number,
+  kind: CliKind,
+  env?: NodeJS.ProcessEnv,
+) {
   // codebuddy 启动时要拉远端配置，偶发超时；单次失败直接重试一次，避免把已具备的能力误报成缺失
   let failure = { missing: false, reason: "" };
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -74,9 +101,22 @@ export async function detectCodexVersion(binary = resolveCodexBinary()) {
 
 /** 探测 WorkBuddy CLI（codebuddy）版本；未安装时返回空字符串，workbuddy 能力自动关闭 */
 export async function detectWorkbuddyVersion(binary = resolveWorkbuddyBinary()) {
-  const output = await probeCliVersion(binary, ["--version"], 20_000, "workbuddy", workbuddyProcessEnvironment());
+  const output = await probeCliVersion(
+    binary,
+    ["--version"],
+    20_000,
+    "workbuddy",
+    workbuddyProcessEnvironment(),
+  );
   // 只取最后一行有效输出：--version 之外还可能混入远端配置告警
-  return output.split("\n").map((line) => line.trim()).filter(Boolean).at(-1)?.slice(0, 80) || "";
+  return (
+    output
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .at(-1)
+      ?.slice(0, 80) || ""
+  );
 }
 
 /**
@@ -84,9 +124,22 @@ export async function detectWorkbuddyVersion(binary = resolveWorkbuddyBinary()) 
  * 用独立的超时：muse 首次启动会自检更新（每个小时最多一次），偶尔会慢一点。
  */
 export async function detectMuseVersion(binary = resolveMuseBinary()) {
-  const output = await probeCliVersion(binary, ["--version"], 15_000, "muse", museProcessEnvironment());
+  const output = await probeCliVersion(
+    binary,
+    ["--version"],
+    15_000,
+    "muse",
+    museProcessEnvironment(),
+  );
   // 只取最后一行有效输出：启动横幅/更新提示可能混在前面
-  return output.split("\n").map((line) => line.trim()).filter(Boolean).at(-1)?.slice(0, 80) || "";
+  return (
+    output
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .at(-1)
+      ?.slice(0, 80) || ""
+  );
 }
 /** CLI 探测结果缓存有效期；心跳每 10s 一次，没必要每次重跑三个 CLI 进程 */
 const IDENTITY_TTL_MS = 5 * 60_000;
@@ -147,7 +200,7 @@ export function cliDetectionSnapshot() {
     regressedAt: cliDetection.regressedAt,
     codex: { ...cliDetection.codex },
     workbuddy: { ...cliDetection.workbuddy },
-    muse: { ...cliDetection.muse }
+    muse: { ...cliDetection.muse },
   };
 }
 
@@ -157,7 +210,7 @@ function carryOver(raw: string, previous: CliProbeState): CliProbeState {
   return {
     version: failures >= CLI_FAILURE_TOLERANCE ? "" : previous.version,
     failures,
-    everDetected: previous.everDetected
+    everDetected: previous.everDetected,
   };
 }
 
@@ -173,7 +226,7 @@ function capabilitiesFor(codexVersion: string, workbuddyVersion: string, museVer
   return [
     ...(codexVersion ? ["codex", "browser"] : []),
     ...(workbuddyVersion ? ["workbuddy"] : []),
-    ...(museVersion ? ["muse"] : [])
+    ...(museVersion ? ["muse"] : []),
   ];
 }
 
@@ -184,48 +237,70 @@ function capabilitiesFor(codexVersion: string, workbuddyVersion: string, museVer
  * 为什么要"掉线快速重探"：能力一旦被抹掉，CRM 只认上一次心跳的结果，
  * 而账号切换/CLI 重启这类瞬时故障应当秒级自愈，不能让用户等一个 5 分钟 TTL。
  */
-export async function detectRunnerClis(options: {
-  ttlMs?: number;
-  /** 掉线快速重探间隔（测试可缩短，默认 10s） */
-  recoveryTtlMs?: number;
-  force?: boolean;
-  detectCodex?: () => Promise<string>;
-  detectWorkbuddy?: () => Promise<string>;
-  detectMuse?: () => Promise<string>;
-} = {}) {
+export async function detectRunnerClis(
+  options: {
+    ttlMs?: number;
+    /** 掉线快速重探间隔（测试可缩短，默认 10s） */
+    recoveryTtlMs?: number;
+    force?: boolean;
+    detectCodex?: () => Promise<string>;
+    detectWorkbuddy?: () => Promise<string>;
+    detectMuse?: () => Promise<string>;
+  } = {},
+) {
   const now = Date.now();
   if (!options.force && cliDetection) {
-    const recovering = recoverable(cliDetection.codex, "codex")
-      || recoverable(cliDetection.workbuddy, "workbuddy")
-      || recoverable(cliDetection.muse, "muse");
+    const recovering =
+      recoverable(cliDetection.codex, "codex") ||
+      recoverable(cliDetection.workbuddy, "workbuddy") ||
+      recoverable(cliDetection.muse, "muse");
     const degraded = recovering && now - cliDetection.regressedAt >= RECOVERY_WINDOW_MS;
-    const ttl = options.ttlMs
-      ?? (recovering ? (degraded ? DEGRADED_TTL_MS : options.recoveryTtlMs ?? RECOVERY_TTL_MS) : IDENTITY_TTL_MS);
+    const ttl =
+      options.ttlMs ??
+      (recovering
+        ? degraded
+          ? DEGRADED_TTL_MS
+          : (options.recoveryTtlMs ?? RECOVERY_TTL_MS)
+        : IDENTITY_TTL_MS);
     if (now - cliDetection.at < ttl) {
       return {
         codexVersion: cliDetection.codex.version,
         workbuddyVersion: cliDetection.workbuddy.version,
-        museVersion: cliDetection.muse.version
+        museVersion: cliDetection.muse.version,
       };
     }
   }
   const [codexRaw, workbuddyRaw, museRaw] = await Promise.all([
     (options.detectCodex || (() => detectCodexVersion()))().catch(() => ""),
     (options.detectWorkbuddy || (() => detectWorkbuddyVersion()))().catch(() => ""),
-    (options.detectMuse || (() => detectMuseVersion()))().catch(() => "")
+    (options.detectMuse || (() => detectMuseVersion()))().catch(() => ""),
   ]);
-  const codex = carryOver(codexRaw, cliDetection?.codex || { version: "", failures: 0, everDetected: false });
-  const workbuddy = carryOver(workbuddyRaw, cliDetection?.workbuddy || { version: "", failures: 0, everDetected: false });
-  const muse = carryOver(museRaw, cliDetection?.muse || { version: "", failures: 0, everDetected: false });
-  const regressed = recoverable(codex, "codex") || recoverable(workbuddy, "workbuddy") || recoverable(muse, "muse");
+  const codex = carryOver(
+    codexRaw,
+    cliDetection?.codex || { version: "", failures: 0, everDetected: false },
+  );
+  const workbuddy = carryOver(
+    workbuddyRaw,
+    cliDetection?.workbuddy || { version: "", failures: 0, everDetected: false },
+  );
+  const muse = carryOver(
+    museRaw,
+    cliDetection?.muse || { version: "", failures: 0, everDetected: false },
+  );
+  const regressed =
+    recoverable(codex, "codex") || recoverable(workbuddy, "workbuddy") || recoverable(muse, "muse");
   cliDetection = {
     at: now,
     codex,
     workbuddy,
     muse,
-    regressedAt: regressed ? (cliDetection?.regressedAt || now) : 0
+    regressedAt: regressed ? cliDetection?.regressedAt || now : 0,
   };
-  return { codexVersion: codex.version, workbuddyVersion: workbuddy.version, museVersion: muse.version };
+  return {
+    codexVersion: codex.version,
+    workbuddyVersion: workbuddy.version,
+    museVersion: muse.version,
+  };
 }
 
 /**
@@ -234,10 +309,15 @@ export async function detectRunnerClis(options: {
  */
 export function runnerCliIssue() {
   const parts: string[] = [];
-  for (const [kind, label] of [["codex", "Codex CLI"], ["workbuddy", "WorkBuddy CLI"], ["muse", "Muse Code"]] as const) {
+  for (const [kind, label] of [
+    ["codex", "Codex CLI"],
+    ["workbuddy", "WorkBuddy CLI"],
+    ["muse", "Muse Code"],
+  ] as const) {
     const state = cliDetection?.[kind];
     const failure = probeFailures[kind];
-    if (state && !state.version && failure.reason && !failure.missing) parts.push(`${label} 暂不可用：${failure.reason}`);
+    if (state && !state.version && failure.reason && !failure.missing)
+      parts.push(`${label} 暂不可用：${failure.reason}`);
   }
   return parts.join("；");
 }
@@ -252,7 +332,7 @@ export async function runnerIdentity(workspaces: string[]): Promise<RunnerIdenti
     workbuddyVersion,
     museVersion,
     capabilities: capabilitiesFor(codexVersion, workbuddyVersion, museVersion),
-    workspaces
+    workspaces,
   };
   identitySnapshot = { key: workspaces.join("|"), identity, at: Date.now() };
   return identity;
@@ -263,7 +343,9 @@ function refreshRunnerIdentityInBackground(workspaces: string[]) {
   if (identityRefresh) return identityRefresh;
   identityRefresh = runnerIdentity(workspaces)
     .catch(() => null)
-    .finally(() => { identityRefresh = null; });
+    .finally(() => {
+      identityRefresh = null;
+    });
   return identityRefresh;
 }
 
@@ -283,7 +365,7 @@ export function cachedRunnerIdentity(workspaces: string[]): RunnerIdentity | nul
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 function eventPublisher(client: GoodJobRunnerClient, taskId: string, leaseToken: string) {
-  let pending: TaskEventInput[] = [];
+  const pending: TaskEventInput[] = [];
   let timer: NodeJS.Timeout | null = null;
   let queue = Promise.resolve();
   const transmit = () => {
@@ -291,7 +373,10 @@ function eventPublisher(client: GoodJobRunnerClient, taskId: string, leaseToken:
     timer = null;
     if (!pending.length) return queue;
     const batch = pending.splice(0, 50);
-    queue = queue.then(() => client.events(taskId, leaseToken, batch)).then(() => undefined).catch(() => undefined);
+    queue = queue
+      .then(() => client.events(taskId, leaseToken, batch))
+      .then(() => undefined)
+      .catch(() => undefined);
     if (pending.length) queue = queue.then(() => transmit());
     return queue;
   };
@@ -300,18 +385,24 @@ function eventPublisher(client: GoodJobRunnerClient, taskId: string, leaseToken:
       pending.push(event);
       if (pending.length >= 10) void transmit();
       else if (!timer) {
-        timer = setTimeout(() => { void transmit(); }, 180);
+        timer = setTimeout(() => {
+          void transmit();
+        }, 180);
         timer.unref();
       }
     },
     async flush() {
       await transmit();
       await queue;
-    }
+    },
   };
 }
 
-export async function runOneClaim(config: RunnerConfig, outerSignal?: AbortSignal, browserMcpUrl = "") {
+export async function runOneClaim(
+  config: RunnerConfig,
+  outerSignal?: AbortSignal,
+  browserMcpUrl = "",
+) {
   const client = new GoodJobRunnerClient({ serverUrl: config.serverUrl, token: config.token });
   const claim = await client.claim();
   if (!claim) return false;
@@ -320,47 +411,58 @@ export async function runOneClaim(config: RunnerConfig, outerSignal?: AbortSigna
   const forwardAbort = () => controller.abort();
   outerSignal?.addEventListener("abort", forwardAbort, { once: true });
   // 任务期间的心跳同样只读快照：任务一开跑就 fork CLI，不能让它再叠加一次探测阻塞
-  const identity = cachedRunnerIdentity(config.workspaces) || await runnerIdentity(config.workspaces);
+  const identity =
+    cachedRunnerIdentity(config.workspaces) || (await runnerIdentity(config.workspaces));
   const heartbeat = setInterval(() => {
-    void client.heartbeat({ ...identity, taskId: claim.task.id, leaseToken: claim.leaseToken })
-      .then((state) => { if (!state.ok || state.cancelRequested) controller.abort(); })
+    void client
+      .heartbeat({ ...identity, taskId: claim.task.id, leaseToken: claim.leaseToken })
+      .then((state) => {
+        if (!state.ok || state.cancelRequested) controller.abort();
+      })
       .catch(() => undefined);
   }, 8_000);
   heartbeat.unref();
   const publisher = eventPublisher(client, claim.task.id, claim.leaseToken);
   try {
     const adapter = claim.task.adapter;
-    const adapterLabel = adapter === "workbuddy" ? "WorkBuddy CLI" : adapter === "muse" ? "Muse Code" : "Codex CLI";
-    await client.event(claim.task.id, claim.leaseToken, { eventType: "status", message: `正在启动 ${adapterLabel}` });
-    const result = adapter === "workbuddy"
-      ? await executeWorkbuddyTask(claim.task, {
-        allowedWorkspaces: config.workspaces,
-        signal: controller.signal,
-        onEvent: (event) => publisher.push(event)
-      })
-      : adapter === "muse"
-        ? await executeMuseTask(claim.task, {
-          allowedWorkspaces: config.workspaces,
-          signal: controller.signal,
-          onEvent: (event) => publisher.push(event)
-        })
-        : await executeCodexTask(claim.task, {
-          allowedWorkspaces: config.workspaces,
-          browserMcpUrl,
-          signal: controller.signal,
-          onEvent: (event) => publisher.push(event)
-        });
+    const adapterLabel =
+      adapter === "workbuddy" ? "WorkBuddy CLI" : adapter === "muse" ? "Muse Code" : "Codex CLI";
+    await client.event(claim.task.id, claim.leaseToken, {
+      eventType: "status",
+      message: `正在启动 ${adapterLabel}`,
+    });
+    const result =
+      adapter === "workbuddy"
+        ? await executeWorkbuddyTask(claim.task, {
+            allowedWorkspaces: config.workspaces,
+            signal: controller.signal,
+            onEvent: (event) => publisher.push(event),
+          })
+        : adapter === "muse"
+          ? await executeMuseTask(claim.task, {
+              allowedWorkspaces: config.workspaces,
+              signal: controller.signal,
+              onEvent: (event) => publisher.push(event),
+            })
+          : await executeCodexTask(claim.task, {
+              allowedWorkspaces: config.workspaces,
+              browserMcpUrl,
+              signal: controller.signal,
+              onEvent: (event) => publisher.push(event),
+            });
     await publisher.flush();
     await client.complete(claim.task.id, claim.leaseToken, result);
   } catch (error) {
     await publisher.flush();
-    await client.complete(claim.task.id, claim.leaseToken, {
-      status: controller.signal.aborted ? "cancelled" : "failed",
-      resultText: "",
-      errorMessage: error instanceof Error ? error.message : "Runner 执行失败",
-      outputTruncated: false,
-      codexThreadId: ""
-    }).catch(() => undefined);
+    await client
+      .complete(claim.task.id, claim.leaseToken, {
+        status: controller.signal.aborted ? "cancelled" : "failed",
+        resultText: "",
+        errorMessage: error instanceof Error ? error.message : "Runner 执行失败",
+        outputTruncated: false,
+        codexThreadId: "",
+      })
+      .catch(() => undefined);
     // 失败可能意味着 CLI 环境变了（账号切换、重新登录、二进制被替换）。
     // 让下一轮心跳强制重新探测：能力该丢就丢、该回就回，不靠 5 分钟 TTL 猜。
     invalidateRunnerCliCache();
@@ -383,8 +485,12 @@ export async function startRunner(config: RunnerConfig, signal: AbortSignal) {
     const started = await tryStartBrowserService();
     browserService = started.service;
     browserError = started.error;
-    if (browserService) console.log(`[GoodJob Runner] 独立浏览器已就绪：${browserService.configuration.url}`);
-    else console.error(`[GoodJob Runner] 独立浏览器不可用，Runner 继续运行（浏览器类任务会缺少受控浏览器）：${browserError}`);
+    if (browserService)
+      console.log(`[GoodJob Runner] 独立浏览器已就绪：${browserService.configuration.url}`);
+    else
+      console.error(
+        `[GoodJob Runner] 独立浏览器不可用，Runner 继续运行（浏览器类任务会缺少受控浏览器）：${browserError}`,
+      );
   }
   let lastHeartbeat = 0;
   let lastBrowserHealth = 0;
@@ -394,14 +500,16 @@ export async function startRunner(config: RunnerConfig, signal: AbortSignal) {
       if (browserService && Date.now() - lastBrowserHealth > 10_000) {
         const [mcpReady, chromeReady] = await Promise.all([
           isBrowserServiceReachable(browserService.configuration),
-          isBrowserCdpReady(browserService.configuration)
+          isBrowserCdpReady(browserService.configuration),
         ]);
         if (!mcpReady || !chromeReady) {
           // 浏览器挂了只回收浏览器，Runner 本体继续跑：workbuddy 任务完全不受影响
           browserError = "独立浏览器服务已停止";
           await browserService.stop().catch(() => undefined);
           browserService = null;
-          console.error("[GoodJob Runner] 独立浏览器已停止，Runner 继续运行（浏览器类任务会缺少受控浏览器）");
+          console.error(
+            "[GoodJob Runner] 独立浏览器已停止，Runner 继续运行（浏览器类任务会缺少受控浏览器）",
+          );
         } else {
           lastBrowserHealth = Date.now();
         }
@@ -411,9 +519,13 @@ export async function startRunner(config: RunnerConfig, signal: AbortSignal) {
           // 心跳必须"零等待"：只读最近一次探测快照，CLI 探测在后台按 TTL 进行。
           // （旧写法 `await runnerIdentity()` 会在探测变慢时把心跳拖过 CRM 的 30s 在线窗口 → 被判离线。）
           // 还没有任何快照（进程刚起来）时才等一次。
-          const identity = cachedRunnerIdentity(config.workspaces) || await runnerIdentity(config.workspaces);
+          const identity =
+            cachedRunnerIdentity(config.workspaces) || (await runnerIdentity(config.workspaces));
           // lastError 同时承载"浏览器能力缺失"与"CLI 探测失败"，让 CRM 能显示这台机器为什么少了某项能力
-          await client.heartbeat({ ...identity, lastError: [browserError, runnerCliIssue()].filter(Boolean).join("；") });
+          await client.heartbeat({
+            ...identity,
+            lastError: [browserError, runnerCliIssue()].filter(Boolean).join("；"),
+          });
           lastHeartbeat = Date.now();
         }
         const handled = await runOneClaim(config, signal, browserService?.configuration.url || "");

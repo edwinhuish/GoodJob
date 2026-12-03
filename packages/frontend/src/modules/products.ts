@@ -30,11 +30,17 @@ function formatProductDate(value?: string): string {
 
 /** 可选数字回填：undefined / null 一律渲染成空串，别把 "undefined" 塞进输入框。 */
 function numText(value?: number | null): string {
-  return value === null || value === undefined || !Number.isFinite(Number(value)) ? "" : String(value);
+  return value === null || value === undefined || !Number.isFinite(Number(value))
+    ? ""
+    : String(value);
 }
 
 /** 「1.2×0.8×0.9 m³」这类体积只在三个外箱尺寸都齐时才算，缺一个就不猜。 */
-function cartonVolumeM3(p: { packLength?: number; packWidth?: number; packHeight?: number }): number | null {
+function cartonVolumeM3(p: {
+  packLength?: number;
+  packWidth?: number;
+  packHeight?: number;
+}): number | null {
   const { packLength: l, packWidth: w, packHeight: h } = p;
   if (!l || !w || !h) return null;
   return (l * w * h) / 1_000_000;
@@ -95,7 +101,9 @@ export async function refreshProductCertAlerts() {
   const badge = qs<HTMLElement>("#productCertAlertsCount");
   if (!badge) return;
   try {
-    const result = await api<{ alerts: ProductCertAlert[]; alertDays?: number }>("/api/tools/products/certificate-alerts");
+    const result = await api<{ alerts: ProductCertAlert[]; alertDays?: number }>(
+      "/api/tools/products/certificate-alerts",
+    );
     const count = (result.alerts || []).length;
     badge.textContent = String(count);
     badge.hidden = count === 0;
@@ -109,33 +117,51 @@ export async function openProductCertAlerts() {
   let alerts: ProductCertAlert[] = [];
   let alertDays = 60;
   try {
-    const result = await api<{ alerts: ProductCertAlert[]; alertDays?: number }>("/api/tools/products/certificate-alerts");
+    const result = await api<{ alerts: ProductCertAlert[]; alertDays?: number }>(
+      "/api/tools/products/certificate-alerts",
+    );
     alerts = result.alerts || [];
     alertDays = Number(result.alertDays) > 0 ? Number(result.alertDays) : 60;
   } catch (err) {
     toast(err instanceof Error ? err.message : "加载证书预警失败", "error");
     return;
   }
-  const rows = alerts.map((cert) => {
-    const expired = cert.state === "expired";
-    const days = cert.daysLeft;
-    const expiryText = expired
-      ? (typeof days === "number" ? `已过期 ${Math.abs(days)} 天` : "已过期")
-      : (typeof days === "number" ? `${days} 天后到期` : "即将到期");
-    const meta = [cert.productName, cert.productModel, cert.certNo ? `证书号 ${cert.certNo}` : "", cert.hasBattery ? "含电池" : ""]
-      .filter(Boolean).map((v) => escapeHtml(String(v))).join(" · ");
-    return `<div class="pc-cert-item${expired ? " pc-cert-expired" : " pc-cert-soon"}">
+  const rows = alerts
+    .map((cert) => {
+      const expired = cert.state === "expired";
+      const days = cert.daysLeft;
+      const expiryText = expired
+        ? typeof days === "number"
+          ? `已过期 ${Math.abs(days)} 天`
+          : "已过期"
+        : typeof days === "number"
+          ? `${days} 天后到期`
+          : "即将到期";
+      const meta = [
+        cert.productName,
+        cert.productModel,
+        cert.certNo ? `证书号 ${cert.certNo}` : "",
+        cert.hasBattery ? "含电池" : "",
+      ]
+        .filter(Boolean)
+        .map((v) => escapeHtml(String(v)))
+        .join(" · ");
+      return `<div class="pc-cert-item${expired ? " pc-cert-expired" : " pc-cert-soon"}">
       <div class="pc-cert-main"><strong>${escapeHtml(cert.name || cert.certType || "证书")}</strong><small>${meta}</small></div>
       <span class="pc-cert-expiry">${escapeHtml(expiryText)}</span>
     </div>`;
-  }).join("");
-  openModal("证书预警", `
+    })
+    .join("");
+  openModal(
+    "证书预警",
+    `
     <div class="pc-cert-alert-list">
       <p class="pc-cert-alert-hint">以下证书已过期或将在 ${alertDays} 天内到期，请提前安排续期，避免影响出货与报关。</p>
       ${rows || `<div class="pc-noresult">暂无即将到期或已过期的证书</div>`}
     </div>`,
     `<button class="btn ghost" data-cert-notify type="button"${alerts.length ? "" : " disabled"}>发送站内提醒</button>` +
-    `<button class="btn" data-modal-close type="button">关闭</button>`);
+      `<button class="btn" data-modal-close type="button">关闭</button>`,
+  );
   qsa("[data-modal-close]").forEach((node) => node.addEventListener("click", closeModal));
   qs<HTMLButtonElement>("[data-cert-notify]")?.addEventListener("click", (event) => {
     void notifyProductCertAlerts(event.currentTarget as HTMLButtonElement);
@@ -147,9 +173,15 @@ async function notifyProductCertAlerts(button: HTMLButtonElement) {
   setButtonPending(button, true, "发送站内提醒", "发送中…");
   try {
     // 后端按批次的 idempotencyKey 去重：sent=false 表示这批提醒已经发过。
-    const result = await api<{ sent: boolean; created: number; deduplicated?: boolean; message?: string }>(
-      "/api/tools/products/certificate-alerts/notify", { method: "POST", body: JSON.stringify({}) }
-    );
+    const result = await api<{
+      sent: boolean;
+      created: number;
+      deduplicated?: boolean;
+      message?: string;
+    }>("/api/tools/products/certificate-alerts/notify", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
     if (result.sent) toast(result.message || "已发送证书到期站内提醒", "ok");
     else toast(result.message || "这批证书到期提醒已发送过，无需重复提醒", "info");
   } catch (err) {
@@ -164,10 +196,14 @@ let productCategoryFilterValue = "";
 
 function productCategoryOptions() {
   const categories = new Map<string, string>();
-  [...state.productCategories, ...state.products.map((product) => product.category)].forEach((value) => {
-    const name = String(value || "").trim().replace(/\s+/g, " ");
-    if (name) categories.set(name.toLocaleLowerCase(), name);
-  });
+  [...state.productCategories, ...state.products.map((product) => product.category)].forEach(
+    (value) => {
+      const name = String(value || "")
+        .trim()
+        .replace(/\s+/g, " ");
+      if (name) categories.set(name.toLocaleLowerCase(), name);
+    },
+  );
   return [...categories.values()].sort((a, b) => a.localeCompare(b, "zh-CN"));
 }
 
@@ -182,7 +218,8 @@ export function renderProducts() {
     if (productCategoryFilterValue && p.category !== productCategoryFilterValue) return false;
     if (curFilter && p.currency !== curFilter) return false;
     if (search) {
-      const hay = `${p.nameZh} ${p.nameEn} ${p.model} ${p.hsCode} ${p.category} ${(p.tags || []).join(" ")}`.toLowerCase();
+      const hay =
+        `${p.nameZh} ${p.nameEn} ${p.model} ${p.hsCode} ${p.category} ${(p.tags || []).join(" ")}`.toLowerCase();
       if (!hay.includes(search)) return false;
     }
     return true;
@@ -191,13 +228,19 @@ export function renderProducts() {
   const categories = productCategoryOptions();
   const rail = qs<HTMLElement>("#productCategoryRail");
   if (rail) {
-    rail.innerHTML = `<button class="pc-cat ${productCategoryFilterValue === "" ? "is-active" : ""}" data-cat="">全部 <i>${all.length}</i></button>` +
-      categories.map((c) => {
-        const n = all.filter((p) => p.category === c).length;
-        return `<button class="pc-cat ${productCategoryFilterValue === c ? "is-active" : ""}" data-cat="${escapeHtml(c)}">${escapeHtml(c)} <i>${n}</i></button>`;
-      }).join("");
+    rail.innerHTML =
+      `<button class="pc-cat ${productCategoryFilterValue === "" ? "is-active" : ""}" data-cat="">全部 <i>${all.length}</i></button>` +
+      categories
+        .map((c) => {
+          const n = all.filter((p) => p.category === c).length;
+          return `<button class="pc-cat ${productCategoryFilterValue === c ? "is-active" : ""}" data-cat="${escapeHtml(c)}">${escapeHtml(c)} <i>${n}</i></button>`;
+        })
+        .join("");
     rail.querySelectorAll<HTMLButtonElement>(".pc-cat").forEach((b) => {
-      b.addEventListener("click", () => { productCategoryFilterValue = b.dataset.cat || ""; renderProducts(); });
+      b.addEventListener("click", () => {
+        productCategoryFilterValue = b.dataset.cat || "";
+        renderProducts();
+      });
     });
   }
 
@@ -205,24 +248,36 @@ export function renderProducts() {
   const curSelect = qs<HTMLSelectElement>("#productCurrencyFilter");
   if (curSelect) {
     const cur = curSelect.value;
-    curSelect.innerHTML = `<option value="">全部币种</option>` + currencies.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    curSelect.innerHTML =
+      `<option value="">全部币种</option>` +
+      currencies.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
     if (currencies.includes(cur)) curSelect.value = cur;
   }
 
   const catList = qs<HTMLElement>("#productCategoryList");
-  if (catList) catList.innerHTML = categories.map((c) => `<option value="${escapeHtml(c)}"></option>`).join("");
+  if (catList)
+    catList.innerHTML = categories
+      .map((c) => `<option value="${escapeHtml(c)}"></option>`)
+      .join("");
 
-  const countEl = qs<HTMLElement>("#productCount"); if (countEl) countEl.textContent = String(all.length);
-  const catCountEl = qs<HTMLElement>("#productCategoryCount"); if (catCountEl) catCountEl.textContent = String(categories.length);
+  const countEl = qs<HTMLElement>("#productCount");
+  if (countEl) countEl.textContent = String(all.length);
+  const catCountEl = qs<HTMLElement>("#productCategoryCount");
+  if (catCountEl) catCountEl.textContent = String(categories.length);
   const spreadEl = qs<HTMLElement>("#productCurrencySpread");
-  if (spreadEl) spreadEl.textContent = currencies.length ? currencies.slice(0, 3).join(" / ") + (currencies.length > 3 ? " …" : "") : "—";
+  if (spreadEl)
+    spreadEl.textContent = currencies.length
+      ? currencies.slice(0, 3).join(" / ") + (currencies.length > 3 ? " …" : "")
+      : "—";
   const valueEl = qs<HTMLElement>("#productValueSum");
   if (valueEl) {
     // 以出现次数最多的币种为主币种，统计其货值合计（避免多币种时只统计到字典序首位的币种）
     const freq: Record<string, number> = {};
     for (const p of all) if (p.currency) freq[p.currency] = (freq[p.currency] || 0) + 1;
     const primary = currencies.slice().sort((a, b) => (freq[b] || 0) - (freq[a] || 0))[0] || "";
-    const sum = all.filter((p) => p.currency === primary).reduce((a, p) => a + (Number(p.price) || 0), 0);
+    const sum = all
+      .filter((p) => p.currency === primary)
+      .reduce((a, p) => a + (Number(p.price) || 0), 0);
     valueEl.textContent = primary ? `${formatNumber(sum)} ${primary}` : "—";
   }
 
@@ -273,16 +328,22 @@ export function renderProducts() {
 
 export function openProductCategoryManager() {
   const categories = productCategoryOptions();
-  const rows = categories.map((category) => {
-    const count = state.products.filter((product) => product.category.toLocaleLowerCase() === category.toLocaleLowerCase()).length;
-    return `<div class="product-category-row">
+  const rows = categories
+    .map((category) => {
+      const count = state.products.filter(
+        (product) => product.category.toLocaleLowerCase() === category.toLocaleLowerCase(),
+      ).length;
+      return `<div class="product-category-row">
       <input value="${escapeHtml(category)}" maxlength="80" data-product-category-input="${escapeHtml(category)}" aria-label="分类名称 ${escapeHtml(category)}">
       <small>${count} 个产品</small>
       <button class="btn btn-sm" type="button" data-product-category-save="${escapeHtml(category)}">保存</button>
       <button class="btn btn-sm danger" type="button" data-product-category-delete="${escapeHtml(category)}">删除</button>
     </div>`;
-  }).join("");
-  openModal("产品分类管理", `
+    })
+    .join("");
+  openModal(
+    "产品分类管理",
+    `
     <div class="product-category-manager">
       <div class="product-category-create">
         <input id="productCategoryNewName" maxlength="80" placeholder="输入新分类名称" autocomplete="off">
@@ -291,27 +352,39 @@ export function openProductCategoryManager() {
       <div class="product-category-list">${rows || `<div class="product-category-empty">暂无分类，可在上方创建第一个分类</div>`}</div>
       <p class="product-category-note">重命名会同步更新该分类下的产品；删除分类只会清空产品的分类归属，不会删除产品。</p>
     </div>
-  `, `<button class="btn primary" data-modal-close type="button">完成</button>`);
-  qs<HTMLButtonElement>("#productCategoryCreateButton")?.addEventListener("click", (event) => void createProductCategory(event.currentTarget as HTMLButtonElement));
+  `,
+    `<button class="btn primary" data-modal-close type="button">完成</button>`,
+  );
+  qs<HTMLButtonElement>("#productCategoryCreateButton")?.addEventListener(
+    "click",
+    (event) => void createProductCategory(event.currentTarget as HTMLButtonElement),
+  );
   qs<HTMLInputElement>("#productCategoryNewName")?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") void createProductCategory(qs<HTMLButtonElement>("#productCategoryCreateButton")!);
+    if (event.key === "Enter")
+      void createProductCategory(qs<HTMLButtonElement>("#productCategoryCreateButton")!);
   });
   qsa<HTMLButtonElement>("[data-product-category-save]").forEach((button) => {
     button.addEventListener("click", () => void renameProductCategory(button));
   });
   qsa<HTMLButtonElement>("[data-product-category-delete]").forEach((button) => {
-    button.addEventListener("click", () => void deleteProductCategory(button.dataset.productCategoryDelete || ""));
+    button.addEventListener(
+      "click",
+      () => void deleteProductCategory(button.dataset.productCategoryDelete || ""),
+    );
   });
 }
 
 async function createProductCategory(button: HTMLButtonElement) {
   const name = qs<HTMLInputElement>("#productCategoryNewName")?.value.trim() || "";
-  if (!name) { toast("请输入分类名称", "error"); return; }
+  if (!name) {
+    toast("请输入分类名称", "error");
+    return;
+  }
   setButtonPending(button, true, "新增分类", "新增中");
   try {
     const result = await api<{ categories: string[] }>("/api/tools/product-categories", {
       method: "POST",
-      body: JSON.stringify({ name })
+      body: JSON.stringify({ name }),
     });
     state.productCategories = result.categories;
     renderProducts();
@@ -325,17 +398,27 @@ async function createProductCategory(button: HTMLButtonElement) {
 
 async function renameProductCategory(button: HTMLButtonElement) {
   const currentName = button.dataset.productCategorySave || "";
-  const input = qsa<HTMLInputElement>("[data-product-category-input]")
-    .find((item) => item.dataset.productCategoryInput === currentName);
+  const input = qsa<HTMLInputElement>("[data-product-category-input]").find(
+    (item) => item.dataset.productCategoryInput === currentName,
+  );
   const name = input?.value.trim() || "";
-  if (!name) { toast("分类名称不能为空", "error"); return; }
-  if (name === currentName) { toast("分类名称没有变化"); return; }
+  if (!name) {
+    toast("分类名称不能为空", "error");
+    return;
+  }
+  if (name === currentName) {
+    toast("分类名称没有变化");
+    return;
+  }
   setButtonPending(button, true, "保存", "保存中");
   try {
-    const result = await api<{ categories: string[]; products: Product[] }>("/api/tools/product-categories", {
-      method: "PATCH",
-      body: JSON.stringify({ currentName, name })
-    });
+    const result = await api<{ categories: string[]; products: Product[] }>(
+      "/api/tools/product-categories",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ currentName, name }),
+      },
+    );
     state.productCategories = result.categories;
     state.products = result.products;
     if (productCategoryFilterValue === currentName) productCategoryFilterValue = name;
@@ -349,20 +432,32 @@ async function renameProductCategory(button: HTMLButtonElement) {
 }
 
 async function deleteProductCategory(name: string) {
-  const count = state.products.filter((product) => product.category.toLocaleLowerCase() === name.toLocaleLowerCase()).length;
+  const count = state.products.filter(
+    (product) => product.category.toLocaleLowerCase() === name.toLocaleLowerCase(),
+  ).length;
   const confirmed = await confirmAction({
     title: "删除产品分类",
     message: `确定删除分类「${name}」吗？`,
-    consequences: [count ? `${count} 个产品将变为未分类` : "该分类将从分类列表移除", "产品资料不会被删除"],
+    consequences: [
+      count ? `${count} 个产品将变为未分类` : "该分类将从分类列表移除",
+      "产品资料不会被删除",
+    ],
     confirmLabel: "删除分类",
-    tone: "warning"
+    tone: "warning",
   });
-  if (!confirmed) { openProductCategoryManager(); return; }
+  if (!confirmed) {
+    openProductCategoryManager();
+    return;
+  }
   try {
-    const result = await api<{ categories: string[]; products: Product[] }>(`/api/tools/product-categories/${encodeURIComponent(name)}`, { method: "DELETE" });
+    const result = await api<{ categories: string[]; products: Product[] }>(
+      `/api/tools/product-categories/${encodeURIComponent(name)}`,
+      { method: "DELETE" },
+    );
     state.productCategories = result.categories;
     state.products = result.products;
-    if (productCategoryFilterValue.toLocaleLowerCase() === name.toLocaleLowerCase()) productCategoryFilterValue = "";
+    if (productCategoryFilterValue.toLocaleLowerCase() === name.toLocaleLowerCase())
+      productCategoryFilterValue = "";
     renderProducts();
     openProductCategoryManager();
     toast(`已删除分类「${name}」`, "success");
@@ -374,7 +469,10 @@ async function deleteProductCategory(name: string) {
 
 function productCardHtml(p: Product): string {
   const selected = state.selectedProductIds.includes(p.id);
-  const tags = (p.tags || []).slice(0, 4).map((t) => `<span class="pc-tag">${escapeHtml(t)}</span>`).join("");
+  const tags = (p.tags || [])
+    .slice(0, 4)
+    .map((t) => `<span class="pc-tag">${escapeHtml(t)}</span>`)
+    .join("");
   return `
   <article class="pc-card" data-product-id="${escapeHtml(p.id)}">
     <label class="pc-check"><input type="checkbox" data-select-product ${selected ? "checked" : ""} aria-label="选择 ${escapeHtml(p.nameZh)}"><span></span></label>
@@ -406,11 +504,26 @@ export function openProductDrawer(p: Product) {
   const inner = qs<HTMLElement>("#productDrawerInner");
   const scrim = qs<HTMLElement>("#productScrim");
   if (!drawer || !inner) return;
-  const tags = (p.tags || []).map((t) => `<span class="pc-tag">${escapeHtml(t)}</span>`).join("") || `<span class="pc-dim">无</span>`;
+  const tags =
+    (p.tags || []).map((t) => `<span class="pc-tag">${escapeHtml(t)}</span>`).join("") ||
+    `<span class="pc-dim">无</span>`;
   const vol = cartonVolumeM3(p);
-  const cartonDim = p.packLength && p.packWidth && p.packHeight ? `${numText(p.packLength)}×${numText(p.packWidth)}×${numText(p.packHeight)} cm` : "";
-  const nwGw = [p.netWeight != null ? `N.W. ${numText(p.netWeight)} kg` : "", p.packWeight != null ? `G.W. ${numText(p.packWeight)} kg` : ""].filter(Boolean).join(" · ");
-  const ctn = [p.unitsPerCarton != null ? `${numText(p.unitsPerCarton)} pcs/ctn` : "", vol != null ? `${vol.toFixed(3)} m³/ctn` : ""].filter(Boolean).join(" · ");
+  const cartonDim =
+    p.packLength && p.packWidth && p.packHeight
+      ? `${numText(p.packLength)}×${numText(p.packWidth)}×${numText(p.packHeight)} cm`
+      : "";
+  const nwGw = [
+    p.netWeight != null ? `N.W. ${numText(p.netWeight)} kg` : "",
+    p.packWeight != null ? `G.W. ${numText(p.packWeight)} kg` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const ctn = [
+    p.unitsPerCarton != null ? `${numText(p.unitsPerCarton)} pcs/ctn` : "",
+    vol != null ? `${vol.toFixed(3)} m³/ctn` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const hasSpec = Boolean(p.sku || p.material || p.color || p.sizeSpec || nwGw || cartonDim || ctn);
   const specRows = [
     p.sku ? `<div><dt>SKU / 货号</dt><dd class="pc-mono">${escapeHtml(p.sku)}</dd></div>` : "",
@@ -419,8 +532,10 @@ export function openProductDrawer(p: Product) {
     p.sizeSpec ? `<div><dt>产品尺寸</dt><dd>${escapeHtml(p.sizeSpec)}</dd></div>` : "",
     nwGw ? `<div><dt>净重 / 毛重</dt><dd class="pc-mono">${nwGw}</dd></div>` : "",
     cartonDim ? `<div><dt>外箱尺寸</dt><dd class="pc-mono">${cartonDim}</dd></div>` : "",
-    ctn ? `<div><dt>装箱 / 体积</dt><dd class="pc-mono">${ctn}</dd></div>` : ""
-  ].filter(Boolean).join("");
+    ctn ? `<div><dt>装箱 / 体积</dt><dd class="pc-mono">${ctn}</dd></div>` : "",
+  ]
+    .filter(Boolean)
+    .join("");
   inner.innerHTML = `
     <header class="pc-drawer-head">
       <div>
@@ -469,8 +584,14 @@ export function openProductDrawer(p: Product) {
   drawer.setAttribute("aria-hidden", "false");
   if (scrim) scrim.hidden = false;
   qs<HTMLElement>("#productDrawerClose")?.addEventListener("click", closeProductDrawer);
-  qs<HTMLElement>("#productDrawerEdit")?.addEventListener("click", () => { closeProductDrawer(); openProductModal(p); });
-  qs<HTMLElement>("#productDrawerDelete")?.addEventListener("click", () => { closeProductDrawer(); if (p.id) void deleteProduct(p.id); });
+  qs<HTMLElement>("#productDrawerEdit")?.addEventListener("click", () => {
+    closeProductDrawer();
+    openProductModal(p);
+  });
+  qs<HTMLElement>("#productDrawerDelete")?.addEventListener("click", () => {
+    closeProductDrawer();
+    if (p.id) void deleteProduct(p.id);
+  });
   scrim?.addEventListener("click", closeProductDrawer, { once: true });
   bindProductAssets(p);
 }
@@ -510,7 +631,11 @@ function canManageProduct(): boolean {
 }
 
 /** 直传一个文件到产品语境，返回 fileId。协议见后端 routes/files.ts 的 POST /api/files。 */
-async function uploadProductFile(productId: string, kind: "certificate" | "product_photo", file: File): Promise<string> {
+async function uploadProductFile(
+  productId: string,
+  kind: "certificate" | "product_photo",
+  file: File,
+): Promise<string> {
   const csrfToken = cookieValue("gj_csrf");
   const query = new URLSearchParams({ contextType: "product", contextId: productId, kind });
   const response = await fetch(`/api/files?${query.toString()}`, {
@@ -520,18 +645,23 @@ async function uploadProductFile(productId: string, kind: "certificate" | "produ
       "content-type": "application/octet-stream",
       "x-file-name": encodeURIComponent(file.name),
       "x-file-type": file.type || "application/octet-stream",
-      ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+      ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
     },
-    body: await file.arrayBuffer()
+    body: await file.arrayBuffer(),
   });
-  const body = await response.json().catch(() => ({ message: "上传失败" })) as { file?: { id?: string }; message?: string };
+  const body = (await response.json().catch(() => ({ message: "上传失败" }))) as {
+    file?: { id?: string };
+    message?: string;
+  };
   if (!response.ok) throw new Error(body.message || "上传失败");
   if (!body.file?.id) throw new Error("上传成功但没有拿到文件号，请重试");
   return body.file.id;
 }
 
 function certMetaText(cert: ProductCertificate): string {
-  return [cert.certType, cert.certNo, cert.issuer].filter((v): v is string => Boolean(v && v.trim())).join(" · ");
+  return [cert.certType, cert.certNo, cert.issuer]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .join(" · ");
 }
 
 async function loadProductAssets(productId: string) {
@@ -539,23 +669,38 @@ async function loadProductAssets(productId: string) {
   const certEl = qs<HTMLElement>("#productCertList");
   try {
     const [certResp, photoResp] = await Promise.all([
-      api<{ certificates: ProductCertificate[] }>(`/api/tools/products/${encodeURIComponent(productId)}/certificates`),
-      api<{ photos: ProductPhotoFile[] }>(`/api/tools/products/${encodeURIComponent(productId)}/photos`)
+      api<{ certificates: ProductCertificate[] }>(
+        `/api/tools/products/${encodeURIComponent(productId)}/certificates`,
+      ),
+      api<{ photos: ProductPhotoFile[] }>(
+        `/api/tools/products/${encodeURIComponent(productId)}/photos`,
+      ),
     ]);
     if (photosEl) {
       const photos = (photoResp.photos || []).filter((f) => f.id);
       const canDel = canManageProduct();
       photosEl.innerHTML = photos.length
-        ? photos.map((f) => `<span class="pc-asset-photo"><a href="/api/files/${encodeURIComponent(f.id)}/preview" target="_blank" rel="noopener" title="${escapeHtml(f.name)}"><img src="/api/files/${encodeURIComponent(f.id)}/raw" alt="${escapeHtml(f.name)}" loading="lazy"></a>${canDel ? `<button class="pc-asset-del" type="button" data-photo-delete="${escapeHtml(f.id)}" title="删除图片">×</button>` : ""}</span>`).join("")
+        ? photos
+            .map(
+              (f) =>
+                `<span class="pc-asset-photo"><a href="/api/files/${encodeURIComponent(f.id)}/preview" target="_blank" rel="noopener" title="${escapeHtml(f.name)}"><img src="/api/files/${encodeURIComponent(f.id)}/raw" alt="${escapeHtml(f.name)}" loading="lazy"></a>${canDel ? `<button class="pc-asset-del" type="button" data-photo-delete="${escapeHtml(f.id)}" title="删除图片">×</button>` : ""}</span>`,
+            )
+            .join("")
         : `<span class="pc-dim">暂无产品图片</span>`;
       qsa<HTMLButtonElement>("[data-photo-delete]", photosEl).forEach((btn) => {
         btn.addEventListener("click", async () => {
           const fileId = btn.dataset.photoDelete || "";
           if (!fileId) return;
-          if (!await confirmAction({ title: "删除图片", message: "确认从产品素材中移除这张图片？" })) return;
+          if (
+            !(await confirmAction({ title: "删除图片", message: "确认从产品素材中移除这张图片？" }))
+          )
+            return;
           btn.disabled = true;
           try {
-            await api(`/api/tools/products/${encodeURIComponent(productId)}/photos/${encodeURIComponent(fileId)}`, { method: "DELETE" });
+            await api(
+              `/api/tools/products/${encodeURIComponent(productId)}/photos/${encodeURIComponent(fileId)}`,
+              { method: "DELETE" },
+            );
             toast("已删除图片");
             await loadProductAssets(productId);
           } catch (error) {
@@ -568,32 +713,49 @@ async function loadProductAssets(productId: string) {
     if (certEl) {
       const certs = certResp.certificates || [];
       certEl.innerHTML = certs.length
-        ? certs.map((c) => {
-          const canDel = canManageProduct();
-          const fileLink = c.fileId
-            ? `<a class="pc-cert-file" href="/api/files/${encodeURIComponent(c.fileId)}/raw" target="_blank" rel="noopener">${escapeHtml(c.fileName || "查看附件")}</a>`
-            : `<span class="pc-dim">无附件</span>`;
-          const dates = [c.issuedAt ? `发证 ${formatProductDate(c.issuedAt)}` : "", c.expiresAt ? `到期 ${formatProductDate(c.expiresAt)}` : ""].filter(Boolean).join(" · ");
-          const expiryText = c.state === "expired"
-            ? `已过期 ${Math.abs(c.daysLeft ?? 0)} 天`
-            : c.state === "soon"
-              ? `${c.daysLeft ?? 0} 天后到期`
-              : "";
-          const stateClass = c.state === "expired" ? " pc-cert-expired" : c.state === "soon" ? " pc-cert-soon" : "";
-          return `<div class="pc-cert-item${stateClass}" data-cert-id="${escapeHtml(c.id)}">
+        ? certs
+            .map((c) => {
+              const canDel = canManageProduct();
+              const fileLink = c.fileId
+                ? `<a class="pc-cert-file" href="/api/files/${encodeURIComponent(c.fileId)}/raw" target="_blank" rel="noopener">${escapeHtml(c.fileName || "查看附件")}</a>`
+                : `<span class="pc-dim">无附件</span>`;
+              const dates = [
+                c.issuedAt ? `发证 ${formatProductDate(c.issuedAt)}` : "",
+                c.expiresAt ? `到期 ${formatProductDate(c.expiresAt)}` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              const expiryText =
+                c.state === "expired"
+                  ? `已过期 ${Math.abs(c.daysLeft ?? 0)} 天`
+                  : c.state === "soon"
+                    ? `${c.daysLeft ?? 0} 天后到期`
+                    : "";
+              const stateClass =
+                c.state === "expired"
+                  ? " pc-cert-expired"
+                  : c.state === "soon"
+                    ? " pc-cert-soon"
+                    : "";
+              return `<div class="pc-cert-item${stateClass}" data-cert-id="${escapeHtml(c.id)}">
             <div class="pc-cert-main"><strong>${escapeHtml(c.name)}</strong>${certMetaText(c) ? `<small>${escapeHtml(certMetaText(c))}</small>` : ""}${dates ? `<small class="pc-cert-dates">${escapeHtml(dates)}</small>` : ""}${expiryText ? `<small class="pc-cert-expiry">${escapeHtml(expiryText)}</small>` : ""}</div>
             <div class="pc-cert-side">${fileLink}${canDel ? `<button class="pc-iconbtn ghost" type="button" data-cert-delete="${escapeHtml(c.id)}">删除</button>` : ""}</div>
           </div>`;
-        }).join("")
+            })
+            .join("")
         : `<span class="pc-dim">暂无证书</span>`;
       qsa<HTMLButtonElement>("[data-cert-delete]", certEl).forEach((btn) => {
         btn.addEventListener("click", async () => {
           const certId = btn.dataset.certDelete || "";
           if (!certId) return;
-          if (!await confirmAction({ title: "删除证书", message: "确认删除这份证书记录？" })) return;
+          if (!(await confirmAction({ title: "删除证书", message: "确认删除这份证书记录？" })))
+            return;
           btn.disabled = true;
           try {
-            await api(`/api/tools/products/${encodeURIComponent(productId)}/certificates/${encodeURIComponent(certId)}`, { method: "DELETE" });
+            await api(
+              `/api/tools/products/${encodeURIComponent(productId)}/certificates/${encodeURIComponent(certId)}`,
+              { method: "DELETE" },
+            );
             toast("已删除证书");
             await loadProductAssets(productId);
           } catch (error) {
@@ -604,8 +766,10 @@ async function loadProductAssets(productId: string) {
       });
     }
   } catch (error) {
-    if (photosEl) photosEl.innerHTML = `<span class="pc-dim">${escapeHtml((error as Error).message || "加载失败")}</span>`;
-    if (certEl) certEl.innerHTML = `<span class="pc-dim">${escapeHtml((error as Error).message || "加载失败")}</span>`;
+    if (photosEl)
+      photosEl.innerHTML = `<span class="pc-dim">${escapeHtml((error as Error).message || "加载失败")}</span>`;
+    if (certEl)
+      certEl.innerHTML = `<span class="pc-dim">${escapeHtml((error as Error).message || "加载失败")}</span>`;
   }
 }
 
@@ -635,20 +799,28 @@ function bindProductAssets(p: Product) {
   const certButton = qs<HTMLButtonElement>("#productCertUpload");
   certButton?.addEventListener("click", () => {
     const name = (certNameInput?.value || "").trim();
-    if (!name) { toast("请先填写证书名称", "error"); certNameInput?.focus(); return; }
+    if (!name) {
+      toast("请先填写证书名称", "error");
+      certNameInput?.focus();
+      return;
+    }
     certFileInput?.click();
   });
   certFileInput?.addEventListener("change", async () => {
     const file = certFileInput.files?.[0];
     if (!file) return;
     const name = (certNameInput?.value || "").trim();
-    if (!name) { toast("请先填写证书名称", "error"); certFileInput.value = ""; return; }
+    if (!name) {
+      toast("请先填写证书名称", "error");
+      certFileInput.value = "";
+      return;
+    }
     setButtonPending(certButton, true, "上传证书", "上传中…");
     try {
       const fileId = await uploadProductFile(p.id, "certificate", file);
       await api(`/api/tools/products/${encodeURIComponent(p.id)}/certificates`, {
         method: "POST",
-        body: JSON.stringify({ name, fileId })
+        body: JSON.stringify({ name, fileId }),
       });
       toast("已添加证书");
       if (certNameInput) certNameInput.value = "";
@@ -665,7 +837,10 @@ function bindProductAssets(p: Product) {
 function closeProductDrawer() {
   const drawer = qs<HTMLElement>("#productDrawer");
   const scrim = qs<HTMLElement>("#productScrim");
-  if (drawer) { drawer.classList.remove("is-open"); drawer.setAttribute("aria-hidden", "true"); }
+  if (drawer) {
+    drawer.classList.remove("is-open");
+    drawer.setAttribute("aria-hidden", "true");
+  }
   if (scrim) scrim.hidden = true;
 }
 
@@ -685,7 +860,10 @@ export function openProductModal(product?: Product) {
   const modal = qs<HTMLElement>("#productModal");
   const title = qs<HTMLElement>("#productModalTitle");
   if (title) title.textContent = product ? "编辑产品" : "新增产品";
-  const set = (sel: string, val: string) => { const el = qs<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(sel); if (el) el.value = val || ""; };
+  const set = (sel: string, val: string) => {
+    const el = qs<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(sel);
+    if (el) el.value = val || "";
+  };
   set("#productNameZh", product?.nameZh || "");
   set("#productNameEn", product?.nameEn || "");
   set("#productModel", product?.model || "");
@@ -724,12 +902,22 @@ export function closeProductModal() {
 
 export async function saveProduct() {
   const nameZh = (qs<HTMLInputElement>("#productNameZh")?.value || "").trim();
-  if (!nameZh) { toast("请填写中文品名", "error"); return; }
+  if (!nameZh) {
+    toast("请填写中文品名", "error");
+    return;
+  }
   const priceRaw = (qs<HTMLInputElement>("#productPrice")?.value || "").trim();
   const price = priceRaw === "" ? 0 : Number(priceRaw);
-  if (isNaN(price) || price < 0) { toast("单价需为非负数字", "error"); return; }
-  const get = (sel: string) => (qs<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(sel)?.value || "").trim();
-  const tags = get("#productTags").split(",").map((t) => t.trim()).filter(Boolean);
+  if (isNaN(price) || price < 0) {
+    toast("单价需为非负数字", "error");
+    return;
+  }
+  const get = (sel: string) =>
+    (qs<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(sel)?.value || "").trim();
+  const tags = get("#productTags")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
   // 重量 / 外箱尺寸 / 装箱数：空 → null（明确「清空」），非法 → 拦下。
   // 传 null 而不是不传，后端才知道是「用户清空了」而不是「这次没改这个字段」。
   const numFields: Array<[string, string, boolean]> = [
@@ -738,21 +926,31 @@ export async function saveProduct() {
     ["#productPackLength", "外箱长", false],
     ["#productPackWidth", "外箱宽", false],
     ["#productPackHeight", "外箱高", false],
-    ["#productUnitsPerCarton", "每箱装箱数", true]
+    ["#productUnitsPerCarton", "每箱装箱数", true],
   ];
   const nums: Record<string, number | null> = {};
   for (const [sel, label, isInteger] of numFields) {
     const raw = get(sel);
-    if (raw === "") { nums[sel] = null; continue; }
+    if (raw === "") {
+      nums[sel] = null;
+      continue;
+    }
     const n = Number(raw);
-    if (!Number.isFinite(n) || n < 0) { toast(`${label}需为不小于 0 的数字`, "error"); return; }
+    if (!Number.isFinite(n) || n < 0) {
+      toast(`${label}需为不小于 0 的数字`, "error");
+      return;
+    }
     nums[sel] = isInteger ? Math.round(n) : n;
   }
   let imageUrl = get("#productImageUrl");
   const imageFile = qs<HTMLInputElement>("#productImageFile")?.files?.[0];
   if (imageFile) {
-    try { imageUrl = (await uploadDocumentImage(imageFile, "product")).imageUrl; }
-    catch (error) { toast(error instanceof Error ? error.message : "产品图片上传失败", "error"); return; }
+    try {
+      imageUrl = (await uploadDocumentImage(imageFile, "product")).imageUrl;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "产品图片上传失败", "error");
+      return;
+    }
   }
   const payload = {
     id: editingProductId || undefined,
@@ -778,49 +976,72 @@ export async function saveProduct() {
     packHeight: nums["#productPackHeight"],
     unitsPerCarton: nums["#productUnitsPerCarton"],
     hasBattery: Boolean(qs<HTMLInputElement>("#productHasBattery")?.checked),
-    imageUrl
+    imageUrl,
   };
   const btn = qs<HTMLButtonElement>("#productSaveButton");
   const wasEditing = Boolean(editingProductId);
-  if (btn) { btn.disabled = true; btn.textContent = "保存中…"; }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "保存中…";
+  }
   try {
-    const result = await api<{ product: Product; products: Product[]; categories: string[] }>("/api/tools/products", {
-      method: "POST",
-      body: JSON.stringify(payload)
-    });
+    const result = await api<{ product: Product; products: Product[]; categories: string[] }>(
+      "/api/tools/products",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
     state.products = result.products || [];
     state.productCategories = result.categories || state.productCategories;
     closeProductModal();
     renderProducts();
     toast(wasEditing ? "已更新产品" : "已新增产品", "ok");
     void recordLog({
-      level: "success", category: "product", action: wasEditing ? "update_product" : "create_product",
+      level: "success",
+      category: "product",
+      action: wasEditing ? "update_product" : "create_product",
       message: `${wasEditing ? "更新" : "新增"}产品「${payload.nameZh}」`,
-      meta: { id: result.product?.id, nameZh: payload.nameZh, category: payload.category }
+      meta: { id: result.product?.id, nameZh: payload.nameZh, category: payload.category },
     });
   } catch (err) {
     toast(err instanceof Error ? err.message : "保存失败", "error");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "保存"; }
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "保存";
+    }
   }
 }
 
 export async function deleteProduct(id: string) {
   const product = state.products.find((p) => p.id === id);
-  if (!await confirmAction({
-    title: "删除产品",
-    message: `将删除产品「${product?.nameZh || "未命名"}」。`,
-    consequences: ["产品资料将从产品库移除", "此操作无法撤销"],
-    confirmLabel: "删除产品"
-  })) return;
+  if (
+    !(await confirmAction({
+      title: "删除产品",
+      message: `将删除产品「${product?.nameZh || "未命名"}」。`,
+      consequences: ["产品资料将从产品库移除", "此操作无法撤销"],
+      confirmLabel: "删除产品",
+    }))
+  )
+    return;
   try {
-    const result = await api<{ products: Product[]; categories: string[] }>(`/api/tools/products/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const result = await api<{ products: Product[]; categories: string[] }>(
+      `/api/tools/products/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
     state.products = result.products || state.products.filter((p) => p.id !== id);
     state.productCategories = result.categories || state.productCategories;
     closeProductModal();
     renderProducts();
     toast("已删除产品", "ok");
-    void recordLog({ level: "warning", category: "product", action: "delete_product", message: `删除产品「${product?.nameZh || "未命名"}」`, meta: { id } });
+    void recordLog({
+      level: "warning",
+      category: "product",
+      action: "delete_product",
+      message: `删除产品「${product?.nameZh || "未命名"}」`,
+      meta: { id },
+    });
   } catch (err) {
     toast(err instanceof Error ? err.message : "删除失败", "error");
   }
@@ -833,20 +1054,26 @@ export async function bulkDeleteProducts() {
     return;
   }
   const names = state.products.filter((p) => ids.includes(p.id)).map((p) => p.nameZh);
-  if (!await confirmAction({
-    title: `批量删除 ${ids.length} 个产品`,
-    message: "产品将从产品库中永久移除。",
-    detail: `${names.slice(0, 6).join("、")}${names.length > 6 ? `等 ${ids.length} 个` : ""}`,
-    consequences: ["选中的产品资料会被删除", "此操作无法撤销"],
-    confirmLabel: `删除 ${ids.length} 个产品`,
-    verificationText: String(ids.length)
-  })) return;
+  if (
+    !(await confirmAction({
+      title: `批量删除 ${ids.length} 个产品`,
+      message: "产品将从产品库中永久移除。",
+      detail: `${names.slice(0, 6).join("、")}${names.length > 6 ? `等 ${ids.length} 个` : ""}`,
+      consequences: ["选中的产品资料会被删除", "此操作无法撤销"],
+      confirmLabel: `删除 ${ids.length} 个产品`,
+      verificationText: String(ids.length),
+    }))
+  )
+    return;
   const button = qs<HTMLButtonElement>("#productBulkDelete");
   try {
     setButtonPending(button, true, "删除", `正在删除 ${ids.length} 个`);
     let products = state.products;
     for (const id of ids) {
-      const result = await api<{ products: Product[]; categories: string[] }>(`/api/tools/products/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const result = await api<{ products: Product[]; categories: string[] }>(
+        `/api/tools/products/${encodeURIComponent(id)}`,
+        { method: "DELETE" },
+      );
       if (result.products) products = result.products;
       if (result.categories) state.productCategories = result.categories;
     }
@@ -854,7 +1081,13 @@ export async function bulkDeleteProducts() {
     state.selectedProductIds = [];
     renderProducts();
     toast(`已删除 ${ids.length} 个产品`, "ok");
-    void recordLog({ level: "warning", category: "product", action: "bulk_delete_product", message: `批量删除 ${ids.length} 个产品`, meta: { count: ids.length } });
+    void recordLog({
+      level: "warning",
+      category: "product",
+      action: "bulk_delete_product",
+      message: `批量删除 ${ids.length} 个产品`,
+      meta: { count: ids.length },
+    });
   } catch (err) {
     toast(err instanceof Error ? err.message : "批量删除失败", "error");
   } finally {
@@ -871,10 +1104,13 @@ export const COURIER_MAP: Record<string, { label: string; url: string }> = {
   yunda: { label: "韵达 Yunda", url: "https://www.yundaex.com/query?code={code}" },
   jd: { label: "京东物流 JD", url: "https://www.jd.com/order/track?waybillCode={code}" },
   ems: { label: "EMS 邮政", url: "https://www.ems.com.cn/query?mailNum={code}" },
-  dhl: { label: "DHL", url: "https://www.dhl.com/cn-zh/home/tracking/tracking-parcel.html?tracking-id={code}" },
+  dhl: {
+    label: "DHL",
+    url: "https://www.dhl.com/cn-zh/home/tracking/tracking-parcel.html?tracking-id={code}",
+  },
   fedex: { label: "FedEx", url: "https://www.fedex.com/fedextrack/?trknbr={code}" },
   ups: { label: "UPS", url: "https://www.ups.com/track?tracknum={code}" },
-  tt: { label: "17TRACK 通用", url: "https://www.17track.net/zh-cn/track?nums={code}" }
+  tt: { label: "17TRACK 通用", url: "https://www.17track.net/zh-cn/track?nums={code}" },
 };
 
 export const SHIPMENT_STATUS_LABEL: Record<string, string> = {
@@ -882,5 +1118,5 @@ export const SHIPMENT_STATUS_LABEL: Record<string, string> = {
   shipped: "已发货",
   in_transit: "运输中",
   delivered: "已签收",
-  exception: "异常"
+  exception: "异常",
 };

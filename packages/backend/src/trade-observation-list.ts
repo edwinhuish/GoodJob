@@ -1,9 +1,4 @@
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  timingSafeEqual
-} from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { CrmStore } from "./store.js";
 import type { MarketTradeObservation, SessionUser } from "./types.js";
@@ -26,74 +21,82 @@ const optionalFilter = (max: number, pattern?: RegExp) => {
 
 const publicPeriodSchema = z.string().regex(/^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/);
 
-const querySchema = z.object({
-  providerId: optionalFilter(80, /^[A-Za-z0-9._-]+$/),
-  reporterCode: optionalFilter(16, /^[A-Za-z0-9._-]+$/),
-  partnerCode: optionalFilter(16, /^[A-Za-z0-9._-]+$/),
-  flow: z.enum(["import", "export"]).optional(),
-  classification: optionalFilter(40, /^[A-Za-z0-9._-]+$/),
-  commodityCode: optionalFilter(32, /^[A-Za-z0-9._-]+$/),
-  periodType: z.enum(["annual", "monthly"]).optional(),
-  period: publicPeriodSchema.optional(),
-  periodFrom: publicPeriodSchema.optional(),
-  periodTo: publicPeriodSchema.optional(),
-  cursor: z.string().trim().min(1).max(2048).optional(),
-  limit: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT)
-}).strict().superRefine((value, context) => {
-  const hasFrom = Boolean(value.periodFrom);
-  const hasTo = Boolean(value.periodTo);
-  if (hasFrom !== hasTo) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: hasFrom ? ["periodTo"] : ["periodFrom"],
-      message: "periodFrom 和 periodTo 必须同时提供"
-    });
-  }
-  if (value.period && (hasFrom || hasTo)) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["period"],
-      message: "period 不能与 periodFrom/periodTo 同时使用"
-    });
-  }
-  const periods = [value.period, value.periodFrom, value.periodTo].filter(
-    (item): item is string => Boolean(item)
-  );
-  const inferredTypes = new Set(periods.map(publicPeriodType));
-  if (inferredTypes.size > 1) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["periodFrom"],
-      message: "期间筛选必须全部为年度或全部为月度"
-    });
-  }
-  const inferredType = periods.length ? publicPeriodType(periods[0]!) : null;
-  if (value.periodType && inferredType && value.periodType !== inferredType) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["periodType"],
-      message: "periodType 与期间格式不一致"
-    });
-  }
-  if (value.periodFrom && value.periodTo
-    && internalPeriod(value.periodFrom) > internalPeriod(value.periodTo)) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["periodFrom"],
-      message: "periodFrom 不能晚于 periodTo"
-    });
-  }
-});
+const querySchema = z
+  .object({
+    providerId: optionalFilter(80, /^[A-Za-z0-9._-]+$/),
+    reporterCode: optionalFilter(16, /^[A-Za-z0-9._-]+$/),
+    partnerCode: optionalFilter(16, /^[A-Za-z0-9._-]+$/),
+    flow: z.enum(["import", "export"]).optional(),
+    classification: optionalFilter(40, /^[A-Za-z0-9._-]+$/),
+    commodityCode: optionalFilter(32, /^[A-Za-z0-9._-]+$/),
+    periodType: z.enum(["annual", "monthly"]).optional(),
+    period: publicPeriodSchema.optional(),
+    periodFrom: publicPeriodSchema.optional(),
+    periodTo: publicPeriodSchema.optional(),
+    cursor: z.string().trim().min(1).max(2048).optional(),
+    limit: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    const hasFrom = Boolean(value.periodFrom);
+    const hasTo = Boolean(value.periodTo);
+    if (hasFrom !== hasTo) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: hasFrom ? ["periodTo"] : ["periodFrom"],
+        message: "periodFrom 和 periodTo 必须同时提供",
+      });
+    }
+    if (value.period && (hasFrom || hasTo)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["period"],
+        message: "period 不能与 periodFrom/periodTo 同时使用",
+      });
+    }
+    const periods = [value.period, value.periodFrom, value.periodTo].filter(
+      (item): item is string => Boolean(item),
+    );
+    const inferredTypes = new Set(periods.map(publicPeriodType));
+    if (inferredTypes.size > 1) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["periodFrom"],
+        message: "期间筛选必须全部为年度或全部为月度",
+      });
+    }
+    const inferredType = periods.length ? publicPeriodType(periods[0]!) : null;
+    if (value.periodType && inferredType && value.periodType !== inferredType) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["periodType"],
+        message: "periodType 与期间格式不一致",
+      });
+    }
+    if (
+      value.periodFrom &&
+      value.periodTo &&
+      internalPeriod(value.periodFrom) > internalPeriod(value.periodTo)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["periodFrom"],
+        message: "periodFrom 不能晚于 periodTo",
+      });
+    }
+  });
 
-const cursorPayloadSchema = z.object({
-  v: z.literal(CURSOR_VERSION),
-  filterFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-  datasetFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-  sort: z.literal(CURSOR_SORT),
-  periodSortKey: z.string().min(1).max(40),
-  createdAt: z.string().datetime(),
-  id: z.string().min(1).max(100)
-}).strict();
+const cursorPayloadSchema = z
+  .object({
+    v: z.literal(CURSOR_VERSION),
+    filterFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    datasetFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    sort: z.literal(CURSOR_SORT),
+    periodSortKey: z.string().min(1).max(40),
+    createdAt: z.string().datetime(),
+    id: z.string().min(1).max(100),
+  })
+  .strict();
 
 type ParsedQuery = z.infer<typeof querySchema>;
 type CursorPayload = z.infer<typeof cursorPayloadSchema>;
@@ -123,7 +126,7 @@ export class TradeObservationListRequestError extends Error {
 }
 
 export function tradeObservationListMetadata(
-  campaignContractMode: "compat_v1" | "formal_v1" = "compat_v1"
+  campaignContractMode: "compat_v1" | "formal_v1" = "compat_v1",
 ) {
   return {
     campaignContractMode,
@@ -131,7 +134,7 @@ export function tradeObservationListMetadata(
     observationScope: "campaign_current_observations",
     dataScope: "country_trade_statistics",
     absenceMeaning: "not_observed_not_zero",
-    sort: CURSOR_SORT
+    sort: CURSOR_SORT,
   } as const;
 }
 
@@ -165,9 +168,7 @@ function storedPeriodType(value: string): PeriodType {
 }
 
 function publicPeriod(value: string) {
-  return storedPeriodType(value) === "monthly"
-    ? `${value.slice(0, 4)}-${value.slice(4)}`
-    : value;
+  return storedPeriodType(value) === "monthly" ? `${value.slice(0, 4)}-${value.slice(4)}` : value;
 }
 
 function normalizedFilters(query: ParsedQuery): NormalizedFilters {
@@ -186,7 +187,7 @@ function normalizedFilters(query: ParsedQuery): NormalizedFilters {
     periodType: query.periodType || inferredType,
     period: query.period || null,
     periodFrom: query.periodFrom || null,
-    periodTo: query.periodTo || null
+    periodTo: query.periodTo || null,
   };
 }
 
@@ -224,9 +225,9 @@ function datasetFingerprint(observations: MarketTradeObservation[]) {
         adapterVersion: item.adapterVersion,
         sourceRevision: item.sourceRevision,
         observedAt: item.observedAt,
-        createdAt: item.createdAt
+        createdAt: item.createdAt,
       }))
-      .sort((left, right) => left.id.localeCompare(right.id))
+      .sort((left, right) => left.id.localeCompare(right.id)),
   );
 }
 
@@ -250,39 +251,48 @@ function encodeCursor(payload: CursorPayload, context: string) {
 function validSignature(actual: string, expected: string) {
   const actualBuffer = Buffer.from(actual, "utf8");
   const expectedBuffer = Buffer.from(expected, "utf8");
-  return actualBuffer.length === expectedBuffer.length
-    && timingSafeEqual(actualBuffer, expectedBuffer);
+  return (
+    actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer)
+  );
 }
 
 function decodeCursor(value: string, context: string) {
   const [encodedPayload, signature, ...rest] = value.split(".");
-  if (!encodedPayload || !signature || rest.length
-    || !validSignature(signature, cursorSignature(encodedPayload, context))) {
+  if (
+    !encodedPayload ||
+    !signature ||
+    rest.length ||
+    !validSignature(signature, cursorSignature(encodedPayload, context))
+  ) {
     throw new TradeObservationListRequestError(
       "TRADE_OBSERVATION_CURSOR_INVALID",
-      "分页游标无效、已过期或不属于当前查询"
+      "分页游标无效、已过期或不属于当前查询",
     );
   }
   try {
     return cursorPayloadSchema.parse(
-      JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8"))
+      JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8")),
     );
   } catch {
     throw new TradeObservationListRequestError(
       "TRADE_OBSERVATION_CURSOR_INVALID",
-      "分页游标无效、已过期或不属于当前查询"
+      "分页游标无效、已过期或不属于当前查询",
     );
   }
 }
 
 function matchesFilters(item: MarketTradeObservation, filters: NormalizedFilters) {
   const itemPeriodType = storedPeriodType(item.period);
-  if (filters.providerId && item.providerId.toLocaleLowerCase() !== filters.providerId) return false;
+  if (filters.providerId && item.providerId.toLocaleLowerCase() !== filters.providerId)
+    return false;
   if (filters.reporterCode && item.reporterCode !== filters.reporterCode) return false;
   if (filters.partnerCode && item.partnerCode !== filters.partnerCode) return false;
-  if (filters.flow && item.tradeFlow !== (filters.flow === "import" ? "IMPORT" : "EXPORT")) return false;
-  if (filters.classification && item.classification.toUpperCase() !== filters.classification) return false;
-  if (filters.commodityCode && item.commodityCode.toUpperCase() !== filters.commodityCode) return false;
+  if (filters.flow && item.tradeFlow !== (filters.flow === "import" ? "IMPORT" : "EXPORT"))
+    return false;
+  if (filters.classification && item.classification.toUpperCase() !== filters.classification)
+    return false;
+  if (filters.commodityCode && item.commodityCode.toUpperCase() !== filters.commodityCode)
+    return false;
   if (filters.periodType && itemPeriodType !== filters.periodType) return false;
   if (filters.period && item.period !== internalPeriod(filters.period)) return false;
   if (filters.periodFrom && item.period < internalPeriod(filters.periodFrom)) return false;
@@ -291,9 +301,7 @@ function matchesFilters(item: MarketTradeObservation, filters: NormalizedFilters
 }
 
 function periodSortKey(item: MarketTradeObservation) {
-  return storedPeriodType(item.period) === "unknown"
-    ? `0:${item.period}`
-    : `1:${item.period}`;
+  return storedPeriodType(item.period) === "unknown" ? `0:${item.period}` : `1:${item.period}`;
 }
 
 function compareObservations(left: MarketTradeObservation, right: MarketTradeObservation) {
@@ -357,7 +365,7 @@ function publicObservation(item: MarketTradeObservation) {
     adapterVersion: item.adapterVersion,
     sourceRevision: item.sourceRevision || null,
     observedAt: item.observedAt,
-    createdAt: item.createdAt
+    createdAt: item.createdAt,
   };
 }
 
@@ -375,38 +383,45 @@ export function listTradeObservations(input: {
   const filters = normalizedFilters(input.query);
   const filterHash = filterFingerprint(filters);
   const matched = input.store.marketTradeObservations
-    .filter((item) =>
-      item.teamId === input.user.teamId
-      && item.ownerId === input.user.id
-      && item.campaignId === input.campaignId
+    .filter(
+      (item) =>
+        item.teamId === input.user.teamId &&
+        item.ownerId === input.user.id &&
+        item.campaignId === input.campaignId,
     )
     .filter((item) => matchesFilters(item, filters))
     .sort(compareObservations);
   const datasetHash = datasetFingerprint(matched);
   const context = scopeContext(input.user, input.campaignId);
   const cursor = input.query.cursor ? decodeCursor(input.query.cursor, context) : null;
-  if (cursor && (cursor.filterFingerprint !== filterHash
-    || cursor.datasetFingerprint !== datasetHash)) {
+  if (
+    cursor &&
+    (cursor.filterFingerprint !== filterHash || cursor.datasetFingerprint !== datasetHash)
+  ) {
     throw new TradeObservationListRequestError(
       "TRADE_OBSERVATION_CURSOR_INVALID",
-      "分页游标无效、已过期或不属于当前查询"
+      "分页游标无效、已过期或不属于当前查询",
     );
   }
   const remaining = cursor ? matched.filter((item) => afterCursor(item, cursor)) : matched;
   const page = remaining.slice(0, input.query.limit);
   const hasMore = remaining.length > page.length;
   const last = page.at(-1);
-  const nextCursor = hasMore && last
-    ? encodeCursor({
-        v: CURSOR_VERSION,
-        filterFingerprint: filterHash,
-        datasetFingerprint: datasetHash,
-        sort: CURSOR_SORT,
-        periodSortKey: periodSortKey(last),
-        createdAt: last.createdAt,
-        id: last.id
-      }, context)
-    : null;
+  const nextCursor =
+    hasMore && last
+      ? encodeCursor(
+          {
+            v: CURSOR_VERSION,
+            filterFingerprint: filterHash,
+            datasetFingerprint: datasetHash,
+            sort: CURSOR_SORT,
+            periodSortKey: periodSortKey(last),
+            createdAt: last.createdAt,
+            id: last.id,
+          },
+          context,
+        )
+      : null;
   return {
     campaignId: input.campaignId,
     ...tradeObservationListMetadata(input.campaignContractMode),
@@ -415,6 +430,6 @@ export function listTradeObservations(input: {
     pageCount: page.length,
     hasMore,
     nextCursor,
-    observations: page.map(publicObservation)
+    observations: page.map(publicObservation),
   };
 }

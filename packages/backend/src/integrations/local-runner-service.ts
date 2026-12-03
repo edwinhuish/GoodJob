@@ -7,7 +7,7 @@ import type {
   LocalRunnerAdapter,
   LocalRunnerExecutionMode,
   LocalRunnerTask,
-  LocalRunnerTaskEvent
+  LocalRunnerTaskEvent,
 } from "./local-runner-types.js";
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -20,7 +20,9 @@ const future = (milliseconds: number) => new Date(Date.now() + milliseconds).toI
  */
 function pairingTtlMilliseconds() {
   const configured = Number(process.env.LOCAL_RUNNER_PAIRING_TTL_MINUTES || 30);
-  const minutes = Number.isFinite(configured) ? Math.min(7 * 24 * 60, Math.max(10, Math.floor(configured))) : 30;
+  const minutes = Number.isFinite(configured)
+    ? Math.min(7 * 24 * 60, Math.max(10, Math.floor(configured)))
+    : 30;
   return minutes * 60_000;
 }
 
@@ -35,36 +37,66 @@ function safeEqual(left: string, right: string) {
 }
 
 function normalizedWorkspaces(input: string[]) {
-  return [...new Set(input.map((item) => item.trim()).filter((item) => /^(?:\/|[A-Za-z]:[\\/]|\\\\)/u.test(item) && item.length <= 1000))].slice(0, 20);
+  return [
+    ...new Set(
+      input
+        .map((item) => item.trim())
+        .filter((item) => /^(?:\/|[A-Za-z]:[\\/]|\\\\)/u.test(item) && item.length <= 1000),
+    ),
+  ].slice(0, 20);
 }
 
 /** 本地 Runner 支持的能力：codex（含独立浏览器）、workbuddy（WorkBuddy CLI）、muse（Muse Code） */
 const knownCapabilities = (input: string[]) => [
-  ...new Set(input.filter((item) => item === "codex" || item === "browser" || item === "workbuddy" || item === "muse"))
+  ...new Set(
+    input.filter(
+      (item) => item === "codex" || item === "browser" || item === "workbuddy" || item === "muse",
+    ),
+  ),
 ];
 
 /** 任务适配器 → 展示名 */
 const adapterLabel = (adapter: LocalRunnerAdapter) =>
   adapter === "workbuddy" ? "WorkBuddy CLI" : adapter === "muse" ? "Muse Code" : "Codex CLI";
 
-const adapterUnavailable = (adapter: LocalRunnerAdapter) => ({
-  workbuddy: { code: "LOCAL_RUNNER_WORKBUDDY_UNAVAILABLE", message: "该 Runner 未检测到 WorkBuddy CLI" },
-  muse: { code: "LOCAL_RUNNER_MUSE_UNAVAILABLE", message: "该 Runner 未检测到 Muse Code（muse CLI）" },
-  codex: { code: "LOCAL_RUNNER_CODEX_UNAVAILABLE", message: "该 Runner 未检测到 Codex CLI" }
-}[adapter]);
+const adapterUnavailable = (adapter: LocalRunnerAdapter) =>
+  ({
+    workbuddy: {
+      code: "LOCAL_RUNNER_WORKBUDDY_UNAVAILABLE",
+      message: "该 Runner 未检测到 WorkBuddy CLI",
+    },
+    muse: {
+      code: "LOCAL_RUNNER_MUSE_UNAVAILABLE",
+      message: "该 Runner 未检测到 Muse Code（muse CLI）",
+    },
+    codex: { code: "LOCAL_RUNNER_CODEX_UNAVAILABLE", message: "该 Runner 未检测到 Codex CLI" },
+  })[adapter];
 
 function publicRunner(runner: LocalRunner) {
-  const online = runner.status === "active" && Boolean(runner.lastSeenAt)
-    && Date.now() - new Date(runner.lastSeenAt).getTime() < 30_000;
+  const online =
+    runner.status === "active" &&
+    Boolean(runner.lastSeenAt) &&
+    Date.now() - new Date(runner.lastSeenAt).getTime() < 30_000;
   return {
-    id: runner.id, teamId: runner.teamId, ownerId: runner.ownerId, displayName: runner.displayName,
-    status: runner.status, online, hostname: runner.hostname, platform: runner.platform,
-    runnerVersion: runner.runnerVersion, codexVersion: runner.codexVersion,
+    id: runner.id,
+    teamId: runner.teamId,
+    ownerId: runner.ownerId,
+    displayName: runner.displayName,
+    status: runner.status,
+    online,
+    hostname: runner.hostname,
+    platform: runner.platform,
+    runnerVersion: runner.runnerVersion,
+    codexVersion: runner.codexVersion,
     workbuddyVersion: runner.workbuddyVersion,
     museVersion: runner.museVersion,
-    capabilities: runner.capabilities, workspaces: runner.workspaces, lastSeenAt: runner.lastSeenAt,
-    lastError: runner.lastError, createdAt: runner.createdAt, updatedAt: runner.updatedAt,
-    revokedAt: runner.revokedAt
+    capabilities: runner.capabilities,
+    workspaces: runner.workspaces,
+    lastSeenAt: runner.lastSeenAt,
+    lastError: runner.lastError,
+    createdAt: runner.createdAt,
+    updatedAt: runner.updatedAt,
+    revokedAt: runner.revokedAt,
   };
 }
 
@@ -106,44 +138,82 @@ export class LocalRunnerService {
     const ttl = pairingTtlMilliseconds();
     const expiresAt = future(ttl);
     await this.repository.createPairing({
-      id: `lrp_${randomUUID()}`, codeHash: sha256(code), teamId: actor.teamId,
-      ownerId: actor.id, createdBy: actor.id, deviceName: deviceName.trim() || "我的电脑",
-      expiresAt, consumedAt: "", runnerId: "", createdAt
+      id: `lrp_${randomUUID()}`,
+      codeHash: sha256(code),
+      teamId: actor.teamId,
+      ownerId: actor.id,
+      createdBy: actor.id,
+      deviceName: deviceName.trim() || "我的电脑",
+      expiresAt,
+      consumedAt: "",
+      runnerId: "",
+      createdAt,
     });
     // expiresInSeconds 让前端倒计时不必依赖浏览器时钟（本机时间偏了也能算对）
     return { pairingCode: code, expiresAt, expiresInSeconds: Math.round(ttl / 1000) };
   }
 
   async pair(input: {
-    code: string; displayName: string; hostname: string; platform: string; runnerVersion: string;
-    codexVersion: string; workbuddyVersion: string; museVersion?: string; capabilities: string[]; workspaces: string[];
+    code: string;
+    displayName: string;
+    hostname: string;
+    platform: string;
+    runnerVersion: string;
+    codexVersion: string;
+    workbuddyVersion: string;
+    museVersion?: string;
+    capabilities: string[];
+    workspaces: string[];
   }) {
     const runnerId = `lrr_${randomUUID()}`;
     const secret = randomBytes(32).toString("base64url");
     const token = `gjr_${runnerId}.${secret}`;
     const createdAt = now();
     const runner: LocalRunner = {
-      id: runnerId, teamId: "", ownerId: "", displayName: input.displayName.trim().slice(0, 160) || "GoodJob Runner",
-      status: "active", tokenHash: sha256(token), tokenFingerprint: sha256(token).slice(0, 12),
-      hostname: input.hostname.slice(0, 200), platform: input.platform.slice(0, 80),
-      runnerVersion: input.runnerVersion.slice(0, 40), codexVersion: input.codexVersion.slice(0, 80),
+      id: runnerId,
+      teamId: "",
+      ownerId: "",
+      displayName: input.displayName.trim().slice(0, 160) || "GoodJob Runner",
+      status: "active",
+      tokenHash: sha256(token),
+      tokenFingerprint: sha256(token).slice(0, 12),
+      hostname: input.hostname.slice(0, 200),
+      platform: input.platform.slice(0, 80),
+      runnerVersion: input.runnerVersion.slice(0, 40),
+      codexVersion: input.codexVersion.slice(0, 80),
       workbuddyVersion: input.workbuddyVersion.slice(0, 80),
       museVersion: (input.museVersion || "").slice(0, 80),
       capabilities: knownCapabilities(input.capabilities),
-      workspaces: normalizedWorkspaces(input.workspaces), lastSeenAt: createdAt, lastError: "",
-      createdAt, updatedAt: createdAt, revokedAt: ""
+      workspaces: normalizedWorkspaces(input.workspaces),
+      lastSeenAt: createdAt,
+      lastError: "",
+      createdAt,
+      updatedAt: createdAt,
+      revokedAt: "",
     };
-    if (!runner.workspaces.length) serviceError("LOCAL_RUNNER_WORKSPACE_REQUIRED", "至少需要授权一个绝对路径工作目录");
-    const pairing = await this.repository.consumePairing({ codeHash: sha256(input.code.trim().toUpperCase()), runner });
+    if (!runner.workspaces.length)
+      serviceError("LOCAL_RUNNER_WORKSPACE_REQUIRED", "至少需要授权一个绝对路径工作目录");
+    const pairing = await this.repository.consumePairing({
+      codeHash: sha256(input.code.trim().toUpperCase()),
+      runner,
+    });
     if (!pairing) serviceError("LOCAL_RUNNER_PAIRING_INVALID", "配对码无效、已使用或已过期", 401);
-    return { runner: publicRunner({ ...runner, teamId: pairing.teamId, ownerId: pairing.ownerId }), token };
+    return {
+      runner: publicRunner({ ...runner, teamId: pairing.teamId, ownerId: pairing.ownerId }),
+      token,
+    };
   }
 
   async authenticate(rawToken: string) {
     const match = rawToken.match(/^gjr_(lrr_[0-9a-f-]{36})\.([A-Za-z0-9_-]{32,})$/u);
     if (!match) serviceError("LOCAL_RUNNER_TOKEN_INVALID", "Runner 凭证无效", 401);
     const runner = await this.repository.getRunner(match[1]);
-    if (!runner || runner.status !== "active" || !runner.tokenHash || !safeEqual(runner.tokenHash, sha256(rawToken))) {
+    if (
+      !runner ||
+      runner.status !== "active" ||
+      !runner.tokenHash ||
+      !safeEqual(runner.tokenHash, sha256(rawToken))
+    ) {
       serviceError("LOCAL_RUNNER_TOKEN_INVALID", "Runner 凭证无效或已撤销", 401);
     }
     return runner;
@@ -155,67 +225,135 @@ export class LocalRunnerService {
 
   async revoke(actor: SessionUser, id: string) {
     const runner = await this.repository.getRunner(id);
-    if (!runner || !this.canAccess(actor, runner.ownerId, runner.teamId)) serviceError("LOCAL_RUNNER_NOT_FOUND", "Runner 不存在或无权访问", 404);
+    if (!runner || !this.canAccess(actor, runner.ownerId, runner.teamId))
+      serviceError("LOCAL_RUNNER_NOT_FOUND", "Runner 不存在或无权访问", 404);
     await this.repository.revokeRunner(id);
-    return publicRunner({ ...runner, status: "revoked", revokedAt: now(), updatedAt: now(), tokenHash: "" });
+    return publicRunner({
+      ...runner,
+      status: "revoked",
+      revokedAt: now(),
+      updatedAt: now(),
+      tokenHash: "",
+    });
   }
 
-  async heartbeat(runner: LocalRunner, input: {
-    hostname?: string; platform?: string; runnerVersion?: string; codexVersion?: string; workbuddyVersion?: string; museVersion?: string;
-    capabilities?: string[]; workspaces?: string[]; lastError?: string; taskId?: string; leaseToken?: string;
-  }) {
-    const reportedWorkspaces = input.workspaces ? normalizedWorkspaces(input.workspaces) : undefined;
-    const reducedWorkspaces = reportedWorkspaces?.filter((workspace) => runner.workspaces.includes(workspace));
-    const reportedCapabilities = input.capabilities ? knownCapabilities(input.capabilities) : undefined;
+  async heartbeat(
+    runner: LocalRunner,
+    input: {
+      hostname?: string;
+      platform?: string;
+      runnerVersion?: string;
+      codexVersion?: string;
+      workbuddyVersion?: string;
+      museVersion?: string;
+      capabilities?: string[];
+      workspaces?: string[];
+      lastError?: string;
+      taskId?: string;
+      leaseToken?: string;
+    },
+  ) {
+    const reportedWorkspaces = input.workspaces
+      ? normalizedWorkspaces(input.workspaces)
+      : undefined;
+    const reducedWorkspaces = reportedWorkspaces?.filter((workspace) =>
+      runner.workspaces.includes(workspace),
+    );
+    const reportedCapabilities = input.capabilities
+      ? knownCapabilities(input.capabilities)
+      : undefined;
     await this.repository.touchRunner(runner.id, {
-      hostname: input.hostname?.slice(0, 200), platform: input.platform?.slice(0, 80),
-      runnerVersion: input.runnerVersion?.slice(0, 40), codexVersion: input.codexVersion?.slice(0, 80),
+      hostname: input.hostname?.slice(0, 200),
+      platform: input.platform?.slice(0, 80),
+      runnerVersion: input.runnerVersion?.slice(0, 40),
+      codexVersion: input.codexVersion?.slice(0, 80),
       workbuddyVersion: input.workbuddyVersion?.slice(0, 80),
       museVersion: input.museVersion?.slice(0, 80),
       capabilities: reportedCapabilities,
       workspaces: reducedWorkspaces?.length ? reducedWorkspaces : undefined,
-      lastError: input.lastError?.slice(0, 1000)
+      lastError: input.lastError?.slice(0, 1000),
     });
     if (!input.taskId || !input.leaseToken) return { ok: true, cancelRequested: false };
-    return this.repository.heartbeatTask(input.taskId, runner.id, sha256(input.leaseToken), future(30_000));
+    return this.repository.heartbeatTask(
+      input.taskId,
+      runner.id,
+      sha256(input.leaseToken),
+      future(30_000),
+    );
   }
 
-  async createTask(actor: SessionUser, input: {
-    runnerId: string; prompt: string; workspace: string; executionMode: LocalRunnerExecutionMode;
-    timeoutSeconds: number; adapter?: LocalRunnerAdapter;
-  }) {
+  async createTask(
+    actor: SessionUser,
+    input: {
+      runnerId: string;
+      prompt: string;
+      workspace: string;
+      executionMode: LocalRunnerExecutionMode;
+      timeoutSeconds: number;
+      adapter?: LocalRunnerAdapter;
+    },
+  ) {
     const runner = await this.repository.getRunner(input.runnerId);
-    if (!runner || runner.status !== "active" || !this.canAccess(actor, runner.ownerId, runner.teamId)) {
+    if (
+      !runner ||
+      runner.status !== "active" ||
+      !this.canAccess(actor, runner.ownerId, runner.teamId)
+    ) {
       serviceError("LOCAL_RUNNER_NOT_FOUND", "Runner 不存在、已停用或无权访问", 404);
     }
     if (!runner.workspaces.includes(input.workspace)) {
       serviceError("LOCAL_RUNNER_WORKSPACE_DENIED", "该工作目录未在本机 Runner 授权范围内", 403);
     }
-    const adapter: LocalRunnerAdapter = input.adapter === "workbuddy" ? "workbuddy" : input.adapter === "muse" ? "muse" : "codex";
+    const adapter: LocalRunnerAdapter =
+      input.adapter === "workbuddy" ? "workbuddy" : input.adapter === "muse" ? "muse" : "codex";
     if (!runner.capabilities.includes(adapter)) {
       const unavailable = adapterUnavailable(adapter);
       serviceError(unavailable.code, unavailable.message, 409);
     }
     const createdAt = now();
     const task: LocalRunnerTask = {
-      id: `lrt_${randomUUID()}`, runnerId: runner.id, teamId: runner.teamId, ownerId: runner.ownerId,
-      createdBy: actor.id, adapter, prompt: input.prompt.trim(), workspace: input.workspace,
-      executionMode: input.executionMode, timeoutSeconds: Math.max(30, Math.min(86_400, input.timeoutSeconds)),
-      status: "queued", attemptCount: 0, leaseHash: "", leaseExpiresAt: "", cancelRequestedAt: "",
-      resultText: "", errorMessage: "", outputTruncated: false, codexThreadId: "",
-      createdAt, queuedAt: createdAt, startedAt: "", finishedAt: "", updatedAt: createdAt
+      id: `lrt_${randomUUID()}`,
+      runnerId: runner.id,
+      teamId: runner.teamId,
+      ownerId: runner.ownerId,
+      createdBy: actor.id,
+      adapter,
+      prompt: input.prompt.trim(),
+      workspace: input.workspace,
+      executionMode: input.executionMode,
+      timeoutSeconds: Math.max(30, Math.min(86_400, input.timeoutSeconds)),
+      status: "queued",
+      attemptCount: 0,
+      leaseHash: "",
+      leaseExpiresAt: "",
+      cancelRequestedAt: "",
+      resultText: "",
+      errorMessage: "",
+      outputTruncated: false,
+      codexThreadId: "",
+      createdAt,
+      queuedAt: createdAt,
+      startedAt: "",
+      finishedAt: "",
+      updatedAt: createdAt,
     };
     if (!task.prompt) serviceError("LOCAL_RUNNER_PROMPT_EMPTY", "任务内容不能为空");
     if (task.prompt.length > LOCAL_RUNNER_PROMPT_MAX_CHARS) {
       serviceError(
         "LOCAL_RUNNER_PROMPT_TOO_LONG",
-        `任务内容 ${task.prompt.length} 字符，超过 ${LOCAL_RUNNER_PROMPT_MAX_CHARS} 字符上限，已拒绝派单`
+        `任务内容 ${task.prompt.length} 字符，超过 ${LOCAL_RUNNER_PROMPT_MAX_CHARS} 字符上限，已拒绝派单`,
       );
     }
     await this.repository.createTask(task);
     await this.repository.appendEvent({
-      taskId: task.id, runnerId: task.runnerId, teamId: task.teamId, ownerId: task.ownerId,
-      eventType: "status", message: `任务已进入本地执行队列（${adapterLabel(adapter)}）`, payload: { adapter }, createdAt
+      taskId: task.id,
+      runnerId: task.runnerId,
+      teamId: task.teamId,
+      ownerId: task.ownerId,
+      eventType: "status",
+      message: `任务已进入本地执行队列（${adapterLabel(adapter)}）`,
+      payload: { adapter },
+      createdAt,
     });
     return publicTask(task);
   }
@@ -228,7 +366,8 @@ export class LocalRunnerService {
   async task(actor: SessionUser, id: string) {
     await this.repository.recoverStaleTasks();
     const task = await this.repository.getTask(id);
-    if (!task || !this.canAccess(actor, task.ownerId, task.teamId)) serviceError("LOCAL_RUNNER_TASK_NOT_FOUND", "任务不存在或无权访问", 404);
+    if (!task || !this.canAccess(actor, task.ownerId, task.teamId))
+      serviceError("LOCAL_RUNNER_TASK_NOT_FOUND", "任务不存在或无权访问", 404);
     return { task: publicTask(task), events: await this.repository.listTaskEvents(id, 300) };
   }
 
@@ -238,8 +377,10 @@ export class LocalRunnerService {
    */
   async taskBriefs(actor: SessionUser, runnerId: string, limit = 8) {
     const runner = await this.repository.getRunner(runnerId);
-    if (!runner || runner.status !== "active") serviceError("LOCAL_RUNNER_NOT_FOUND", "Runner 不存在或已停用", 404);
-    if (!this.canAccess(actor, runner.ownerId, runner.teamId)) serviceError("LOCAL_RUNNER_NOT_FOUND", "Runner 不存在或无权访问", 404);
+    if (!runner || runner.status !== "active")
+      serviceError("LOCAL_RUNNER_NOT_FOUND", "Runner 不存在或已停用", 404);
+    if (!this.canAccess(actor, runner.ownerId, runner.teamId))
+      serviceError("LOCAL_RUNNER_NOT_FOUND", "Runner 不存在或无权访问", 404);
     await this.repository.recoverStaleTasks(runnerId);
     return this.repository.listTaskBriefs(runnerId, limit);
   }
@@ -247,20 +388,31 @@ export class LocalRunnerService {
   /** 该 Runner 当前是否有任务在跑（Runner 同时只执行一个任务，排队时长基本由它决定） */
   async activeTaskCount(actor: SessionUser, runnerId: string) {
     const runner = await this.repository.getRunner(runnerId);
-    if (!runner || runner.status !== "active" || !this.canAccess(actor, runner.ownerId, runner.teamId)) return 0;
+    if (
+      !runner ||
+      runner.status !== "active" ||
+      !this.canAccess(actor, runner.ownerId, runner.teamId)
+    )
+      return 0;
     return this.repository.countActiveTasks(runnerId);
   }
 
   async cancel(actor: SessionUser, id: string) {
     const task = await this.repository.getTask(id);
-    if (!task || !this.canAccess(actor, task.ownerId, task.teamId)) serviceError("LOCAL_RUNNER_TASK_NOT_FOUND", "任务不存在或无权访问", 404);
+    if (!task || !this.canAccess(actor, task.ownerId, task.teamId))
+      serviceError("LOCAL_RUNNER_TASK_NOT_FOUND", "任务不存在或无权访问", 404);
     if (!["queued", "running"].includes(task.status)) return publicTask(task);
     const updated = await this.repository.cancelTask(id);
     if (!updated) serviceError("LOCAL_RUNNER_TASK_CONFLICT", "任务状态已变化，请刷新后重试", 409);
     await this.repository.appendEvent({
-      taskId: task.id, runnerId: task.runnerId, teamId: task.teamId, ownerId: task.ownerId,
-      eventType: "status", message: task.status === "queued" ? "任务已取消" : "已请求本机停止任务",
-      payload: {}, createdAt: now()
+      taskId: task.id,
+      runnerId: task.runnerId,
+      teamId: task.teamId,
+      ownerId: task.ownerId,
+      eventType: "status",
+      message: task.status === "queued" ? "任务已取消" : "已请求本机停止任务",
+      payload: {},
+      createdAt: now(),
     });
     return publicTask(updated);
   }
@@ -272,53 +424,107 @@ export class LocalRunnerService {
     const task = await this.repository.claimTask(runner.id, sha256(leaseToken), future(30_000));
     if (!task) return null;
     await this.repository.appendEvent({
-      taskId: task.id, runnerId: task.runnerId, teamId: task.teamId, ownerId: task.ownerId,
-      eventType: "status", message: "本地 Runner 已领取任务", payload: { attempt: task.attemptCount }, createdAt: now()
+      taskId: task.id,
+      runnerId: task.runnerId,
+      teamId: task.teamId,
+      ownerId: task.ownerId,
+      eventType: "status",
+      message: "本地 Runner 已领取任务",
+      payload: { attempt: task.attemptCount },
+      createdAt: now(),
     });
     return { task: publicTask(task), leaseToken };
   }
 
-  async appendEvent(runner: LocalRunner, taskId: string, leaseToken: string, input: {
-    eventType: LocalRunnerTaskEvent["eventType"]; message: string; payload?: Record<string, unknown>;
-  }) {
+  async appendEvent(
+    runner: LocalRunner,
+    taskId: string,
+    leaseToken: string,
+    input: {
+      eventType: LocalRunnerTaskEvent["eventType"];
+      message: string;
+      payload?: Record<string, unknown>;
+    },
+  ) {
     return this.appendEvents(runner, taskId, leaseToken, [input]);
   }
 
-  async appendEvents(runner: LocalRunner, taskId: string, leaseToken: string, inputs: Array<{
-    eventType: LocalRunnerTaskEvent["eventType"]; message: string; payload?: Record<string, unknown>;
-  }>) {
+  async appendEvents(
+    runner: LocalRunner,
+    taskId: string,
+    leaseToken: string,
+    inputs: Array<{
+      eventType: LocalRunnerTaskEvent["eventType"];
+      message: string;
+      payload?: Record<string, unknown>;
+    }>,
+  ) {
     const task = await this.repository.getTask(taskId);
-    if (!task || task.runnerId !== runner.id || !task.leaseHash || !safeEqual(task.leaseHash, sha256(leaseToken))) {
+    if (
+      !task ||
+      task.runnerId !== runner.id ||
+      !task.leaseHash ||
+      !safeEqual(task.leaseHash, sha256(leaseToken))
+    ) {
       serviceError("LOCAL_RUNNER_LEASE_INVALID", "任务租约无效或已过期", 409);
     }
     const createdAt = Date.now();
-    await this.repository.appendEvents(inputs.slice(0, 50).map((input, index) => ({
-      taskId, runnerId: runner.id, teamId: task.teamId, ownerId: task.ownerId,
-      eventType: input.eventType, message: input.message.slice(0, 8000), payload: input.payload || {},
-      createdAt: new Date(createdAt + index).toISOString()
-    })));
+    await this.repository.appendEvents(
+      inputs.slice(0, 50).map((input, index) => ({
+        taskId,
+        runnerId: runner.id,
+        teamId: task.teamId,
+        ownerId: task.ownerId,
+        eventType: input.eventType,
+        message: input.message.slice(0, 8000),
+        payload: input.payload || {},
+        createdAt: new Date(createdAt + index).toISOString(),
+      })),
+    );
     return { ok: true };
   }
 
-  async complete(runner: LocalRunner, taskId: string, leaseToken: string, input: {
-    status: "succeeded" | "failed" | "cancelled"; resultText: string; errorMessage: string;
-    outputTruncated: boolean; codexThreadId: string;
-  }) {
+  async complete(
+    runner: LocalRunner,
+    taskId: string,
+    leaseToken: string,
+    input: {
+      status: "succeeded" | "failed" | "cancelled";
+      resultText: string;
+      errorMessage: string;
+      outputTruncated: boolean;
+      codexThreadId: string;
+    },
+  ) {
     const task = await this.repository.getTask(taskId);
-    if (!task || task.runnerId !== runner.id) serviceError("LOCAL_RUNNER_TASK_NOT_FOUND", "任务不存在", 404);
+    if (!task || task.runnerId !== runner.id)
+      serviceError("LOCAL_RUNNER_TASK_NOT_FOUND", "任务不存在", 404);
     const status = task.status === "cancelling" ? "cancelled" : input.status;
     const completed = await this.repository.completeTask({
-      taskId, runnerId: runner.id, leaseHash: sha256(leaseToken), status,
-      resultText: input.resultText.slice(0, 200_000), errorMessage: input.errorMessage.slice(0, 4000),
+      taskId,
+      runnerId: runner.id,
+      leaseHash: sha256(leaseToken),
+      status,
+      resultText: input.resultText.slice(0, 200_000),
+      errorMessage: input.errorMessage.slice(0, 4000),
       outputTruncated: input.outputTruncated || input.resultText.length > 200_000,
-      codexThreadId: input.codexThreadId.slice(0, 100)
+      codexThreadId: input.codexThreadId.slice(0, 100),
     });
     if (!completed) serviceError("LOCAL_RUNNER_LEASE_INVALID", "任务租约无效或任务状态已变化", 409);
     await this.repository.appendEvent({
-      taskId, runnerId: runner.id, teamId: task.teamId, ownerId: task.ownerId,
+      taskId,
+      runnerId: runner.id,
+      teamId: task.teamId,
+      ownerId: task.ownerId,
       eventType: status === "succeeded" ? "status" : status === "cancelled" ? "warning" : "error",
-      message: status === "succeeded" ? `${adapterLabel(task.adapter)} 已完成任务` : status === "cancelled" ? "任务已停止" : `${adapterLabel(task.adapter)} 执行失败`,
-      payload: { status }, createdAt: now()
+      message:
+        status === "succeeded"
+          ? `${adapterLabel(task.adapter)} 已完成任务`
+          : status === "cancelled"
+            ? "任务已停止"
+            : `${adapterLabel(task.adapter)} 执行失败`,
+      payload: { status },
+      createdAt: now(),
     });
     return { ok: true, status };
   }

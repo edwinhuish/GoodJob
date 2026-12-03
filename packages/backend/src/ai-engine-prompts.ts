@@ -25,7 +25,7 @@ import {
   readUrl,
   splitByLimit,
   toArray,
-  unwrapEnginePayload
+  unwrapEnginePayload,
 } from "./engine-output.js";
 import { repairJsonText } from "./ai-model-runtime.js";
 import { classifyRoleByTitle } from "./development-email-skill.js";
@@ -49,12 +49,12 @@ export interface EnginePromptSection {
 export function engineOutputContract() {
   return [
     "## Output contract (follow exactly)",
-    "- Return ONE JSON object and nothing else: no markdown fences, no commentary before or after, no wrapper such as {\"data\": ...} or {\"result\": ...}.",
+    '- Return ONE JSON object and nothing else: no markdown fences, no commentary before or after, no wrapper such as {"data": ...} or {"result": ...}.',
     "- Use EXACTLY the key names given above. Do not rename, translate or invent keys — unknown keys are discarded.",
-    "- Keep the shape stable even when a value is missing: \"\" for strings, [] for arrays, never omit a key.",
-    "- Numbers must be JSON numbers (85), not strings (\"85\") and not \"85%\".",
-    "- URLs must be absolute (https://...). If you could not confirm a URL, use \"\" — never guess a link.",
-    "- Never invent facts to fill a field. Fewer verified items always beat more unverified ones."
+    '- Keep the shape stable even when a value is missing: "" for strings, [] for arrays, never omit a key.',
+    '- Numbers must be JSON numbers (85), not strings ("85") and not "85%".',
+    '- URLs must be absolute (https://...). If you could not confirm a URL, use "" — never guess a link.',
+    "- Never invent facts to fill a field. Fewer verified items always beat more unverified ones.",
   ].join("\n");
 }
 
@@ -74,7 +74,7 @@ export const ENGINE_CLI_SKILLS = {
   research: "goodjob-company-research",
   acquisition: "goodjob-lead-acquisition",
   tender: "goodjob-tender-daily",
-  email: "goodjob-outreach-email"
+  email: "goodjob-outreach-email",
 } as const;
 
 /**
@@ -89,7 +89,7 @@ export const ENGINE_CLI_SKILLS = {
 export function engineSkillDirective(skillName: string) {
   return [
     `FIRST STEP: load the Skill named \`${skillName}\` using the Skill tool, then follow that Skill's methodology for the whole task.`,
-    "If that Skill is unavailable in this session, continue with the instructions below anyway — never stop, fail or ask because a Skill is missing."
+    "If that Skill is unavailable in this session, continue with the instructions below anyway — never stop, fail or ask because a Skill is missing.",
   ].join(" ");
 }
 
@@ -104,7 +104,7 @@ export function engineSkillDirective(skillName: string) {
 export function engineSkillDirectiveForCodex(skillName: string) {
   return [
     `FIRST STEP: read the file \`.workbuddy/skills/${skillName}/SKILL.md\` in the current working directory (read-only) and follow that skill's methodology for the whole task.`,
-    "If that file does not exist, continue with the instructions below anyway — never stop, fail or ask because a skill file is missing."
+    "If that file does not exist, continue with the instructions below anyway — never stop, fail or ask because a skill file is missing.",
   ].join(" ");
 }
 
@@ -118,31 +118,34 @@ export function engineSkillDirectiveForCodex(skillName: string) {
  *     换成 Codex 只读沙箱的等价说明（命令不能联网，用联网搜索 / goodjob_browser）。
  * WorkBuddy 原样返回，行为不变。
  */
-export function adaptEngineCliPromptForAdapter(prompt: string, adapter: "workbuddy" | "codex" | "muse") {
+export function adaptEngineCliPromptForAdapter(
+  prompt: string,
+  adapter: "workbuddy" | "codex" | "muse",
+) {
   // Muse Code 也没有 WorkBuddy 的 Skill / WebFetch 工具名，按 Codex 同一套改写
   if (adapter === "workbuddy") return prompt;
   const adapted = prompt
     .replace(
       /FIRST STEP: load the Skill named `([^`]+)` using the Skill tool, then follow that Skill's methodology for the whole task\. If that Skill is unavailable in this session, continue with the instructions below anyway — never stop, fail or ask because a Skill is missing\./gu,
-      (_match, skillName: string) => engineSkillDirectiveForCodex(skillName)
+      (_match, skillName: string) => engineSkillDirectiveForCodex(skillName),
     )
     .replace(
       "In this non-interactive session the DIRECT page-fetch tools (WebFetch, Bash/curl) are DENIED by the permission policy. Do NOT waste turns trying them.",
-      "This session runs in a read-only sandbox: shell commands cannot reach the network, so do NOT try curl, wget or other commands to fetch pages."
+      "This session runs in a read-only sandbox: shell commands cannot reach the network, so do NOT try curl, wget or other commands to fetch pages.",
     )
     .replace(
       "Your web SEARCH tool works, and its results usually include substantial page content (titles, buyer, dates, sometimes deadline/budget).",
-      "Use your web search tool (and the goodjob_browser tool when it is available); search results usually include substantial page content (titles, buyer, dates, sometimes deadline/budget)."
+      "Use your web search tool (and the goodjob_browser tool when it is available); search results usually include substantial page content (titles, buyer, dates, sometimes deadline/budget).",
     )
     .replace(
       "You do NOT need to have opened it with WebFetch for that — the search evidence IS your verification.",
-      "You do NOT need to have opened the page yourself for that — the search evidence IS your verification."
+      "You do NOT need to have opened the page yourself for that — the search evidence IS your verification.",
     );
   if (adapter === "codex") return adapted;
   // Muse：沙箱对只读任务开放出网（--sandbox-network unrestricted），不能照抄 Codex 的「命令不能联网」
   return adapted.replace(
     "This session runs in a read-only sandbox: shell commands cannot reach the network, so do NOT try curl, wget or other commands to fetch pages.",
-    "This session runs inside Muse Code's sandbox. Prefer your built-in web search tool; if you do fetch a page directly, do it once and move on instead of retrying curl/wget in a loop."
+    "This session runs inside Muse Code's sandbox. Prefer your built-in web search tool; if you do fetch a page directly, do it once and move on instead of retrying curl/wget in a loop.",
   );
 }
 
@@ -207,8 +210,8 @@ export function buildResearchCliPrompt(input: ResearchCliPromptInput) {
       knownFacts: input.facts.slice(0, 18),
       knownContacts: input.contacts.slice(0, 8),
       existingSources: input.sources.slice(0, 12),
-      interactionContext: (input.context || []).slice(0, 8)
-    })
+      interactionContext: (input.context || []).slice(0, 8),
+    }),
   ].join("\n");
 }
 
@@ -226,7 +229,7 @@ export function buildEmailCliPrompt(prompt: string) {
     "",
     engineOutputContract(),
     "",
-    prompt
+    prompt,
   ].join("\n");
 }
 
@@ -285,7 +288,7 @@ export function buildAcquisitionCliPrompt(input: {
     "Return a company only if you confirmed at least one real named person with a job title. Zero results is an acceptable answer; companies without any confirmed person are not.",
     "",
     "## Roles (multi-select)",
-    "'roles' lists ALL functions the title covers (e.g. \"VP Engineering & Purchasing\" → [\"technical\", \"purchasing\"]).",
+    '\'roles\' lists ALL functions the title covers (e.g. "VP Engineering & Purchasing" → ["technical", "purchasing"]).',
     "'buyingRoles' lists ALL buying-center roles that apply: decision_maker, purchaser, influencer, technical_evaluator, end_user. One person can have several (e.g. an Engineering Director can be influencer + technical_evaluator + decision_maker).",
     "",
     "## Required JSON shape",
@@ -311,7 +314,7 @@ export function buildAcquisitionCliPrompt(input: {
     '      "socialProfiles": ["页面上实际看到的其它公开商务主页链接；没看到留空数组"],',
     '      "sourceUrl": "看到这个人的页面 URL",',
     '      "evidence": "页面上逐字出现的姓名/职位/联系方式短句；没看到就留空"',
-    '    }]',
+    "    }]",
     "  }]",
     "}",
     "Return at most the requested number of companies.",
@@ -336,8 +339,8 @@ export function buildAcquisitionCliPrompt(input: {
       customerType: input.customerType || "",
       excludeKeywords: input.excludeKeywords || "",
       requestedCount: input.limit,
-      contactsPerCompanyCeiling: contactLimit
-    })
+      contactsPerCompanyCeiling: contactLimit,
+    }),
   ].join("\n");
 }
 
@@ -470,20 +473,127 @@ export interface EngineAcquisitionCompany {
  * 写死 record.company 会让这些条目「挖到了但一条都不显示」。
  * 上限放宽到 60（首屏由前端滚动承载），避免「挖到 40 家只显示 30 家」。
  */
-const ACQUISITION_COMPANY_KEYS = ["company", "companyName", "company_name", "name", "公司", "公司名", "公司名称", "企业名称", "organization", "organisation"];
-const ACQUISITION_WEBSITE_KEYS = ["website", "websiteUrl", "website_url", "url", "site", "homepage", "官网", "网址"];
-const ACQUISITION_COUNTRY_KEYS = ["country", "countryName", "country_name", "region", "国家", "地区"];
-const ACQUISITION_BUSINESS_KEYS = ["business", "mainBusiness", "main_business", "industry", "主营业务", "业务", "行业"];
-const ACQUISITION_DESCRIPTION_KEYS = ["description", "desc", "why", "reason", "note", "notes", "说明", "理由", "推荐理由", "跟进理由"];
-const ACQUISITION_SOURCE_KEYS = ["sourceUrl", "source_url", "evidenceUrl", "evidence_url", "source", "参考链接", "来源"];
-const ACQUISITION_CONFIDENCE_KEYS = ["confidence", "score", "confidenceScore", "confidence_score", "可信度", "置信度"];
-const ACQUISITION_CONTACTS_KEYS = ["contacts", "contactPersons", "contact_persons", "persons", "people", "联系人", "联系人列表"];
-const ACQUISITION_CONTACT_NAME_KEYS = ["name", "contactName", "contact_name", "person", "fullName", "full_name", "姓名", "联系人"];
-const ACQUISITION_CONTACT_TITLE_KEYS = ["title", "jobTitle", "job_title", "position", "职位", "职务"];
-const ACQUISITION_CONTACT_EMAIL_KEYS = ["email", "mail", "emailAddress", "email_address", "邮箱", "邮件"];
+const ACQUISITION_COMPANY_KEYS = [
+  "company",
+  "companyName",
+  "company_name",
+  "name",
+  "公司",
+  "公司名",
+  "公司名称",
+  "企业名称",
+  "organization",
+  "organisation",
+];
+const ACQUISITION_WEBSITE_KEYS = [
+  "website",
+  "websiteUrl",
+  "website_url",
+  "url",
+  "site",
+  "homepage",
+  "官网",
+  "网址",
+];
+const ACQUISITION_COUNTRY_KEYS = [
+  "country",
+  "countryName",
+  "country_name",
+  "region",
+  "国家",
+  "地区",
+];
+const ACQUISITION_BUSINESS_KEYS = [
+  "business",
+  "mainBusiness",
+  "main_business",
+  "industry",
+  "主营业务",
+  "业务",
+  "行业",
+];
+const ACQUISITION_DESCRIPTION_KEYS = [
+  "description",
+  "desc",
+  "why",
+  "reason",
+  "note",
+  "notes",
+  "说明",
+  "理由",
+  "推荐理由",
+  "跟进理由",
+];
+const ACQUISITION_SOURCE_KEYS = [
+  "sourceUrl",
+  "source_url",
+  "evidenceUrl",
+  "evidence_url",
+  "source",
+  "参考链接",
+  "来源",
+];
+const ACQUISITION_CONFIDENCE_KEYS = [
+  "confidence",
+  "score",
+  "confidenceScore",
+  "confidence_score",
+  "可信度",
+  "置信度",
+];
+const ACQUISITION_CONTACTS_KEYS = [
+  "contacts",
+  "contactPersons",
+  "contact_persons",
+  "persons",
+  "people",
+  "联系人",
+  "联系人列表",
+];
+const ACQUISITION_CONTACT_NAME_KEYS = [
+  "name",
+  "contactName",
+  "contact_name",
+  "person",
+  "fullName",
+  "full_name",
+  "姓名",
+  "联系人",
+];
+const ACQUISITION_CONTACT_TITLE_KEYS = [
+  "title",
+  "jobTitle",
+  "job_title",
+  "position",
+  "职位",
+  "职务",
+];
+const ACQUISITION_CONTACT_EMAIL_KEYS = [
+  "email",
+  "mail",
+  "emailAddress",
+  "email_address",
+  "邮箱",
+  "邮件",
+];
 const ACQUISITION_CONTACT_DECLARED_ROLE_KEYS = ["role", "roleType", "role_type", "角色"];
-const ACQUISITION_CONTACT_SOURCE_KEYS = ["sourceUrl", "source_url", "evidenceUrl", "evidence_url", "url", "来源"];
-const ACQUISITION_CONTACT_EVIDENCE_KEYS = ["evidence", "evidenceText", "evidenceExcerpt", "excerpt", "evidenceQuote", "证据", "原文"];
+const ACQUISITION_CONTACT_SOURCE_KEYS = [
+  "sourceUrl",
+  "source_url",
+  "evidenceUrl",
+  "evidence_url",
+  "url",
+  "来源",
+];
+const ACQUISITION_CONTACT_EVIDENCE_KEYS = [
+  "evidence",
+  "evidenceText",
+  "evidenceExcerpt",
+  "excerpt",
+  "evidenceQuote",
+  "证据",
+  "原文",
+];
 
 /**
  * 决策人 vs 采购人：按**职位原文**判定，不信任模型自己贴的 role 标签。
@@ -491,16 +601,23 @@ const ACQUISITION_CONTACT_EVIDENCE_KEYS = ["evidence", "evidenceText", "evidence
  * 刻意不收裸 `director`：Sales Director / Marketing Director 是对外销售侧，不是买方决策人；
  * 只认 Managing Director（英国/东南亚语境里就是总经理）。
  */
-const DECISION_TITLE_PATTERN = /(owner|founder|co-?founder|\bceo\b|chief executive|managing director|managing member|managing partner|general manager|(?<!vice[\s-])(?<!vice )president|proprietor|chairman|chairwoman|\bpartner\b|董事长|总经理|总裁|老板|创始人|法人代表|代表取締役|社長|대표이사|directeur général|gérant|président|geschäftsführer|inhaber|gerente general|director general|propietario|diretor geral|amministratore delegato|direttore generale|genel müdür|prezes|dyrektor generalny|генеральный директор|tổng giám đốc|giám đốc|direktur utama|ผู้จัดการทั่วไป|المدير العام)/iu;
-const PURCHASING_TITLE_PATTERN = /(purchas|procurement|sourcing|supply chain|\bbuyer\b|buying (?:manager|director|lead|head)|import manager|采购|buyer|einkauf|einkäufer|acheteur|acheteuse|responsable achats|jefe de compras|comprador|compras|acquisti|responsabile acquisti|satın alma|zakupy|закупк|mua hàng|thu mua|จัดซื้อ|pembelian|purchasing|المشتريات|구매)/iu;
+const DECISION_TITLE_PATTERN =
+  /(owner|founder|co-?founder|\bceo\b|chief executive|managing director|managing member|managing partner|general manager|(?<!vice[\s-])(?<!vice )president|proprietor|chairman|chairwoman|\bpartner\b|董事长|总经理|总裁|老板|创始人|法人代表|代表取締役|社長|대표이사|directeur général|gérant|président|geschäftsführer|inhaber|gerente general|director general|propietario|diretor geral|amministratore delegato|direttore generale|genel müdür|prezes|dyrektor generalny|генеральный директор|tổng giám đốc|giám đốc|direktur utama|ผู้จัดการทั่วไป|المدير العام)/iu;
+const PURCHASING_TITLE_PATTERN =
+  /(purchas|procurement|sourcing|supply chain|\bbuyer\b|buying (?:manager|director|lead|head)|import manager|采购|buyer|einkauf|einkäufer|acheteur|acheteuse|responsable achats|jefe de compras|comprador|compras|acquisti|responsabile acquisti|satın alma|zakupy|закупк|mua hàng|thu mua|จัดซื้อ|pembelian|purchasing|المشتريات|구매)/iu;
 
 // 其余六类角色：仅按职位原文归类，不凭邮箱命名或姓名推测。
 // 供应链先于采购判定：Supply Chain Manager 归 supply_chain，Purchasing Manager 归 purchasing。
-const SUPPLY_CHAIN_TITLE_PATTERN = /(supply chain|logistics|import manager|warehouse|distribution manager|freight|inventory|供应链|物流|采购物流|lieferkette|logistique|logística)/iu;
-const TECHNICAL_TITLE_PATTERN = /(engineer|technical|technician|r\s*&\s*d|quality|inspector|\bqa\b|\bqc\b|工程师|技术|质检|研发|工艺)/iu;
-const PRODUCTION_TITLE_PATTERN = /(production|manufactur|plant manager|factory manager|workshop|生产|制造|工厂|车间|厂长)/iu;
-const OPERATIONS_TITLE_PATTERN = /(operations|operation manager|business operations|facilit|shipping|receiving|dispatch|运营|营运)/iu;
-const COMMERCIAL_TITLE_PATTERN = /(sales|marketing|business development|account manager|account executive|key accounts?|strategic accounts?|national accounts?|major accounts?|global accounts?|client advisor|wholesale|commercial|商务|销售|市场)/iu;
+const SUPPLY_CHAIN_TITLE_PATTERN =
+  /(supply chain|logistics|import manager|warehouse|distribution manager|freight|inventory|供应链|物流|采购物流|lieferkette|logistique|logística)/iu;
+const TECHNICAL_TITLE_PATTERN =
+  /(engineer|technical|technician|r\s*&\s*d|quality|inspector|\bqa\b|\bqc\b|工程师|技术|质检|研发|工艺)/iu;
+const PRODUCTION_TITLE_PATTERN =
+  /(production|manufactur|plant manager|factory manager|workshop|生产|制造|工厂|车间|厂长)/iu;
+const OPERATIONS_TITLE_PATTERN =
+  /(operations|operation manager|business operations|facilit|shipping|receiving|dispatch|运营|营运)/iu;
+const COMMERCIAL_TITLE_PATTERN =
+  /(sales|marketing|business development|account manager|account executive|key accounts?|strategic accounts?|national accounts?|major accounts?|global accounts?|client advisor|wholesale|commercial|商务|销售|市场)/iu;
 
 // ---------------------------------------------------------------------------
 // 全岗位多联系人（2026-11-28 用户最高优先级要求）
@@ -513,14 +630,14 @@ const COMMERCIAL_TITLE_PATTERN = /(sales|marketing|business development|account 
 
 /** 采购中心角色（买方视角），可多选；全部从职位原文推导，模型声明另存为未验证 */
 export type EngineAcquisitionBuyingRole =
-  | "decision_maker"
-  | "purchaser"
-  | "influencer"
-  | "technical_evaluator"
-  | "end_user";
+  "decision_maker" | "purchaser" | "influencer" | "technical_evaluator" | "end_user";
 
 export const ACQUISITION_BUYING_ROLES: EngineAcquisitionBuyingRole[] = [
-  "decision_maker", "purchaser", "influencer", "technical_evaluator", "end_user"
+  "decision_maker",
+  "purchaser",
+  "influencer",
+  "technical_evaluator",
+  "end_user",
 ];
 
 /** 联系人阶段：发现（有姓名+职位/渠道）→ 验证（渠道有逐字证据）→ 推荐（已验证且业务相关） */
@@ -540,12 +657,20 @@ export function acquisitionContactLimit(value?: unknown) {
     const parsed = Number(raw);
     return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 0;
   };
-  const resolved = pick(value) || pick(process.env.ACQUISITION_CONTACT_LIMIT) || ACQUISITION_CONTACT_LIMIT_DEFAULT;
+  const resolved =
+    pick(value) || pick(process.env.ACQUISITION_CONTACT_LIMIT) || ACQUISITION_CONTACT_LIMIT_DEFAULT;
   return Math.min(ACQUISITION_CONTACT_LIMIT_MAX, resolved);
 }
 
 const ROLE_PRIORITY: EngineAcquisitionContactRole[] = [
-  "decision_maker", "purchasing", "supply_chain", "technical", "production", "operations", "commercial", "other"
+  "decision_maker",
+  "purchasing",
+  "supply_chain",
+  "technical",
+  "production",
+  "operations",
+  "commercial",
+  "other",
 ];
 
 /**
@@ -557,7 +682,10 @@ export function acquisitionContactRoles(title: string): EngineAcquisitionContact
   const probe = String(title || "").trim();
   if (!probe) return ["other"];
   const primary = acquisitionContactRole(probe);
-  const withoutSupplyChain = probe.replace(new RegExp(SUPPLY_CHAIN_TITLE_PATTERN.source, "giu"), " ");
+  const withoutSupplyChain = probe.replace(
+    new RegExp(SUPPLY_CHAIN_TITLE_PATTERN.source, "giu"),
+    " ",
+  );
   const matched = new Set<EngineAcquisitionContactRole>();
   if (DECISION_TITLE_PATTERN.test(probe)) matched.add("decision_maker");
   if (PURCHASING_TITLE_PATTERN.test(withoutSupplyChain)) matched.add("purchasing");
@@ -572,7 +700,8 @@ export function acquisitionContactRoles(title: string): EngineAcquisitionContact
 }
 
 /** 部门负责人级别（总监/VP/首席/Head of）：本部门内可视为决策人；销售侧除外（卖方岗位不是买方决策人） */
-const DEPARTMENT_HEAD_PATTERN = /\b(chief|c[a-z]o|vp|vice[\s-]president|svp|evp|head of|head|director|executive director)\b|总监|副总|部长/iu;
+const DEPARTMENT_HEAD_PATTERN =
+  /\b(chief|c[a-z]o|vp|vice[\s-]president|svp|evp|head of|head|director|executive director)\b|总监|副总|部长/iu;
 
 /**
  * 采购中心角色（可多选），全部由职位原文推导：
@@ -584,23 +713,36 @@ const DEPARTMENT_HEAD_PATTERN = /\b(chief|c[a-z]o|vp|vice[\s-]president|svp|evp|
  */
 export function acquisitionBuyingRoles(
   title: string,
-  roles: EngineAcquisitionContactRole[]
+  roles: EngineAcquisitionContactRole[],
 ): EngineAcquisitionBuyingRole[] {
   const probe = String(title || "").trim();
   if (!probe) return [];
   const has = (role: EngineAcquisitionContactRole) => roles.includes(role);
   const result = new Set<EngineAcquisitionBuyingRole>();
-  const buyingSideDepartment = has("purchasing") || has("supply_chain") || has("technical")
-    || has("production") || has("operations");
-  if (has("decision_maker") || (buyingSideDepartment && DEPARTMENT_HEAD_PATTERN.test(probe))) result.add("decision_maker");
+  const buyingSideDepartment =
+    has("purchasing") ||
+    has("supply_chain") ||
+    has("technical") ||
+    has("production") ||
+    has("operations");
+  if (has("decision_maker") || (buyingSideDepartment && DEPARTMENT_HEAD_PATTERN.test(probe)))
+    result.add("decision_maker");
   // 采购执行人：采购岗，或供应链里真正管采购/进口/库存补货的人；仓库、物流执行岗不是买手
-  if (has("purchasing") || (has("supply_chain") && /(supply chain|import|inventory|sourcing|供应链)/iu.test(probe))) {
+  if (
+    has("purchasing") ||
+    (has("supply_chain") && /(supply chain|import|inventory|sourcing|供应链)/iu.test(probe))
+  ) {
     result.add("purchaser");
   }
   if (has("technical") || has("production")) result.add("technical_evaluator");
-  if (has("production") || has("operations") || (has("supply_chain") && !result.has("purchaser"))) result.add("end_user");
+  if (has("production") || has("operations") || (has("supply_chain") && !result.has("purchaser")))
+    result.add("end_user");
   const relevant = roles.some((role) => role !== "other");
-  if (relevant && ACQUISITION_SENIORITY.test(probe) && !(has("decision_maker") && roles.length === 1)) {
+  if (
+    relevant &&
+    ACQUISITION_SENIORITY.test(probe) &&
+    !(has("decision_maker") && roles.length === 1)
+  ) {
     result.add("influencer");
   }
   return ACQUISITION_BUYING_ROLES.filter((role) => result.has(role));
@@ -614,7 +756,7 @@ const DEPARTMENT_LABELS: Record<EngineAcquisitionContactRole, string> = {
   production: "生产",
   operations: "运营",
   commercial: "销售与市场",
-  other: "其他"
+  other: "其他",
 };
 
 /** 部门：页面写明的部门原文优先；否则按首个职能角色给中文部门标签 */
@@ -624,12 +766,53 @@ export function acquisitionDepartment(declared: string, roles: EngineAcquisition
   return DEPARTMENT_LABELS[roles[0] || "other"];
 }
 
-const ACQUISITION_CONTACT_PHONE_KEYS = ["phone", "tel", "telephone", "directPhone", "direct_phone", "mobile", "电话", "手机", "直线"];
-const ACQUISITION_CONTACT_WHATSAPP_KEYS = ["whatsapp", "whatsApp", "whatsappNumber", "whatsapp_number", "wa", "WhatsApp", "瓦次普"];
-const ACQUISITION_CONTACT_LINKEDIN_KEYS = ["linkedin", "linkedIn", "linkedinUrl", "linkedin_url", "linkedinProfile", "linkedin_profile", "领英"];
-const ACQUISITION_CONTACT_SOCIAL_KEYS = ["socialProfiles", "social_profiles", "socialLinks", "social_links", "social", "其他社交账号", "其它社交账号", "商务社交账号"];
+const ACQUISITION_CONTACT_PHONE_KEYS = [
+  "phone",
+  "tel",
+  "telephone",
+  "directPhone",
+  "direct_phone",
+  "mobile",
+  "电话",
+  "手机",
+  "直线",
+];
+const ACQUISITION_CONTACT_WHATSAPP_KEYS = [
+  "whatsapp",
+  "whatsApp",
+  "whatsappNumber",
+  "whatsapp_number",
+  "wa",
+  "WhatsApp",
+  "瓦次普",
+];
+const ACQUISITION_CONTACT_LINKEDIN_KEYS = [
+  "linkedin",
+  "linkedIn",
+  "linkedinUrl",
+  "linkedin_url",
+  "linkedinProfile",
+  "linkedin_profile",
+  "领英",
+];
+const ACQUISITION_CONTACT_SOCIAL_KEYS = [
+  "socialProfiles",
+  "social_profiles",
+  "socialLinks",
+  "social_links",
+  "social",
+  "其他社交账号",
+  "其它社交账号",
+  "商务社交账号",
+];
 const ACQUISITION_CONTACT_DEPARTMENT_KEYS = ["department", "dept", "division", "部门"];
-const ACQUISITION_CONTACT_BUYING_ROLE_KEYS = ["buyingRoles", "buying_roles", "buyerRoles", "buyingCenterRoles", "采购角色"];
+const ACQUISITION_CONTACT_BUYING_ROLE_KEYS = [
+  "buyingRoles",
+  "buying_roles",
+  "buyerRoles",
+  "buyingCenterRoles",
+  "采购角色",
+];
 
 /**
  * 单个电话规范化：保留前导 + 与数字，7-15 位数字才算有效；不推测国家码。
@@ -643,7 +826,12 @@ export function normalizeAcquisitionContactPhone(value: string) {
   const base = extMatch ? raw.replace(extMatch[0], " ") : raw;
   const digits = base.replace(/\D/gu, "");
   if (digits.length < 7 || digits.length > 15) return "";
-  const number = base.trim().replace(/^[^+\d]+/u, "").startsWith("+") ? `+${digits}` : digits;
+  const number = base
+    .trim()
+    .replace(/^[^+\d]+/u, "")
+    .startsWith("+")
+    ? `+${digits}`
+    : digits;
   return extMatch ? `${number} x${extMatch[1]}` : number;
 }
 
@@ -652,7 +840,9 @@ export function normalizeAcquisitionContactPhone(value: string) {
  * 按分隔符与标签拆开逐个规范化，直线/手机排在前面，总机分机在后。
  */
 export function parseAcquisitionContactPhones(value: unknown): string[] {
-  const raw = Array.isArray(value) ? value.map((item) => String(item || "")).join(";") : String(value || "");
+  const raw = Array.isArray(value)
+    ? value.map((item) => String(item || "")).join(";")
+    : String(value || "");
   if (!raw.trim()) return [];
   const pieces = raw
     .split(/[;,|\n]|\s\/\s|(?=\b(?:main|direct|mobile|cell|tel|phone|office|fax)\s*:)/iu)
@@ -665,7 +855,10 @@ export function parseAcquisitionContactPhones(value: unknown): string[] {
     const direct = /^(direct|mobile|cell)\s*:/iu.test(piece) || !number.includes(" x");
     return [{ number, direct }];
   });
-  const ordered = [...parsed.filter((item) => item.direct), ...parsed.filter((item) => !item.direct)];
+  const ordered = [
+    ...parsed.filter((item) => item.direct),
+    ...parsed.filter((item) => !item.direct),
+  ];
   return [...new Set(ordered.map((item) => item.number))];
 }
 
@@ -676,26 +869,48 @@ export function parseAcquisitionContactPhones(value: unknown): string[] {
  * 这里只校验「链接看起来是不是公开主页」，不访问平台、不抓取、不登录；链接本身仍须在来源页上逐字可见。
  */
 const SOCIAL_PLATFORM_HOSTS = new Set([
-  "x.com", "twitter.com", "facebook.com", "instagram.com", "youtube.com", "tiktok.com",
-  "weibo.com", "zhihu.com", "mastodon.social", "bluesky.app", "bsky.app", "about.me"
+  "x.com",
+  "twitter.com",
+  "facebook.com",
+  "instagram.com",
+  "youtube.com",
+  "tiktok.com",
+  "weibo.com",
+  "zhihu.com",
+  "mastodon.social",
+  "bluesky.app",
+  "bsky.app",
+  "about.me",
 ]);
 
-export function normalizeAcquisitionSocialUrl(value: unknown, kind: "linkedin" | "social" | "any" = "any") {
-  const raw = String(value || "").trim().replace(/^mailto:\s*/iu, "");
+export function normalizeAcquisitionSocialUrl(
+  value: unknown,
+  kind: "linkedin" | "social" | "any" = "any",
+) {
+  const raw = String(value || "")
+    .trim()
+    .replace(/^mailto:\s*/iu, "");
   if (!raw || raw.length > 500) return "";
   const candidate = /^https?:\/\//iu.test(raw)
     ? raw
-    : /^(?:www\.)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?$/u.test(raw) ? `https://${raw}` : "";
+    : /^(?:www\.)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?$/u.test(raw)
+      ? `https://${raw}`
+      : "";
   if (!candidate) return "";
   let url: URL;
-  try { url = new URL(candidate); } catch { return ""; }
+  try {
+    url = new URL(candidate);
+  } catch {
+    return "";
+  }
   if (!["http:", "https:"].includes(url.protocol)) return "";
   const host = url.hostname.toLocaleLowerCase("en-US").replace(/^www\./u, "");
   const linkedin = host === "linkedin.com" || host.endsWith(".linkedin.com") || host === "lnkd.in";
   if (kind === "linkedin" && !linkedin) return "";
   if (kind === "social" && (linkedin || !SOCIAL_PLATFORM_HOSTS.has(host))) return "";
   if (kind === "any" && !linkedin && !SOCIAL_PLATFORM_HOSTS.has(host)) return "";
-  if (linkedin && host !== "lnkd.in" && !/^\/(?:in|pub|company)\/[^/]+/iu.test(url.pathname)) return "";
+  if (linkedin && host !== "lnkd.in" && !/^\/(?:in|pub|company)\/[^/]+/iu.test(url.pathname))
+    return "";
   url.search = "";
   url.hash = "";
   return url.toString().replace(/\/$/u, "").toLocaleLowerCase("en-US");
@@ -709,9 +924,14 @@ export function acquisitionSocialUrlInText(text: string, value: unknown) {
   if (haystack.includes(url)) return true;
   try {
     const parsed = new URL(url);
-    const compact = `${parsed.hostname.replace(/^www\./u, "")}${parsed.pathname.replace(/\/$/u, "")}`.toLocaleLowerCase("en-US");
+    const compact =
+      `${parsed.hostname.replace(/^www\./u, "")}${parsed.pathname.replace(/\/$/u, "")}`.toLocaleLowerCase(
+        "en-US",
+      );
     return compact.length > 6 && haystack.includes(compact);
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 /** WhatsApp 号码：支持 wa.me / whatsapp.com/send?phone= 链接，只取实际看到的号码 */
@@ -746,13 +966,21 @@ export function buildExtractedContactChannels(input: {
   // 公司主页链接（linkedin.com/company/…、facebook.com/pages/… 等）恒为公司渠道，不归到个人
   const isCompanySocial = (value: string) => /\/(?:company|pages|page)\//iu.test(value);
   // 只按换行与分号切段：英文句点会切断邮箱/URL，不能作为证据段边界
-  const evidenceSegments = evidence.split(/[\n\r]+|[;；]+/u).map((segment) => segment.trim()).filter(Boolean);
-  const channelBelongsToPerson = (channelType: ExtractedContactChannel["channelType"], value: string) => {
+  const evidenceSegments = evidence
+    .split(/[\n\r]+|[;；]+/u)
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  const channelBelongsToPerson = (
+    channelType: ExtractedContactChannel["channelType"],
+    value: string,
+  ) => {
     if (!personName || input.sourceFromCompany) return false;
-    if ((channelType === "linkedin" || channelType === "social") && isCompanySocial(value)) return false;
+    if ((channelType === "linkedin" || channelType === "social") && isCompanySocial(value))
+      return false;
     return evidenceSegments.some((segment) => {
       // 去掉邮箱/URL 后再核对姓名：邮箱前缀里的姓氏不是「姓名出现在证据里」
-      const nameText = segment.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/giu, " ")
+      const nameText = segment
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/giu, " ")
         .replace(/https?:\/\/\S+/giu, " ");
       if (!acquisitionEvidenceNamesPerson(nameText, personName)) return false;
       if (channelType === "phone" || channelType === "whatsapp") {
@@ -773,21 +1001,29 @@ export function buildExtractedContactChannels(input: {
       if (seen.has(key)) continue;
       seen.add(key);
       const phoneLike = channelType === "phone" || channelType === "whatsapp";
-      const onPage = Boolean(evidenceLower && evidenceLower.includes(value.toLocaleLowerCase("en-US")))
-        || (phoneLike && acquisitionEvidencePhones(evidence, [value]).length > 0);
+      const onPage =
+        Boolean(evidenceLower && evidenceLower.includes(value.toLocaleLowerCase("en-US"))) ||
+        (phoneLike && acquisitionEvidencePhones(evidence, [value]).length > 0);
       channels.push({
         channelType,
         value,
         sourceUrl: String(input.sourceUrl || ""),
         evidenceQuote: onPage ? evidence.slice(0, 500) : "",
         // 逐字证据（电话按号码数字逐字）出现才算来源确认；仅语法有效保留原值并标记，绝不升级为已验证
-        verificationStatus: onPage ? "source_confirmed"
-          : phoneLike || channelType === "email" ? "syntax_valid" : "unverified",
+        verificationStatus: onPage
+          ? "source_confirmed"
+          : phoneLike || channelType === "email"
+            ? "syntax_valid"
+            : "unverified",
         // 归属必须同时满足：来源已在页面上逐字出现 + 姓名与渠道值在同一段证据中；
         // 公司主页链接恒为 company_channel；无证据的个人记录保持 identity_unconfirmed。
-        identityAttribution: isCompanyRecord || (channelType === "linkedin" || channelType === "social") && isCompanySocial(value)
-          ? "company_channel"
-          : onPage && channelBelongsToPerson(channelType, value) ? "identity_confirmed" : "identity_unconfirmed"
+        identityAttribution:
+          isCompanyRecord ||
+          ((channelType === "linkedin" || channelType === "social") && isCompanySocial(value))
+            ? "company_channel"
+            : onPage && channelBelongsToPerson(channelType, value)
+              ? "identity_confirmed"
+              : "identity_unconfirmed",
       });
     }
   };
@@ -807,7 +1043,12 @@ function phoneBase(phone: string) {
 /** 逐字证据里是否出现此人姓氏 */
 export function acquisitionEvidenceNamesPerson(evidence: string, name: string) {
   const text = String(evidence || "").toLowerCase();
-  const surname = name.toLowerCase().split(/\s+/u).filter((part) => part.length >= 2).at(-1) || "";
+  const surname =
+    name
+      .toLowerCase()
+      .split(/\s+/u)
+      .filter((part) => part.length >= 2)
+      .at(-1) || "";
   return Boolean(text && surname && text.includes(surname));
 }
 
@@ -830,7 +1071,7 @@ export function acquisitionEvidencePhones(evidence: string, phones: string[]) {
 export function applyAcquisitionContactStages(
   contacts: EngineAcquisitionContact[],
   /** 公司公开渠道上的号码（无分机）同样是公司总机，不能验证个人 */
-  companyLines: Iterable<string> = []
+  companyLines: Iterable<string> = [],
 ) {
   const holders = new Map<string, Set<string>>();
   for (const contact of contacts) {
@@ -843,16 +1084,30 @@ export function applyAcquisitionContactStages(
   }
   const switchboards = new Set([
     ...[...holders].filter(([, names]) => names.size >= 2).map(([phone]) => phone),
-    ...[...companyLines].filter((phone) => !phone.includes(" x"))
+    ...[...companyLines].filter((phone) => !phone.includes(" x")),
   ]);
   return contacts.map((contact) => {
-    const personalPhones = contact.evidencePhones.filter((phone) => phone.includes(" x") || !switchboards.has(phone));
-    const sharedOnly = contact.phones.length > 0 && contact.phones.every((phone) => !phone.includes(" x") && switchboards.has(phone));
+    const personalPhones = contact.evidencePhones.filter(
+      (phone) => phone.includes(" x") || !switchboards.has(phone),
+    );
+    const sharedOnly =
+      contact.phones.length > 0 &&
+      contact.phones.every((phone) => !phone.includes(" x") && switchboards.has(phone));
     const verified = contact.verifiable && (contact.evidenceEmail || personalPhones.length > 0);
-    const recommended = verified && contact.identified
-      && (contact.score?.total || 0) >= ACQUISITION_RECOMMEND_MIN_SCORE;
-    const stage: EngineAcquisitionContactStage = recommended ? "recommended" : verified ? "verified" : "discovered";
-    if (sharedOnly && contact.score && !contact.score.reasons.includes("PHONE_SHARED_SWITCHBOARD")) {
+    const recommended =
+      verified &&
+      contact.identified &&
+      (contact.score?.total || 0) >= ACQUISITION_RECOMMEND_MIN_SCORE;
+    const stage: EngineAcquisitionContactStage = recommended
+      ? "recommended"
+      : verified
+        ? "verified"
+        : "discovered";
+    if (
+      sharedOnly &&
+      contact.score &&
+      !contact.score.reasons.includes("PHONE_SHARED_SWITCHBOARD")
+    ) {
       contact.score.reasons.push("PHONE_SHARED_SWITCHBOARD");
     }
     return { ...contact, stage };
@@ -862,7 +1117,12 @@ export function applyAcquisitionContactStages(
 function readDeclaredBuyingRoles(record: Record<string, unknown>): EngineAcquisitionBuyingRole[] {
   const raw = pickRaw(record, ACQUISITION_CONTACT_BUYING_ROLE_KEYS);
   const values = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[,，/|]/u) : [];
-  const normalized = values.map((item) => String(item || "").trim().toLowerCase().replace(/[\s-]+/gu, "_"));
+  const normalized = values.map((item) =>
+    String(item || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/gu, "_"),
+  );
   return ACQUISITION_BUYING_ROLES.filter((role) => normalized.includes(role));
 }
 
@@ -871,21 +1131,91 @@ function readDeclaredBuyingRoles(record: Record<string, unknown>): EngineAcquisi
  * 采购部的公共信箱（purchasing@ / procurement@）同样不算——用户要的是人。
  */
 const GENERIC_MAILBOXES = new Set([
-  "info", "sales", "contact", "contacts", "hello", "support", "admin", "office",
-  "enquiry", "enquiries", "inquiry", "inquiries", "export", "import", "service", "services",
-  "marketing", "hr", "jobs", "job", "career", "careers", "webmaster", "noreply", "no-reply",
-  "purchasing", "purchase", "procurement", "sourcing", "buying",
+  "info",
+  "sales",
+  "contact",
+  "contacts",
+  "hello",
+  "support",
+  "admin",
+  "office",
+  "enquiry",
+  "enquiries",
+  "inquiry",
+  "inquiries",
+  "export",
+  "import",
+  "service",
+  "services",
+  "marketing",
+  "hr",
+  "jobs",
+  "job",
+  "career",
+  "careers",
+  "webmaster",
+  "noreply",
+  "no-reply",
+  "purchasing",
+  "purchase",
+  "procurement",
+  "sourcing",
+  "buying",
   // 2026-11-28：更多公共信箱（客服、订单、媒体、经销商、财务等）同样不是个人邮箱
-  "desk", "team", "general", "mail", "email", "help", "helpdesk", "customerservice", "customer.service",
-  "customer-service", "cs", "care", "orders", "order", "quotes", "quote", "rfq", "media", "press", "pr",
-  "accounts", "accounting", "billing", "invoices", "ap", "ar", "finance", "warranty", "dealer", "dealers",
-  "parts", "reception", "frontdesk", "front.desk", "operations", "ops", "logistics", "shipping", "wholesale",
-  "retail", "online", "web", "website", "privacy", "legal", "compliance"
+  "desk",
+  "team",
+  "general",
+  "mail",
+  "email",
+  "help",
+  "helpdesk",
+  "customerservice",
+  "customer.service",
+  "customer-service",
+  "cs",
+  "care",
+  "orders",
+  "order",
+  "quotes",
+  "quote",
+  "rfq",
+  "media",
+  "press",
+  "pr",
+  "accounts",
+  "accounting",
+  "billing",
+  "invoices",
+  "ap",
+  "ar",
+  "finance",
+  "warranty",
+  "dealer",
+  "dealers",
+  "parts",
+  "reception",
+  "frontdesk",
+  "front.desk",
+  "operations",
+  "ops",
+  "logistics",
+  "shipping",
+  "wholesale",
+  "retail",
+  "online",
+  "web",
+  "website",
+  "privacy",
+  "legal",
+  "compliance",
 ]);
 
 /** 邮箱只做「语法 + 非部门信箱」校验；是否真实存在由提示词的「必须亲眼看到」约束保证 */
 export function normalizeAcquisitionContactEmail(value: string) {
-  const email = value.trim().replace(/^mailto:/iu, "").toLowerCase();
+  const email = value
+    .trim()
+    .replace(/^mailto:/iu, "")
+    .toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(email)) return "";
   const local = email.split("@")[0] || "";
   if (!local || GENERIC_MAILBOXES.has(local)) return "";
@@ -925,9 +1255,19 @@ function contactRoleFromDeclaration(value: string): EngineAcquisitionContactRole
 }
 
 const ACQUISITION_THIRD_PARTY_HOSTS = [
-  "zoominfo.com", "apollo.io", "leadiq.com", "kompass.com", "europages.com",
-  "alibaba.com", "made-in-china.com", "globalsources.com", "dnb.com",
-  "opencorporates.com", "crunchbase.com", "pitchbook.com", "tradeindia.com"
+  "zoominfo.com",
+  "apollo.io",
+  "leadiq.com",
+  "kompass.com",
+  "europages.com",
+  "alibaba.com",
+  "made-in-china.com",
+  "globalsources.com",
+  "dnb.com",
+  "opencorporates.com",
+  "crunchbase.com",
+  "pitchbook.com",
+  "tradeindia.com",
 ];
 
 function acquisitionScoreHost(value: string) {
@@ -943,48 +1283,75 @@ function acquisitionSourceTier(sourceUrl: string, website: string) {
   const siteHost = acquisitionScoreHost(website);
   if (!/^https:\/\//iu.test(sourceUrl) || !sourceHost) {
     return {
-      score: 0, verified: false, tier: "unverified" as const,
-      code: "SOURCE_UNVERIFIED", evidence: sourceUrl || "无来源 URL",
-      reason: "未提供可核验的 https 来源 URL"
+      score: 0,
+      verified: false,
+      tier: "unverified" as const,
+      code: "SOURCE_UNVERIFIED",
+      evidence: sourceUrl || "无来源 URL",
+      reason: "未提供可核验的 https 来源 URL",
     };
   }
   if (siteHost && sourceHost === siteHost) {
     let path = "";
-    try { path = new URL(sourceUrl).pathname; } catch { path = ""; }
+    try {
+      path = new URL(sourceUrl).pathname;
+    } catch {
+      path = "";
+    }
     if (/(team|staff|people|about|contact|imprint|management|leadership)/iu.test(path)) {
       return {
-        score: 95, verified: true, tier: "official_staff_page" as const,
-        code: "SOURCE_OFFICIAL_STAFF_PAGE", evidence: `${sourceHost}${path}`,
-        reason: "来源为公司官网员工/联系页面"
+        score: 95,
+        verified: true,
+        tier: "official_staff_page" as const,
+        code: "SOURCE_OFFICIAL_STAFF_PAGE",
+        evidence: `${sourceHost}${path}`,
+        reason: "来源为公司官网员工/联系页面",
       };
     }
     return {
-      score: 80, verified: true, tier: "official_website" as const,
-      code: "SOURCE_OFFICIAL_WEBSITE", evidence: sourceHost,
-      reason: "来源为公司官网，但非员工介绍页面"
+      score: 80,
+      verified: true,
+      tier: "official_website" as const,
+      code: "SOURCE_OFFICIAL_WEBSITE",
+      evidence: sourceHost,
+      reason: "来源为公司官网，但非员工介绍页面",
     };
   }
   if (ACQUISITION_THIRD_PARTY_HOSTS.some((host) => sourceHost.endsWith(host))) {
     return {
-      score: 55, verified: true, tier: "third_party_db" as const,
-      code: "SOURCE_THIRD_PARTY_DATABASE", evidence: sourceHost,
-      reason: "第三方商业数据库，仅证明来源层级，不证明信息真实"
+      score: 55,
+      verified: true,
+      tier: "third_party_db" as const,
+      code: "SOURCE_THIRD_PARTY_DATABASE",
+      evidence: sourceHost,
+      reason: "第三方商业数据库，仅证明来源层级，不证明信息真实",
     };
   }
   return {
-    score: 35, verified: true, tier: "general_web" as const,
-    code: "SOURCE_GENERAL_WEBPAGE", evidence: sourceHost,
-    reason: "普通 https 网页，来源可信度低"
+    score: 35,
+    verified: true,
+    tier: "general_web" as const,
+    code: "SOURCE_GENERAL_WEBPAGE",
+    evidence: sourceHost,
+    reason: "普通 https 网页，来源可信度低",
   };
 }
 
 function acquisitionDim(
-  score: number, verified: boolean, inferred: boolean,
-  evidence: string, code: string, reason: string
+  score: number,
+  verified: boolean,
+  inferred: boolean,
+  evidence: string,
+  code: string,
+  reason: string,
 ): AcquisitionScoreDimension {
   return {
     score: Math.max(0, Math.min(100, Math.round(score))),
-    verified, inferred, evidence, code, reason
+    verified,
+    inferred,
+    evidence,
+    code,
+    reason,
   };
 }
 
@@ -1002,18 +1369,25 @@ export interface AcquisitionContactScoreInput {
   roles?: EngineAcquisitionContactRole[];
 }
 
-const ACQUISITION_SENIORITY = /\b(chief|ceo|cto|coo|cfo|president|owner|founder|managing director|general manager|director|head|vp|vice president|manager|mgr|supervisor|lead)\b|董事长|总经理|总裁|总监|厂长|经理|主管|负责人/iu;
-const ACQUISITION_DEPARTMENT = /(purchas|procure|sourc|supply chain|logistics|technical|engineer|quality|production|manufactur|operations|sales|marketing|business development|commercial|采购|供应链|物流|技术|生产|运营|商务|销售|市场)/iu;
-const ACQUISITION_DUTY = /(responsible for|in charge of|oversee|approv|authoriz|decid|select supplier|purchase approval|负责|审批|主导|决定供应商)/iu;
+const ACQUISITION_SENIORITY =
+  /\b(chief|ceo|cto|coo|cfo|president|owner|founder|managing director|general manager|director|head|vp|vice president|manager|mgr|supervisor|lead)\b|董事长|总经理|总裁|总监|厂长|经理|主管|负责人/iu;
+const ACQUISITION_DEPARTMENT =
+  /(purchas|procure|sourc|supply chain|logistics|technical|engineer|quality|production|manufactur|operations|sales|marketing|business development|commercial|采购|供应链|物流|技术|生产|运营|商务|销售|市场)/iu;
+const ACQUISITION_DUTY =
+  /(responsible for|in charge of|oversee|approv|authoriz|decid|select supplier|purchase approval|负责|审批|主导|决定供应商)/iu;
 
 /**
  * 联系人多维度评分（阶段 1a：纯函数，尚未接入规范化/排序/映射）。
  * 岗位归属 ≠ 实际决策权限：没有采购职责证据时采购决策权一律 0。
  * 推测项一律 inferred=true / verified=false，不写成已验证事实。
  */
-export function scoreAcquisitionContact(input: AcquisitionContactScoreInput): EngineAcquisitionContactScore {
+export function scoreAcquisitionContact(
+  input: AcquisitionContactScoreInput,
+): EngineAcquisitionContactScore {
   const title = String(input.title || "").trim();
-  const email = String(input.email || "").trim().toLowerCase();
+  const email = String(input.email || "")
+    .trim()
+    .toLowerCase();
   const evidenceText = String(input.evidenceText || "").trim();
   const siteHost = acquisitionScoreHost(input.companyWebsite);
   const emailDomain = email.includes("@") ? email.split("@")[1] || "" : "";
@@ -1031,7 +1405,7 @@ export function scoreAcquisitionContact(input: AcquisitionContactScoreInput): En
     production: 65,
     operations: 60,
     commercial: 55,
-    other: 0
+    other: 0,
   };
   const roles = input.roles?.length ? input.roles : [input.role];
   // 多职能的人按最相关的那个职能计岗位相关性（不叠加，避免职位写得长就分高）
@@ -1043,24 +1417,37 @@ export function scoreAcquisitionContact(input: AcquisitionContactScoreInput): En
     !input.roleFromTitle,
     `role=${input.role}；title=${title || "无"}`,
     input.roleFromTitle ? `ROLE_${input.role.toUpperCase()}` : "ROLE_FROM_UNVERIFIED_DECLARATION",
-    input.roleFromTitle ? "角色来自职位原文" : "角色仅来自模型声明，按未验证处理"
+    input.roleFromTitle ? "角色来自职位原文" : "角色仅来自模型声明，按未验证处理",
   );
 
   let titleInfluence: AcquisitionScoreDimension;
   if (!title) {
-    titleInfluence = acquisitionDim(0, false, false, "无职位原文", "NO_TITLE", "职位缺失，无法判断职位影响力");
+    titleInfluence = acquisitionDim(
+      0,
+      false,
+      false,
+      "无职位原文",
+      "NO_TITLE",
+      "职位缺失，无法判断职位影响力",
+    );
   } else {
     let score = 35;
     const codes = ["TITLE_INFLUENCE_35"];
-    if (seniority && department) { score += 20; codes.push("SENIORITY_WITH_DEPARTMENT"); }
-    else if (seniority) codes.push("SENIORITY_WITHOUT_DEPARTMENT");
-    if (hasDuty) { score += 30; codes.push("DUTY_EVIDENCE"); }
-    else codes.push("DUTY_NOT_VERIFIED");
+    if (seniority && department) {
+      score += 20;
+      codes.push("SENIORITY_WITH_DEPARTMENT");
+    } else if (seniority) codes.push("SENIORITY_WITHOUT_DEPARTMENT");
+    if (hasDuty) {
+      score += 30;
+      codes.push("DUTY_EVIDENCE");
+    } else codes.push("DUTY_NOT_VERIFIED");
     titleInfluence = acquisitionDim(
-      Math.min(95, score), true, seniority && !department,
+      Math.min(95, score),
+      true,
+      seniority && !department,
       `title=${title}${evidenceText ? `；evidence=${evidenceText.slice(0, 120)}` : ""}`,
       codes.join("|"),
-      "职位原文可核验；职级单独不给高分，需部门与职责证据"
+      "职位原文可核验；职级单独不给高分，需部门与职责证据",
     );
   }
 
@@ -1069,46 +1456,79 @@ export function scoreAcquisitionContact(input: AcquisitionContactScoreInput): En
   if (purchasingRole && hasDuty) {
     let score = 60;
     const codes = ["PURCHASING_DUTY_EVIDENCE"];
-    if (seniority && department) { score += 20; codes.push("PURCHASING_DEPARTMENT_SENIORITY"); }
-    if (tier.tier === "official_staff_page") { score += 20; codes.push("SOURCE_OFFICIAL_STAFF"); }
+    if (seniority && department) {
+      score += 20;
+      codes.push("PURCHASING_DEPARTMENT_SENIORITY");
+    }
+    if (tier.tier === "official_staff_page") {
+      score += 20;
+      codes.push("SOURCE_OFFICIAL_STAFF");
+    }
     purchasingAuthority = acquisitionDim(
-      Math.min(100, score), true, false,
+      Math.min(100, score),
+      true,
+      false,
       `role=${input.role}；title=${title || "无"}；evidence=${evidenceText.slice(0, 120)}`,
-      codes.join("|"), "采购岗位归属与采购职责均有证据"
+      codes.join("|"),
+      "采购岗位归属与采购职责均有证据",
     );
   } else if (purchasingRole) {
     purchasingAuthority = acquisitionDim(
-      0, false, false,
+      0,
+      false,
+      false,
       `role=${input.role}；title=${title || "无"}；无采购职责句`,
       "PURCHASING_AUTHORITY_UNVERIFIED_NO_DUTY",
-      "仅确认采购岗位归属，未观察到采购审批/决策职责证据"
+      "仅确认采购岗位归属，未观察到采购审批/决策职责证据",
     );
   } else if (roles.includes("decision_maker")) {
     purchasingAuthority = acquisitionDim(
-      0, false, false,
+      0,
+      false,
+      false,
       `role=decision_maker；title=${title || "无"}`,
       "PURCHASING_AUTHORITY_UNVERIFIED_MANAGEMENT_ONLY",
-      "管理决策人不等同采购决策人；无采购职责证据"
+      "管理决策人不等同采购决策人；无采购职责证据",
     );
   } else {
     purchasingAuthority = acquisitionDim(
-      0, false, false, "无采购角色或职责证据",
-      "PURCHASING_AUTHORITY_NO_EVIDENCE", "未识别采购职责"
+      0,
+      false,
+      false,
+      "无采购角色或职责证据",
+      "PURCHASING_AUTHORITY_NO_EVIDENCE",
+      "未识别采购职责",
     );
   }
 
   function influenceFor(role: EngineAcquisitionContactRole, label: "TECHNICAL" | "PRODUCTION") {
     if (!roles.includes(role) || !hasDuty) {
-      return acquisitionDim(0, false, false, `role=${input.role}；无${label === "TECHNICAL" ? "技术" : "生产"}职责证据`, `${label}_INFLUENCE_NO_EVIDENCE`, "未观察到该领域职责证据");
+      return acquisitionDim(
+        0,
+        false,
+        false,
+        `role=${input.role}；无${label === "TECHNICAL" ? "技术" : "生产"}职责证据`,
+        `${label}_INFLUENCE_NO_EVIDENCE`,
+        "未观察到该领域职责证据",
+      );
     }
     let score = 60;
     const codes = [`${label}_DUTY_EVIDENCE`];
-    if (seniority && department) { score += 25; codes.push(`${label}_DEPARTMENT_SENIORITY`); }
-    if (tier.tier === "official_staff_page") { score += 15; codes.push(`${label}_OFFICIAL_STAFF`); }
+    if (seniority && department) {
+      score += 25;
+      codes.push(`${label}_DEPARTMENT_SENIORITY`);
+    }
+    if (tier.tier === "official_staff_page") {
+      score += 15;
+      codes.push(`${label}_OFFICIAL_STAFF`);
+    }
     return acquisitionDim(
-      Math.min(100, score), true, false,
+      Math.min(100, score),
+      true,
+      false,
       `role=${role}；title=${title || "无"}；evidence=${evidenceText.slice(0, 120)}`,
-      codes.join("|"), "对应领域岗位与职责均有证据"
+      codes.join("|"),
+      "对应领域岗位与职责均有证据",
     );
   }
   const technicalInfluence = influenceFor("technical", "TECHNICAL");
@@ -1118,46 +1538,69 @@ export function scoreAcquisitionContact(input: AcquisitionContactScoreInput): En
   const domainMatched = Boolean(emailDomain && siteHost && emailDomain.toLowerCase() === siteHost);
   if (domainMatched) businessScore = Math.min(100, businessScore + 15);
   const businessRelevance = acquisitionDim(
-    businessScore, domainMatched, false,
+    businessScore,
+    domainMatched,
+    false,
     `emailDomain=${emailDomain || "无"}；websiteHost=${siteHost || "无"}`,
     `BUSINESS_RELEVANCE_${businessScore}|${domainMatched ? "EMAIL_DOMAIN_MATCHES_WEBSITE" : "EMAIL_DOMAIN_NOT_CORROBORATED"}`,
-    domainMatched ? "邮箱域名与公司官网一致" : "邮箱域名未与官网相互印证，不追加业务相关性分"
+    domainMatched ? "邮箱域名与公司官网一致" : "邮箱域名未与官网相互印证，不追加业务相关性分",
   );
 
-  const syntaxOk = Boolean(email)
-    && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(email)
-    && !GENERIC_MAILBOXES.has(local)
-    && !/^(info|sales|contact|export|office|admin|enquiry|inquiry)[._-]/u.test(local);
+  const syntaxOk =
+    Boolean(email) &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(email) &&
+    !GENERIC_MAILBOXES.has(local) &&
+    !/^(info|sales|contact|export|office|admin|enquiry|inquiry)[._-]/u.test(local);
   const emailSyntax = acquisitionDim(
-    syntaxOk ? 100 : 0, Boolean(email), false, `email=${email || "无"}`,
+    syntaxOk ? 100 : 0,
+    Boolean(email),
+    false,
+    `email=${email || "无"}`,
     !email ? "EMAIL_MISSING" : syntaxOk ? "EMAIL_SYNTAX_VALID" : "EMAIL_SYNTAX_INVALID",
-    email ? "仅格式与非部门信箱校验，不代表邮箱真实存在" : "未提供邮箱，不做格式或真实性判断"
+    email ? "仅格式与非部门信箱校验，不代表邮箱真实存在" : "未提供邮箱，不做格式或真实性判断",
   );
 
   let personalScore = 0;
   let personalCode = "EMAIL_PERSONAL_UNKNOWN";
-  if (/^[a-z]+[._-][a-z]+$/u.test(local)) { personalScore = 70; personalCode = "EMAIL_PERSONAL_PATTERN_INFERRED"; }
-  else if (/^(purchas|procure|buyer|sales|marketing|tech|engineer|production|ops)/iu.test(local)) { personalScore = 30; personalCode = "EMAIL_ROLE_BASED_LOCAL_INFERRED"; }
+  if (/^[a-z]+[._-][a-z]+$/u.test(local)) {
+    personalScore = 70;
+    personalCode = "EMAIL_PERSONAL_PATTERN_INFERRED";
+  } else if (
+    /^(purchas|procure|buyer|sales|marketing|tech|engineer|production|ops)/iu.test(local)
+  ) {
+    personalScore = 30;
+    personalCode = "EMAIL_ROLE_BASED_LOCAL_INFERRED";
+  }
   const emailPersonal = acquisitionDim(
-    personalScore, false, true, `local=${local || "无"}`, personalCode,
-    "仅邮箱命名模式推测，不代表身份已验证"
+    personalScore,
+    false,
+    true,
+    `local=${local || "无"}`,
+    personalCode,
+    "仅邮箱命名模式推测，不代表身份已验证",
   );
 
-  const sourceVisible = tier.tier === "official_staff_page" && Boolean(evidenceText) && evidenceText.includes(email);
+  const sourceVisible =
+    tier.tier === "official_staff_page" && Boolean(evidenceText) && evidenceText.includes(email);
   const emailAuthenticity = acquisitionDim(
-    sourceVisible ? 100 : 0, sourceVisible, false,
+    sourceVisible ? 100 : 0,
+    sourceVisible,
+    false,
     sourceVisible ? `${tier.evidence} 逐字出现 ${email}` : `${tier.evidence}；正文未逐字出现该邮箱`,
     sourceVisible ? "EMAIL_AUTHENTICITY_SOURCE_VISIBLE" : "EMAIL_AUTHENTICITY_UNVERIFIED",
-    sourceVisible ? "来源页面可见（非送达验证）" : "未验证邮箱真实性"
+    sourceVisible ? "来源页面可见（非送达验证）" : "未验证邮箱真实性",
   );
 
   const emailValidityScore = Math.round(
-    0.4 * emailSyntax.score + 0.2 * emailPersonal.score + 0.4 * emailAuthenticity.score
+    0.4 * emailSyntax.score + 0.2 * emailPersonal.score + 0.4 * emailAuthenticity.score,
   );
   const emailValidity = acquisitionDim(
-    emailValidityScore, emailAuthenticity.verified, false,
+    emailValidityScore,
+    emailAuthenticity.verified,
+    false,
     `语法=${emailSyntax.score}；个人模式=${emailPersonal.score}；真实性=${emailAuthenticity.score}`,
-    "EMAIL_VALIDITY_COMPOSITE", "由语法/个人命名/真实性三个子项按 4:2:4 合成"
+    "EMAIL_VALIDITY_COMPOSITE",
+    "由语法/个人命名/真实性三个子项按 4:2:4 合成",
   );
 
   const sourceCredibility = acquisitionDim(
@@ -1168,23 +1611,31 @@ export function scoreAcquisitionContact(input: AcquisitionContactScoreInput): En
     `${tier.code}${input.sourceFromCompany ? "|SOURCE_COMPANY_FALLBACK" : ""}`,
     input.sourceFromCompany
       ? "公司级来源仅用于判断来源可信度，不构成联系人身份已验证证据"
-      : tier.reason
+      : tier.reason,
   );
 
   const total = Math.round(
-    0.24 * jobRelevance.score
-    + 0.20 * purchasingAuthority.score
-    + 0.14 * titleInfluence.score
-    + 0.12 * emailValidity.score
-    + 0.08 * businessRelevance.score
-    + 0.08 * technicalInfluence.score
-    + 0.08 * sourceCredibility.score
-    + 0.06 * productionInfluence.score
+    0.24 * jobRelevance.score +
+      0.2 * purchasingAuthority.score +
+      0.14 * titleInfluence.score +
+      0.12 * emailValidity.score +
+      0.08 * businessRelevance.score +
+      0.08 * technicalInfluence.score +
+      0.08 * sourceCredibility.score +
+      0.06 * productionInfluence.score,
   );
   const dimensions = {
-    jobRelevance, titleInfluence, purchasingAuthority, technicalInfluence,
-    productionInfluence, businessRelevance, emailValidity, emailSyntax,
-    emailPersonal, emailAuthenticity, sourceCredibility
+    jobRelevance,
+    titleInfluence,
+    purchasingAuthority,
+    technicalInfluence,
+    productionInfluence,
+    businessRelevance,
+    emailValidity,
+    emailSyntax,
+    emailPersonal,
+    emailAuthenticity,
+    sourceCredibility,
   };
   const reasons = [...new Set(Object.values(dimensions).flatMap((item) => item.code.split("|")))];
   const summary = [
@@ -1196,7 +1647,7 @@ export function scoreAcquisitionContact(input: AcquisitionContactScoreInput): En
     `业务相关性 ${businessRelevance.score}`,
     `职位影响力 ${titleInfluence.score}`,
     `邮箱有效性 ${emailValidity.score}（语法 ${emailSyntax.score}/个人 ${emailPersonal.score}/真实性 ${emailAuthenticity.score}）`,
-    `来源可信度 ${sourceCredibility.score}`
+    `来源可信度 ${sourceCredibility.score}`,
   ].join("；");
   return {
     total,
@@ -1210,7 +1661,7 @@ export function scoreAcquisitionContact(input: AcquisitionContactScoreInput): En
     sourceCredibility: sourceCredibility.score,
     reasons,
     summary,
-    dimensions
+    dimensions,
   };
 }
 
@@ -1221,7 +1672,9 @@ export function isPlaceholderContactName(name: string) {
   if (/^(待维护|待补充|待核实|未知|不详|n\/?a|none|unknown|—+|-+)$/iu.test(value)) return true;
   // 信箱/部门标签不是人（Info Desk、Sales Team、Customer Service、采购部）：
   // 放开「无邮箱也收」之后，这类伪联系人必须在姓名层面挡掉，覆盖面扩大不降低真实性
-  return /\b(desk|team|department|dept|inbox|helpdesk|reception|customer service|customer support|support center|sales office|head office|enquiries|inquiries)\b|^(info|sales|support|contact|office|admin|purchasing|procurement|marketing)$|部$|中心$|客服/iu.test(value);
+  return /\b(desk|team|department|dept|inbox|helpdesk|reception|customer service|customer support|support center|sales office|head office|enquiries|inquiries)\b|^(info|sales|support|contact|office|admin|purchasing|procurement|marketing)$|部$|中心$|客服/iu.test(
+    value,
+  );
 }
 
 /**
@@ -1232,7 +1685,7 @@ export function isPlaceholderContactName(name: string) {
  */
 function normalizeAcquisitionContact(
   record: Record<string, unknown>,
-  company: { website?: string; sourceUrl?: string } = {}
+  company: { website?: string; sourceUrl?: string } = {},
 ): EngineAcquisitionContact | null {
   const name = readText(record, ACQUISITION_CONTACT_NAME_KEYS, 80);
   if (isPlaceholderContactName(name)) return null;
@@ -1244,17 +1697,29 @@ function normalizeAcquisitionContact(
   const evidenceText = readText(record, ACQUISITION_CONTACT_EVIDENCE_KEYS, 1000);
   // 社交主页只收公开页面上逐字出现的链接；没有逐字证据就丢掉，绝不因为域名/姓名推断主页
   const readSocial = (keys: string[], kind: "linkedin" | "social", limit: number) =>
-    [...new Set(readTextList(record, keys, limit)
-      .map((value) => normalizeAcquisitionSocialUrl(value, kind))
-      .filter((url) => url && (!evidenceText || acquisitionSocialUrlInText(evidenceText, url))))].slice(0, limit);
+    [
+      ...new Set(
+        readTextList(record, keys, limit)
+          .map((value) => normalizeAcquisitionSocialUrl(value, kind))
+          .filter((url) => url && (!evidenceText || acquisitionSocialUrlInText(evidenceText, url))),
+      ),
+    ].slice(0, limit);
   const linkedin = readSocial(ACQUISITION_CONTACT_LINKEDIN_KEYS, "linkedin", 2);
   const socialProfiles = readSocial(ACQUISITION_CONTACT_SOCIAL_KEYS, "social", 4);
-  const whatsapp = [...new Set(readTextList(record, ACQUISITION_CONTACT_WHATSAPP_KEYS, 4)
-    .map(normalizeAcquisitionWhatsapp)
-    .filter((value) => value && (!evidenceText || acquisitionEvidencePhones(evidenceText, [value]).length > 0)))].slice(0, 2);
+  const whatsapp = [
+    ...new Set(
+      readTextList(record, ACQUISITION_CONTACT_WHATSAPP_KEYS, 4)
+        .map(normalizeAcquisitionWhatsapp)
+        .filter(
+          (value) =>
+            value && (!evidenceText || acquisitionEvidencePhones(evidenceText, [value]).length > 0),
+        ),
+    ),
+  ].slice(0, 2);
   // 提供了邮箱但无效/是部门信箱：丢掉该邮箱；此人若既无职位也无联系方式，则没有可保存的信息
   const genericEmailDropped = Boolean(rawEmail.trim()) && !email;
-  if (!email && !phone && !title && !whatsapp.length && !linkedin.length && !socialProfiles.length) return null;
+  if (!email && !phone && !title && !whatsapp.length && !linkedin.length && !socialProfiles.length)
+    return null;
   const roles = title
     ? acquisitionContactRoles(title)
     : [contactRoleFromDeclaration(readText(record, ACQUISITION_CONTACT_DECLARED_ROLE_KEYS, 40))];
@@ -1268,31 +1733,55 @@ function normalizeAcquisitionContact(
   const sourceFromCompany = !contactSourceUrl && Boolean(companySourceUrl);
   const roleFromTitle = Boolean(title);
   const score = scoreAcquisitionContact({
-    role, roles, roleFromTitle, title, email, sourceUrl,
+    role,
+    roles,
+    roleFromTitle,
+    title,
+    email,
+    sourceUrl,
     companyWebsite: company.website || "",
     sourceFromCompany,
-    evidenceText
+    evidenceText,
   });
   if (genericEmailDropped) score.reasons.push("CONTACT_GENERIC_EMAIL_DROPPED");
   const identified = role !== "other";
-  const saved = Boolean(name && (email || phone || title || whatsapp.length || linkedin.length || socialProfiles.length));
+  const saved = Boolean(
+    name &&
+    (email || phone || title || whatsapp.length || linkedin.length || socialProfiles.length),
+  );
   // qualified 是业务开发资格：还需角色来自职位原文、来源可信，且有可触达邮箱
-  const qualified = identified && roleFromTitle && saved
-    && Boolean(email)
-    && score.dimensions.sourceCredibility.score >= 35;
+  const qualified =
+    identified &&
+    roleFromTitle &&
+    saved &&
+    Boolean(email) &&
+    score.dimensions.sourceCredibility.score >= 35;
   // 验证前提：职位原文 + 联系人自己的来源页 + 来源可信；再看逐字证据是否同时出现姓名与联系方式。
   // 最终阶段在公司级判定（applyAcquisitionContactStages），因为总机要看同公司多少人共用。
   const namedInEvidence = acquisitionEvidenceNamesPerson(evidenceText, name);
-  const evidenceEmail = Boolean(email) && namedInEvidence && evidenceText.toLowerCase().includes(email);
+  const evidenceEmail =
+    Boolean(email) && namedInEvidence && evidenceText.toLowerCase().includes(email);
   const evidencePhones = namedInEvidence ? acquisitionEvidencePhones(evidenceText, phones) : [];
-  const verifiable = roleFromTitle && !sourceFromCompany && score.dimensions.sourceCredibility.score >= 35;
+  const verifiable =
+    roleFromTitle && !sourceFromCompany && score.dimensions.sourceCredibility.score >= 35;
   const draft: EngineAcquisitionContact = {
-    name, title, email, role, sourceUrl,
-    roleFromTitle, identified, saved, qualified, score,
+    name,
+    title,
+    email,
+    role,
+    sourceUrl,
+    roleFromTitle,
+    identified,
+    saved,
+    qualified,
+    score,
     roles,
     buyingRoles: roleFromTitle ? acquisitionBuyingRoles(title, roles) : [],
     declaredBuyingRoles: readDeclaredBuyingRoles(record),
-    department: acquisitionDepartment(readText(record, ACQUISITION_CONTACT_DEPARTMENT_KEYS, 80), roles),
+    department: acquisitionDepartment(
+      readText(record, ACQUISITION_CONTACT_DEPARTMENT_KEYS, 80),
+      roles,
+    ),
     phone,
     phones,
     whatsapp,
@@ -1304,13 +1793,15 @@ function normalizeAcquisitionContact(
     verifiable,
     sourceFromCompany,
     stage: "discovered",
-    rank: 0
+    rank: 0,
   };
   return applyAcquisitionContactStages([draft])[0]!;
 }
 
 const ACQUISITION_STAGE_WEIGHT: Record<EngineAcquisitionContactStage, number> = {
-  recommended: 0, verified: 1, discovered: 2
+  recommended: 0,
+  verified: 1,
+  discovered: 2,
 };
 
 /**
@@ -1320,18 +1811,20 @@ const ACQUISITION_STAGE_WEIGHT: Record<EngineAcquisitionContactStage, number> = 
 /** 公司内联系人业务相关性排序规则（全部入口共用）：综合分 → 阶段 → 职能 → 姓名 */
 export function compareAcquisitionContacts(
   left: Pick<EngineAcquisitionContact, "score" | "stage" | "role" | "name">,
-  right: Pick<EngineAcquisitionContact, "score" | "stage" | "role" | "name">
+  right: Pick<EngineAcquisitionContact, "score" | "stage" | "role" | "name">,
 ) {
   const weight = (role: EngineAcquisitionContactRole) => ROLE_PRIORITY.indexOf(role);
-  return (right.score?.total || 0) - (left.score?.total || 0)
-    || ACQUISITION_STAGE_WEIGHT[left.stage] - ACQUISITION_STAGE_WEIGHT[right.stage]
-    || weight(left.role) - weight(right.role)
-    || left.name.localeCompare(right.name);
+  return (
+    (right.score?.total || 0) - (left.score?.total || 0) ||
+    ACQUISITION_STAGE_WEIGHT[left.stage] - ACQUISITION_STAGE_WEIGHT[right.stage] ||
+    weight(left.role) - weight(right.role) ||
+    left.name.localeCompare(right.name)
+  );
 }
 
 export function rankAcquisitionContacts(
   contacts: EngineAcquisitionContact[],
-  limit = acquisitionContactLimit()
+  limit = acquisitionContactLimit(),
 ) {
   return applyAcquisitionContactStages(contacts)
     .sort(compareAcquisitionContacts)
@@ -1343,23 +1836,29 @@ export function rankAcquisitionContacts(
  * 联系人解析：优先结构化 contacts 数组；模型只给扁平字段时兜底拼一条。
  * 去重后按业务相关性排序，超过每家公司上限才截断。
  */
-function readAcquisitionContacts(record: Record<string, unknown>, limit: number): EngineAcquisitionContact[] {
+function readAcquisitionContacts(
+  record: Record<string, unknown>,
+  limit: number,
+): EngineAcquisitionContact[] {
   const companyContext = {
     website: readText(record, ACQUISITION_WEBSITE_KEYS, 500),
-    sourceUrl: readText(record, ACQUISITION_SOURCE_KEYS, 500)
+    sourceUrl: readText(record, ACQUISITION_SOURCE_KEYS, 500),
   };
   const list = readRecordList(record, ACQUISITION_CONTACTS_KEYS)
     .map((item) => normalizeAcquisitionContact(item, companyContext))
     .filter((item): item is EngineAcquisitionContact => Boolean(item));
   if (!list.length) {
-    const flat = normalizeAcquisitionContact({
-      name: pickRaw(record, ["contactName", "contact_name", "contact", "联系人", "姓名"]),
-      title: pickRaw(record, ["contactTitle", "contact_title", "title", "职位", "职务"]),
-      email: pickRaw(record, ["contactEmail", "contact_email", "email", "邮箱"]),
-      phone: pickRaw(record, ["contactPhone", "contact_phone"]),
-      role: pickRaw(record, ["contactRole", "contact_role", "role"]),
-      sourceUrl: pickRaw(record, ["contactSourceUrl", "contact_source_url", "sourceUrl"])
-    }, companyContext);
+    const flat = normalizeAcquisitionContact(
+      {
+        name: pickRaw(record, ["contactName", "contact_name", "contact", "联系人", "姓名"]),
+        title: pickRaw(record, ["contactTitle", "contact_title", "title", "职位", "职务"]),
+        email: pickRaw(record, ["contactEmail", "contact_email", "email", "邮箱"]),
+        phone: pickRaw(record, ["contactPhone", "contact_phone"]),
+        role: pickRaw(record, ["contactRole", "contact_role", "role"]),
+        sourceUrl: pickRaw(record, ["contactSourceUrl", "contact_source_url", "sourceUrl"]),
+      },
+      companyContext,
+    );
     if (flat) list.push(flat);
   }
   const companyLabel = readText(record, ACQUISITION_COMPANY_KEYS, 200);
@@ -1382,32 +1881,36 @@ function normalizeWebsite(value: string) {
 
 export function normalizeAcquisitionCompanies(
   parsed: Record<string, unknown> | null | undefined,
-  options: { contactLimit?: number } = {}
+  options: { contactLimit?: number } = {},
 ): EngineAcquisitionCompany[] {
   const contactLimit = acquisitionContactLimit(options.contactLimit);
   const root = unwrapEnginePayload(parsed, ["companies", "company", "results", "items"]);
   const raw = toArray(pickRaw(root, ["companies", "results", "items", "data", "公司", "企业"]));
-  return raw.flatMap((item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
-    const record = item as Record<string, unknown>;
-    const company = readText(record, ACQUISITION_COMPANY_KEYS, 200);
-    if (!company) return [];
-    const sourceUrl = readText(record, ACQUISITION_SOURCE_KEYS, 500);
-    const contacts = readAcquisitionContacts(record, contactLimit);
-    return [{
-      company,
-      website: normalizeWebsite(readText(record, ACQUISITION_WEBSITE_KEYS, 500)),
-      country: readText(record, ACQUISITION_COUNTRY_KEYS, 80),
-      business: readText(record, ACQUISITION_BUSINESS_KEYS, 255),
-      description: readText(record, ACQUISITION_DESCRIPTION_KEYS, 2000),
-      sourceUrl: /^https?:\/\//iu.test(sourceUrl) ? sourceUrl : "",
-      confidence: readInt(record, ACQUISITION_CONFIDENCE_KEYS, 0, 100),
-      contacts,
-      // 公司级 qualified 表示"有可保存的联系人"，使无邮箱但有姓名/职位的人也能入库；
-      // 联系人自身是否达到业务开发资格仍看 contact.qualified。
-      qualified: contacts.some((contact) => contact.saved)
-    }];
-  }).slice(0, 60);
+  return raw
+    .flatMap((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+      const record = item as Record<string, unknown>;
+      const company = readText(record, ACQUISITION_COMPANY_KEYS, 200);
+      if (!company) return [];
+      const sourceUrl = readText(record, ACQUISITION_SOURCE_KEYS, 500);
+      const contacts = readAcquisitionContacts(record, contactLimit);
+      return [
+        {
+          company,
+          website: normalizeWebsite(readText(record, ACQUISITION_WEBSITE_KEYS, 500)),
+          country: readText(record, ACQUISITION_COUNTRY_KEYS, 80),
+          business: readText(record, ACQUISITION_BUSINESS_KEYS, 255),
+          description: readText(record, ACQUISITION_DESCRIPTION_KEYS, 2000),
+          sourceUrl: /^https?:\/\//iu.test(sourceUrl) ? sourceUrl : "",
+          confidence: readInt(record, ACQUISITION_CONFIDENCE_KEYS, 0, 100),
+          contacts,
+          // 公司级 qualified 表示"有可保存的联系人"，使无邮箱但有姓名/职位的人也能入库；
+          // 联系人自身是否达到业务开发资格仍看 contact.qualified。
+          qualified: contacts.some((contact) => contact.saved),
+        },
+      ];
+    })
+    .slice(0, 60);
 }
 
 /**
@@ -1435,7 +1938,7 @@ export function acquisitionExtractedContacts(
     source?: string;
     sourceLabel?: string;
     sourceKind?: ExtractedWebsiteContact["sourceKind"];
-  } = {}
+  } = {},
 ): ExtractedWebsiteContact[] {
   return acquisitionSavedContacts(record).map((contact) => {
     const score = contact.score;
@@ -1447,7 +1950,7 @@ export function acquisitionExtractedContacts(
           inferred: dim.inferred,
           evidence: dim.evidence,
           code: dim.code,
-          reason: dim.reason
+          reason: dim.reason,
         }))
       : undefined;
     return {
@@ -1470,7 +1973,7 @@ export function acquisitionExtractedContacts(
           evidence: contact.evidence,
           kind: "person",
           name: contact.name,
-          sourceFromCompany: false
+          sourceFromCompany: false,
         });
         return channels.length ? { channels } : {};
       })(),
@@ -1481,12 +1984,16 @@ export function acquisitionExtractedContacts(
       // 阶段决定验证状态：只有逐字证据支撑的（验证/推荐）才算来源确认
       verificationStatus: (contact.stage !== "discovered"
         ? "source_confirmed"
-        : contact.email || contact.phone ? "syntax_valid" : "unverified") as "unverified" | "source_confirmed" | "syntax_valid",
+        : contact.email || contact.phone
+          ? "syntax_valid"
+          : "unverified") as "unverified" | "source_confirmed" | "syntax_valid",
       observedAt,
       department: contact.department,
       roles: contact.roles,
       buyingRoles: contact.buyingRoles,
-      declaredBuyingRoles: contact.declaredBuyingRoles.length ? contact.declaredBuyingRoles : undefined,
+      declaredBuyingRoles: contact.declaredBuyingRoles.length
+        ? contact.declaredBuyingRoles
+        : undefined,
       stage: contact.stage,
       rank: contact.rank,
       evidenceQuote: contact.evidence || undefined,
@@ -1499,13 +2006,13 @@ export function acquisitionExtractedContacts(
         ...(contact.email ? [] : ["CONTACT_NO_EMAIL"]),
         `CONTACT_STAGE_${contact.stage.toUpperCase()}`,
         ...(contact.roles.length > 1 ? ["CONTACT_MULTI_ROLE"] : []),
-        ...(score?.reasons || [])
+        ...(score?.reasons || []),
       ],
       evidenceExcerpt: score ? `评分依据：${score.summary}` : undefined,
       scoreDimensions: dimensions,
       evidenceUrl: contact.sourceUrl || record.sourceUrl || record.website || "",
       // 联系人自己没有来源页、用的是公司级来源：统一引擎据此不升验证阶段
-      ...(contact.sourceFromCompany || !contact.sourceUrl ? { evidenceUrlFallback: true } : {})
+      ...(contact.sourceFromCompany || !contact.sourceUrl ? { evidenceUrlFallback: true } : {}),
     };
   });
 }
@@ -1513,12 +2020,13 @@ export function acquisitionExtractedContacts(
 /** 候选池只有 contact / contactInfo 两个文本字段：放主联系人「姓名 · 职位」+ 邮箱 */
 export function acquisitionPrimaryContact(record: EngineAcquisitionCompany) {
   // 只是候选列表上的摘要文本；完整联系人集合在 extracted_contacts_json，不在这里取舍
-  const primary = record.contacts.find((contact) => contact.stage === "recommended")
-    || acquisitionQualifiedContacts(record)[0];
+  const primary =
+    record.contacts.find((contact) => contact.stage === "recommended") ||
+    acquisitionQualifiedContacts(record)[0];
   if (!primary) return { contact: "待维护", contactInfo: "" };
   return {
     contact: primary.title ? `${primary.name} · ${primary.title}` : primary.name,
-    contactInfo: primary.email
+    contactInfo: primary.email,
   };
 }
 
@@ -1532,7 +2040,7 @@ export function acquisitionPrimaryContact(record: EngineAcquisitionCompany) {
 export function acquisitionFindingContactKey(
   contact: EngineAcquisitionContact,
   company: string,
-  website = ""
+  website = "",
 ) {
   const email = normalizeAcquisitionContactEmail(contact.email);
   if (email) return `email:${email}`;
@@ -1543,7 +2051,7 @@ export function acquisitionFindingContactKey(
     company.trim().toLowerCase(),
     host,
     contact.name.trim().toLowerCase(),
-    contact.title.trim().toLowerCase()
+    contact.title.trim().toLowerCase(),
   ].join("|");
 }
 
@@ -1554,8 +2062,8 @@ export function acquisitionFindingContactKey(
 function sameAcquisitionCompany(a: EngineAcquisitionCompany, b: EngineAcquisitionCompany) {
   const aName = a.company.trim().toLowerCase();
   const bName = b.company.trim().toLowerCase();
-  const nameRelated = Boolean(aName && bName)
-    && (aName === bName || aName.includes(bName) || bName.includes(aName));
+  const nameRelated =
+    Boolean(aName && bName) && (aName === bName || aName.includes(bName) || bName.includes(aName));
   if (!nameRelated) return false;
   const aHost = acquisitionScoreHost(a.website);
   const bHost = acquisitionScoreHost(b.website);
@@ -1574,7 +2082,7 @@ function sameAcquisitionCompany(a: EngineAcquisitionCompany, b: EngineAcquisitio
 
 export function extractAcquisitionFindings(
   text: string,
-  options: { contactLimit?: number } = {}
+  options: { contactLimit?: number } = {},
 ): EngineAcquisitionCompany[] {
   const contactLimit = acquisitionContactLimit(options.contactLimit);
   const found: EngineAcquisitionCompany[] = [];
@@ -1593,7 +2101,8 @@ export function extractAcquisitionFindings(
       // 同一公司后续发现：逐联系人合并，不覆盖已有联系人
       const contactKeys = new Set(
         existing.contacts.map((contact) =>
-          acquisitionFindingContactKey(contact, existing.company, existing.website))
+          acquisitionFindingContactKey(contact, existing.company, existing.website),
+        ),
       );
       const merged = [...existing.contacts];
       for (const contact of record.contacts) {
@@ -1609,7 +2118,8 @@ export function extractAcquisitionFindings(
       if (!existing.website && record.website) existing.website = record.website;
       if (!existing.sourceUrl && record.sourceUrl) existing.sourceUrl = record.sourceUrl;
       if (!existing.description && record.description) existing.description = record.description;
-      if ((existing.confidence ?? 0) < (record.confidence ?? 0)) existing.confidence = record.confidence;
+      if ((existing.confidence ?? 0) < (record.confidence ?? 0))
+        existing.confidence = record.confidence;
     } catch {
       // 单行解析失败就丢弃这一行
     }
@@ -1628,7 +2138,9 @@ export function extractEngineJson(text: string): Record<string, unknown> | null 
   const direct = tryParseObject(source);
   if (direct) return direct;
 
-  const fenced = [...source.matchAll(/```(?:json)?\s*([\s\S]*?)```/giu)].map((match) => match[1]).filter(Boolean);
+  const fenced = [...source.matchAll(/```(?:json)?\s*([\s\S]*?)```/giu)]
+    .map((match) => match[1])
+    .filter(Boolean);
   for (let index = fenced.length - 1; index >= 0; index -= 1) {
     const parsed = tryParseObject(fenced[index]!.trim());
     if (parsed) return parsed;
@@ -1663,7 +2175,9 @@ function tryParseObject(value: string): Record<string, unknown> | null {
 function parsePlainObject(value: string): Record<string, unknown> | null {
   try {
     const parsed = JSON.parse(value) as unknown;
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
   } catch {
     return null;
   }
@@ -1684,7 +2198,10 @@ function balancedObjects(source: string): string[] {
       else if (char === '"') inString = false;
       continue;
     }
-    if (char === '"') { inString = true; continue; }
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
     if (char === "{") {
       if (depth === 0) start = index;
       depth += 1;
@@ -1732,35 +2249,57 @@ const RESEARCH_KEYS = {
   nextAction: ["nextAction", "next_action", "下一步", "建议动作", "行动建议"],
   risks: ["risks", "risk", "风险", "风险点"],
   findings: ["findings", "finding", "facts", "事实", "核实事实", "核实到的事实"],
-  sources: ["sources", "source", "references", "citation", "来源", "参考来源", "证据来源"]
+  sources: ["sources", "source", "references", "citation", "来源", "参考来源", "证据来源"],
 } as const;
 
 const RISK_LEVEL_ALIASES: Record<string, "high" | "medium" | "low"> = {
-  high: "high", medium: "medium", low: "low",
-  高: "high", 中: "medium", 低: "low",
-  高风险: "high", 中风险: "medium", 低风险: "low"
+  high: "high",
+  medium: "medium",
+  low: "low",
+  高: "high",
+  中: "medium",
+  低: "low",
+  高风险: "high",
+  中风险: "medium",
+  低风险: "low",
 };
 
 /** 首屏上限（防失控，不是"只要这么多"）：超出的进 overflow，永不静默丢弃。 */
-const RESEARCH_LIMITS = { opportunities: 10, talkTracks: 10, risks: 10, findings: 30, sources: 20, raw: 60 };
+const RESEARCH_LIMITS = {
+  opportunities: 10,
+  talkTracks: 10,
+  risks: 10,
+  findings: 30,
+  sources: 20,
+  raw: 60,
+};
 
 /**
  * 把引擎返回的 JSON 规范化成 CRM 认得的补丁对象。
  * 任何字段缺失或类型不对都只丢弃该字段，绝不抛错——背调不允许因为引擎输出不规范而整体失败。
  */
-export function normalizeResearchPatch(parsed: Record<string, unknown> | null | undefined): EngineResearchPatch {
-  const raw = unwrapEnginePayload(parsed, ["summary", "verdict", "score", "findings", "sources", "opportunities"]);
+export function normalizeResearchPatch(
+  parsed: Record<string, unknown> | null | undefined,
+): EngineResearchPatch {
+  const raw = unwrapEnginePayload(parsed, [
+    "summary",
+    "verdict",
+    "score",
+    "findings",
+    "sources",
+    "opportunities",
+  ]);
   const overflow: string[] = [];
 
   const opportunities = splitByLimit(
     readTextList(raw, RESEARCH_KEYS.opportunities, RESEARCH_LIMITS.raw, 400),
-    RESEARCH_LIMITS.opportunities
+    RESEARCH_LIMITS.opportunities,
   );
   opportunities.overflow.forEach((item) => overflow.push(`机会（更多）：${item}`));
 
   const talkTracks = splitByLimit(
     readTextList(raw, RESEARCH_KEYS.talkTracks, RESEARCH_LIMITS.raw, 400),
-    RESEARCH_LIMITS.talkTracks
+    RESEARCH_LIMITS.talkTracks,
   );
   talkTracks.overflow.forEach((item) => overflow.push(`话术（更多）：${item}`));
 
@@ -1769,35 +2308,49 @@ export function normalizeResearchPatch(parsed: Record<string, unknown> | null | 
       const levelRaw = readText(record, ["level", "severity", "等级", "级别"], 20).toLowerCase();
       const level = RISK_LEVEL_ALIASES[levelRaw] || "medium";
       const title = readText(record, ["title", "name", "风险点", "标题", "type"], 80);
-      const detail = readText(record, ["detail", "description", "desc", "reason", "判断依据", "说明", "说明理由"], 300);
+      const detail = readText(
+        record,
+        ["detail", "description", "desc", "reason", "判断依据", "说明", "说明理由"],
+        300,
+      );
       // 只要有一半信息就收：以前要求 title 与 detail 同时存在，
       // 结果是「模型只给了标题」的风险点被整条丢掉。
       if (!title && !detail) return [];
       return [{ level, title: title || detail.slice(0, 80), detail }];
     }),
-    RESEARCH_LIMITS.risks
+    RESEARCH_LIMITS.risks,
   );
-  risks.overflow.forEach((item) => overflow.push(`风险（更多）：${[item.title, item.detail].filter(Boolean).join("：")}`));
+  risks.overflow.forEach((item) =>
+    overflow.push(`风险（更多）：${[item.title, item.detail].filter(Boolean).join("：")}`),
+  );
 
   const findings = splitByLimit(
     readRecordList(raw, RESEARCH_KEYS.findings).flatMap((record) => {
       const label = readText(record, ["label", "name", "key", "项目", "字段", "事实项"], 40);
-      const value = readText(record, ["value", "detail", "text", "content", "描述", "值", "内容"], 240);
+      const value = readText(
+        record,
+        ["value", "detail", "text", "content", "描述", "值", "内容"],
+        240,
+      );
       if (!label && !value) return [];
       return [{ label: label || value.slice(0, 40), value: value || label }];
     }),
-    RESEARCH_LIMITS.findings
+    RESEARCH_LIMITS.findings,
   );
   findings.overflow.forEach((item) => overflow.push(`${item.label}：${item.value}`));
 
   const sources = splitByLimit(
     readRecordList(raw, RESEARCH_KEYS.sources).flatMap((record) => {
-      const url = readUrl(record, ["url", "link", "href", "sourceUrl", "source_url", "链接", "网址"], 500);
+      const url = readUrl(
+        record,
+        ["url", "link", "href", "sourceUrl", "source_url", "链接", "网址"],
+        500,
+      );
       if (!url) return [];
       const title = readText(record, ["title", "name", "pageTitle", "标题", "来源"], 160) || url;
       return [{ title, url }];
     }),
-    RESEARCH_LIMITS.sources
+    RESEARCH_LIMITS.sources,
   );
   sources.overflow.forEach((item) => overflow.push(`来源（更多）：${item.title} ${item.url}`));
 
@@ -1814,7 +2367,7 @@ export function normalizeResearchPatch(parsed: Record<string, unknown> | null | 
     risks: risks.primary,
     findings: findings.primary,
     sources: sources.primary,
-    overflow
+    overflow,
   };
 }
 
@@ -1833,7 +2386,13 @@ export interface EngineResearchSkeleton {
   opportunities: string[];
   talkTracks: string[];
   risks: Array<{ level: "high" | "medium" | "low"; title: string; detail: string }>;
-  sources: Array<{ title: string; url: string; observedAt: string; detail?: string; authority?: string }>;
+  sources: Array<{
+    title: string;
+    url: string;
+    observedAt: string;
+    detail?: string;
+    authority?: string;
+  }>;
   /** 关键人：只收公开页面上具名的人（官网团队/联系页、新闻稿、行业名录） */
   keyPeople?: ResearchKeyPerson[];
 }
@@ -1849,23 +2408,28 @@ export interface ResearchKeyPerson {
 /** 规范化引擎返回的关键人：必须有名字或岗位；邮箱不合法就丢掉，不让脏数据进发信 */
 export function normalizeKeyPeople(value: unknown): ResearchKeyPerson[] {
   if (!Array.isArray(value)) return [];
-  const text = (input: unknown, max: number) => (typeof input === "string" ? input.trim().slice(0, max) : "");
+  const text = (input: unknown, max: number) =>
+    typeof input === "string" ? input.trim().slice(0, max) : "";
   const seen = new Set<string>();
-  return value.flatMap((item) => {
-    if (!item || typeof item !== "object") return [];
-    const raw = item as Record<string, unknown>;
-    const name = text(raw.name, 80);
-    const title = text(raw.title ?? raw.role ?? raw.position, 80);
-    const emailRaw = text(raw.email, 160);
-    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw) ? emailRaw : "";
-    const phone = text(raw.phone, 60);
-    const sourceUrl = /^https?:\/\//i.test(text(raw.sourceUrl, 400)) ? text(raw.sourceUrl, 400) : "";
-    if (!name && !title) return [];
-    const key = `${name.toLowerCase()}|${email.toLowerCase()}`;
-    if (seen.has(key)) return [];
-    seen.add(key);
-    return [{ name, title, email, phone, sourceUrl }];
-  }).slice(0, 8);
+  return value
+    .flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const raw = item as Record<string, unknown>;
+      const name = text(raw.name, 80);
+      const title = text(raw.title ?? raw.role ?? raw.position, 80);
+      const emailRaw = text(raw.email, 160);
+      const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw) ? emailRaw : "";
+      const phone = text(raw.phone, 60);
+      const sourceUrl = /^https?:\/\//i.test(text(raw.sourceUrl, 400))
+        ? text(raw.sourceUrl, 400)
+        : "";
+      if (!name && !title) return [];
+      const key = `${name.toLowerCase()}|${email.toLowerCase()}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [{ name, title, email, phone, sourceUrl }];
+    })
+    .slice(0, 8);
 }
 
 /**
@@ -1875,7 +2439,7 @@ export function normalizeKeyPeople(value: unknown): ResearchKeyPerson[] {
  */
 export function applyResearchEnginePatch<T extends EngineResearchSkeleton>(
   skeleton: T,
-  parsed: Record<string, unknown> | null | undefined
+  parsed: Record<string, unknown> | null | undefined,
 ): { research: T; applied: string[] } {
   const patch = normalizeResearchPatch(parsed);
   const applied: string[] = [];
@@ -1883,26 +2447,61 @@ export function applyResearchEnginePatch<T extends EngineResearchSkeleton>(
     ...skeleton,
     facts: [...skeleton.facts],
     risks: [...skeleton.risks],
-    sources: [...skeleton.sources]
+    sources: [...skeleton.sources],
   } as T;
-  if (patch.summary) { next.summary = patch.summary; applied.push("summary"); }
-  if (patch.verdict) { next.verdict = patch.verdict; applied.push("verdict"); }
-  if (patch.score !== null) { next.score = Math.max(30, Math.min(97, Math.round(patch.score))); applied.push("score"); }
-  if (patch.scoreReason) { next.scoreReason = patch.scoreReason; applied.push("scoreReason"); }
-  if (patch.opportunities.length) { next.opportunities = patch.opportunities; applied.push("opportunities"); }
-  if (patch.talkTracks.length) { next.talkTracks = patch.talkTracks; applied.push("talkTracks"); }
-  if (patch.nextAction) { next.nextAction = patch.nextAction; applied.push("nextAction"); }
-  if (patch.risks.length) { next.risks = patch.risks.map((risk) => ({ ...risk })); applied.push("risks"); }
+  if (patch.summary) {
+    next.summary = patch.summary;
+    applied.push("summary");
+  }
+  if (patch.verdict) {
+    next.verdict = patch.verdict;
+    applied.push("verdict");
+  }
+  if (patch.score !== null) {
+    next.score = Math.max(30, Math.min(97, Math.round(patch.score)));
+    applied.push("score");
+  }
+  if (patch.scoreReason) {
+    next.scoreReason = patch.scoreReason;
+    applied.push("scoreReason");
+  }
+  if (patch.opportunities.length) {
+    next.opportunities = patch.opportunities;
+    applied.push("opportunities");
+  }
+  if (patch.talkTracks.length) {
+    next.talkTracks = patch.talkTracks;
+    applied.push("talkTracks");
+  }
+  if (patch.nextAction) {
+    next.nextAction = patch.nextAction;
+    applied.push("nextAction");
+  }
+  if (patch.risks.length) {
+    next.risks = patch.risks.map((risk) => ({ ...risk }));
+    applied.push("risks");
+  }
   const enginePeople = normalizeKeyPeople(parsed?.keyPeople);
   if (enginePeople.length) {
-    const known = new Set((next.keyPeople || []).map((person) => `${person.name.toLowerCase()}|${person.email.toLowerCase()}`));
-    next.keyPeople = [...(next.keyPeople || []), ...enginePeople.filter((person) => !known.has(`${person.name.toLowerCase()}|${person.email.toLowerCase()}`))].slice(0, 8);
+    const known = new Set(
+      (next.keyPeople || []).map(
+        (person) => `${person.name.toLowerCase()}|${person.email.toLowerCase()}`,
+      ),
+    );
+    next.keyPeople = [
+      ...(next.keyPeople || []),
+      ...enginePeople.filter(
+        (person) => !known.has(`${person.name.toLowerCase()}|${person.email.toLowerCase()}`),
+      ),
+    ].slice(0, 8);
     applied.push("keyPeople");
   }
   if (patch.findings.length || patch.overflow.length) {
     // 引擎查到的事实单独成组，避免和 CRM 事实混在一起后无法分辨来源。
     // overflow（超出首屏上限的条目）同样并进来：宁可列表长一点，也不要让「已经挖到的内容」消失。
-    const existing = new Set(next.facts.map((fact) => `${fact.label}|${fact.value}`.toLocaleLowerCase("en-US")));
+    const existing = new Set(
+      next.facts.map((fact) => `${fact.label}|${fact.value}`.toLocaleLowerCase("en-US")),
+    );
     const incoming = [
       ...patch.findings.map((finding) => ({ label: finding.label, value: finding.value })),
       ...patch.overflow.map((line) => {
@@ -1910,13 +2509,19 @@ export function applyResearchEnginePatch<T extends EngineResearchSkeleton>(
         return separator > 0
           ? { label: line.slice(0, separator), value: line.slice(separator + 1) }
           : { label: "引擎补充", value: line };
-      })
+      }),
     ];
     const extra = incoming.flatMap((finding) => {
       const key = `${finding.label}|${finding.value}`.toLocaleLowerCase("en-US");
       if (!finding.value || existing.has(key)) return [];
       existing.add(key);
-      return [{ label: finding.label.slice(0, 40), value: finding.value.slice(0, 400), group: "引擎补充" }];
+      return [
+        {
+          label: finding.label.slice(0, 40),
+          value: finding.value.slice(0, 400),
+          group: "引擎补充",
+        },
+      ];
     });
     if (extra.length) {
       next.facts = [...next.facts, ...extra].slice(0, 50);
@@ -1935,7 +2540,7 @@ export function applyResearchEnginePatch<T extends EngineResearchSkeleton>(
         title: source.title,
         url: source.url,
         observedAt: new Date().toISOString(),
-        authority: "引擎引用"
+        authority: "引擎引用",
       }));
     if (extra.length) {
       next.sources = [...next.sources, ...extra].slice(0, 80);
@@ -1954,18 +2559,28 @@ export function applyResearchEnginePatch<T extends EngineResearchSkeleton>(
  *   ② 正文必须**保留换行**（readBlockText），用压平空白的读法会把整封信变成一行。
  */
 const EMAIL_KEYS = {
-  subject: ["subject", "Subject", "subjectLine", "subject_line", "emailSubject", "email_subject", "主题", "标题"],
-  body: ["body", "Body", "emailBody", "email_body", "content", "text", "message", "正文", "内容"]
+  subject: [
+    "subject",
+    "Subject",
+    "subjectLine",
+    "subject_line",
+    "emailSubject",
+    "email_subject",
+    "主题",
+    "标题",
+  ],
+  body: ["body", "Body", "emailBody", "email_body", "content", "text", "message", "正文", "内容"],
 };
 
 export function normalizeEmailPatch(parsed: Record<string, unknown> | null | undefined) {
   const root = unwrapEnginePayload(parsed, ["subject", "body", "draft", "email"]);
-  const nested = ["draft", "email"].map((key) => root[key])
+  const nested = ["draft", "email"]
+    .map((key) => root[key])
     .find((value) => value && typeof value === "object" && !Array.isArray(value));
-  const raw = nested ? nested as Record<string, unknown> : root;
+  const raw = nested ? (nested as Record<string, unknown>) : root;
   return {
     subject: readText(raw, EMAIL_KEYS.subject, 160),
-    body: readBlockText(raw, EMAIL_KEYS.body, 6000)
+    body: readBlockText(raw, EMAIL_KEYS.body, 6000),
   };
 }
 
@@ -2059,8 +2674,10 @@ export function buildTenderDailyCliPrompt(input: TenderDailyCliPromptInput) {
       productKeywords: input.productSummary || "",
       focusRegions: input.regions || "全球，优先与我们出口市场一致的地区",
       focusNote: input.focusNote || "",
-      previouslyReported: (input.previouslyReported || []).filter((line) => String(line || "").trim()).slice(0, 40)
-    })
+      previouslyReported: (input.previouslyReported || [])
+        .filter((line) => String(line || "").trim())
+        .slice(0, 40),
+    }),
   ].join("\n");
 }
 
@@ -2088,12 +2705,13 @@ export interface TenderDailyItem {
 export function tenderUrlKey(value: string) {
   const raw = String(value || "").trim();
   if (!raw) return "";
-  const tail = (text: string) => text
-    .toLowerCase()
-    .replace(/[?#].*$/u, "")
-    .replace(/^https?:\/\//u, "")
-    .replace(/^www\./u, "")
-    .replace(/\/+$/u, "");
+  const tail = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/[?#].*$/u, "")
+      .replace(/^https?:\/\//u, "")
+      .replace(/^www\./u, "")
+      .replace(/\/+$/u, "");
   let url: URL;
   try {
     url = new URL(raw);
@@ -2103,7 +2721,12 @@ export function tenderUrlKey(value: string) {
   const host = url.hostname.toLowerCase().replace(/^www\./u, "");
   const path = url.pathname.replace(/\/+$/u, "");
   const params = [...url.searchParams.entries()]
-    .filter(([key]) => !/^(utm_|gclid$|fbclid$|msclkid$|yclid$|spm$|ref$|referrer$|source$|from$|_ga$|mc_cid$|mc_eid$)/u.test(key.toLowerCase()))
+    .filter(
+      ([key]) =>
+        !/^(utm_|gclid$|fbclid$|msclkid$|yclid$|spm$|ref$|referrer$|source$|from$|_ga$|mc_cid$|mc_eid$)/u.test(
+          key.toLowerCase(),
+        ),
+    )
     .map(([key, val]) => `${key.toLowerCase()}=${val}`)
     .sort();
   return params.length ? `${host}${path}?${params.join("&")}` : `${host}${path}`;
@@ -2127,9 +2750,18 @@ export function tenderTitleKey(value: string) {
  * 只列最典型的几家，判不准的一律当普通源（宁可保留也不误删）。
  */
 const TENDER_AGGREGATOR_HOSTS = [
-  "globaltenders.com", "tendersinfo.com", "tendersinfo.co", "tenderdetail.com",
-  "biddetail.com", "tendersontime.com", "globaltendersinfo.com", "bidassist.com",
-  "tenders.guru", "tender247.com", "bidsinfo.com", "tenderimpulse.com"
+  "globaltenders.com",
+  "tendersinfo.com",
+  "tendersinfo.co",
+  "tenderdetail.com",
+  "biddetail.com",
+  "tendersontime.com",
+  "globaltendersinfo.com",
+  "bidassist.com",
+  "tenders.guru",
+  "tender247.com",
+  "bidsinfo.com",
+  "tenderimpulse.com",
 ];
 
 export function isTenderAggregatorHost(url: string) {
@@ -2151,7 +2783,12 @@ export function tenderSourceTier(url: string) {
   if (!host) return 1;
   if (isTenderAggregatorHost(url)) return 2;
   if (/\.(gov|gob|gouv|govt|go)(\.[a-z]{2,3})?$/u.test(host)) return 0;
-  if (/(^|\.)(un|unops|ungm|undp|unicef|worldbank|adb|afdb|idb|ebrd|isdb|aiddata|dgmarket)\.(org|com)$/u.test(host)) return 0;
+  if (
+    /(^|\.)(un|unops|ungm|undp|unicef|worldbank|adb|afdb|idb|ebrd|isdb|aiddata|dgmarket)\.(org|com)$/u.test(
+      host,
+    )
+  )
+    return 0;
   return 1;
 }
 
@@ -2164,7 +2801,9 @@ export function tenderSourceTier(url: string) {
  * 规范化后短于 8 字符的不作键（短编号在不同机构间有重复的可能，宁可保守）。
  */
 export function tenderReferenceKey(value: string) {
-  const match = String(value || "").match(/\b[A-Za-z][A-Za-z0-9]{1,}\/\d{1,4}\/[A-Za-z0-9][A-Za-z0-9/._-]*/u);
+  const match = String(value || "").match(
+    /\b[A-Za-z][A-Za-z0-9]{1,}\/\d{1,4}\/[A-Za-z0-9][A-Za-z0-9/._-]*/u,
+  );
   if (!match) return "";
   const key = match[0].toLowerCase().replace(/[^a-z0-9]/gu, "");
   return key.length >= 8 ? key : "";
@@ -2192,8 +2831,9 @@ export function dedupeTenderItems(items: TenderDailyItem[]) {
     const useTitle = titleKey.replace(/ /gu, "").length >= 8;
     if (urlKey && urlIndex.has(urlKey)) continue;
     // 编号与标题任一命中，都视为「同一项目」——编号优先级更高，因为它不随标题改写而变化
-    const hit = (refKey && refIndex.has(refKey) ? refIndex.get(refKey) : undefined)
-      ?? (useTitle && titleIndex.has(titleKey) ? titleIndex.get(titleKey) : undefined);
+    const hit =
+      (refKey && refIndex.has(refKey) ? refIndex.get(refKey) : undefined) ??
+      (useTitle && titleIndex.has(titleKey) ? titleIndex.get(titleKey) : undefined);
     if (hit !== undefined) {
       if (tenderSourceTier(item.sourceUrl) < tenderSourceTier(result[hit].sourceUrl)) {
         result[hit] = item;
@@ -2217,12 +2857,14 @@ export function dedupeTenderItems(items: TenderDailyItem[]) {
  */
 export function collectReportedTenderLines(
   reports: Array<{ reportDate?: string; tenders?: TenderDailyItem[] } | null | undefined>,
-  options: { excludeDate?: string; days?: number; limit?: number } = {}
+  options: { excludeDate?: string; days?: number; limit?: number } = {},
 ) {
   const days = options.days ?? 7;
   const limit = options.limit ?? 40;
   const excludeDate = String(options.excludeDate || "").trim();
-  const base = /^\d{4}-\d{2}-\d{2}$/u.test(excludeDate) ? new Date(`${excludeDate}T00:00:00Z`) : new Date();
+  const base = /^\d{4}-\d{2}-\d{2}$/u.test(excludeDate)
+    ? new Date(`${excludeDate}T00:00:00Z`)
+    : new Date();
   const cutoff = new Date(base.getTime() - days * 86400000);
   const seen = new Set<string>();
   const lines: string[] = [];
@@ -2242,9 +2884,15 @@ export function collectReportedTenderLines(
       if (titleKey) seen.add(titleKey);
       const parts = [
         title.slice(0, 200),
-        String(tender?.buyer || "").trim().slice(0, 120),
-        String(tender?.country || "").trim().slice(0, 40),
-        String(tender?.sourceUrl || "").trim().slice(0, 300)
+        String(tender?.buyer || "")
+          .trim()
+          .slice(0, 120),
+        String(tender?.country || "")
+          .trim()
+          .slice(0, 40),
+        String(tender?.sourceUrl || "")
+          .trim()
+          .slice(0, 300),
       ].filter(Boolean);
       lines.push(parts.join("｜"));
       if (lines.length >= limit) return lines;
@@ -2270,20 +2918,47 @@ const TENDER_KEYS = {
   notes: ["notes", "备注", "说明", "局限"],
   title: ["title", "name", "tenderTitle", "tender_title", "公告标题", "标题"],
   country: ["country", "region", "国家", "地区"],
-  buyer: ["buyer", "buyerName", "buyer_name", "organization", "organisation", "agency", "采购方", "招标机构", "业主"],
+  buyer: [
+    "buyer",
+    "buyerName",
+    "buyer_name",
+    "organization",
+    "organisation",
+    "agency",
+    "采购方",
+    "招标机构",
+    "业主",
+  ],
   products: ["products", "product", "subject", "标的物", "匹配点", "productsMatched"],
-  deadline: ["deadline", "bidDeadline", "bid_deadline", "closingDate", "closing_date", "截止时间", "截标时间"],
+  deadline: [
+    "deadline",
+    "bidDeadline",
+    "bid_deadline",
+    "closingDate",
+    "closing_date",
+    "截止时间",
+    "截标时间",
+  ],
   budget: ["budget", "contractValue", "contract_value", "value", "预算", "金额"],
   status: ["status", "状态"],
   sourceUrl: ["sourceUrl", "source_url", "url", "link", "noticeUrl", "公告链接", "链接", "来源"],
   relevance: ["relevance", "score", "相关性", "匹配度"],
-  action: ["action", "suggestion", "建议动作", "下一步", "建议"]
+  action: ["action", "suggestion", "建议动作", "下一步", "建议"],
 } as const;
 
 const TENDER_STATUS_ALIASES: Record<string, TenderDailyItem["status"]> = {
-  open: "open", upcoming: "upcoming", awarded: "awarded",
-  开放: "open", 招标中: "open", 进行中: "open", 即将: "upcoming", 即将开始: "upcoming",
-  已授标: "awarded", 已开标: "awarded", 中标: "awarded", 已结束: "awarded"
+  open: "open",
+  upcoming: "upcoming",
+  awarded: "awarded",
+  开放: "open",
+  招标中: "open",
+  进行中: "open",
+  即将: "upcoming",
+  即将开始: "upcoming",
+  已授标: "awarded",
+  已开标: "awarded",
+  中标: "awarded",
+  已结束: "awarded",
 };
 
 /** 首屏上限：够看，且超出的条目会在 notes 里如实说明「还有多少条」，不静默丢。 */
@@ -2295,7 +2970,7 @@ const TENDER_LIMITS = { items: 25, notes: 5 };
  */
 export function normalizeTenderReport(
   parsed: Record<string, unknown> | null | undefined,
-  meta: { engine: string; completedAt: string; reportDate: string }
+  meta: { engine: string; completedAt: string; reportDate: string },
 ): TenderDailyReport {
   const raw = unwrapEnginePayload(parsed, ["tenders", "reportDate", "summary", "notes"]);
   const rawTenders = readRecordList(raw, TENDER_KEYS.tenders).flatMap((record) => {
@@ -2305,25 +2980,29 @@ export function normalizeTenderReport(
     const sourceUrl = readUrl(record, TENDER_KEYS.sourceUrl, 600);
     if (!title || !sourceUrl) return [];
     const statusText = readText(record, TENDER_KEYS.status, 40).toLowerCase();
-    return [{
-      title,
-      country: readText(record, TENDER_KEYS.country, 80),
-      buyer: readText(record, TENDER_KEYS.buyer, 200),
-      products: readText(record, TENDER_KEYS.products, 500),
-      deadline: readText(record, TENDER_KEYS.deadline, 120),
-      budget: readText(record, TENDER_KEYS.budget, 120),
-      status: TENDER_STATUS_ALIASES[statusText] || "open",
-      sourceUrl,
-      relevance: readInt(record, TENDER_KEYS.relevance, 0, 100),
-      action: readText(record, TENDER_KEYS.action, 300)
-    }] as TenderDailyItem[];
+    return [
+      {
+        title,
+        country: readText(record, TENDER_KEYS.country, 80),
+        buyer: readText(record, TENDER_KEYS.buyer, 200),
+        products: readText(record, TENDER_KEYS.products, 500),
+        deadline: readText(record, TENDER_KEYS.deadline, 120),
+        budget: readText(record, TENDER_KEYS.budget, 120),
+        status: TENDER_STATUS_ALIASES[statusText] || "open",
+        sourceUrl,
+        relevance: readInt(record, TENDER_KEYS.relevance, 0, 100),
+        action: readText(record, TENDER_KEYS.action, 300),
+      },
+    ] as TenderDailyItem[];
   });
   // 去重必须发生在截断之前：先截断会被转载重复条目占满名额，实际有效条目不足
   const collapsed = splitByLimit(dedupeTenderItems(rawTenders), TENDER_LIMITS.items);
   const notes = readTextList(raw, TENDER_KEYS.notes, TENDER_LIMITS.notes, 300);
   if (collapsed.overflow.length) {
     // 挖到了就如实说「还有多少条」——以前是直接 slice 掉，用户永远不知道有这些内容
-    notes.push(`另有 ${collapsed.overflow.length} 条相关公告未在首屏展示，已保留在本次任务的执行留档中`);
+    notes.push(
+      `另有 ${collapsed.overflow.length} 条相关公告未在首屏展示，已保留在本次任务的执行留档中`,
+    );
   }
   return {
     reportDate: /^\d{4}-\d{2}-\d{2}$/u.test(readText(raw, TENDER_KEYS.reportDate, 40))
@@ -2333,6 +3012,6 @@ export function normalizeTenderReport(
     tenders: collapsed.primary,
     notes,
     engine: meta.engine,
-    completedAt: meta.completedAt
+    completedAt: meta.completedAt,
   };
 }

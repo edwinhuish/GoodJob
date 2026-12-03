@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { containsPhrase, coverage, expandTokens, scoreText, sharedTokens, tokenize } from "../src/server/services/text-match";
+import {
+  containsPhrase,
+  coverage,
+  expandTokens,
+  scoreText,
+  sharedTokens,
+  tokenize,
+} from "../src/server/services/text-match";
 
 /**
  * 训练库与训练话术库共用的检索原语。
@@ -12,7 +19,9 @@ describe("文本匹配原语", () => {
     it("中文按相邻两字切，而不是按空格切", () => {
       // 关键回归：中文没有词边界，按空格切会让整句变成一个 token，任何两句中文的共同特征都是 0。
       expect(tokenize("你好世界").sort()).toEqual(["世界", "你好", "好世"].sort());
-      expect(sharedTokens(tokenize("你们的最小起订量"), tokenize("你们的最小起订量是多少"))).toBeGreaterThan(0);
+      expect(
+        sharedTokens(tokenize("你们的最小起订量"), tokenize("你们的最小起订量是多少")),
+      ).toBeGreaterThan(0);
     });
 
     it("单个汉字本身就是一个特征词", () => {
@@ -20,7 +29,9 @@ describe("文本匹配原语", () => {
     });
 
     it("拉丁词至少三个字符，短词与数字单列不算特征", () => {
-      expect(tokenize("What is the MOQ for it?").sort()).toEqual(["for", "moq", "the", "what"].sort());
+      expect(tokenize("What is the MOQ for it?").sort()).toEqual(
+        ["for", "moq", "the", "what"].sort(),
+      );
       expect(tokenize("ab cd efg")).toEqual(["efg"]);
     });
 
@@ -42,7 +53,9 @@ describe("文本匹配原语", () => {
     it("较短一侧被完全覆盖时相似度为 1，而不是被长句稀释", () => {
       // 对称 Dice 会给出 2*3/(3+7)=0.6：该自动回的短问句会被门槛挡住。
       expect(coverage(3, 3, 7)).toBe(1);
-      expect(scoreText(tokenize("最小起订量"), "你们厂最小的起订量大概是多少呢").similarity).toBeGreaterThan(0.3);
+      expect(
+        scoreText(tokenize("最小起订量"), "你们厂最小的起订量大概是多少呢").similarity,
+      ).toBeGreaterThan(0.3);
     });
 
     it("没有任何共同特征时相似度为 0", () => {

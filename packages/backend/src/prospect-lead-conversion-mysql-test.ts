@@ -3,44 +3,34 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import mysql from "mysql2/promise";
 import type { RowDataPacket } from "mysql2/promise";
-import {
-  ORGANIZATION_STRONG_IDENTITY_CONTRACT
-} from "./organization-strong-identity.js";
+import { ORGANIZATION_STRONG_IDENTITY_CONTRACT } from "./organization-strong-identity.js";
 import type {
   OrganizationIdentityClaimInput,
-  ResolveOrganizationStrongIdentityPersistedInput
+  ResolveOrganizationStrongIdentityPersistedInput,
 } from "./organization-strong-identity.js";
-import {
-  PROSPECT_COVERAGE_MEMORY_CONTRACT
-} from "./prospect-coverage-memory.js";
+import { PROSPECT_COVERAGE_MEMORY_CONTRACT } from "./prospect-coverage-memory.js";
 import {
   ensureProspectCoverageSchema,
-  loadProspectCoverageState
+  loadProspectCoverageState,
 } from "./prospect-coverage-memory-mysql.js";
 import {
   normalizeProspectCampaignSnapshot,
-  prospectCampaignSnapshotHash
+  prospectCampaignSnapshotHash,
 } from "./prospect-campaigns.js";
-import {
-  prospectRunExecutionSnapshotHash
-} from "./prospect-runs.js";
+import { prospectRunExecutionSnapshotHash } from "./prospect-runs.js";
 import {
   normalizeProspectStrategyProviderPlan,
   normalizeProspectStrategyQuery,
   prospectStrategyFingerprint,
-  resolveProspectStrategyQuery
+  resolveProspectStrategyQuery,
 } from "./prospect-strategies.js";
-import {
-  ensureProspectQualificationSchema
-} from "./prospect-qualification-mysql.js";
+import { ensureProspectQualificationSchema } from "./prospect-qualification-mysql.js";
 import {
   PROSPECT_SOURCE_RAW_SCHEMA_VERSION,
   appendProspectSourceRawBatch,
-  prospectProviderRawArtifactHash
+  prospectProviderRawArtifactHash,
 } from "./prospect-source-raw.js";
-import type {
-  ProspectProviderSourceRecordInput
-} from "./prospect-source-raw.js";
+import type { ProspectProviderSourceRecordInput } from "./prospect-source-raw.js";
 import { createMysqlStore } from "./mysql-store.js";
 import { getStore } from "./store.js";
 import type { CrmStore } from "./store.js";
@@ -54,21 +44,15 @@ import type {
   ProspectSourceRawHit,
   ProspectSourceRawRecord,
   ProspectStrategy,
-  ProspectStrategyEvent
+  ProspectStrategyEvent,
 } from "./types.js";
 
-const identityMasterSecret =
-  "conversion-mysql-identity-master-secret-v1-".repeat(2);
-const rawEnvelopeSecret =
-  "conversion-mysql-raw-envelope-secret-v1-".repeat(2);
-const rawIdentitySecret =
-  "conversion-mysql-raw-identity-secret-v1-".repeat(2);
-const coverageMasterSecret =
-  "conversion-mysql-coverage-master-secret-v1-".repeat(2);
-const qualificationMasterSecret =
-  "conversion-mysql-qualification-master-secret-v1-".repeat(2);
-const at = (minute: number) =>
-  new Date(Date.UTC(2026, 6, 15, 9, minute)).toISOString();
+const identityMasterSecret = "conversion-mysql-identity-master-secret-v1-".repeat(2);
+const rawEnvelopeSecret = "conversion-mysql-raw-envelope-secret-v1-".repeat(2);
+const rawIdentitySecret = "conversion-mysql-raw-identity-secret-v1-".repeat(2);
+const coverageMasterSecret = "conversion-mysql-coverage-master-secret-v1-".repeat(2);
+const qualificationMasterSecret = "conversion-mysql-qualification-master-secret-v1-".repeat(2);
+const at = (minute: number) => new Date(Date.UTC(2026, 6, 15, 9, minute)).toISOString();
 const hash = (seed: number) => seed.toString(16).padStart(64, "0");
 
 type RawFixture = {
@@ -88,7 +72,7 @@ function connectionOptions(databaseUrl: URL) {
     host: databaseUrl.hostname,
     port: Number(databaseUrl.port || 3306),
     user: decodeURIComponent(databaseUrl.username),
-    password: decodeURIComponent(databaseUrl.password)
+    password: decodeURIComponent(databaseUrl.password),
   };
 }
 
@@ -100,13 +84,13 @@ function baseClaim(
   claim: Omit<
     OrganizationIdentityClaimInput,
     "normalizerVersion" | "validatorVersion" | "observedAt"
-  >
+  >,
 ): OrganizationIdentityClaimInput {
   return {
     ...claim,
     normalizerVersion: "claim-norm-v1",
     validatorVersion: "claim-validator-v1",
-    observedAt: at(0)
+    observedAt: at(0),
   };
 }
 
@@ -119,34 +103,32 @@ function identityClaims(registration: string) {
       scheme: "registry-a",
       jurisdiction: "DE",
       entityType: "legal_entity",
-      subjectRef: "company"
+      subjectRef: "company",
     }),
     baseClaim({
       kind: "legal_name",
       value: `Conversion ${registration} GmbH`,
       jurisdiction: "DE",
       entityType: "legal_entity",
-      subjectRef: "company"
-    })
+      subjectRef: "company",
+    }),
   ];
 }
 
-function createRawFixture(
-  teamId: string,
-  ownerId: string,
-  connectionId: string
-): RawFixture {
+function createRawFixture(teamId: string, ownerId: string, connectionId: string): RawFixture {
   rawSequence += 1;
   const suffix = String(rawSequence).padStart(4, "0");
   const fetchedAt = at(rawSequence);
   const runId = `pr_${randomUUID()}`;
   const shardId = `prsh_${randomUUID()}`;
-  const sourceRecords: ProspectProviderSourceRecordInput[] = [{
-    providerRecordId: `conversion-record-${suffix}`,
-    sourceUrl: `https://conversion.example.test/${suffix}`,
-    fetchedAt,
-    payload: { company: `Conversion Test ${suffix} GmbH` }
-  }];
+  const sourceRecords: ProspectProviderSourceRecordInput[] = [
+    {
+      providerRecordId: `conversion-record-${suffix}`,
+      sourceUrl: `https://conversion.example.test/${suffix}`,
+      fetchedAt,
+      payload: { company: `Conversion Test ${suffix} GmbH` },
+    },
+  ];
   const baseStore = getStore();
   const generatorStore: CrmStore = {
     ...baseStore,
@@ -159,7 +141,7 @@ function createRawFixture(
     },
     async readBarrier() {
       // Fixture generation is synchronous.
-    }
+    },
   };
   const result = appendProspectSourceRawBatch(generatorStore, {
     teamId,
@@ -182,11 +164,11 @@ function createRawFixture(
     policy: {
       licensePolicy: "conversion-public-api",
       retentionPolicy: "conversion-30-days",
-      retentionDays: 30
+      retentionDays: 30,
     },
     envelopeSecret: rawEnvelopeSecret,
     identitySecret: rawIdentitySecret,
-    createdAt: fetchedAt
+    createdAt: fetchedAt,
   });
   return {
     teamId,
@@ -194,14 +176,11 @@ function createRawFixture(
     runId,
     shardId,
     record: result.records[0]!,
-    hit: result.hits[0]!
+    hit: result.hits[0]!,
   };
 }
 
-async function insertRawFixture(
-  connection: mysql.Connection,
-  fixture: RawFixture
-) {
+async function insertRawFixture(connection: mysql.Connection, fixture: RawFixture) {
   const record = fixture.record;
   const hit = fixture.hit;
   await connection.query(
@@ -225,8 +204,8 @@ async function insertRawFixture(
       record.envelopeHash,
       new Date(record.firstObservedAt),
       record.recordHash,
-      new Date(record.createdAt)
-    ]
+      new Date(record.createdAt),
+    ],
   );
   await connection.query("SET FOREIGN_KEY_CHECKS = 0");
   try {
@@ -250,8 +229,8 @@ async function insertRawFixture(
         hit.ordinal,
         new Date(hit.fetchedAt),
         hit.hitHash,
-        new Date(hit.createdAt)
-      ]
+        new Date(hit.createdAt),
+      ],
     );
   } finally {
     await connection.query("SET FOREIGN_KEY_CHECKS = 1");
@@ -260,7 +239,7 @@ async function insertRawFixture(
 
 function identityInput(
   fixture: RawFixture,
-  registration: string
+  registration: string,
 ): ResolveOrganizationStrongIdentityPersistedInput {
   resolutionSequence += 1;
   return {
@@ -273,25 +252,20 @@ function identityInput(
     resolvedAt: at(10 + resolutionSequence),
     authorityProfileCode: "identity-authority-test",
     authorityProfileVersion: "v1",
-    claims: identityClaims(registration)
+    claims: identityClaims(registration),
   };
 }
 
-function coverageInput(
-  fixture: RawFixture,
-  resolutionId: string,
-  coveredAt: string
-) {
+function coverageInput(fixture: RawFixture, resolutionId: string, coveredAt: string) {
   return {
     teamId: fixture.teamId,
     ownerId: fixture.ownerId,
     resolutionId,
     sourceHitId: fixture.hit.id,
-    contractVersion: PROSPECT_COVERAGE_MEMORY_CONTRACT as
-      typeof PROSPECT_COVERAGE_MEMORY_CONTRACT,
+    contractVersion: PROSPECT_COVERAGE_MEMORY_CONTRACT as typeof PROSPECT_COVERAGE_MEMORY_CONTRACT,
     evidenceVersion: "material-evidence-v1" as const,
     coveredAt,
-    evidence: []
+    evidence: [],
   };
 }
 
@@ -302,7 +276,7 @@ async function addCampaign(
   ownerId: string,
   campaignId: string,
   suffix: string,
-  fixture: RawFixture
+  fixture: RawFixture,
 ) {
   const snapshot = normalizeProspectCampaignSnapshot({
     goal: "Find qualified distributors",
@@ -312,7 +286,7 @@ async function addCampaign(
     applicationScenarios: ["industrial retrofit"],
     icpRules: ["public product catalog"],
     exclusionRules: [],
-    sourceProviderIds: ["identity.test-provider"]
+    sourceProviderIds: ["identity.test-provider"],
   });
   const campaign: ProspectCampaign = {
     id: campaignId,
@@ -325,7 +299,7 @@ async function addCampaign(
     createdBy: ownerId,
     createdAt: at(0),
     updatedAt: at(0),
-    archivedAt: ""
+    archivedAt: "",
   };
   const version: ProspectCampaignVersion = {
     id: `pcv_${randomUUID()}`,
@@ -336,17 +310,19 @@ async function addCampaign(
     contentHash: prospectCampaignSnapshotHash(snapshot),
     changeSummary: "Initial version",
     createdBy: ownerId,
-    createdAt: at(0)
+    createdAt: at(0),
   };
   const query = normalizeProspectStrategyQuery();
-  const providerPlan = normalizeProspectStrategyProviderPlan([{
-    providerId: fixture.record.providerCode,
-    priority: 10,
-    pageLimit: 1,
-    resultLimit: 100,
-    budgetLimit: null,
-    currency: ""
-  }]);
+  const providerPlan = normalizeProspectStrategyProviderPlan([
+    {
+      providerId: fixture.record.providerCode,
+      priority: 10,
+      pageLimit: 1,
+      resultLimit: 100,
+      budgetLimit: null,
+      currency: "",
+    },
+  ]);
   const strategy: ProspectStrategy = {
     id: `ps_${randomUUID()}`,
     teamId,
@@ -360,7 +336,7 @@ async function addCampaign(
     queryFingerprint: prospectStrategyFingerprint({
       version,
       query,
-      providerPlan
+      providerPlan,
     }),
     fingerprintVersion: "v1",
     ownerId,
@@ -371,37 +347,40 @@ async function addCampaign(
     disabledAt: "",
     disableReason: "",
     createdAt: at(0),
-    updatedAt: at(1)
+    updatedAt: at(1),
   };
-  const strategyEvents: ProspectStrategyEvent[] = [{
-    id: `pse_${randomUUID()}`,
-    teamId,
-    campaignId,
-    strategyId: strategy.id,
-    eventType: "created",
-    actorId: ownerId,
-    requestId: `conversion-strategy-create-${suffix}`,
-    fromStatus: "",
-    toStatus: "draft",
-    fromRevision: 0,
-    toRevision: 1,
-    reason: "Create conversion test strategy",
-    createdAt: at(0)
-  }, {
-    id: `pse_${randomUUID()}`,
-    teamId,
-    campaignId,
-    strategyId: strategy.id,
-    eventType: "approved",
-    actorId: ownerId,
-    requestId: `conversion-strategy-approve-${suffix}`,
-    fromStatus: "draft",
-    toStatus: "approved",
-    fromRevision: 1,
-    toRevision: 2,
-    reason: "Approve conversion test strategy",
-    createdAt: at(1)
-  }];
+  const strategyEvents: ProspectStrategyEvent[] = [
+    {
+      id: `pse_${randomUUID()}`,
+      teamId,
+      campaignId,
+      strategyId: strategy.id,
+      eventType: "created",
+      actorId: ownerId,
+      requestId: `conversion-strategy-create-${suffix}`,
+      fromStatus: "",
+      toStatus: "draft",
+      fromRevision: 0,
+      toRevision: 1,
+      reason: "Create conversion test strategy",
+      createdAt: at(0),
+    },
+    {
+      id: `pse_${randomUUID()}`,
+      teamId,
+      campaignId,
+      strategyId: strategy.id,
+      eventType: "approved",
+      actorId: ownerId,
+      requestId: `conversion-strategy-approve-${suffix}`,
+      fromStatus: "draft",
+      toStatus: "approved",
+      fromRevision: 1,
+      toRevision: 2,
+      reason: "Approve conversion test strategy",
+      createdAt: at(1),
+    },
+  ];
   const executionSnapshot: ProspectRunExecutionSnapshot = {
     contractVersion: "search_run_control_plane_v1",
     campaign: {
@@ -409,7 +388,7 @@ async function addCampaign(
       name: campaign.name,
       version: version.version,
       contentHash: version.contentHash,
-      snapshot: structuredClone(version.snapshot)
+      snapshot: structuredClone(version.snapshot),
     },
     strategy: {
       id: strategy.id,
@@ -417,23 +396,25 @@ async function addCampaign(
       revision: strategy.revision,
       fingerprintVersion: strategy.fingerprintVersion,
       queryFingerprint: strategy.queryFingerprint,
-      query: structuredClone(strategy.query)
+      query: structuredClone(strategy.query),
     },
     resolvedQuery: resolveProspectStrategyQuery(strategy.query, version),
-    providerPlan: [{
-      providerCode: fixture.record.providerCode,
-      position: 1,
-      priority: providerPlan[0]!.priority,
-      pageLimit: providerPlan[0]!.pageLimit,
-      resultLimit: providerPlan[0]!.resultLimit,
-      budgetLimit: providerPlan[0]!.budgetLimit,
-      currency: providerPlan[0]!.currency,
-      adapterVersion: "conversion-adapter-v1",
-      contractVersion: "conversion-contract-v1",
-      catalogVersion: "conversion-catalog-v1",
-      capabilities: [],
-      accessMode: "api"
-    }]
+    providerPlan: [
+      {
+        providerCode: fixture.record.providerCode,
+        position: 1,
+        priority: providerPlan[0]!.priority,
+        pageLimit: providerPlan[0]!.pageLimit,
+        resultLimit: providerPlan[0]!.resultLimit,
+        budgetLimit: providerPlan[0]!.budgetLimit,
+        currency: providerPlan[0]!.currency,
+        adapterVersion: "conversion-adapter-v1",
+        contractVersion: "conversion-contract-v1",
+        catalogVersion: "conversion-catalog-v1",
+        capabilities: [],
+        accessMode: "api",
+      },
+    ],
   };
   const run: ProspectSearchRun = {
     id: fixture.runId,
@@ -450,15 +431,14 @@ async function addCampaign(
     requestHash: hash(rawSequence + 30_000),
     queryFingerprint: strategy.queryFingerprint,
     executionSnapshot,
-    executionSnapshotHash:
-      prospectRunExecutionSnapshotHash(executionSnapshot),
+    executionSnapshotHash: prospectRunExecutionSnapshotHash(executionSnapshot),
     queueBridgeVersion: null,
     parentRunId: "",
     createdBy: ownerId,
     createdAt: at(0),
     updatedAt: at(2),
     pausedAt: "",
-    cancelledAt: ""
+    cancelledAt: "",
   };
   const shard: ProspectRunShard = {
     id: fixture.shardId,
@@ -478,51 +458,55 @@ async function addCampaign(
     accessMode: "api",
     hasCursor: false,
     createdAt: at(0),
-    updatedAt: at(2)
+    updatedAt: at(2),
   };
-  const runEvents: ProspectRunEvent[] = [{
-    id: `pre_${randomUUID()}`,
-    teamId,
-    runId: run.id,
-    sequence: 1,
-    eventType: "created",
-    actorId: ownerId,
-    requestId: `conversion-run-create-${suffix}`,
-    fromStatus: "",
-    toStatus: "queued",
-    fromRevision: 0,
-    toRevision: 1,
-    reason: "Create conversion test run",
-    createdAt: at(0)
-  }, {
-    id: `pre_${randomUUID()}`,
-    teamId,
-    runId: run.id,
-    sequence: 2,
-    eventType: "started",
-    actorId: ownerId,
-    requestId: `conversion-run-start-${suffix}`,
-    fromStatus: "queued",
-    toStatus: "running",
-    fromRevision: 1,
-    toRevision: 2,
-    reason: "Start conversion test run",
-    createdAt: at(1)
-  }, {
-    id: `pre_${randomUUID()}`,
-    teamId,
-    runId: run.id,
-    sequence: 3,
-    eventType: "completed",
-    actorId: ownerId,
-    requestId: `conversion-run-complete-${suffix}`,
-    fromStatus: "running",
-    toStatus: "succeeded",
-    fromRevision: 2,
-    toRevision: 3,
-    reason: "Complete conversion test run",
-    createdAt: at(2)
-  }];
+  const runEvents: ProspectRunEvent[] = [
+    {
+      id: `pre_${randomUUID()}`,
+      teamId,
+      runId: run.id,
+      sequence: 1,
+      eventType: "created",
+      actorId: ownerId,
+      requestId: `conversion-run-create-${suffix}`,
+      fromStatus: "",
+      toStatus: "queued",
+      fromRevision: 0,
+      toRevision: 1,
+      reason: "Create conversion test run",
+      createdAt: at(0),
+    },
+    {
+      id: `pre_${randomUUID()}`,
+      teamId,
+      runId: run.id,
+      sequence: 2,
+      eventType: "started",
+      actorId: ownerId,
+      requestId: `conversion-run-start-${suffix}`,
+      fromStatus: "queued",
+      toStatus: "running",
+      fromRevision: 1,
+      toRevision: 2,
+      reason: "Start conversion test run",
+      createdAt: at(1),
+    },
+    {
+      id: `pre_${randomUUID()}`,
+      teamId,
+      runId: run.id,
+      sequence: 3,
+      eventType: "completed",
+      actorId: ownerId,
+      requestId: `conversion-run-complete-${suffix}`,
+      fromStatus: "running",
+      toStatus: "succeeded",
+      fromRevision: 2,
+      toRevision: 3,
+      reason: "Complete conversion test run",
+      createdAt: at(2),
+    },
+  ];
   await connection.query(
     `INSERT INTO prospect_campaigns (
        id,team_id,owner_id,name,status,current_version,revision_no,
@@ -539,8 +523,8 @@ async function addCampaign(
       campaign.createdBy,
       new Date(campaign.createdAt),
       new Date(campaign.updatedAt),
-      null
-    ]
+      null,
+    ],
   );
   await connection.query(
     `INSERT INTO prospect_campaign_versions (
@@ -556,8 +540,8 @@ async function addCampaign(
       version.contentHash,
       version.changeSummary,
       version.createdBy,
-      new Date(version.createdAt)
-    ]
+      new Date(version.createdAt),
+    ],
   );
   await connection.query(
     `INSERT INTO prospect_strategies (
@@ -588,8 +572,8 @@ async function addCampaign(
       null,
       "",
       new Date(strategy.createdAt),
-      new Date(strategy.updatedAt)
-    ]
+      new Date(strategy.updatedAt),
+    ],
   );
   for (const event of strategyEvents) {
     await connection.query(
@@ -611,8 +595,8 @@ async function addCampaign(
         event.fromRevision,
         event.toRevision,
         event.reason,
-        new Date(event.createdAt)
-      ]
+        new Date(event.createdAt),
+      ],
     );
   }
   await connection.query(
@@ -643,8 +627,8 @@ async function addCampaign(
       run.parentRunId,
       run.createdBy,
       new Date(run.createdAt),
-      new Date(run.updatedAt)
-    ]
+      new Date(run.updatedAt),
+    ],
   );
   for (const event of runEvents) {
     await connection.query(
@@ -665,8 +649,8 @@ async function addCampaign(
         event.fromRevision,
         event.toRevision,
         event.reason,
-        new Date(event.createdAt)
-      ]
+        new Date(event.createdAt),
+      ],
     );
   }
   await connection.query(
@@ -694,8 +678,8 @@ async function addCampaign(
       shard.accessMode,
       shard.hasCursor,
       new Date(shard.createdAt),
-      new Date(shard.updatedAt)
-    ]
+      new Date(shard.updatedAt),
+    ],
   );
   store.prospectCampaigns.push(campaign);
   store.prospectCampaignVersions.push(version);
@@ -715,7 +699,7 @@ async function qualifyProspect(
     campaignId: string;
     suffix: string;
     offset: number;
-  }
+  },
 ) {
   assert.ok(store.applyProspectQualification);
   const apply = store.applyProspectQualification;
@@ -735,7 +719,7 @@ async function qualifyProspect(
     authorityCode: "DE-HRB",
     observedAt: at(input.offset + 1),
     expiresAt: at(input.offset + 100),
-    createdAt: at(input.offset + 1)
+    createdAt: at(input.offset + 1),
   });
   const active = await apply({
     kind: "append_evidence",
@@ -753,7 +737,7 @@ async function qualifyProspect(
     authorityCode: "DE-HRB",
     observedAt: at(input.offset + 2),
     expiresAt: at(input.offset + 100),
-    createdAt: at(input.offset + 2)
+    createdAt: at(input.offset + 2),
   });
   const product = await apply({
     kind: "append_evidence",
@@ -770,7 +754,7 @@ async function qualifyProspect(
     sourceRef: `https://${input.suffix}.example.test/products`,
     observedAt: at(input.offset + 3),
     expiresAt: at(input.offset + 100),
-    createdAt: at(input.offset + 3)
+    createdAt: at(input.offset + 3),
   });
   const contactEvidence = await apply({
     kind: "append_evidence",
@@ -787,7 +771,7 @@ async function qualifyProspect(
     sourceRef: `https://${input.suffix}.example.test/contact`,
     observedAt: at(input.offset + 4),
     expiresAt: at(input.offset + 100),
-    createdAt: at(input.offset + 4)
+    createdAt: at(input.offset + 4),
   });
   await apply({
     kind: "compute_company_verification",
@@ -798,7 +782,7 @@ async function qualifyProspect(
     idempotencyKey: `mysql-company-verification-${input.suffix}`,
     evidenceIds: [registration.record.id, active.record.id],
     validUntil: at(input.offset + 100),
-    createdAt: at(input.offset + 5)
+    createdAt: at(input.offset + 5),
   });
   const policy = await apply({
     kind: "publish_icp_policy",
@@ -810,7 +794,7 @@ async function qualifyProspect(
     campaignId: input.campaignId,
     campaignVersion: 1,
     hardExclusions: [],
-    createdAt: at(input.offset + 6)
+    createdAt: at(input.offset + 6),
   });
   const assessment = await apply({
     kind: "assess_icp",
@@ -827,10 +811,10 @@ async function qualifyProspect(
       companyAuthenticity: 15,
       purchasingChannelCapability: 12,
       contactability: 8,
-      freshness: 5
+      freshness: 5,
     },
     evidenceIds: [registration.record.id, product.record.id],
-    createdAt: at(input.offset + 7)
+    createdAt: at(input.offset + 7),
   });
   await apply({
     kind: "review_icp",
@@ -841,7 +825,7 @@ async function qualifyProspect(
     idempotencyKey: `mysql-assessment-review-${input.suffix}`,
     assessmentId: assessment.record.id,
     decision: "approved",
-    createdAt: at(input.offset + 8)
+    createdAt: at(input.offset + 8),
   });
   const contact = await apply({
     kind: "add_contact",
@@ -854,7 +838,7 @@ async function qualifyProspect(
     department: "Sales",
     identityStatus: "source_confirmed",
     sourceEvidenceId: contactEvidence.record.id,
-    createdAt: at(input.offset + 9)
+    createdAt: at(input.offset + 9),
   });
   const channel = await apply({
     kind: "add_contact_channel",
@@ -868,7 +852,7 @@ async function qualifyProspect(
     value: `sales@${input.suffix}.example.test`,
     sourceEvidenceId: contactEvidence.record.id,
     acquiredAt: at(input.offset + 4),
-    createdAt: at(input.offset + 10)
+    createdAt: at(input.offset + 10),
   });
   await apply({
     kind: "verify_contact_channel",
@@ -882,7 +866,7 @@ async function qualifyProspect(
     providerCode: "email-verifier",
     verifiedAt: at(input.offset + 11),
     expiresAt: at(input.offset + 100),
-    createdAt: at(input.offset + 11)
+    createdAt: at(input.offset + 11),
   });
   const eligible = await apply({
     kind: "evaluate_contactability",
@@ -894,7 +878,7 @@ async function qualifyProspect(
     campaignId: input.campaignId,
     campaignVersion: 1,
     channelId: channel.record.id,
-    createdAt: at(input.offset + 12)
+    createdAt: at(input.offset + 12),
   });
   const approved = await apply({
     kind: "approve_contactability",
@@ -904,7 +888,7 @@ async function qualifyProspect(
     prospectId: input.prospectId,
     idempotencyKey: `mysql-approval-${input.suffix}`,
     decisionId: eligible.record.id,
-    createdAt: at(input.offset + 13)
+    createdAt: at(input.offset + 13),
   });
   return approved.record.id;
 }
@@ -922,10 +906,10 @@ async function countRows(connection: mysql.Connection) {
     "deal_events",
     "todos",
     "website_opportunities",
-    "prospect_coverage_events"
+    "prospect_coverage_events",
   ]) {
     const [rows] = await connection.query<Array<RowDataPacket>>(
-      `SELECT COUNT(*) AS count FROM \`${table}\``
+      `SELECT COUNT(*) AS count FROM \`${table}\``,
     );
     result[table] = Number(rows[0]?.count || 0);
   }
@@ -934,20 +918,14 @@ async function countRows(connection: mysql.Connection) {
 
 async function main() {
   const adminConnectionUrl = process.env.MYSQL_TEST_ADMIN_URL;
-  const applicationUrl = process.env.MYSQL_TEST_APP_URL
-    || adminConnectionUrl;
+  const applicationUrl = process.env.MYSQL_TEST_APP_URL || adminConnectionUrl;
   if (!applicationUrl || !adminConnectionUrl) {
-    throw new Error(
-      "Lead conversion MySQL test requires MYSQL_TEST_ADMIN_URL"
-    );
+    throw new Error("Lead conversion MySQL test requires MYSQL_TEST_ADMIN_URL");
   }
 
   const adminUrl = new URL(adminConnectionUrl);
   const appUrl = new URL(applicationUrl);
-  const databaseName =
-    `goodjob_conversion_test_${
-      randomUUID().replaceAll("-", "").slice(0, 16)
-    }`;
+  const databaseName = `goodjob_conversion_test_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
   const admin = await mysql.createConnection(connectionOptions(adminUrl));
   let databaseCreated = false;
   let grantedAccount = "";
@@ -959,12 +937,12 @@ async function main() {
   try {
     await admin.query(
       `CREATE DATABASE \`${databaseName}\`
-       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
     );
     databaseCreated = true;
     const appProbe = await mysql.createConnection(connectionOptions(appUrl));
     const [accountRows] = await appProbe.query<Array<RowDataPacket>>(
-      "SELECT CURRENT_USER() AS account"
+      "SELECT CURRENT_USER() AS account",
     );
     await appProbe.end();
     grantedAccount = String(accountRows[0]?.account || "");
@@ -972,37 +950,29 @@ async function main() {
     const accountUser = grantedAccount.slice(0, separator);
     const accountHost = grantedAccount.slice(separator + 1);
     await admin.query(
-      `GRANT ALL PRIVILEGES ON \`${databaseName}\`.* TO ${
-        sqlString(accountUser)
-      }@${sqlString(accountHost)}`
+      `GRANT ALL PRIVILEGES ON \`${databaseName}\`.* TO ${sqlString(
+        accountUser,
+      )}@${sqlString(accountHost)}`,
     );
 
     const testUrl = new URL(applicationUrl);
     testUrl.pathname = `/${databaseName}`;
     process.env.DATABASE_URL = testUrl.toString();
     delete process.env.MYSQL_URL;
-    process.env.ORGANIZATION_IDENTITY_MASTER_SECRET =
-      identityMasterSecret;
-    process.env.PROSPECT_SOURCE_RAW_ENVELOPE_SECRET =
-      rawEnvelopeSecret;
-    process.env.PROSPECT_SOURCE_RAW_IDENTITY_SECRET =
-      rawIdentitySecret;
-    process.env.PROSPECT_COVERAGE_MASTER_SECRET =
-      coverageMasterSecret;
-    process.env.PROSPECT_QUALIFICATION_MASTER_SECRET =
-      qualificationMasterSecret;
+    process.env.ORGANIZATION_IDENTITY_MASTER_SECRET = identityMasterSecret;
+    process.env.PROSPECT_SOURCE_RAW_ENVELOPE_SECRET = rawEnvelopeSecret;
+    process.env.PROSPECT_SOURCE_RAW_IDENTITY_SECRET = rawIdentitySecret;
+    process.env.PROSPECT_COVERAGE_MASTER_SECRET = coverageMasterSecret;
+    process.env.PROSPECT_QUALIFICATION_MASTER_SECRET = qualificationMasterSecret;
 
     stage = "import deployment schema";
     const schemaConnection = await mysql.createConnection({
       ...connectionOptions(testUrl),
       database: databaseName,
-      multipleStatements: true
+      multipleStatements: true,
     });
     try {
-      const schemaSql = await readFile(
-        new URL("../schema.mysql.sql", import.meta.url),
-        "utf8"
-      );
+      const schemaSql = await readFile(new URL("../schema.mysql.sql", import.meta.url), "utf8");
       await schemaConnection.query(schemaSql);
     } finally {
       await schemaConnection.end();
@@ -1010,11 +980,11 @@ async function main() {
 
     database = await mysql.createConnection({
       ...connectionOptions(testUrl),
-      database: databaseName
+      database: databaseName,
     });
     pool = mysql.createPool({
       uri: testUrl.toString(),
-      connectionLimit: 4
+      connectionLimit: 4,
     });
 
     stage = "schema and store startup";
@@ -1029,31 +999,21 @@ async function main() {
 
     stage = "successful conversion and replay";
     const suffix = randomUUID().replaceAll("-", "").slice(0, 10);
-    const owner = store.users.find(
-      (item) => item.id === "u_sales_shirley"
-    ) || store.users.find(
-      (item) => item.role === "sales" && item.status === "active"
-    );
+    const owner =
+      store.users.find((item) => item.id === "u_sales_shirley") ||
+      store.users.find((item) => item.role === "sales" && item.status === "active");
     assert.ok(owner, "conversion test requires an active sales user");
     const teamId = owner.teamId;
     const ownerId = owner.id;
     const campaignId = `pc_${randomUUID()}`;
     const first = createRawFixture(teamId, ownerId, "conversion-source-a");
-    await addCampaign(
-      store,
-      database,
-      teamId,
-      ownerId,
-      campaignId,
-      `${suffix}-1`,
-      first
-    );
+    await addCampaign(store, database, teamId, ownerId, campaignId, `${suffix}-1`, first);
     await insertRawFixture(database, first);
     const firstIdentity = await store.resolveOrganizationStrongIdentity(
-      identityInput(first, `CONVERSION-REG-${suffix}-1`)
+      identityInput(first, `CONVERSION-REG-${suffix}-1`),
     );
     const firstCoverage = await store.recordProspectCoverage(
-      coverageInput(first, firstIdentity.resolution.id, at(20))
+      coverageInput(first, firstIdentity.resolution.id, at(20)),
     );
     const firstDecisionId = await qualifyProspect(store, {
       teamId,
@@ -1061,7 +1021,7 @@ async function main() {
       prospectId: firstCoverage.prospect.id,
       campaignId,
       suffix: `${suffix}-1`,
-      offset: 20
+      offset: 20,
     });
     const conversionInput = {
       operationCode: "convert_prospect_to_lead_v1" as const,
@@ -1079,7 +1039,7 @@ async function main() {
       ownerId,
       prospectId: firstCoverage.prospect.id,
       idempotencyKey: `mysql-conversion-${suffix}-1`,
-      convertedAt: at(34)
+      convertedAt: at(34),
     };
     const converted = await store.convertProspectToLead(conversionInput);
     assert.equal(converted.replayed, false);
@@ -1087,27 +1047,18 @@ async function main() {
     assert.equal(converted.lead.ownerId, ownerId);
     assert.equal(converted.lead.teamId, teamId);
     const countsAfterConversion = await countRows(database);
-    assert.equal(
-      countsAfterConversion.leads,
-      protectedBefore.leads + 1
-    );
-    assert.equal(
-      countsAfterConversion.lead_source_events,
-      protectedBefore.lead_source_events + 1
-    );
-    assert.equal(
-      countsAfterConversion.lead_activities,
-      protectedBefore.lead_activities + 1
-    );
+    assert.equal(countsAfterConversion.leads, protectedBefore.leads + 1);
+    assert.equal(countsAfterConversion.lead_source_events, protectedBefore.lead_source_events + 1);
+    assert.equal(countsAfterConversion.lead_activities, protectedBefore.lead_activities + 1);
     assert.equal(
       countsAfterConversion.prospect_coverage_events,
-      protectedBefore.prospect_coverage_events + 2
+      protectedBefore.prospect_coverage_events + 2,
     );
     assert.equal(countsAfterConversion.customers, protectedBefore.customers);
     assert.equal(countsAfterConversion.deals, protectedBefore.deals);
     assert.equal(
       countsAfterConversion.website_opportunities,
-      protectedBefore.website_opportunities
+      protectedBefore.website_opportunities,
     );
 
     const replay = await store.convertProspectToLead(conversionInput);
@@ -1129,11 +1080,9 @@ async function main() {
       ownerId,
       prospectId: firstCoverage.prospect.id,
       idempotencyKey: `mysql-customer-conversion-${suffix}-1`,
-      convertedAt: at(35)
+      convertedAt: at(35),
     };
-    const customerConverted = await store.convertProspectToCustomer(
-      customerConversionInput
-    );
+    const customerConverted = await store.convertProspectToCustomer(customerConversionInput);
     assert.equal(customerConverted.replayed, false);
     assert.equal(customerConverted.created, true);
     assert.equal(customerConverted.customer.ownerId, ownerId);
@@ -1141,117 +1090,83 @@ async function main() {
     assert.equal(customerConverted.customer.billingName, "");
     assert.equal(customerConverted.customer.billingAddress, "");
     assert.equal(customerConverted.lead.convertedDealId, "");
-    assert.equal(
-      customerConverted.sourceEvent.leadSourceEventId,
-      converted.sourceEvent.id
-    );
+    assert.equal(customerConverted.sourceEvent.leadSourceEventId, converted.sourceEvent.id);
     const countsAfterCustomerConversion = await countRows(database);
-    assert.equal(
-      countsAfterCustomerConversion.customers,
-      countsAfterConversion.customers + 1
-    );
+    assert.equal(countsAfterCustomerConversion.customers, countsAfterConversion.customers + 1);
     assert.equal(
       countsAfterCustomerConversion.customer_activities,
-      countsAfterConversion.customer_activities + 1
+      countsAfterConversion.customer_activities + 1,
     );
     assert.equal(
       countsAfterCustomerConversion.customer_acquisition_source_events,
-      countsAfterConversion.customer_acquisition_source_events + 1
+      countsAfterConversion.customer_acquisition_source_events + 1,
     );
     assert.equal(
       countsAfterCustomerConversion.lead_activities,
-      countsAfterConversion.lead_activities + 1
+      countsAfterConversion.lead_activities + 1,
     );
     assert.equal(
       countsAfterCustomerConversion.prospect_coverage_events,
-      countsAfterConversion.prospect_coverage_events + 1
+      countsAfterConversion.prospect_coverage_events + 1,
     );
-    assert.equal(
-      countsAfterCustomerConversion.deals,
-      countsAfterConversion.deals
-    );
-    assert.equal(
-      countsAfterCustomerConversion.deal_events,
-      countsAfterConversion.deal_events
-    );
-    assert.equal(
-      countsAfterCustomerConversion.todos,
-      countsAfterConversion.todos
-    );
+    assert.equal(countsAfterCustomerConversion.deals, countsAfterConversion.deals);
+    assert.equal(countsAfterCustomerConversion.deal_events, countsAfterConversion.deal_events);
+    assert.equal(countsAfterCustomerConversion.todos, countsAfterConversion.todos);
     assert.equal(
       countsAfterCustomerConversion.website_opportunities,
-      countsAfterConversion.website_opportunities
+      countsAfterConversion.website_opportunities,
     );
 
-    const customerReplay = await store.convertProspectToCustomer(
-      customerConversionInput
-    );
+    const customerReplay = await store.convertProspectToCustomer(customerConversionInput);
     assert.equal(customerReplay.replayed, true);
-    assert.equal(
-      customerReplay.customer.id,
-      customerConverted.customer.id
-    );
-    assert.deepEqual(
-      await countRows(database),
-      countsAfterCustomerConversion
-    );
+    assert.equal(customerReplay.customer.id, customerConverted.customer.id);
+    assert.deepEqual(await countRows(database), countsAfterCustomerConversion);
 
     stage = "customer conversion cold load";
     const coldCoverage = await loadProspectCoverageState(pool, teamId);
     const coldProspect = coldCoverage.tenantProspects.find(
-      (item) => item.id === firstCoverage.prospect.id
+      (item) => item.id === firstCoverage.prospect.id,
     );
     assert.equal(coldProspect?.status, "converted");
     assert.equal(coldProspect?.leadId, converted.lead.id);
-    assert.equal(
-      coldProspect?.customerId,
-      customerConverted.customer.id
-    );
+    assert.equal(coldProspect?.customerId, customerConverted.customer.id);
     const coldStore = await createMysqlStore();
     assert.equal(
-      coldStore.customers.some((item) =>
-        item.id === customerConverted.customer.id
-        && item.teamId === teamId
-        && item.ownerId === ownerId
+      coldStore.customers.some(
+        (item) =>
+          item.id === customerConverted.customer.id &&
+          item.teamId === teamId &&
+          item.ownerId === ownerId,
       ),
-      true
+      true,
     );
     assert.equal(
-      coldStore.customerAcquisitionSourceEvents.some((item) =>
-        item.id === customerConverted.sourceEvent.id
-        && item.customerId === customerConverted.customer.id
-        && item.leadId === converted.lead.id
-        && item.prospectId === firstCoverage.prospect.id
+      coldStore.customerAcquisitionSourceEvents.some(
+        (item) =>
+          item.id === customerConverted.sourceEvent.id &&
+          item.customerId === customerConverted.customer.id &&
+          item.leadId === converted.lead.id &&
+          item.prospectId === firstCoverage.prospect.id,
       ),
-      true
+      true,
     );
     const [leadRows] = await database.query<Array<RowDataPacket>>(
       `SELECT id,owner_id,team_id,source_channel,external_id,
               converted_customer_id,converted_deal_id
        FROM leads WHERE id = ?`,
-      [converted.lead.id]
+      [converted.lead.id],
     );
     assert.equal(leadRows.length, 1);
     assert.equal(String(leadRows[0]?.owner_id), ownerId);
     assert.equal(String(leadRows[0]?.team_id), teamId);
     assert.equal(String(leadRows[0]?.source_channel), "prospect_conversion");
-    assert.equal(
-      String(leadRows[0]?.external_id),
-      firstCoverage.prospect.id
-    );
-    assert.equal(
-      String(leadRows[0]?.converted_customer_id),
-      customerConverted.customer.id
-    );
+    assert.equal(String(leadRows[0]?.external_id), firstCoverage.prospect.id);
+    assert.equal(String(leadRows[0]?.converted_customer_id), customerConverted.customer.id);
     assert.equal(String(leadRows[0]?.converted_deal_id || ""), "");
 
     stage = "transaction rollback";
     const secondCampaignId = `pc_${randomUUID()}`;
-    const second = createRawFixture(
-      teamId,
-      ownerId,
-      "conversion-source-rollback"
-    );
+    const second = createRawFixture(teamId, ownerId, "conversion-source-rollback");
     await addCampaign(
       store,
       database,
@@ -1259,14 +1174,14 @@ async function main() {
       ownerId,
       secondCampaignId,
       `${suffix}-rollback`,
-      second
+      second,
     );
     await insertRawFixture(database, second);
     const secondIdentity = await store.resolveOrganizationStrongIdentity(
-      identityInput(second, `CONVERSION-REG-${suffix}-2`)
+      identityInput(second, `CONVERSION-REG-${suffix}-2`),
     );
     const secondCoverage = await store.recordProspectCoverage(
-      coverageInput(second, secondIdentity.resolution.id, at(50))
+      coverageInput(second, secondIdentity.resolution.id, at(50)),
     );
     const secondDecisionId = await qualifyProspect(store, {
       teamId,
@@ -1274,7 +1189,7 @@ async function main() {
       prospectId: secondCoverage.prospect.id,
       campaignId: secondCampaignId,
       suffix: `${suffix}-rollback`,
-      offset: 50
+      offset: 50,
     });
     const beforeRollback = await countRows(database);
     await admin.query(`USE \`${databaseName}\``);
@@ -1283,25 +1198,25 @@ async function main() {
        BEFORE INSERT ON prospect_coverage_events
        FOR EACH ROW
        SIGNAL SQLSTATE '45000'
-       SET MESSAGE_TEXT = 'forced conversion rollback'`
+       SET MESSAGE_TEXT = 'forced conversion rollback'`,
     );
     try {
-      await assert.rejects(store.convertProspectToLead({
-        ...conversionInput,
-        decisionId: secondDecisionId,
-        prospectId: secondCoverage.prospect.id,
-        idempotencyKey: `mysql-conversion-${suffix}-rollback`,
-        convertedAt: at(64)
-      }));
-    } finally {
-      await admin.query(
-        `DROP TRIGGER IF EXISTS \`${databaseName}\`.fail_human_conversion_event`
+      await assert.rejects(
+        store.convertProspectToLead({
+          ...conversionInput,
+          decisionId: secondDecisionId,
+          prospectId: secondCoverage.prospect.id,
+          idempotencyKey: `mysql-conversion-${suffix}-rollback`,
+          convertedAt: at(64),
+        }),
       );
+    } finally {
+      await admin.query(`DROP TRIGGER IF EXISTS \`${databaseName}\`.fail_human_conversion_event`);
     }
     assert.deepEqual(await countRows(database), beforeRollback);
     const rollbackCoverage = await loadProspectCoverageState(pool, teamId);
     const rollbackProspect = rollbackCoverage.tenantProspects.find(
-      (item) => item.id === secondCoverage.prospect.id
+      (item) => item.id === secondCoverage.prospect.id,
     );
     assert.equal(rollbackProspect?.status, "active");
     assert.equal(rollbackProspect?.leadId, "");
@@ -1312,7 +1227,7 @@ async function main() {
       decisionId: secondDecisionId,
       prospectId: secondCoverage.prospect.id,
       idempotencyKey: `mysql-conversion-${suffix}-after-rollback`,
-      convertedAt: at(65)
+      convertedAt: at(65),
     });
     const beforeCustomerRollback = await countRows(database);
     await admin.query(
@@ -1320,59 +1235,42 @@ async function main() {
        BEFORE INSERT ON prospect_coverage_events
        FOR EACH ROW
        SIGNAL SQLSTATE '45000'
-       SET MESSAGE_TEXT = 'forced customer conversion rollback'`
+       SET MESSAGE_TEXT = 'forced customer conversion rollback'`,
     );
     try {
-      await assert.rejects(store.convertProspectToCustomer({
-        ...customerConversionInput,
-        leadId: secondConverted.lead.id,
-        prospectId: secondCoverage.prospect.id,
-        idempotencyKey:
-          `mysql-customer-conversion-${suffix}-rollback`,
-        convertedAt: at(66)
-      }));
+      await assert.rejects(
+        store.convertProspectToCustomer({
+          ...customerConversionInput,
+          leadId: secondConverted.lead.id,
+          prospectId: secondCoverage.prospect.id,
+          idempotencyKey: `mysql-customer-conversion-${suffix}-rollback`,
+          convertedAt: at(66),
+        }),
+      );
     } finally {
       await admin.query(
-        `DROP TRIGGER IF EXISTS \`${databaseName}\`.${
-          "fail_customer_conversion_coverage_event"
-        }`
+        `DROP TRIGGER IF EXISTS \`${databaseName}\`.${"fail_customer_conversion_coverage_event"}`,
       );
     }
-    assert.deepEqual(
-      await countRows(database),
-      beforeCustomerRollback
+    assert.deepEqual(await countRows(database), beforeCustomerRollback);
+    const customerRollbackCoverage = await loadProspectCoverageState(pool, teamId);
+    const customerRollbackProspect = customerRollbackCoverage.tenantProspects.find(
+      (item) => item.id === secondCoverage.prospect.id,
     );
-    const customerRollbackCoverage = await loadProspectCoverageState(
-      pool,
-      teamId
-    );
-    const customerRollbackProspect =
-      customerRollbackCoverage.tenantProspects.find(
-        (item) => item.id === secondCoverage.prospect.id
-      );
     assert.equal(customerRollbackProspect?.status, "converted");
-    assert.equal(
-      customerRollbackProspect?.leadId,
-      secondConverted.lead.id
-    );
+    assert.equal(customerRollbackProspect?.leadId, secondConverted.lead.id);
     assert.equal(customerRollbackProspect?.customerId, "");
     const [secondLeadRows] = await database.query<Array<RowDataPacket>>(
       `SELECT converted_customer_id,converted_deal_id
        FROM leads WHERE id = ?`,
-      [secondConverted.lead.id]
+      [secondConverted.lead.id],
     );
-    assert.equal(
-      String(secondLeadRows[0]?.converted_customer_id || ""),
-      ""
-    );
-    assert.equal(
-      String(secondLeadRows[0]?.converted_deal_id || ""),
-      ""
-    );
+    assert.equal(String(secondLeadRows[0]?.converted_customer_id || ""), "");
+    assert.equal(String(secondLeadRows[0]?.converted_deal_id || ""), "");
 
     console.log(
-      "Prospect lead/customer conversion MySQL transaction, replay, "
-      + "cold load and rollback tests passed"
+      "Prospect lead/customer conversion MySQL transaction, replay, " +
+        "cold load and rollback tests passed",
     );
     exitCode = 0;
   } catch (error) {
@@ -1386,15 +1284,15 @@ async function main() {
         const separator = grantedAccount.lastIndexOf("@");
         const accountUser = grantedAccount.slice(0, separator);
         const accountHost = grantedAccount.slice(separator + 1);
-        await admin.query(
-          `REVOKE ALL PRIVILEGES ON \`${databaseName}\`.* FROM ${
-            sqlString(accountUser)
-          }@${sqlString(accountHost)}`
-        ).catch(() => undefined);
+        await admin
+          .query(
+            `REVOKE ALL PRIVILEGES ON \`${databaseName}\`.* FROM ${sqlString(
+              accountUser,
+            )}@${sqlString(accountHost)}`,
+          )
+          .catch(() => undefined);
       }
-      await admin.query(
-        `DROP DATABASE IF EXISTS \`${databaseName}\``
-      );
+      await admin.query(`DROP DATABASE IF EXISTS \`${databaseName}\``);
     }
     await admin.end();
     process.exit(exitCode);

@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { assertAgentApiToolRisk, classifyAgentApiRequest, deniedAgentApiReason, normalizeAgentApiPath, redactAgentApiData, routeTemplateMatches } from "./agent-api-policy.js";
+import {
+  assertAgentApiToolRisk,
+  classifyAgentApiRequest,
+  deniedAgentApiReason,
+  normalizeAgentApiPath,
+  redactAgentApiData,
+  routeTemplateMatches,
+} from "./agent-api-policy.js";
 
 const denied = [
   "/api/auth/me",
@@ -22,7 +29,7 @@ const denied = [
   "/api/agent/runs/one",
   "/api/agent/api/request",
   "/api/kb/training/runs",
-  "/api/kb/training/candidates/publish"
+  "/api/kb/training/candidates/publish",
 ];
 denied.forEach((path) => assert.ok(deniedAgentApiReason(path), `${path} 必须被拒绝`));
 
@@ -41,20 +48,53 @@ assert.throws(() => normalizeAgentApiPath("/api/../accounts"), /格式无效/u);
 
 assert.equal(assertAgentApiToolRisk("api.read", "GET", "/api/customers"), "read");
 assert.equal(assertAgentApiToolRisk("api.write", "POST", "/api/customers"), "write");
-assert.equal(assertAgentApiToolRisk("api.external", "POST", "/api/development-email/send"), "external");
-assert.throws(() => assertAgentApiToolRisk("api.write", "POST", "/api/development-email/send"), /api.external/u);
+assert.equal(
+  assertAgentApiToolRisk("api.external", "POST", "/api/development-email/send"),
+  "external",
+);
+assert.throws(
+  () => assertAgentApiToolRisk("api.write", "POST", "/api/development-email/send"),
+  /api.external/u,
+);
 assert.throws(() => assertAgentApiToolRisk("api.read", "POST", "/api/customers"), /api.write/u);
 
-assert.equal(routeTemplateMatches("/api/customers/:id/activities", "/api/customers/c1/activities"), true);
-assert.equal(routeTemplateMatches("/api/customers/{id}/activities", "/api/customers/c1/activities"), true);
+assert.equal(
+  routeTemplateMatches("/api/customers/:id/activities", "/api/customers/c1/activities"),
+  true,
+);
+assert.equal(
+  routeTemplateMatches("/api/customers/{id}/activities", "/api/customers/c1/activities"),
+  true,
+);
 assert.equal(routeTemplateMatches("/api/customers/:id", "/api/customers/c1/activities"), false);
 assert.equal(routeTemplateMatches("/api/customers/:id", "/api/accounts/u1"), false);
 
-assert.deepEqual(redactAgentApiData({ customer: { email: "buyer@example.com" }, apiKey: "secret", users: [{ email: "staff@example.com" }], nested: { password: "123" } }), {
-  customer: { email: "buyer@example.com" },
-  apiKey: "[已保护]",
-  users: "[已保护]",
-  nested: { password: "[已保护]" }
-});
+assert.deepEqual(
+  redactAgentApiData({
+    customer: { email: "buyer@example.com" },
+    apiKey: "secret",
+    users: [{ email: "staff@example.com" }],
+    nested: { password: "123" },
+  }),
+  {
+    customer: { email: "buyer@example.com" },
+    apiKey: "[已保护]",
+    users: "[已保护]",
+    nested: { password: "[已保护]" },
+  },
+);
 
-console.log(JSON.stringify({ ok: true, businessReadWriteAllowed: true, externalRiskEnforced: true, accountRoutesDenied: denied.length, routeForgeryBlocked: true, credentialRedaction: true }, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      businessReadWriteAllowed: true,
+      externalRiskEnforced: true,
+      accountRoutesDenied: denied.length,
+      routeForgeryBlocked: true,
+      credentialRedaction: true,
+    },
+    null,
+    2,
+  ),
+);

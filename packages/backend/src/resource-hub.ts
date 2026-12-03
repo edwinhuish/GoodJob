@@ -22,7 +22,13 @@ import type { SessionUser } from "./types.js";
 export const RESOURCE_SOURCE_TYPES = ["file", "skill", "knowledge", "product"] as const;
 export type ResourceSourceType = (typeof RESOURCE_SOURCE_TYPES)[number];
 
-export const RESOURCE_EVENT_TYPES = ["exposed", "revealed", "accepted", "dismissed", "sent"] as const;
+export const RESOURCE_EVENT_TYPES = [
+  "exposed",
+  "revealed",
+  "accepted",
+  "dismissed",
+  "sent",
+] as const;
 export type ResourceEventType = (typeof RESOURCE_EVENT_TYPES)[number];
 
 /** 审计埋点保留期（天）。超期由 pruneResourceEvents 清理。 */
@@ -33,7 +39,10 @@ export const RESOURCE_RETENTION_DAYS = 90;
  * 「保留期窗口」这件事可单测 —— 尤其是 `Math.max(1, …)` 的下限：
  * 配 0 或负数时不能把全表清光。
  */
-export function resourceEventPruneCutoff(retentionDays = RESOURCE_RETENTION_DAYS, now = Date.now()): Date {
+export function resourceEventPruneCutoff(
+  retentionDays = RESOURCE_RETENTION_DAYS,
+  now = Date.now(),
+): Date {
   return new Date(now - Math.max(1, retentionDays) * 86_400_000);
 }
 /** 单源单次最多扫多少行。超出的部分靠「最近更新优先」覆盖，这是有意识的取舍。 */
@@ -45,7 +54,12 @@ export const RESOURCE_SEARCH_BUDGET_MS = 2_000;
 /** 向量模型标识。批 2 的补齐任务与检索两侧必须用同一个值，否则查不到向量。 */
 export const RESOURCE_HUB_EMBEDDING_MODEL = "goodjob-resource-hub-v1";
 /** 排序权重（四路和为 1）。 */
-export const RESOURCE_SCORE_WEIGHTS = { lexical: 0.52, structured: 0.2, semantic: 0.16, vector: 0.12 } as const;
+export const RESOURCE_SCORE_WEIGHTS = {
+  lexical: 0.52,
+  structured: 0.2,
+  semantic: 0.16,
+  vector: 0.12,
+} as const;
 
 /* --------- 两池与反馈：权重而非硬上限 --------- */
 /** 长尾池（未校订的 file 资料）权重。比硬上限（第 N 份之后直接消失）诚实得多。 */
@@ -69,21 +83,39 @@ export const LEXICAL_V2_TOP_TERMS = 5;
 
 /** 领域语义展开词典：客户/业务员口语 → 资料里更常见的写法。只做「同义改写」这一类，不做联想。 */
 const DOMAIN_EXPANSIONS: Array<{ pattern: RegExp; terms: string[] }> = [
-  { pattern: /spec|datasheet|规格|参数|技术资料/iu, terms: ["规格书", "specification", "datasheet", "technical"] },
+  {
+    pattern: /spec|datasheet|规格|参数|技术资料/iu,
+    terms: ["规格书", "specification", "datasheet", "technical"],
+  },
   { pattern: /quot|price|报价|价格|单价/iu, terms: ["报价单", "quotation", "price", "pricelist"] },
-  { pattern: /drawing|blueprint|图纸|图面/iu, terms: ["图纸", "drawing", "blueprint", "dimension"] },
+  {
+    pattern: /drawing|blueprint|图纸|图面/iu,
+    terms: ["图纸", "drawing", "blueprint", "dimension"],
+  },
   { pattern: /catalog|brochure|目录|画册/iu, terms: ["目录", "catalog", "brochure", "leaflet"] },
-  { pattern: /customs|declaration|报关|清关|单证/iu, terms: ["报关", "customs", "declaration", "invoice"] },
-  { pattern: /certificat|certif|认证|证书/iu, terms: ["认证", "certificate", "compliance", "rohs", "ce"] },
+  {
+    pattern: /customs|declaration|报关|清关|单证/iu,
+    terms: ["报关", "customs", "declaration", "invoice"],
+  },
+  {
+    pattern: /certificat|certif|认证|证书/iu,
+    terms: ["认证", "certificate", "compliance", "rohs", "ce"],
+  },
   { pattern: /packing|packag|包装|装箱/iu, terms: ["包装", "packing", "package", "carton"] },
   { pattern: /sample|样品|打样/iu, terms: ["样品", "sample", "prototype"] },
-  { pattern: /manual|instruction|说明书|安装/iu, terms: ["说明书", "manual", "instruction", "guide"] },
+  {
+    pattern: /manual|instruction|说明书|安装/iu,
+    terms: ["说明书", "manual", "instruction", "guide"],
+  },
   { pattern: /contract|合同|协议/iu, terms: ["合同", "contract", "agreement", "terms"] },
   { pattern: /photo|image|图片|照片/iu, terms: ["图片", "photo", "image", "picture"] },
   { pattern: /video|视频|演示/iu, terms: ["视频", "video", "demo"] },
   { pattern: /training|train|培训|教程|训练/iu, terms: ["培训", "training", "tutorial", "guide"] },
-  { pattern: /deliver|leadtime|交期|货期|周期/iu, terms: ["交期", "leadtime", "delivery", "production"] },
-  { pattern: /moq|起订|最小订/iu, terms: ["起订量", "moq", "minimum"] }
+  {
+    pattern: /deliver|leadtime|交期|货期|周期/iu,
+    terms: ["交期", "leadtime", "delivery", "production"],
+  },
+  { pattern: /moq|起订|最小订/iu, terms: ["起订量", "moq", "minimum"] },
 ];
 
 /** 字段权重：标题最重，标签其次。归一化分母取最大值（2.0），得到 0–1 的命中权重。 */
@@ -167,10 +199,13 @@ export interface CollectFilter {
 // ---------------------------------------------------------------------------
 
 export function resourceTerms(value: string): Set<string> {
-  const normalized = String(value || "").normalize("NFKC").toLowerCase();
+  const normalized = String(value || "")
+    .normalize("NFKC")
+    .toLowerCase();
   const terms = new Set(normalized.match(/[a-z0-9][a-z0-9_.-]+|[\p{Script=Han}]{2,}/gu) || []);
   for (const group of normalized.match(/[\p{Script=Han}]{2,}/gu) || []) {
-    for (let index = 0; index < group.length - 1; index += 1) terms.add(group.slice(index, index + 2));
+    for (let index = 0; index < group.length - 1; index += 1)
+      terms.add(group.slice(index, index + 2));
   }
   return terms;
 }
@@ -180,8 +215,14 @@ export function resourceTerms(value: string): Set<string> {
  * 原词命中的部分算词法分，扩展词命中的部分算语义分 —— 这样「语义」这一分项
  * 有明确可解释的来源，而不是一个说不清的相似度数字。
  */
-export function expandQueryTerms(raw: string): { original: Set<string>; expanded: Set<string>; notes: string[] } {
-  const text = String(raw || "").normalize("NFKC").toLowerCase();
+export function expandQueryTerms(raw: string): {
+  original: Set<string>;
+  expanded: Set<string>;
+  notes: string[];
+} {
+  const text = String(raw || "")
+    .normalize("NFKC")
+    .toLowerCase();
   const original = resourceTerms(text);
   const expanded = new Set<string>();
   const notes: string[] = [];
@@ -213,7 +254,9 @@ export function toPublicResource(resource: HubResource): PublicHubResource {
 // ---------------------------------------------------------------------------
 
 function sortByUpdatedDesc<T extends { updatedAt?: string }>(rows: T[]): T[] {
-  return [...rows].sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+  return [...rows].sort((a, b) =>
+    String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")),
+  );
 }
 
 function textOf(...parts: Array<string | string[] | undefined>): string {
@@ -235,7 +278,7 @@ function textOf(...parts: Array<string | string[] | undefined>): string {
  */
 export function knowledgeAssetTeamId(
   store: CrmStore,
-  asset: { ownerId: string; teamId?: string }
+  asset: { ownerId: string; teamId?: string },
 ): string {
   const own = String(asset.teamId || "").trim();
   if (own && own !== "all") return own;
@@ -269,9 +312,15 @@ function collectKnowledgeAssets(store: CrmStore, actor: SessionUser): HubResourc
         hasExternalLink: Boolean(asset.sourceUrl) && asset.sourceType !== "legacy",
         ownerId: asset.ownerId,
         teamId: knowledgeAssetTeamId(store, asset),
-        searchText: textOf(asset.title, asset.category, asset.description, asset.tags, asset.fileType),
+        searchText: textOf(
+          asset.title,
+          asset.category,
+          asset.description,
+          asset.tags,
+          asset.fileType,
+        ),
         inlineContent: "",
-        verified: asset.verified === true
+        verified: asset.verified === true,
       };
     });
 }
@@ -302,9 +351,9 @@ function collectSkillResources(store: CrmStore, actor: SessionUser): HubResource
         resource.tags,
         resource.usageGuide,
         resource.trainingGuide,
-        resource.acquisitionInstructions
+        resource.acquisitionInstructions,
       ),
-      inlineContent: textOf(resource.usageGuide, resource.trainingGuide)
+      inlineContent: textOf(resource.usageGuide, resource.trainingGuide),
     }));
 }
 
@@ -338,9 +387,9 @@ function collectKnowledgeDocuments(store: CrmStore, actor: SessionUser): HubReso
       document.content,
       document.keywords,
       document.successCriteria,
-      document.failureCases
+      document.failureCases,
     ),
-    inlineContent: document.content || ""
+    inlineContent: document.content || "",
   }));
 }
 
@@ -371,9 +420,9 @@ function collectProducts(store: CrmStore, actor: SessionUser): HubResource[] {
         product.descriptionZh,
         product.descriptionEn,
         product.tags,
-        product.hsCode
+        product.hsCode,
       ),
-      inlineContent: textOf(product.descriptionZh, product.descriptionEn)
+      inlineContent: textOf(product.descriptionZh, product.descriptionEn),
     }));
 }
 
@@ -389,13 +438,19 @@ function collectProducts(store: CrmStore, actor: SessionUser): HubResource[] {
  * 而不是从推荐里悄悄消失、连「为什么推了却打不开」都看不出来。
  */
 export function resourceReachable(resource: HubResource): boolean {
-  if (resource.sourceType === "file" || resource.sourceType === "skill") return resource.hasExternalLink;
-  if (resource.sourceType === "knowledge") return Boolean(String(resource.inlineContent || "").trim());
+  if (resource.sourceType === "file" || resource.sourceType === "skill")
+    return resource.hasExternalLink;
+  if (resource.sourceType === "knowledge")
+    return Boolean(String(resource.inlineContent || "").trim());
   return true;
 }
 
 /** 采集当前账号可见的全部资源（四源合并，按源各截断 MAX_SCAN_PER_SOURCE）。 */
-export function collectHubResources(store: CrmStore, actor: SessionUser, filter: CollectFilter = {}): HubResource[] {
+export function collectHubResources(
+  store: CrmStore,
+  actor: SessionUser,
+  filter: CollectFilter = {},
+): HubResource[] {
   return collectHubResourcesDetailed(store, actor, filter).resources;
 }
 
@@ -409,9 +464,13 @@ export interface HubCollection {
  * 带截断元信息的采集。截断计数按「排序后、类目过滤前」算 ——
  * 那才是「因更新过早被挤出候选集」的真实条数（类目过滤是用户主动收窄，不算截断）。
  */
-export function collectHubResourcesDetailed(store: CrmStore, actor: SessionUser, filter: CollectFilter = {}): HubCollection {
+export function collectHubResourcesDetailed(
+  store: CrmStore,
+  actor: SessionUser,
+  filter: CollectFilter = {},
+): HubCollection {
   const wanted = new Set<ResourceSourceType>(
-    filter.sourceTypes?.length ? filter.sourceTypes : [...RESOURCE_SOURCE_TYPES]
+    filter.sourceTypes?.length ? filter.sourceTypes : [...RESOURCE_SOURCE_TYPES],
   );
   const rows: HubResource[] = [];
   const truncated: Partial<Record<ResourceSourceType, number>> = {};
@@ -426,11 +485,16 @@ export function collectHubResourcesDetailed(store: CrmStore, actor: SessionUser,
   if (wanted.has("knowledge")) take("knowledge", collectKnowledgeDocuments(store, actor));
   if (wanted.has("product")) take("product", collectProducts(store, actor));
 
-  const category = String(filter.category || "").trim().toLowerCase();
-  const fileType = String(filter.fileType || "").trim().toLowerCase();
+  const category = String(filter.category || "")
+    .trim()
+    .toLowerCase();
+  const fileType = String(filter.fileType || "")
+    .trim()
+    .toLowerCase();
   const resources = rows.filter((row) => {
     if (category && row.category.toLowerCase() !== category) return false;
-    if (fileType && row.sourceType === "file" && row.fileType.toLowerCase() !== fileType) return false;
+    if (fileType && row.sourceType === "file" && row.fileType.toLowerCase() !== fileType)
+      return false;
     return true;
   });
   return { resources, truncated };
@@ -482,7 +546,7 @@ function splitFieldTerms(resource: HubResource): FieldTerms {
     tags: resourceTerms(resource.tags.join(" ")),
     category: resourceTerms(resource.category),
     summary: resourceTerms(resource.summary),
-    body: resourceTerms(resource.inlineContent)
+    body: resourceTerms(resource.inlineContent),
   };
 }
 
@@ -520,20 +584,36 @@ export function resourceKey(sourceType: ResourceSourceType, id: string): string 
  * 四路打分并排序。**纯函数**：同样的输入必然得到同样的输出顺序
  * （同分按 accessCount → updatedAt → id 三级兜底），否则前端卡片会「跳来跳去」。
  */
-export function scoreHubResources(resources: HubResource[], options: ScoreOptions): RecommendedResource[] {
+export function scoreHubResources(
+  resources: HubResource[],
+  options: ScoreOptions,
+): RecommendedResource[] {
   const limit = Math.max(1, Math.min(50, Number(options.limit) || 6));
   const { original, expanded } = expandQueryTerms(options.query);
   const hasQuery = original.size > 0;
-  const fields = new Map(resources.map((resource) => [resourceKey(resource.sourceType, resource.id), splitFieldTerms(resource)]));
+  const fields = new Map(
+    resources.map((resource) => [
+      resourceKey(resource.sourceType, resource.id),
+      splitFieldTerms(resource),
+    ]),
+  );
 
   // idf：资料没变就不该重算；这里按候选集即时算，命中缓存的场景由调用方负责（见 resourceQueryCache）。
   const documentFrequency = new Map<string, number>();
   const allQueryTerms = new Set([...original, ...expanded]);
   for (const terms of fields.values()) {
-    const union = new Set([...terms.title, ...terms.tags, ...terms.category, ...terms.summary, ...terms.body]);
-    for (const term of allQueryTerms) if (union.has(term)) documentFrequency.set(term, (documentFrequency.get(term) || 0) + 1);
+    const union = new Set([
+      ...terms.title,
+      ...terms.tags,
+      ...terms.category,
+      ...terms.summary,
+      ...terms.body,
+    ]);
+    for (const term of allQueryTerms)
+      if (union.has(term)) documentFrequency.set(term, (documentFrequency.get(term) || 0) + 1);
   }
-  const idf = (term: string) => Math.log((resources.length + 1) / ((documentFrequency.get(term) || 0) + 1)) + 1;
+  const idf = (term: string) =>
+    Math.log((resources.length + 1) / ((documentFrequency.get(term) || 0) + 1)) + 1;
   const originalIdfSum = [...original].reduce((sum, term) => sum + idf(term), 0);
   const expandedIdfSum = [...expanded].reduce((sum, term) => sum + idf(term), 0);
   /**
@@ -542,10 +622,10 @@ export function scoreHubResources(resources: HubResource[], options: ScoreOption
    */
   const lexicalDenominator = options.lexicalV2
     ? [...original]
-      .map((term) => idf(term))
-      .sort((left, right) => right - left)
-      .slice(0, LEXICAL_V2_TOP_TERMS)
-      .reduce((sum, value) => sum + value, 0)
+        .map((term) => idf(term))
+        .sort((left, right) => right - left)
+        .slice(0, LEXICAL_V2_TOP_TERMS)
+        .reduce((sum, value) => sum + value, 0)
     : originalIdfSum;
 
   const scored = resources.map((resource) => {
@@ -569,8 +649,10 @@ export function scoreHubResources(resources: HubResource[], options: ScoreOption
       semanticHits.push(term);
     }
 
-    const lexical = lexicalDenominator > 0 ? Math.max(0, Math.min(1, lexicalRaw / lexicalDenominator)) : 0;
-    const semantic = expandedIdfSum > 0 ? Math.max(0, Math.min(1, semanticRaw / expandedIdfSum)) : 0;
+    const lexical =
+      lexicalDenominator > 0 ? Math.max(0, Math.min(1, lexicalRaw / lexicalDenominator)) : 0;
+    const semantic =
+      expandedIdfSum > 0 ? Math.max(0, Math.min(1, semanticRaw / expandedIdfSum)) : 0;
 
     const reasons: ResourceReason[] = [];
     const structuredParts: number[] = [];
@@ -586,13 +668,17 @@ export function scoreHubResources(resources: HubResource[], options: ScoreOption
       // 只拿标题与标签去比（摘要/正文里偶然出现同一个词不算「该客户要的东西」）
       const titleAndTags = new Set([...fieldTerms.title, ...fieldTerms.tags]);
       const overlap: string[] = [];
-      for (const term of options.customerProductTerms) if (titleAndTags.has(term)) overlap.push(term);
+      for (const term of options.customerProductTerms)
+        if (titleAndTags.has(term)) overlap.push(term);
       if (overlap.length) {
         // 命中 1 个词给 0.18，3 个及以上封顶 0.3：防止长公司名/长型号把这一项刷满
         structuredParts.push(Math.min(0.3, 0.18 + (overlap.length - 1) * 0.06));
         reasons.push({
           kind: "structured",
-          text: `该客户历史报价里出现过 ${overlap.slice(0, 3).map((term) => `「${term}」`).join("、")}`
+          text: `该客户历史报价里出现过 ${overlap
+            .slice(0, 3)
+            .map((term) => `「${term}」`)
+            .join("、")}`,
         });
       }
     }
@@ -602,17 +688,30 @@ export function scoreHubResources(resources: HubResource[], options: ScoreOption
       structuredParts.push(prior);
       reasons.push({ kind: "structured", text: `本团队已发出过 ${sentCount} 次` });
     }
-    const structured = Math.max(0, Math.min(1, structuredParts.reduce((sum, value) => sum + value, 0)));
+    const structured = Math.max(
+      0,
+      Math.min(
+        1,
+        structuredParts.reduce((sum, value) => sum + value, 0),
+      ),
+    );
 
     const vectorA = options.vectors?.get(key);
-    const vector = vectorA && options.queryVector ? Number(cosine(vectorA, options.queryVector).toFixed(4)) : 0;
+    const vector =
+      vectorA && options.queryVector ? Number(cosine(vectorA, options.queryVector).toFixed(4)) : 0;
 
     if (lexical > 0) {
-      const shown = lexicalHits.slice(0, 3).map((term) => `「${term}」`).join("、");
+      const shown = lexicalHits
+        .slice(0, 3)
+        .map((term) => `「${term}」`)
+        .join("、");
       reasons.push({ kind: "lexical", text: `标题/标签/摘要命中 ${shown}` });
     }
     if (semantic > 0) {
-      const shown = semanticHits.slice(0, 3).map((term) => `「${term}」`).join("、");
+      const shown = semanticHits
+        .slice(0, 3)
+        .map((term) => `「${term}」`)
+        .join("、");
       reasons.push({ kind: "semantic", text: `按业务词典等价命中 ${shown}` });
     }
     if (vector > 0.35) reasons.push({ kind: "vector", text: `语义相近（${vector.toFixed(2)}）` });
@@ -640,15 +739,27 @@ export function scoreHubResources(resources: HubResource[], options: ScoreOption
     if (feedback) {
       if (feedback.revealed >= FEEDBACK_DEMOTE_MIN_REVEALED && feedback.accepted === 0) {
         score *= FEEDBACK_DEMOTE_FACTOR;
-        reasons.push({ kind: "structured", text: `看过 ${feedback.revealed} 次都没被采用，已降权` });
-      } else if (feedback.accepted >= FEEDBACK_BOOST_MIN_ACCEPTED && feedback.revealed >= FEEDBACK_BOOST_MIN_REVEALED) {
+        reasons.push({
+          kind: "structured",
+          text: `看过 ${feedback.revealed} 次都没被采用，已降权`,
+        });
+      } else if (
+        feedback.accepted >= FEEDBACK_BOOST_MIN_ACCEPTED &&
+        feedback.revealed >= FEEDBACK_BOOST_MIN_REVEALED
+      ) {
         score = Math.min(1, score * FEEDBACK_BOOST_FACTOR);
       }
     }
 
     const hitTerms = [...new Set([...lexicalHits, ...semanticHits])].slice(0, 6);
     const headlineParts: string[] = [];
-    if (hitTerms.length) headlineParts.push(`${hitTerms.slice(0, 3).map((term) => `「${term}」`).join("、")}都在这份资料里`);
+    if (hitTerms.length)
+      headlineParts.push(
+        `${hitTerms
+          .slice(0, 3)
+          .map((term) => `「${term}」`)
+          .join("、")}都在这份资料里`,
+      );
     if (inCustomerHistory) headlineParts.push("该客户此前查看过同类资料");
     else if (structuredParts.length && !hitTerms.length) headlineParts.push("本团队常用资料");
 
@@ -661,10 +772,10 @@ export function scoreHubResources(resources: HubResource[], options: ScoreOption
         lexical: Number(lexical.toFixed(4)),
         structured: Number(structured.toFixed(4)),
         semantic: Number(semantic.toFixed(4)),
-        vector
+        vector,
       },
       reasons,
-      hitTerms
+      hitTerms,
     };
   });
 
@@ -686,8 +797,7 @@ export function scoreHubResources(resources: HubResource[], options: ScoreOption
 export type RevealFailure = "not_found" | "no_link";
 
 export type RevealAccess =
-  | { kind: "external"; url: string; shareCode: string }
-  | { kind: "inline"; content: string };
+  { kind: "external"; url: string; shareCode: string } | { kind: "inline"; content: string };
 
 export interface RevealResult {
   resource: { id: string; sourceType: ResourceSourceType; title: string; fileType: string };
@@ -703,14 +813,17 @@ export function revealHubResource(
   store: CrmStore,
   actor: SessionUser,
   sourceType: ResourceSourceType,
-  id: string
+  id: string,
 ): { ok: true; result: RevealResult } | { ok: false; reason: RevealFailure } {
-  const found = collectHubResources(store, actor, { sourceTypes: [sourceType] }).find((row) => row.id === id);
+  const found = collectHubResources(store, actor, { sourceTypes: [sourceType] }).find(
+    (row) => row.id === id,
+  );
   if (!found) return { ok: false, reason: "not_found" };
 
   if (sourceType === "file") {
     const asset = store.knowledgeAssets.find((item) => item.id === id);
-    if (!asset || !asset.sourceUrl || asset.sourceType === "legacy") return { ok: false, reason: "no_link" };
+    if (!asset || !asset.sourceUrl || asset.sourceType === "legacy")
+      return { ok: false, reason: "no_link" };
     asset.accessCount = Number(asset.accessCount || 0) + 1;
     asset.lastAccessedAt = new Date().toISOString();
     return {
@@ -720,14 +833,16 @@ export function revealHubResource(
         access: {
           kind: "external",
           url: asset.sourceUrl,
-          shareCode: asset.sourceType === "baidu_share" ? asset.shareCode || "" : ""
-        }
-      }
+          shareCode: asset.sourceType === "baidu_share" ? asset.shareCode || "" : "",
+        },
+      },
     };
   }
 
   if (sourceType === "skill") {
-    const resource = store.skillResources.find((item) => item.id === id && item.teamId === actor.teamId);
+    const resource = store.skillResources.find(
+      (item) => item.id === id && item.teamId === actor.teamId,
+    );
     if (!resource || !resource.downloadUrl) return { ok: false, reason: "no_link" };
     resource.accessCount = Number(resource.accessCount || 0) + 1;
     resource.lastAccessedAt = new Date().toISOString();
@@ -735,8 +850,12 @@ export function revealHubResource(
       ok: true,
       result: {
         resource: { id, sourceType, title: found.title, fileType: found.fileType },
-        access: { kind: "external", url: resource.downloadUrl, shareCode: resource.extractionCode || "" }
-      }
+        access: {
+          kind: "external",
+          url: resource.downloadUrl,
+          shareCode: resource.extractionCode || "",
+        },
+      },
     };
   }
 
@@ -754,8 +873,8 @@ export function revealHubResource(
     ok: true,
     result: {
       resource: { id, sourceType, title: found.title, fileType: found.fileType },
-      access: { kind: "inline", content: found.inlineContent }
-    }
+      access: { kind: "inline", content: found.inlineContent },
+    },
   };
 }
 
@@ -786,7 +905,8 @@ export interface ResourceEmbeddingInput {
 
 export function encodeResourceVector(vector: Float32Array): Buffer {
   const buffer = Buffer.alloc(vector.length * 4);
-  for (let index = 0; index < vector.length; index += 1) buffer.writeFloatLE(vector[index], index * 4);
+  for (let index = 0; index < vector.length; index += 1)
+    buffer.writeFloatLE(vector[index], index * 4);
   return buffer;
 }
 
@@ -849,7 +969,11 @@ export interface ResourceHubRepository {
   eventStats(teamId: string, since: Date): Promise<Map<string, ResourceEventStatsEntry>>;
   pruneEvents(retentionDays?: number): Promise<number>;
   saveEmbeddings(items: ResourceEmbeddingInput[]): Promise<number>;
-  loadEmbeddings(model: string, resourceType: ResourceSourceType, ids: string[]): Promise<Map<string, { vector: Float32Array; contentHash: string }>>;
+  loadEmbeddings(
+    model: string,
+    resourceType: ResourceSourceType,
+    ids: string[],
+  ): Promise<Map<string, { vector: Float32Array; contentHash: string }>>;
 }
 
 export interface ResourceEventRow {
@@ -886,7 +1010,7 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
     const [rows] = await this.pool.execute(
       `SELECT resource_type, resource_id, COUNT(*) AS hits FROM resource_retrieval_events
         WHERE team_id = ? AND event_type = 'sent' GROUP BY resource_type, resource_id`,
-      [teamId]
+      [teamId],
     );
     const out = new Map<string, number>();
     for (const row of rows as Array<Record<string, unknown>>) {
@@ -901,7 +1025,7 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
     const [rows] = await this.pool.execute(
       `SELECT DISTINCT resource_type, resource_id FROM resource_retrieval_events
         WHERE team_id = ? AND conversation_key = ? AND event_type IN ('sent', 'revealed')`,
-      [teamId, conversationKey]
+      [teamId, conversationKey],
     );
     const out = new Set<string>();
     for (const row of rows as Array<Record<string, unknown>>) {
@@ -916,7 +1040,7 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
     const [rows] = await this.pool.execute(
       `SELECT DISTINCT resource_type, resource_id FROM resource_retrieval_events
         WHERE team_id = ? AND conversation_key = ? AND event_type = 'dismissed'`,
-      [teamId, conversationKey]
+      [teamId, conversationKey],
     );
     const out = new Set<string>();
     for (const row of rows as Array<Record<string, unknown>>) {
@@ -944,8 +1068,8 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
           item.eventType,
           Number(item.score || 0),
           String(item.channel || "").slice(0, 30),
-          now
-        ]
+          now,
+        ],
       );
       recorded += 1;
     }
@@ -955,7 +1079,7 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
   async listEvents(teamId: string, limit = 200): Promise<ResourceEventRow[]> {
     const [rows] = await this.pool.execute(
       `SELECT * FROM resource_retrieval_events WHERE team_id = ? ORDER BY created_at DESC LIMIT ?`,
-      [teamId, Math.max(1, Math.min(1000, limit))]
+      [teamId, Math.max(1, Math.min(1000, limit))],
     );
     return (rows as Array<Record<string, unknown>>).map((row) => ({
       id: String(row.id),
@@ -967,7 +1091,7 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
       eventType: String(row.event_type) as ResourceEventType,
       score: Number(row.score || 0),
       channel: String(row.channel || ""),
-      createdAt: new Date(row.created_at as string).toISOString()
+      createdAt: new Date(row.created_at as string).toISOString(),
     }));
   }
 
@@ -976,7 +1100,7 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
     const [rows] = await this.pool.execute(
       `SELECT resource_type, resource_id, event_type, COUNT(*) AS hits FROM resource_retrieval_events
         WHERE team_id = ? AND created_at >= ? GROUP BY resource_type, resource_id, event_type`,
-      [teamId, since]
+      [teamId, since],
     );
     const out = new Map<string, ResourceEventStatsEntry>();
     for (const row of rows as Array<Record<string, unknown>>) {
@@ -984,7 +1108,7 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
       const entry = out.get(key) ?? {
         resourceType: String(row.resource_type) as ResourceSourceType,
         resourceId: String(row.resource_id),
-        ...emptyEventCounts()
+        ...emptyEventCounts(),
       };
       const eventType = String(row.event_type) as ResourceEventType;
       if (eventType in entry) entry[eventType] = Number(row.hits || 0);
@@ -997,7 +1121,7 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
   async pruneEvents(retentionDays = RESOURCE_RETENTION_DAYS): Promise<number> {
     const [result] = await this.pool.execute(
       `DELETE FROM resource_retrieval_events WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY)`,
-      [Math.max(1, retentionDays)]
+      [Math.max(1, retentionDays)],
     );
     return Number((result as { affectedRows?: number }).affectedRows || 0);
   }
@@ -1019,8 +1143,8 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
           item.vector.length,
           item.contentHash,
           encodeResourceVector(item.vector),
-          now
-        ]
+          now,
+        ],
       );
     }
     return items.length;
@@ -1033,7 +1157,7 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
   async loadEmbeddings(
     model: string,
     resourceType: ResourceSourceType,
-    ids: string[]
+    ids: string[],
   ): Promise<Map<string, { vector: Float32Array; contentHash: string }>> {
     const out = new Map<string, { vector: Float32Array; contentHash: string }>();
     const unique = [...new Set(ids.filter(Boolean))];
@@ -1042,12 +1166,12 @@ export class MysqlResourceHubRepository implements ResourceHubRepository {
     const [rows] = await this.pool.query(
       `SELECT resource_id, content_hash, vector_blob FROM resource_embeddings
         WHERE model = ? AND resource_type = ? AND resource_id IN (${placeholders})`,
-      [model, resourceType, ...unique]
+      [model, resourceType, ...unique],
     );
     for (const row of rows as Array<Record<string, unknown>>) {
       out.set(`${resourceType}:${String(row.resource_id)}`, {
         vector: decodeResourceVector(row.vector_blob as Buffer),
-        contentHash: String(row.content_hash || "")
+        contentHash: String(row.content_hash || ""),
       });
     }
     return out;
@@ -1108,7 +1232,7 @@ export class MemoryResourceHubRepository implements ResourceHubRepository {
         eventType: item.eventType,
         score: Number(item.score || 0),
         channel: String(item.channel || "").slice(0, 30),
-        createdAt: new Date().toISOString()
+        createdAt: new Date().toISOString(),
       });
     }
     return items.length;
@@ -1127,7 +1251,11 @@ export class MemoryResourceHubRepository implements ResourceHubRepository {
       if (row.teamId !== teamId) continue;
       if (new Date(row.createdAt).getTime() < since.getTime()) continue;
       const key = `${row.resourceType}:${row.resourceId}`;
-      const entry = out.get(key) ?? { resourceType: row.resourceType, resourceId: row.resourceId, ...emptyEventCounts() };
+      const entry = out.get(key) ?? {
+        resourceType: row.resourceType,
+        resourceId: row.resourceId,
+        ...emptyEventCounts(),
+      };
       entry[row.eventType] += 1;
       out.set(key, entry);
     }
@@ -1147,7 +1275,7 @@ export class MemoryResourceHubRepository implements ResourceHubRepository {
     for (const item of items) {
       this.embeddings.set(`${item.model}|${item.resourceType}|${item.resourceId}`, {
         vector: item.vector,
-        contentHash: item.contentHash
+        contentHash: item.contentHash,
       });
     }
     return items.length;

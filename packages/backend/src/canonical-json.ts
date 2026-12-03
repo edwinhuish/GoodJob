@@ -7,7 +7,7 @@ function normalizeJson(value: unknown): unknown {
       Object.entries(value)
         .filter(([, item]) => item !== undefined)
         .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, item]) => [key, normalizeJson(item)])
+        .map(([key, item]) => [key, normalizeJson(item)]),
     );
   }
   return value;

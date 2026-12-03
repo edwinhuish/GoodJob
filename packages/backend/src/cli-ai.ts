@@ -8,7 +8,7 @@ import {
   AI_ENGINE_MUSE_MODEL_DEFAULT,
   aiEngineFallbackAdapters,
   readTeamAiEngineSettings,
-  type AiEngineAdapter
+  type AiEngineAdapter,
 } from "./ai-engine-settings.js";
 
 // ---------------------------------------------------------------------------
@@ -25,7 +25,8 @@ import {
 // ---------------------------------------------------------------------------
 
 /** WorkBuddy 桌面端内置 CLI（headless-only，无法 /login，只作兜底候选）。 */
-const MAC_BUNDLED_BINARY = "/Applications/WorkBuddy.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy";
+const MAC_BUNDLED_BINARY =
+  "/Applications/WorkBuddy.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy";
 
 /** WorkBuddy 托管 node 的全局 bin 目录（本机独立版 CLI 装在这里，launchd 受限 PATH 里没有它）。 */
 function managedNodeCandidates(): string[] {
@@ -60,12 +61,26 @@ export function resolveCliBinary(extraPath = ""): string {
 }
 
 /** 宿主注入的会话级工具链变量：整族前缀剔除。与插件 cli-engine.ts::STRIPPED_ENVIRONMENT_PREFIXES 同源。 */
-const STRIPPED_ENVIRONMENT_PREFIXES = ["CODEBUDDY_", "WORKBUDDY_", "SERVER__", "CLAUDE_", "CLIENT_INFO_"];
+const STRIPPED_ENVIRONMENT_PREFIXES = [
+  "CODEBUDDY_",
+  "WORKBUDDY_",
+  "SERVER__",
+  "CLAUDE_",
+  "CLIENT_INFO_",
+];
 
 /** 点名黑名单（整族之外还要剥的），与插件 cli-engine.ts::STRIPPED_ENVIRONMENT_KEYS 同源。 */
 const STRIPPED_ENVIRONMENT_KEYS = [
-  "NODE_OPTIONS", "BASH_ENV", "TRACEPARENT", "BAGGAGE",
-  "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"
+  "NODE_OPTIONS",
+  "BASH_ENV",
+  "TRACEPARENT",
+  "BAGGAGE",
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "ALL_PROXY",
+  "http_proxy",
+  "https_proxy",
+  "all_proxy",
 ];
 
 /**
@@ -76,7 +91,8 @@ export function cliProcessEnvironment(source: NodeJS.ProcessEnv = process.env): 
   const environment: NodeJS.ProcessEnv = { ...source };
   for (const key of STRIPPED_ENVIRONMENT_KEYS) delete environment[key];
   for (const key of Object.keys(environment)) {
-    if (STRIPPED_ENVIRONMENT_PREFIXES.some((prefix) => key.startsWith(prefix))) delete environment[key];
+    if (STRIPPED_ENVIRONMENT_PREFIXES.some((prefix) => key.startsWith(prefix)))
+      delete environment[key];
   }
   return { ...environment, NO_COLOR: "1", FORCE_COLOR: "0", NO_PROXY: "*", no_proxy: "*" };
 }
@@ -134,7 +150,9 @@ export function parseCliStream(lines: string[]): ParsedCliStream {
       if (isError) {
         failed = true;
         const errorList = Array.isArray(event.errors)
-          ? event.errors.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+          ? event.errors.filter(
+              (item): item is string => typeof item === "string" && item.trim().length > 0,
+            )
           : [];
         error = clip(event.error || event.result || errorList[0] || "本机 CLI 返回失败", 2_000);
       }
@@ -156,7 +174,9 @@ export function parseCliStream(lines: string[]): ParsedCliStream {
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function contentText(content: unknown): string {
@@ -172,7 +192,10 @@ function contentText(content: unknown): string {
 }
 
 function clip(value: unknown, maximum = MAX_RESULT_BYTES): string {
-  return String(value ?? "").replace(/\r\n?/gu, "\n").trim().slice(0, maximum);
+  return String(value ?? "")
+    .replace(/\r\n?/gu, "\n")
+    .trim()
+    .slice(0, maximum);
 }
 
 /** 空的专属工作目录：在仓库里跑 CLI 会让它去探索代码库（慢且不可预测）。 */
@@ -226,7 +249,7 @@ export function resolveMuseCliBinary(extraPath = ""): string {
   for (const candidate of [
     path.join(homedir(), ".local", "bin", "muse"),
     "/opt/homebrew/bin/muse",
-    "/usr/local/bin/muse"
+    "/usr/local/bin/muse",
   ]) {
     if (existsSync(candidate)) return candidate;
   }
@@ -246,16 +269,35 @@ function museCliEnvironment(): NodeJS.ProcessEnv {
   const proxy = String(process.env.GOODJOB_MUSE_PROXY || "").trim();
   return {
     ...process.env,
-    ...(proxy ? { HTTP_PROXY: proxy, HTTPS_PROXY: proxy, ALL_PROXY: proxy, http_proxy: proxy, https_proxy: proxy, all_proxy: proxy } : {}),
-    PATH: [...new Set([path.join(homedir(), ".local", "bin"), ...String(process.env.PATH || "").split(path.delimiter)])].join(path.delimiter),
+    ...(proxy
+      ? {
+          HTTP_PROXY: proxy,
+          HTTPS_PROXY: proxy,
+          ALL_PROXY: proxy,
+          http_proxy: proxy,
+          https_proxy: proxy,
+          all_proxy: proxy,
+        }
+      : {}),
+    PATH: [
+      ...new Set([
+        path.join(homedir(), ".local", "bin"),
+        ...String(process.env.PATH || "").split(path.delimiter),
+      ]),
+    ].join(path.delimiter),
     NO_COLOR: "1",
-    MUSE_CONTRIBUTOR_MODE: process.env.MUSE_CONTRIBUTOR_MODE ?? "0"
+    MUSE_CONTRIBUTOR_MODE: process.env.MUSE_CONTRIBUTOR_MODE ?? "0",
   };
 }
 
 /** 这台机器上某个 CLI 是否装着（能解析到一个真实存在的可执行文件） */
 export function directCliAvailable(adapter: AiEngineAdapter): boolean {
-  const binary = adapter === "codex" ? resolveCodexCliBinary() : adapter === "muse" ? resolveMuseCliBinary() : resolveCliBinary();
+  const binary =
+    adapter === "codex"
+      ? resolveCodexCliBinary()
+      : adapter === "muse"
+        ? resolveMuseCliBinary()
+        : resolveCliBinary();
   return binary.includes(path.sep) && existsSync(binary);
 }
 
@@ -265,7 +307,7 @@ export function directCliAvailable(adapter: AiEngineAdapter): boolean {
  */
 export function resolveDirectCliAdapter(
   preferred: AiEngineAdapter,
-  available: (adapter: AiEngineAdapter) => boolean = directCliAvailable
+  available: (adapter: AiEngineAdapter) => boolean = directCliAvailable,
 ): AiEngineAdapter {
   if (available(preferred)) return preferred;
   const fallback = aiEngineFallbackAdapters(preferred).find((item) => available(item));
@@ -289,7 +331,11 @@ export function parseCodexStream(lines: string[]): ParsedCliStream {
     }
     const type = String(event.type || "");
     const item = recordOf(event.item);
-    if (type === "item.completed" && item.type === "agent_message" && typeof item.text === "string") {
+    if (
+      type === "item.completed" &&
+      item.type === "agent_message" &&
+      typeof item.text === "string"
+    ) {
       text = clip(item.text);
       continue;
     }
@@ -310,30 +356,49 @@ export function parseCodexStream(lines: string[]): ParsedCliStream {
 
 async function runCodexSummary(
   prompt: string,
-  options: { timeoutMs: number; binary?: string; model?: string; effort?: string }
+  options: { timeoutMs: number; binary?: string; model?: string; effort?: string },
 ): Promise<CliSummaryResult> {
   const binary = resolveCodexCliBinary(options.binary ?? "");
   if (binary.includes("/") && !existsSync(binary)) {
     throw new Error(`本机 Codex CLI 不存在（${binary}）`);
   }
   const model = String(options.model || "").trim();
-  const effortMap: Record<string, string> = { minimal: "minimal", low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" };
-  const effort = effortMap[String(options.effort || "").trim().toLowerCase()] || "";
+  const effortMap: Record<string, string> = {
+    minimal: "minimal",
+    low: "low",
+    medium: "medium",
+    high: "high",
+    xhigh: "high",
+    max: "high",
+  };
+  const effort =
+    effortMap[
+      String(options.effort || "")
+        .trim()
+        .toLowerCase()
+    ] || "";
   const workspace = ensureWorkspace();
   const args = [
     ...(effort ? ["-c", `model_reasoning_effort=${JSON.stringify(effort)}`] : []),
     "exec",
     ...(model && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/u.test(model) ? ["-m", model] : []),
-    "-C", workspace,
-    "--sandbox", "read-only",
-    "--skip-git-repo-check", "--json", "--color", "never", "--ephemeral", "-"
+    "-C",
+    workspace,
+    "--sandbox",
+    "read-only",
+    "--skip-git-repo-check",
+    "--json",
+    "--color",
+    "never",
+    "--ephemeral",
+    "-",
   ];
   const started = Date.now();
   const child = spawn(binary, args, {
     cwd: workspace,
     shell: false,
     stdio: ["pipe", "pipe", "pipe"],
-    env: { ...process.env, NO_COLOR: "1" }
+    env: { ...process.env, NO_COLOR: "1" },
   });
   const lines: string[] = [];
   let stderr = "";
@@ -349,29 +414,49 @@ async function runCodexSummary(
     timedOut = true;
     if (child.exitCode !== null) return;
     child.kill("SIGTERM");
-    const force = setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, 3_000);
+    const force = setTimeout(() => {
+      if (child.exitCode === null) child.kill("SIGKILL");
+    }, 3_000);
     force.unref();
   }, options.timeoutMs);
   timeout.unref();
   child.stdin.on("error", () => undefined);
   child.stdin.end(prompt);
-  const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }>((resolve) => {
+  const exit = await new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+    error?: Error;
+  }>((resolve) => {
     child.once("error", (error) => resolve({ code: null, signal: null, error }));
     child.once("close", (code, signal) => resolve({ code, signal }));
   });
   clearTimeout(timeout);
   output.close();
-  if (timedOut) throw new Error(`本机 Codex CLI 执行超过 ${Math.round(options.timeoutMs / 1_000)} 秒，已停止`);
+  if (timedOut)
+    throw new Error(`本机 Codex CLI 执行超过 ${Math.round(options.timeoutMs / 1_000)} 秒，已停止`);
   if (exit.error) {
     if ((exit.error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Error(`本机 Codex CLI 不存在（未找到可执行文件 ${binary}；请安装 Codex CLI，或用 GOODJOB_CODEX_BIN 指定路径）`);
+      throw new Error(
+        `本机 Codex CLI 不存在（未找到可执行文件 ${binary}；请安装 Codex CLI，或用 GOODJOB_CODEX_BIN 指定路径）`,
+      );
     }
     throw new Error(`本机 Codex CLI 无法启动（${binary}）：${exit.error.message}`);
   }
   const parsed = parseCodexStream(lines);
-  if (parsed.failed) throw new Error(redact(parsed.error || stderr.trim() || `本机 Codex CLI 退出码 ${exit.code ?? exit.signal ?? "未知"}`));
+  if (parsed.failed)
+    throw new Error(
+      redact(
+        parsed.error ||
+          stderr.trim() ||
+          `本机 Codex CLI 退出码 ${exit.code ?? exit.signal ?? "未知"}`,
+      ),
+    );
   if (!parsed.text.trim()) {
-    throw new Error(redact(stderr.trim() || "本机 Codex CLI 没有返回任何内容（常见原因：未登录，可执行 codex login）"));
+    throw new Error(
+      redact(
+        stderr.trim() || "本机 Codex CLI 没有返回任何内容（常见原因：未登录，可执行 codex login）",
+      ),
+    );
   }
   return { text: parsed.text, model: model || "Codex 默认模型", durationMs: Date.now() - started };
 }
@@ -393,22 +478,35 @@ export function parseMuseStream(lines: string[]): ParsedCliStream {
     let payload: Record<string, unknown>;
     try {
       const parsed = JSON.parse(trimmed) as unknown;
-      payload = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+      payload =
+        parsed && typeof parsed === "object" && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : {};
     } catch {
       continue;
     }
     const type = String(payload.type || payload.event || payload.kind || "");
     if (payload.model) model = String(payload.model);
     if (/error|fail/iu.test(type)) {
-      const message = payload.message || (payload.error as Record<string, unknown> | undefined)?.message || payload.error;
-      if (message) { failed = true; error = String(message).slice(0, 2_000); }
+      const message =
+        payload.message ||
+        (payload.error as Record<string, unknown> | undefined)?.message ||
+        payload.error;
+      if (message) {
+        failed = true;
+        error = String(message).slice(0, 2_000);
+      }
     }
     const delta = payload.delta as Record<string, unknown> | undefined;
     if (delta && typeof delta.text === "string") streamed += delta.text;
     for (const source of [payload, (payload.item || {}) as Record<string, unknown>]) {
       for (const key of ["text", "content", "output_text", "result"]) {
         const value = source[key];
-        if (typeof value === "string" && value.trim() && /assistant|message|completion|final|result|response/iu.test(type)) {
+        if (
+          typeof value === "string" &&
+          value.trim() &&
+          /assistant|message|completion|final|result|response/iu.test(type)
+        ) {
           text = value;
         }
       }
@@ -420,11 +518,13 @@ export function parseMuseStream(lines: string[]): ParsedCliStream {
 /** Muse Code 版的轻量总结：`muse exec --json "<prompt>"`，一次一答，不走 Runner。 */
 async function runMuseSummary(
   prompt: string,
-  options: { timeoutMs: number; binary?: string; model?: string }
+  options: { timeoutMs: number; binary?: string; model?: string },
 ): Promise<CliSummaryResult> {
   const binary = resolveMuseCliBinary(options.binary ?? "");
   if (binary.includes(path.sep) && !existsSync(binary)) {
-    throw new Error(`本机 Muse Code 不存在（${binary}；安装：curl -fsSL https://dev.meta.ai/install.sh | bash）`);
+    throw new Error(
+      `本机 Muse Code 不存在（${binary}；安装：curl -fsSL https://dev.meta.ai/install.sh | bash）`,
+    );
   }
   const model = String(options.model || "").trim();
   const args = ["exec", "--json"];
@@ -436,48 +536,80 @@ async function runMuseSummary(
     cwd: ensureWorkspace(),
     shell: false,
     stdio: ["ignore", "pipe", "pipe"],
-    env: museCliEnvironment()
+    env: museCliEnvironment(),
   });
 
   const lines: string[] = [];
   let stderr = "";
   const output = readline.createInterface({ input: child.stdout });
-  output.on("line", (line) => { if (lines.length < 5_000) lines.push(line); });
-  child.stderr.on("data", (chunk: Buffer) => { stderr = `${stderr}${chunk.toString("utf8")}`.slice(0, 8_000); });
+  output.on("line", (line) => {
+    if (lines.length < 5_000) lines.push(line);
+  });
+  child.stderr.on("data", (chunk: Buffer) => {
+    stderr = `${stderr}${chunk.toString("utf8")}`.slice(0, 8_000);
+  });
 
   let timedOut = false;
   const kill = (): void => {
     if (child.exitCode !== null) return;
     child.kill("SIGTERM");
-    const force = setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, 3_000);
+    const force = setTimeout(() => {
+      if (child.exitCode === null) child.kill("SIGKILL");
+    }, 3_000);
     force.unref();
   };
-  const timeout = setTimeout(() => { timedOut = true; kill(); }, options.timeoutMs);
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    kill();
+  }, options.timeoutMs);
   timeout.unref();
 
-  const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }>((resolve) => {
+  const exit = await new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+    error?: Error;
+  }>((resolve) => {
     child.once("error", (error) => resolve({ code: null, signal: null, error }));
     child.once("close", (code, signal) => resolve({ code, signal }));
   });
   clearTimeout(timeout);
   output.close();
 
-  if (timedOut) throw new Error(`本机 Muse Code 执行超过 ${Math.round(options.timeoutMs / 1_000)} 秒，已停止`);
+  if (timedOut)
+    throw new Error(`本机 Muse Code 执行超过 ${Math.round(options.timeoutMs / 1_000)} 秒，已停止`);
   if (exit.error) {
     if ((exit.error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Error(`本机 Muse Code 不存在（未找到可执行文件 ${binary}；安装后执行 muse auth set 或 muse login）`);
+      throw new Error(
+        `本机 Muse Code 不存在（未找到可执行文件 ${binary}；安装后执行 muse auth set 或 muse login）`,
+      );
     }
     throw new Error(`本机 Muse Code 无法启动（${binary}）：${exit.error.message}`);
   }
   const parsed = parseMuseStream(lines);
-  if (parsed.failed) throw new Error(redact(parsed.error || stderr.trim() || `本机 Muse Code 执行失败（退出码 ${exit.code ?? "未知"}）`));
+  if (parsed.failed)
+    throw new Error(
+      redact(
+        parsed.error || stderr.trim() || `本机 Muse Code 执行失败（退出码 ${exit.code ?? "未知"}）`,
+      ),
+    );
   if (exit.code !== 0) {
-    throw new Error(redact(stderr.trim() || `本机 Muse Code 退出码 ${exit.code ?? exit.signal ?? "未知"}`));
+    throw new Error(
+      redact(stderr.trim() || `本机 Muse Code 退出码 ${exit.code ?? exit.signal ?? "未知"}`),
+    );
   }
   if (!parsed.text.trim()) {
-    throw new Error(redact(stderr.trim() || "本机 Muse Code 没有返回任何内容（常见原因：未登录或网络不通，先执行 muse auth set 并确认能访问 api.meta.ai）"));
+    throw new Error(
+      redact(
+        stderr.trim() ||
+          "本机 Muse Code 没有返回任何内容（常见原因：未登录或网络不通，先执行 muse auth set 并确认能访问 api.meta.ai）",
+      ),
+    );
   }
-  return { text: parsed.text, model: parsed.model || model || "Muse 默认模型", durationMs: Date.now() - started };
+  return {
+    text: parsed.text,
+    model: parsed.model || model || "Muse 默认模型",
+    durationMs: Date.now() - started,
+  };
 }
 
 export interface CliSummaryOptions {
@@ -493,7 +625,10 @@ export interface CliSummaryOptions {
 }
 
 /** 跑一次非交互 CLI 总结任务。失败抛错（含未登录这种「退出码 0」的隐性失败）。 */
-export async function runCliSummary(prompt: string, options: CliSummaryOptions = {}): Promise<CliSummaryResult> {
+export async function runCliSummary(
+  prompt: string,
+  options: CliSummaryOptions = {},
+): Promise<CliSummaryResult> {
   const timeoutMs = Math.max(10_000, options.timeoutMs ?? 120_000);
   let adapter: AiEngineAdapter = options.adapter ?? "workbuddy";
   let codexModel = AI_ENGINE_CODEX_MODEL_DEFAULT;
@@ -511,7 +646,12 @@ export async function runCliSummary(prompt: string, options: CliSummaryOptions =
   }
   if (adapter === "codex") {
     // 总结类任务讲究快：没配思考档位时用 low
-    return runCodexSummary(prompt, { timeoutMs, binary: options.binary, model: codexModel, effort: codexEffort || "low" });
+    return runCodexSummary(prompt, {
+      timeoutMs,
+      binary: options.binary,
+      model: codexModel,
+      effort: codexEffort || "low",
+    });
   }
   const binary = resolveCliBinary(options.binary ?? "");
   if (binary.includes("/") && !existsSync(binary)) {
@@ -519,12 +659,17 @@ export async function runCliSummary(prompt: string, options: CliSummaryOptions =
   }
   const args = [
     "--print",
-    "--output-format", "stream-json",
+    "--output-format",
+    "stream-json",
     "--no-session-persistence",
-    "--permission-mode", "plan",
-    "--max-turns", "2",
-    "--disallowedTools", CLI_DISALLOWED_TOOLS.join(","),
-    "--model", CLI_SUMMARY_MODEL
+    "--permission-mode",
+    "plan",
+    "--max-turns",
+    "2",
+    "--disallowedTools",
+    CLI_DISALLOWED_TOOLS.join(","),
+    "--model",
+    CLI_SUMMARY_MODEL,
   ];
 
   const started = Date.now();
@@ -532,7 +677,7 @@ export async function runCliSummary(prompt: string, options: CliSummaryOptions =
     cwd: ensureWorkspace(),
     shell: false,
     stdio: ["pipe", "pipe", "pipe"],
-    env: cliProcessEnvironment()
+    env: cliProcessEnvironment(),
   });
 
   const lines: string[] = [];
@@ -563,7 +708,11 @@ export async function runCliSummary(prompt: string, options: CliSummaryOptions =
   child.stdin.on("error", () => undefined);
   child.stdin.end(prompt);
 
-  const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }>((resolve) => {
+  const exit = await new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+    error?: Error;
+  }>((resolve) => {
     child.once("error", (error) => resolve({ code: null, signal: null, error }));
     child.once("close", (code, signal) => resolve({ code, signal }));
   });
@@ -573,11 +722,20 @@ export async function runCliSummary(prompt: string, options: CliSummaryOptions =
   if (timedOut) throw new Error(`本机 CLI 执行超过 ${Math.round(timeoutMs / 1_000)} 秒，已停止`);
   if (exit.error) throw new Error(`本机 CLI 无法启动（${binary}）：${exit.error.message}`);
   const parsed = parseCliStream(lines);
-  if (parsed.failed) throw new Error(redact(parsed.error || stderr.trim() || `本机 CLI 退出码 ${exit.code ?? exit.signal ?? "未知"}`));
+  if (parsed.failed)
+    throw new Error(
+      redact(
+        parsed.error || stderr.trim() || `本机 CLI 退出码 ${exit.code ?? exit.signal ?? "未知"}`,
+      ),
+    );
   if (!parsed.text.trim()) {
     throw new Error(redact(stderr.trim() || "本机 CLI 没有返回任何内容（常见原因：CLI 未登录）"));
   }
-  return { text: parsed.text, model: parsed.model || CLI_SUMMARY_MODEL, durationMs: Date.now() - started };
+  return {
+    text: parsed.text,
+    model: parsed.model || CLI_SUMMARY_MODEL,
+    durationMs: Date.now() - started,
+  };
 }
 
 function redact(value: string): string {

@@ -1,0 +1,3 @@
+# 提交前：lint-staged 对暂存文件执行 prettier --write + eslint --fix 并跑 typecheck；
+# 直接执行 pnpm lint 时同一套工具只做检查不做修复，两者目标文件范围一致。
+pnpm exec lint-staged

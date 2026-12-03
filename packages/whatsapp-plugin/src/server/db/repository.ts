@@ -45,13 +45,14 @@ import type {
   TrainingProfile,
   TrainingLibraryEntry,
   Translation,
-  TranslationPreference
+  TranslationPreference,
 } from "../../shared/types.js";
 import { databaseTimestamp, type Database } from "./database.js";
 
 const now = (): string => new Date().toISOString();
 const dbTime = (value: string): ReturnType<typeof databaseTimestamp> => databaseTimestamp(value);
-const toBoolean = (value: number | string | boolean): boolean => value === true || value === 1 || value === "1";
+const toBoolean = (value: number | string | boolean): boolean =>
+  value === true || value === 1 || value === "1";
 
 interface AccountRow {
   id: string;
@@ -397,7 +398,7 @@ function mapAccount(row: AccountRow): ChannelAccount {
     lastError: row.last_error,
     qrDataUrl: row.qr_data_url,
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
@@ -414,7 +415,7 @@ function mapContact(row: ContactRow): Contact {
     lastSeenAt: row.last_seen_at,
     crmContactId: row.crm_contact_id,
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
@@ -431,7 +432,7 @@ function mapConversation(row: ConversationRow): Conversation {
     lastMessage: row.last_message,
     lastMessageAt: row.last_message_at,
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
@@ -447,7 +448,7 @@ function mapAiProfile(row: AiProfileRow): AiProviderProfile {
     lastTestStatus: row.last_test_status,
     lastTestError: row.last_test_error,
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
@@ -461,7 +462,7 @@ function mapMetaApp(row: MetaAppRow): MetaAppConfig {
     webhookKey: row.webhook_key,
     webhookPath: `/api/webhooks/meta/${row.webhook_key}`,
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
@@ -479,7 +480,7 @@ function mapMetaConfiguration(row: MetaConfigurationRow): MetaAccountConfigurati
     qualityRating: row.quality_rating,
     lastVerifiedAt: row.last_verified_at,
     lastWebhookAt: row.last_webhook_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
@@ -495,14 +496,14 @@ function mapMetaWebhookEvent(row: MetaWebhookEventRow): MetaWebhookEvent {
     receivedAt: row.received_at,
     processingStartedAt: row.processing_started_at,
     processedAt: row.processed_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
 function parseJsonArray<T>(value: string, fallback: T[] = []): T[] {
   try {
     const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed) ? parsed as T[] : fallback;
+    return Array.isArray(parsed) ? (parsed as T[]) : fallback;
   } catch {
     return fallback;
   }
@@ -525,7 +526,7 @@ function mapConversationAnalysis(row: ConversationAnalysisRow): ConversationAnal
     promptVersion: row.prompt_version ?? "rules-v1",
     generatedAt: row.generated_at,
     updatedAt: row.updated_at,
-    error: row.error
+    error: row.error,
   };
 }
 
@@ -542,7 +543,7 @@ function mapConversationFollowUp(row: ConversationFollowUpRow): ConversationFoll
     status: row.status,
     evidenceMessageIds: parseJsonArray<string>(row.evidence_message_ids_json),
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
@@ -575,24 +576,32 @@ function mapTrainingProfile(row: TrainingProfileRow): TrainingProfile {
     updatedAt: row.updated_at,
     hitCount: Number(row.hit_count ?? 0),
     lastHitAt: row.last_hit_at ?? null,
-    inputFingerprint: row.input_fingerprint ?? null
+    inputFingerprint: row.input_fingerprint ?? null,
   };
 }
 
 /** 引擎来源的兜底：库里的脏值一律当 auto，绝不因为一个坏字符串让自动回复整条链失效。 */
 function autoChatEngine(value: unknown): AutoChatSettings["engine"] {
-  const candidate = String(value ?? "").trim().toLowerCase();
+  const candidate = String(value ?? "")
+    .trim()
+    .toLowerCase();
   return candidate === "rules" || candidate === "ai" || candidate === "cli" ? candidate : "auto";
 }
 
 /** 训练库条目类型的兜底：脏值一律当 qa（最常用的一类），不让一条坏数据卡住整库读取。 */
 function trainingLibraryKind(value: unknown): TrainingLibraryEntry["kind"] {
-  const candidate = String(value ?? "").trim().toLowerCase();
-  return candidate === "snippet" || candidate === "policy" || candidate === "forbidden" ? candidate : "qa";
+  const candidate = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return candidate === "snippet" || candidate === "policy" || candidate === "forbidden"
+    ? candidate
+    : "qa";
 }
 
 function trainingLibrarySource(value: unknown): TrainingLibraryEntry["source"] {
-  const candidate = String(value ?? "").trim().toLowerCase();
+  const candidate = String(value ?? "")
+    .trim()
+    .toLowerCase();
   return candidate === "profile" || candidate === "conversation" ? candidate : "manual";
 }
 
@@ -603,7 +612,9 @@ function trainingLibrarySource(value: unknown): TrainingLibraryEntry["source"] {
  * 万一某条读出来是空，也不能让它悄悄从提示词里消失。
  */
 function trainingLibraryStatus(value: unknown): TrainingLibraryEntry["status"] {
-  const candidate = String(value ?? "").trim().toLowerCase();
+  const candidate = String(value ?? "")
+    .trim()
+    .toLowerCase();
   if (candidate === "candidate" || candidate === "archived") return candidate;
   return "active";
 }
@@ -626,9 +637,10 @@ function mapTrainingLibraryEntry(row: TrainingLibraryRow): TrainingLibraryEntry 
     status: trainingLibraryStatus(row.status),
     source: trainingLibrarySource(row.source),
     // verified 缺列（老库尚未迁移）时按 source 兜底：人工录入=校订过，导入的=没校订。
-    verified: row.verified === undefined || row.verified === null
-      ? trainingLibrarySource(row.source) === "manual"
-      : toBoolean(row.verified),
+    verified:
+      row.verified === undefined || row.verified === null
+        ? trainingLibrarySource(row.source) === "manual"
+        : toBoolean(row.verified),
     hitCount: Number(row.hit_count ?? 0),
     adoptedCount: Number(row.adopted_count ?? 0),
     lastHitAt: row.last_hit_at ?? null,
@@ -638,7 +650,7 @@ function mapTrainingLibraryEntry(row: TrainingLibraryRow): TrainingLibraryEntry 
     sourceAnchor: row.source_anchor ?? "",
     sourceNote: row.source_note ?? "",
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
@@ -665,11 +677,12 @@ function mapAutoChatSettings(row: AutoChatSettingsRow): AutoChatSettings {
     guardrails: parseJsonArray<string>(row.guardrails_json),
     confidenceThreshold: Number(row.confidence_threshold),
     lastRunAt: row.last_run_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
-function mapAutoChatDraft(row: AutoChatDraftRow): AutoChatDraft {  return {
+function mapAutoChatDraft(row: AutoChatDraftRow): AutoChatDraft {
+  return {
     id: row.id,
     ownerUserId: row.owner_user_id,
     accountId: row.account_id,
@@ -692,7 +705,7 @@ function mapAutoChatDraft(row: AutoChatDraftRow): AutoChatDraft {  return {
     libraryEntryIds: parseJsonArray<string>(row.library_entry_ids_json ?? "").filter(Boolean),
     createdAt: row.created_at,
     sentAt: row.sent_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
   };
 }
 
@@ -702,23 +715,29 @@ export class Repository {
   async listAccounts(ownerUserId?: string): Promise<ChannelAccount[]> {
     const result = await this.database.query<AccountRow>(
       "SELECT * FROM channel_accounts WHERE ($1::text IS NULL OR owner_user_id=$1) ORDER BY priority, created_at",
-      [ownerUserId ?? null]
+      [ownerUserId ?? null],
     );
     return result.rows.map(mapAccount);
   }
 
   async getAccount(id: string, ownerUserId?: string): Promise<ChannelAccount | null> {
-    const result = await this.database.query<AccountRow>("SELECT * FROM channel_accounts WHERE id = $1 AND ($2::text IS NULL OR owner_user_id=$2)", [id, ownerUserId ?? null]);
+    const result = await this.database.query<AccountRow>(
+      "SELECT * FROM channel_accounts WHERE id = $1 AND ($2::text IS NULL OR owner_user_id=$2)",
+      [id, ownerUserId ?? null],
+    );
     return result.rows[0] ? mapAccount(result.rows[0]) : null;
   }
 
-  async findActiveAccountByPhone(phone: string, excludeAccountId: string): Promise<ChannelAccount | null> {
+  async findActiveAccountByPhone(
+    phone: string,
+    excludeAccountId: string,
+  ): Promise<ChannelAccount | null> {
     const result = await this.database.query<AccountRow>(
       `SELECT * FROM channel_accounts
        WHERE id<>$2 AND provider<>'demo' AND phone=$1
          AND status IN ('connecting','waiting_qr','connected','reconnecting')
        ORDER BY updated_at DESC LIMIT 1`,
-      [phone, excludeAccountId]
+      [phone, excludeAccountId],
     );
     return result.rows[0] ? mapAccount(result.rows[0]) : null;
   }
@@ -754,8 +773,8 @@ export class Repository {
         input.riskAccepted ? 1 : 0,
         input.ownerUserId ?? (process.env.NODE_ENV === "test" ? "test-user" : null),
         dbTime(timestamp),
-        dbTime(timestamp)
-      ]
+        dbTime(timestamp),
+      ],
     );
     touchChannelAccountsCache();
     return (await this.getAccount(id))!;
@@ -764,7 +783,7 @@ export class Repository {
   async updateAccountStatus(
     id: string,
     status: AccountStatus,
-    details: { phone?: string | null; qrDataUrl?: string | null; error?: string | null } = {}
+    details: { phone?: string | null; qrDataUrl?: string | null; error?: string | null } = {},
   ): Promise<ChannelAccount> {
     const timestamp = now();
     await this.database.query(
@@ -772,7 +791,14 @@ export class Repository {
         phone=COALESCE($3, phone), qr_data_url=$4, last_error=$5, last_event_at=$6,
         last_connected_at=CASE WHEN $2='connected' THEN $6 ELSE last_connected_at END,
         updated_at=$6 WHERE id=$1`,
-        [id, status, details.phone ?? null, details.qrDataUrl ?? null, details.error ?? null, dbTime(timestamp)]
+      [
+        id,
+        status,
+        details.phone ?? null,
+        details.qrDataUrl ?? null,
+        details.error ?? null,
+        dbTime(timestamp),
+      ],
     );
     touchChannelAccountsCache();
     const account = await this.getAccount(id);
@@ -789,7 +815,7 @@ export class Repository {
     const result = await this.database.query<{ reference_count: number | string }>(
       `SELECT COUNT(*) AS reference_count FROM routing_rules
        WHERE preferred_account_id=$1 OR fallback_account_id=$1`,
-      [accountId]
+      [accountId],
     );
     return Number(result.rows[0]?.reference_count ?? 0);
   }
@@ -799,7 +825,9 @@ export class Repository {
       strategy: IntegrationStrategy;
       default_provider: "baileys" | "meta";
       updated_at: string;
-    }>("SELECT strategy,default_provider,updated_at FROM integration_preferences WHERE id=$1", [ownerUserId ?? "default"]);
+    }>("SELECT strategy,default_provider,updated_at FROM integration_preferences WHERE id=$1", [
+      ownerUserId ?? "default",
+    ]);
     const row = result.rows[0];
     if (!row && ownerUserId) {
       await this.database.query(
@@ -809,22 +837,29 @@ export class Repository {
           : `INSERT INTO integration_preferences(id,strategy,default_provider,updated_at)
              VALUES($1,'free_first','baileys',$2)
              ON CONFLICT(id) DO NOTHING`,
-        [ownerUserId, dbTime(now())]
+        [ownerUserId, dbTime(now())],
       );
       return this.getIntegrationPreference(ownerUserId);
     }
     if (!row) throw new Error("Integration preference is not initialized");
-    return { strategy: row.strategy, defaultProvider: row.default_provider, updatedAt: row.updated_at };
+    return {
+      strategy: row.strategy,
+      defaultProvider: row.default_provider,
+      updatedAt: row.updated_at,
+    };
   }
 
-  async updateIntegrationPreference(input: {
-    strategy: IntegrationStrategy;
-    defaultProvider: "baileys" | "meta";
-  }, ownerUserId?: string): Promise<IntegrationPreference> {
+  async updateIntegrationPreference(
+    input: {
+      strategy: IntegrationStrategy;
+      defaultProvider: "baileys" | "meta";
+    },
+    ownerUserId?: string,
+  ): Promise<IntegrationPreference> {
     await this.getIntegrationPreference(ownerUserId);
     await this.database.query(
       "UPDATE integration_preferences SET strategy=$1,default_provider=$2,updated_at=$3 WHERE id=$4",
-      [input.strategy, input.defaultProvider, dbTime(now()), ownerUserId ?? "default"]
+      [input.strategy, input.defaultProvider, dbTime(now()), ownerUserId ?? "default"],
     );
     return this.getIntegrationPreference(ownerUserId);
   }
@@ -832,30 +867,46 @@ export class Repository {
   async enforceOfficialIntegrationPreference(): Promise<void> {
     await this.database.query(
       "UPDATE integration_preferences SET strategy='official_first',default_provider='meta',updated_at=$1 WHERE strategy='free_first' OR default_provider='baileys'",
-      [dbTime(now())]
+      [dbTime(now())],
     );
   }
 
   async listMetaApps(ownerUserId?: string): Promise<MetaAppConfig[]> {
-    const result = await this.database.query<MetaAppRow>("SELECT * FROM meta_app_configs WHERE ($1::text IS NULL OR owner_user_id=$1) ORDER BY created_at", [ownerUserId ?? null]);
+    const result = await this.database.query<MetaAppRow>(
+      "SELECT * FROM meta_app_configs WHERE ($1::text IS NULL OR owner_user_id=$1) ORDER BY created_at",
+      [ownerUserId ?? null],
+    );
     return result.rows.map(mapMetaApp);
   }
 
   async getMetaApp(id: string, ownerUserId?: string): Promise<MetaAppConfig | null> {
-    const result = await this.database.query<MetaAppRow>("SELECT * FROM meta_app_configs WHERE id=$1 AND ($2::text IS NULL OR owner_user_id=$2)", [id, ownerUserId ?? null]);
+    const result = await this.database.query<MetaAppRow>(
+      "SELECT * FROM meta_app_configs WHERE id=$1 AND ($2::text IS NULL OR owner_user_id=$2)",
+      [id, ownerUserId ?? null],
+    );
     return result.rows[0] ? mapMetaApp(result.rows[0]) : null;
   }
 
   async getMetaAppByAppId(appId: string, ownerUserId?: string): Promise<MetaAppConfig | null> {
-    const result = await this.database.query<MetaAppRow>("SELECT * FROM meta_app_configs WHERE app_id=$1 AND ($2::text IS NULL OR owner_user_id=$2)", [appId, ownerUserId ?? null]);
+    const result = await this.database.query<MetaAppRow>(
+      "SELECT * FROM meta_app_configs WHERE app_id=$1 AND ($2::text IS NULL OR owner_user_id=$2)",
+      [appId, ownerUserId ?? null],
+    );
     return result.rows[0] ? mapMetaApp(result.rows[0]) : null;
   }
 
   async getMetaAppSecretByWebhookKey(webhookKey: string): Promise<MetaAppSecret | null> {
-    const result = await this.database.query<MetaAppRow>("SELECT * FROM meta_app_configs WHERE webhook_key=$1", [webhookKey]);
+    const result = await this.database.query<MetaAppRow>(
+      "SELECT * FROM meta_app_configs WHERE webhook_key=$1",
+      [webhookKey],
+    );
     const row = result.rows[0];
     return row
-      ? { ...mapMetaApp(row), appSecretCipher: row.app_secret_cipher, verifyTokenDigest: row.verify_token_digest }
+      ? {
+          ...mapMetaApp(row),
+          appSecretCipher: row.app_secret_cipher,
+          verifyTokenDigest: row.verify_token_digest,
+        }
       : null;
   }
 
@@ -885,8 +936,8 @@ export class Repository {
         input.verifyTokenMask,
         input.webhookKey,
         input.ownerUserId ?? null,
-        dbTime(timestamp)
-      ]
+        dbTime(timestamp),
+      ],
     );
     return (await this.getMetaApp(id, input.ownerUserId))!;
   }
@@ -899,15 +950,18 @@ export class Repository {
   async listMetaConfigurations(ownerUserId?: string): Promise<MetaAccountConfiguration[]> {
     const result = await this.database.query<MetaConfigurationRow>(
       `${this.metaConfigurationSelect()} JOIN channel_accounts owner_account ON owner_account.id=c.account_id WHERE ($1::text IS NULL OR owner_account.owner_user_id=$1) ORDER BY c.created_at`,
-      [ownerUserId ?? null]
+      [ownerUserId ?? null],
     );
     return result.rows.map(mapMetaConfiguration);
   }
 
-  async getMetaConfiguration(accountId: string, ownerUserId?: string): Promise<MetaAccountConfiguration | null> {
+  async getMetaConfiguration(
+    accountId: string,
+    ownerUserId?: string,
+  ): Promise<MetaAccountConfiguration | null> {
     const result = await this.database.query<MetaConfigurationRow>(
       `${this.metaConfigurationSelect()} JOIN channel_accounts owner_account ON owner_account.id=c.account_id WHERE c.account_id=$1 AND ($2::text IS NULL OR owner_account.owner_user_id=$2)`,
-      [accountId, ownerUserId ?? null]
+      [accountId, ownerUserId ?? null],
     );
     return result.rows[0] ? mapMetaConfiguration(result.rows[0]) : null;
   }
@@ -915,15 +969,17 @@ export class Repository {
   async getMetaCredentialSecret(accountId: string): Promise<MetaAccountCredentialSecret | null> {
     const result = await this.database.query<MetaConfigurationRow>(
       `${this.metaConfigurationSelect()} WHERE c.account_id=$1`,
-      [accountId]
+      [accountId],
     );
     return result.rows[0] ? this.mapMetaCredentialSecret(result.rows[0]) : null;
   }
 
-  async getMetaCredentialByPhoneNumberId(phoneNumberId: string): Promise<MetaAccountCredentialSecret | null> {
+  async getMetaCredentialByPhoneNumberId(
+    phoneNumberId: string,
+  ): Promise<MetaAccountCredentialSecret | null> {
     const result = await this.database.query<MetaConfigurationRow>(
       `${this.metaConfigurationSelect()} WHERE c.phone_number_id=$1`,
-      [phoneNumberId]
+      [phoneNumberId],
     );
     return result.rows[0] ? this.mapMetaCredentialSecret(result.rows[0]) : null;
   }
@@ -936,7 +992,7 @@ export class Repository {
       webhookKey: row.webhook_key,
       accessTokenCipher: row.access_token_cipher,
       sendingEnabled: toBoolean(row.sending_enabled),
-      lastError: row.last_error
+      lastError: row.last_error,
     };
   }
 
@@ -977,8 +1033,8 @@ export class Repository {
         input.accessTokenCipher,
         input.accessTokenMask,
         input.graphApiVersion,
-        dbTime(timestamp)
-      ]
+        dbTime(timestamp),
+      ],
     );
     return (await this.getMetaConfiguration(input.accountId))!;
   }
@@ -1003,8 +1059,8 @@ export class Repository {
         input.verifiedName ?? null,
         input.qualityRating ?? null,
         dbTime(now()),
-        input.error ?? null
-      ]
+        input.error ?? null,
+      ],
     );
     const configuration = await this.getMetaConfiguration(input.accountId);
     if (!configuration) throw new Error("Meta configuration not found");
@@ -1014,14 +1070,14 @@ export class Repository {
   async setMetaSendingEnabled(accountId: string, enabled: boolean): Promise<void> {
     await this.database.query(
       "UPDATE meta_account_credentials SET sending_enabled=$2,updated_at=$3 WHERE account_id=$1",
-      [accountId, enabled ? 1 : 0, dbTime(now())]
+      [accountId, enabled ? 1 : 0, dbTime(now())],
     );
   }
 
   async touchMetaWebhook(accountId: string): Promise<void> {
     await this.database.query(
       "UPDATE meta_account_credentials SET last_webhook_at=$2,updated_at=$2 WHERE account_id=$1",
-      [accountId, dbTime(now())]
+      [accountId, dbTime(now())],
     );
   }
 
@@ -1042,7 +1098,7 @@ export class Repository {
              id,app_config_id,event_hash,payload_cipher,status,attempts,received_at,updated_at
            ) VALUES($1,$2,$3,$4,'pending',0,$5,$5)
            ON CONFLICT(app_config_id,event_hash) DO NOTHING`,
-      [id, input.appConfigId, input.eventHash, input.payloadCipher, timestamp]
+      [id, input.appConfigId, input.eventHash, input.payloadCipher, timestamp],
     );
     const event = await this.getMetaWebhookEventByHash(input.appConfigId, input.eventHash);
     if (!event) throw new Error("Meta webhook event was not persisted");
@@ -1052,22 +1108,25 @@ export class Repository {
   async getMetaWebhookEvent(id: string): Promise<MetaWebhookEvent | null> {
     const result = await this.database.query<MetaWebhookEventRow>(
       "SELECT * FROM meta_webhook_events WHERE id=$1",
-      [id]
+      [id],
     );
     return result.rows[0] ? mapMetaWebhookEvent(result.rows[0]) : null;
   }
 
-  async getMetaWebhookEventByHash(appConfigId: string, eventHash: string): Promise<MetaWebhookEvent | null> {
+  async getMetaWebhookEventByHash(
+    appConfigId: string,
+    eventHash: string,
+  ): Promise<MetaWebhookEvent | null> {
     const result = await this.database.query<MetaWebhookEventRow>(
       "SELECT * FROM meta_webhook_events WHERE app_config_id=$1 AND event_hash=$2",
-      [appConfigId, eventHash]
+      [appConfigId, eventHash],
     );
     return result.rows[0] ? mapMetaWebhookEvent(result.rows[0]) : null;
   }
 
   async claimMetaWebhookEvent(
     id: string,
-    options: { maxAttempts: number; staleBefore: string }
+    options: { maxAttempts: number; staleBefore: string },
   ): Promise<MetaWebhookEvent | null> {
     return this.database.transaction(async (transaction) => {
       const eligible = await transaction.query<MetaWebhookEventRow>(
@@ -1076,7 +1135,7 @@ export class Repository {
            status IN ('pending','failed') OR
            (status='processing' AND processing_started_at IS NOT NULL AND processing_started_at<=$3)
          ) FOR UPDATE`,
-        [id, options.maxAttempts, dbTime(options.staleBefore)]
+        [id, options.maxAttempts, dbTime(options.staleBefore)],
       );
       if (!eligible.rows[0]) return null;
       const timestamp = dbTime(now());
@@ -1085,11 +1144,11 @@ export class Repository {
          SET status='processing',attempts=attempts+1,last_error=NULL,
              processing_started_at=$2,processed_at=NULL,updated_at=$2
          WHERE id=$1`,
-        [id, timestamp]
+        [id, timestamp],
       );
       const claimed = await transaction.query<MetaWebhookEventRow>(
         "SELECT * FROM meta_webhook_events WHERE id=$1",
-        [id]
+        [id],
       );
       return claimed.rows[0] ? mapMetaWebhookEvent(claimed.rows[0]) : null;
     });
@@ -1106,7 +1165,7 @@ export class Repository {
          status IN ('pending','failed') OR
          (status='processing' AND processing_started_at IS NOT NULL AND processing_started_at<=$2)
        ) ORDER BY received_at LIMIT $3`,
-      [options.maxAttempts, dbTime(options.staleBefore), options.limit]
+      [options.maxAttempts, dbTime(options.staleBefore), options.limit],
     );
     return result.rows.map(mapMetaWebhookEvent);
   }
@@ -1116,7 +1175,7 @@ export class Repository {
     await this.database.query(
       `UPDATE meta_webhook_events SET status='processed',last_error=NULL,processed_at=$2,updated_at=$2
        WHERE id=$1 AND status='processing'`,
-      [id, timestamp]
+      [id, timestamp],
     );
   }
 
@@ -1124,19 +1183,24 @@ export class Repository {
     await this.database.query(
       `UPDATE meta_webhook_events SET status='failed',last_error=$2,updated_at=$3
        WHERE id=$1 AND status='processing'`,
-      [id, error.slice(0, 2_000), dbTime(now())]
+      [id, error.slice(0, 2_000), dbTime(now())],
     );
   }
 
   async getSessionValue(accountId: string, keyType: string, keyId: string): Promise<string | null> {
     const result = await this.database.query<{ cipher_text: string }>(
       "SELECT cipher_text FROM provider_session_keys WHERE account_id=$1 AND key_type=$2 AND key_id=$3",
-      [accountId, keyType, keyId]
+      [accountId, keyType, keyId],
     );
     return result.rows[0]?.cipher_text ?? null;
   }
 
-  async setSessionValue(accountId: string, keyType: string, keyId: string, cipherText: string): Promise<void> {
+  async setSessionValue(
+    accountId: string,
+    keyType: string,
+    keyId: string,
+    cipherText: string,
+  ): Promise<void> {
     await this.database.query(
       this.database.kind === "mysql"
         ? `INSERT INTO provider_session_keys(account_id,key_type,key_id,cipher_text,updated_at)
@@ -1145,7 +1209,7 @@ export class Repository {
         : `INSERT INTO provider_session_keys(account_id,key_type,key_id,cipher_text,updated_at)
            VALUES($1,$2,$3,$4,$5)
            ON CONFLICT(account_id,key_type,key_id) DO UPDATE SET cipher_text=EXCLUDED.cipher_text,updated_at=EXCLUDED.updated_at`,
-      [accountId, keyType, keyId, cipherText, dbTime(now())]
+      [accountId, keyType, keyId, cipherText, dbTime(now())],
     );
   }
 
@@ -1153,7 +1217,7 @@ export class Repository {
     if (keyType && keyId) {
       await this.database.query(
         "DELETE FROM provider_session_keys WHERE account_id=$1 AND key_type=$2 AND key_id=$3",
-        [accountId, keyType, keyId]
+        [accountId, keyType, keyId],
       );
       return;
     }
@@ -1167,7 +1231,7 @@ export class Repository {
        LEFT JOIN crm_contacts crm ON crm.phone=c.phone
        WHERE ($1::text IS NULL OR c.account_id=$1) AND ($2::text IS NULL OR a.owner_user_id=$2)
        ORDER BY c.display_name`,
-      [accountId ?? null, ownerUserId ?? null]
+      [accountId ?? null, ownerUserId ?? null],
     );
     return result.rows.map(mapContact);
   }
@@ -1177,7 +1241,7 @@ export class Repository {
       `SELECT c.*, crm.id AS crm_contact_id FROM contacts c
        JOIN channel_accounts a ON a.id=c.account_id
        LEFT JOIN crm_contacts crm ON crm.phone=c.phone WHERE c.id=$1 AND ($2::text IS NULL OR a.owner_user_id=$2)`,
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return result.rows[0] ? mapContact(result.rows[0]) : null;
   }
@@ -1188,7 +1252,7 @@ export class Repository {
        LEFT JOIN crm_contacts crm ON crm.phone=c.phone
        WHERE c.account_id=$1 AND c.phone=$2
        ORDER BY c.created_at LIMIT 1`,
-      [accountId, phone]
+      [accountId, phone],
     );
     return result.rows[0] ? mapContact(result.rows[0]) : null;
   }
@@ -1237,8 +1301,8 @@ export class Repository {
         input.origin ?? "whatsapp_sync",
         dbTime(timestamp),
         hasDisplayName ? 1 : 0,
-        hasAvatar ? 1 : 0
-      ]
+        hasAvatar ? 1 : 0,
+      ],
     );
     return (await this.getContactByAccountPhone(input.accountId, input.phone))!;
   }
@@ -1252,7 +1316,7 @@ export class Repository {
        JOIN channel_accounts a ON a.id=v.account_id
        WHERE ($1::text IS NULL OR v.account_id=$1) AND ($2::text IS NULL OR a.owner_user_id=$2)
        ORDER BY (v.last_message_at IS NULL), v.last_message_at DESC, v.created_at DESC`,
-      [accountId ?? null, ownerUserId ?? null]
+      [accountId ?? null, ownerUserId ?? null],
     );
     return result.rows.map(mapConversation);
   }
@@ -1261,14 +1325,16 @@ export class Repository {
     return this.listConversations(undefined, ownerUserId);
   }
 
-  async createAutomationRun(input: Pick<AutomationRun, "ownerUserId" | "trigger"> & { totalConversations: number }): Promise<AutomationRun> {
+  async createAutomationRun(
+    input: Pick<AutomationRun, "ownerUserId" | "trigger"> & { totalConversations: number },
+  ): Promise<AutomationRun> {
     const id = `automation_run_${randomUUID()}`;
     const timestamp = dbTime(new Date().toISOString());
     const triggerColumn = this.database.kind === "mysql" ? "trigger_type" : "trigger";
     await this.database.query(
       `INSERT INTO automation_runs(id,owner_user_id,${triggerColumn},status,total_conversations,processed_conversations,analysis_updated,todos_created,notifications_sent,skipped,current_conversation,error,started_at,finished_at,updated_at)
        VALUES($1,$2,$3,'running',$4,0,0,0,0,0,NULL,NULL,$5,NULL,$5)`,
-      [id, input.ownerUserId ?? null, input.trigger, input.totalConversations, timestamp]
+      [id, input.ownerUserId ?? null, input.trigger, input.totalConversations, timestamp],
     );
     return (await this.getAutomationRun(id, input.ownerUserId))!;
   }
@@ -1276,7 +1342,7 @@ export class Repository {
   async getAutomationRun(id: string, ownerUserId?: string | null): Promise<AutomationRun | null> {
     const result = await this.database.query<Record<string, unknown>>(
       `SELECT * FROM automation_runs WHERE id=$1 AND ($2::text IS NULL OR owner_user_id=$2) LIMIT 1`,
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return result.rows[0] ? this.mapAutomationRun(result.rows[0]) : null;
   }
@@ -1284,18 +1350,46 @@ export class Repository {
   async listAutomationRuns(ownerUserId?: string, limit = 12): Promise<AutomationRun[]> {
     const result = await this.database.query<Record<string, unknown>>(
       `SELECT * FROM automation_runs WHERE ($1::text IS NULL OR owner_user_id=$1) ORDER BY started_at DESC LIMIT $2`,
-      [ownerUserId ?? null, Math.max(1, Math.min(50, limit))]
+      [ownerUserId ?? null, Math.max(1, Math.min(50, limit))],
     );
     return result.rows.map((row) => this.mapAutomationRun(row));
   }
 
-  async updateAutomationRunProgress(id: string, values: Partial<Pick<AutomationRun, "status" | "processedConversations" | "analysisUpdated" | "todosCreated" | "notificationsSent" | "skipped" | "currentConversation" | "error" | "finishedAt">>): Promise<AutomationRun | null> {
+  async updateAutomationRunProgress(
+    id: string,
+    values: Partial<
+      Pick<
+        AutomationRun,
+        | "status"
+        | "processedConversations"
+        | "analysisUpdated"
+        | "todosCreated"
+        | "notificationsSent"
+        | "skipped"
+        | "currentConversation"
+        | "error"
+        | "finishedAt"
+      >
+    >,
+  ): Promise<AutomationRun | null> {
     const current = await this.getAutomationRun(id);
     if (!current) return null;
     const next = { ...current, ...values, updatedAt: new Date().toISOString() };
     await this.database.query(
       `UPDATE automation_runs SET status=$2,processed_conversations=$3,analysis_updated=$4,todos_created=$5,notifications_sent=$6,skipped=$7,current_conversation=$8,error=$9,finished_at=$10,updated_at=$11 WHERE id=$1`,
-      [id, next.status, next.processedConversations, next.analysisUpdated, next.todosCreated, next.notificationsSent, next.skipped, next.currentConversation, next.error, next.finishedAt ? dbTime(next.finishedAt) : null, dbTime(next.updatedAt)]
+      [
+        id,
+        next.status,
+        next.processedConversations,
+        next.analysisUpdated,
+        next.todosCreated,
+        next.notificationsSent,
+        next.skipped,
+        next.currentConversation,
+        next.error,
+        next.finishedAt ? dbTime(next.finishedAt) : null,
+        dbTime(next.updatedAt),
+      ],
     );
     return this.getAutomationRun(id);
   }
@@ -1303,78 +1397,188 @@ export class Repository {
   private mapAutomationRun(row: Record<string, unknown>): AutomationRun {
     const date = (key: string): string | null => {
       if (row[key] == null) return null;
-      const parsed = row[key] instanceof Date ? row[key] as Date : new Date(String(row[key]));
+      const parsed = row[key] instanceof Date ? (row[key] as Date) : new Date(String(row[key]));
       return Number.isNaN(parsed.getTime()) ? String(row[key]) : parsed.toISOString();
     };
     return {
-      id: String(row.id), ownerUserId: row.owner_user_id == null ? null : String(row.owner_user_id),
-      trigger: String(row.trigger_type ?? row.trigger) as AutomationRun["trigger"], status: String(row.status) as AutomationRun["status"],
-      totalConversations: Number(row.total_conversations ?? 0), processedConversations: Number(row.processed_conversations ?? 0),
-      analysisUpdated: Number(row.analysis_updated ?? 0), todosCreated: Number(row.todos_created ?? 0),
-      notificationsSent: Number(row.notifications_sent ?? 0), skipped: Number(row.skipped ?? 0),
-      currentConversation: row.current_conversation == null ? null : String(row.current_conversation), error: row.error == null ? null : String(row.error),
-      startedAt: date("started_at") ?? new Date().toISOString(), finishedAt: date("finished_at"), updatedAt: date("updated_at") ?? new Date().toISOString()
+      id: String(row.id),
+      ownerUserId: row.owner_user_id == null ? null : String(row.owner_user_id),
+      trigger: String(row.trigger_type ?? row.trigger) as AutomationRun["trigger"],
+      status: String(row.status) as AutomationRun["status"],
+      totalConversations: Number(row.total_conversations ?? 0),
+      processedConversations: Number(row.processed_conversations ?? 0),
+      analysisUpdated: Number(row.analysis_updated ?? 0),
+      todosCreated: Number(row.todos_created ?? 0),
+      notificationsSent: Number(row.notifications_sent ?? 0),
+      skipped: Number(row.skipped ?? 0),
+      currentConversation:
+        row.current_conversation == null ? null : String(row.current_conversation),
+      error: row.error == null ? null : String(row.error),
+      startedAt: date("started_at") ?? new Date().toISOString(),
+      finishedAt: date("finished_at"),
+      updatedAt: date("updated_at") ?? new Date().toISOString(),
     };
   }
 
-  async getAutomationSettings(ownerUserId?: string): Promise<import("../../shared/types.js").AutomationSettings> {
+  async getAutomationSettings(
+    ownerUserId?: string,
+  ): Promise<import("../../shared/types.js").AutomationSettings> {
     const result = await this.database.query<Record<string, unknown>>(
       `SELECT * FROM automation_settings WHERE owner_user_id=$1 OR (owner_user_id IS NULL AND $1 IS NULL) LIMIT 1`,
-      [ownerUserId ?? null]
+      [ownerUserId ?? null],
     );
     const row = result.rows[0];
     if (!row) {
       if (ownerUserId) {
-        return this.saveAutomationSettings({ ownerUserId, analysisIntervalHours: 6, intelligenceMode: "rules", intelligenceProviderId: null, dailyTodoHour: 9, dailyTodoMinute: 0, timezone: "Asia/Shanghai", enabled: true, nextAnalysisAt: new Date(Date.now() + 6 * 3600000).toISOString(), nextDailyTodoAt: new Date(Date.now() + 24 * 3600000).toISOString() });
+        return this.saveAutomationSettings({
+          ownerUserId,
+          analysisIntervalHours: 6,
+          intelligenceMode: "rules",
+          intelligenceProviderId: null,
+          dailyTodoHour: 9,
+          dailyTodoMinute: 0,
+          timezone: "Asia/Shanghai",
+          enabled: true,
+          nextAnalysisAt: new Date(Date.now() + 6 * 3600000).toISOString(),
+          nextDailyTodoAt: new Date(Date.now() + 24 * 3600000).toISOString(),
+        });
       }
       return {
-        analysisIntervalHours: 6, intelligenceMode: "rules", intelligenceProviderId: null, dailyTodoHour: 9, dailyTodoMinute: 0, timezone: "Asia/Shanghai", enabled: true,
-        lastAnalysisAt: null, nextAnalysisAt: new Date(Date.now() + 6 * 3600000).toISOString(), lastDailyTodoAt: null,
+        analysisIntervalHours: 6,
+        intelligenceMode: "rules",
+        intelligenceProviderId: null,
+        dailyTodoHour: 9,
+        dailyTodoMinute: 0,
+        timezone: "Asia/Shanghai",
+        enabled: true,
+        lastAnalysisAt: null,
+        nextAnalysisAt: new Date(Date.now() + 6 * 3600000).toISOString(),
+        lastDailyTodoAt: null,
         nextDailyTodoAt: null,
-        followupSyncEnabled: false, followupSyncHour: 19, followupSyncMinute: 0, lastFollowupSyncAt: null, nextFollowupSyncAt: null,
-        lastRunStatus: "idle", lastRunSummary: "尚未运行", updatedAt: new Date().toISOString()
+        followupSyncEnabled: false,
+        followupSyncHour: 19,
+        followupSyncMinute: 0,
+        lastFollowupSyncAt: null,
+        nextFollowupSyncAt: null,
+        lastRunStatus: "idle",
+        lastRunSummary: "尚未运行",
+        updatedAt: new Date().toISOString(),
       };
     }
     const value = (key: string): string | null => {
       if (row[key] == null) return null;
-      const parsed = row[key] instanceof Date ? row[key] as Date : new Date(String(row[key]));
+      const parsed = row[key] instanceof Date ? (row[key] as Date) : new Date(String(row[key]));
       return Number.isNaN(parsed.getTime()) ? String(row[key]) : parsed.toISOString();
     };
     return {
       analysisIntervalHours: Number(row.analysis_interval_hours ?? 6),
-      intelligenceMode: String(row.intelligence_mode ?? "rules") as import("../../shared/types.js").AutomationSettings["intelligenceMode"],
-      intelligenceProviderId: row.intelligence_provider_id == null ? null : String(row.intelligence_provider_id),
+      intelligenceMode: String(
+        row.intelligence_mode ?? "rules",
+      ) as import("../../shared/types.js").AutomationSettings["intelligenceMode"],
+      intelligenceProviderId:
+        row.intelligence_provider_id == null ? null : String(row.intelligence_provider_id),
       dailyTodoHour: Number(row.daily_todo_hour ?? 9),
-      dailyTodoMinute: Number(row.daily_todo_minute ?? 0), timezone: String(row.timezone ?? "Asia/Shanghai"),
-      enabled: Boolean(Number(row.enabled ?? 1)), lastAnalysisAt: value("last_analysis_at"), nextAnalysisAt: value("next_analysis_at"),
-      lastDailyTodoAt: value("last_daily_todo_at"), nextDailyTodoAt: value("next_daily_todo_at"),
+      dailyTodoMinute: Number(row.daily_todo_minute ?? 0),
+      timezone: String(row.timezone ?? "Asia/Shanghai"),
+      enabled: Boolean(Number(row.enabled ?? 1)),
+      lastAnalysisAt: value("last_analysis_at"),
+      nextAnalysisAt: value("next_analysis_at"),
+      lastDailyTodoAt: value("last_daily_todo_at"),
+      nextDailyTodoAt: value("next_daily_todo_at"),
       // 跟进同步：老行没有这几列时（未跑过 v17 迁移）按「关闭 + 19:00」兜底，与出厂默认一致。
       followupSyncEnabled: Boolean(Number(row.followup_sync_enabled ?? 0)),
       followupSyncHour: Number(row.followup_sync_hour ?? 19),
       followupSyncMinute: Number(row.followup_sync_minute ?? 0),
-      lastFollowupSyncAt: value("last_followup_sync_at"), nextFollowupSyncAt: value("next_followup_sync_at"),
-      lastRunStatus: (String(row.last_run_status ?? "idle") as import("../../shared/types.js").AutomationSettings["lastRunStatus"]),
-      lastRunSummary: String(row.last_run_summary ?? ""), updatedAt: value("updated_at") ?? new Date().toISOString()
+      lastFollowupSyncAt: value("last_followup_sync_at"),
+      nextFollowupSyncAt: value("next_followup_sync_at"),
+      lastRunStatus: String(
+        row.last_run_status ?? "idle",
+      ) as import("../../shared/types.js").AutomationSettings["lastRunStatus"],
+      lastRunSummary: String(row.last_run_summary ?? ""),
+      updatedAt: value("updated_at") ?? new Date().toISOString(),
     };
   }
 
-  async saveAutomationSettings(input: { ownerUserId?: string; analysisIntervalHours: number; intelligenceMode: import("../../shared/types.js").AutomationSettings["intelligenceMode"]; intelligenceProviderId: string | null; dailyTodoHour: number; dailyTodoMinute: number; timezone: string; enabled: boolean; nextAnalysisAt: string; nextDailyTodoAt: string }): Promise<import("../../shared/types.js").AutomationSettings> {
+  async saveAutomationSettings(input: {
+    ownerUserId?: string;
+    analysisIntervalHours: number;
+    intelligenceMode: import("../../shared/types.js").AutomationSettings["intelligenceMode"];
+    intelligenceProviderId: string | null;
+    dailyTodoHour: number;
+    dailyTodoMinute: number;
+    timezone: string;
+    enabled: boolean;
+    nextAnalysisAt: string;
+    nextDailyTodoAt: string;
+  }): Promise<import("../../shared/types.js").AutomationSettings> {
     const id = input.ownerUserId ? `settings_${input.ownerUserId}` : "default";
     const timestamp = dbTime(new Date().toISOString());
-    await this.database.query(this.database.kind === "mysql"
-      ? `INSERT INTO automation_settings(id,analysis_interval_hours,intelligence_mode,intelligence_provider_id,daily_todo_hour,daily_todo_minute,timezone,enabled,next_analysis_at,next_daily_todo_at,last_run_status,last_run_summary,updated_at,owner_user_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'idle','已保存节奏设置',$11,$12) ON DUPLICATE KEY UPDATE analysis_interval_hours=$2,intelligence_mode=$3,intelligence_provider_id=$4,daily_todo_hour=$5,daily_todo_minute=$6,timezone=$7,enabled=$8,next_analysis_at=$9,next_daily_todo_at=$10,updated_at=$11`
-      : `INSERT INTO automation_settings(id,analysis_interval_hours,intelligence_mode,intelligence_provider_id,daily_todo_hour,daily_todo_minute,timezone,enabled,next_analysis_at,next_daily_todo_at,last_run_status,last_run_summary,updated_at,owner_user_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'idle','已保存节奏设置',$11,$12) ON CONFLICT(id) DO UPDATE SET analysis_interval_hours=EXCLUDED.analysis_interval_hours,intelligence_mode=EXCLUDED.intelligence_mode,intelligence_provider_id=EXCLUDED.intelligence_provider_id,daily_todo_hour=EXCLUDED.daily_todo_hour,daily_todo_minute=EXCLUDED.daily_todo_minute,timezone=EXCLUDED.timezone,enabled=EXCLUDED.enabled,next_analysis_at=EXCLUDED.next_analysis_at,next_daily_todo_at=EXCLUDED.next_daily_todo_at,updated_at=EXCLUDED.updated_at`,
-      [id, input.analysisIntervalHours, input.intelligenceMode, input.intelligenceProviderId, input.dailyTodoHour, input.dailyTodoMinute, input.timezone, input.enabled ? 1 : 0, dbTime(input.nextAnalysisAt), dbTime(input.nextDailyTodoAt), timestamp, input.ownerUserId ?? null]);
+    await this.database.query(
+      this.database.kind === "mysql"
+        ? `INSERT INTO automation_settings(id,analysis_interval_hours,intelligence_mode,intelligence_provider_id,daily_todo_hour,daily_todo_minute,timezone,enabled,next_analysis_at,next_daily_todo_at,last_run_status,last_run_summary,updated_at,owner_user_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'idle','已保存节奏设置',$11,$12) ON DUPLICATE KEY UPDATE analysis_interval_hours=$2,intelligence_mode=$3,intelligence_provider_id=$4,daily_todo_hour=$5,daily_todo_minute=$6,timezone=$7,enabled=$8,next_analysis_at=$9,next_daily_todo_at=$10,updated_at=$11`
+        : `INSERT INTO automation_settings(id,analysis_interval_hours,intelligence_mode,intelligence_provider_id,daily_todo_hour,daily_todo_minute,timezone,enabled,next_analysis_at,next_daily_todo_at,last_run_status,last_run_summary,updated_at,owner_user_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'idle','已保存节奏设置',$11,$12) ON CONFLICT(id) DO UPDATE SET analysis_interval_hours=EXCLUDED.analysis_interval_hours,intelligence_mode=EXCLUDED.intelligence_mode,intelligence_provider_id=EXCLUDED.intelligence_provider_id,daily_todo_hour=EXCLUDED.daily_todo_hour,daily_todo_minute=EXCLUDED.daily_todo_minute,timezone=EXCLUDED.timezone,enabled=EXCLUDED.enabled,next_analysis_at=EXCLUDED.next_analysis_at,next_daily_todo_at=EXCLUDED.next_daily_todo_at,updated_at=EXCLUDED.updated_at`,
+      [
+        id,
+        input.analysisIntervalHours,
+        input.intelligenceMode,
+        input.intelligenceProviderId,
+        input.dailyTodoHour,
+        input.dailyTodoMinute,
+        input.timezone,
+        input.enabled ? 1 : 0,
+        dbTime(input.nextAnalysisAt),
+        dbTime(input.nextDailyTodoAt),
+        timestamp,
+        input.ownerUserId ?? null,
+      ],
+    );
     return this.getAutomationSettings(input.ownerUserId);
   }
 
-  async updateAutomationRun(ownerUserId: string | undefined, values: { status: string; summary: string; lastAnalysisAt?: string; nextAnalysisAt?: string; lastDailyTodoAt?: string; nextDailyTodoAt?: string }): Promise<void> {
+  async updateAutomationRun(
+    ownerUserId: string | undefined,
+    values: {
+      status: string;
+      summary: string;
+      lastAnalysisAt?: string;
+      nextAnalysisAt?: string;
+      lastDailyTodoAt?: string;
+      nextDailyTodoAt?: string;
+    },
+  ): Promise<void> {
     const current = await this.getAutomationSettings(ownerUserId);
     const id = ownerUserId ? `settings_${ownerUserId}` : "default";
-    await this.database.query(this.database.kind === "mysql"
-      ? `UPDATE automation_settings SET last_run_status=$2,last_run_summary=$3,last_analysis_at=$4,next_analysis_at=$5,last_daily_todo_at=$6,next_daily_todo_at=$7,updated_at=$8 WHERE id=$1`
-      : `UPDATE automation_settings SET last_run_status=$2,last_run_summary=$3,last_analysis_at=$4,next_analysis_at=$5,last_daily_todo_at=$6,next_daily_todo_at=$7,updated_at=$8 WHERE id=$1`,
-      [id, values.status, values.summary, values.lastAnalysisAt ? dbTime(values.lastAnalysisAt) : current.lastAnalysisAt ? dbTime(current.lastAnalysisAt) : null, values.nextAnalysisAt ? dbTime(values.nextAnalysisAt) : current.nextAnalysisAt ? dbTime(current.nextAnalysisAt) : null, values.lastDailyTodoAt ? dbTime(values.lastDailyTodoAt) : current.lastDailyTodoAt ? dbTime(current.lastDailyTodoAt) : null, values.nextDailyTodoAt ? dbTime(values.nextDailyTodoAt) : current.nextDailyTodoAt ? dbTime(current.nextDailyTodoAt) : null, dbTime(new Date().toISOString())]);
+    await this.database.query(
+      this.database.kind === "mysql"
+        ? `UPDATE automation_settings SET last_run_status=$2,last_run_summary=$3,last_analysis_at=$4,next_analysis_at=$5,last_daily_todo_at=$6,next_daily_todo_at=$7,updated_at=$8 WHERE id=$1`
+        : `UPDATE automation_settings SET last_run_status=$2,last_run_summary=$3,last_analysis_at=$4,next_analysis_at=$5,last_daily_todo_at=$6,next_daily_todo_at=$7,updated_at=$8 WHERE id=$1`,
+      [
+        id,
+        values.status,
+        values.summary,
+        values.lastAnalysisAt
+          ? dbTime(values.lastAnalysisAt)
+          : current.lastAnalysisAt
+            ? dbTime(current.lastAnalysisAt)
+            : null,
+        values.nextAnalysisAt
+          ? dbTime(values.nextAnalysisAt)
+          : current.nextAnalysisAt
+            ? dbTime(current.nextAnalysisAt)
+            : null,
+        values.lastDailyTodoAt
+          ? dbTime(values.lastDailyTodoAt)
+          : current.lastDailyTodoAt
+            ? dbTime(current.lastDailyTodoAt)
+            : null,
+        values.nextDailyTodoAt
+          ? dbTime(values.nextDailyTodoAt)
+          : current.nextDailyTodoAt
+            ? dbTime(current.nextDailyTodoAt)
+            : null,
+        dbTime(new Date().toISOString()),
+      ],
+    );
   }
 
   // ------------------------------------------------------------ 跟进同步记录 ----
@@ -1386,23 +1590,47 @@ export class Repository {
    * 被跟进同步覆盖掉之后，用户看到「节奏中心：成功」但日常待办其实没跑，会判断错。
    * 跟进同步自己的状态由 `followup_sync_runs.status` 承担。
    */
-  async saveFollowupSyncSettings(ownerUserId: string | undefined, input: { enabled: boolean; hour: number; minute: number; nextAt: string | null }): Promise<void> {
+  async saveFollowupSyncSettings(
+    ownerUserId: string | undefined,
+    input: { enabled: boolean; hour: number; minute: number; nextAt: string | null },
+  ): Promise<void> {
     const id = ownerUserId ? `settings_${ownerUserId}` : "default";
     await this.database.query(
       `UPDATE automation_settings SET followup_sync_enabled=$2,followup_sync_hour=$3,followup_sync_minute=$4,next_followup_sync_at=$5,updated_at=$6 WHERE id=$1`,
-      [id, input.enabled ? 1 : 0, input.hour, input.minute, input.nextAt ? dbTime(input.nextAt) : null, dbTime(new Date().toISOString())]
+      [
+        id,
+        input.enabled ? 1 : 0,
+        input.hour,
+        input.minute,
+        input.nextAt ? dbTime(input.nextAt) : null,
+        dbTime(new Date().toISOString()),
+      ],
     );
   }
 
   /** 记录一次同步的时间戳。`nextFollowupSyncAt` 传 null 表示「交给下一轮 tick 重新计算」。 */
-  async updateFollowupSyncState(ownerUserId: string | undefined, values: { lastFollowupSyncAt?: string | null; nextFollowupSyncAt?: string | null }): Promise<void> {
+  async updateFollowupSyncState(
+    ownerUserId: string | undefined,
+    values: { lastFollowupSyncAt?: string | null; nextFollowupSyncAt?: string | null },
+  ): Promise<void> {
     const current = await this.getAutomationSettings(ownerUserId);
     const id = ownerUserId ? `settings_${ownerUserId}` : "default";
-    const last = values.lastFollowupSyncAt === undefined ? current.lastFollowupSyncAt : values.lastFollowupSyncAt;
-    const next = values.nextFollowupSyncAt === undefined ? current.nextFollowupSyncAt : values.nextFollowupSyncAt;
+    const last =
+      values.lastFollowupSyncAt === undefined
+        ? current.lastFollowupSyncAt
+        : values.lastFollowupSyncAt;
+    const next =
+      values.nextFollowupSyncAt === undefined
+        ? current.nextFollowupSyncAt
+        : values.nextFollowupSyncAt;
     await this.database.query(
       `UPDATE automation_settings SET last_followup_sync_at=$2,next_followup_sync_at=$3,updated_at=$4 WHERE id=$1`,
-      [id, last ? dbTime(last) : null, next ? dbTime(next) : null, dbTime(new Date().toISOString())]
+      [
+        id,
+        last ? dbTime(last) : null,
+        next ? dbTime(next) : null,
+        dbTime(new Date().toISOString()),
+      ],
     );
   }
 
@@ -1414,13 +1642,18 @@ export class Repository {
    * 刻意用「先查再更/插」而不是 `ON CONFLICT` / `ON DUPLICATE KEY`：两种方言的 upsert
    * 语法不同，而这里一天只跑一次，多一次往返远比多一份方言分支划算。
    */
-  async claimFollowupSyncRun(input: { ownerUserId: string; runDate: string; trigger: "scheduled" | "manual"; timezone: string }): Promise<import("../../shared/types.js").FollowupSyncRun> {
+  async claimFollowupSyncRun(input: {
+    ownerUserId: string;
+    runDate: string;
+    trigger: "scheduled" | "manual";
+    timezone: string;
+  }): Promise<import("../../shared/types.js").FollowupSyncRun> {
     const timestamp = dbTime(new Date().toISOString());
     // `trigger` 在 PG 里可用、在 MySQL 里是不可用词，所以列名要分方言 —— 与 `automation_runs` 同一套约定。
     const triggerColumn = this.database.kind === "mysql" ? "trigger_type" : "trigger";
     const existing = await this.database.query<{ id: string }>(
       `SELECT id FROM followup_sync_runs WHERE owner_user_id=$1 AND run_date=$2 LIMIT 1`,
-      [input.ownerUserId, input.runDate]
+      [input.ownerUserId, input.runDate],
     );
     const id = existing.rows[0]?.id ?? `followup_sync_${randomUUID()}`;
     if (existing.rows[0]) {
@@ -1429,35 +1662,63 @@ export class Repository {
            activities_written=0,leads_created=0,leads_existing=0,skipped=0,ambiguous=0,engine='none',model=NULL,notification_sent=0,
            error=NULL,summary='',started_at=$4,finished_at=NULL,updated_at=$4
          WHERE id=$1`,
-        [id, input.trigger, input.timezone, timestamp]
+        [id, input.trigger, input.timezone, timestamp],
       );
     } else {
       await this.database.query(
         `INSERT INTO followup_sync_runs(id,owner_user_id,run_date,${triggerColumn},status,timezone,summary,started_at,updated_at)
          VALUES($1,$2,$3,$4,'running',$5,'',$6,$6)`,
-        [id, input.ownerUserId, input.runDate, input.trigger, input.timezone, timestamp]
+        [id, input.ownerUserId, input.runDate, input.trigger, input.timezone, timestamp],
       );
     }
     return (await this.getFollowupSyncRun(id, input.ownerUserId))!;
   }
 
-  async getFollowupSyncRun(id: string, ownerUserId?: string | null): Promise<import("../../shared/types.js").FollowupSyncRun | null> {
+  async getFollowupSyncRun(
+    id: string,
+    ownerUserId?: string | null,
+  ): Promise<import("../../shared/types.js").FollowupSyncRun | null> {
     const result = await this.database.query<Record<string, unknown>>(
       `SELECT * FROM followup_sync_runs WHERE id=$1 AND ($2::text IS NULL OR owner_user_id=$2) LIMIT 1`,
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return result.rows[0] ? this.mapFollowupSyncRun(result.rows[0]) : null;
   }
 
-  async listFollowupSyncRuns(ownerUserId: string, limit = 20): Promise<import("../../shared/types.js").FollowupSyncRun[]> {
+  async listFollowupSyncRuns(
+    ownerUserId: string,
+    limit = 20,
+  ): Promise<import("../../shared/types.js").FollowupSyncRun[]> {
     const result = await this.database.query<Record<string, unknown>>(
       `SELECT * FROM followup_sync_runs WHERE owner_user_id=$1 ORDER BY run_date DESC LIMIT $2`,
-      [ownerUserId, Math.min(90, Math.max(1, limit))]
+      [ownerUserId, Math.min(90, Math.max(1, limit))],
     );
     return result.rows.map((row) => this.mapFollowupSyncRun(row));
   }
 
-  async updateFollowupSyncRun(id: string, patch: Partial<Pick<import("../../shared/types.js").FollowupSyncRun, "status" | "conversationsScanned" | "messageCount" | "customersMatched" | "activitiesWritten" | "leadsCreated" | "leadsExisting" | "skipped" | "ambiguous" | "engine" | "model" | "notificationSent" | "error" | "summary" | "finishedAt">>): Promise<void> {
+  async updateFollowupSyncRun(
+    id: string,
+    patch: Partial<
+      Pick<
+        import("../../shared/types.js").FollowupSyncRun,
+        | "status"
+        | "conversationsScanned"
+        | "messageCount"
+        | "customersMatched"
+        | "activitiesWritten"
+        | "leadsCreated"
+        | "leadsExisting"
+        | "skipped"
+        | "ambiguous"
+        | "engine"
+        | "model"
+        | "notificationSent"
+        | "error"
+        | "summary"
+        | "finishedAt"
+      >
+    >,
+  ): Promise<void> {
     const current = await this.getFollowupSyncRun(id);
     if (!current) return;
     const next = { ...current, ...patch };
@@ -1467,41 +1728,86 @@ export class Repository {
          finished_at=$16,updated_at=$17
        WHERE id=$1`,
       [
-        id, next.status, next.conversationsScanned, next.messageCount, next.customersMatched, next.activitiesWritten,
-        next.leadsCreated, next.leadsExisting, next.skipped, next.ambiguous, next.engine, next.model,
-        next.notificationSent ? 1 : 0, next.error, next.summary,
-        next.finishedAt ? dbTime(next.finishedAt) : null, dbTime(new Date().toISOString())
-      ]
+        id,
+        next.status,
+        next.conversationsScanned,
+        next.messageCount,
+        next.customersMatched,
+        next.activitiesWritten,
+        next.leadsCreated,
+        next.leadsExisting,
+        next.skipped,
+        next.ambiguous,
+        next.engine,
+        next.model,
+        next.notificationSent ? 1 : 0,
+        next.error,
+        next.summary,
+        next.finishedAt ? dbTime(next.finishedAt) : null,
+        dbTime(new Date().toISOString()),
+      ],
     );
   }
 
   /** 明细行按 `(run_id, conversation_key)` 覆盖写：重跑同一天不会把同一会话记两遍。 */
-  async saveFollowupSyncItem(input: Omit<import("../../shared/types.js").FollowupSyncItem, "id" | "createdAt">): Promise<void> {
+  async saveFollowupSyncItem(
+    input: Omit<import("../../shared/types.js").FollowupSyncItem, "id" | "createdAt">,
+  ): Promise<void> {
     const timestamp = dbTime(new Date().toISOString());
     const existing = await this.database.query<{ id: string }>(
       `SELECT id FROM followup_sync_items WHERE run_id=$1 AND conversation_key=$2 LIMIT 1`,
-      [input.runId, input.conversationKey]
+      [input.runId, input.conversationKey],
     );
     if (existing.rows[0]) {
       await this.database.query(
         `UPDATE followup_sync_items SET contact_name=$2,contact_phone=$3,kind=$4,status=$5,customer_id=$6,lead_id=$7,activity_id=$8,
            message_count=$9,summary=$10,error=$11 WHERE id=$1`,
-        [existing.rows[0].id, input.contactName, input.contactPhone, input.kind, input.status, input.customerId, input.leadId, input.activityId, input.messageCount, input.summary, input.error]
+        [
+          existing.rows[0].id,
+          input.contactName,
+          input.contactPhone,
+          input.kind,
+          input.status,
+          input.customerId,
+          input.leadId,
+          input.activityId,
+          input.messageCount,
+          input.summary,
+          input.error,
+        ],
       );
       return;
     }
     await this.database.query(
       `INSERT INTO followup_sync_items(id,run_id,owner_user_id,conversation_key,contact_name,contact_phone,kind,status,customer_id,lead_id,activity_id,message_count,summary,error,created_at)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-      [`followup_item_${randomUUID()}`, input.runId, input.ownerUserId, input.conversationKey, input.contactName, input.contactPhone,
-        input.kind, input.status, input.customerId, input.leadId, input.activityId, input.messageCount, input.summary, input.error, timestamp]
+      [
+        `followup_item_${randomUUID()}`,
+        input.runId,
+        input.ownerUserId,
+        input.conversationKey,
+        input.contactName,
+        input.contactPhone,
+        input.kind,
+        input.status,
+        input.customerId,
+        input.leadId,
+        input.activityId,
+        input.messageCount,
+        input.summary,
+        input.error,
+        timestamp,
+      ],
     );
   }
 
-  async listFollowupSyncItems(runId: string, ownerUserId?: string | null): Promise<import("../../shared/types.js").FollowupSyncItem[]> {
+  async listFollowupSyncItems(
+    runId: string,
+    ownerUserId?: string | null,
+  ): Promise<import("../../shared/types.js").FollowupSyncItem[]> {
     const result = await this.database.query<Record<string, unknown>>(
       `SELECT * FROM followup_sync_items WHERE run_id=$1 AND ($2::text IS NULL OR owner_user_id=$2) ORDER BY created_at,contact_phone LIMIT 500`,
-      [runId, ownerUserId ?? null]
+      [runId, ownerUserId ?? null],
     );
     return result.rows.map((row) => this.mapFollowupSyncItemRow(row));
   }
@@ -1510,33 +1816,45 @@ export class Repository {
    * 按 CRM activityId 反查同步明细（「跟进/旅程上点图标看对话原文」的定位键）。
    * 同一 activityId 理论上只落一条（重跑是改写不是新写），仍取最新一条兜底。
    */
-  async findFollowupSyncItemByActivity(activityId: string, ownerUserId?: string | null): Promise<import("../../shared/types.js").FollowupSyncItem | null> {
+  async findFollowupSyncItemByActivity(
+    activityId: string,
+    ownerUserId?: string | null,
+  ): Promise<import("../../shared/types.js").FollowupSyncItem | null> {
     const result = await this.database.query<Record<string, unknown>>(
       `SELECT * FROM followup_sync_items WHERE activity_id=$1 AND ($2::text IS NULL OR owner_user_id=$2) ORDER BY created_at DESC LIMIT 1`,
-      [activityId, ownerUserId ?? null]
+      [activityId, ownerUserId ?? null],
     );
     return result.rows.length ? this.mapFollowupSyncItemRow(result.rows[0]) : null;
   }
 
-  private mapFollowupSyncItemRow(row: Record<string, unknown>): import("../../shared/types.js").FollowupSyncItem {
+  private mapFollowupSyncItemRow(
+    row: Record<string, unknown>,
+  ): import("../../shared/types.js").FollowupSyncItem {
     const iso = (value: unknown): string | null => {
       if (value == null) return null;
       const parsed = value instanceof Date ? value : new Date(String(value));
       return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toISOString();
     };
     return {
-      id: String(row.id), runId: String(row.run_id),
+      id: String(row.id),
+      runId: String(row.run_id),
       ownerUserId: row.owner_user_id == null ? null : String(row.owner_user_id),
       conversationKey: String(row.conversation_key ?? ""),
-      contactName: String(row.contact_name ?? ""), contactPhone: String(row.contact_phone ?? ""),
-      kind: String(row.kind ?? "skipped") as import("../../shared/types.js").FollowupSyncItem["kind"],
-      status: String(row.status ?? "skipped") as import("../../shared/types.js").FollowupSyncItem["status"],
+      contactName: String(row.contact_name ?? ""),
+      contactPhone: String(row.contact_phone ?? ""),
+      kind: String(
+        row.kind ?? "skipped",
+      ) as import("../../shared/types.js").FollowupSyncItem["kind"],
+      status: String(
+        row.status ?? "skipped",
+      ) as import("../../shared/types.js").FollowupSyncItem["status"],
       customerId: row.customer_id == null ? null : String(row.customer_id),
       leadId: row.lead_id == null ? null : String(row.lead_id),
       activityId: row.activity_id == null ? null : String(row.activity_id),
       messageCount: Number(row.message_count ?? 0),
-      summary: String(row.summary ?? ""), error: row.error == null ? null : String(row.error),
-      createdAt: iso(row.created_at) ?? new Date().toISOString()
+      summary: String(row.summary ?? ""),
+      error: row.error == null ? null : String(row.error),
+      createdAt: iso(row.created_at) ?? new Date().toISOString(),
     };
   }
 
@@ -1544,12 +1862,16 @@ export class Repository {
    * 引擎列的历史值兼容：`rules`（把客户原话拼成摘要的规则兜底）已经取消，
    * 读到旧值一律归成 `none` —— 否则界面会显示一个已经不存在的档位，比显示「未配置模型」更糊涂。
    */
-  private normalizeFollowupSyncEngine(value: unknown): import("../../shared/types.js").FollowupSyncEngine {
+  private normalizeFollowupSyncEngine(
+    value: unknown,
+  ): import("../../shared/types.js").FollowupSyncEngine {
     const raw = String(value ?? "none");
     return raw === "cli" || raw === "ai" ? raw : "none";
   }
 
-  private mapFollowupSyncRun(row: Record<string, unknown>): import("../../shared/types.js").FollowupSyncRun {
+  private mapFollowupSyncRun(
+    row: Record<string, unknown>,
+  ): import("../../shared/types.js").FollowupSyncRun {
     const iso = (value: unknown): string | null => {
       if (value == null) return null;
       const parsed = value instanceof Date ? (value as Date) : new Date(String(value));
@@ -1559,8 +1881,12 @@ export class Repository {
       id: String(row.id),
       ownerUserId: row.owner_user_id == null ? null : String(row.owner_user_id),
       runDate: iso(row.run_date)?.slice(0, 10) ?? String(row.run_date ?? ""),
-      trigger: String(row.trigger_type ?? row.trigger ?? "scheduled") as import("../../shared/types.js").FollowupSyncRun["trigger"],
-      status: String(row.status ?? "running") as import("../../shared/types.js").FollowupSyncRun["status"],
+      trigger: String(
+        row.trigger_type ?? row.trigger ?? "scheduled",
+      ) as import("../../shared/types.js").FollowupSyncRun["trigger"],
+      status: String(
+        row.status ?? "running",
+      ) as import("../../shared/types.js").FollowupSyncRun["status"],
       timezone: String(row.timezone ?? ""),
       conversationsScanned: Number(row.conversations_scanned ?? 0),
       messageCount: Number(row.message_count ?? 0),
@@ -1577,58 +1903,92 @@ export class Repository {
       summary: String(row.summary ?? ""),
       startedAt: iso(row.started_at) ?? new Date().toISOString(),
       finishedAt: iso(row.finished_at),
-      updatedAt: iso(row.updated_at) ?? new Date().toISOString()
+      updatedAt: iso(row.updated_at) ?? new Date().toISOString(),
     };
   }
 
-  async claimAutomationDelivery(ownerUserId: string, followupId: string, runDate: string, deliveryType: string): Promise<boolean> {
+  async claimAutomationDelivery(
+    ownerUserId: string,
+    followupId: string,
+    runDate: string,
+    deliveryType: string,
+  ): Promise<boolean> {
     const id = randomUUID();
     const timestamp = dbTime(new Date().toISOString());
     if (this.database.kind === "mysql") {
       const inserted = await this.database.query(
         `INSERT IGNORE INTO automation_deliveries(id,owner_user_id,followup_id,run_date,delivery_type,status,attempts,created_at,updated_at) VALUES($1,$2,$3,$4,$5,'pending',1,$6,$6)`,
-        [id, ownerUserId, followupId, runDate, deliveryType, timestamp]
+        [id, ownerUserId, followupId, runDate, deliveryType, timestamp],
       );
       if ((inserted.affectedRows ?? 0) > 0) return true;
       const retried = await this.database.query(
         `UPDATE automation_deliveries SET status='pending',attempts=attempts+1,last_error=NULL,next_retry_at=NULL,updated_at=$5
          WHERE owner_user_id=$1 AND followup_id=$2 AND run_date=$3 AND delivery_type=$4 AND status='failed'`,
-        [ownerUserId, followupId, runDate, deliveryType, timestamp]
+        [ownerUserId, followupId, runDate, deliveryType, timestamp],
       );
       return (retried.affectedRows ?? 0) > 0;
     }
     const inserted = await this.database.query<{ id: string }>(
       `INSERT INTO automation_deliveries(id,owner_user_id,followup_id,run_date,delivery_type,status,attempts,created_at,updated_at)
        VALUES($1,$2,$3,$4,$5,'pending',1,$6,$6) ON CONFLICT(owner_user_id,followup_id,run_date,delivery_type) DO NOTHING RETURNING id`,
-      [id, ownerUserId, followupId, runDate, deliveryType, timestamp]
+      [id, ownerUserId, followupId, runDate, deliveryType, timestamp],
     );
     if (inserted.rows.length > 0) return true;
     const retried = await this.database.query<{ id: string }>(
       `UPDATE automation_deliveries SET status='pending',attempts=attempts+1,last_error=NULL,next_retry_at=NULL,updated_at=$5
        WHERE owner_user_id=$1 AND followup_id=$2 AND run_date=$3 AND delivery_type=$4 AND status='failed' RETURNING id`,
-      [ownerUserId, followupId, runDate, deliveryType, timestamp]
+      [ownerUserId, followupId, runDate, deliveryType, timestamp],
     );
     return retried.rows.length > 0;
   }
 
-  async completeAutomationDelivery(ownerUserId: string, followupId: string, runDate: string, deliveryType: string, externalId?: string | null): Promise<void> {
+  async completeAutomationDelivery(
+    ownerUserId: string,
+    followupId: string,
+    runDate: string,
+    deliveryType: string,
+    externalId?: string | null,
+  ): Promise<void> {
     await this.database.query(
       "UPDATE automation_deliveries SET status='success',external_id=$5,last_error=NULL,next_retry_at=NULL,updated_at=$6 WHERE owner_user_id=$1 AND followup_id=$2 AND run_date=$3 AND delivery_type=$4",
-      [ownerUserId, followupId, runDate, deliveryType, externalId ?? null, dbTime(new Date().toISOString())]
+      [
+        ownerUserId,
+        followupId,
+        runDate,
+        deliveryType,
+        externalId ?? null,
+        dbTime(new Date().toISOString()),
+      ],
     );
   }
 
-  async failAutomationDelivery(ownerUserId: string, followupId: string, runDate: string, deliveryType: string, error: string): Promise<void> {
+  async failAutomationDelivery(
+    ownerUserId: string,
+    followupId: string,
+    runDate: string,
+    deliveryType: string,
+    error: string,
+  ): Promise<void> {
     await this.database.query(
       "UPDATE automation_deliveries SET status='failed',last_error=$5,next_retry_at=$6,updated_at=$6 WHERE owner_user_id=$1 AND followup_id=$2 AND run_date=$3 AND delivery_type=$4",
-      [ownerUserId, followupId, runDate, deliveryType, error.slice(0, 2000), dbTime(new Date().toISOString())]
+      [
+        ownerUserId,
+        followupId,
+        runDate,
+        deliveryType,
+        error.slice(0, 2000),
+        dbTime(new Date().toISOString()),
+      ],
     );
   }
 
-  async listAutomationDeliveries(ownerUserId: string, limit = 30): Promise<import("../../shared/types.js").AutomationDelivery[]> {
+  async listAutomationDeliveries(
+    ownerUserId: string,
+    limit = 30,
+  ): Promise<import("../../shared/types.js").AutomationDelivery[]> {
     const result = await this.database.query<Record<string, unknown>>(
       `SELECT * FROM automation_deliveries WHERE owner_user_id=$1 ORDER BY updated_at DESC,created_at DESC LIMIT $2`,
-      [ownerUserId, Math.min(100, Math.max(1, limit))]
+      [ownerUserId, Math.min(100, Math.max(1, limit))],
     );
     const iso = (value: unknown): string | null => {
       if (value == null) return null;
@@ -1636,11 +1996,16 @@ export class Repository {
       return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toISOString();
     };
     return result.rows.map((row) => ({
-      id: String(row.id), followupId: String(row.followup_id), runDate: iso(row.run_date)?.slice(0, 10) ?? String(row.run_date),
-      deliveryType: String(row.delivery_type) as "todo" | "notification", status: String(row.status ?? "success") as "pending" | "success" | "failed",
-      attempts: Number(row.attempts ?? 1), externalId: row.external_id == null ? null : String(row.external_id),
-      lastError: row.last_error == null ? null : String(row.last_error), nextRetryAt: iso(row.next_retry_at),
-      updatedAt: iso(row.updated_at) ?? iso(row.created_at) ?? new Date().toISOString()
+      id: String(row.id),
+      followupId: String(row.followup_id),
+      runDate: iso(row.run_date)?.slice(0, 10) ?? String(row.run_date),
+      deliveryType: String(row.delivery_type) as "todo" | "notification",
+      status: String(row.status ?? "success") as "pending" | "success" | "failed",
+      attempts: Number(row.attempts ?? 1),
+      externalId: row.external_id == null ? null : String(row.external_id),
+      lastError: row.last_error == null ? null : String(row.last_error),
+      nextRetryAt: iso(row.next_retry_at),
+      updatedAt: iso(row.updated_at) ?? iso(row.created_at) ?? new Date().toISOString(),
     }));
   }
 
@@ -1652,7 +2017,7 @@ export class Repository {
        FROM conversations v JOIN contacts c ON c.id=v.contact_id
        JOIN channel_accounts a ON a.id=v.account_id
        WHERE v.id=$1 AND ($2::text IS NULL OR a.owner_user_id=$2)`,
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return result.rows[0] ? mapConversation(result.rows[0]) : null;
   }
@@ -1672,11 +2037,11 @@ export class Repository {
         : `INSERT INTO conversations(id,account_id,contact_id,provider_conversation_id,unread_count,created_at,updated_at)
            VALUES($1,$2,$3,$4,0,$5,$5)
            ON CONFLICT(account_id,provider_conversation_id) DO UPDATE SET contact_id=EXCLUDED.contact_id,updated_at=EXCLUDED.updated_at`,
-      [id, input.accountId, input.contactId, input.providerConversationId, dbTime(timestamp)]
+      [id, input.accountId, input.contactId, input.providerConversationId, dbTime(timestamp)],
     );
     const result = await this.database.query<{ id: string }>(
       "SELECT id FROM conversations WHERE account_id=$1 AND provider_conversation_id=$2",
-      [input.accountId, input.providerConversationId]
+      [input.accountId, input.providerConversationId],
     );
     return (await this.getConversation(result.rows[0].id))!;
   }
@@ -1687,28 +2052,35 @@ export class Repository {
     return this.upsertConversation({
       accountId: contact.accountId,
       contactId: contact.id,
-      providerConversationId: contact.providerContactId
+      providerConversationId: contact.providerContactId,
     });
   }
 
   async markConversationRead(id: string): Promise<void> {
-    await this.database.query("UPDATE conversations SET unread_count=0,updated_at=$2 WHERE id=$1", [id, dbTime(now())]);
+    await this.database.query("UPDATE conversations SET unread_count=0,updated_at=$2 WHERE id=$1", [
+      id,
+      dbTime(now()),
+    ]);
   }
 
   async getLastInboundAt(conversationId: string): Promise<string | null> {
     const result = await this.database.query<{ last_inbound_at: string | null }>(
       "SELECT MAX(occurred_at) AS last_inbound_at FROM messages WHERE conversation_id=$1 AND direction='inbound'",
-      [conversationId]
+      [conversationId],
     );
     return result.rows[0]?.last_inbound_at ?? null;
   }
 
-  async findMessageByIdempotency(accountId: string, providerMessageId?: string, clientMessageId?: string): Promise<ChatMessage | null> {
+  async findMessageByIdempotency(
+    accountId: string,
+    providerMessageId?: string,
+    clientMessageId?: string,
+  ): Promise<ChatMessage | null> {
     if (!providerMessageId && !clientMessageId) return null;
     const result = await this.database.query<{ id: string }>(
       `SELECT id FROM messages WHERE account_id=$1 AND
        (($2::text IS NOT NULL AND provider_message_id=$2) OR ($3::text IS NOT NULL AND client_message_id=$3)) LIMIT 1`,
-      [accountId, providerMessageId ?? null, clientMessageId ?? null]
+      [accountId, providerMessageId ?? null, clientMessageId ?? null],
     );
     return result.rows[0] ? this.getMessage(result.rows[0].id) : null;
   }
@@ -1729,7 +2101,7 @@ export class Repository {
     const existing = await this.findMessageByIdempotency(
       input.accountId,
       input.providerMessageId ?? undefined,
-      input.clientMessageId ?? undefined
+      input.clientMessageId ?? undefined,
     );
     if (existing) return existing;
 
@@ -1757,15 +2129,15 @@ export class Repository {
         dbTime(now()),
         input.media?.fileName ?? null,
         input.media?.mimeType ?? null,
-        input.media?.sizeBytes ?? null
-      ]
+        input.media?.sizeBytes ?? null,
+      ],
     );
     const inserted = await this.getMessage(id);
     if (!inserted) {
       const concurrent = await this.findMessageByIdempotency(
         input.accountId,
         input.providerMessageId ?? undefined,
-        input.clientMessageId ?? undefined
+        input.clientMessageId ?? undefined,
       );
       if (concurrent) return concurrent;
       throw new Error("Message could not be claimed idempotently");
@@ -1773,15 +2145,19 @@ export class Repository {
     await this.database.query(
       `UPDATE conversations SET last_message_at=$2,updated_at=$2,
        unread_count=unread_count + CASE WHEN $3='inbound' THEN 1 ELSE 0 END WHERE id=$1`,
-      [input.conversationId, dbTime(occurredAt), input.direction]
+      [input.conversationId, dbTime(occurredAt), input.direction],
     );
     return inserted;
   }
 
-  async updateMessageStatus(id: string, status: MessageStatus, providerMessageId?: string): Promise<ChatMessage> {
+  async updateMessageStatus(
+    id: string,
+    status: MessageStatus,
+    providerMessageId?: string,
+  ): Promise<ChatMessage> {
     await this.database.query(
       "UPDATE messages SET status=$2,provider_message_id=COALESCE($3,provider_message_id) WHERE id=$1",
-      [id, status, providerMessageId ?? null]
+      [id, status, providerMessageId ?? null],
     );
     return (await this.getMessage(id))!;
   }
@@ -1811,44 +2187,55 @@ export class Repository {
              ELSE -1
            END
          )`,
-      [id, status]
+      [id, status],
     );
     const message = await this.getMessage(id);
     if (!message) throw new Error("Message not found");
     return message;
   }
 
-  async updateMessageMediaStorage(id: string, storageKey: string, expiresAt: string): Promise<ChatMessage> {
+  async updateMessageMediaStorage(
+    id: string,
+    storageKey: string,
+    expiresAt: string,
+  ): Promise<ChatMessage> {
     await this.database.query(
       "UPDATE messages SET media_storage_key=$2,media_expires_at=$3 WHERE id=$1 AND revoked_at IS NULL",
-      [id, storageKey, dbTime(expiresAt)]
+      [id, storageKey, dbTime(expiresAt)],
     );
     const message = await this.getMessage(id);
     if (!message) throw new Error("Message not found");
     return message;
   }
 
-  async getMessageMediaStorage(id: string): Promise<{ storageKey: string; fileName: string; mimeType: string } | null> {
-    const result = await this.database.query<{ media_storage_key: string | null; media_file_name: string | null; media_mime_type: string | null }>(
-      "SELECT media_storage_key,media_file_name,media_mime_type FROM messages WHERE id=$1",
-      [id]
-    );
+  async getMessageMediaStorage(
+    id: string,
+  ): Promise<{ storageKey: string; fileName: string; mimeType: string } | null> {
+    const result = await this.database.query<{
+      media_storage_key: string | null;
+      media_file_name: string | null;
+      media_mime_type: string | null;
+    }>("SELECT media_storage_key,media_file_name,media_mime_type FROM messages WHERE id=$1", [id]);
     const row = result.rows[0];
     if (!row?.media_storage_key || !row.media_file_name || !row.media_mime_type) return null;
-    return { storageKey: row.media_storage_key, fileName: row.media_file_name, mimeType: row.media_mime_type };
+    return {
+      storageKey: row.media_storage_key,
+      fileName: row.media_file_name,
+      mimeType: row.media_mime_type,
+    };
   }
 
   async clearMessageMediaStorage(id: string): Promise<void> {
     await this.database.query(
       "UPDATE messages SET media_storage_key=NULL,media_expires_at=NULL WHERE id=$1",
-      [id]
+      [id],
     );
   }
 
   async listExpiredMessageMedia(at = now()): Promise<Array<{ id: string; storageKey: string }>> {
     const result = await this.database.query<{ id: string; media_storage_key: string }>(
       "SELECT id,media_storage_key FROM messages WHERE media_storage_key IS NOT NULL AND media_expires_at IS NOT NULL AND media_expires_at <= $1",
-      [dbTime(at)]
+      [dbTime(at)],
     );
     return result.rows.map((row) => ({ id: row.id, storageKey: row.media_storage_key }));
   }
@@ -1857,7 +2244,7 @@ export class Repository {
     await this.database.query(
       `UPDATE messages SET revoked_at=$2,body='你撤回了一条消息',media_storage_key=NULL,media_expires_at=NULL,
        media_file_name=NULL,media_mime_type=NULL,media_size_bytes=NULL WHERE id=$1`,
-      [id, dbTime(now())]
+      [id, dbTime(now())],
     );
     const message = await this.getMessage(id);
     if (!message) throw new Error("Message not found");
@@ -1865,10 +2252,13 @@ export class Repository {
   }
 
   async getMediaRetentionPolicy(ownerUserId?: string): Promise<MediaRetentionPolicy> {
-    const result = await this.database.query<{ mode: MediaRetentionPolicy["mode"]; retention_days: number | string; updated_at: string }>(
-      "SELECT mode,retention_days,updated_at FROM media_retention_settings WHERE id=$1",
-      [ownerUserId ?? "default"]
-    );
+    const result = await this.database.query<{
+      mode: MediaRetentionPolicy["mode"];
+      retention_days: number | string;
+      updated_at: string;
+    }>("SELECT mode,retention_days,updated_at FROM media_retention_settings WHERE id=$1", [
+      ownerUserId ?? "default",
+    ]);
     const row = result.rows[0];
     if (!row && ownerUserId) {
       await this.database.query(
@@ -1878,7 +2268,7 @@ export class Repository {
           : `INSERT INTO media_retention_settings(id,mode,retention_days,updated_at)
              VALUES($1,'immediate',0,$2)
              ON CONFLICT(id) DO NOTHING`,
-        [ownerUserId, dbTime(now())]
+        [ownerUserId, dbTime(now())],
       );
       return this.getMediaRetentionPolicy(ownerUserId);
     }
@@ -1887,7 +2277,11 @@ export class Repository {
       : { mode: "immediate", days: 0, updatedAt: now() };
   }
 
-  async updateMediaRetentionPolicy(mode: MediaRetentionPolicy["mode"], days: number, ownerUserId?: string): Promise<MediaRetentionPolicy> {
+  async updateMediaRetentionPolicy(
+    mode: MediaRetentionPolicy["mode"],
+    days: number,
+    ownerUserId?: string,
+  ): Promise<MediaRetentionPolicy> {
     const updatedAt = now();
     await this.database.query(
       this.database.kind === "mysql"
@@ -1895,7 +2289,7 @@ export class Repository {
            ON DUPLICATE KEY UPDATE mode=$1,retention_days=$2,updated_at=$3`
         : `INSERT INTO media_retention_settings(id,mode,retention_days,updated_at) VALUES($4,$1,$2,$3)
            ON CONFLICT(id) DO UPDATE SET mode=EXCLUDED.mode,retention_days=EXCLUDED.retention_days,updated_at=EXCLUDED.updated_at`,
-      [mode, days, dbTime(updatedAt), ownerUserId ?? "default"]
+      [mode, days, dbTime(updatedAt), ownerUserId ?? "default"],
     );
     return { mode, days, updatedAt };
   }
@@ -1903,48 +2297,70 @@ export class Repository {
   async listMessages(conversationId: string, ownerUserId?: string): Promise<ChatMessage[]> {
     const result = await this.database.query<MessageTranslationRow>(
       `${this.messageSelect()} JOIN channel_accounts a ON a.id=m.account_id WHERE m.conversation_id=$1 AND ($2::text IS NULL OR a.owner_user_id=$2) ORDER BY m.occurred_at,t.created_at`,
-      [conversationId, ownerUserId ?? null]
+      [conversationId, ownerUserId ?? null],
     );
     return this.assembleMessages(result.rows);
   }
 
-  async getConversationAnalysis(conversationId: string, ownerUserId?: string): Promise<ConversationAnalysis | null> {
+  async getConversationAnalysis(
+    conversationId: string,
+    ownerUserId?: string,
+  ): Promise<ConversationAnalysis | null> {
     const result = await this.database.query<ConversationAnalysisRow>(
       `SELECT x.* FROM conversation_analyses x
        JOIN channel_accounts a ON a.id=x.account_id
        WHERE x.conversation_id=$1 AND ($2::text IS NULL OR a.owner_user_id=$2)`,
-      [conversationId, ownerUserId ?? null]
+      [conversationId, ownerUserId ?? null],
     );
     return result.rows[0] ? mapConversationAnalysis(result.rows[0]) : null;
   }
 
-  async listConversationFollowups(conversationId: string, ownerUserId?: string): Promise<ConversationFollowUp[]> {
+  async listConversationFollowups(
+    conversationId: string,
+    ownerUserId?: string,
+  ): Promise<ConversationFollowUp[]> {
     const result = await this.database.query<ConversationFollowUpRow>(
       `SELECT f.* FROM conversation_followups f
        JOIN channel_accounts a ON a.id=(SELECT account_id FROM conversations WHERE id=f.conversation_id)
        WHERE f.conversation_id=$1 AND ($2::text IS NULL OR a.owner_user_id=$2)
        ORDER BY CASE f.status WHEN 'pending' THEN 0 ELSE 1 END,f.due_at,f.created_at`,
-      [conversationId, ownerUserId ?? null]
+      [conversationId, ownerUserId ?? null],
     );
     return result.rows.map(mapConversationFollowUp);
   }
 
-  async listConversationTraitFeedback(conversationId: string, ownerUserId?: string): Promise<ConversationTraitFeedback[]> {
+  async listConversationTraitFeedback(
+    conversationId: string,
+    ownerUserId?: string,
+  ): Promise<ConversationTraitFeedback[]> {
     const result = await this.database.query<Record<string, unknown>>(
       `SELECT f.* FROM conversation_trait_feedback f
        JOIN conversations c ON c.id=f.conversation_id JOIN channel_accounts a ON a.id=c.account_id
        WHERE f.conversation_id=$1 AND ($2::text IS NULL OR a.owner_user_id=$2)
        ORDER BY f.updated_at DESC`,
-      [conversationId, ownerUserId ?? null]
+      [conversationId, ownerUserId ?? null],
     );
     return result.rows.map((row) => ({
-      id: String(row.id), conversationId: String(row.conversation_id), traitKey: String(row.trait_key), traitLabel: String(row.trait_label),
-      verdict: String(row.verdict) as ConversationTraitFeedback["verdict"], correctionText: row.correction_text == null ? null : String(row.correction_text),
-      actorUserId: String(row.actor_user_id), createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString()
+      id: String(row.id),
+      conversationId: String(row.conversation_id),
+      traitKey: String(row.trait_key),
+      traitLabel: String(row.trait_label),
+      verdict: String(row.verdict) as ConversationTraitFeedback["verdict"],
+      correctionText: row.correction_text == null ? null : String(row.correction_text),
+      actorUserId: String(row.actor_user_id),
+      createdAt: new Date(String(row.created_at)).toISOString(),
+      updatedAt: new Date(String(row.updated_at)).toISOString(),
     }));
   }
 
-  async saveConversationTraitFeedback(input: { conversationId: string; traitKey: string; traitLabel: string; verdict: ConversationTraitFeedback["verdict"]; correctionText?: string | null; actorUserId: string }): Promise<ConversationTraitFeedback> {
+  async saveConversationTraitFeedback(input: {
+    conversationId: string;
+    traitKey: string;
+    traitLabel: string;
+    verdict: ConversationTraitFeedback["verdict"];
+    correctionText?: string | null;
+    actorUserId: string;
+  }): Promise<ConversationTraitFeedback> {
     const id = randomUUID();
     const timestamp = dbTime(now());
     await this.database.query(
@@ -1956,23 +2372,46 @@ export class Repository {
            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8)
            ON CONFLICT(conversation_id,trait_key) DO UPDATE SET trait_label=EXCLUDED.trait_label,verdict=EXCLUDED.verdict,
              correction_text=EXCLUDED.correction_text,actor_user_id=EXCLUDED.actor_user_id,updated_at=EXCLUDED.updated_at`,
-      [id, input.conversationId, input.traitKey, input.traitLabel, input.verdict, input.correctionText?.trim() || null, input.actorUserId, timestamp]
+      [
+        id,
+        input.conversationId,
+        input.traitKey,
+        input.traitLabel,
+        input.verdict,
+        input.correctionText?.trim() || null,
+        input.actorUserId,
+        timestamp,
+      ],
     );
-    return (await this.listConversationTraitFeedback(input.conversationId)).find((item) => item.traitKey === input.traitKey)!;
+    return (await this.listConversationTraitFeedback(input.conversationId)).find(
+      (item) => item.traitKey === input.traitKey,
+    )!;
   }
 
-  async deleteConversationTraitFeedback(conversationId: string, traitKey: string, ownerUserId?: string): Promise<boolean> {
-    const existing = (await this.listConversationTraitFeedback(conversationId, ownerUserId)).find((item) => item.traitKey === traitKey);
+  async deleteConversationTraitFeedback(
+    conversationId: string,
+    traitKey: string,
+    ownerUserId?: string,
+  ): Promise<boolean> {
+    const existing = (await this.listConversationTraitFeedback(conversationId, ownerUserId)).find(
+      (item) => item.traitKey === traitKey,
+    );
     if (!existing) return false;
-    await this.database.query("DELETE FROM conversation_trait_feedback WHERE conversation_id=$1 AND trait_key=$2", [conversationId, traitKey]);
+    await this.database.query(
+      "DELETE FROM conversation_trait_feedback WHERE conversation_id=$1 AND trait_key=$2",
+      [conversationId, traitKey],
+    );
     return true;
   }
 
-  async restoreConversationFollowupsByTraitKey(conversationId: string, traitKey: string): Promise<void> {
+  async restoreConversationFollowupsByTraitKey(
+    conversationId: string,
+    traitKey: string,
+  ): Promise<void> {
     await this.database.query(
       `UPDATE conversation_followups SET status='pending',updated_at=$3
        WHERE conversation_id=$1 AND status='dismissed' AND source_key LIKE $2`,
-      [conversationId, `${traitKey}:%`, dbTime(now())]
+      [conversationId, `${traitKey}:%`, dbTime(now())],
     );
   }
 
@@ -2035,13 +2474,15 @@ export class Repository {
         input.model,
         input.promptVersion,
         input.error ?? null,
-        timestamp
-      ]
+        timestamp,
+      ],
     );
-    const analysis = (await this.database.query<ConversationAnalysisRow>(
-      "SELECT * FROM conversation_analyses WHERE conversation_id=$1",
-      [input.conversationId]
-    )).rows[0];
+    const analysis = (
+      await this.database.query<ConversationAnalysisRow>(
+        "SELECT * FROM conversation_analyses WHERE conversation_id=$1",
+        [input.conversationId],
+      )
+    ).rows[0];
     if (!analysis) throw new Error("Conversation analysis was not persisted");
     const activeSourceKeys = input.followups.map((followup) => followup.sourceKey);
     await this.database.query(
@@ -2050,7 +2491,7 @@ export class Repository {
            WHERE conversation_id=$1 AND status='pending' AND source_key NOT IN (${activeSourceKeys.map((_, index) => `$${index + 3}`).join(",")})`
         : `UPDATE conversation_followups SET status='dismissed',updated_at=$2
            WHERE conversation_id=$1 AND status='pending'`,
-      [input.conversationId, timestamp, ...activeSourceKeys]
+      [input.conversationId, timestamp, ...activeSourceKeys],
     );
     for (const followup of input.followups) {
       await this.database.query(
@@ -2076,20 +2517,20 @@ export class Repository {
           followup.priority,
           dbTime(followup.dueAt),
           JSON.stringify(followup.evidenceMessageIds),
-          timestamp
-        ]
+          timestamp,
+        ],
       );
     }
     return {
       analysis: mapConversationAnalysis(analysis),
-      followups: await this.listConversationFollowups(input.conversationId)
+      followups: await this.listConversationFollowups(input.conversationId),
     };
   }
 
   async updateConversationFollowupStatus(
     id: string,
     status: ConversationFollowUp["status"],
-    ownerUserId?: string
+    ownerUserId?: string,
   ): Promise<ConversationFollowUp | null> {
     await this.database.query(
       `UPDATE conversation_followups f SET status=$2,updated_at=$3
@@ -2097,26 +2538,29 @@ export class Repository {
          SELECT 1 FROM conversations c JOIN channel_accounts a ON a.id=c.account_id
          WHERE c.id=f.conversation_id AND ($4::text IS NULL OR a.owner_user_id=$4)
        )`,
-      [id, status, dbTime(now()), ownerUserId ?? null]
+      [id, status, dbTime(now()), ownerUserId ?? null],
     );
     const result = await this.database.query<ConversationFollowUpRow>(
       `SELECT f.* FROM conversation_followups f
        JOIN conversations c ON c.id=f.conversation_id JOIN channel_accounts a ON a.id=c.account_id
        WHERE f.id=$1 AND ($2::text IS NULL OR a.owner_user_id=$2)`,
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return result.rows[0] ? mapConversationFollowUp(result.rows[0]) : null;
   }
 
   async getMessage(id: string, ownerUserId?: string): Promise<ChatMessage | null> {
-    const result = await this.database.query<MessageTranslationRow>(`${this.messageSelect()} JOIN channel_accounts a ON a.id=m.account_id WHERE m.id=$1 AND ($2::text IS NULL OR a.owner_user_id=$2) ORDER BY t.created_at`, [id, ownerUserId ?? null]);
+    const result = await this.database.query<MessageTranslationRow>(
+      `${this.messageSelect()} JOIN channel_accounts a ON a.id=m.account_id WHERE m.id=$1 AND ($2::text IS NULL OR a.owner_user_id=$2) ORDER BY t.created_at`,
+      [id, ownerUserId ?? null],
+    );
     return this.assembleMessages(result.rows)[0] ?? null;
   }
 
   async getMessageOwnerUserId(messageId: string): Promise<string | null> {
     const result = await this.database.query<{ owner_user_id: string | null }>(
       "SELECT a.owner_user_id FROM messages m JOIN channel_accounts a ON a.id=m.account_id WHERE m.id=$1",
-      [messageId]
+      [messageId],
     );
     return result.rows[0]?.owner_user_id ?? null;
   }
@@ -2148,20 +2592,28 @@ export class Repository {
           occurredAt: row.occurred_at,
           createdAt: row.created_at,
           revokedAt: row.revoked_at,
-          media: row.media_file_name && row.media_mime_type && row.media_size_bytes !== null
-            ? {
-                fileName: row.media_file_name,
-                mimeType: row.media_mime_type,
-                sizeBytes: Number(row.media_size_bytes),
-                available: Boolean(row.media_storage_key),
-                expiresAt: row.media_expires_at
-              }
-            : null,
-          translations: []
+          media:
+            row.media_file_name && row.media_mime_type && row.media_size_bytes !== null
+              ? {
+                  fileName: row.media_file_name,
+                  mimeType: row.media_mime_type,
+                  sizeBytes: Number(row.media_size_bytes),
+                  available: Boolean(row.media_storage_key),
+                  expiresAt: row.media_expires_at,
+                }
+              : null,
+          translations: [],
         };
         messages.set(row.id, message);
       }
-      if (row.translation_id && row.profile_id && row.target_language && row.translation_model && row.trigger_type && row.translation_status) {
+      if (
+        row.translation_id &&
+        row.profile_id &&
+        row.target_language &&
+        row.translation_model &&
+        row.trigger_type &&
+        row.translation_status
+      ) {
         message.translations.push({
           id: row.translation_id,
           messageId: row.id,
@@ -2175,7 +2627,7 @@ export class Repository {
           error: row.translation_error,
           tokenUsage: Number(row.token_usage ?? 0),
           createdAt: row.translation_created_at!,
-          updatedAt: row.translation_updated_at!
+          updatedAt: row.translation_updated_at!,
         });
       }
     }
@@ -2183,12 +2635,21 @@ export class Repository {
   }
 
   async listAiProfiles(ownerUserId?: string): Promise<AiProviderProfile[]> {
-    const result = await this.database.query<AiProfileRow>("SELECT * FROM ai_provider_profiles WHERE enabled=1 AND ($1::text IS NULL OR owner_user_id=$1) ORDER BY created_at", [ownerUserId ?? null]);
+    const result = await this.database.query<AiProfileRow>(
+      "SELECT * FROM ai_provider_profiles WHERE enabled=1 AND ($1::text IS NULL OR owner_user_id=$1) ORDER BY created_at",
+      [ownerUserId ?? null],
+    );
     return result.rows.map(mapAiProfile);
   }
 
-  async getAiProfile(id: string, ownerUserId?: string): Promise<(AiProviderProfile & { apiKeyCipher: string | null }) | null> {
-    const result = await this.database.query<AiProfileRow>("SELECT * FROM ai_provider_profiles WHERE id=$1 AND enabled=1 AND ($2::text IS NULL OR owner_user_id=$2)", [id, ownerUserId ?? null]);
+  async getAiProfile(
+    id: string,
+    ownerUserId?: string,
+  ): Promise<(AiProviderProfile & { apiKeyCipher: string | null }) | null> {
+    const result = await this.database.query<AiProfileRow>(
+      "SELECT * FROM ai_provider_profiles WHERE id=$1 AND enabled=1 AND ($2::text IS NULL OR owner_user_id=$2)",
+      [id, ownerUserId ?? null],
+    );
     const row = result.rows[0];
     return row ? { ...mapAiProfile(row), apiKeyCipher: row.api_key_cipher } : null;
   }
@@ -2207,15 +2668,29 @@ export class Repository {
     await this.database.query(
       `INSERT INTO ai_provider_profiles(id,name,kind,base_url,api_key_cipher,api_key_mask,model,enabled,last_test_status,owner_user_id,created_at,updated_at)
        VALUES($1,$2,$3,$4,$5,$6,$7,1,'untested',$8,$9,$9)`,
-      [id, input.name, input.kind, input.baseUrl ?? null, input.apiKeyCipher ?? null, input.apiKeyMask ?? null, input.model, input.ownerUserId ?? null, dbTime(timestamp)]
+      [
+        id,
+        input.name,
+        input.kind,
+        input.baseUrl ?? null,
+        input.apiKeyCipher ?? null,
+        input.apiKeyMask ?? null,
+        input.model,
+        input.ownerUserId ?? null,
+        dbTime(timestamp),
+      ],
     );
     return (await this.getAiProfile(id, input.ownerUserId))!;
   }
 
-  async updateAiProfileTest(id: string, status: "success" | "failed", error: string | null): Promise<void> {
+  async updateAiProfileTest(
+    id: string,
+    status: "success" | "failed",
+    error: string | null,
+  ): Promise<void> {
     await this.database.query(
       "UPDATE ai_provider_profiles SET last_test_status=$2,last_test_error=$3,updated_at=$4 WHERE id=$1",
-      [id, status, error, dbTime(now())]
+      [id, status, error, dbTime(now())],
     );
   }
 
@@ -2226,7 +2701,7 @@ export class Repository {
       `UPDATE ai_provider_profiles
        SET enabled=0,base_url=NULL,api_key_cipher=NULL,api_key_mask=NULL,last_test_error=NULL,updated_at=$2
        WHERE id=$1 AND enabled=1 AND ($3::text IS NULL OR owner_user_id=$3)`,
-      [id, dbTime(now()), ownerUserId ?? null]
+      [id, dbTime(now()), ownerUserId ?? null],
     );
     return true;
   }
@@ -2237,7 +2712,10 @@ export class Repository {
       target_language: string;
       provider_id: string | null;
       crm_auto_create: number;
-    }>("SELECT auto_translate,target_language,provider_id,crm_auto_create FROM translation_preferences WHERE id=$1", [ownerUserId ?? "default"]);
+    }>(
+      "SELECT auto_translate,target_language,provider_id,crm_auto_create FROM translation_preferences WHERE id=$1",
+      [ownerUserId ?? "default"],
+    );
     const row = result.rows[0];
     if (!row && ownerUserId) {
       await this.database.query(
@@ -2247,7 +2725,7 @@ export class Repository {
           : `INSERT INTO translation_preferences(id,auto_translate,target_language,provider_id,crm_auto_create,updated_at)
              SELECT $1,auto_translate,target_language,provider_id,crm_auto_create,updated_at FROM translation_preferences WHERE id='default'
              ON CONFLICT(id) DO NOTHING`,
-        [ownerUserId]
+        [ownerUserId],
       );
       return this.getTranslationPreference(ownerUserId);
     }
@@ -2256,17 +2734,27 @@ export class Repository {
       autoTranslate: toBoolean(row.auto_translate),
       targetLanguage: row.target_language,
       providerId: row.provider_id,
-      crmAutoCreate: toBoolean(row.crm_auto_create)
+      crmAutoCreate: toBoolean(row.crm_auto_create),
     };
   }
 
-  async updateTranslationPreference(input: Partial<TranslationPreference>, ownerUserId?: string): Promise<TranslationPreference> {
+  async updateTranslationPreference(
+    input: Partial<TranslationPreference>,
+    ownerUserId?: string,
+  ): Promise<TranslationPreference> {
     const current = await this.getTranslationPreference(ownerUserId);
     const next = { ...current, ...input };
     await this.database.query(
       `UPDATE translation_preferences SET auto_translate=$1,target_language=$2,provider_id=$3,crm_auto_create=$4,updated_at=$5
        WHERE id=$6`,
-      [next.autoTranslate ? 1 : 0, next.targetLanguage, next.providerId, next.crmAutoCreate ? 1 : 0, dbTime(now()), ownerUserId ?? "default"]
+      [
+        next.autoTranslate ? 1 : 0,
+        next.targetLanguage,
+        next.providerId,
+        next.crmAutoCreate ? 1 : 0,
+        dbTime(now()),
+        ownerUserId ?? "default",
+      ],
     );
     return next;
   }
@@ -2281,7 +2769,7 @@ export class Repository {
   }): Promise<Translation> {
     const existing = await this.database.query<{ id: string }>(
       `SELECT id FROM translations WHERE message_id=$1 AND target_language=$2 AND profile_id=$3 AND prompt_version='translate-v1'`,
-      [input.messageId, input.targetLanguage, input.profileId]
+      [input.messageId, input.targetLanguage, input.profileId],
     );
     if (existing.rows[0]) return (await this.getTranslation(existing.rows[0].id))!;
 
@@ -2290,7 +2778,16 @@ export class Repository {
     await this.database.query(
       `INSERT INTO translations(id,message_id,source_language,target_language,profile_id,model,trigger_type,status,prompt_version,created_at,updated_at)
        VALUES($1,$2,$3,$4,$5,$6,$7,'pending','translate-v1',$8,$8)`,
-      [id, input.messageId, input.sourceLanguage, input.targetLanguage, input.profileId, input.model, input.trigger, dbTime(timestamp)]
+      [
+        id,
+        input.messageId,
+        input.sourceLanguage,
+        input.targetLanguage,
+        input.profileId,
+        input.model,
+        input.trigger,
+        dbTime(timestamp),
+      ],
     );
     return (await this.getTranslation(id))!;
   }
@@ -2326,15 +2823,19 @@ export class Repository {
           error: row.error,
           tokenUsage: Number(row.token_usage),
           createdAt: row.created_at,
-          updatedAt: row.updated_at
+          updatedAt: row.updated_at,
         }
       : null;
   }
 
-  async completeTranslation(id: string, translatedText: string, tokenUsage: number): Promise<Translation> {
+  async completeTranslation(
+    id: string,
+    translatedText: string,
+    tokenUsage: number,
+  ): Promise<Translation> {
     await this.database.query(
       "UPDATE translations SET status='translated',translated_text=$2,error=NULL,token_usage=$3,updated_at=$4 WHERE id=$1",
-      [id, translatedText, tokenUsage, dbTime(now())]
+      [id, translatedText, tokenUsage, dbTime(now())],
     );
     return (await this.getTranslation(id))!;
   }
@@ -2342,7 +2843,7 @@ export class Repository {
   async failTranslation(id: string, error: string): Promise<Translation> {
     await this.database.query(
       "UPDATE translations SET status='failed',error=$2,updated_at=$3 WHERE id=$1",
-      [id, error, dbTime(now())]
+      [id, error, dbTime(now())],
     );
     return (await this.getTranslation(id))!;
   }
@@ -2359,7 +2860,10 @@ export class Repository {
       enabled: number;
       created_at: string;
       updated_at: string;
-    }>("SELECT * FROM routing_rules WHERE ($1::text IS NULL OR owner_user_id=$1) ORDER BY priority,created_at", [ownerUserId ?? null]);
+    }>(
+      "SELECT * FROM routing_rules WHERE ($1::text IS NULL OR owner_user_id=$1) ORDER BY priority,created_at",
+      [ownerUserId ?? null],
+    );
     return result.rows.map((row) => ({
       id: row.id,
       name: row.name,
@@ -2370,17 +2874,30 @@ export class Repository {
       priority: Number(row.priority),
       enabled: toBoolean(row.enabled),
       createdAt: row.created_at,
-      updatedAt: row.updated_at
+      updatedAt: row.updated_at,
     }));
   }
 
-  async createRoutingRule(input: Omit<RoutingRule, "id" | "createdAt" | "updatedAt"> & { ownerUserId?: string }): Promise<RoutingRule> {
+  async createRoutingRule(
+    input: Omit<RoutingRule, "id" | "createdAt" | "updatedAt"> & { ownerUserId?: string },
+  ): Promise<RoutingRule> {
     const id = randomUUID();
     const timestamp = now();
     await this.database.query(
       `INSERT INTO routing_rules(id,name,lead_type,region,preferred_account_id,fallback_account_id,priority,enabled,owner_user_id,created_at,updated_at)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)`,
-      [id, input.name, input.leadType, input.region, input.preferredAccountId, input.fallbackAccountId, input.priority, input.enabled ? 1 : 0, input.ownerUserId ?? null, dbTime(timestamp)]
+      [
+        id,
+        input.name,
+        input.leadType,
+        input.region,
+        input.preferredAccountId,
+        input.fallbackAccountId,
+        input.priority,
+        input.enabled ? 1 : 0,
+        input.ownerUserId ?? null,
+        dbTime(timestamp),
+      ],
     );
     return (await this.listRoutingRules(input.ownerUserId)).find((item) => item.id === id)!;
   }
@@ -2392,7 +2909,7 @@ export class Repository {
   async updateRoutingRule(
     id: string,
     input: Omit<RoutingRule, "id" | "createdAt" | "updatedAt">,
-    ownerUserId?: string
+    ownerUserId?: string,
   ): Promise<RoutingRule | null> {
     const existing = await this.getRoutingRule(id, ownerUserId);
     if (!existing) return null;
@@ -2409,8 +2926,8 @@ export class Repository {
         input.priority,
         input.enabled ? 1 : 0,
         dbTime(now()),
-        ownerUserId ?? null
-      ]
+        ownerUserId ?? null,
+      ],
     );
     return this.getRoutingRule(id, ownerUserId);
   }
@@ -2420,21 +2937,34 @@ export class Repository {
     if (!existing) return false;
     await this.database.query(
       "DELETE FROM routing_rules WHERE id=$1 AND ($2::text IS NULL OR owner_user_id=$2)",
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return true;
   }
 
-  async resolveRouting(leadType: string, region: string, ownerUserId?: string): Promise<RoutingResolution> {
+  async resolveRouting(
+    leadType: string,
+    region: string,
+    ownerUserId?: string,
+  ): Promise<RoutingResolution> {
     const rules = await this.listRoutingRules(ownerUserId);
-    const rule = rules.find((item) => item.enabled && (!item.leadType || item.leadType === leadType) && (!item.region || item.region === region)) ?? null;
+    const rule =
+      rules.find(
+        (item) =>
+          item.enabled &&
+          (!item.leadType || item.leadType === leadType) &&
+          (!item.region || item.region === region),
+      ) ?? null;
     const preferred = rule ? await this.getAccount(rule.preferredAccountId, ownerUserId) : null;
-    const fallback = rule?.fallbackAccountId ? await this.getAccount(rule.fallbackAccountId, ownerUserId) : null;
-    const account = preferred?.status === "connected"
-      ? preferred
-      : fallback?.status === "connected"
-        ? fallback
-        : null;
+    const fallback = rule?.fallbackAccountId
+      ? await this.getAccount(rule.fallbackAccountId, ownerUserId)
+      : null;
+    const account =
+      preferred?.status === "connected"
+        ? preferred
+        : fallback?.status === "connected"
+          ? fallback
+          : null;
     return {
       rule,
       preferred,
@@ -2446,7 +2976,7 @@ export class Repository {
           ? "preferred_online"
           : fallback?.status === "connected"
             ? "fallback_online"
-            : "no_online_account"
+            : "no_online_account",
     };
   }
 
@@ -2458,18 +2988,21 @@ export class Repository {
       source: string;
       source_contact_id: string;
       created_at: string;
-    }>(`SELECT crm.* FROM crm_contacts crm
+    }>(
+      `SELECT crm.* FROM crm_contacts crm
         LEFT JOIN contacts source_contact ON source_contact.id=crm.source_contact_id
         LEFT JOIN channel_accounts source_account ON source_account.id=source_contact.account_id
         WHERE ($1::text IS NULL OR source_account.owner_user_id=$1)
-        ORDER BY crm.created_at DESC`, [ownerUserId ?? null]);
+        ORDER BY crm.created_at DESC`,
+      [ownerUserId ?? null],
+    );
     return result.rows.map((row) => ({
       id: row.id,
       phone: row.phone,
       name: row.name,
       source: row.source,
       sourceContactId: row.source_contact_id,
-      createdAt: row.created_at
+      createdAt: row.created_at,
     }));
   }
 
@@ -2489,12 +3022,15 @@ export class Repository {
         : `INSERT INTO crm_contacts(id,phone,name,source,source_contact_id,created_at)
            VALUES($1,$2,$3,$4,$5,$6)
            ON CONFLICT(phone) DO UPDATE SET name=EXCLUDED.name`,
-      [id, contact.phone, contact.displayName, contact.source, contact.id, dbTime(now())]
+      [id, contact.phone, contact.displayName, contact.source, contact.id, dbTime(now())],
     );
     return (await this.listCrmContacts()).find((item) => item.phone === contact.phone)!;
   }
 
-  async upsertExternalCrmContact(contactId: string, input: { id: string; name: string; phone: string }): Promise<CrmSandboxContact> {
+  async upsertExternalCrmContact(
+    contactId: string,
+    input: { id: string; name: string; phone: string },
+  ): Promise<CrmSandboxContact> {
     const contact = await this.getContact(contactId);
     if (!contact) throw new Error("Contact not found");
     const id = randomUUID();
@@ -2506,7 +3042,7 @@ export class Repository {
         : `INSERT INTO crm_contacts(id,phone,name,source,source_contact_id,created_at)
            VALUES($1,$2,$3,'goodjob_crm',$4,$5)
            ON CONFLICT(phone) DO UPDATE SET name=EXCLUDED.name,source='goodjob_crm',source_contact_id=EXCLUDED.source_contact_id`,
-      [id, input.phone, input.name, input.id, dbTime(now())]
+      [id, input.phone, input.name, input.id, dbTime(now())],
     );
     return (await this.listCrmContacts()).find((item) => item.phone === input.phone)!;
   }
@@ -2520,7 +3056,7 @@ export class Repository {
       `SELECT p.*, a.name AS account_name FROM training_profiles p
        LEFT JOIN channel_accounts a ON a.id=p.account_id
        WHERE p.owner_user_id=$1 ORDER BY p.trained_at DESC, p.created_at DESC`,
-      [ownerUserId]
+      [ownerUserId],
     );
     return result.rows.map(mapTrainingProfile);
   }
@@ -2530,7 +3066,7 @@ export class Repository {
       `SELECT p.*, a.name AS account_name FROM training_profiles p
        LEFT JOIN channel_accounts a ON a.id=p.account_id
        WHERE p.id=$1 AND ($2::text IS NULL OR p.owner_user_id=$2)`,
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return result.rows[0] ? mapTrainingProfile(result.rows[0]) : null;
   }
@@ -2564,16 +3100,19 @@ export class Repository {
       timestamp,
       input.hitCount ?? 0,
       input.lastHitAt ? dbTime(input.lastHitAt) : null,
-      input.inputFingerprint ?? null
+      input.inputFingerprint ?? null,
     ];
-    const columns = "(id,owner_user_id,account_id,name,status,engine,model,sample_count,exchange_count,conversation_count,message_count,languages_json,tone,summary,guidelines_json,signature_phrases_json,guardrails_json,examples_json,source_from,source_to,error,trained_at,created_at,updated_at,hit_count,last_hit_at,input_fingerprint)";
-    const placeholders = "($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)";
-    const updates = "account_id=$3,name=$4,status=$5,engine=$6,model=$7,sample_count=$8,exchange_count=$9,conversation_count=$10,message_count=$11,languages_json=$12,tone=$13,summary=$14,guidelines_json=$15,signature_phrases_json=$16,guardrails_json=$17,examples_json=$18,source_from=$19,source_to=$20,error=$21,trained_at=$22,updated_at=$24,hit_count=$25,last_hit_at=$26,input_fingerprint=$27";
+    const columns =
+      "(id,owner_user_id,account_id,name,status,engine,model,sample_count,exchange_count,conversation_count,message_count,languages_json,tone,summary,guidelines_json,signature_phrases_json,guardrails_json,examples_json,source_from,source_to,error,trained_at,created_at,updated_at,hit_count,last_hit_at,input_fingerprint)";
+    const placeholders =
+      "($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)";
+    const updates =
+      "account_id=$3,name=$4,status=$5,engine=$6,model=$7,sample_count=$8,exchange_count=$9,conversation_count=$10,message_count=$11,languages_json=$12,tone=$13,summary=$14,guidelines_json=$15,signature_phrases_json=$16,guardrails_json=$17,examples_json=$18,source_from=$19,source_to=$20,error=$21,trained_at=$22,updated_at=$24,hit_count=$25,last_hit_at=$26,input_fingerprint=$27";
     await this.database.query(
       this.database.kind === "mysql"
         ? `INSERT INTO training_profiles${columns} VALUES${placeholders} ON DUPLICATE KEY UPDATE ${updates}`
         : `INSERT INTO training_profiles${columns} VALUES${placeholders} ON CONFLICT(id) DO UPDATE SET ${updates}`,
-      values
+      values,
     );
     const saved = await this.getTrainingProfile(input.id);
     if (!saved) throw new Error("Training profile was not persisted");
@@ -2585,7 +3124,7 @@ export class Repository {
     if (!existing) return false;
     await this.database.query(
       "DELETE FROM training_profiles WHERE id=$1 AND ($2::text IS NULL OR owner_user_id=$2)",
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return true;
   }
@@ -2597,7 +3136,7 @@ export class Repository {
   async recordTrainingProfileHit(id: string, ownerUserId: string): Promise<void> {
     await this.database.query(
       "UPDATE training_profiles SET hit_count=hit_count+1, last_hit_at=$3 WHERE id=$1 AND owner_user_id=$2",
-      [id, ownerUserId, dbTime(now())]
+      [id, ownerUserId, dbTime(now())],
     );
   }
 
@@ -2622,7 +3161,7 @@ export class Repository {
        * 传 `"all"` 才会带出 candidate / archived —— 训练页的「候选确认」区用它看全量。
        */
       status?: TrainingLibraryEntry["status"] | "all";
-    } = {}
+    } = {},
   ): Promise<TrainingLibraryEntry[]> {
     const values: unknown[] = [ownerUserId];
     const conditions = ["p.owner_user_id=$1"];
@@ -2647,7 +3186,7 @@ export class Repository {
        LEFT JOIN channel_accounts a ON a.id=p.account_id
        WHERE ${conditions.join(" AND ")}
        ORDER BY p.priority DESC, p.updated_at DESC`,
-      values
+      values,
     );
     return result.rows.map(mapTrainingLibraryEntry);
   }
@@ -2670,12 +3209,10 @@ export class Repository {
    */
   async listResolvableTrainingLibraryEntries(
     ownerUserId: string,
-    options: { enabledKbIds: string[]; configured: boolean; accountId?: string | null }
+    options: { enabledKbIds: string[]; configured: boolean; accountId?: string | null },
   ): Promise<{ entries: TrainingLibraryEntry[]; skippedByScope: number }> {
     const values: unknown[] = [ownerUserId];
-    const subscribed = options.configured
-      ? [...new Set(options.enabledKbIds.filter(Boolean))]
-      : [];
+    const subscribed = options.configured ? [...new Set(options.enabledKbIds.filter(Boolean))] : [];
     const subPlaceholders = subscribed.map((id) => `$${values.push(id)}`).join(",");
     // 「自己的历史条目」= 空 kb_id 且属于我；「清单里的库」= kb_id 命中订阅集合。
     //
@@ -2705,7 +3242,7 @@ export class Repository {
          LEFT JOIN channel_accounts a ON a.id=p.account_id
         WHERE ${conditions.join(" AND ")}
         ORDER BY p.priority DESC, p.updated_at DESC`,
-      values
+      values,
     );
     const entries: TrainingLibraryEntry[] = [];
     let skippedByScope = 0;
@@ -2730,11 +3267,13 @@ export class Repository {
   async replaceTrainingKbSubscriptions(ownerUserId: string, kbIds: string[]): Promise<string[]> {
     const unique = [...new Set(kbIds.map((id) => String(id ?? "").trim()).filter(Boolean))];
     const timestamp = dbTime(now());
-    await this.database.query("DELETE FROM training_kb_subscriptions WHERE owner_user_id=$1", [ownerUserId]);
+    await this.database.query("DELETE FROM training_kb_subscriptions WHERE owner_user_id=$1", [
+      ownerUserId,
+    ]);
     for (const kbId of unique.length ? unique : [""]) {
       await this.database.query(
         "INSERT INTO training_kb_subscriptions(owner_user_id,kb_id,synced_at) VALUES($1,$2,$3)",
-        [ownerUserId, kbId, timestamp]
+        [ownerUserId, kbId, timestamp],
       );
     }
     return unique;
@@ -2749,7 +3288,7 @@ export class Repository {
   async listTrainingKbSubscriptionRows(ownerUserId: string): Promise<string[]> {
     const result = await this.database.query<{ kb_id: string }>(
       "SELECT kb_id FROM training_kb_subscriptions WHERE owner_user_id=$1 ORDER BY kb_id",
-      [ownerUserId]
+      [ownerUserId],
     );
     return result.rows.map((row) => String(row.kb_id ?? ""));
   }
@@ -2761,40 +3300,52 @@ export class Repository {
    * 于是本次改动之前发布的条目（`kb_id=''`）即使被重新发布，也永远补不上归属 ——
    * 而"未分组"在我的口径里始终参与出稿，用户就会遇到"这个库我关了，可它的语料还在用"。
    */
-  async assignTrainingLibraryEntryKb(id: string, ownerUserId: string, kbId: string): Promise<boolean> {
+  async assignTrainingLibraryEntryKb(
+    id: string,
+    ownerUserId: string,
+    kbId: string,
+  ): Promise<boolean> {
     if (!kbId) return false;
     // 先读后写，与 setTrainingLibraryStatus 同姿态：三种后端对"受影响行数"的暴露不一致。
     const existing = await this.getTrainingLibraryEntry(id, ownerUserId);
     if (!existing || existing.kbId) return false;
     await this.database.query(
       "UPDATE training_library_entries SET kb_id=$1, updated_at=$2 WHERE id=$3 AND owner_user_id=$4",
-      [kbId, dbTime(now()), id, ownerUserId]
+      [kbId, dbTime(now()), id, ownerUserId],
     );
     return true;
   }
 
-  async getTrainingLibraryEntry(id: string, ownerUserId?: string): Promise<TrainingLibraryEntry | null> {
+  async getTrainingLibraryEntry(
+    id: string,
+    ownerUserId?: string,
+  ): Promise<TrainingLibraryEntry | null> {
     const result = await this.database.query<TrainingLibraryRow>(
       `SELECT p.*, a.name AS account_name FROM training_library_entries p
        LEFT JOIN channel_accounts a ON a.id=p.account_id
        WHERE p.id=$1 AND ($2::text IS NULL OR p.owner_user_id=$2)`,
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return result.rows[0] ? mapTrainingLibraryEntry(result.rows[0]) : null;
   }
 
   /** 按指纹找人话去重：同一条问答反复导入不该变成十几条。 */
-  async findTrainingLibraryByFingerprint(ownerUserId: string, fingerprint: string): Promise<TrainingLibraryEntry | null> {
+  async findTrainingLibraryByFingerprint(
+    ownerUserId: string,
+    fingerprint: string,
+  ): Promise<TrainingLibraryEntry | null> {
     const result = await this.database.query<TrainingLibraryRow>(
       `SELECT p.*, a.name AS account_name FROM training_library_entries p
        LEFT JOIN channel_accounts a ON a.id=p.account_id
        WHERE p.owner_user_id=$1 AND p.fingerprint=$2 LIMIT 1`,
-      [ownerUserId, fingerprint]
+      [ownerUserId, fingerprint],
     );
     return result.rows[0] ? mapTrainingLibraryEntry(result.rows[0]) : null;
   }
 
-  async saveTrainingLibraryEntry(input: TrainingLibraryEntry & { fingerprint: string }): Promise<TrainingLibraryEntry> {
+  async saveTrainingLibraryEntry(
+    input: TrainingLibraryEntry & { fingerprint: string },
+  ): Promise<TrainingLibraryEntry> {
     const timestamp = dbTime(now());
     const values = [
       input.id,
@@ -2822,16 +3373,19 @@ export class Repository {
       input.sourceAnchor || "",
       input.sourceNote || "",
       timestamp,
-      timestamp
+      timestamp,
     ];
-    const columns = "(id,owner_user_id,account_id,kb_id,kind,question,answer,tags_json,languages_json,priority,enabled,status,source,fingerprint,hit_count,verified,source_title,source_anchor,source_note,created_at,updated_at)";
-    const placeholders = "($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)";
-    const updates = "account_id=$3,kb_id=$4,kind=$5,question=$6,answer=$7,tags_json=$8,languages_json=$9,priority=$10,enabled=$11,status=$12,source=$13,fingerprint=$14,hit_count=$15,verified=$16,source_title=$17,source_anchor=$18,source_note=$19,updated_at=$21";
+    const columns =
+      "(id,owner_user_id,account_id,kb_id,kind,question,answer,tags_json,languages_json,priority,enabled,status,source,fingerprint,hit_count,verified,source_title,source_anchor,source_note,created_at,updated_at)";
+    const placeholders =
+      "($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)";
+    const updates =
+      "account_id=$3,kb_id=$4,kind=$5,question=$6,answer=$7,tags_json=$8,languages_json=$9,priority=$10,enabled=$11,status=$12,source=$13,fingerprint=$14,hit_count=$15,verified=$16,source_title=$17,source_anchor=$18,source_note=$19,updated_at=$21";
     await this.database.query(
       this.database.kind === "mysql"
         ? `INSERT INTO training_library_entries${columns} VALUES${placeholders} ON DUPLICATE KEY UPDATE ${updates}`
         : `INSERT INTO training_library_entries${columns} VALUES${placeholders} ON CONFLICT(id) DO UPDATE SET ${updates}`,
-      values
+      values,
     );
     const saved = await this.getTrainingLibraryEntry(input.id);
     if (!saved) throw new Error("Training library entry was not persisted");
@@ -2857,19 +3411,24 @@ export class Repository {
     ownerUserId: string,
     ids: string[],
     status: TrainingLibraryEntry["status"],
-    enabled: boolean
+    enabled: boolean,
   ): Promise<number> {
     let changed = 0;
     for (const id of new Set(ids.filter(Boolean))) {
       const existing = await this.getTrainingLibraryEntry(id, ownerUserId);
       if (!existing) continue;
       const verified = status === "active" ? true : existing.verified;
-      if (existing.status === status && existing.enabled === enabled && existing.verified === verified) continue;
+      if (
+        existing.status === status &&
+        existing.enabled === enabled &&
+        existing.verified === verified
+      )
+        continue;
       await this.database.query(
         "UPDATE training_library_entries SET status=$1, enabled=$2, verified=$3, updated_at=$4 WHERE id=$5 AND owner_user_id=$6",
         // enabled 在库里是 0/1 的整数列（见 saveTrainingLibraryEntry）：直接送布尔值
         // 会被 pglite/postgres 判成「integer 列收到 boolean」而 500。
-        [status, enabled ? 1 : 0, verified ? 1 : 0, dbTime(now()), id, ownerUserId]
+        [status, enabled ? 1 : 0, verified ? 1 : 0, dbTime(now()), id, ownerUserId],
       );
       changed += 1;
     }
@@ -2881,7 +3440,7 @@ export class Repository {
     if (!existing) return false;
     await this.database.query(
       "DELETE FROM training_library_entries WHERE id=$1 AND ($2::text IS NULL OR owner_user_id=$2)",
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return true;
   }
@@ -2897,7 +3456,7 @@ export class Repository {
       `UPDATE training_library_entries
           SET hit_count=hit_count+1, last_hit_at=$${next}${options.adopted ? `, adopted_count=adopted_count+1, last_adopted_at=$${next}` : ""}
         WHERE id IN (${placeholders})`,
-      [...unique, timestamp]
+      [...unique, timestamp],
     );
   }
 
@@ -2916,7 +3475,7 @@ export class Repository {
     const read = async (scopedAccountId: string): Promise<AutoChatSettings | null> => {
       const result = await this.database.query<AutoChatSettingsRow>(
         "SELECT * FROM auto_chat_settings WHERE owner_user_id=$1 AND account_id=$2",
-        [ownerUserId, scopedAccountId]
+        [ownerUserId, scopedAccountId],
       );
       return result.rows[0] ? mapAutoChatSettings(result.rows[0]) : null;
     };
@@ -2933,7 +3492,7 @@ export class Repository {
         : `INSERT INTO auto_chat_settings(id,owner_user_id,account_id,enabled,mode,engine,cli_model,cli_effort,language,tone,daily_limit,min_interval_minutes,active_hours_start,active_hours_end,timezone,escalate_keywords_json,guardrails_json,confidence_threshold,updated_at)
            VALUES($1,$2,'',0,'off','auto','','','auto','',40,5,8,22,'Asia/Shanghai','[]','[]',0.600,$3)
            ON CONFLICT(owner_user_id,account_id) DO NOTHING`,
-      [randomUUID(), ownerUserId, dbTime(now())]
+      [randomUUID(), ownerUserId, dbTime(now())],
     );
     const created = await read("");
     if (!created) throw new Error("Auto chat settings were not persisted");
@@ -2944,7 +3503,7 @@ export class Repository {
   async clearAutoChatProfileReference(profileId: string): Promise<void> {
     await this.database.query(
       "UPDATE auto_chat_settings SET profile_id=NULL,updated_at=$2 WHERE profile_id=$1",
-      [profileId, dbTime(now())]
+      [profileId, dbTime(now())],
     );
   }
 
@@ -2972,9 +3531,10 @@ export class Repository {
       JSON.stringify(input.escalateKeywords),
       JSON.stringify(input.guardrails),
       input.confidenceThreshold,
-      timestamp
+      timestamp,
     ];
-    const updateClause = "enabled=$4,mode=$5,engine=$6,profile_id=$7,provider_id=$8,cli_model=$9,cli_effort=$10,language=$11,tone=$12,daily_limit=$13,min_interval_minutes=$14,active_hours_start=$15,active_hours_end=$16,timezone=$17,escalate_keywords_json=$18,guardrails_json=$19,confidence_threshold=$20,updated_at=$21";
+    const updateClause =
+      "enabled=$4,mode=$5,engine=$6,profile_id=$7,provider_id=$8,cli_model=$9,cli_effort=$10,language=$11,tone=$12,daily_limit=$13,min_interval_minutes=$14,active_hours_start=$15,active_hours_end=$16,timezone=$17,escalate_keywords_json=$18,guardrails_json=$19,confidence_threshold=$20,updated_at=$21";
     await this.database.query(
       this.database.kind === "mysql"
         ? `INSERT INTO auto_chat_settings(id,owner_user_id,account_id,enabled,mode,engine,profile_id,provider_id,cli_model,cli_effort,language,tone,daily_limit,min_interval_minutes,active_hours_start,active_hours_end,timezone,escalate_keywords_json,guardrails_json,confidence_threshold,updated_at)
@@ -2983,11 +3543,11 @@ export class Repository {
         : `INSERT INTO auto_chat_settings(id,owner_user_id,account_id,enabled,mode,engine,profile_id,provider_id,cli_model,cli_effort,language,tone,daily_limit,min_interval_minutes,active_hours_start,active_hours_end,timezone,escalate_keywords_json,guardrails_json,confidence_threshold,updated_at)
            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
            ON CONFLICT(owner_user_id,account_id) DO UPDATE SET ${updateClause}`,
-      values
+      values,
     );
     const saved = await this.database.query<AutoChatSettingsRow>(
       "SELECT * FROM auto_chat_settings WHERE owner_user_id=$1 AND account_id=$2",
-      [input.ownerUserId, scopedAccountId]
+      [input.ownerUserId, scopedAccountId],
     );
     if (!saved.rows[0]) throw new Error("Auto chat settings were not persisted");
     return mapAutoChatSettings(saved.rows[0]);
@@ -2997,17 +3557,22 @@ export class Repository {
    * 找出「客户最新一条消息尚未被回复」的会话。
    * 自动聊只处理这类会话，避免在双方已来回多轮时插话。
    */
-  async listAutoChatCandidates(ownerUserId: string, options: { accountId?: string; sinceIso: string; limit?: number }): Promise<Array<{
-    conversationId: string;
-    accountId: string;
-    accountName: string;
-    accountProvider: ProviderKind;
-    contactName: string;
-    contactPhone: string;
-    inboundMessageId: string;
-    inboundBody: string;
-    inboundAt: string;
-  }>> {
+  async listAutoChatCandidates(
+    ownerUserId: string,
+    options: { accountId?: string; sinceIso: string; limit?: number },
+  ): Promise<
+    Array<{
+      conversationId: string;
+      accountId: string;
+      accountName: string;
+      accountProvider: ProviderKind;
+      contactName: string;
+      contactPhone: string;
+      inboundMessageId: string;
+      inboundBody: string;
+      inboundAt: string;
+    }>
+  > {
     const result = await this.database.query<{
       conversation_id: string;
       account_id: string;
@@ -3037,7 +3602,7 @@ export class Repository {
           )
         ORDER BY m.occurred_at DESC
         LIMIT $4`,
-      [ownerUserId, options.accountId ?? null, dbTime(options.sinceIso), options.limit ?? 25]
+      [ownerUserId, options.accountId ?? null, dbTime(options.sinceIso), options.limit ?? 25],
     );
     return result.rows.map((row) => ({
       conversationId: row.conversation_id,
@@ -3048,11 +3613,14 @@ export class Repository {
       contactPhone: row.contact_phone,
       inboundMessageId: row.inbound_message_id,
       inboundBody: row.inbound_body,
-      inboundAt: row.inbound_at
+      inboundAt: row.inbound_at,
     }));
   }
 
-  async listAutoChatDrafts(ownerUserId: string, options: { statuses?: AutoChatDraftStatus[]; limit?: number } = {}): Promise<AutoChatDraft[]> {
+  async listAutoChatDrafts(
+    ownerUserId: string,
+    options: { statuses?: AutoChatDraftStatus[]; limit?: number } = {},
+  ): Promise<AutoChatDraft[]> {
     const statuses = options.statuses ?? [];
     const limit = options.limit ?? 50;
     const statusClause = statuses.length
@@ -3066,7 +3634,7 @@ export class Repository {
          JOIN contacts c ON c.id=v.contact_id
         WHERE d.owner_user_id=$1 ${statusClause}
         ORDER BY d.created_at DESC LIMIT ${limitPlaceholder}`,
-      [ownerUserId, ...statuses, limit]
+      [ownerUserId, ...statuses, limit],
     );
     return result.rows.map(mapAutoChatDraft);
   }
@@ -3078,12 +3646,15 @@ export class Repository {
          JOIN conversations v ON v.id=d.conversation_id
          JOIN contacts c ON c.id=v.contact_id
         WHERE d.id=$1 AND ($2::text IS NULL OR d.owner_user_id=$2)`,
-      [id, ownerUserId ?? null]
+      [id, ownerUserId ?? null],
     );
     return result.rows[0] ? mapAutoChatDraft(result.rows[0]) : null;
   }
 
-  async findAutoChatDraftByInbound(conversationId: string, inboundMessageId: string | null): Promise<AutoChatDraft | null> {
+  async findAutoChatDraftByInbound(
+    conversationId: string,
+    inboundMessageId: string | null,
+  ): Promise<AutoChatDraft | null> {
     if (!inboundMessageId) return null;
     const result = await this.database.query<AutoChatDraftRow>(
       `SELECT d.*, c.display_name AS contact_name, c.phone AS contact_phone
@@ -3091,7 +3662,7 @@ export class Repository {
          JOIN conversations v ON v.id=d.conversation_id
          JOIN contacts c ON c.id=v.contact_id
         WHERE d.conversation_id=$1 AND d.inbound_message_id=$2`,
-      [conversationId, inboundMessageId]
+      [conversationId, inboundMessageId],
     );
     return result.rows[0] ? mapAutoChatDraft(result.rows[0]) : null;
   }
@@ -3117,10 +3688,13 @@ export class Repository {
   }): Promise<AutoChatDraft> {
     const id = randomUUID();
     const timestamp = dbTime(now());
-    const columns = "(id,owner_user_id,account_id,conversation_id,inbound_message_id,inbound_body,body,edited,status,mode,confidence,reason,engine,model,profile_id,message_id,error,run_date,created_at,sent_at,updated_at,library_entry_ids_json)";
-    const placeholders = "($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10,$11,$12,$13,$14,NULL,$15,$16,$17,NULL,$17,$18)";
+    const columns =
+      "(id,owner_user_id,account_id,conversation_id,inbound_message_id,inbound_body,body,edited,status,mode,confidence,reason,engine,model,profile_id,message_id,error,run_date,created_at,sent_at,updated_at,library_entry_ids_json)";
+    const placeholders =
+      "($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10,$11,$12,$13,$14,NULL,$15,$16,$17,NULL,$17,$18)";
     // 同一个入站消息只保留一条草稿：重复运行会覆盖上一轮的结论（例如「已跳过」变成新的「待确认」）。
-    const updates = "inbound_body=$6,body=$7,edited=0,status=$8,mode=$9,confidence=$10,reason=$11,engine=$12,model=$13,profile_id=$14,message_id=NULL,error=$15,run_date=$16,created_at=$17,sent_at=NULL,updated_at=$17,library_entry_ids_json=$18";
+    const updates =
+      "inbound_body=$6,body=$7,edited=0,status=$8,mode=$9,confidence=$10,reason=$11,engine=$12,model=$13,profile_id=$14,message_id=NULL,error=$15,run_date=$16,created_at=$17,sent_at=NULL,updated_at=$17,library_entry_ids_json=$18";
     await this.database.query(
       this.database.kind === "mysql"
         ? `INSERT INTO auto_chat_drafts${columns} VALUES${placeholders} ON DUPLICATE KEY UPDATE ${updates}`
@@ -3143,15 +3717,34 @@ export class Repository {
         input.error ?? null,
         input.runDate,
         timestamp,
-        JSON.stringify((input.libraryEntryIds ?? []).filter(Boolean).slice(0, 20))
-      ]
+        JSON.stringify((input.libraryEntryIds ?? []).filter(Boolean).slice(0, 20)),
+      ],
     );
-    const saved = await this.findAutoChatDraftByInbound(input.conversationId, input.inboundMessageId);
+    const saved = await this.findAutoChatDraftByInbound(
+      input.conversationId,
+      input.inboundMessageId,
+    );
     if (!saved) throw new Error("Auto chat draft was not persisted");
     return saved;
   }
 
-  async updateAutoChatDraft(id: string, patch: Partial<Pick<AutoChatDraft, "body" | "edited" | "status" | "mode" | "confidence" | "reason" | "messageId" | "error" | "sentAt">>): Promise<AutoChatDraft | null> {
+  async updateAutoChatDraft(
+    id: string,
+    patch: Partial<
+      Pick<
+        AutoChatDraft,
+        | "body"
+        | "edited"
+        | "status"
+        | "mode"
+        | "confidence"
+        | "reason"
+        | "messageId"
+        | "error"
+        | "sentAt"
+      >
+    >,
+  ): Promise<AutoChatDraft | null> {
     const current = await this.getAutoChatDraft(id);
     if (!current) return null;
     const next = {
@@ -3163,7 +3756,7 @@ export class Repository {
       reason: patch.reason ?? current.reason,
       messageId: patch.messageId === undefined ? current.messageId : patch.messageId,
       error: patch.error === undefined ? current.error : patch.error,
-      sentAt: patch.sentAt === undefined ? current.sentAt : patch.sentAt
+      sentAt: patch.sentAt === undefined ? current.sentAt : patch.sentAt,
     };
     await this.database.query(
       `UPDATE auto_chat_drafts SET body=$2,edited=$3,status=$4,mode=$5,confidence=$6,reason=$7,message_id=$8,error=$9,sent_at=$10,updated_at=$11 WHERE id=$1`,
@@ -3178,8 +3771,8 @@ export class Repository {
         next.messageId,
         next.error,
         next.sentAt ? dbTime(next.sentAt) : null,
-        dbTime(now())
-      ]
+        dbTime(now()),
+      ],
     );
     return this.getAutoChatDraft(id);
   }
@@ -3187,7 +3780,7 @@ export class Repository {
   async countAutoChatSendsSince(ownerUserId: string, sinceIso: string): Promise<number> {
     const result = await this.database.query<{ total: number | string }>(
       "SELECT COUNT(*) AS total FROM auto_chat_drafts WHERE owner_user_id=$1 AND status='sent' AND sent_at>=$2",
-      [ownerUserId, dbTime(sinceIso)]
+      [ownerUserId, dbTime(sinceIso)],
     );
     return Number(result.rows[0]?.total ?? 0);
   }
@@ -3195,7 +3788,7 @@ export class Repository {
   async getLastAutoChatSentAt(ownerUserId: string): Promise<string | null> {
     const result = await this.database.query<{ sent_at: string | null }>(
       "SELECT MAX(sent_at) AS sent_at FROM auto_chat_drafts WHERE owner_user_id=$1 AND status='sent'",
-      [ownerUserId]
+      [ownerUserId],
     );
     return result.rows[0]?.sent_at ?? null;
   }
@@ -3203,7 +3796,7 @@ export class Repository {
   async touchAutoChatSettings(ownerUserId: string, accountId?: string): Promise<void> {
     await this.database.query(
       "UPDATE auto_chat_settings SET last_run_at=$3,updated_at=$3 WHERE owner_user_id=$1 AND account_id=$2",
-      [ownerUserId, accountId ?? "", dbTime(now())]
+      [ownerUserId, accountId ?? "", dbTime(now())],
     );
   }
 
@@ -3216,15 +3809,21 @@ export class Repository {
   async listEnabledAutoChatSettings(ownerUserId?: string): Promise<AutoChatSettings[]> {
     const result = await this.database.query<AutoChatSettingsRow>(
       "SELECT * FROM auto_chat_settings WHERE enabled=1 AND mode<>'off' AND ($1::text IS NULL OR owner_user_id=$1) ORDER BY owner_user_id, account_id",
-      [ownerUserId ?? null]
+      [ownerUserId ?? null],
     );
     return result.rows.map(mapAutoChatSettings);
   }
 
-  async audit(action: string, targetType: string, targetId: string, result: string, details: object = {}): Promise<void> {
+  async audit(
+    action: string,
+    targetType: string,
+    targetId: string,
+    result: string,
+    details: object = {},
+  ): Promise<void> {
     await this.database.query(
       "INSERT INTO audit_logs(id,action,target_type,target_id,result,details_json,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)",
-      [randomUUID(), action, targetType, targetId, result, JSON.stringify(details), dbTime(now())]
+      [randomUUID(), action, targetType, targetId, result, JSON.stringify(details), dbTime(now())],
     );
   }
 }

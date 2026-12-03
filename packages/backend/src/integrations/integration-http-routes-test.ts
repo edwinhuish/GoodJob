@@ -25,27 +25,41 @@ const app = express();
 app.use(express.json());
 app.use("/api/integrations", integrationHttpRouter);
 const openApi = createOpenApiDocument(app) as {
-  paths: Record<string, Record<string, { requestBody?: { content?: Record<string, { schema?: Record<string, unknown> }> }; responses?: Record<string, unknown> }>>;
+  paths: Record<
+    string,
+    Record<
+      string,
+      {
+        requestBody?: { content?: Record<string, { schema?: Record<string, unknown> }> };
+        responses?: Record<string, unknown>;
+      }
+    >
+  >;
 };
 assert.ok(openApi.paths["/api/integrations/catalog"]?.get);
 assert.equal(
-  openApi.paths["/api/integrations/connectors/private"]?.post?.requestBody?.content?.["application/json"]?.schema?.additionalProperties,
-  false
+  openApi.paths["/api/integrations/connectors/private"]?.post?.requestBody?.content?.[
+    "application/json"
+  ]?.schema?.additionalProperties,
+  false,
 );
 assert.ok(openApi.paths["/api/integrations/connectors/private"]?.post?.responses?.["202"]);
 assert.ok(openApi.paths["/api/integrations/connectors/reviews"]?.get);
 assert.ok(openApi.paths["/api/integrations/connectors/{id}/review"]?.post);
 assert.equal(
-  openApi.paths["/api/integrations/connections"]?.post?.requestBody?.content?.["application/json"]?.schema?.additionalProperties,
-  false
+  openApi.paths["/api/integrations/connections"]?.post?.requestBody?.content?.["application/json"]
+    ?.schema?.additionalProperties,
+  false,
 );
 assert.ok(openApi.paths["/api/integrations/connections"]?.post?.responses?.["202"]);
 assert.ok(openApi.paths["/api/integrations/connections"]?.post?.responses?.["503"]);
 assert.ok(openApi.paths["/api/integrations/approvals/{id}/approve"]?.post?.responses?.["202"]);
 assert.ok(openApi.paths["/api/integrations/calls/{id}/reconcile"]?.post);
 assert.equal(
-  openApi.paths["/api/integrations/events/{id}/link-customer"]?.post?.requestBody?.content?.["application/json"]?.schema?.additionalProperties,
-  false
+  openApi.paths["/api/integrations/events/{id}/link-customer"]?.post?.requestBody?.content?.[
+    "application/json"
+  ]?.schema?.additionalProperties,
+  false,
 );
 assert.ok(openApi.paths["/api/integrations/microsoft/mail/messages"]?.get);
 assert.ok(openApi.paths["/api/integrations/microsoft/mail/send"]?.post?.responses?.["202"]);
@@ -55,12 +69,16 @@ assert.ok(openApi.paths["/api/integrations/google/mail/messages"]?.get);
 assert.ok(openApi.paths["/api/integrations/google/mail/send"]?.post?.responses?.["202"]);
 assert.ok(openApi.paths["/api/integrations/google/calendar/events"]?.post?.responses?.["202"]);
 assert.ok(openApi.paths["/api/integrations/google/business-calls/{id}"]?.get);
-assert.ok(openApi.paths["/api/integrations/webhooks/{connectorCode}/{connectionPublicId}"]?.post?.responses?.["202"]);
+assert.ok(
+  openApi.paths["/api/integrations/webhooks/{connectorCode}/{connectionPublicId}"]?.post
+    ?.responses?.["202"],
+);
 assert.ok(openApi.paths["/api/integrations/usage"]?.get);
 const server = app.listen(0, "127.0.0.1");
 await new Promise<void>((resolve) => server.once("listening", () => resolve()));
 const address = server.address();
-if (!address || typeof address === "string") throw new Error("integration HTTP test server failed to start");
+if (!address || typeof address === "string")
+  throw new Error("integration HTTP test server failed to start");
 const baseUrl = `http://127.0.0.1:${address.port}`;
 
 async function request(path: string, actor?: SessionUser, options: RequestInit = {}) {
@@ -69,10 +87,10 @@ async function request(path: string, actor?: SessionUser, options: RequestInit =
     headers: {
       "content-type": "application/json",
       ...(actor ? { authorization: `Bearer ${signToken(actor)}` } : {}),
-      ...(options.headers || {})
-    }
+      ...(options.headers || {}),
+    },
   });
-  return { response, body: await response.json().catch(() => ({})) as Record<string, unknown> };
+  return { response, body: (await response.json().catch(() => ({}))) as Record<string, unknown> };
 }
 
 const fakeService = {
@@ -85,7 +103,7 @@ const fakeService = {
     if (actor.role === "sales") {
       throw Object.assign(new Error("当前角色无权限审核工具"), {
         code: "INTEGRATION_PERMISSION_DENIED",
-        status: 403
+        status: 403,
       });
     }
     return { id: "tool_a", status: "active" };
@@ -94,7 +112,7 @@ const fakeService = {
     if (id === "foreign_connection") {
       throw Object.assign(new Error("连接不存在或无权访问"), {
         code: "INTEGRATION_CONNECTION_NOT_FOUND",
-        status: 404
+        status: 404,
       });
     }
     return { id };
@@ -108,7 +126,15 @@ const fakeService = {
   async dailyUsage(actor: SessionUser, usageDate: string) {
     assert.equal(actor.id, salesA.id);
     assert.equal(usageDate, "2026-08-07");
-    return [{ usageDate, teamId: actor.teamId, connectionId: "icx_usage", toolSnapshotId: "its_usage", callCount: 2 }];
+    return [
+      {
+        usageDate,
+        teamId: actor.teamId,
+        connectionId: "icx_usage",
+        toolSnapshotId: "its_usage",
+        callCount: 2,
+      },
+    ];
   },
   async receiveOAuthCallback(connectorCode: string, input: { state: string; code?: string }) {
     assert.equal(connectorCode, "fake-oauth-mcp");
@@ -118,7 +144,10 @@ const fakeService = {
   async validateWebhookEndpoint(connectorCode: string, publicId: string) {
     assert.equal(connectorCode, "microsoft-365");
     if (publicId !== `iwp_${"a".repeat(32)}`) {
-      throw Object.assign(new Error("Webhook 入口不存在或连接不可用"), { code: "INTEGRATION_WEBHOOK_NOT_FOUND", status: 404 });
+      throw Object.assign(new Error("Webhook 入口不存在或连接不可用"), {
+        code: "INTEGRATION_WEBHOOK_NOT_FOUND",
+        status: 404,
+      });
     }
     return { connectionId: "icx_webhook" };
   },
@@ -127,7 +156,7 @@ const fakeService = {
     assert.equal(input.webhookPublicId, `iwp_${"a".repeat(32)}`);
     assert.ok(input.rawBody.length > 0);
     return { accepted: 1, duplicateCount: 0, events: [{ eventId: "iev_http", duplicate: false }] };
-  }
+  },
 } as unknown as IntegrationControlPlaneService;
 
 try {
@@ -140,23 +169,33 @@ try {
   assert.equal(disabled.body.errorCode, "INTEGRATION_DISABLED");
 
   setIntegrationControlPlaneService(fakeService);
-  const callbackResponse = await fetch(`${baseUrl}/api/integrations/oauth/callback/fake-oauth-mcp?state=${"a".repeat(43)}&code=test-code`);
+  const callbackResponse = await fetch(
+    `${baseUrl}/api/integrations/oauth/callback/fake-oauth-mcp?state=${"a".repeat(43)}&code=test-code`,
+  );
   assert.equal(callbackResponse.status, 202);
   assert.match(await callbackResponse.text(), /授权已接收/u);
   assert.equal(callbackResponse.headers.get("x-frame-options"), "DENY");
-  const webhookValidation = await fetch(`${baseUrl}/api/integrations/webhooks/microsoft-365/iwp_${"a".repeat(32)}?validationToken=graph-validation-token`);
+  const webhookValidation = await fetch(
+    `${baseUrl}/api/integrations/webhooks/microsoft-365/iwp_${"a".repeat(32)}?validationToken=graph-validation-token`,
+  );
   assert.equal(webhookValidation.status, 200);
   assert.equal(await webhookValidation.text(), "graph-validation-token");
-  const webhookNotification = await request(`/api/integrations/webhooks/microsoft-365/iwp_${"a".repeat(32)}`, undefined, {
-    method: "POST",
-    body: JSON.stringify({ value: [{ id: "notification_001" }] })
-  });
+  const webhookNotification = await request(
+    `/api/integrations/webhooks/microsoft-365/iwp_${"a".repeat(32)}`,
+    undefined,
+    {
+      method: "POST",
+      body: JSON.stringify({ value: [{ id: "notification_001" }] }),
+    },
+  );
   assert.equal(webhookNotification.response.status, 202);
   assert.equal(webhookNotification.body.received, true);
-  const hiddenWebhook = await fetch(`${baseUrl}/api/integrations/webhooks/microsoft-365/iwp_${"b".repeat(32)}?validationToken=token`);
+  const hiddenWebhook = await fetch(
+    `${baseUrl}/api/integrations/webhooks/microsoft-365/iwp_${"b".repeat(32)}?validationToken=token`,
+  );
   assert.equal(hiddenWebhook.status, 404);
   const catalog = await request("/api/integrations/catalog", adminA, {
-    headers: { "x-request-id": "request_stage1_http" }
+    headers: { "x-request-id": "request_stage1_http" },
   });
   assert.equal(catalog.response.status, 200);
   assert.equal(catalog.body.requestId, "request_stage1_http");
@@ -170,8 +209,8 @@ try {
       riskLevel: 1,
       permissionCode: "company.read",
       fieldAllowlist: ["query"],
-      dailyCallLimit: 100
-    })
+      dailyCallLimit: 100,
+    }),
   });
   assert.equal(salesReview.response.status, 403);
   assert.equal(salesReview.body.errorCode, "INTEGRATION_PERMISSION_DENIED");
@@ -182,28 +221,42 @@ try {
 
   const invalid = await request("/api/integrations/connections", adminA, {
     method: "POST",
-    body: JSON.stringify({ connectorId: "icn_fake", scope: "team", unexpected: true })
+    body: JSON.stringify({ connectorId: "icn_fake", scope: "team", unexpected: true }),
   });
   assert.equal(invalid.response.status, 400);
   assert.equal(invalid.body.errorCode, "INTEGRATION_INPUT_INVALID");
 
   const invalidMail = await request("/api/integrations/microsoft/mail/send", salesA, {
     method: "POST",
-    body: JSON.stringify({ customerId: "customer_a", to: ["not-an-email"], subject: "Test", body: "Body" })
+    body: JSON.stringify({
+      customerId: "customer_a",
+      to: ["not-an-email"],
+      subject: "Test",
+      body: "Body",
+    }),
   });
   assert.equal(invalidMail.response.status, 400);
   assert.equal(invalidMail.body.errorCode, "INTEGRATION_INPUT_INVALID");
   const invalidGoogleMail = await request("/api/integrations/google/mail/send", salesA, {
     method: "POST",
-    body: JSON.stringify({ customerId: "customer_a", to: ["not-an-email"], subject: "Test", body: "Body" })
+    body: JSON.stringify({
+      customerId: "customer_a",
+      to: ["not-an-email"],
+      subject: "Test",
+      body: "Body",
+    }),
   });
   assert.equal(invalidGoogleMail.response.status, 400);
   assert.equal(invalidGoogleMail.body.errorCode, "INTEGRATION_INPUT_INVALID");
 
-  const linkedEvent = await request("/api/integrations/events/event_needs_match/link-customer", salesA, {
-    method: "POST",
-    body: JSON.stringify({ customerId: "customer_a" })
-  });
+  const linkedEvent = await request(
+    "/api/integrations/events/event_needs_match/link-customer",
+    salesA,
+    {
+      method: "POST",
+      body: JSON.stringify({ customerId: "customer_a" }),
+    },
+  );
   assert.equal(linkedEvent.response.status, 200);
   assert.equal((linkedEvent.body.data as Record<string, unknown>).writebackStatus, "completed");
   const usage = await request("/api/integrations/usage?date=2026-08-07", salesA);
@@ -214,22 +267,28 @@ try {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 }
 
-console.log(JSON.stringify({
-  ok: true,
-  anonymousRejected: true,
-  oauthCallbackPublicAndFrameBlocked: true,
-  webhookPublicAndVerified: true,
-  invalidWebhookHidden: true,
-  disabledReturns503: true,
-  salesReviewRejected: true,
-  crossTeamHidden: true,
-  invalidInputReturns400: true,
-  swaggerContractsPublished: true,
-  microsoftBusinessEndpointsDocumented: true,
-  googleWorkspaceBusinessEndpointsDocumented: true,
-  webhookManualLinkDocumentedAndMapped: true,
-  dailyUsageDocumentedAndMapped: true,
-  microsoftMailSchemaStrict: true,
-  googleMailSchemaStrict: true,
-  responseContractStable: true
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      anonymousRejected: true,
+      oauthCallbackPublicAndFrameBlocked: true,
+      webhookPublicAndVerified: true,
+      invalidWebhookHidden: true,
+      disabledReturns503: true,
+      salesReviewRejected: true,
+      crossTeamHidden: true,
+      invalidInputReturns400: true,
+      swaggerContractsPublished: true,
+      microsoftBusinessEndpointsDocumented: true,
+      googleWorkspaceBusinessEndpointsDocumented: true,
+      webhookManualLinkDocumentedAndMapped: true,
+      dailyUsageDocumentedAndMapped: true,
+      microsoftMailSchemaStrict: true,
+      googleMailSchemaStrict: true,
+      responseContractStable: true,
+    },
+    null,
+    2,
+  ),
+);

@@ -25,15 +25,18 @@ export const TRANSLATOR_SYSTEM_PROMPT = [
   "You are a professional B2B trade translator. Translate the user's text into the target language.",
   "Output the translation only: no preamble, no explanation, no notes, no quotes, no original text.",
   "Do not think step by step, do not deliberate, do not restate the request. Translate directly.",
-  "Keep names, numbers, currencies, dates, model numbers, URLs and line breaks exactly as they are, and keep the original tone."
+  "Keep names, numbers, currencies, dates, model numbers, URLs and line breaks exactly as they are, and keep the original tone.",
 ].join("\n");
 
 const mockTranslations = new Map<string, string>([
-  ["Hola, nos interesan 500 unidades. ¿Podrían compartir el precio FOB?", "您好，我们对 500 件产品感兴趣。可以提供 FOB 报价吗？"],
+  [
+    "Hola, nos interesan 500 unidades. ¿Podrían compartir el precio FOB?",
+    "您好，我们对 500 件产品感兴趣。可以提供 FOB 报价吗？",
+  ],
   ["Necesitamos muestras antes de confirmar el pedido.", "我们需要先收到样品，再确认订单。"],
   ["Could you confirm the lead time for the custom packaging?", "可以确认定制包装的交货周期吗？"],
   ["Can you send the latest catalog?", "可以发送最新的产品目录吗？"],
-  ["¿Cuál es la cantidad mínima de pedido?", "最小起订量是多少？"]
+  ["¿Cuál es la cantidad mínima de pedido?", "最小起订量是多少？"],
 ]);
 
 function normalizeLanguage(language: string): string {
@@ -43,7 +46,8 @@ function normalizeLanguage(language: string): string {
 export function detectLanguage(text: string): string {
   if (/[一-鿿]/u.test(text)) return "zh";
   if (/[а-яё]/iu.test(text)) return "ru";
-  if (/\b(hola|gracias|pedido|precio|muestras|necesitamos|cuál|pueden|podrían)\b/iu.test(text)) return "es";
+  if (/\b(hola|gracias|pedido|precio|muestras|necesitamos|cuál|pueden|podrían)\b/iu.test(text))
+    return "es";
   if (/\b(olá|obrigado|preço|pedido|amostras|vocês)\b/iu.test(text)) return "pt";
   if (/\b(bonjour|merci|prix|commande|échantillon)\b/iu.test(text)) return "fr";
   return "en";
@@ -59,8 +63,10 @@ function isTranslatable(text: string): boolean {
 
 function isPrivateAddress(address: string): boolean {
   if (address === "::1" || address === "0.0.0.0") return true;
-  if (address.startsWith("10.") || address.startsWith("127.") || address.startsWith("192.168.")) return true;
-  if (address.startsWith("169.254.") || address.startsWith("fc") || address.startsWith("fd")) return true;
+  if (address.startsWith("10.") || address.startsWith("127.") || address.startsWith("192.168."))
+    return true;
+  if (address.startsWith("169.254.") || address.startsWith("fc") || address.startsWith("fd"))
+    return true;
   const match = address.match(/^172\.(\d+)\./u);
   return Boolean(match && Number(match[1]) >= 16 && Number(match[1]) <= 31);
 }
@@ -70,7 +76,7 @@ export class TranslationService {
     private readonly repository: Repository,
     private readonly encryption: EncryptionService,
     private readonly realtime: RealtimeHub,
-    private readonly config: AppConfig
+    private readonly config: AppConfig,
   ) {}
 
   async processIncoming(message: ChatMessage): Promise<Translation | null> {
@@ -87,14 +93,22 @@ export class TranslationService {
     const ownerUserId = await this.repository.getMessageOwnerUserId(message.id);
     const preference = await this.repository.getTranslationPreference(ownerUserId ?? undefined);
     const sourceLanguage = message.sourceLanguage ?? detectLanguage(message.body);
-    if (normalizeLanguage(sourceLanguage) === normalizeLanguage(preference.targetLanguage)) return null;
+    if (normalizeLanguage(sourceLanguage) === normalizeLanguage(preference.targetLanguage))
+      return null;
     if (trigger === "automatic" && !preference.autoTranslate) return null;
     if (!preference.providerId) {
       if (trigger === "automatic") return null;
-      throw new DomainError("AI_PROVIDER_NOT_CONFIGURED", 409, "Configure an AI Provider before translating messages");
+      throw new DomainError(
+        "AI_PROVIDER_NOT_CONFIGURED",
+        409,
+        "Configure an AI Provider before translating messages",
+      );
     }
 
-    const profile = await this.repository.getAiProfile(preference.providerId, ownerUserId ?? undefined);
+    const profile = await this.repository.getAiProfile(
+      preference.providerId,
+      ownerUserId ?? undefined,
+    );
     if (!profile || !profile.enabled) throw new Error("AI Provider is unavailable");
 
     const pending = await this.repository.createPendingTranslation({
@@ -103,7 +117,7 @@ export class TranslationService {
       targetLanguage: preference.targetLanguage,
       profileId: profile.id,
       model: profile.model,
-      trigger
+      trigger,
     });
     if (pending.status === "translated") return pending;
 
@@ -118,9 +132,13 @@ export class TranslationService {
               profile.model,
               message.body,
               sourceLanguage,
-              preference.targetLanguage
+              preference.targetLanguage,
             );
-      const completed = await this.repository.completeTranslation(pending.id, result.text, result.tokenUsage);
+      const completed = await this.repository.completeTranslation(
+        pending.id,
+        result.text,
+        result.tokenUsage,
+      );
       this.realtime.publish("translation.completed", message.accountId, completed);
       return completed;
     } catch (error) {
@@ -138,7 +156,14 @@ export class TranslationService {
       const result =
         profile.kind === "mock"
           ? this.mockTranslate("Can you send the latest catalog?", "zh-CN")
-          : await this.openAiTranslate(profile.baseUrl, profile.apiKeyCipher, profile.model, "Hello", "en", "zh-CN");
+          : await this.openAiTranslate(
+              profile.baseUrl,
+              profile.apiKeyCipher,
+              profile.model,
+              "Hello",
+              "en",
+              "zh-CN",
+            );
       await this.repository.updateAiProfileTest(profile.id, "success", null);
       return { ok: true, text: result.text };
     } catch (error) {
@@ -148,18 +173,27 @@ export class TranslationService {
     }
   }
 
-  async completeStructuredJson(profileId: string, ownerUserId: string, system: string, user: string): Promise<{ content: string; model: string; tokenUsage: number }> {
+  async completeStructuredJson(
+    profileId: string,
+    ownerUserId: string,
+    system: string,
+    user: string,
+  ): Promise<{ content: string; model: string; tokenUsage: number }> {
     const profile = await this.repository.getAiProfile(profileId, ownerUserId);
     if (!profile || !profile.enabled) throw new Error("AI Provider is unavailable");
-    if (profile.kind !== "openai") throw new Error("Mock Provider cannot run commercial customer analysis");
+    if (profile.kind !== "openai")
+      throw new Error("Mock Provider cannot run commercial customer analysis");
     const result = await this.openAiChat(profile.baseUrl, profile.apiKeyCipher, profile.model, [
       { role: "system", content: system },
-      { role: "user", content: user }
+      { role: "user", content: user },
     ]);
     return { ...result, model: profile.model };
   }
 
-  private mockTranslate(text: string, targetLanguage: string): { text: string; tokenUsage: number } {
+  private mockTranslate(
+    text: string,
+    targetLanguage: string,
+  ): { text: string; tokenUsage: number } {
     const translated = mockTranslations.get(text) ?? `[${targetLanguage} 模拟译文] ${text}`;
     return { text: translated, tokenUsage: Math.ceil((text.length + translated.length) / 3) };
   }
@@ -170,17 +204,17 @@ export class TranslationService {
     model: string,
     text: string,
     sourceLanguage: string,
-    targetLanguage: string
+    targetLanguage: string,
   ): Promise<{ text: string; tokenUsage: number }> {
     const result = await this.openAiChat(baseUrl, apiKeyCipher, model, [
       {
         role: "system",
-        content: TRANSLATOR_SYSTEM_PROMPT
+        content: TRANSLATOR_SYSTEM_PROMPT,
       },
       {
         role: "user",
-        content: `Translate from ${sourceLanguage} to ${targetLanguage}:\n\n${text}`
-      }
+        content: `Translate from ${sourceLanguage} to ${targetLanguage}:\n\n${text}`,
+      },
     ]);
     return { text: result.content, tokenUsage: result.tokenUsage };
   }
@@ -189,7 +223,7 @@ export class TranslationService {
     baseUrl: string | null,
     apiKeyCipher: string | null,
     model: string,
-    messages: Array<{ role: "system" | "user"; content: string }>
+    messages: Array<{ role: "system" | "user"; content: string }>,
   ): Promise<{ content: string; tokenUsage: number }> {
     if (!baseUrl) throw new Error("AI Base URL is not configured");
     if (!apiKeyCipher) throw new Error("AI API Key is not configured");
@@ -199,14 +233,14 @@ export class TranslationService {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${apiKey}`
+        authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         model,
         temperature: 0,
-        messages
+        messages,
       }),
-      signal: AbortSignal.timeout(20_000)
+      signal: AbortSignal.timeout(20_000),
     });
     if (!response.ok) {
       const safeBody = (await response.text()).slice(0, 300);
@@ -223,15 +257,25 @@ export class TranslationService {
 
   private async validateEndpoint(baseUrl: string): Promise<string> {
     const url = new URL(baseUrl);
-    if (url.protocol !== "https:" && !(this.config.allowPrivateAiEndpoints && url.protocol === "http:")) {
+    if (
+      url.protocol !== "https:" &&
+      !(this.config.allowPrivateAiEndpoints && url.protocol === "http:")
+    ) {
       throw new Error("AI Base URL must use HTTPS");
     }
-    const addresses = isIP(url.hostname) ? [{ address: url.hostname }] : await lookup(url.hostname, { all: true });
-    if (!this.config.allowPrivateAiEndpoints && addresses.some((item) => isPrivateAddress(item.address))) {
+    const addresses = isIP(url.hostname)
+      ? [{ address: url.hostname }]
+      : await lookup(url.hostname, { all: true });
+    if (
+      !this.config.allowPrivateAiEndpoints &&
+      addresses.some((item) => isPrivateAddress(item.address))
+    ) {
       throw new Error("Private AI endpoints are disabled");
     }
     const normalized = url.toString().replace(/\/$/u, "");
     if (normalized.endsWith("/chat/completions")) return normalized;
-    return normalized.endsWith("/v1") ? `${normalized}/chat/completions` : `${normalized}/v1/chat/completions`;
+    return normalized.endsWith("/v1")
+      ? `${normalized}/chat/completions`
+      : `${normalized}/v1/chat/completions`;
   }
 }

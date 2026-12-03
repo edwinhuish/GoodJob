@@ -23,7 +23,7 @@ function redisConnectionOptions(redisUrl: string) {
     password: url.password ? decodeURIComponent(url.password) : undefined,
     db: Number(url.pathname.slice(1) || 0),
     tls: url.protocol === "rediss:" ? {} : undefined,
-    maxRetriesPerRequest: null as null
+    maxRetriesPerRequest: null as null,
   };
 }
 
@@ -40,14 +40,24 @@ export class BullMqIntegrationQueueDispatcher implements IntegrationQueueDispatc
   }
 
   async ready() {
-    await Promise.all([this.control.waitUntilReady(), this.toolCalls.waitUntilReady(), this.events.waitUntilReady()]);
+    await Promise.all([
+      this.control.waitUntilReady(),
+      this.toolCalls.waitUntilReady(),
+      this.events.waitUntilReady(),
+    ]);
   }
 
   async enqueueDiscovery(connectionId: string, mode: "initial" | "refresh") {
     await this.control.add(
       "discover",
       { kind: "discover", connectionId, mode },
-      { jobId: `discover-${connectionId}-${mode}`, removeOnComplete: 100, removeOnFail: 500, attempts: 3, backoff: { type: "exponential", delay: 1_000 } }
+      {
+        jobId: `discover-${connectionId}-${mode}`,
+        removeOnComplete: 100,
+        removeOnFail: 500,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 1_000 },
+      },
     );
   }
 
@@ -55,7 +65,13 @@ export class BullMqIntegrationQueueDispatcher implements IntegrationQueueDispatc
     await this.control.add(
       "oauth-prepare",
       { kind: "oauth-prepare", transactionId },
-      { jobId: `oauth-prepare-${transactionId}`, removeOnComplete: 100, removeOnFail: 500, attempts: 3, backoff: { type: "exponential", delay: 1_000 } }
+      {
+        jobId: `oauth-prepare-${transactionId}`,
+        removeOnComplete: 100,
+        removeOnFail: 500,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 1_000 },
+      },
     );
   }
 
@@ -63,7 +79,13 @@ export class BullMqIntegrationQueueDispatcher implements IntegrationQueueDispatc
     await this.control.add(
       "oauth-complete",
       { kind: "oauth-complete", transactionId },
-      { jobId: `oauth-complete-${transactionId}`, removeOnComplete: 100, removeOnFail: 500, attempts: 3, backoff: { type: "exponential", delay: 1_000 } }
+      {
+        jobId: `oauth-complete-${transactionId}`,
+        removeOnComplete: 100,
+        removeOnFail: 500,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 1_000 },
+      },
     );
   }
 
@@ -71,7 +93,13 @@ export class BullMqIntegrationQueueDispatcher implements IntegrationQueueDispatc
     await this.control.add(
       "credential-revoke",
       { kind: "credential-revoke", connectionId },
-      { jobId: `credential-revoke-${connectionId}`, removeOnComplete: 100, removeOnFail: 500, attempts: 3, backoff: { type: "exponential", delay: 1_000 } }
+      {
+        jobId: `credential-revoke-${connectionId}`,
+        removeOnComplete: 100,
+        removeOnFail: 500,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 1_000 },
+      },
     );
   }
 
@@ -79,7 +107,13 @@ export class BullMqIntegrationQueueDispatcher implements IntegrationQueueDispatc
     await this.control.add(
       "disconnect",
       { kind: "disconnect", connectionId },
-      { jobId: `disconnect-${connectionId}`, removeOnComplete: 100, removeOnFail: 500, attempts: 5, backoff: { type: "exponential", delay: 2_000 } }
+      {
+        jobId: `disconnect-${connectionId}`,
+        removeOnComplete: 100,
+        removeOnFail: 500,
+        attempts: 5,
+        backoff: { type: "exponential", delay: 2_000 },
+      },
     );
   }
 
@@ -88,7 +122,13 @@ export class BullMqIntegrationQueueDispatcher implements IntegrationQueueDispatc
     await this.control.add(
       "webhook-sync",
       { kind: "webhook-sync", connectionId },
-      { jobId: `webhook-sync-${connectionId}-${bucket}`, removeOnComplete: 100, removeOnFail: 500, attempts: 5, backoff: { type: "exponential", delay: 2_000 } }
+      {
+        jobId: `webhook-sync-${connectionId}-${bucket}`,
+        removeOnComplete: 100,
+        removeOnFail: 500,
+        attempts: 5,
+        backoff: { type: "exponential", delay: 2_000 },
+      },
     );
   }
 
@@ -96,7 +136,7 @@ export class BullMqIntegrationQueueDispatcher implements IntegrationQueueDispatc
     await this.control.add(
       "terminate",
       { kind: "terminate", connectionId },
-      { jobId: `terminate-${connectionId}`, removeOnComplete: 100, removeOnFail: 500, attempts: 3 }
+      { jobId: `terminate-${connectionId}`, removeOnComplete: 100, removeOnFail: 500, attempts: 3 },
     );
   }
 
@@ -104,7 +144,7 @@ export class BullMqIntegrationQueueDispatcher implements IntegrationQueueDispatc
     await this.toolCalls.add(
       "read-tool",
       { callId },
-      { jobId: callId, removeOnComplete: 500, removeOnFail: 1_000, attempts: 1 }
+      { jobId: callId, removeOnComplete: 500, removeOnFail: 1_000, attempts: 1 },
     );
   }
 
@@ -112,7 +152,13 @@ export class BullMqIntegrationQueueDispatcher implements IntegrationQueueDispatc
     await this.events.add(
       "webhook-event",
       { eventId },
-      { jobId: eventId, removeOnComplete: 500, removeOnFail: 1_000, attempts: 5, backoff: { type: "exponential", delay: 2_000 } }
+      {
+        jobId: eventId,
+        removeOnComplete: 500,
+        removeOnFail: 1_000,
+        attempts: 5,
+        backoff: { type: "exponential", delay: 2_000 },
+      },
     );
   }
 

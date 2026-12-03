@@ -7,14 +7,8 @@ export function loadLocalEnv() {
   const projectRoot = resolve(currentDir, "../..");
   const requested = String(process.env.GOODJOB_ENV_FILE || "").trim();
   const candidates = requested
-    ? [
-        resolve(projectRoot, requested),
-        resolve(process.cwd(), requested)
-      ]
-    : [
-        resolve(projectRoot, ".env"),
-        resolve(process.cwd(), ".env")
-      ];
+    ? [resolve(projectRoot, requested), resolve(process.cwd(), requested)]
+    : [resolve(projectRoot, ".env"), resolve(process.cwd(), ".env")];
   const envPath = candidates.find((path) => existsSync(path));
   if (requested && !envPath) {
     throw new Error(`指定的环境配置不存在：${requested}`);

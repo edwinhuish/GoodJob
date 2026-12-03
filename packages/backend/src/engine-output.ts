@@ -45,13 +45,20 @@ function hasContent(value: unknown): boolean {
  * 否则整份结果会因为多了一层壳而「一条都显示不出来」。
  * 只在顶层确实没有业务字段时才下钻，避免把本来就叫 data 的业务字段误剥。
  */
-export function unwrapEnginePayload(parsed: unknown, probeKeys: readonly string[] = [], depth = 2): Record<string, unknown> {
-  let current = parsed && typeof parsed === "object" && !Array.isArray(parsed)
-    ? parsed as Record<string, unknown>
-    : {};
+export function unwrapEnginePayload(
+  parsed: unknown,
+  probeKeys: readonly string[] = [],
+  depth = 2,
+): Record<string, unknown> {
+  let current =
+    parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
   for (let level = 0; level < depth; level += 1) {
     if (probeKeys.some((key) => hasContent(current[key]))) return current;
-    const envelope = ENVELOPE_KEYS.map((key) => current[key]).find((value) => value && typeof value === "object" && !Array.isArray(value));
+    const envelope = ENVELOPE_KEYS.map((key) => current[key]).find(
+      (value) => value && typeof value === "object" && !Array.isArray(value),
+    );
     if (!envelope) return current;
     current = envelope as Record<string, unknown>;
   }
@@ -75,7 +82,11 @@ export function textFromUnknown(value: unknown, limit = 500): string {
   return "";
 }
 
-export function readText(record: Record<string, unknown>, keys: readonly string[], limit = 500): string {
+export function readText(
+  record: Record<string, unknown>,
+  keys: readonly string[],
+  limit = 500,
+): string {
   return textFromUnknown(pickRaw(record, keys), limit);
 }
 
@@ -83,7 +94,11 @@ export function readText(record: Record<string, unknown>, keys: readonly string[
  * 多行文本：只去掉首尾空白，**保留内部换行**。
  * 邮件正文、背调摘要这类内容用 readText 会被压成一行——段落结构是内容的一部分，不能压。
  */
-export function readBlockText(record: Record<string, unknown>, keys: readonly string[], limit = 6000): string {
+export function readBlockText(
+  record: Record<string, unknown>,
+  keys: readonly string[],
+  limit = 6000,
+): string {
   const value = pickRaw(record, keys);
   if (typeof value !== "string") return textFromUnknown(value, limit);
   return value.replace(/^[\s\u3000]+|[\s\u3000]+$/gu, "").slice(0, limit);
@@ -93,7 +108,12 @@ export function readBlockText(record: Record<string, unknown>, keys: readonly st
  * 整数读取：数字与数字字符串都收，非法值返回 null。
  * 模型把 `relevance` 写成 "85%"、"85 分" 是常态，所以取首个数字串而不是整体 Number()。
  */
-export function readInt(record: Record<string, unknown>, keys: readonly string[], min: number, max: number): number | null {
+export function readInt(
+  record: Record<string, unknown>,
+  keys: readonly string[],
+  min: number,
+  max: number,
+): number | null {
   const value = pickRaw(record, keys);
   let numeric: number | null = null;
   if (typeof value === "number" && Number.isFinite(value)) numeric = value;
@@ -109,7 +129,12 @@ export function readInt(record: Record<string, unknown>, keys: readonly string[]
 }
 
 /** 数值读取（不取整），用于 0-1 之间的置信度这类字段 */
-export function readNumber(record: Record<string, unknown>, keys: readonly string[], min: number, max: number): number | null {
+export function readNumber(
+  record: Record<string, unknown>,
+  keys: readonly string[],
+  min: number,
+  max: number,
+): number | null {
   const value = pickRaw(record, keys);
   let numeric: number | null = null;
   if (typeof value === "number" && Number.isFinite(value)) numeric = value;
@@ -126,7 +151,11 @@ export function readNumber(record: Record<string, unknown>, keys: readonly strin
 
 function parseJsonArray(value: unknown): unknown[] | null {
   if (typeof value !== "string") return null;
-  const text = value.trim().replace(/^```(?:json)?/iu, "").replace(/```$/u, "").trim();
+  const text = value
+    .trim()
+    .replace(/^```(?:json)?/iu, "")
+    .replace(/```$/u, "")
+    .trim();
   if (!text.startsWith("[")) return null;
   try {
     const parsed = JSON.parse(text) as unknown;
@@ -143,7 +172,10 @@ export function toArray(value: unknown): unknown[] {
   if (fromJson) return fromJson;
   if (typeof value === "string") {
     // 常见的「一行一条」写法：模型偶尔用换行或分号代替 JSON 数组
-    const lines = value.split(/\r?\n|；|;/u).map((line) => line.trim()).filter(Boolean);
+    const lines = value
+      .split(/\r?\n|；|;/u)
+      .map((line) => line.trim())
+      .filter(Boolean);
     return lines.length > 1 ? lines : hasContent(value) ? [value] : [];
   }
   if (value && typeof value === "object") {
@@ -165,13 +197,24 @@ export function readTextList(
   record: Record<string, unknown>,
   keys: readonly string[],
   limit: number,
-  maxLen = 400
+  maxLen = 400,
 ): string[] {
   return toArray(pickRaw(record, keys))
     .flatMap((item) => {
       if (typeof item === "string") return [textFromUnknown(item, maxLen)].filter(Boolean);
       if (item && typeof item === "object") {
-        const nested = textFromUnknown(pickRaw(item as Record<string, unknown>, ["text", "value", "label", "name", "title", "description", "detail"]), maxLen);
+        const nested = textFromUnknown(
+          pickRaw(item as Record<string, unknown>, [
+            "text",
+            "value",
+            "label",
+            "name",
+            "title",
+            "description",
+            "detail",
+          ]),
+          maxLen,
+        );
         return nested ? [nested] : [];
       }
       return [];
@@ -180,9 +223,14 @@ export function readTextList(
 }
 
 /** 对象数组读取：元素不是对象就直接丢弃（调用方逐条再校验）。 */
-export function readRecordList(record: Record<string, unknown>, keys: readonly string[]): Record<string, unknown>[] {
-  return toArray(pickRaw(record, keys))
-    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item));
+export function readRecordList(
+  record: Record<string, unknown>,
+  keys: readonly string[],
+): Record<string, unknown>[] {
+  return toArray(pickRaw(record, keys)).filter(
+    (item): item is Record<string, unknown> =>
+      Boolean(item) && typeof item === "object" && !Array.isArray(item),
+  );
 }
 
 /**
@@ -198,7 +246,11 @@ export function splitByLimit<T>(items: T[], limit: number): { primary: T[]; over
 
 /** 枚举值收敛：不认的值一律回落到默认值，避免前端拿到未知状态渲染空白。 */
 /** 合法 http(s) 链接才算数；其余返回空串（前端拿空串会退化成纯文本，不会渲染成坏链接）。 */
-export function readUrl(record: Record<string, unknown>, keys: readonly string[], limit = 600): string {
+export function readUrl(
+  record: Record<string, unknown>,
+  keys: readonly string[],
+  limit = 600,
+): string {
   const value = textFromUnknown(pickRaw(record, keys), limit);
   return /^https?:\/\//iu.test(value) ? value : "";
 }

@@ -6,7 +6,7 @@ import {
   evaluateFileAccess,
   sanitizeOriginalName,
   safeStoragePath,
-  sniffFileType
+  sniffFileType,
 } from "./file-storage.js";
 
 let passed = 0;
@@ -25,14 +25,20 @@ const bufferOf = (...bytes: number[]) => Buffer.from(bytes);
 const ascii = (value: string) => Buffer.from(value, "latin1");
 
 check("PDF 按魔数识别，不信任扩展名（.pdf.txt 也是 PDF）", () => {
-  const result = sniffFileType(Buffer.concat([ascii("%PDF-1.7"), Buffer.from("\n")]), "invoice.pdf.txt");
+  const result = sniffFileType(
+    Buffer.concat([ascii("%PDF-1.7"), Buffer.from("\n")]),
+    "invoice.pdf.txt",
+  );
   assert.equal(result?.ext, "pdf");
   assert.equal(result?.mime, "application/pdf");
 });
 
 check("JPEG / PNG / WEBP / HEIC 都能认出来", () => {
   assert.equal(sniffFileType(bufferOf(0xff, 0xd8, 0xff, 0xe0), "a.jpg")?.ext, "jpg");
-  assert.equal(sniffFileType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), "a.png")?.ext, "png");
+  assert.equal(
+    sniffFileType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), "a.png")?.ext,
+    "png",
+  );
   const webp = Buffer.concat([ascii("RIFF"), bufferOf(0, 0, 0, 0), ascii("WEBPVP8 ")]);
   assert.equal(sniffFileType(webp, "a.webp")?.ext, "webp");
   const heic = Buffer.concat([bufferOf(0, 0, 0, 0x18), ascii("ftypheic"), Buffer.alloc(8)]);
@@ -103,7 +109,7 @@ const baseFile = {
   ownerId: "u_sales_a",
   teamId: "t1",
   createdBy: "u_sales_a",
-  legalHold: false
+  legalHold: false,
 };
 const userA = { id: "u_sales_a", role: "sales", teamId: "t1" };
 const userB = { id: "u_sales_b", role: "sales", teamId: "t1" };
@@ -126,7 +132,7 @@ check("inherit + 匿名：没有引用时别人看不到（台账孤儿只属于
 check("inherit 并集：任一关联业务可见即可见", () => {
   const refs = [
     { ownerId: "u_sales_b", teamId: "t1" },
-    { ownerId: "u_sales_c", teamId: "t1" }
+    { ownerId: "u_sales_c", teamId: "t1" },
   ];
   const canSee = (ownerId: string) => ownerId === "u_sales_c";
   const decision = evaluateFileAccess(userB, baseFile, refs, { ...baseOptions, canSee });
@@ -137,7 +143,7 @@ check("inherit 并集：任一关联业务可见即可见", () => {
 check("inherit 并集不因「有一个不可见」而整体拒绝", () => {
   const refs = [
     { ownerId: "u_sales_c", teamId: "t1" },
-    { ownerId: "u_sales_d", teamId: "t1" }
+    { ownerId: "u_sales_d", teamId: "t1" },
   ];
   const canSee = (ownerId: string) => ownerId === "u_sales_c";
   assert.equal(evaluateFileAccess(userB, baseFile, refs, { ...baseOptions, canSee }).ok, true);
@@ -169,15 +175,22 @@ check("manage 动作：只有本人或管理员通过，普通同事即使能看
   const viewer = evaluateFileAccess(userB, baseFile, [{ ownerId: "u_sales_b", teamId: "t1" }], {
     ...baseOptions,
     canSee: () => true,
-    action: "manage"
+    action: "manage",
   });
   assert.equal(viewer.ok, false);
-  assert.equal(evaluateFileAccess(userA, baseFile, [], { ...baseOptions, action: "manage" }).ok, true);
+  assert.equal(
+    evaluateFileAccess(userA, baseFile, [], { ...baseOptions, action: "manage" }).ok,
+    true,
+  );
 });
 
 check("管理员不受 visibility 限制，但 private 也不会漏给普通同事", () => {
   const file = { ...baseFile, visibility: "private" as const };
-  assert.equal(evaluateFileAccess(manager, file, [], baseOptions).ok, false, "经理不是文件管理员，不能看他人私件");
+  assert.equal(
+    evaluateFileAccess(manager, file, [], baseOptions).ok,
+    false,
+    "经理不是文件管理员，不能看他人私件",
+  );
   assert.equal(evaluateFileAccess(manager, file, [], { ...baseOptions, isAdmin: true }).ok, true);
 });
 

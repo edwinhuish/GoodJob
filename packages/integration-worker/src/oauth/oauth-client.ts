@@ -5,9 +5,13 @@ import {
   startAuthorization,
   type AuthorizationServerMetadata,
   type OAuthClientInformationMixed,
-  type OAuthTokens
+  type OAuthTokens,
 } from "@modelcontextprotocol/client";
-import { createValidatedFetch, validateMcpEndpoint, type EndpointPolicy } from "../network-policy.js";
+import {
+  createValidatedFetch,
+  validateMcpEndpoint,
+  type EndpointPolicy,
+} from "../network-policy.js";
 import type { WorkerConnectorManifest } from "../repository.js";
 import type { OAuthTransactionContext, StoredOAuthCredential } from "./oauth-types.js";
 
@@ -22,8 +26,9 @@ function endpointPolicy(manifest: WorkerConnectorManifest): EndpointPolicy {
   return {
     allowedHosts: manifest.approvedHosts,
     allowedPorts: manifest.allowedPorts,
-    allowInsecureLoopback: process.env.NODE_ENV === "test" && manifest.allowInsecureLoopback === true,
-    maxRedirects: 2
+    allowInsecureLoopback:
+      process.env.NODE_ENV === "test" && manifest.allowInsecureLoopback === true,
+    maxRedirects: 2,
   };
 }
 
@@ -41,13 +46,18 @@ function clientInformation(manifest: WorkerConnectorManifest): OAuthClientInform
   return {
     client_id: oauth.clientId,
     ...(clientSecret ? { client_secret: clientSecret } : {}),
-    token_endpoint_auth_method: clientSecret ? "client_secret_post" : "none"
+    token_endpoint_auth_method: clientSecret ? "client_secret_post" : "none",
   } as OAuthClientInformationMixed;
 }
 
 function validateResourceBinding(resourceUri: string, discoveredResource?: string) {
-  if (discoveredResource && canonicalResource(discoveredResource) !== canonicalResource(resourceUri)) {
-    throw new Error("INTEGRATION_OAUTH_RESOURCE_MISMATCH: OAuth protected resource 与连接器目标不一致");
+  if (
+    discoveredResource &&
+    canonicalResource(discoveredResource) !== canonicalResource(resourceUri)
+  ) {
+    throw new Error(
+      "INTEGRATION_OAUTH_RESOURCE_MISMATCH: OAuth protected resource 与连接器目标不一致",
+    );
   }
 }
 
@@ -56,7 +66,10 @@ function validateJwtAudience(accessToken: string, resourceUri: string) {
   if (parts.length !== 3) return;
   let payload: Record<string, unknown>;
   try {
-    payload = JSON.parse(Buffer.from(parts[1]!, "base64url").toString("utf8")) as Record<string, unknown>;
+    payload = JSON.parse(Buffer.from(parts[1]!, "base64url").toString("utf8")) as Record<
+      string,
+      unknown
+    >;
   } catch {
     throw new Error("INTEGRATION_OAUTH_TOKEN_INVALID: JWT access token 无法解析");
   }
@@ -65,11 +78,17 @@ function validateJwtAudience(accessToken: string, resourceUri: string) {
   const resource = new URL(resourceUri);
   const accepted = new Set([canonicalResource(resource), resource.origin]);
   if (!audience.some((value) => accepted.has(canonicalResource(value)))) {
-    throw new Error("INTEGRATION_OAUTH_RESOURCE_MISMATCH: access token audience 不属于目标 MCP 资源");
+    throw new Error(
+      "INTEGRATION_OAUTH_RESOURCE_MISMATCH: access token audience 不属于目标 MCP 资源",
+    );
   }
 }
 
-function validateJwtAudienceForManifest(accessToken: string, resourceUri: string, manifest: WorkerConnectorManifest) {
+function validateJwtAudienceForManifest(
+  accessToken: string,
+  resourceUri: string,
+  manifest: WorkerConnectorManifest,
+) {
   const acceptedAudiences = manifest.oauth?.acceptedAudiences || [];
   if (!acceptedAudiences.length) {
     validateJwtAudience(accessToken, resourceUri);
@@ -79,14 +98,19 @@ function validateJwtAudienceForManifest(accessToken: string, resourceUri: string
   if (parts.length !== 3) return;
   let payload: Record<string, unknown>;
   try {
-    payload = JSON.parse(Buffer.from(parts[1]!, "base64url").toString("utf8")) as Record<string, unknown>;
+    payload = JSON.parse(Buffer.from(parts[1]!, "base64url").toString("utf8")) as Record<
+      string,
+      unknown
+    >;
   } catch {
     throw new Error("INTEGRATION_OAUTH_TOKEN_INVALID: JWT access token 无法解析");
   }
   if (!payload.aud) return;
   const audience = Array.isArray(payload.aud) ? payload.aud.map(String) : [String(payload.aud)];
   if (!audience.some((value) => acceptedAudiences.includes(value))) {
-    throw new Error("INTEGRATION_OAUTH_RESOURCE_MISMATCH: access token audience 不属于连接器固定资源");
+    throw new Error(
+      "INTEGRATION_OAUTH_RESOURCE_MISMATCH: access token audience 不属于连接器固定资源",
+    );
   }
 }
 
@@ -100,13 +124,19 @@ async function fixedOidcMetadata(manifest: WorkerConnectorManifest, fetchFn: typ
   const response = await fetchFn(oauth.metadataUrl, { headers: { accept: "application/json" } });
   if (!response.ok) {
     await response.text().catch(() => "");
-    throw new Error(`INTEGRATION_OAUTH_METADATA_INVALID: OIDC metadata 获取失败 (${response.status})`);
+    throw new Error(
+      `INTEGRATION_OAUTH_METADATA_INVALID: OIDC metadata 获取失败 (${response.status})`,
+    );
   }
-  const metadata = await response.json() as AuthorizationServerMetadata;
+  const metadata = (await response.json()) as AuthorizationServerMetadata;
   if (!metadata?.authorization_endpoint || !metadata.token_endpoint || !metadata.issuer) {
     throw new Error("INTEGRATION_OAUTH_METADATA_INVALID: 授权服务器 metadata 不完整");
   }
-  for (const endpoint of [metadata.authorization_endpoint, metadata.token_endpoint, String((metadata as Record<string, unknown>).userinfo_endpoint || "")].filter(Boolean)) {
+  for (const endpoint of [
+    metadata.authorization_endpoint,
+    metadata.token_endpoint,
+    String((metadata as Record<string, unknown>).userinfo_endpoint || ""),
+  ].filter(Boolean)) {
     await validateMcpEndpoint(endpoint, endpointPolicy(manifest));
   }
   return { metadata, authorizationServerUrl: oauth.authorizationServerUrl };
@@ -117,17 +147,18 @@ async function accountSummary(
   tokens: OAuthTokens,
   fetchFn: typeof fetch,
   issuer: string,
-  resourceUri: string
+  resourceUri: string,
 ) {
   const endpoint = String((metadata as Record<string, unknown>).userinfo_endpoint || "");
   let profile: Record<string, unknown> = {};
   if (endpoint) {
     const response = await fetchFn(endpoint, {
-      headers: { authorization: `Bearer ${tokens.access_token}`, accept: "application/json" }
+      headers: { authorization: `Bearer ${tokens.access_token}`, accept: "application/json" },
     });
     if (response.ok) {
       const value = await response.json();
-      if (value && typeof value === "object" && !Array.isArray(value)) profile = value as Record<string, unknown>;
+      if (value && typeof value === "object" && !Array.isArray(value))
+        profile = value as Record<string, unknown>;
     } else {
       await response.text().catch(() => "");
     }
@@ -139,9 +170,11 @@ async function accountSummary(
       id: String(profile.sub || ""),
       name: String(profile.name || profile.preferred_username || ""),
       email: String(profile.email || ""),
-      organization: String(profile.organization || profile.hd || profile.tenant || "")
+      organization: String(profile.organization || profile.hd || profile.tenant || ""),
     },
-    grantedScopes: String(tokens.scope || "").split(/\s+/u).filter(Boolean)
+    grantedScopes: String(tokens.scope || "")
+      .split(/\s+/u)
+      .filter(Boolean),
   };
 }
 
@@ -154,9 +187,10 @@ export interface PreparedAuthorization {
 export async function prepareOAuthAuthorization(
   manifest: WorkerConnectorManifest,
   context: OAuthTransactionContext,
-  redirectUri: string
+  redirectUri: string,
 ): Promise<PreparedAuthorization> {
-  if (manifest.authentication !== "oauth2") throw new Error("INTEGRATION_OAUTH_NOT_SUPPORTED: 连接器不使用 OAuth");
+  if (manifest.authentication !== "oauth2")
+    throw new Error("INTEGRATION_OAUTH_NOT_SUPPORTED: 连接器不使用 OAuth");
   const policy = endpointPolicy(manifest);
   const endpoint = await validateMcpEndpoint(manifest.endpoint, policy);
   const fetchFn = createValidatedFetch(policy);
@@ -167,8 +201,10 @@ export async function prepareOAuthAuthorization(
   if (!metadata?.authorization_endpoint || !metadata.token_endpoint) {
     throw new Error("INTEGRATION_OAUTH_METADATA_INVALID: 授权服务器 metadata 不完整");
   }
-  if (serverInfo) validateResourceBinding(context.resourceUri, serverInfo.resourceMetadata?.resource);
-  const authorizationServerUrl = fixed?.authorizationServerUrl || serverInfo!.authorizationServerUrl;
+  if (serverInfo)
+    validateResourceBinding(context.resourceUri, serverInfo.resourceMetadata?.resource);
+  const authorizationServerUrl =
+    fixed?.authorizationServerUrl || serverInfo!.authorizationServerUrl;
   const issuer = metadata.issuer || authorizationServerUrl;
   const resource = manifest.oauth?.useResourceParameter === false ? undefined : endpoint;
   const started = await startAuthorization(authorizationServerUrl, {
@@ -177,7 +213,7 @@ export async function prepareOAuthAuthorization(
     redirectUrl: redirectUri,
     scope: context.requestedScopes.join(" ") || undefined,
     state: context.state,
-    ...(resource ? { resource } : {})
+    ...(resource ? { resource } : {}),
   });
   await validateMcpEndpoint(started.authorizationUrl, policy);
   started.authorizationUrl.searchParams.set("nonce", context.nonce);
@@ -191,17 +227,22 @@ export async function prepareOAuthAuthorization(
       codeVerifier: started.codeVerifier,
       authorizationServerUrl,
       issuer,
-      metadata: metadata as unknown as Record<string, unknown>
-    }
+      metadata: metadata as unknown as Record<string, unknown>,
+    },
   };
 }
 
 export async function exchangeOAuthCode(
   manifest: WorkerConnectorManifest,
   context: OAuthTransactionContext,
-  redirectUri: string
+  redirectUri: string,
 ) {
-  if (!context.authorizationCode || !context.codeVerifier || !context.authorizationServerUrl || !context.metadata) {
+  if (
+    !context.authorizationCode ||
+    !context.codeVerifier ||
+    !context.authorizationServerUrl ||
+    !context.metadata
+  ) {
     throw new Error("INTEGRATION_OAUTH_STATE_INVALID: 授权事务缺少代码交换上下文");
   }
   const policy = endpointPolicy(manifest);
@@ -214,8 +255,10 @@ export async function exchangeOAuthCode(
     iss: context.callbackIssuer || undefined,
     codeVerifier: context.codeVerifier,
     redirectUri,
-    ...(manifest.oauth?.useResourceParameter === false ? {} : { resource: new URL(context.resourceUri) }),
-    fetchFn
+    ...(manifest.oauth?.useResourceParameter === false
+      ? {}
+      : { resource: new URL(context.resourceUri) }),
+    fetchFn,
   });
   validateJwtAudienceForManifest(tokens.access_token, context.resourceUri, manifest);
   const issuer = metadata.issuer || context.issuer || context.authorizationServerUrl;
@@ -227,12 +270,15 @@ export async function exchangeOAuthCode(
     resourceUri: context.resourceUri,
     clientId: manifest.oauth!.clientId,
     scopes: context.requestedScopes,
-    metadata: context.metadata
+    metadata: context.metadata,
   };
   return { credential, accountSummary: summary };
 }
 
-export async function refreshOAuthCredential(manifest: WorkerConnectorManifest, credential: StoredOAuthCredential) {
+export async function refreshOAuthCredential(
+  manifest: WorkerConnectorManifest,
+  credential: StoredOAuthCredential,
+) {
   const refreshToken = credential.tokens.refresh_token;
   if (!refreshToken) throw new Error("invalid_grant: OAuth 凭据没有 refresh token");
   const fetchFn = createValidatedFetch(endpointPolicy(manifest));
@@ -240,14 +286,19 @@ export async function refreshOAuthCredential(manifest: WorkerConnectorManifest, 
     metadata: credential.metadata as unknown as AuthorizationServerMetadata,
     clientInformation: clientInformation(manifest),
     refreshToken,
-    ...(manifest.oauth?.useResourceParameter === false ? {} : { resource: new URL(credential.resourceUri) }),
-    fetchFn
+    ...(manifest.oauth?.useResourceParameter === false
+      ? {}
+      : { resource: new URL(credential.resourceUri) }),
+    fetchFn,
   });
   validateJwtAudienceForManifest(tokens.access_token, credential.resourceUri, manifest);
   return { ...credential, tokens } satisfies StoredOAuthCredential;
 }
 
-export async function revokeOAuthCredential(manifest: WorkerConnectorManifest, credential: StoredOAuthCredential) {
+export async function revokeOAuthCredential(
+  manifest: WorkerConnectorManifest,
+  credential: StoredOAuthCredential,
+) {
   const metadata = credential.metadata as Record<string, unknown>;
   const endpoint = String(metadata.revocation_endpoint || "");
   if (!endpoint) return { remoteRevocationSupported: false };
@@ -256,13 +307,13 @@ export async function revokeOAuthCredential(manifest: WorkerConnectorManifest, c
   const body = new URLSearchParams({
     token,
     token_type_hint: credential.tokens.refresh_token ? "refresh_token" : "access_token",
-    client_id: String(client.client_id || "")
+    client_id: String(client.client_id || ""),
   });
   if (client.client_secret) body.set("client_secret", String(client.client_secret));
   const response = await createValidatedFetch(endpointPolicy(manifest))(endpoint, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-    body
+    body,
   });
   if (!response.ok) {
     await response.text().catch(() => "");
@@ -274,10 +325,14 @@ export async function revokeOAuthCredential(manifest: WorkerConnectorManifest, c
 
 export function oauthCredentialExpiresAt(tokens: OAuthTokens) {
   const seconds = Number(tokens.expires_in || 0);
-  return Number.isFinite(seconds) && seconds > 0 ? new Date(Date.now() + seconds * 1_000).toISOString() : null;
+  return Number.isFinite(seconds) && seconds > 0
+    ? new Date(Date.now() + seconds * 1_000).toISOString()
+    : null;
 }
 
 export function isInvalidGrant(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  return /invalid_grant|refresh token.*(?:invalid|expired|revoked)|unauthorized_client/iu.test(message);
+  return /invalid_grant|refresh token.*(?:invalid|expired|revoked)|unauthorized_client/iu.test(
+    message,
+  );
 }

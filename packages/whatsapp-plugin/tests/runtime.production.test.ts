@@ -23,7 +23,7 @@ describe("production runtime boundaries", () => {
       enableDemoProvider: false,
       autoMigrate: true,
       officialOnly: true,
-      allowPrivateAiEndpoints: false
+      allowPrivateAiEndpoints: false,
     });
   }, 30_000);
 
@@ -32,9 +32,17 @@ describe("production runtime boundaries", () => {
   });
 
   it("reports liveness, real database readiness, and safe capabilities", async () => {
-    const live = await request(runtime.app).get("/api/health/live").set("x-request-id", "runtime-live-1").expect(200);
+    const live = await request(runtime.app)
+      .get("/api/health/live")
+      .set("x-request-id", "runtime-live-1")
+      .expect(200);
     expect(live.headers["x-request-id"]).toBe("runtime-live-1");
-    expect(live.body).toMatchObject({ status: "ok", live: true, shuttingDown: false, demoProviderEnabled: false });
+    expect(live.body).toMatchObject({
+      status: "ok",
+      live: true,
+      shuttingDown: false,
+      demoProviderEnabled: false,
+    });
 
     const ready = await request(runtime.app).get("/api/health/ready").expect(200);
     expect(ready.body).toMatchObject({ status: "ready", ready: true, database: "pglite" });
@@ -45,7 +53,7 @@ describe("production runtime boundaries", () => {
     expect(capabilities.body).toEqual({
       demoProviderEnabled: false,
       officialOnly: true,
-      providers: { demo: false, baileys: false, meta: true }
+      providers: { demo: false, baileys: false, meta: true },
     });
   });
 
@@ -62,8 +70,13 @@ describe("production runtime boundaries", () => {
       .expect(403);
     expect(preference.body).toMatchObject({ code: "UNOFFICIAL_PROVIDER_DISABLED" });
 
-    const residual = await runtime.repository.createAccount({ name: "Residual Baileys", provider: "baileys" });
-    const connect = await request(runtime.app).post(`/api/v1/accounts/${residual.id}/connect`).expect(403);
+    const residual = await runtime.repository.createAccount({
+      name: "Residual Baileys",
+      provider: "baileys",
+    });
+    const connect = await request(runtime.app)
+      .post(`/api/v1/accounts/${residual.id}/connect`)
+      .expect(403);
     expect(connect.body).toMatchObject({ code: "UNOFFICIAL_PROVIDER_DISABLED" });
 
     // 通道开关只约束「使用」，不约束「清理」。环境从允许非官方切到 officialOnly 之后，
@@ -71,14 +84,19 @@ describe("production runtime boundaries", () => {
     // 否则它会永久卡在 connected —— DELETE 路由对非 unconfigured/logged_out 的账号
     // 会先尝试 disconnect，403 一抛出 deleteAccount 就永远执行不到。
     await runtime.repository.updateAccountStatus(residual.id, "connected");
-    const logout = await request(runtime.app).post(`/api/v1/accounts/${residual.id}/logout`).expect(200);
+    const logout = await request(runtime.app)
+      .post(`/api/v1/accounts/${residual.id}/logout`)
+      .expect(200);
     expect(logout.body).toMatchObject({ status: "logged_out" });
     await request(runtime.app).post(`/api/v1/accounts/${residual.id}/connect`).expect(403);
     await request(runtime.app).delete(`/api/v1/accounts/${residual.id}`).expect(204);
   });
 
   it("still allows cleaning up a residual Baileys account that is stuck connected", async () => {
-    const stuck = await runtime.repository.createAccount({ name: "Stuck Baileys", provider: "baileys" });
+    const stuck = await runtime.repository.createAccount({
+      name: "Stuck Baileys",
+      provider: "baileys",
+    });
     await runtime.repository.updateAccountStatus(stuck.id, "connected");
 
     // 直接删除（不先登出）也必须成功：这是运维清理残留账号的唯一入口。
@@ -99,12 +117,16 @@ describe("production runtime boundaries", () => {
   it("keeps residual Demo accounts disabled at the Provider boundary", async () => {
     const residual = await runtime.repository.createAccount({
       name: "Residual disabled Demo",
-      provider: "demo"
+      provider: "demo",
     });
 
-    const connect = await request(runtime.app).post(`/api/v1/accounts/${residual.id}/connect`).expect(403);
+    const connect = await request(runtime.app)
+      .post(`/api/v1/accounts/${residual.id}/connect`)
+      .expect(403);
     expect(connect.body).toMatchObject({ code: "DEMO_PROVIDER_DISABLED" });
-    const sync = await request(runtime.app).post(`/api/v1/accounts/${residual.id}/sync/contacts`).expect(403);
+    const sync = await request(runtime.app)
+      .post(`/api/v1/accounts/${residual.id}/sync/contacts`)
+      .expect(403);
     expect(sync.body).toMatchObject({ code: "DEMO_PROVIDER_DISABLED" });
     const contact = await request(runtime.app)
       .post("/api/v1/contacts")
@@ -128,13 +150,18 @@ describe("production runtime boundaries", () => {
         name: "Production-compatible test profile",
         baseUrl: "https://ai.example.test/v1",
         apiKey: "test-key-not-used",
-        model: "translation-model"
+        model: "translation-model",
       })
       .expect(201);
-    const preference = await request(runtime.app).get("/api/v1/translation/preferences").expect(200);
+    const preference = await request(runtime.app)
+      .get("/api/v1/translation/preferences")
+      .expect(200);
     expect(preference.body).toMatchObject({ autoTranslate: false, providerId: profile.body.id });
 
-    await request(runtime.app).put("/api/v1/translation/preferences").send({ autoTranslate: true }).expect(200);
+    await request(runtime.app)
+      .put("/api/v1/translation/preferences")
+      .send({ autoTranslate: true })
+      .expect(200);
     const cannotClear = await request(runtime.app)
       .put("/api/v1/translation/preferences")
       .send({ providerId: null })
@@ -144,14 +171,22 @@ describe("production runtime boundaries", () => {
     await request(runtime.app).delete(`/api/v1/ai/providers/${profile.body.id}`).expect(204);
     const providers = await request(runtime.app).get("/api/v1/ai/providers").expect(200);
     expect(providers.body).toEqual([]);
-    const preferenceAfterDelete = await request(runtime.app).get("/api/v1/translation/preferences").expect(200);
+    const preferenceAfterDelete = await request(runtime.app)
+      .get("/api/v1/translation/preferences")
+      .expect(200);
     expect(preferenceAfterDelete.body).toMatchObject({ autoTranslate: false, providerId: null });
     const archived = await runtime.database.query<{
       enabled: number;
       api_key_cipher: string | null;
       api_key_mask: string | null;
-    }>("SELECT enabled,api_key_cipher,api_key_mask FROM ai_provider_profiles WHERE id=$1", [profile.body.id]);
-    expect(archived.rows[0]).toMatchObject({ enabled: 0, api_key_cipher: null, api_key_mask: null });
+    }>("SELECT enabled,api_key_cipher,api_key_mask FROM ai_provider_profiles WHERE id=$1", [
+      profile.body.id,
+    ]);
+    expect(archived.rows[0]).toMatchObject({
+      enabled: 0,
+      api_key_cipher: null,
+      api_key_mask: null,
+    });
     await request(runtime.app)
       .delete(`/api/v1/ai/providers/${profile.body.id}`)
       .expect(404)
@@ -167,7 +202,11 @@ describe("production runtime boundaries", () => {
     expect(runtime.server.listening).toBe(false);
 
     const ready = await request(runtime.app).get("/api/health/ready").expect(503);
-    expect(ready.body).toMatchObject({ status: "not_ready", ready: false, reason: "shutting_down" });
+    expect(ready.body).toMatchObject({
+      status: "not_ready",
+      ready: false,
+      reason: "shutting_down",
+    });
     const failed = await request(runtime.app).get("/api/v1/translation/preferences").expect(500);
     expect(failed.body).toMatchObject({ error: "Internal server error", code: "INTERNAL_ERROR" });
     expect(failed.body.error).not.toMatch(/closed|database|PGlite/iu);

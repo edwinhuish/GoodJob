@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { publicUser, signToken } from "./auth.js";
-import {
-  validateMarketOpportunityCursorSecurity
-} from "./market-opportunity-list.js";
+import { validateMarketOpportunityCursorSecurity } from "./market-opportunity-list.js";
 import { setProviderHttpTestTransport } from "./provider-http-client.js";
 import { app } from "./server.js";
 import { getStore, type PersistedStoreMutation } from "./store.js";
@@ -12,7 +10,7 @@ import type {
   MarketOpportunityCalculationEvent,
   MarketOpportunityEvidence,
   MarketOpportunitySnapshot,
-  User
+  User,
 } from "./types.js";
 
 function user(id: string, role: User["role"], teamId: string): User {
@@ -25,7 +23,7 @@ function user(id: string, role: User["role"], teamId: string): User {
     teamId,
     avatar: id.slice(0, 2).toUpperCase(),
     status: "active",
-    authVersion: 1
+    authVersion: 1,
   };
 }
 
@@ -46,12 +44,12 @@ function batch(overrides: Partial<MarketOpportunityBatch>): MarketOpportunityBat
     firstTriggerJobId: "job_latest",
     observationCutoffAt: "2026-07-13T10:55:00.000Z",
     createdAt: "2026-07-13T11:00:00.000Z",
-    ...overrides
+    ...overrides,
   };
 }
 
 function calculation(
-  overrides: Partial<MarketOpportunityCalculationEvent>
+  overrides: Partial<MarketOpportunityCalculationEvent>,
 ): MarketOpportunityCalculationEvent {
   return {
     id: "moe_latest",
@@ -66,7 +64,7 @@ function calculation(
     reusedBatch: false,
     sequence: 4,
     calculatedAt: "2026-07-13T11:00:00.000Z",
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -88,13 +86,11 @@ function evidence(overrides: Partial<MarketOpportunityEvidence> = {}): MarketOpp
     tradeValueUsd: 144,
     suppressed: false,
     statusFlags: [],
-    ...overrides
+    ...overrides,
   };
 }
 
-function snapshot(
-  overrides: Partial<MarketOpportunitySnapshot>
-): MarketOpportunitySnapshot {
+function snapshot(overrides: Partial<MarketOpportunitySnapshot>): MarketOpportunitySnapshot {
   const reporterCountry = overrides.reporterCountry || "United States";
   const reporterCode = overrides.reporterCode || "842";
   const itemEvidence = evidence({ reporterCountry, reporterCode });
@@ -123,8 +119,8 @@ function snapshot(
             reporterCountry,
             reporterCode,
             period: "2022",
-            tradeValueUsd: 100
-          })
+            tradeValueUsd: 100,
+          }),
         },
         {
           period: "2023",
@@ -133,28 +129,28 @@ function snapshot(
             reporterCountry,
             reporterCode,
             period: "2023",
-            tradeValueUsd: 120
-          })
+            tradeValueUsd: 120,
+          }),
         },
         {
           period: "2024",
           tradeValueUsd: 144,
-          evidence: itemEvidence
-        }
+          evidence: itemEvidence,
+        },
       ],
       yoyChanges: [
         {
           fromPeriod: "2022",
           toPeriod: "2023",
           value: 0.2,
-          reason: ""
+          reason: "",
         },
         {
           fromPeriod: "2023",
           toPeriod: "2024",
           value: 0.2,
-          reason: ""
-        }
+          reason: "",
+        },
       ],
       twoYearCagr: 0.2,
       twoYearCagrReason: "",
@@ -166,14 +162,14 @@ function snapshot(
         partnerCountry: "China",
         partnerCode: "156",
         tradeValueUsd: 72,
-        payloadHash: "e".repeat(64)
-      })
+        payloadHash: "e".repeat(64),
+      }),
     },
     marketScore: null,
     growthScore: null,
     chinaSupplyScore: null,
     createdAt: "2026-07-13T11:00:00.000Z",
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -193,24 +189,24 @@ const historicalReadyBatch = batch({
   status: "metrics_ready",
   candidateCount: 1,
   readyCount: 1,
-  createdAt: "2026-07-13T10:00:00.000Z"
+  createdAt: "2026-07-13T10:00:00.000Z",
 });
 const adminPrivateBatch = batch({
   id: "mob_admin_private",
   ownerId: adminA.id,
-  datasetFingerprint: "c".repeat(64)
+  datasetFingerprint: "c".repeat(64),
 });
 const otherTeamBatch = batch({
   id: "mob_other_team",
   teamId: salesB.teamId,
   ownerId: salesB.id,
-  datasetFingerprint: "d".repeat(64)
+  datasetFingerprint: "d".repeat(64),
 });
 store.marketOpportunityBatches.push(
   latestBatch,
   historicalReadyBatch,
   adminPrivateBatch,
-  otherTeamBatch
+  otherTeamBatch,
 );
 store.marketOpportunityCalculationEvents.push(
   calculation({}),
@@ -220,7 +216,7 @@ store.marketOpportunityCalculationEvents.push(
     batchId: historicalReadyBatch.id,
     datasetFingerprint: historicalReadyBatch.datasetFingerprint,
     outcome: "metrics_ready",
-    sequence: 3
+    sequence: 3,
   }),
   calculation({
     id: "moe_historical",
@@ -229,16 +225,15 @@ store.marketOpportunityCalculationEvents.push(
     datasetFingerprint: historicalReadyBatch.datasetFingerprint,
     outcome: "metrics_ready",
     sequence: 2,
-    calculatedAt: "2026-07-13T10:00:00.000Z"
+    calculatedAt: "2026-07-13T10:00:00.000Z",
   }),
   calculation({
     id: "moe_admin_private",
     ownerId: adminA.id,
     triggerJobId: "job_admin",
     batchId: adminPrivateBatch.id,
-    datasetFingerprint: adminPrivateBatch.datasetFingerprint
-    ,
-    sequence: 1
+    datasetFingerprint: adminPrivateBatch.datasetFingerprint,
+    sequence: 1,
   }),
   calculation({
     id: "moe_other_team",
@@ -246,21 +241,20 @@ store.marketOpportunityCalculationEvents.push(
     ownerId: salesB.id,
     triggerJobId: "job_other_team",
     batchId: otherTeamBatch.id,
-    datasetFingerprint: otherTeamBatch.datasetFingerprint
-    ,
-    sequence: 1
-  })
+    datasetFingerprint: otherTeamBatch.datasetFingerprint,
+    sequence: 1,
+  }),
 );
 store.marketOpportunitySnapshots.push(
   snapshot({
     id: "mos_latest_canada",
     reporterCountry: "Canada",
-    reporterCode: "124"
+    reporterCode: "124",
   }),
   snapshot({
     id: "mos_latest_germany",
     reporterCountry: "Germany",
-    reporterCode: "276"
+    reporterCode: "276",
   }),
   snapshot({}),
   snapshot({
@@ -268,19 +262,19 @@ store.marketOpportunitySnapshots.push(
     batchId: historicalReadyBatch.id,
     reporterCountry: "Japan",
     reporterCode: "392",
-    createdAt: historicalReadyBatch.createdAt
+    createdAt: historicalReadyBatch.createdAt,
   }),
   snapshot({
     id: "mos_admin_private",
     batchId: adminPrivateBatch.id,
-    ownerId: adminA.id
+    ownerId: adminA.id,
   }),
   snapshot({
     id: "mos_other_team",
     batchId: otherTeamBatch.id,
     teamId: salesB.teamId,
-    ownerId: salesB.id
-  })
+    ownerId: salesB.id,
+  }),
 );
 
 const tokenA = signToken(publicUser(salesA));
@@ -296,21 +290,18 @@ const baseUrl = `http://127.0.0.1:${address.port}`;
 async function request(
   token: string | null,
   campaignId: string,
-  query: Record<string, string | number> = {}
+  query: Record<string, string | number> = {},
 ) {
-  const url = new URL(
-    `/api/prospect-campaigns/${campaignId}/market-opportunities`,
-    baseUrl
-  );
+  const url = new URL(`/api/prospect-campaigns/${campaignId}/market-opportunities`, baseUrl);
   for (const [key, value] of Object.entries(query)) {
     url.searchParams.set(key, String(value));
   }
   const response = await fetch(url, {
-    headers: token ? { authorization: `Bearer ${token}` } : {}
+    headers: token ? { authorization: `Bearer ${token}` } : {},
   });
   return {
     response,
-    json: await response.json().catch(() => ({}))
+    json: await response.json().catch(() => ({})),
   };
 }
 
@@ -328,9 +319,7 @@ let readBarrierCalls = 0;
 store.persist = async () => {
   persistCalls += 1;
 };
-store.persistMutation = async <T>(
-  operation: () => PersistedStoreMutation<T>
-): Promise<T> => {
+store.persistMutation = async <T>(operation: () => PersistedStoreMutation<T>): Promise<T> => {
   mutationCalls += 1;
   return operation().value;
 };
@@ -354,7 +343,7 @@ try {
   assert.equal(neverCalculated.json.lastMetricsReadyBatch, null);
   assert.equal(
     neverCalculated.json.absenceMeaning,
-    "no_fact_snapshot_does_not_mean_zero_or_no_market"
+    "no_fact_snapshot_does_not_mean_zero_or_no_market",
   );
   assert.equal(neverCalculated.json.fallbackReason, null);
   assert.equal(neverCalculated.json.isStale, false);
@@ -378,17 +367,14 @@ try {
   assert.equal(latest.json.isStale, true);
   assert.equal(latest.json.fallbackReason, null);
   assert.equal(latest.json.selectedBatch.firstTriggerJobId, "job_latest");
-  assert.equal(
-    latest.json.selectedBatch.observationCutoffAt,
-    "2026-07-13T10:55:00.000Z"
-  );
+  assert.equal(latest.json.selectedBatch.observationCutoffAt, "2026-07-13T10:55:00.000Z");
   assert.equal(latest.json.total, 3);
   assert.equal(latest.json.pageCount, 2);
   assert.equal(latest.json.hasMore, true);
   assert.ok(latest.json.nextCursor);
   assert.deepEqual(
     latest.json.opportunities.map((item: { country: string }) => item.country),
-    ["Canada", "Germany"]
+    ["Canada", "Germany"],
   );
   assert.match(latest.json.interpretation, /不等同于消费市场规模、真实需求或采购意向/);
 
@@ -400,32 +386,32 @@ try {
     "rawRecordId",
     "marketScore",
     "growthScore",
-    "chinaSupplyScore"
+    "chinaSupplyScore",
   ]) {
     assert.equal(publicJson.includes(`"${privateField}"`), false);
   }
   assert.equal(latest.json.opportunities[0].metrics.reportedImportValueSeries.length, 3);
   assert.equal("nextAction" in latest.json.opportunities[0], false);
   assert.equal(
-    latest.json.opportunities[0].metrics.reportedImportValueSeries[2]
-      .evidence.reportedImportValueUsd,
-    144
+    latest.json.opportunities[0].metrics.reportedImportValueSeries[2].evidence
+      .reportedImportValueUsd,
+    144,
   );
 
   const secondPage = await request(tokenA, "campaign_market", {
     limit: 2,
-    cursor: latest.json.nextCursor
+    cursor: latest.json.nextCursor,
   });
   assert.equal(secondPage.response.status, 200);
   assert.deepEqual(
     secondPage.json.opportunities.map((item: { country: string }) => item.country),
-    ["United States"]
+    ["United States"],
   );
 
   const tamperedCursor = `${latest.json.nextCursor.slice(0, -1)}x`;
   const tampered = await request(tokenA, "campaign_market", {
     limit: 2,
-    cursor: tamperedCursor
+    cursor: tamperedCursor,
   });
   assert.equal(tampered.response.status, 400);
   assert.equal(tampered.json.errorCode, "MARKET_OPPORTUNITY_CURSOR_INVALID");
@@ -433,30 +419,30 @@ try {
   const crossFilter = await request(tokenA, "campaign_market", {
     limit: 2,
     countryCode: "842",
-    cursor: latest.json.nextCursor
+    cursor: latest.json.nextCursor,
   });
   assert.equal(crossFilter.response.status, 400);
   assert.equal(crossFilter.json.errorCode, "MARKET_OPPORTUNITY_CURSOR_INVALID");
 
   const crossOwnerCursor = await request(tokenAdminA, "campaign_market", {
     limit: 2,
-    cursor: latest.json.nextCursor
+    cursor: latest.json.nextCursor,
   });
   assert.equal(crossOwnerCursor.response.status, 400);
   const crossTeamCursor = await request(tokenB, "campaign_market", {
     limit: 2,
-    cursor: latest.json.nextCursor
+    cursor: latest.json.nextCursor,
   });
   assert.equal(crossTeamCursor.response.status, 400);
   const crossBatchCursor = await request(tokenA, "campaign_market", {
     batchId: historicalReadyBatch.id,
     limit: 2,
-    cursor: latest.json.nextCursor
+    cursor: latest.json.nextCursor,
   });
   assert.equal(crossBatchCursor.response.status, 400);
 
   const historical = await request(tokenA, "campaign_market", {
-    batchId: historicalReadyBatch.id
+    batchId: historicalReadyBatch.id,
   });
   assert.equal(historical.response.status, 200);
   assert.equal(historical.json.selectedBatch.id, historicalReadyBatch.id);
@@ -467,23 +453,19 @@ try {
   assert.equal(historical.json.total, 1);
   assert.equal(historical.json.opportunities[0].id, "mos_historical");
 
-  for (const hiddenBatchId of [
-    adminPrivateBatch.id,
-    otherTeamBatch.id,
-    "mob_does_not_exist"
-  ]) {
+  for (const hiddenBatchId of [adminPrivateBatch.id, otherTeamBatch.id, "mob_does_not_exist"]) {
     const hidden = await request(tokenA, "campaign_market", {
-      batchId: hiddenBatchId
+      batchId: hiddenBatchId,
     });
     assert.equal(hidden.response.status, 404);
     assert.equal(hidden.json.errorCode, "MARKET_OPPORTUNITY_BATCH_NOT_FOUND");
   }
   const adminCannotReadSales = await request(tokenAdminA, "campaign_market", {
-    batchId: latestBatch.id
+    batchId: latestBatch.id,
   });
   assert.equal(adminCannotReadSales.response.status, 404);
   const otherTeamCannotReadSales = await request(tokenB, "campaign_market", {
-    batchId: latestBatch.id
+    batchId: latestBatch.id,
   });
   assert.equal(otherTeamCannotReadSales.response.status, 404);
 
@@ -499,16 +481,14 @@ try {
   assert.equal(store.agentJobs.length, jobCountBefore);
   assert.equal(store.marketOpportunityBatches.length, batchCountBefore);
   assert.equal(store.marketOpportunitySnapshots.length, snapshotCountBefore);
-  assert.equal(
-    store.marketOpportunityCalculationEvents.length,
-    calculationCountBefore
-  );
+  assert.equal(store.marketOpportunityCalculationEvents.length, calculationCountBefore);
   // Anonymous and invalid-query requests are rejected before any store read.
   assert.equal(readBarrierCalls, 15);
 
   const document = createOpenApiDocument(app);
-  const operation = (document.paths as Record<string, Record<string, any>>)
-    ["/api/prospect-campaigns/{id}/market-opportunities"]?.get;
+  const operation = (document.paths as Record<string, Record<string, any>>)[
+    "/api/prospect-campaigns/{id}/market-opportunities"
+  ]?.get;
   assert.ok(operation);
   for (const name of [
     "batchId",
@@ -517,7 +497,7 @@ try {
     "commodityCode",
     "snapshotStatus",
     "cursor",
-    "limit"
+    "limit",
   ]) {
     assert.ok(operation.parameters.some((item: { name: string }) => item.name === name));
   }
@@ -528,25 +508,21 @@ try {
   assert.ok(successSchema.required.includes("absenceMeaning"));
   assert.ok(successSchema.required.includes("fallbackReason"));
   assert.ok(successSchema.required.includes("isStale"));
-  assert.equal(
-    successSchema.properties.opportunities.items.required.includes("nextAction"),
-    false
-  );
+  assert.equal(successSchema.properties.opportunities.items.required.includes("nextAction"), false);
   assert.equal(successSchema.properties.opportunities.items.additionalProperties, false);
   assert.equal(
     successSchema.properties.opportunities.items.properties.metrics.additionalProperties,
-    false
+    false,
   );
   assert.equal(
-    successSchema.properties.opportunities.items.properties.metrics
-      .properties.reportedImportValueSeries.items.properties.evidence
-      .additionalProperties,
-    false
+    successSchema.properties.opportunities.items.properties.metrics.properties
+      .reportedImportValueSeries.items.properties.evidence.additionalProperties,
+    false,
   );
   assert.ok(operation.responses["400"].content["application/json"].schema.oneOf);
   assert.equal(
     operation.responses["404"].content["application/json"].schema.$ref,
-    "#/components/schemas/MarketOpportunityListRequestError"
+    "#/components/schemas/MarketOpportunityListRequestError",
   );
   assert.ok(operation.responses["401"]);
   assert.ok(operation.responses["500"]);
@@ -555,24 +531,19 @@ try {
   assert.match(operation.description, /不等同于消费市场规模/);
   assert.match(operation.description, /不会自动创建线索、客户或商机/);
 
-  const marketAnalysisOperation = (document.paths as Record<string, Record<string, any>>)
-    ["/api/prospect-campaigns/{id}/market-analysis-runs"]?.post;
-  const analysisResult = marketAnalysisOperation.responses["201"]
-    .content["application/json"].schema.properties.result;
+  const marketAnalysisOperation = (document.paths as Record<string, Record<string, any>>)[
+    "/api/prospect-campaigns/{id}/market-analysis-runs"
+  ]?.post;
+  const analysisResult =
+    marketAnalysisOperation.responses["201"].content["application/json"].schema.properties.result;
   assert.ok(analysisResult.required.includes("marketOpportunityCalculation"));
-  assert.equal(
-    analysisResult.properties.marketOpportunityCalculation.additionalProperties,
-    false
-  );
+  assert.equal(analysisResult.properties.marketOpportunityCalculation.additionalProperties, false);
 
   const previousNodeEnv = process.env.NODE_ENV;
   const previousCursorSecret = process.env.MARKET_OPPORTUNITY_CURSOR_SECRET;
   process.env.NODE_ENV = "production";
   delete process.env.MARKET_OPPORTUNITY_CURSOR_SECRET;
-  assert.throws(
-    () => validateMarketOpportunityCursorSecurity(),
-    /生产环境必须配置至少 32 字节/
-  );
+  assert.throws(() => validateMarketOpportunityCursorSecurity(), /生产环境必须配置至少 32 字节/);
   process.env.MARKET_OPPORTUNITY_CURSOR_SECRET =
     "market-opportunity-cursor-test-secret-at-least-32-bytes";
   assert.doesNotThrow(() => validateMarketOpportunityCursorSecurity());
@@ -584,7 +555,7 @@ try {
   }
 
   console.log(
-    "Market opportunity list latest/history, isolation, cursor, purity, barrier and Swagger tests passed"
+    "Market opportunity list latest/history, isolation, cursor, purity, barrier and Swagger tests passed",
   );
 } finally {
   store.persist = originalPersist;
@@ -592,6 +563,6 @@ try {
   store.readBarrier = originalReadBarrier;
   setProviderHttpTestTransport(null);
   await new Promise<void>((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
+    server.close((error) => (error ? reject(error) : resolve()));
   });
 }

@@ -9,8 +9,7 @@ import {
   shouldStopItemOnReply,
   toBatchSteps,
   type OutreachWritingRuntime,
-  type OutreachWritingTarget,
-  type ProspectOutreachBatchRuntime
+  type ProspectOutreachBatchRuntime,
 } from "./prospect-outreach-batch.js";
 import type { CrmStore } from "./store.js";
 import type {
@@ -18,8 +17,7 @@ import type {
   ProspectOutreachBatchItem,
   ProspectOutreachPlan,
   ProspectOutreachPlanEntry,
-  ProspectOutreachPlanStatus,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 
 // ---------------------------------------------------------------------------
@@ -39,68 +37,123 @@ const PLAN_DEFAULT_POLICY = {
   stopOnReply: true,
   rotateMailboxEvery: 0,
   // 与批次同口径：缺背调的目标由后台补跑一次背调再重写正文
-  autoResearch: true
+  autoResearch: true,
 };
 
 const planEntrySchema = z.object({
   entityType: z.enum(["candidate", "lead", "customer"]),
-  entityId: z.string().trim().min(1).max(80)
+  entityId: z.string().trim().min(1).max(80),
 });
 
-const planCreateSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  target: z.object({
-    countries: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
-    keyword: z.string().trim().max(120).default(""),
-    maxTargets: z.coerce.number().int().min(1).max(500).default(50),
-    mode: z.enum(["rules", "manual"]).default("rules"),
-    entries: z.array(planEntrySchema).max(500).default([])
-  }).default({ countries: [], keyword: "", maxTargets: 50, mode: "rules", entries: [] }),
-  policy: z.object({
-    dailyLimit: z.coerce.number().int().min(1).max(200).default(PLAN_DEFAULT_POLICY.dailyLimit),
-    stepIntervalHours: z.coerce.number().int().min(1).max(24 * 30).default(PLAN_DEFAULT_POLICY.stepIntervalHours),
-    sendWindowStartHour: z.coerce.number().int().min(0).max(23).default(PLAN_DEFAULT_POLICY.sendWindowStartHour),
-    sendWindowEndHour: z.coerce.number().int().min(1).max(24).default(PLAN_DEFAULT_POLICY.sendWindowEndHour),
-    stopOnReply: z.coerce.boolean().default(PLAN_DEFAULT_POLICY.stopOnReply),
-    // 每 N 封切换发件邮箱池里的下一个邮箱；0 = 不轮换（只用主发件邮箱）
-    rotateMailboxEvery: z.coerce.number().int().min(0).max(1000).default(0),
-    // 目标还没有背调留档时，允许后台补跑一次再据此重写正文
-    autoResearch: z.coerce.boolean().default(true)
-  }).refine((value) => value.sendWindowStartHour < value.sendWindowEndHour, {
-    message: "发送窗口起点必须早于终点"
-  }).default(PLAN_DEFAULT_POLICY),
-  // 自定义每步内容：给了就按这个发（占位符 {{company}}/{{contact}}/{{country}}），不给用系统默认模板
-  steps: z.array(z.object({
-    subject: z.string().trim().min(1, "邮件主题不能为空").max(300),
-    body: z.string().trim().min(1, "邮件正文不能为空").max(20000)
-  })).min(1).max(10).optional()
-}).refine((value) => value.target.mode !== "manual" || value.target.entries.length > 0, {
-  message: "手动名单模式至少勾选一个目标"
-});
+const planCreateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    target: z
+      .object({
+        countries: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+        keyword: z.string().trim().max(120).default(""),
+        maxTargets: z.coerce.number().int().min(1).max(500).default(50),
+        mode: z.enum(["rules", "manual"]).default("rules"),
+        entries: z.array(planEntrySchema).max(500).default([]),
+      })
+      .default({ countries: [], keyword: "", maxTargets: 50, mode: "rules", entries: [] }),
+    policy: z
+      .object({
+        dailyLimit: z.coerce.number().int().min(1).max(200).default(PLAN_DEFAULT_POLICY.dailyLimit),
+        stepIntervalHours: z.coerce
+          .number()
+          .int()
+          .min(1)
+          .max(24 * 30)
+          .default(PLAN_DEFAULT_POLICY.stepIntervalHours),
+        sendWindowStartHour: z.coerce
+          .number()
+          .int()
+          .min(0)
+          .max(23)
+          .default(PLAN_DEFAULT_POLICY.sendWindowStartHour),
+        sendWindowEndHour: z.coerce
+          .number()
+          .int()
+          .min(1)
+          .max(24)
+          .default(PLAN_DEFAULT_POLICY.sendWindowEndHour),
+        stopOnReply: z.coerce.boolean().default(PLAN_DEFAULT_POLICY.stopOnReply),
+        // 每 N 封切换发件邮箱池里的下一个邮箱；0 = 不轮换（只用主发件邮箱）
+        rotateMailboxEvery: z.coerce.number().int().min(0).max(1000).default(0),
+        // 目标还没有背调留档时，允许后台补跑一次再据此重写正文
+        autoResearch: z.coerce.boolean().default(true),
+      })
+      .refine((value) => value.sendWindowStartHour < value.sendWindowEndHour, {
+        message: "发送窗口起点必须早于终点",
+      })
+      .default(PLAN_DEFAULT_POLICY),
+    // 自定义每步内容：给了就按这个发（占位符 {{company}}/{{contact}}/{{country}}），不给用系统默认模板
+    steps: z
+      .array(
+        z.object({
+          subject: z.string().trim().min(1, "邮件主题不能为空").max(300),
+          body: z.string().trim().min(1, "邮件正文不能为空").max(20000),
+        }),
+      )
+      .min(1)
+      .max(10)
+      .optional(),
+  })
+  .refine((value) => value.target.mode !== "manual" || value.target.entries.length > 0, {
+    message: "手动名单模式至少勾选一个目标",
+  });
 
 /** 手动名单条目解析结果（找不到/无权 = null，由调用方落跳过占位） */
 function resolvePlanEntry(
   store: CrmStore,
   actor: ProspectOutreachPlanActor,
-  entry: ProspectOutreachPlanEntry
+  entry: ProspectOutreachPlanEntry,
 ): { company: string; contact: string; country: string; business: string; email: string } | null {
   if (entry.entityType === "lead") {
-    const lead = store.leads.find((row) => row.id === entry.entityId && row.ownerId === actor.id && row.teamId === actor.teamId);
+    const lead = store.leads.find(
+      (row) => row.id === entry.entityId && row.ownerId === actor.id && row.teamId === actor.teamId,
+    );
     if (!lead) return null;
-    return { company: lead.company, contact: lead.contact, country: lead.country || "", business: lead.remark || "", email: (lead.email || "").trim() };
+    return {
+      company: lead.company,
+      contact: lead.contact,
+      country: lead.country || "",
+      business: lead.remark || "",
+      email: (lead.email || "").trim(),
+    };
   }
   if (entry.entityType === "customer") {
-    const customer = store.customers.find((row) => row.id === entry.entityId && row.ownerId === actor.id && row.teamId === actor.teamId);
+    const customer = store.customers.find(
+      (row) => row.id === entry.entityId && row.ownerId === actor.id && row.teamId === actor.teamId,
+    );
     if (!customer) return null;
-    return { company: customer.company, contact: customer.contact, country: customer.country || "", business: customer.otherNotes || "", email: (customer.email || "").trim() };
+    return {
+      company: customer.company,
+      contact: customer.contact,
+      country: customer.country || "",
+      business: customer.otherNotes || "",
+      email: (customer.email || "").trim(),
+    };
   }
-  const candidate = store.websiteOpportunities.find((row) => row.id === entry.entityId && row.ownerId === actor.id && row.teamId === actor.teamId);
+  const candidate = store.websiteOpportunities.find(
+    (row) => row.id === entry.entityId && row.ownerId === actor.id && row.teamId === actor.teamId,
+  );
   if (!candidate) return null;
-  return { company: candidate.company, contact: candidate.contact, country: candidate.country || "", business: candidate.business || "", email: (candidate.contactInfo || "").trim() };
+  return {
+    company: candidate.company,
+    contact: candidate.contact,
+    country: candidate.country || "",
+    business: candidate.business || "",
+    email: (candidate.contactInfo || "").trim(),
+  };
 }
 
 /** 自定义步骤内容渲染：替换 {{company}} {{contact}} {{country}} 占位（未知占位原样保留，便于发现拼写问题） */
-export function renderPlanStepContent(text: string, entity: { company: string; contact: string; country: string }) {
+export function renderPlanStepContent(
+  text: string,
+  entity: { company: string; contact: string; country: string },
+) {
   return text
     .replace(/\{\{\s*company\s*\}\}/g, entity.company || "your company")
     .replace(/\{\{\s*contact\s*\}\}/g, entity.contact || "there")
@@ -117,13 +170,19 @@ function isItemFinal(item: ProspectOutreachBatchItem) {
 
 export function planProgress(plan: ProspectOutreachPlan) {
   const items = plan.items || [];
-  const pendingSteps = items.reduce((sum, item) =>
-    sum + (item.status === "ready" || item.status === "sending"
-      ? item.steps.filter((step) => step.status === "pending" || step.status === "sending").length
-      : 0), 0);
+  const pendingSteps = items.reduce(
+    (sum, item) =>
+      sum +
+      (item.status === "ready" || item.status === "sending"
+        ? item.steps.filter((step) => step.status === "pending" || step.status === "sending").length
+        : 0),
+    0,
+  );
   // 「已发 N 封」按信计数（步骤级），而不是等整个序列走完才 +1——否则多步序列跑到一半界面永远显示已发 0
-  const sentSteps = items.reduce((sum, item) =>
-    sum + item.steps.filter((step) => step.status === "sent").length, 0);
+  const sentSteps = items.reduce(
+    (sum, item) => sum + item.steps.filter((step) => step.status === "sent").length,
+    0,
+  );
   return {
     total: items.length,
     sent: items.filter((item) => item.status === "sent").length,
@@ -136,7 +195,7 @@ export function planProgress(plan: ProspectOutreachPlan) {
     pendingSteps,
     targetCap: plan.target.maxTargets,
     // 正文补写进度：让界面能提示「还有 N 条在补背调/重写」，与批次口径一致
-    letters: letterProgressForItems(items)
+    letters: letterProgressForItems(items),
   };
 }
 
@@ -145,17 +204,21 @@ export function planCandidateMatches(
   store: CrmStore,
   user: ProspectOutreachPlanActor,
   target: ProspectOutreachPlan["target"],
-  excludeIds: Set<string> = new Set()
+  excludeIds: Set<string> = new Set(),
 ): WebsiteOpportunity[] {
   const keyword = target.keyword.trim().toLowerCase();
-  const countries = new Set(target.countries.map((row) => row.trim().toLowerCase()).filter(Boolean));
+  const countries = new Set(
+    target.countries.map((row) => row.trim().toLowerCase()).filter(Boolean),
+  );
   return store.websiteOpportunities.filter((candidate) => {
     if (candidate.ownerId !== user.id || candidate.teamId !== user.teamId) return false;
     if (excludeIds.has(candidate.id)) return false;
-    if (countries.size && !countries.has((candidate.country || "").trim().toLowerCase())) return false;
+    if (countries.size && !countries.has((candidate.country || "").trim().toLowerCase()))
+      return false;
     if (keyword) {
       const haystack = [candidate.company, candidate.business, candidate.country]
-        .join(" ").toLowerCase();
+        .join(" ")
+        .toLowerCase();
       if (!haystack.includes(keyword)) return false;
     }
     return true;
@@ -166,7 +229,7 @@ export function planCandidateMatches(
 export async function createProspectOutreachPlan(
   store: CrmStore,
   user: ProspectOutreachPlanActor,
-  rawInput: Record<string, unknown>
+  rawInput: Record<string, unknown>,
 ) {
   const input = planCreateSchema.parse(rawInput);
   const now = new Date().toISOString();
@@ -183,10 +246,12 @@ export async function createProspectOutreachPlan(
       keyword: manual ? "" : input.target.keyword,
       maxTargets,
       mode: input.target.mode,
-      entries: manual ? input.target.entries : []
+      entries: manual ? input.target.entries : [],
     },
     policy: { ...PLAN_DEFAULT_POLICY, ...input.policy },
-    ...(input.steps?.length ? { steps: input.steps.map((step) => ({ subject: step.subject, body: step.body })) } : {}),
+    ...(input.steps?.length
+      ? { steps: input.steps.map((step) => ({ subject: step.subject, body: step.body })) }
+      : {}),
     items: [],
     status: "running",
     pauseReason: "",
@@ -194,21 +259,29 @@ export async function createProspectOutreachPlan(
     lastRunAt: "",
     lastMessage: "方案已启动，等待后台线程开始处理",
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
   store.prospectOutreachPlans.unshift(plan);
   await store.persist();
   return plan;
 }
 
-export function listProspectOutreachPlans(store: CrmStore, user: ProspectOutreachPlanActor, limit = 50) {
+export function listProspectOutreachPlans(
+  store: CrmStore,
+  user: ProspectOutreachPlanActor,
+  limit = 50,
+) {
   return store.prospectOutreachPlans
     .filter((plan) => canAccess(plan, user))
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
     .slice(0, Math.max(1, Math.min(200, limit)));
 }
 
-export function getProspectOutreachPlan(store: CrmStore, user: ProspectOutreachPlanActor, id: string) {
+export function getProspectOutreachPlan(
+  store: CrmStore,
+  user: ProspectOutreachPlanActor,
+  id: string,
+) {
   const plan = store.prospectOutreachPlans.find((item) => item.id === id && canAccess(item, user));
   if (!plan) throw new Error("发送方案不存在或无权访问");
   return plan;
@@ -218,16 +291,18 @@ export async function controlProspectOutreachPlan(
   store: CrmStore,
   user: ProspectOutreachPlanActor,
   id: string,
-  action: "pause" | "resume" | "stop"
+  action: "pause" | "resume" | "stop",
 ) {
   const plan = getProspectOutreachPlan(store, user, id);
   if (action === "pause") {
-    if (plan.status !== "running") throw Object.assign(new Error("只有运行中的方案可以暂停"), { statusCode: 409 });
+    if (plan.status !== "running")
+      throw Object.assign(new Error("只有运行中的方案可以暂停"), { statusCode: 409 });
     plan.status = "paused";
     plan.pauseReason = "用户暂停";
     plan.lastMessage = "方案已暂停，剩余目标等待继续";
   } else if (action === "resume") {
-    if (plan.status !== "paused") throw Object.assign(new Error("只有暂停中的方案可以继续"), { statusCode: 409 });
+    if (plan.status !== "paused")
+      throw Object.assign(new Error("只有暂停中的方案可以继续"), { statusCode: 409 });
     plan.status = "running";
     plan.pauseReason = "";
     plan.nextRunAt = new Date().toISOString();
@@ -239,7 +314,9 @@ export async function controlProspectOutreachPlan(
     plan.status = "stopped";
     plan.pauseReason = "用户停止";
     plan.items.forEach((item) => {
-      item.steps.forEach((step) => { if (step.status === "pending") step.status = "skipped"; });
+      item.steps.forEach((step) => {
+        if (step.status === "pending") step.status = "skipped";
+      });
       if (item.status === "ready" || item.status === "sending") item.status = "stopped";
     });
     plan.lastMessage = "方案已被用户停止，未发送的步骤全部跳过";
@@ -249,7 +326,11 @@ export async function controlProspectOutreachPlan(
   return plan;
 }
 
-export async function deleteProspectOutreachPlan(store: CrmStore, user: ProspectOutreachPlanActor, id: string) {
+export async function deleteProspectOutreachPlan(
+  store: CrmStore,
+  user: ProspectOutreachPlanActor,
+  id: string,
+) {
   const plan = getProspectOutreachPlan(store, user, id);
   if (plan.status === "running" || plan.status === "paused") {
     throw Object.assign(new Error("运行中/暂停中的方案不能删除，请先停止"), { statusCode: 409 });
@@ -277,7 +358,7 @@ function planAsBatch(plan: ProspectOutreachPlan): ProspectOutreachBatch {
     pauseReason: "",
     nextSendAt: plan.nextRunAt,
     createdAt: plan.createdAt,
-    updatedAt: plan.updatedAt
+    updatedAt: plan.updatedAt,
   };
 }
 
@@ -298,7 +379,7 @@ export class ProspectOutreachPlanRunner {
     private readonly runtime: ProspectOutreachBatchRuntime,
     private readonly pollMs = 15_000,
     /** 阶段感知成稿运行时（server.ts 注入）；缺省退回历史固定 3 步模板 */
-    private readonly writing?: OutreachWritingRuntime
+    private readonly writing?: OutreachWritingRuntime,
   ) {}
 
   start() {
@@ -334,7 +415,10 @@ export class ProspectOutreachPlanRunner {
     const now = new Date();
     const nowIso = now.toISOString();
     // 1) 发送窗口
-    if (now.getHours() < plan.policy.sendWindowStartHour || now.getHours() >= plan.policy.sendWindowEndHour) {
+    if (
+      now.getHours() < plan.policy.sendWindowStartHour ||
+      now.getHours() >= plan.policy.sendWindowEndHour
+    ) {
       plan.nextRunAt = nextWindowStart(now, plan.policy).toISOString();
       plan.lastMessage = `等待发送窗口（每日 ${plan.policy.sendWindowStartHour}:00–${plan.policy.sendWindowEndHour}:00）`;
       plan.updatedAt = nowIso;
@@ -421,7 +505,7 @@ export class ProspectOutreachPlanRunner {
         skipReason: `${eligibility.label}：${eligibility.message}`,
         steps: [],
         sentAt: "",
-        convertedLeadId: ""
+        convertedLeadId: "",
       });
       plan.lastMessage = `跳过 ${candidate.company}（${eligibility.message}），继续取下一个目标`;
       plan.updatedAt = nowIso;
@@ -436,7 +520,7 @@ export class ProspectOutreachPlanRunner {
       contactName: candidate.contact || "",
       email: eligibility.recipient,
       country: candidate.country || "",
-      context: candidate.business || (candidate.description || "").slice(0, 200)
+      context: candidate.business || (candidate.description || "").slice(0, 200),
     });
     if (composed.blockedReason) {
       // 阶段判定为不该发（已回复/已转/已拒绝/已退信）→ 落跳过占位，避免每个 tick 反复取到同一个人
@@ -450,7 +534,7 @@ export class ProspectOutreachPlanRunner {
         steps: [],
         sentAt: "",
         convertedLeadId: "",
-        ...composed.meta
+        ...composed.meta,
       });
       plan.lastMessage = `跳过 ${candidate.company}（${composed.blockedReason}），继续取下一个目标`;
       plan.updatedAt = nowIso;
@@ -468,7 +552,7 @@ export class ProspectOutreachPlanRunner {
       steps,
       sentAt: "",
       convertedLeadId: "",
-      ...composed.meta
+      ...composed.meta,
     };
     plan.items.push(item);
     plan.updatedAt = nowIso;
@@ -489,8 +573,12 @@ export class ProspectOutreachPlanRunner {
    */
   private async admitFromManualEntries(plan: ProspectOutreachPlan, nowIso: string) {
     const actor = { id: plan.ownerId, teamId: plan.teamId };
-    const processed = new Set(plan.items.map((item) => `${item.entityType || "candidate"}:${item.candidateId}`));
-    const entry = (plan.target.entries || []).find((row) => !processed.has(`${row.entityType}:${row.entityId}`));
+    const processed = new Set(
+      plan.items.map((item) => `${item.entityType || "candidate"}:${item.candidateId}`),
+    );
+    const entry = (plan.target.entries || []).find(
+      (row) => !processed.has(`${row.entityType}:${row.entityId}`),
+    );
     if (!entry) {
       if (plan.items.every(isItemFinal)) {
         plan.status = "completed";
@@ -516,7 +604,7 @@ export class ProspectOutreachPlanRunner {
         skipReason: reason,
         steps: [],
         sentAt: "",
-        convertedLeadId: ""
+        convertedLeadId: "",
       });
       plan.lastMessage = `跳过 ${company}（${reason}），继续处理下一个名单目标`;
       plan.updatedAt = nowIso;
@@ -543,7 +631,13 @@ export class ProspectOutreachPlanRunner {
       await placeholder(resolved.company, "缺收件邮箱：请先补全该目标的邮箱再发信");
       return;
     }
-    const shim = { company: resolved.company, business: resolved.business, country: resolved.country, contact: resolved.contact, contactInfo: resolved.email };
+    const shim = {
+      company: resolved.company,
+      business: resolved.business,
+      country: resolved.country,
+      contact: resolved.contact,
+      contactInfo: resolved.email,
+    };
     // 先按「目标当前阶段 + 最近背调」求出阶段与依据；用户显式填了每步内容时，内容以用户为准。
     const composed = await composeItem(this.writing, actor, plan.policy, {
       entityType: entry.entityType,
@@ -552,7 +646,7 @@ export class ProspectOutreachPlanRunner {
       contactName: resolved.contact || "",
       email: recipient,
       country: resolved.country || "",
-      context: resolved.business || ""
+      context: resolved.business || "",
     });
     if (composed.blockedReason) {
       await placeholder(resolved.company, composed.blockedReason);
@@ -561,15 +655,24 @@ export class ProspectOutreachPlanRunner {
     // 用户自己写的每步内容优先（只做 {{company}}/{{contact}}/{{country}} 占位渲染）；
     // 没写才用阶段蓝图自动成稿。两条路径都保留阶段元数据，界面上能看出这是谁的信。
     const steps = plan.steps?.length
-      ? toBatchSteps({
-        ...composed,
-        steps: plan.steps.map((step, index) => ({
-          delayHours: index === 0 ? 0 : plan.policy.stepIntervalHours,
-          subject: renderPlanStepContent(step.subject, shim),
-          body: renderPlanStepContent(step.body, shim)
-        })),
-        meta: { ...composed.meta, letterStatus: "ready", letterPendingAt: "", letterEngine: "自定义内容" }
-      }, Date.now(), true)
+      ? toBatchSteps(
+          {
+            ...composed,
+            steps: plan.steps.map((step, index) => ({
+              delayHours: index === 0 ? 0 : plan.policy.stepIntervalHours,
+              subject: renderPlanStepContent(step.subject, shim),
+              body: renderPlanStepContent(step.body, shim),
+            })),
+            meta: {
+              ...composed.meta,
+              letterStatus: "ready",
+              letterPendingAt: "",
+              letterEngine: "自定义内容",
+            },
+          },
+          Date.now(),
+          true,
+        )
       : toBatchSteps(composed, Date.now(), true);
     const item: ProspectOutreachBatchItem = {
       id: `pop_item_${randomUUID()}`,
@@ -583,7 +686,14 @@ export class ProspectOutreachPlanRunner {
       steps,
       sentAt: "",
       convertedLeadId: "",
-      ...(plan.steps?.length ? { ...composed.meta, letterStatus: "ready" as const, letterPendingAt: "", letterEngine: "自定义内容" } : composed.meta)
+      ...(plan.steps?.length
+        ? {
+            ...composed.meta,
+            letterStatus: "ready" as const,
+            letterPendingAt: "",
+            letterEngine: "自定义内容",
+          }
+        : composed.meta),
     };
     plan.items.push(item);
     plan.updatedAt = nowIso;
@@ -610,18 +720,25 @@ export class ProspectOutreachPlanRunner {
       let stopReason = "";
       if (plan.policy.stopOnReply) {
         if (item.entityType === "lead" || item.entityType === "customer") {
-          const replied = this.store.prospectTouchpoints.some((touchpoint) =>
-            (item.entityType === "lead" ? touchpoint.leadId === item.candidateId : touchpoint.customerId === item.candidateId)
-            && (touchpoint.direction === "inbound" || touchpoint.eventType === "reply")
+          const replied = this.store.prospectTouchpoints.some(
+            (touchpoint) =>
+              (item.entityType === "lead"
+                ? touchpoint.leadId === item.candidateId
+                : touchpoint.customerId === item.candidateId) &&
+              (touchpoint.direction === "inbound" || touchpoint.eventType === "reply"),
           );
           stopReason = replied ? "客户已回复，stopOnReply 策略停止剩余步骤" : "";
         } else {
-          const candidate = this.store.websiteOpportunities.find((row) => row.id === item.candidateId);
+          const candidate = this.store.websiteOpportunities.find(
+            (row) => row.id === item.candidateId,
+          );
           stopReason = shouldStopItemOnReply(this.store, item, candidate, plan.policy.stopOnReply);
         }
       }
       if (stopReason) {
-        item.steps.forEach((row) => { if (row.status === "pending") row.status = "skipped"; });
+        item.steps.forEach((row) => {
+          if (row.status === "pending") row.status = "skipped";
+        });
         item.status = "stopped";
         item.skipReason = stopReason;
         continue;
@@ -631,13 +748,30 @@ export class ProspectOutreachPlanRunner {
     return null;
   }
 
-  private async sendStep(plan: ProspectOutreachPlan, item: ProspectOutreachBatchItem, step: { index: number; status: string; subject: string; body: string; sentAt: string; error: string; scheduledAt: string }) {
+  private async sendStep(
+    plan: ProspectOutreachPlan,
+    item: ProspectOutreachBatchItem,
+    step: {
+      index: number;
+      status: string;
+      subject: string;
+      body: string;
+      sentAt: string;
+      error: string;
+      scheduledAt: string;
+    },
+  ) {
     const nowIso = new Date().toISOString();
     item.status = "sending";
     step.status = "sending";
     plan.updatedAt = nowIso;
     try {
-      const result = await this.runtime.send(planAsBatch(plan), item as ProspectOutreachBatchItem, step as ProspectOutreachBatchItem["steps"][number], `plan:${plan.id}:${item.id}:${step.index}`);
+      const result = await this.runtime.send(
+        planAsBatch(plan),
+        item as ProspectOutreachBatchItem,
+        step as ProspectOutreachBatchItem["steps"][number],
+        `plan:${plan.id}:${item.id}:${step.index}`,
+      );
       step.status = "sent";
       step.sentAt = result.sentAt;
       step.error = "";

@@ -4,28 +4,42 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { goalSpecSearchText, type AgentGoalSpec } from "./agent-goal.js";
 
-const skillManifestSchema = z.object({
-  id: z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/u),
-  name: z.string().min(1).max(120),
-  version: z.string().min(1).max(40),
-  category: z.string().min(1).max(60),
-  description: z.string().min(1).max(500),
-  status: z.enum(["active", "draft", "archived"]),
-  priority: z.number().int().min(0).max(1_000).default(50),
-  triggers: z.array(z.string().min(1).max(120)).max(50).default([]),
-  keywords: z.array(z.string().min(1).max(80)).max(100).default([]),
-  modules: z.array(z.string().min(1).max(80)).max(50).default([]),
-  toolRefs: z.array(z.string().min(1).max(120)).max(100).default([]),
-  sourceType: z.enum(["builtin", "download", "repository", "marketplace", "manual"]).default("builtin"),
-  acquisitionMethod: z.string().max(500).default("系统内置"),
-  downloadUrl: z.string().trim().max(2048).refine((value) => !value || /^https:\/\//iu.test(value), "downloadUrl 必须使用 HTTPS").default(""),
-  extractionCode: z.string().max(64).default(""),
-  installCommand: z.string().max(1000).default(""),
-  acquisitionInstructions: z.string().max(3000).default(""),
-  homepageUrl: z.string().trim().max(2048).refine((value) => !value || /^https:\/\//iu.test(value), "homepageUrl 必须使用 HTTPS").default(""),
-  author: z.string().max(120).default("GoodJob"),
-  license: z.string().max(120).default("内部使用")
-}).strict();
+const skillManifestSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/u),
+    name: z.string().min(1).max(120),
+    version: z.string().min(1).max(40),
+    category: z.string().min(1).max(60),
+    description: z.string().min(1).max(500),
+    status: z.enum(["active", "draft", "archived"]),
+    priority: z.number().int().min(0).max(1_000).default(50),
+    triggers: z.array(z.string().min(1).max(120)).max(50).default([]),
+    keywords: z.array(z.string().min(1).max(80)).max(100).default([]),
+    modules: z.array(z.string().min(1).max(80)).max(50).default([]),
+    toolRefs: z.array(z.string().min(1).max(120)).max(100).default([]),
+    sourceType: z
+      .enum(["builtin", "download", "repository", "marketplace", "manual"])
+      .default("builtin"),
+    acquisitionMethod: z.string().max(500).default("系统内置"),
+    downloadUrl: z
+      .string()
+      .trim()
+      .max(2048)
+      .refine((value) => !value || /^https:\/\//iu.test(value), "downloadUrl 必须使用 HTTPS")
+      .default(""),
+    extractionCode: z.string().max(64).default(""),
+    installCommand: z.string().max(1000).default(""),
+    acquisitionInstructions: z.string().max(3000).default(""),
+    homepageUrl: z
+      .string()
+      .trim()
+      .max(2048)
+      .refine((value) => !value || /^https:\/\//iu.test(value), "homepageUrl 必须使用 HTTPS")
+      .default(""),
+    author: z.string().max(120).default("GoodJob"),
+    license: z.string().max(120).default("内部使用"),
+  })
+  .strict();
 
 export interface AgentSkill extends z.infer<typeof skillManifestSchema> {
   instructions: string;
@@ -37,7 +51,7 @@ function skillsDirectory() {
   const moduleDir = dirname(fileURLToPath(import.meta.url));
   const candidates = [
     process.env.AGENT_SKILLS_DIR?.trim() || "",
-    resolve(moduleDir, "../resources/agent-skills")
+    resolve(moduleDir, "../resources/agent-skills"),
   ].filter(Boolean);
   return candidates.find((candidate) => existsSync(candidate)) || candidates[0] || "";
 }
@@ -53,9 +67,7 @@ export function listAgentSkills(options: { includeInactive?: boolean } = {}) {
     const instructionsPath = resolve(directory, "SKILL.md");
     if (!existsSync(manifestPath) || !existsSync(instructionsPath)) continue;
     try {
-      const manifest = skillManifestSchema.parse(
-        JSON.parse(readFileSync(manifestPath, "utf8"))
-      );
+      const manifest = skillManifestSchema.parse(JSON.parse(readFileSync(manifestPath, "utf8")));
       if (!options.includeInactive && manifest.status !== "active") continue;
       const instructions = readFileSync(instructionsPath, "utf8").trim();
       if (!instructions) continue;
@@ -63,20 +75,19 @@ export function listAgentSkills(options: { includeInactive?: boolean } = {}) {
     } catch (error) {
       if (process.env.NODE_ENV !== "test") {
         console.warn(
-          `[agent-skills] ignored invalid skill ${entry.name}: `
-          + (error instanceof Error ? error.message : String(error))
+          `[agent-skills] ignored invalid skill ${entry.name}: ` +
+            (error instanceof Error ? error.message : String(error)),
         );
       }
     }
   }
-  return skills.sort((left, right) =>
-    right.priority - left.priority || left.name.localeCompare(right.name)
+  return skills.sort(
+    (left, right) => right.priority - left.priority || left.name.localeCompare(right.name),
   );
 }
 
 export function getAgentSkill(id: string) {
-  return listAgentSkills({ includeInactive: true })
-    .find((skill) => skill.id === id);
+  return listAgentSkills({ includeInactive: true }).find((skill) => skill.id === id);
 }
 
 function normalized(value: string) {
@@ -87,7 +98,8 @@ function semanticTerms(value: string) {
   const text = normalized(value);
   const terms = new Set(text.match(/[a-z0-9][a-z0-9_.-]+|[\p{Script=Han}]{2,}/gu) || []);
   for (const group of text.match(/[\p{Script=Han}]{2,}/gu) || []) {
-    for (let index = 0; index < group.length - 1; index += 1) terms.add(group.slice(index, index + 2));
+    for (let index = 0; index < group.length - 1; index += 1)
+      terms.add(group.slice(index, index + 2));
   }
   return terms;
 }
@@ -111,7 +123,7 @@ function goalDomainMatchesSkill(skill: AgentSkill, goalSpec?: AgentGoalSpec) {
     research: ["ai-research", "customers", "leads"],
     maintenance: ["customers", "maintenance"],
     "sales-training": ["sales-distillation", "sales-training"],
-    knowledge: ["knowledge", "agent-skills"]
+    knowledge: ["knowledge", "agent-skills"],
   };
   const expected = aliases[goalSpec.primaryDomain] || [goalSpec.primaryDomain];
   return expected.some((item) => skill.modules.includes(item) || skill.category === item);
@@ -123,22 +135,19 @@ export interface AgentSkillMatch {
   reasons: string[];
 }
 
-function skillScore(
-  skill: AgentSkill,
-  goal: string,
-  activeView: string,
-  goalSpec?: AgentGoalSpec
-) {
+function skillScore(skill: AgentSkill, goal: string, activeView: string, goalSpec?: AgentGoalSpec) {
   const text = normalized(goalSpec ? goalSpecSearchText(goalSpec) : goal);
   const queryTerms = semanticTerms(text);
-  const skillTerms = semanticTerms([
-    skill.name,
-    skill.category,
-    skill.description,
-    ...skill.triggers,
-    ...skill.keywords,
-    ...skill.modules
-  ].join(" "));
+  const skillTerms = semanticTerms(
+    [
+      skill.name,
+      skill.category,
+      skill.description,
+      ...skill.triggers,
+      ...skill.keywords,
+      ...skill.modules,
+    ].join(" "),
+  );
   const reasons: string[] = [];
   let score = skill.priority / 100;
   for (const trigger of skill.triggers) {
@@ -171,7 +180,7 @@ function skillScore(
 
 export function rankAgentSkills(
   goal: string,
-  context: { activeView?: string; limit?: number; goalSpec?: AgentGoalSpec } = {}
+  context: { activeView?: string; limit?: number; goalSpec?: AgentGoalSpec } = {},
 ) {
   const skills = listAgentSkills();
   const system = skills.find((skill) => skill.id === "system-overview");
@@ -181,7 +190,10 @@ export function rankAgentSkills(
     : [];
   const matched = skills
     .filter((skill) => skill.id !== "system-overview")
-    .map((skill) => ({ skill, ...skillScore(skill, goal, context.activeView || "", context.goalSpec) }))
+    .map((skill) => ({
+      skill,
+      ...skillScore(skill, goal, context.activeView || "", context.goalSpec),
+    }))
     .filter((item) => item.score >= 4)
     .sort((left, right) => right.score - left.score || right.skill.priority - left.skill.priority)
     .slice(0, Math.max(0, limit - systemMatch.length));
@@ -190,14 +202,14 @@ export function rankAgentSkills(
 
 export function selectAgentSkills(
   goal: string,
-  context: { activeView?: string; limit?: number; goalSpec?: AgentGoalSpec } = {}
+  context: { activeView?: string; limit?: number; goalSpec?: AgentGoalSpec } = {},
 ) {
   return rankAgentSkills(goal, context).map((item) => item.skill);
 }
 
 export function compileAgentSkillEnvelope(
   goal: string,
-  context: { activeView?: string; limit?: number; goalSpec?: AgentGoalSpec } = {}
+  context: { activeView?: string; limit?: number; goalSpec?: AgentGoalSpec } = {},
 ) {
   return rankAgentSkills(goal, context).map(({ skill, score, reasons }) => ({
     id: skill.id,
@@ -208,40 +220,42 @@ export function compileAgentSkillEnvelope(
     toolRefs: skill.toolRefs,
     matchScore: Math.round(score),
     matchReasons: reasons,
-    instructions: skill.instructions.slice(0, 8_000)
+    instructions: skill.instructions.slice(0, 8_000),
   }));
 }
 
 export function compileAgentConsultationEnvelope(
   goal: string,
-  context: { activeView?: string; goalSpec?: AgentGoalSpec } = {}
+  context: { activeView?: string; goalSpec?: AgentGoalSpec } = {},
 ) {
   const consultation = getAgentSkill("consultation");
   const ranked = compileAgentSkillEnvelope(goal, { ...context, limit: 4 });
-  const consultationEntry = consultation ? {
-    id: consultation.id,
-    name: consultation.name,
-    version: consultation.version,
-    category: consultation.category,
-    description: consultation.description,
-    toolRefs: consultation.toolRefs,
-    matchScore: 100,
-    matchReasons: ["咨询意图强制加载"],
-    instructions: consultation.instructions.slice(0, 8_000)
-  } : undefined;
+  const consultationEntry = consultation
+    ? {
+        id: consultation.id,
+        name: consultation.name,
+        version: consultation.version,
+        category: consultation.category,
+        description: consultation.description,
+        toolRefs: consultation.toolRefs,
+        matchScore: 100,
+        matchReasons: ["咨询意图强制加载"],
+        instructions: consultation.instructions.slice(0, 8_000),
+      }
+    : undefined;
   return [consultationEntry, ...ranked]
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
-    .filter((item, index, items) => items.findIndex((candidate) => candidate.id === item.id) === index)
+    .filter(
+      (item, index, items) => items.findIndex((candidate) => candidate.id === item.id) === index,
+    )
     .slice(0, 4);
 }
 
 export function agentSkillToolRefs(
   goal: string,
-  context: { activeView?: string; limit?: number; goalSpec?: AgentGoalSpec } = {}
+  context: { activeView?: string; limit?: number; goalSpec?: AgentGoalSpec } = {},
 ) {
-  return [...new Set(
-    selectAgentSkills(goal, context).flatMap((skill) => skill.toolRefs)
-  )];
+  return [...new Set(selectAgentSkills(goal, context).flatMap((skill) => skill.toolRefs))];
 }
 
 export function publicAgentSkill(skill: AgentSkill, detail = false) {
@@ -267,6 +281,6 @@ export function publicAgentSkill(skill: AgentSkill, detail = false) {
     author: skill.author,
     license: skill.license,
     directory: skill.directory,
-    ...(detail ? { instructions: skill.instructions } : {})
+    ...(detail ? { instructions: skill.instructions } : {}),
   };
 }

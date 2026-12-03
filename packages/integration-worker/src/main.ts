@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import {
   connectIntegrationWorkerDependencies,
-  closeIntegrationWorkerDependencies
+  closeIntegrationWorkerDependencies,
 } from "./runtime.js";
 import { loadIntegrationWorkerConfig } from "./runtime-config.js";
 import { IntegrationWorkerRepository } from "./repository.js";
@@ -33,7 +33,7 @@ const drivers = new ConnectorDriverRegistry([
   new GoogleDriveConnectorDriver(),
   new ErpNextConnectorDriver(),
   new EasyPostConnectorDriver(),
-  new WeComConnectorDriver()
+  new WeComConnectorDriver(),
 ]);
 const execution = new IntegrationExecutionService(
   repository,
@@ -42,7 +42,7 @@ const execution = new IntegrationExecutionService(
   config.httpTimeoutMs,
   config.maxResponseBytes,
   config.artifactRetentionDays,
-  config.webhookBaseUrl
+  config.webhookBaseUrl,
 );
 const workers = await startIntegrationQueueWorkers(config, execution);
 const server = createServer((request, response) => {

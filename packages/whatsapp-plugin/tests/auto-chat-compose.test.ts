@@ -52,10 +52,15 @@ const CRM_CUSTOMERS = {
       wonDealCount: 1,
       lastActivityAt: "2026-10-01T08:00:00.000Z",
       activities: [
-        { type: "whatsapp", content: ACTIVITY_MARKER, createdAt: "2026-10-01T08:00:00.000Z", operatorName: "张三" }
-      ]
-    }
-  ]
+        {
+          type: "whatsapp",
+          content: ACTIVITY_MARKER,
+          createdAt: "2026-10-01T08:00:00.000Z",
+          operatorName: "张三",
+        },
+      ],
+    },
+  ],
 };
 
 const CRM_QUOTES = {
@@ -66,13 +71,15 @@ const CRM_QUOTES = {
       totalAmount: 1234.5,
       currency: "USD",
       quotedAt: "2026-09-20T00:00:00.000Z",
-      items: [{ product: "Widget", model: "W-1" }]
-    }
-  ]
+      items: [{ product: "Widget", model: "W-1" }],
+    },
+  ],
 };
 
 const CRM_KNOWLEDGE = {
-  hits: [{ document: { title: KNOWLEDGE_MARKER, module: "trade", summary: "最小起订 500" }, score: 9.1 }]
+  hits: [
+    { document: { title: KNOWLEDGE_MARKER, module: "trade", summary: "最小起订 500" }, score: 9.1 },
+  ],
 };
 
 describe("POST /api/v1/auto-chat/compose", () => {
@@ -92,7 +99,7 @@ describe("POST /api/v1/auto-chat/compose", () => {
     issuer: "goodjob-crm",
     audience: "goodjob-crm-web",
     expiresIn: "2h",
-    algorithm: "HS256"
+    algorithm: "HS256",
   });
 
   /**
@@ -104,7 +111,7 @@ describe("POST /api/v1/auto-chat/compose", () => {
   const api = () => ({
     get: (url: string) => request(httpServer).get(url).set(authorized()),
     post: (url: string) => request(httpServer).post(url).set(authorized()),
-    put: (url: string) => request(httpServer).put(url).set(authorized())
+    put: (url: string) => request(httpServer).put(url).set(authorized()),
   });
 
   /**
@@ -140,18 +147,31 @@ process.stdin.on("end", () => {
 `;
 
   const TRANSCRIPT = [
-    { direction: "inbound", body: "Hi, is the MOQ still 500?", occurredAt: "2026-10-01T07:50:00.000Z" },
-    { direction: "outbound", body: "Let me check and confirm.", occurredAt: "2026-10-01T07:55:00.000Z" },
-    { direction: "inbound", body: "Also when can you ship?", occurredAt: "2026-10-01T08:00:00.000Z" }
+    {
+      direction: "inbound",
+      body: "Hi, is the MOQ still 500?",
+      occurredAt: "2026-10-01T07:50:00.000Z",
+    },
+    {
+      direction: "outbound",
+      body: "Let me check and confirm.",
+      occurredAt: "2026-10-01T07:55:00.000Z",
+    },
+    {
+      direction: "inbound",
+      body: "Also when can you ship?",
+      occurredAt: "2026-10-01T08:00:00.000Z",
+    },
   ];
 
-  const compose = (body: Record<string, unknown>) => api().post("/api/v1/auto-chat/compose").send(body);
+  const compose = (body: Record<string, unknown>) =>
+    api().post("/api/v1/auto-chat/compose").send(body);
 
   const composePayload = (overrides: Record<string, unknown> = {}) => ({
     messages: TRANSCRIPT,
     contact: { phone: "+49 1234 567890", name: "Ann Weber" },
     engine: "cli",
-    ...overrides
+    ...overrides,
   });
 
   beforeAll(async () => {
@@ -167,7 +187,10 @@ process.stdin.on("end", () => {
       let subject = "";
       let authorized = false;
       try {
-        const payload = jwt.verify(token, SECRET, { issuer: "goodjob-crm", audience: "goodjob-crm-web" });
+        const payload = jwt.verify(token, SECRET, {
+          issuer: "goodjob-crm",
+          audience: "goodjob-crm-web",
+        });
         subject = String((payload as { sub?: string }).sub ?? "");
         authorized = Boolean(subject);
       } catch {
@@ -217,7 +240,7 @@ process.stdin.on("end", () => {
       cliWorkspacePath: path.join(directory, "cli-ws"),
       autoChatSweep: false,
       crmBaseUrl: `http://127.0.0.1:${crmPort}`,
-      crmJwtSecret: SECRET
+      crmJwtSecret: SECRET,
     } as const;
     const fixtureDatabase = await createDatabase(config);
     await migrate(fixtureDatabase);
@@ -245,7 +268,15 @@ process.stdin.on("end", () => {
       replyZh: string;
       engine: string;
       model: string | null;
-      evidence: { crm: { matchedBy: string; customer: string; followUps: number; quotes: number; knowledge: Array<{ title: string }> } };
+      evidence: {
+        crm: {
+          matchedBy: string;
+          customer: string;
+          followUps: number;
+          quotes: number;
+          knowledge: Array<{ title: string }>;
+        };
+      };
     };
 
     expect(result.action).toBe("reply");
@@ -266,8 +297,16 @@ process.stdin.on("end", () => {
     const customerCalls = crmCalls.filter((call) => call.path.startsWith("/api/customers"));
     expect(customerCalls.length).toBeGreaterThan(0);
     expect(customerCalls.every((call) => call.authorized && call.subject === OWNER)).toBe(true);
-    expect(crmCalls.some((call) => call.path.startsWith("/api/quote-history?") && call.path.includes("customerId=cust-compose-1"))).toBe(true);
-    expect(crmCalls.some((call) => call.path.startsWith("/api/agent/knowledge/search?"))).toBe(true);
+    expect(
+      crmCalls.some(
+        (call) =>
+          call.path.startsWith("/api/quote-history?") &&
+          call.path.includes("customerId=cust-compose-1"),
+      ),
+    ).toBe(true);
+    expect(crmCalls.some((call) => call.path.startsWith("/api/agent/knowledge/search?"))).toBe(
+      true,
+    );
   });
 
   it("CRM 整体不可用时照样出稿，只是没有那块依据（并如实上报错误）", async () => {
@@ -290,20 +329,42 @@ process.stdin.on("end", () => {
 
   it("只回草稿，绝不自动发送 —— 哪怕全局配的是 auto", async () => {
     // 造一份真档案：`mode !== off` 时后端强制要求先选档案（这条校验是对的，别绕过它）。
-    const accounts = (await api().get("/api/v1/accounts").expect(200)).body as Array<{ id: string; name: string }>;
+    const accounts = (await api().get("/api/v1/accounts").expect(200)).body as Array<{
+      id: string;
+      name: string;
+    }>;
     const europe = accounts.find((account) => account.name === "欧洲销售")!;
-    const seeded = (await api()
-      .post("/api/v1/demo/inbound")
-      .send({ accountId: europe.id, displayName: "Compose 客户", phone: "+8613900000901", body: "你们的最小起订量是多少？" })
-      .expect(201)).body as { conversationId: string };
+    const seeded = (
+      await api()
+        .post("/api/v1/demo/inbound")
+        .send({
+          accountId: europe.id,
+          displayName: "Compose 客户",
+          phone: "+8613900000901",
+          body: "你们的最小起订量是多少？",
+        })
+        .expect(201)
+    ).body as { conversationId: string };
     await api()
       .post(`/api/v1/conversations/${seeded.conversationId}/messages`)
-      .send({ accountId: europe.id, clientMessageId: "compose-seed-0001", body: "我们的最小起订量是 500 件。" })
+      .send({
+        accountId: europe.id,
+        clientMessageId: "compose-seed-0001",
+        body: "我们的最小起订量是 500 件。",
+      })
       .expect(201);
-    const profile = ((await api()
-      .post("/api/v1/training/profiles")
-      .send({ name: "Compose 话术档案", useAi: false, conversationIds: [seeded.conversationId] })
-      .expect(201)).body as { profile: { id: string } }).profile;
+    const profile = (
+      (
+        await api()
+          .post("/api/v1/training/profiles")
+          .send({
+            name: "Compose 话术档案",
+            useAi: false,
+            conversationIds: [seeded.conversationId],
+          })
+          .expect(201)
+      ).body as { profile: { id: string } }
+    ).profile;
 
     try {
       // 全局设成 auto：后台通道（runNow）在这个配置下是会直接发出的。
@@ -319,23 +380,31 @@ process.stdin.on("end", () => {
           minIntervalMinutes: 0,
           activeHoursStart: 0,
           activeHoursEnd: 0,
-          confidenceThreshold: 0.1
+          confidenceThreshold: 0.1,
         })
         .expect(200);
 
       const response = await compose(composePayload()).expect(200);
       expect((response.body as { action: string }).action).toBe("reply");
       // 现场生成不落库、也不借后台那条会发送的路：草稿列表必须仍然是空的。
-      const drafts = (await api().get("/api/v1/auto-chat/drafts?limit=100").expect(200)).body as AutoChatDraft[];
+      const drafts = (await api().get("/api/v1/auto-chat/drafts?limit=100").expect(200))
+        .body as AutoChatDraft[];
       expect(drafts).toEqual([]);
     } finally {
-      await api().put("/api/v1/auto-chat/settings").send({ enabled: false, mode: "off", accountId: null }).expect(200);
+      await api()
+        .put("/api/v1/auto-chat/settings")
+        .send({ enabled: false, mode: "off", accountId: null })
+        .expect(200);
     }
   }, 30_000);
 
   it("段里没有客户消息时不生成", async () => {
     const response = await compose(
-      composePayload({ messages: [{ direction: "outbound", body: "helo?", occurredAt: "2026-10-01T08:00:00.000Z" }] })
+      composePayload({
+        messages: [
+          { direction: "outbound", body: "helo?", occurredAt: "2026-10-01T08:00:00.000Z" },
+        ],
+      }),
     ).expect(200);
     expect(response.body).toMatchObject({ action: "skip", reply: "" });
     expect((response.body as { reason: string }).reason).toContain("没有客户消息");
@@ -344,8 +413,14 @@ process.stdin.on("end", () => {
   it("命中升级关键词就转人工，不给草稿", async () => {
     const response = await compose(
       composePayload({
-        messages: [{ direction: "inbound", body: "I want a refund for the broken batch", occurredAt: "2026-10-01T08:00:00.000Z" }]
-      })
+        messages: [
+          {
+            direction: "inbound",
+            body: "I want a refund for the broken batch",
+            occurredAt: "2026-10-01T08:00:00.000Z",
+          },
+        ],
+      }),
     ).expect(200);
     expect(response.body).toMatchObject({ action: "skip", reply: "", blocked: false });
     expect((response.body as { reason: string }).reason).toContain("升级关键词");
@@ -367,12 +442,25 @@ process.stdin.on("end", () => {
       composePayload({
         engine: "rules",
         messages: [
-          { direction: "inbound", body: "What are your office hours?", occurredAt: "2026-10-01T08:00:00.000Z" },
-          { direction: "inbound", body: "Thanks, talk tomorrow!", occurredAt: "2026-10-01T08:01:00.000Z" }
-        ]
-      })
+          {
+            direction: "inbound",
+            body: "What are your office hours?",
+            occurredAt: "2026-10-01T08:00:00.000Z",
+          },
+          {
+            direction: "inbound",
+            body: "Thanks, talk tomorrow!",
+            occurredAt: "2026-10-01T08:01:00.000Z",
+          },
+        ],
+      }),
     ).expect(200);
-    expect(response.body).toMatchObject({ action: "skip", engine: "rules", blocked: true, reply: "" });
+    expect(response.body).toMatchObject({
+      action: "skip",
+      engine: "rules",
+      blocked: true,
+      reply: "",
+    });
     expect((response.body as { reason: string }).reason).toContain("没有相近问法");
   });
 
@@ -380,16 +468,29 @@ process.stdin.on("end", () => {
     // 中文条目 + 英文连问：同时压住「词典扩展（MOQ→起订量）」与「合并来文（正题不是最后一条）」。
     await api()
       .post("/api/v1/training/library")
-      .send({ kind: "qa", question: "起订量是多少？最低多少个起做？", answer: "起订量 500 个，1000 个以上有阶梯价。", priority: 5 })
+      .send({
+        kind: "qa",
+        question: "起订量是多少？最低多少个起做？",
+        answer: "起订量 500 个，1000 个以上有阶梯价。",
+        priority: 5,
+      })
       .expect(201);
     const response = await compose(
       composePayload({
         engine: "rules",
         messages: [
-          { direction: "inbound", body: "Hello! What's your MOQ for this item?", occurredAt: "2026-10-01T08:00:00.000Z" },
-          { direction: "inbound", body: "And the lead time?", occurredAt: "2026-10-01T08:01:00.000Z" }
-        ]
-      })
+          {
+            direction: "inbound",
+            body: "Hello! What's your MOQ for this item?",
+            occurredAt: "2026-10-01T08:00:00.000Z",
+          },
+          {
+            direction: "inbound",
+            body: "And the lead time?",
+            occurredAt: "2026-10-01T08:01:00.000Z",
+          },
+        ],
+      }),
     ).expect(200);
     const body = response.body as { reply: string; reason: string };
     expect(body.reply).toContain("500");
@@ -402,15 +503,20 @@ process.stdin.on("end", () => {
     // 只测带译文那一半的话，「其实还是靠原文蒙中」这种回归不会被发现。
     await api()
       .post("/api/v1/training/library")
-      .send({ kind: "qa", question: "质保期多久？运费谁出？", answer: "整机质保 24 个月，运费由我方承担。", priority: 5 })
+      .send({
+        kind: "qa",
+        question: "质保期多久？运费谁出？",
+        answer: "整机质保 24 个月，运费由我方承担。",
+        priority: 5,
+      })
       .expect(201);
 
     const russian = "Каков срок гарантии и кто оплачивает доставку?";
     const withoutZh = await compose(
       composePayload({
         engine: "rules",
-        messages: [{ direction: "inbound", body: russian, occurredAt: "2026-10-01T08:00:00.000Z" }]
-      })
+        messages: [{ direction: "inbound", body: russian, occurredAt: "2026-10-01T08:00:00.000Z" }],
+      }),
     ).expect(200);
     expect((withoutZh.body as { reason: string }).reason).toContain("没有相近问法");
 
@@ -418,9 +524,14 @@ process.stdin.on("end", () => {
       composePayload({
         engine: "rules",
         messages: [
-          { direction: "inbound", body: russian, zh: "质保期多久？运费谁出？", occurredAt: "2026-10-01T08:00:00.000Z" }
-        ]
-      })
+          {
+            direction: "inbound",
+            body: russian,
+            zh: "质保期多久？运费谁出？",
+            occurredAt: "2026-10-01T08:00:00.000Z",
+          },
+        ],
+      }),
     ).expect(200);
     const body = withZh.body as { reply: string; action: string; reason: string };
     expect(body.action).toBe("reply");
@@ -430,6 +541,8 @@ process.stdin.on("end", () => {
 
   it("空 messages 直接 400，不给 CLI 灌任意长度文本", async () => {
     await compose({ messages: [], contact: { phone: "+491234567890", name: "x" } }).expect(400);
-    await compose({ messages: [{ direction: "inbound", body: "x".repeat(4_001), occurredAt: "" }] }).expect(400);
+    await compose({
+      messages: [{ direction: "inbound", body: "x".repeat(4_001), occurredAt: "" }],
+    }).expect(400);
   });
 });

@@ -11,8 +11,13 @@
  */
 import { closeModal, confirmAction, openModal, state } from "../prototype-api";
 import {
-  PACKAGING_SCOPE_META, packagingItemVolumeCbm, packagingPlanSummary,
-  type PackagingPlan, type PackagingPlanItem, type PackagingPlanScope, type Product
+  PACKAGING_SCOPE_META,
+  packagingItemVolumeCbm,
+  packagingPlanSummary,
+  type PackagingPlan,
+  type PackagingPlanItem,
+  type PackagingPlanScope,
+  type Product,
 } from "./models";
 import { badge, escapeHtml, qs, qsa } from "./shared";
 import { api, setButtonPending, toast } from "./ui";
@@ -61,10 +66,19 @@ function packagingScopeBadge(plan: PackagingPlan) {
 export function filteredPackagingPlans() {
   const query = state.packagingPlanSearch.trim().toLowerCase();
   return state.packagingPlans.filter((plan) => {
-    const matchScope = state.packagingPlanScopeFilter === "all" || plan.scope === state.packagingPlanScopeFilter;
+    const matchScope =
+      state.packagingPlanScopeFilter === "all" || plan.scope === state.packagingPlanScopeFilter;
     const haystack = [
-      plan.code, plan.name, plan.productName, plan.productModel, plan.summary, plan.remark
-    ].filter(Boolean).join(" ").toLowerCase();
+      plan.code,
+      plan.name,
+      plan.productName,
+      plan.productModel,
+      plan.summary,
+      plan.remark,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
     return matchScope && (!query || haystack.includes(query));
   });
 }
@@ -105,11 +119,13 @@ export function resetPackagingPlanFilters() {
   state.packagingPlanSearch = "";
   state.packagingPlanScopeFilter = "all";
   state.packagingPlanPage = 1;
-  [["#packagingPlanSearchInput", ""], ["#packagingPlanScopeFilter", "all"]]
-    .forEach(([selector, value]) => {
-      const node = qs<HTMLInputElement | HTMLSelectElement>(selector);
-      if (node) node.value = value;
-    });
+  [
+    ["#packagingPlanSearchInput", ""],
+    ["#packagingPlanScopeFilter", "all"],
+  ].forEach(([selector, value]) => {
+    const node = qs<HTMLInputElement | HTMLSelectElement>(selector);
+    if (node) node.value = value;
+  });
   renderPackagingPlans();
 }
 
@@ -121,21 +137,28 @@ function renderPackagingBulkToolbar(visible: PackagingPlan[] = filteredPackaging
   const bar = qs<HTMLElement>("#packagingPlanBulkToolbar");
   if (!bar) return;
   const selectedCount = state.selectedPackagingPlanIds.length;
-  const allSelected = visible.length > 0 && visible.every((plan) => state.selectedPackagingPlanIds.includes(plan.id));
+  const allSelected =
+    visible.length > 0 && visible.every((plan) => state.selectedPackagingPlanIds.includes(plan.id));
   bar.innerHTML = `
     <label class="customer-select-all"><input type="checkbox" data-select-all-packaging-plans ${allSelected ? "checked" : ""}>全选</label>
     <span class="filter">已选 ${selectedCount} 个方案</span>
     <button class="btn danger" data-packaging-bulk-delete ${selectedCount && packagingCanDelete() ? "" : "disabled"}>批量删除</button>
   `;
-  qs<HTMLInputElement>("[data-select-all-packaging-plans]", bar)?.addEventListener("change", (event) => {
-    const checked = (event.currentTarget as HTMLInputElement).checked;
-    const ids = visible.map((plan) => plan.id);
-    state.selectedPackagingPlanIds = checked
-      ? Array.from(new Set([...state.selectedPackagingPlanIds, ...ids]))
-      : state.selectedPackagingPlanIds.filter((id) => !ids.includes(id));
-    renderPackagingPlans();
-  });
-  qs<HTMLButtonElement>("[data-packaging-bulk-delete]", bar)?.addEventListener("click", () => void deletePackagingPlans(state.selectedPackagingPlanIds));
+  qs<HTMLInputElement>("[data-select-all-packaging-plans]", bar)?.addEventListener(
+    "change",
+    (event) => {
+      const checked = (event.currentTarget as HTMLInputElement).checked;
+      const ids = visible.map((plan) => plan.id);
+      state.selectedPackagingPlanIds = checked
+        ? Array.from(new Set([...state.selectedPackagingPlanIds, ...ids]))
+        : state.selectedPackagingPlanIds.filter((id) => !ids.includes(id));
+      renderPackagingPlans();
+    },
+  );
+  qs<HTMLButtonElement>("[data-packaging-bulk-delete]", bar)?.addEventListener(
+    "click",
+    () => void deletePackagingPlans(state.selectedPackagingPlanIds),
+  );
 }
 
 /** 方案概览行：件数 / 毛重 / 体积三件套，列表与选择器共用 */
@@ -154,9 +177,11 @@ export function renderPackagingPlans() {
   const { pageCount, start, rows } = packagingPageRows(visible);
   renderPackagingPagination(visible.length, pageCount, start);
 
-  tbody.innerHTML = rows.length ? rows.map((plan) => {
-    const stats = packagingPlanSummary(plan);
-    return `<tr data-packaging-plan-id="${escapeHtml(plan.id)}">
+  tbody.innerHTML = rows.length
+    ? rows
+        .map((plan) => {
+          const stats = packagingPlanSummary(plan);
+          return `<tr data-packaging-plan-id="${escapeHtml(plan.id)}">
       <td><input type="checkbox" class="packaging-row-check" data-packaging-check="${escapeHtml(plan.id)}" aria-label="选择 ${escapeHtml(packagingPlanName(plan))}"${state.selectedPackagingPlanIds.includes(plan.id) ? " checked" : ""} /></td>
       <td><div class="company"><div><button type="button" class="customer-name" data-packaging-open="${escapeHtml(plan.id)}">${escapeHtml(packagingPlanName(plan))}</button><span>${plan.code ? `<b class="sup-code">${escapeHtml(plan.code)}</b> · ` : ""}${escapeHtml(plan.summary || "未填写说明")}</span></div></div></td>
       <td><div class="pkg-scope-cell">${packagingScopeBadge(plan)}${plan.scope === "product" ? `<span class="pkg-product-ref" title="${escapeHtml(plan.productName || "物料待补")}">${escapeHtml(plan.productName || "物料待补")}${plan.productModel ? ` · ${escapeHtml(plan.productModel)}` : ""}</span>` : `<span class="pkg-product-ref">任何单据可用</span>`}</div></td>
@@ -165,34 +190,45 @@ export function renderPackagingPlans() {
       <td><div class="customer-follow-cell"><b>${escapeHtml(formatLeadDate(plan.updatedAt || plan.createdAt))}</b><span>${escapeHtml(plan.ownerId ? "团队共享" : "")}</span></div></td>
       <td><div class="customer-row-actions"><button class="btn" type="button" data-packaging-action="edit" data-packaging-row-id="${escapeHtml(plan.id)}">编辑</button>${packagingCanDelete() ? `<button class="btn sup-action-delete" type="button" data-packaging-action="delete" data-packaging-row-id="${escapeHtml(plan.id)}">删除</button>` : ""}</div></td>
     </tr>`;
-  }).join("") : (state.packagingPlans.length
-    ? `<tr><td colspan="7" class="empty-cell">没有符合筛选条件的包装方案。<button class="btn tiny" id="packagingPlanEmptyReset" type="button">清空筛选</button></td></tr>`
-    : `<tr><td colspan="7" class="empty-cell">${state.packagingPlansLoaded ? "还没有包装方案。点右上角「新增包装方案」，把常用的一套装箱方式存下来。" : "包装方案加载中…"}</td></tr>`);
+        })
+        .join("")
+    : state.packagingPlans.length
+      ? `<tr><td colspan="7" class="empty-cell">没有符合筛选条件的包装方案。<button class="btn tiny" id="packagingPlanEmptyReset" type="button">清空筛选</button></td></tr>`
+      : `<tr><td colspan="7" class="empty-cell">${state.packagingPlansLoaded ? "还没有包装方案。点右上角「新增包装方案」，把常用的一套装箱方式存下来。" : "包装方案加载中…"}</td></tr>`;
 
   renderPackagingBulkToolbar(visible);
 
   const scope = qs<HTMLElement>("#packaging-plans");
   if (scope) {
-    qsa<HTMLInputElement>("[data-packaging-check]", scope).forEach((box) => box.addEventListener("change", () => {
-      const id = box.dataset.packagingCheck || "";
-      if (!id) return;
-      state.selectedPackagingPlanIds = box.checked
-        ? Array.from(new Set([...state.selectedPackagingPlanIds, id]))
-        : state.selectedPackagingPlanIds.filter((item) => item !== id);
-      renderPackagingBulkToolbar(visible);
-    }));
-    qsa<HTMLButtonElement>("[data-packaging-open]", scope).forEach((button) => button.addEventListener("click", () => {
-      const plan = packagingPlanById(button.dataset.packagingOpen);
-      if (plan) openPackagingPlanModal(plan);
-    }));
-    qsa<HTMLButtonElement>("[data-packaging-action]", scope).forEach((button) => button.addEventListener("click", () => {
-      const plan = packagingPlanById(button.dataset.packagingRowId);
-      if (!plan) return;
-      if (button.dataset.packagingAction === "edit") openPackagingPlanModal(plan);
-      if (button.dataset.packagingAction === "delete") void deletePackagingPlans([plan.id]);
-    }));
+    qsa<HTMLInputElement>("[data-packaging-check]", scope).forEach((box) =>
+      box.addEventListener("change", () => {
+        const id = box.dataset.packagingCheck || "";
+        if (!id) return;
+        state.selectedPackagingPlanIds = box.checked
+          ? Array.from(new Set([...state.selectedPackagingPlanIds, id]))
+          : state.selectedPackagingPlanIds.filter((item) => item !== id);
+        renderPackagingBulkToolbar(visible);
+      }),
+    );
+    qsa<HTMLButtonElement>("[data-packaging-open]", scope).forEach((button) =>
+      button.addEventListener("click", () => {
+        const plan = packagingPlanById(button.dataset.packagingOpen);
+        if (plan) openPackagingPlanModal(plan);
+      }),
+    );
+    qsa<HTMLButtonElement>("[data-packaging-action]", scope).forEach((button) =>
+      button.addEventListener("click", () => {
+        const plan = packagingPlanById(button.dataset.packagingRowId);
+        if (!plan) return;
+        if (button.dataset.packagingAction === "edit") openPackagingPlanModal(plan);
+        if (button.dataset.packagingAction === "delete") void deletePackagingPlans([plan.id]);
+      }),
+    );
   }
-  qs<HTMLButtonElement>("#packagingPlanEmptyReset")?.addEventListener("click", resetPackagingPlanFilters);
+  qs<HTMLButtonElement>("#packagingPlanEmptyReset")?.addEventListener(
+    "click",
+    resetPackagingPlanFilters,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -224,8 +260,14 @@ function packagingItemRow(item: PackagingPlanItem, index: number, total: number)
 function emptyPackagingItem(): PackagingPlanItem {
   return {
     id: `pkg_item_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    label: "", contents: "", model: "",
-    lengthCm: 0, widthCm: 0, heightCm: 0, netWeightKg: 0, grossWeightKg: 0
+    label: "",
+    contents: "",
+    model: "",
+    lengthCm: 0,
+    widthCm: 0,
+    heightCm: 0,
+    netWeightKg: 0,
+    grossWeightKg: 0,
   };
 }
 
@@ -238,9 +280,12 @@ function refreshPackagingEditor() {
     if (seq) seq.textContent = `${index + 1}/${rows.length}`;
     const volume = qs<HTMLElement>("[data-pkg-volume]", row);
     if (volume) {
-      const read = (name: string) => Number(qs<HTMLInputElement>(`[data-pkg="${name}"]`, row)?.value || 0) || 0;
+      const read = (name: string) =>
+        Number(qs<HTMLInputElement>(`[data-pkg="${name}"]`, row)?.value || 0) || 0;
       volume.textContent = `${packagingItemVolumeCbm({
-        lengthCm: read("lengthCm"), widthCm: read("widthCm"), heightCm: read("heightCm")
+        lengthCm: read("lengthCm"),
+        widthCm: read("widthCm"),
+        heightCm: read("heightCm"),
       }).toFixed(3)} m³`;
     }
   });
@@ -264,7 +309,14 @@ function bindPackagingRowEvents() {
       if (!row) return;
       const item = readPackagingRow(row);
       const copy = { ...item, id: emptyPackagingItem().id };
-      host.insertAdjacentHTML("beforeend", packagingItemRow(copy, qsa("[data-pkg-row]", host).length, qsa("[data-pkg-row]", host).length + 1));
+      host.insertAdjacentHTML(
+        "beforeend",
+        packagingItemRow(
+          copy,
+          qsa("[data-pkg-row]", host).length,
+          qsa("[data-pkg-row]", host).length + 1,
+        ),
+      );
       refreshPackagingEditor();
       // 复制出来后滚动到新行，否则长方案里看不出发生了什么
       host.lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -276,9 +328,12 @@ function bindPackagingRowEvents() {
       if (!row) return;
       const volume = qs<HTMLElement>("[data-pkg-volume]", row);
       if (volume && ["lengthCm", "widthCm", "heightCm"].includes(input.dataset.pkg || "")) {
-        const read = (name: string) => Number(qs<HTMLInputElement>(`[data-pkg="${name}"]`, row)?.value || 0) || 0;
+        const read = (name: string) =>
+          Number(qs<HTMLInputElement>(`[data-pkg="${name}"]`, row)?.value || 0) || 0;
         volume.textContent = `${packagingItemVolumeCbm({
-          lengthCm: read("lengthCm"), widthCm: read("widthCm"), heightCm: read("heightCm")
+          lengthCm: read("lengthCm"),
+          widthCm: read("widthCm"),
+          heightCm: read("heightCm"),
         }).toFixed(3)} m³`;
       }
       // 底部汇总跟着输入实时变（不复用 document 级监听，避免每开一次弹窗叠一个）
@@ -288,8 +343,10 @@ function bindPackagingRowEvents() {
 }
 
 function readPackagingRow(row: HTMLElement): PackagingPlanItem {
-  const value = (name: string) => qs<HTMLInputElement>(`[data-pkg="${name}"]`, row)?.value.trim() || "";
-  const num = (name: string) => Number(qs<HTMLInputElement>(`[data-pkg="${name}"]`, row)?.value || 0) || 0;
+  const value = (name: string) =>
+    qs<HTMLInputElement>(`[data-pkg="${name}"]`, row)?.value.trim() || "";
+  const num = (name: string) =>
+    Number(qs<HTMLInputElement>(`[data-pkg="${name}"]`, row)?.value || 0) || 0;
   return {
     id: row.dataset.pkgId || emptyPackagingItem().id,
     label: value("label"),
@@ -299,7 +356,7 @@ function readPackagingRow(row: HTMLElement): PackagingPlanItem {
     widthCm: num("widthCm"),
     heightCm: num("heightCm"),
     netWeightKg: num("netWeightKg"),
-    grossWeightKg: num("grossWeightKg")
+    grossWeightKg: num("grossWeightKg"),
   };
 }
 
@@ -307,9 +364,15 @@ function readPackagingRow(row: HTMLElement): PackagingPlanItem {
 export function collectPackagingPlanItems(): PackagingPlanItem[] {
   return qsa<HTMLElement>("#packagingPlanItemsEditor [data-pkg-row]")
     .map(readPackagingRow)
-    .filter((item) => Boolean(item.label || item.contents || item.model)
-      || item.lengthCm > 0 || item.widthCm > 0 || item.heightCm > 0
-      || item.netWeightKg > 0 || item.grossWeightKg > 0);
+    .filter(
+      (item) =>
+        Boolean(item.label || item.contents || item.model) ||
+        item.lengthCm > 0 ||
+        item.widthCm > 0 ||
+        item.heightCm > 0 ||
+        item.netWeightKg > 0 ||
+        item.grossWeightKg > 0,
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -318,16 +381,23 @@ export function collectPackagingPlanItems(): PackagingPlanItem[] {
 
 function productOptions(selectedId: string) {
   const products = (state.products || []) as Product[];
-  return `<option value="">选择物料（可留空）</option>` + products.map((product) => {
-    const name = product.nameZh || product.nameEn || product.model || "未命名物料";
-    return `<option value="${escapeHtml(product.id)}" data-product-name="${escapeHtml(name)}" data-product-model="${escapeHtml(product.model || "")}" ${product.id === selectedId ? "selected" : ""}>${escapeHtml(name)}${product.model ? ` · ${escapeHtml(product.model)}` : ""}</option>`;
-  }).join("");
+  return (
+    `<option value="">选择物料（可留空）</option>` +
+    products
+      .map((product) => {
+        const name = product.nameZh || product.nameEn || product.model || "未命名物料";
+        return `<option value="${escapeHtml(product.id)}" data-product-name="${escapeHtml(name)}" data-product-model="${escapeHtml(product.model || "")}" ${product.id === selectedId ? "selected" : ""}>${escapeHtml(name)}${product.model ? ` · ${escapeHtml(product.model)}` : ""}</option>`;
+      })
+      .join("")
+  );
 }
 
 export function openPackagingPlanModal(plan?: PackagingPlan) {
   const editing = Boolean(plan);
   const items = plan?.items?.length ? plan.items : [emptyPackagingItem()];
-  openModal(editing ? "编辑包装方案" : "新增包装方案", `
+  openModal(
+    editing ? "编辑包装方案" : "新增包装方案",
+    `
     <div class="pkg-editor">
       <div class="form-grid pkg-editor-head">
         <div class="form-field"><label>方案编码</label><input id="packagingPlanCodeInput" maxlength="40" value="${escapeHtml(plan?.code || "")}" placeholder="留空自动生成，例如 PKG-0001"><small class="form-hint">团队内唯一，留空保存时按顺序生成</small></div>
@@ -350,7 +420,10 @@ export function openPackagingPlanModal(plan?: PackagingPlan) {
       </div>
       <div class="pkg-editor-foot" id="packagingPlanEditorStats"></div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="savePackagingPlanButton" data-editing-id="${escapeHtml(plan?.id || "")}">${editing ? "保存修改" : "保存方案"}</button>`, { closeOnBackdrop: false, modalClass: "packaging-plan-modal" });
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="savePackagingPlanButton" data-editing-id="${escapeHtml(plan?.id || "")}">${editing ? "保存修改" : "保存方案"}</button>`,
+    { closeOnBackdrop: false, modalClass: "packaging-plan-modal" },
+  );
 
   // 方案类型切换：选物料才启用物料下拉（禁用态比隐藏更直观，用户能看到这项存在）
   const scopeSelect = qs<HTMLSelectElement>("#packagingPlanScopeInput");
@@ -362,7 +435,10 @@ export function openPackagingPlanModal(plan?: PackagingPlan) {
       productSelect.disabled = !isProduct;
       if (!isProduct) productSelect.value = "";
     }
-    if (productHint) productHint.textContent = isProduct ? "方案会带上物料的名称与型号，选择列表里可看到" : "通用方案会出现在所有单据的选择列表里";
+    if (productHint)
+      productHint.textContent = isProduct
+        ? "方案会带上物料的名称与型号，选择列表里可看到"
+        : "通用方案会出现在所有单据的选择列表里";
   });
 
   qs<HTMLButtonElement>("#packagingPlanAddItemButton")?.addEventListener("click", () => {
@@ -376,7 +452,10 @@ export function openPackagingPlanModal(plan?: PackagingPlan) {
     qs<HTMLInputElement>('[data-pkg="label"]', last as HTMLElement)?.focus();
   });
 
-  qs<HTMLButtonElement>("#savePackagingPlanButton")?.addEventListener("click", () => void savePackagingPlan());
+  qs<HTMLButtonElement>("#savePackagingPlanButton")?.addEventListener(
+    "click",
+    () => void savePackagingPlan(),
+  );
 
   refreshPackagingEditor();
   updatePackagingEditorStats();
@@ -404,7 +483,8 @@ async function savePackagingPlan() {
   }
   const saveButton = qs<HTMLButtonElement>("#savePackagingPlanButton");
   const editingId = saveButton?.dataset.editingId || "";
-  const scope = (qs<HTMLSelectElement>("#packagingPlanScopeInput")?.value || "general") as PackagingPlanScope;
+  const scope = (qs<HTMLSelectElement>("#packagingPlanScopeInput")?.value ||
+    "general") as PackagingPlanScope;
   const productSelect = qs<HTMLSelectElement>("#packagingPlanProductInput");
   const selectedOption = productSelect?.selectedOptions?.[0];
   const payload = {
@@ -416,21 +496,30 @@ async function savePackagingPlan() {
     productModel: scope === "product" ? selectedOption?.dataset.productModel || "" : "",
     summary: qs<HTMLInputElement>("#packagingPlanSummaryInput")?.value.trim() || "",
     remark: qs<HTMLTextAreaElement>("#packagingPlanRemarkInput")?.value.trim() || "",
-    items: collectPackagingPlanItems()
+    items: collectPackagingPlanItems(),
   };
   if (scope === "product" && !payload.productId) {
     toast("选择了物料方案，但还没有选具体物料", "error");
     productSelect?.focus();
     return;
   }
-  if (saveButton) setButtonPending(saveButton, true, editingId ? "保存修改" : "保存方案", "保存中…");
+  if (saveButton)
+    setButtonPending(saveButton, true, editingId ? "保存修改" : "保存方案", "保存中…");
   try {
     if (editingId) {
-      const result = await api<{ plan: PackagingPlan }>(`/api/packaging-plans/${editingId}`, { method: "PATCH", body: JSON.stringify(payload) });
-      state.packagingPlans = state.packagingPlans.map((item) => item.id === result.plan.id ? result.plan : item);
+      const result = await api<{ plan: PackagingPlan }>(`/api/packaging-plans/${editingId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      state.packagingPlans = state.packagingPlans.map((item) =>
+        item.id === result.plan.id ? result.plan : item,
+      );
       toast("包装方案已保存");
     } else {
-      const result = await api<{ plan: PackagingPlan }>("/api/packaging-plans", { method: "POST", body: JSON.stringify(payload) });
+      const result = await api<{ plan: PackagingPlan }>("/api/packaging-plans", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
       state.packagingPlans = [result.plan, ...state.packagingPlans];
       state.packagingPlanPage = 1;
       toast("包装方案已新增");
@@ -439,7 +528,13 @@ async function savePackagingPlan() {
     renderPackagingPlans();
   } catch (error) {
     toast(error instanceof Error ? error.message : "保存失败", "error");
-    if (saveButton) setButtonPending(saveButton, false, editingId ? "保存修改" : "保存方案", editingId ? "保存修改" : "保存方案");
+    if (saveButton)
+      setButtonPending(
+        saveButton,
+        false,
+        editingId ? "保存修改" : "保存方案",
+        editingId ? "保存修改" : "保存方案",
+      );
   }
 }
 
@@ -448,21 +543,36 @@ async function deletePackagingPlans(ids: string[]) {
   if (!targets.length) return;
   const ok = await confirmAction({
     title: targets.length > 1 ? `删除 ${targets.length} 个包装方案` : "删除包装方案",
-    message: targets.length > 1 ? "以下包装方案会被永久删除。" : `确定删除方案「${packagingPlanName(targets[0])}」吗？`,
-    detail: targets.slice(0, 6).map((plan) => packagingPlanName(plan)).join("、"),
-    consequences: ["方案的包装件明细会一并删除", "已引用该方案的单据保留自己的包装件快照", "删除后不可恢复"],
+    message:
+      targets.length > 1
+        ? "以下包装方案会被永久删除。"
+        : `确定删除方案「${packagingPlanName(targets[0])}」吗？`,
+    detail: targets
+      .slice(0, 6)
+      .map((plan) => packagingPlanName(plan))
+      .join("、"),
+    consequences: [
+      "方案的包装件明细会一并删除",
+      "已引用该方案的单据保留自己的包装件快照",
+      "删除后不可恢复",
+    ],
     confirmLabel: "删除",
-    tone: "danger"
+    tone: "danger",
   });
   if (!ok) return;
   try {
-    const result = await api<{ deleted: string[]; plans: PackagingPlan[] }>("/api/packaging-plans/bulk-delete", {
-      method: "POST",
-      body: JSON.stringify({ ids })
-    });
+    const result = await api<{ deleted: string[]; plans: PackagingPlan[] }>(
+      "/api/packaging-plans/bulk-delete",
+      {
+        method: "POST",
+        body: JSON.stringify({ ids }),
+      },
+    );
     state.packagingPlans = result.plans;
     const deleted = new Set(result.deleted);
-    state.selectedPackagingPlanIds = state.selectedPackagingPlanIds.filter((id) => !deleted.has(id));
+    state.selectedPackagingPlanIds = state.selectedPackagingPlanIds.filter(
+      (id) => !deleted.has(id),
+    );
     toast(`已删除 ${result.deleted.length} 个包装方案`);
     renderPackagingPlans();
   } catch (error) {
@@ -487,28 +597,39 @@ export function openPackagingPlanPicker(options: {
     const plans = sortedPackagingPlans(state.packagingPlans);
     const host = qs<HTMLElement>("#packagingPickerList");
     if (!host) return;
-    host.innerHTML = plans.length ? plans.map((plan) => {
-      const stats = packagingPlanSummary(plan);
-      return `<button type="button" class="pkg-pick${plan.id === options.selectedId ? " is-active" : ""}" data-pkg-pick="${escapeHtml(plan.id)}">
-        <span class="pkg-pick-main"><b>${escapeHtml(packagingPlanName(plan))}</b><small>${plan.code ? `${escapeHtml(plan.code)} · ` : ""}${escapeHtml(plan.scope === "product" ? (plan.productName || "物料方案") : "通用方案")}${plan.summary ? ` · ${escapeHtml(plan.summary)}` : ""}</small></span>
+    host.innerHTML = plans.length
+      ? plans
+          .map((plan) => {
+            const stats = packagingPlanSummary(plan);
+            return `<button type="button" class="pkg-pick${plan.id === options.selectedId ? " is-active" : ""}" data-pkg-pick="${escapeHtml(plan.id)}">
+        <span class="pkg-pick-main"><b>${escapeHtml(packagingPlanName(plan))}</b><small>${plan.code ? `${escapeHtml(plan.code)} · ` : ""}${escapeHtml(plan.scope === "product" ? plan.productName || "物料方案" : "通用方案")}${plan.summary ? ` · ${escapeHtml(plan.summary)}` : ""}</small></span>
         <span class="pkg-pick-side"><em>${stats.packages} 件</em>${stats.grossWeightKg > 0 ? `<i>毛重 ${stats.grossWeightKg} kg</i>` : ""}${stats.volumeCbm > 0 ? `<i>${stats.volumeCbm} m³</i>` : ""}</span>
       </button>`;
-    }).join("") : `<div class="empty-cell">还没有包装方案。先去「业务工具 → 包装方案」建一套。</div>`;
-    qsa<HTMLButtonElement>("[data-pkg-pick]", host).forEach((button) => button.addEventListener("click", () => {
-      const plan = packagingPlanById(button.dataset.pkgPick);
-      if (!plan) return;
-      closeModal();
-      options.onSelect(plan);
-    }));
+          })
+          .join("")
+      : `<div class="empty-cell">还没有包装方案。先去「业务工具 → 包装方案」建一套。</div>`;
+    qsa<HTMLButtonElement>("[data-pkg-pick]", host).forEach((button) =>
+      button.addEventListener("click", () => {
+        const plan = packagingPlanById(button.dataset.pkgPick);
+        if (!plan) return;
+        closeModal();
+        options.onSelect(plan);
+      }),
+    );
   };
 
   void ensurePackagingPlansLoaded().then(render);
-  openModal(options.title || "选择包装方案", `
+  openModal(
+    options.title || "选择包装方案",
+    `
     <div class="pkg-picker">
       <div class="pkg-picker-tip">选中的方案会把包装件明细带进当前单据；带进来之后仍可逐件修改。</div>
       <div class="pkg-picker-list" id="packagingPickerList"><div class="empty-cell">加载中…</div></div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn" id="packagingPickerClear">不使用包装方案</button>`, { closeOnBackdrop: true, modalClass: "packaging-picker-modal" });
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn" id="packagingPickerClear">不使用包装方案</button>`,
+    { closeOnBackdrop: true, modalClass: "packaging-picker-modal" },
+  );
   qs<HTMLButtonElement>("#packagingPickerClear")?.addEventListener("click", () => {
     closeModal();
     options.onSelect(null);
@@ -522,14 +643,18 @@ export function packagingPlanItemsTable(plan: PackagingPlan, options: { compact?
   // 外层包一层横向滚动：商机抽屉只有 ~480px，六列表格直接放会被裁掉后三列
   return `<div class="pkg-table-scroll"><table class="pkg-hover-table${options.compact ? " is-compact" : ""}">
     <thead><tr><th>#</th><th>包装类型 / 归属设备</th><th>箱内物品</th><th>外尺寸 cm</th><th>净重 / 毛重 kg</th><th>体积</th></tr></thead>
-    <tbody>${items.map((item, index) => `<tr>
+    <tbody>${items
+      .map(
+        (item, index) => `<tr>
       <td>${index + 1}</td>
       <td><b>${escapeHtml(item.label || "—")}</b>${item.model ? `<small>${escapeHtml(item.model)}</small>` : ""}</td>
       <td>${escapeHtml(item.contents || "—")}</td>
       <td>${item.lengthCm && item.widthCm && item.heightCm ? `${item.lengthCm}×${item.widthCm}×${item.heightCm}` : "—"}</td>
       <td>${item.netWeightKg || 0} / ${item.grossWeightKg || 0}</td>
       <td>${packagingItemVolumeCbm(item).toFixed(3)} m³</td>
-    </tr>`).join("")}</tbody>
+    </tr>`,
+      )
+      .join("")}</tbody>
   </table></div>`;
 }
 

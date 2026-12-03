@@ -12,16 +12,23 @@ export class McpSessionManager {
 
   constructor(
     private readonly maxIdleMs = 2 * 60_000,
-    private readonly maxLifetimeMs = 15 * 60_000
+    private readonly maxLifetimeMs = 15 * 60_000,
   ) {}
 
   async get(connectionId: string, options: NativeMcpClientOptions) {
     const now = Date.now();
-    const fingerprint = JSON.stringify({ endpoint: options.endpoint, policy: options.endpointPolicy, token: options.tokenFingerprint || "" });
+    const fingerprint = JSON.stringify({
+      endpoint: options.endpoint,
+      policy: options.endpointPolicy,
+      token: options.tokenFingerprint || "",
+    });
     const existing = this.sessions.get(connectionId);
-    if (existing && existing.fingerprint === fingerprint
-      && now - existing.usedAt <= this.maxIdleMs
-      && now - existing.createdAt <= this.maxLifetimeMs) {
+    if (
+      existing &&
+      existing.fingerprint === fingerprint &&
+      now - existing.usedAt <= this.maxIdleMs &&
+      now - existing.createdAt <= this.maxLifetimeMs
+    ) {
       existing.usedAt = now;
       return existing.client;
     }
@@ -40,13 +47,16 @@ export class McpSessionManager {
 
   async sweep() {
     const now = Date.now();
-    const expired = [...this.sessions.entries()].filter(([, entry]) =>
-      now - entry.usedAt > this.maxIdleMs || now - entry.createdAt > this.maxLifetimeMs
+    const expired = [...this.sessions.entries()].filter(
+      ([, entry]) =>
+        now - entry.usedAt > this.maxIdleMs || now - entry.createdAt > this.maxLifetimeMs,
     );
     await Promise.allSettled(expired.map(([connectionId]) => this.closeConnection(connectionId)));
   }
 
   async close() {
-    await Promise.allSettled([...this.sessions.keys()].map((connectionId) => this.closeConnection(connectionId)));
+    await Promise.allSettled(
+      [...this.sessions.keys()].map((connectionId) => this.closeConnection(connectionId)),
+    );
   }
 }

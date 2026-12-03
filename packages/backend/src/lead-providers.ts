@@ -7,7 +7,7 @@ import {
   type ProviderAdapterPage,
   type ProviderRuntimeTools,
   type ProviderUsage,
-  type RawLead
+  type RawLead,
 } from "./provider-contract.js";
 import { EU_TED_PROVIDER } from "./eu-ted-provider.js";
 import { SEC_EDGAR_PROVIDER } from "./sec-edgar-provider.js";
@@ -37,16 +37,14 @@ function firstToken(value: string | string[]) {
 }
 
 function webQueryText(query: NormalizedProviderQuery) {
-  const exclude = query.excludeKeywords
-    .map((item) => `-${item}`)
-    .join(" ");
+  const exclude = query.excludeKeywords.map((item) => `-${item}`).join(" ");
   return [
     query.goal,
     query.productKeywords.join(" "),
     query.industries.join(" "),
     query.customerTypes.join(" "),
     query.countries.join(" "),
-    exclude
+    exclude,
   ]
     .filter(Boolean)
     .join(" ")
@@ -55,22 +53,26 @@ function webQueryText(query: NormalizedProviderQuery) {
 }
 
 function companyQueryText(query: NormalizedProviderQuery) {
-  return [query.productKeywords, query.industries, query.customerTypes, query.countries]
-    .map(firstToken)
-    .filter(Boolean)
-    .join(" ")
-    .trim() || query.goal || "product supplier";
+  return (
+    [query.productKeywords, query.industries, query.customerTypes, query.countries]
+      .map(firstToken)
+      .filter(Boolean)
+      .join(" ")
+      .trim() ||
+    query.goal ||
+    "product supplier"
+  );
 }
 
 function exactQueryValue(
   query: NormalizedProviderQuery,
-  normalize: (value: string) => string | null
+  normalize: (value: string) => string | null,
 ) {
   const values = [
     ...query.productKeywords,
     ...query.industries,
     ...query.customerTypes,
-    query.goal
+    query.goal,
   ];
   for (const value of values) {
     const normalized = normalize(value.trim());
@@ -95,9 +97,7 @@ function exactCompaniesHouseNumber(query: NormalizedProviderQuery) {
       .toLocaleUpperCase("en-US")
       .replace(/^(?:COMPANY(?:\s+NUMBER)?|注册号)\s*:?\s*/u, "")
       .replace(/[\s-]+/gu, "");
-    return /^(?:\d{8}|[A-Z][A-Z0-9]\d{6})$/u.test(normalized)
-      ? normalized
-      : null;
+    return /^(?:\d{8}|[A-Z][A-Z0-9]\d{6})$/u.test(normalized) ? normalized : null;
   });
 }
 
@@ -106,7 +106,10 @@ function domainFromUrl(raw: string) {
     const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
     return url.hostname.replace(/^www\./i, "");
   } catch {
-    return raw.replace(/^https?:\/\//i, "").replace(/^www\./i, "").split("/")[0];
+    return raw
+      .replace(/^https?:\/\//i, "")
+      .replace(/^www\./i, "")
+      .split("/")[0];
   }
 }
 
@@ -118,9 +121,7 @@ function companyFromDomain(domain: string) {
 export function probableOfficialWebsite(rawUrl: string) {
   try {
     const url = new URL(rawUrl);
-    return ["http:", "https:"].includes(url.protocol)
-      && !url.username
-      && !url.password
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
       ? url.origin
       : "";
   } catch {
@@ -129,13 +130,14 @@ export function probableOfficialWebsite(rawUrl: string) {
 }
 
 /** 判断某网页是否值得作为候选（过滤明显的目录/招聘/维基类站点）。 */
-const NON_COMPANY_HOSTS = /wikipedia\.org|linkedin\.com|facebook\.com|youtube\.com|amazon\.|alibaba\.com|indeed\.|glassdoor\.|reddit\.com|quora\.com/i;
+const NON_COMPANY_HOSTS =
+  /wikipedia\.org|linkedin\.com|facebook\.com|youtube\.com|amazon\.|alibaba\.com|indeed\.|glassdoor\.|reddit\.com|quora\.com/i;
 
 function webResultToLead(
   title: string,
   link: string,
   snippet: string,
-  query: NormalizedProviderQuery
+  query: NormalizedProviderQuery,
 ): RawLead | null {
   if (!link) return null;
   if (NON_COMPANY_HOSTS.test(link)) return null;
@@ -145,7 +147,11 @@ function webResultToLead(
     company: company.slice(0, 120),
     officialWebsite: probableOfficialWebsite(link),
     country: firstToken(query.countries) || "未知",
-    business: (snippet || query.productKeywords.join(", ") || query.industries.join(", ") || "").slice(0, 160) || "待核实业务",
+    business:
+      (snippet || query.productKeywords.join(", ") || query.industries.join(", ") || "").slice(
+        0,
+        160,
+      ) || "待核实业务",
     contact: "待维护",
     contactInfo: "",
     description: (snippet || "").slice(0, 240),
@@ -156,8 +162,8 @@ function webResultToLead(
     matchedFields: [
       "company",
       ...(probableOfficialWebsite(link) ? ["officialWebsite"] : []),
-      "description"
-    ]
+      "description",
+    ],
   };
 }
 
@@ -177,7 +183,7 @@ function usage(display = "", requestCount: number | null = 1): Partial<ProviderU
     costAmount: null,
     currency: null,
     estimated: false,
-    display
+    display,
   };
 }
 
@@ -191,7 +197,7 @@ function providerPage(
     warnings?: string[];
     nextCursor?: string | null;
     exhausted?: boolean;
-  } = {}
+  } = {},
 ): ProviderAdapterPage {
   return {
     records,
@@ -200,7 +206,7 @@ function providerPage(
     warnings: options.warnings || [],
     nextCursor: options.nextCursor ?? null,
     exhausted: options.exhausted ?? true,
-    usage: usage(options.display, options.requestCount ?? 1)
+    usage: usage(options.display, options.requestCount ?? 1),
   };
 }
 
@@ -226,7 +232,7 @@ function anySearchHeaders(apiKey: string) {
   const headers: Record<string, string> = {
     accept: "application/json",
     "content-type": "application/json",
-    "X-Anysearch-Client": "goodjobcrm"
+    "X-Anysearch-Client": "goodjobcrm",
   };
   if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
   return headers;
@@ -240,7 +246,10 @@ function anySearchResults(data: AnySearchResponse) {
       : [];
 }
 
-function anySearchResultToLead(item: Record<string, unknown>, query: NormalizedProviderQuery): RawLead | null {
+function anySearchResultToLead(
+  item: Record<string, unknown>,
+  query: NormalizedProviderQuery,
+): RawLead | null {
   const title = textValue(item.title) || textValue(item.name);
   const link = textValue(item.url) || textValue(item.link) || textValue(item.href);
   const snippet = textValue(item.snippet) || textValue(item.description) || textValue(item.content);
@@ -252,7 +261,7 @@ function anySearchResultToLead(item: Record<string, unknown>, query: NormalizedP
     ...lead,
     providerRecordId: requestId || undefined,
     confidence: score !== null ? Math.min(78, Math.max(50, Math.round(score * 100))) : 66,
-    evidenceSummary: (snippet || title || "AnySearch 搜索结果").slice(0, 500)
+    evidenceSummary: (snippet || title || "AnySearch 搜索结果").slice(0, 500),
   };
 }
 
@@ -273,29 +282,33 @@ const anysearch = defineProvider({
     allowedPathPrefixes: ["/v1/search"],
     allowedMethods: ["POST"],
     timeoutMs: 20_000,
-    maxResponseBytes: 1024 * 1024
+    maxResponseBytes: 1024 * 1024,
   },
   async search({ query }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.anysearch.com").replace(/\/+$/, "");
+    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.anysearch.com").replace(
+      /\/+$/,
+      "",
+    );
     const response = await tools.http.fetch(`${base}/v1/search`, {
       method: "POST",
       headers: anySearchHeaders(cred.apiKey),
       body: JSON.stringify({
         query: webQueryText(query),
         max_results: Math.min(query.limit, 20),
-        content_types: ["web"]
-      })
+        content_types: ["web"],
+      }),
     });
     if (!response.ok) throw providerHttpStatusError(response, "AnySearch");
     const data = (await response.json()) as AnySearchResponse;
     if (typeof data.code === "number" && data.code !== 0) {
       throw new ProviderContractError({
-        code: data.code === 401 || data.code === 403 ? "PROVIDER_AUTH_FAILED" : "PROVIDER_UNAVAILABLE",
+        code:
+          data.code === 401 || data.code === 403 ? "PROVIDER_AUTH_FAILED" : "PROVIDER_UNAVAILABLE",
         retryable: data.code === 429 || data.code >= 500,
         retryAfterAt: null,
         publicMessage: data.message || "AnySearch 返回异常，请稍后重试或配置 API Key",
         httpStatus: data.code,
-        phase: "search"
+        phase: "search",
       });
     }
     const results = anySearchResults(data);
@@ -307,39 +320,45 @@ const anysearch = defineProvider({
     return providerPage(leads, {
       rawCount: total,
       display: duration ? `AnySearch ${duration}ms` : "AnySearch",
-      invalidCount: Math.max(0, results.length - leads.length)
+      invalidCount: Math.max(0, results.length - leads.length),
     });
   },
   async health(cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.anysearch.com").replace(/\/+$/, "");
+    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.anysearch.com").replace(
+      /\/+$/,
+      "",
+    );
     const response = await tools.http.fetch(`${base}/v1/search`, {
       method: "POST",
       headers: anySearchHeaders(cred.apiKey),
       body: JSON.stringify({
         query: "industrial product supplier",
         max_results: 1,
-        content_types: ["web"]
-      })
+        content_types: ["web"],
+      }),
     });
     if (!response.ok) throw providerHttpStatusError(response, "AnySearch");
     const data = (await response.json()) as AnySearchResponse;
     if (typeof data.code === "number" && data.code !== 0) {
       throw new ProviderContractError({
-        code: data.code === 401 || data.code === 403 ? "PROVIDER_AUTH_FAILED" : "PROVIDER_UNAVAILABLE",
+        code:
+          data.code === 401 || data.code === 403 ? "PROVIDER_AUTH_FAILED" : "PROVIDER_UNAVAILABLE",
         retryable: data.code === 429 || data.code >= 500,
         retryAfterAt: null,
         publicMessage: data.message || "AnySearch 连接异常",
         httpStatus: data.code,
-        phase: "health"
+        phase: "health",
       });
     }
     const count = anySearchResults(data).length;
     return {
       ok: true,
-      message: cred.apiKey ? "AnySearch 连接通过，已使用 API Key" : "AnySearch 连接通过，当前使用匿名低频额度",
-      usage: usage(`样例结果 ${count} 条`)
+      message: cred.apiKey
+        ? "AnySearch 连接通过，已使用 API Key"
+        : "AnySearch 连接通过，当前使用匿名低频额度",
+      usage: usage(`样例结果 ${count} 条`),
     };
-  }
+  },
 });
 
 const serper = defineProvider({
@@ -356,33 +375,46 @@ const serper = defineProvider({
   networkPolicy: {
     allowedHosts: ["google.serper.dev"],
     allowedPathPrefixes: ["/search"],
-    allowedMethods: ["POST"]
+    allowedMethods: ["POST"],
   },
   async search({ query }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://google.serper.dev").replace(/\/+$/, "");
+    const base = (cred.baseUrl || this.defaultBaseUrl || "https://google.serper.dev").replace(
+      /\/+$/,
+      "",
+    );
     const gl = countryToGl(firstToken(query.countries));
     const response = await tools.http.fetch(`${base}/search`, {
       method: "POST",
       headers: { "X-API-KEY": cred.apiKey, "content-type": "application/json" },
-      body: JSON.stringify({ q: webQueryText(query), num: Math.min(query.limit, 20), gl, hl: "en" })
+      body: JSON.stringify({
+        q: webQueryText(query),
+        num: Math.min(query.limit, 20),
+        gl,
+        hl: "en",
+      }),
     });
     if (!response.ok) throw providerHttpStatusError(response, "Serper");
-    const data = (await response.json()) as { organic?: Array<{ title?: string; link?: string; snippet?: string }> };
+    const data = (await response.json()) as {
+      organic?: Array<{ title?: string; link?: string; snippet?: string }>;
+    };
     const leads = (data.organic || [])
       .map((item) => webResultToLead(item.title || "", item.link || "", item.snippet || "", query))
       .filter((item): item is RawLead => Boolean(item));
     return providerPage(leads, { rawCount: data.organic?.length || 0 });
   },
   async health(cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://google.serper.dev").replace(/\/+$/, "");
+    const base = (cred.baseUrl || this.defaultBaseUrl || "https://google.serper.dev").replace(
+      /\/+$/,
+      "",
+    );
     const response = await tools.http.fetch(`${base}/search`, {
       method: "POST",
       headers: { "X-API-KEY": cred.apiKey, "content-type": "application/json" },
-      body: JSON.stringify({ q: "industrial product supplier", num: 1 })
+      body: JSON.stringify({ q: "industrial product supplier", num: 1 }),
     });
     if (!response.ok) throw providerHttpStatusError(response, "Serper");
     return { ok: true, message: "Serper 连接通过，可用于 Web 搜客" };
-  }
+  },
 });
 
 const brave = defineProvider({
@@ -399,35 +431,54 @@ const brave = defineProvider({
   networkPolicy: {
     allowedHosts: ["api.search.brave.com"],
     allowedPathPrefixes: ["/res/v1/"],
-    allowedMethods: ["GET"]
+    allowedMethods: ["GET"],
   },
   async search({ query }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.search.brave.com/res/v1").replace(/\/+$/, "");
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://api.search.brave.com/res/v1"
+    ).replace(/\/+$/, "");
     const country = countryToGl(firstToken(query.countries)).toUpperCase();
     const url = `${base}/web/search?q=${encodeURIComponent(webQueryText(query))}&count=${Math.min(query.limit, 20)}${country ? `&country=${country}` : ""}`;
     const response = await tools.http.fetch(url, {
-      headers: { "X-Subscription-Token": cred.apiKey, accept: "application/json" }
+      headers: { "X-Subscription-Token": cred.apiKey, accept: "application/json" },
     });
     if (!response.ok) throw providerHttpStatusError(response, "Brave");
-    const data = (await response.json()) as { web?: { results?: Array<{ title?: string; url?: string; description?: string }> } };
+    const data = (await response.json()) as {
+      web?: { results?: Array<{ title?: string; url?: string; description?: string }> };
+    };
     const leads = (data.web?.results || [])
-      .map((item) => webResultToLead(item.title || "", item.url || "", item.description || "", query))
+      .map((item) =>
+        webResultToLead(item.title || "", item.url || "", item.description || "", query),
+      )
       .filter((item): item is RawLead => Boolean(item));
     const remaining = response.headers.get("X-RateLimit-Remaining") || "";
     return providerPage(leads, {
       rawCount: data.web?.results?.length || 0,
-      display: remaining ? `本月剩余额度约 ${remaining}` : ""
+      display: remaining ? `本月剩余额度约 ${remaining}` : "",
     });
   },
   async health(cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.search.brave.com/res/v1").replace(/\/+$/, "");
-    const response = await tools.http.fetch(`${base}/web/search?q=industrial%20product%20supplier&count=1`, {
-      headers: { "X-Subscription-Token": cred.apiKey, accept: "application/json" }
-    });
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://api.search.brave.com/res/v1"
+    ).replace(/\/+$/, "");
+    const response = await tools.http.fetch(
+      `${base}/web/search?q=industrial%20product%20supplier&count=1`,
+      {
+        headers: { "X-Subscription-Token": cred.apiKey, accept: "application/json" },
+      },
+    );
     if (!response.ok) throw providerHttpStatusError(response, "Brave");
     const remaining = response.headers.get("X-RateLimit-Remaining") || "";
-    return { ok: true, message: "Brave Search 连接通过", usage: usage(remaining ? `剩余额度约 ${remaining}` : "") };
-  }
+    return {
+      ok: true,
+      message: "Brave Search 连接通过",
+      usage: usage(remaining ? `剩余额度约 ${remaining}` : ""),
+    };
+  },
 });
 
 const serpapi = defineProvider({
@@ -444,7 +495,7 @@ const serpapi = defineProvider({
   networkPolicy: {
     allowedHosts: ["serpapi.com"],
     allowedPathPrefixes: ["/search.json", "/account"],
-    allowedMethods: ["GET"]
+    allowedMethods: ["GET"],
   },
   async search({ query }, cred, tools) {
     const base = (cred.baseUrl || this.defaultBaseUrl || "https://serpapi.com").replace(/\/+$/, "");
@@ -452,7 +503,9 @@ const serpapi = defineProvider({
     const url = `${base}/search.json?engine=google&q=${encodeURIComponent(webQueryText(query))}&num=${Math.min(query.limit, 20)}${gl ? `&gl=${gl}` : ""}&api_key=${encodeURIComponent(cred.apiKey)}`;
     const response = await tools.http.fetch(url);
     if (!response.ok) throw providerHttpStatusError(response, "SerpApi");
-    const data = (await response.json()) as { organic_results?: Array<{ title?: string; link?: string; snippet?: string }> };
+    const data = (await response.json()) as {
+      organic_results?: Array<{ title?: string; link?: string; snippet?: string }>;
+    };
     const leads = (data.organic_results || [])
       .map((item) => webResultToLead(item.title || "", item.link || "", item.snippet || "", query))
       .filter((item): item is RawLead => Boolean(item));
@@ -460,16 +513,21 @@ const serpapi = defineProvider({
   },
   async health(cred, tools) {
     const base = (cred.baseUrl || this.defaultBaseUrl || "https://serpapi.com").replace(/\/+$/, "");
-    const response = await tools.http.fetch(`${base}/account?api_key=${encodeURIComponent(cred.apiKey)}`);
+    const response = await tools.http.fetch(
+      `${base}/account?api_key=${encodeURIComponent(cred.apiKey)}`,
+    );
     if (!response.ok) throw providerHttpStatusError(response, "SerpApi");
-    const data = (await response.json().catch(() => ({}))) as { total_searches_left?: number; plan_searches_left?: number };
+    const data = (await response.json().catch(() => ({}))) as {
+      total_searches_left?: number;
+      plan_searches_left?: number;
+    };
     const left = data.total_searches_left ?? data.plan_searches_left;
     return {
       ok: true,
       message: "SerpApi 连接通过",
-      usage: usage(left !== undefined ? `剩余搜索额度 ${left}` : "")
+      usage: usage(left !== undefined ? `剩余搜索额度 ${left}` : ""),
     };
-  }
+  },
 });
 
 // ---------------------------------------------------------------------------
@@ -492,10 +550,13 @@ interface GooglePlacesSearchResponse {
 
 function googlePlacesQueryText(query: NormalizedProviderQuery) {
   const structuredQuery = [
-    query.customerTypes.map(firstToken).filter((item) => item && item !== "*").join(" "),
+    query.customerTypes
+      .map(firstToken)
+      .filter((item) => item && item !== "*")
+      .join(" "),
     query.industries.map(firstToken).filter(Boolean).join(" "),
     query.productKeywords.map(firstToken).filter(Boolean).join(" "),
-    firstToken(query.countries)
+    firstToken(query.countries),
   ]
     .filter(Boolean)
     .join(" ")
@@ -505,12 +566,15 @@ function googlePlacesQueryText(query: NormalizedProviderQuery) {
 }
 
 async function googlePlacesError(response: Response) {
-  const payload = await response.clone().json().catch(() => ({})) as {
+  const payload = (await response
+    .clone()
+    .json()
+    .catch(() => ({}))) as {
     error?: { status?: string; message?: string };
   };
   return providerHttpStatusError(response, "Google Places", {
     upstreamCode: payload.error?.status || "",
-    upstreamMessage: payload.error?.message || ""
+    upstreamMessage: payload.error?.message || "",
   });
 }
 
@@ -528,83 +592,98 @@ const googlePlaces = defineProvider({
   networkPolicy: {
     allowedHosts: ["places.googleapis.com"],
     allowedPathPrefixes: ["/v1/places:searchText"],
-    allowedMethods: ["POST"]
+    allowedMethods: ["POST"],
   },
   async search({ query, cursor }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://places.googleapis.com/v1").replace(/\/+$/, "");
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://places.googleapis.com/v1"
+    ).replace(/\/+$/, "");
     const textQuery = googlePlacesQueryText(query);
     const regionCode = countryToGl(firstToken(query.countries));
     const response = await tools.http.fetch(`${base}/places:searchText`, {
       method: "POST",
       headers: {
         "X-Goog-Api-Key": cred.apiKey,
-        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.internationalPhoneNumber,places.websiteUri,places.businessStatus,places.types,places.googleMapsUri,nextPageToken",
-        "content-type": "application/json"
+        "X-Goog-FieldMask":
+          "places.id,places.displayName,places.formattedAddress,places.internationalPhoneNumber,places.websiteUri,places.businessStatus,places.types,places.googleMapsUri,nextPageToken",
+        "content-type": "application/json",
       },
       body: JSON.stringify({
         textQuery,
         pageSize: Math.min(query.limit, 20),
         ...(regionCode ? { regionCode } : {}),
-        ...(cursor ? { pageToken: cursor } : {})
-      })
+        ...(cursor ? { pageToken: cursor } : {}),
+      }),
     });
     if (!response.ok) throw await googlePlacesError(response);
-    const data = await response.json() as GooglePlacesSearchResponse;
+    const data = (await response.json()) as GooglePlacesSearchResponse;
     const records = (data.places || []).flatMap((place): RawLead[] => {
       const company = place.displayName?.text?.trim() || "";
       if (!company || !place.id) return [];
-      const types = (place.types || [])
-        .slice(0, 4)
-        .map((item) => item.replace(/_/g, " "));
-      const sourceUrl = place.googleMapsUri
-        || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(company)}&query_place_id=${encodeURIComponent(place.id)}`;
+      const types = (place.types || []).slice(0, 4).map((item) => item.replace(/_/g, " "));
+      const sourceUrl =
+        place.googleMapsUri ||
+        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(company)}&query_place_id=${encodeURIComponent(place.id)}`;
       const evidence = [
         place.formattedAddress,
         types.length ? `类型：${types.join("、")}` : "",
-        place.businessStatus ? `营业状态：${place.businessStatus}` : ""
-      ].filter(Boolean).join("；");
-      return [{
-        company: company.slice(0, 120),
-        officialWebsite: place.websiteUri || "",
-        country: firstToken(query.countries) || "待核实",
-        business: types.join("、").slice(0, 160) || query.industries.join("、").slice(0, 160) || "地图企业候选",
-        contact: place.internationalPhoneNumber ? "企业电话" : "待维护",
-        contactInfo: place.internationalPhoneNumber || "",
-        description: (place.formattedAddress || evidence).slice(0, 240),
-        confidence: place.websiteUri ? 78 : 68,
-        providerRecordId: place.id,
-        sourceUrl,
-        recordType: "discovery_page",
-        evidenceSummary: evidence.slice(0, 500) || "Google Places 企业地点结果",
-        matchedFields: [
-          "company",
-          ...(place.websiteUri ? ["officialWebsite"] : []),
-          ...(place.internationalPhoneNumber ? ["contactInfo"] : []),
-          "description"
-        ]
-      }];
+        place.businessStatus ? `营业状态：${place.businessStatus}` : "",
+      ]
+        .filter(Boolean)
+        .join("；");
+      return [
+        {
+          company: company.slice(0, 120),
+          officialWebsite: place.websiteUri || "",
+          country: firstToken(query.countries) || "待核实",
+          business:
+            types.join("、").slice(0, 160) ||
+            query.industries.join("、").slice(0, 160) ||
+            "地图企业候选",
+          contact: place.internationalPhoneNumber ? "企业电话" : "待维护",
+          contactInfo: place.internationalPhoneNumber || "",
+          description: (place.formattedAddress || evidence).slice(0, 240),
+          confidence: place.websiteUri ? 78 : 68,
+          providerRecordId: place.id,
+          sourceUrl,
+          recordType: "discovery_page",
+          evidenceSummary: evidence.slice(0, 500) || "Google Places 企业地点结果",
+          matchedFields: [
+            "company",
+            ...(place.websiteUri ? ["officialWebsite"] : []),
+            ...(place.internationalPhoneNumber ? ["contactInfo"] : []),
+            "description",
+          ],
+        },
+      ];
     });
     return providerPage(records, {
       rawCount: data.places?.length || 0,
       nextCursor: data.nextPageToken || null,
       exhausted: !data.nextPageToken,
-      display: "Google Places 官方 API"
+      display: "Google Places 官方 API",
     });
   },
   async health(cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://places.googleapis.com/v1").replace(/\/+$/, "");
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://places.googleapis.com/v1"
+    ).replace(/\/+$/, "");
     const response = await tools.http.fetch(`${base}/places:searchText`, {
       method: "POST",
       headers: {
         "X-Goog-Api-Key": cred.apiKey,
         "X-Goog-FieldMask": "places.id,places.displayName",
-        "content-type": "application/json"
+        "content-type": "application/json",
       },
-      body: JSON.stringify({ textQuery: "industrial supplier", pageSize: 1 })
+      body: JSON.stringify({ textQuery: "industrial supplier", pageSize: 1 }),
     });
     if (!response.ok) throw await googlePlacesError(response);
     return { ok: true, message: "Google Places 连接通过，可用于地图企业搜索" };
-  }
+  },
 });
 
 // ---------------------------------------------------------------------------
@@ -626,38 +705,54 @@ const gleif = defineProvider({
   networkPolicy: {
     allowedHosts: ["api.gleif.org"],
     allowedPathPrefixes: ["/api/v1/"],
-    allowedMethods: ["GET"]
+    allowedMethods: ["GET"],
   },
   async search({ query }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.gleif.org/api/v1").replace(/\/+$/, "");
+    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.gleif.org/api/v1").replace(
+      /\/+$/,
+      "",
+    );
     const lei = exactLei(query);
     const q = companyQueryText(query);
     const url = lei
       ? `${base}/lei-records/${encodeURIComponent(lei)}`
       : `${base}/lei-records?filter[fulltext]=${encodeURIComponent(q)}&page[size]=${Math.min(query.limit, 15)}`;
     const response = await tools.http.fetch(url, {
-      headers: { accept: "application/vnd.api+json" }
+      headers: { accept: "application/vnd.api+json" },
     });
     if (lei && response.status === 404) {
       return providerPage([], {
         rawCount: 0,
-        display: `GLEIF 未找到 LEI ${lei}`
+        display: `GLEIF 未找到 LEI ${lei}`,
       });
     }
     if (!response.ok) throw providerHttpStatusError(response, "GLEIF");
-    type GleifRecord = { id?: string; attributes?: { lei?: string; entity?: { legalName?: { name?: string }; legalAddress?: { country?: string; city?: string }; status?: string } } };
+    type GleifRecord = {
+      id?: string;
+      attributes?: {
+        lei?: string;
+        entity?: {
+          legalName?: { name?: string };
+          legalAddress?: { country?: string; city?: string };
+          status?: string;
+        };
+      };
+    };
     const data = (await response.json()) as { data?: GleifRecord | GleifRecord[] };
     const items = Array.isArray(data.data) ? data.data : data.data ? [data.data] : [];
-    if (lei && items.some((item) =>
-      (item.attributes?.lei || item.id || "").toLocaleUpperCase("en-US") !== lei
-    )) {
+    if (
+      lei &&
+      items.some(
+        (item) => (item.attributes?.lei || item.id || "").toLocaleUpperCase("en-US") !== lei,
+      )
+    ) {
       throw new ProviderContractError({
         code: "PROVIDER_SCHEMA_CHANGED",
         retryable: false,
         retryAfterAt: null,
         publicMessage: "GLEIF 精确查询返回了不同的 LEI，已拒绝该记录",
         httpStatus: null,
-        phase: "search"
+        phase: "search",
       });
     }
     const leads = items.map((item): RawLead => {
@@ -668,7 +763,10 @@ const gleif = defineProvider({
         company: entity?.legalName?.name || "GLEIF Entity",
         officialWebsite: "",
         country: entity?.legalAddress?.country || firstToken(query.countries) || "未知",
-        business: query.productKeywords.join(", ") || query.industries.join(", ") || "法人实体 / 待核实业务",
+        business:
+          query.productKeywords.join(", ") ||
+          query.industries.join(", ") ||
+          "法人实体 / 待核实业务",
         contact: "待维护",
         contactInfo: "",
         description: `GLEIF 公开法人实体。${city ? `城市：${city}。` : ""}需继续核实官网、采购角色与产品匹配。`,
@@ -677,17 +775,17 @@ const gleif = defineProvider({
         sourceUrl: recordLei ? `https://search.gleif.org/#/record/${recordLei}` : "",
         recordType: "identity_evidence",
         evidenceSummary: `GLEIF 法人身份记录${entity?.status ? `，状态 ${entity.status}` : ""}${city ? `，注册地址城市 ${city}` : ""}`,
-        matchedFields: ["company", "country"]
+        matchedFields: ["company", "country"],
       };
     });
     return providerPage(leads, {
       rawCount: items.length,
-      display: lei ? `GLEIF 精确核验 LEI ${lei}` : undefined
+      display: lei ? `GLEIF 精确核验 LEI ${lei}` : undefined,
     });
   },
   async health() {
     return { ok: true, message: "GLEIF 免费公开接口，内置可用，无需配置" };
-  }
+  },
 });
 
 const wikidata = defineProvider({
@@ -704,23 +802,28 @@ const wikidata = defineProvider({
   networkPolicy: {
     allowedHosts: ["www.wikidata.org"],
     allowedPathPrefixes: ["/w/api.php"],
-    allowedMethods: ["GET"]
+    allowedMethods: ["GET"],
   },
   async search({ query }, cred, tools) {
     const base = cred.baseUrl || this.defaultBaseUrl || "https://www.wikidata.org/w/api.php";
     const q = companyQueryText(query);
-    const response = await tools.http.fetch(`${base}?action=wbsearchentities&language=en&format=json&type=item&limit=${Math.min(query.limit, 15)}&search=${encodeURIComponent(q)}`, {
-      headers: { accept: "application/json" }
-    });
+    const response = await tools.http.fetch(
+      `${base}?action=wbsearchentities&language=en&format=json&type=item&limit=${Math.min(query.limit, 15)}&search=${encodeURIComponent(q)}`,
+      {
+        headers: { accept: "application/json" },
+      },
+    );
     if (!response.ok) throw providerHttpStatusError(response, "Wikidata");
-    const data = (await response.json()) as { search?: Array<{ id?: string; label?: string; description?: string; concepturi?: string }> };
+    const data = (await response.json()) as {
+      search?: Array<{ id?: string; label?: string; description?: string; concepturi?: string }>;
+    };
     const searchItems = (data.search || []).filter((item) => item.id && item.label);
     const entityIds = searchItems.map((item) => item.id!).slice(0, 15);
     const websiteByEntity = new Map<string, string>();
     if (entityIds.length) {
       const entityResponse = await tools.http.fetch(
         `${base}?action=wbgetentities&format=json&props=claims&ids=${encodeURIComponent(entityIds.join("|"))}`,
-        { headers: { accept: "application/json" } }
+        { headers: { accept: "application/json" } },
       );
       if (entityResponse.ok) {
         type WebsiteClaim = { mainsnak?: { datavalue?: { value?: unknown } } };
@@ -728,9 +831,11 @@ const wikidata = defineProvider({
           entities?: Record<string, { claims?: { P856?: WebsiteClaim[] } }>;
         };
         for (const [id, entity] of Object.entries(entityData.entities || {})) {
-          const website = entity.claims?.P856
-            ?.map((claim) => claim.mainsnak?.datavalue?.value)
-            .find((value): value is string => typeof value === "string" && /^https?:\/\//iu.test(value));
+          const website = entity.claims?.P856?.map(
+            (claim) => claim.mainsnak?.datavalue?.value,
+          ).find(
+            (value): value is string => typeof value === "string" && /^https?:\/\//iu.test(value),
+          );
           if (website) websiteByEntity.set(id, website);
         }
       }
@@ -743,7 +848,11 @@ const wikidata = defineProvider({
           company: item.label || "Wikidata Entity",
           officialWebsite,
           country: firstToken(query.countries) || "未知",
-          business: query.productKeywords.join(", ") || query.industries.join(", ") || item.description || "公开实体 / 待核实业务",
+          business:
+            query.productKeywords.join(", ") ||
+            query.industries.join(", ") ||
+            item.description ||
+            "公开实体 / 待核实业务",
           contact: "待维护",
           contactInfo: "",
           description: `Wikidata 公开实体：${item.description || "描述待补充"}。需继续核实官网与真实采购意向。`,
@@ -752,14 +861,18 @@ const wikidata = defineProvider({
           sourceUrl: item.concepturi || (item.id ? `https://www.wikidata.org/wiki/${item.id}` : ""),
           recordType: "identity_evidence",
           evidenceSummary: `Wikidata 实体描述：${item.description || "待补充"}${officialWebsite ? `；官方网站 ${officialWebsite}` : ""}`,
-          matchedFields: ["company", "description", ...(officialWebsite ? ["officialWebsite"] : [])]
+          matchedFields: [
+            "company",
+            "description",
+            ...(officialWebsite ? ["officialWebsite"] : []),
+          ],
         };
       });
     return providerPage(leads, { rawCount: data.search?.length || 0 });
   },
   async health() {
     return { ok: true, message: "Wikidata 免费公开接口，内置可用，无需配置" };
-  }
+  },
 });
 
 const opencorporates = defineProvider({
@@ -776,14 +889,32 @@ const opencorporates = defineProvider({
   networkPolicy: {
     allowedHosts: ["api.opencorporates.com"],
     allowedPathPrefixes: ["/v0.4/"],
-    allowedMethods: ["GET"]
+    allowedMethods: ["GET"],
   },
   async search({ query }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.opencorporates.com/v0.4").replace(/\/+$/, "");
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://api.opencorporates.com/v0.4"
+    ).replace(/\/+$/, "");
     const q = companyQueryText(query);
-    const response = await tools.http.fetch(`${base}/companies/search?q=${encodeURIComponent(q)}&per_page=${Math.min(query.limit, 15)}&api_token=${encodeURIComponent(cred.apiKey)}`);
+    const response = await tools.http.fetch(
+      `${base}/companies/search?q=${encodeURIComponent(q)}&per_page=${Math.min(query.limit, 15)}&api_token=${encodeURIComponent(cred.apiKey)}`,
+    );
     if (!response.ok) throw providerHttpStatusError(response, "OpenCorporates");
-    const data = (await response.json()) as { results?: { companies?: Array<{ company?: { name?: string; company_number?: string; jurisdiction_code?: string; registered_address_in_full?: string; opencorporates_url?: string } }> } };
+    const data = (await response.json()) as {
+      results?: {
+        companies?: Array<{
+          company?: {
+            name?: string;
+            company_number?: string;
+            jurisdiction_code?: string;
+            registered_address_in_full?: string;
+            opencorporates_url?: string;
+          };
+        }>;
+      };
+    };
     const leads = (data.results?.companies || []).map((wrap): RawLead => {
       const c = wrap.company || {};
       const providerRecordId = [c.jurisdiction_code, c.company_number].filter(Boolean).join(":");
@@ -791,7 +922,10 @@ const opencorporates = defineProvider({
         company: c.name || "Company",
         officialWebsite: "",
         country: (c.jurisdiction_code || firstToken(query.countries) || "未知").toUpperCase(),
-        business: query.productKeywords.join(", ") || query.industries.join(", ") || "工商注册实体 / 待核实业务",
+        business:
+          query.productKeywords.join(", ") ||
+          query.industries.join(", ") ||
+          "工商注册实体 / 待核实业务",
         contact: "待维护",
         contactInfo: "",
         description: `OpenCorporates 注册记录：${c.registered_address_in_full || "地址待补充"}。注册号 ${c.company_number || "-"}。`,
@@ -800,17 +934,23 @@ const opencorporates = defineProvider({
         sourceUrl: c.opencorporates_url || "",
         recordType: "identity_evidence",
         evidenceSummary: `工商注册号 ${c.company_number || "待补充"}，辖区 ${c.jurisdiction_code || "待补充"}`,
-        matchedFields: ["company", "country", "description"]
+        matchedFields: ["company", "country", "description"],
       };
     });
     return providerPage(leads, { rawCount: data.results?.companies?.length || 0 });
   },
   async health(cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.opencorporates.com/v0.4").replace(/\/+$/, "");
-    const response = await tools.http.fetch(`${base}/companies/search?q=industrial%20product&per_page=1&api_token=${encodeURIComponent(cred.apiKey)}`);
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://api.opencorporates.com/v0.4"
+    ).replace(/\/+$/, "");
+    const response = await tools.http.fetch(
+      `${base}/companies/search?q=industrial%20product&per_page=1&api_token=${encodeURIComponent(cred.apiKey)}`,
+    );
     if (!response.ok) throw providerHttpStatusError(response, "OpenCorporates");
     return { ok: true, message: "OpenCorporates 连接通过" };
-  }
+  },
 });
 
 const companiesHouse = defineProvider({
@@ -828,10 +968,14 @@ const companiesHouse = defineProvider({
   networkPolicy: {
     allowedHosts: ["api.company-information.service.gov.uk"],
     allowedPathPrefixes: ["/"],
-    allowedMethods: ["GET"]
+    allowedMethods: ["GET"],
   },
   async search({ query }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.company-information.service.gov.uk").replace(/\/+$/, "");
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://api.company-information.service.gov.uk"
+    ).replace(/\/+$/, "");
     const auth = "Basic " + Buffer.from(`${cred.apiKey}:`).toString("base64");
     const companyNumber = exactCompaniesHouseNumber(query);
     const q = companyQueryText(query);
@@ -839,12 +983,12 @@ const companiesHouse = defineProvider({
       ? `${base}/company/${encodeURIComponent(companyNumber)}`
       : `${base}/search/companies?q=${encodeURIComponent(q)}&items_per_page=${Math.min(query.limit, 15)}`;
     const response = await tools.http.fetch(url, {
-      headers: { authorization: auth, accept: "application/json" }
+      headers: { authorization: auth, accept: "application/json" },
     });
     if (companyNumber && response.status === 404) {
       return providerPage([], {
         rawCount: 0,
-        display: `Companies House 未找到公司编号 ${companyNumber}`
+        display: `Companies House 未找到公司编号 ${companyNumber}`,
       });
     }
     if (!response.ok) throw providerHttpStatusError(response, "Companies House");
@@ -863,18 +1007,21 @@ const companiesHouse = defineProvider({
         country?: string;
       };
     };
-    const data = (await response.json()) as CompaniesHouseRecord & { items?: CompaniesHouseRecord[] };
+    const data = (await response.json()) as CompaniesHouseRecord & {
+      items?: CompaniesHouseRecord[];
+    };
     const items = companyNumber ? [data] : data.items || [];
-    if (companyNumber && items.some((item) =>
-      (item.company_number || "").toLocaleUpperCase("en-US") !== companyNumber
-    )) {
+    if (
+      companyNumber &&
+      items.some((item) => (item.company_number || "").toLocaleUpperCase("en-US") !== companyNumber)
+    ) {
       throw new ProviderContractError({
         code: "PROVIDER_SCHEMA_CHANGED",
         retryable: false,
         retryAfterAt: null,
         publicMessage: "Companies House 精确查询返回了不同的公司编号，已拒绝该记录",
         httpStatus: null,
-        phase: "search"
+        phase: "search",
       });
     }
     const leads = items.map((item): RawLead => {
@@ -883,37 +1030,47 @@ const companiesHouse = defineProvider({
         .join(", ");
       const address = item.address_snippet || registeredAddress || "地址待补充";
       return {
-      company: item.company_name || item.title || "UK Company",
-      officialWebsite: "",
-      country: "United Kingdom",
-      business: query.productKeywords.join(", ") || query.industries.join(", ") || "英国注册公司 / 待核实业务",
-      contact: "待维护",
-      contactInfo: "",
-      description: `Companies House：${address}。状态 ${item.company_status || "-"}，注册号 ${item.company_number || "-"}。`,
-      confidence: companyNumber ? 98 : 52,
-      providerRecordId: item.company_number || "",
-      sourceUrl: item.company_number ? `https://find-and-update.company-information.service.gov.uk/company/${item.company_number}` : "",
-      recordType: "identity_evidence",
-      evidenceSummary: `英国公司注册号 ${item.company_number || "待补充"}，状态 ${item.company_status || "待补充"}`,
-      matchedFields: ["company", "country", "description"]
-    };
+        company: item.company_name || item.title || "UK Company",
+        officialWebsite: "",
+        country: "United Kingdom",
+        business:
+          query.productKeywords.join(", ") ||
+          query.industries.join(", ") ||
+          "英国注册公司 / 待核实业务",
+        contact: "待维护",
+        contactInfo: "",
+        description: `Companies House：${address}。状态 ${item.company_status || "-"}，注册号 ${item.company_number || "-"}。`,
+        confidence: companyNumber ? 98 : 52,
+        providerRecordId: item.company_number || "",
+        sourceUrl: item.company_number
+          ? `https://find-and-update.company-information.service.gov.uk/company/${item.company_number}`
+          : "",
+        recordType: "identity_evidence",
+        evidenceSummary: `英国公司注册号 ${item.company_number || "待补充"}，状态 ${item.company_status || "待补充"}`,
+        matchedFields: ["company", "country", "description"],
+      };
     });
     return providerPage(leads, {
       rawCount: items.length,
-      display: companyNumber
-        ? `Companies House 精确核验公司编号 ${companyNumber}`
-        : undefined
+      display: companyNumber ? `Companies House 精确核验公司编号 ${companyNumber}` : undefined,
     });
   },
   async health(cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.company-information.service.gov.uk").replace(/\/+$/, "");
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://api.company-information.service.gov.uk"
+    ).replace(/\/+$/, "");
     const auth = "Basic " + Buffer.from(`${cred.apiKey}:`).toString("base64");
-    const response = await tools.http.fetch(`${base}/search/companies?q=industrial%20product&items_per_page=1`, {
-      headers: { authorization: auth, accept: "application/json" }
-    });
+    const response = await tools.http.fetch(
+      `${base}/search/companies?q=industrial%20product&items_per_page=1`,
+      {
+        headers: { authorization: auth, accept: "application/json" },
+      },
+    );
     if (!response.ok) throw providerHttpStatusError(response, "Companies House");
     return { ok: true, message: "Companies House 连接通过（仅英国公司）" };
-  }
+  },
 });
 
 const apollo = defineProvider({
@@ -930,39 +1087,58 @@ const apollo = defineProvider({
   networkPolicy: {
     allowedHosts: ["api.apollo.io"],
     allowedPathPrefixes: ["/api/v1/", "/v1/"],
-    allowedMethods: ["GET", "POST"]
+    allowedMethods: ["GET", "POST"],
   },
   async search({ query }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.apollo.io").replace(/\/+$/, "");
+    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.apollo.io").replace(
+      /\/+$/,
+      "",
+    );
     const locations = query.countries.slice(0, 3);
-    const keyword = [firstToken(query.productKeywords), firstToken(query.industries)].filter(Boolean).join(" ").trim();
+    const keyword = [firstToken(query.productKeywords), firstToken(query.industries)]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
     const response = await tools.http.fetch(`${base}/api/v1/mixed_companies/search`, {
       method: "POST",
-      headers: { "x-api-key": cred.apiKey, "content-type": "application/json", accept: "application/json" },
+      headers: {
+        "x-api-key": cred.apiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
       body: JSON.stringify({
         q_organization_name: keyword || undefined,
         organization_locations: locations.length ? locations : undefined,
         page: 1,
-        per_page: Math.min(query.limit, 15)
-      })
+        per_page: Math.min(query.limit, 15),
+      }),
     });
     if (!response.ok) throw providerHttpStatusError(response, "Apollo");
     const data = (await response.json()) as { organizations?: ApolloOrg[]; accounts?: ApolloOrg[] };
     const orgs = [...(data.organizations || []), ...(data.accounts || [])];
     const companyLeads = orgs.slice(0, query.limit).map((org): RawLead => ({
       company: org.name || "Company",
-      officialWebsite: org.website_url || (org.primary_domain ? `https://${org.primary_domain}` : ""),
+      officialWebsite:
+        org.website_url || (org.primary_domain ? `https://${org.primary_domain}` : ""),
       country: org.country || firstToken(query.countries) || "未知",
-      business: org.industry || query.productKeywords.join(", ") || query.industries.join(", ") || "待核实业务",
+      business:
+        org.industry ||
+        query.productKeywords.join(", ") ||
+        query.industries.join(", ") ||
+        "待核实业务",
       contact: "待维护",
       contactInfo: org.primary_phone?.number || "",
-      description: (org.short_description || "").slice(0, 240) || `${org.name || "该公司"} Apollo 组织资料。`,
+      description:
+        (org.short_description || "").slice(0, 240) || `${org.name || "该公司"} Apollo 组织资料。`,
       confidence: 72,
       providerRecordId: org.id || org.primary_domain || org.website_url || "",
       sourceUrl: "",
       recordType: "company_candidate",
-      evidenceSummary: (org.short_description || `${org.name || "该公司"} Apollo 组织资料`).slice(0, 500),
-      matchedFields: ["company", "officialWebsite", "country", "business", "contactInfo"]
+      evidenceSummary: (org.short_description || `${org.name || "该公司"} Apollo 组织资料`).slice(
+        0,
+        500,
+      ),
+      matchedFields: ["company", "officialWebsite", "country", "business", "contactInfo"],
     }));
     // 人员化：同一个 Key 再查一次决策人（老板 / 采购），产出带真实姓名的联系候选。
     // 人员搜索失败不能拖垮公司候选，因此单独捕获并降级为 warning。
@@ -973,26 +1149,35 @@ const apollo = defineProvider({
         titles: DECISION_MAKER_TITLE_KEYWORDS,
         locations,
         organizationKeyword: keyword,
-        limit: Math.min(query.limit, 10)
+        limit: Math.min(query.limit, 10),
       });
       personLeads = apolloPersonLeads(people, query);
-      if (!personLeads.length) warnings.push("Apollo 人员搜索未返回决策人（可能额度不足或该地区无人员覆盖）");
+      if (!personLeads.length)
+        warnings.push("Apollo 人员搜索未返回决策人（可能额度不足或该地区无人员覆盖）");
     } catch (error) {
-      warnings.push(`Apollo 人员搜索降级：${error instanceof Error ? error.message : String(error)}`.slice(0, 300));
+      warnings.push(
+        `Apollo 人员搜索降级：${error instanceof Error ? error.message : String(error)}`.slice(
+          0,
+          300,
+        ),
+      );
     }
     return providerPage([...personLeads, ...companyLeads], {
       rawCount: orgs.length + personLeads.length,
-      warnings
+      warnings,
     });
   },
   async enrich({ domain }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.apollo.io").replace(/\/+$/, "");
+    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.apollo.io").replace(
+      /\/+$/,
+      "",
+    );
     // 按域名锁定公司，再按决策人职位筛选——拿到的是"这家公司的老板/采购"，而不是通用邮箱。
     const people = await apolloSearchPeople(tools, base, cred.apiKey, {
       titles: DECISION_MAKER_TITLE_KEYWORDS,
       locations: [],
       organizationDomains: [domain],
-      limit: 10
+      limit: 10,
     });
     const ranked = apolloRankPeople(people);
     const person = ranked[0];
@@ -1009,17 +1194,20 @@ const apollo = defineProvider({
       providerRecordId: person.id || email || `${domain}:${name}`,
       evidenceSummary: apolloPeopleEvidence(domain, ranked),
       matchedFields: ["officialWebsite", "contact", "contactInfo"],
-      confidence: Math.min(100, (email ? 84 : 66) + (tier >= 2 ? 6 : 0))
+      confidence: Math.min(100, (email ? 84 : 66) + (tier >= 2 ? 6 : 0)),
     };
   },
   async health(cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.apollo.io").replace(/\/+$/, "");
+    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.apollo.io").replace(
+      /\/+$/,
+      "",
+    );
     const response = await tools.http.fetch(`${base}/v1/auth/health`, {
-      headers: { "x-api-key": cred.apiKey, accept: "application/json" }
+      headers: { "x-api-key": cred.apiKey, accept: "application/json" },
     });
     if (!response.ok) throw providerHttpStatusError(response, "Apollo");
     return { ok: true, message: "Apollo 连接通过" };
-  }
+  },
 });
 
 interface ApolloOrg {
@@ -1061,11 +1249,15 @@ async function apolloSearchPeople(
     organizationKeyword?: string;
     organizationDomains?: string[];
     limit: number;
-  }
+  },
 ): Promise<ApolloPerson[]> {
   const response = await tools.http.fetch(`${base}/api/v1/mixed_people/search`, {
     method: "POST",
-    headers: { "x-api-key": apiKey, "content-type": "application/json", accept: "application/json" },
+    headers: {
+      "x-api-key": apiKey,
+      "content-type": "application/json",
+      accept: "application/json",
+    },
     body: JSON.stringify({
       person_titles: input.titles,
       person_locations: input.locations.length ? input.locations : undefined,
@@ -1074,8 +1266,8 @@ async function apolloSearchPeople(
         ? input.organizationDomains.join(",")
         : undefined,
       page: 1,
-      per_page: Math.max(1, Math.min(input.limit, 25))
-    })
+      per_page: Math.max(1, Math.min(input.limit, 25)),
+    }),
   });
   if (!response.ok) throw providerHttpStatusError(response, "Apollo");
   const data = (await response.json()) as { people?: ApolloPerson[]; contacts?: ApolloPerson[] };
@@ -1086,37 +1278,48 @@ async function apolloSearchPeople(
 function apolloRankPeople(people: ApolloPerson[]) {
   return people
     .filter((item) => Boolean(item.name || item.email || item.first_name))
-    .sort((left, right) =>
-      decisionMakerTier(right.title || "") - decisionMakerTier(left.title || "")
-      || Number(Boolean(right.email)) - Number(Boolean(left.email))
-      || String(right.name || "").localeCompare(String(left.name || ""))
+    .sort(
+      (left, right) =>
+        decisionMakerTier(right.title || "") - decisionMakerTier(left.title || "") ||
+        Number(Boolean(right.email)) - Number(Boolean(left.email)) ||
+        String(right.name || "").localeCompare(String(left.name || "")),
     );
 }
 
 function apolloPersonLeads(people: ApolloPerson[], query: NormalizedProviderQuery): RawLead[] {
-  return apolloRankPeople(people).slice(0, Math.min(query.limit, 10)).map((person): RawLead => {
-    const name = person.name || contactName(person.first_name, person.last_name);
-    const org = person.organization;
-    const domain = org?.primary_domain || "";
-    const email = person.email || "";
-    return {
-      company: org?.name || person.organization_name || name || "Unknown",
-      officialWebsite: org?.website_url || (domain ? `https://${domain}` : ""),
-      country: person.country || org?.country || firstToken(query.countries) || "未知",
-      business: org?.industry || query.productKeywords.join(", ") || query.industries.join(", ") || "待核实业务",
-      contact: name || "待维护",
-      contactInfo: email,
-      description: `${name || "该人员"}${person.title ? `（${person.title}）` : ""} · Apollo 决策人资料。`.slice(0, 240),
-      confidence: email ? 82 : 68,
-      providerRecordId: person.id || email || `${domain}:${name}`,
-      sourceUrl: "",
-      recordType: "contact_evidence",
-      evidenceSummary: apolloPersonEvidence(person).slice(0, 500),
-      matchedFields: email
-        ? ["company", "officialWebsite", "country", "business", "contact", "contactInfo"]
-        : ["company", "officialWebsite", "country", "business", "contact"]
-    };
-  });
+  return apolloRankPeople(people)
+    .slice(0, Math.min(query.limit, 10))
+    .map((person): RawLead => {
+      const name = person.name || contactName(person.first_name, person.last_name);
+      const org = person.organization;
+      const domain = org?.primary_domain || "";
+      const email = person.email || "";
+      return {
+        company: org?.name || person.organization_name || name || "Unknown",
+        officialWebsite: org?.website_url || (domain ? `https://${domain}` : ""),
+        country: person.country || org?.country || firstToken(query.countries) || "未知",
+        business:
+          org?.industry ||
+          query.productKeywords.join(", ") ||
+          query.industries.join(", ") ||
+          "待核实业务",
+        contact: name || "待维护",
+        contactInfo: email,
+        description:
+          `${name || "该人员"}${person.title ? `（${person.title}）` : ""} · Apollo 决策人资料。`.slice(
+            0,
+            240,
+          ),
+        confidence: email ? 82 : 68,
+        providerRecordId: person.id || email || `${domain}:${name}`,
+        sourceUrl: "",
+        recordType: "contact_evidence",
+        evidenceSummary: apolloPersonEvidence(person).slice(0, 500),
+        matchedFields: email
+          ? ["company", "officialWebsite", "country", "business", "contact", "contactInfo"]
+          : ["company", "officialWebsite", "country", "business", "contact"],
+      };
+    });
 }
 
 function apolloPersonEvidence(person: ApolloPerson) {
@@ -1124,20 +1327,28 @@ function apolloPersonEvidence(person: ApolloPerson) {
     `Apollo 决策人：${person.name || contactName(person.first_name, person.last_name) || "未署名"}`,
     person.title ? `职位 ${person.title}` : "",
     person.email ? `邮箱 ${person.email}` : "",
-    person.organization?.name ? `公司 ${person.organization.name}` : ""
-  ].filter(Boolean).join("丨");
+    person.organization?.name ? `公司 ${person.organization.name}` : "",
+  ]
+    .filter(Boolean)
+    .join("丨");
 }
 
 function apolloPeopleEvidence(domain: string, ranked: ApolloPerson[]) {
-  const describe = (person: ApolloPerson) => [
-    person.name || contactName(person.first_name, person.last_name) || "未署名",
-    person.title ? `（${person.title}）` : "",
-    person.email ? ` ${person.email}` : ""
-  ].join("");
-  return truncateText([
-    `Apollo 返回域名 ${domain} 的 ${ranked.length} 个决策人候选`,
-    ranked.slice(0, 5).map(describe).join("；")
-  ].filter(Boolean).join("丨"), 1000);
+  const describe = (person: ApolloPerson) =>
+    [
+      person.name || contactName(person.first_name, person.last_name) || "未署名",
+      person.title ? `（${person.title}）` : "",
+      person.email ? ` ${person.email}` : "",
+    ].join("");
+  return truncateText(
+    [
+      `Apollo 返回域名 ${domain} 的 ${ranked.length} 个决策人候选`,
+      ranked.slice(0, 5).map(describe).join("；"),
+    ]
+      .filter(Boolean)
+      .join("丨"),
+    1000,
+  );
 }
 
 const peopledatalabs = defineProvider({
@@ -1154,10 +1365,14 @@ const peopledatalabs = defineProvider({
   networkPolicy: {
     allowedHosts: ["api.peopledatalabs.com"],
     allowedPathPrefixes: ["/v5/"],
-    allowedMethods: ["POST"]
+    allowedMethods: ["POST"],
   },
   async search({ query }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.peopledatalabs.com/v5").replace(/\/+$/, "");
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://api.peopledatalabs.com/v5"
+    ).replace(/\/+$/, "");
     const must: Array<Record<string, unknown>> = [];
     const industry = firstToken(query.industries) || firstToken(query.productKeywords);
     const country = firstToken(query.countries);
@@ -1165,12 +1380,12 @@ const peopledatalabs = defineProvider({
     if (country) must.push({ match: { location_country: country.toLowerCase() } });
     const body = {
       query: { bool: { must: must.length ? must : [{ match_all: {} }] } },
-      size: Math.min(query.limit, 15)
+      size: Math.min(query.limit, 15),
     };
     const response = await tools.http.fetch(`${base}/company/search`, {
       method: "POST",
       headers: { "X-Api-Key": cred.apiKey, "content-type": "application/json" },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     });
     if (!response.ok) throw providerHttpStatusError(response, "PDL");
     const data = (await response.json()) as { data?: PdlCompany[] };
@@ -1179,16 +1394,24 @@ const peopledatalabs = defineProvider({
       company: item.display_name || item.name || "Company",
       officialWebsite: item.website ? `https://${item.website.replace(/^https?:\/\//, "")}` : "",
       country: item.location?.country || firstToken(query.countries) || "未知",
-      business: item.industry || query.productKeywords.join(", ") || query.industries.join(", ") || "待核实业务",
+      business:
+        item.industry ||
+        query.productKeywords.join(", ") ||
+        query.industries.join(", ") ||
+        "待核实业务",
       contact: "待维护",
       contactInfo: "",
-      description: (item.summary || "").slice(0, 240) || `${item.display_name || item.name || "该公司"} PDL 公司资料。`,
+      description:
+        (item.summary || "").slice(0, 240) ||
+        `${item.display_name || item.name || "该公司"} PDL 公司资料。`,
       confidence: 70,
       providerRecordId: item.id || item.website || "",
       sourceUrl: "",
       recordType: "company_candidate",
-      evidenceSummary: (item.summary || `${item.display_name || item.name || "该公司"} PDL 公司资料`).slice(0, 500),
-      matchedFields: ["company", "officialWebsite", "country", "business"]
+      evidenceSummary: (
+        item.summary || `${item.display_name || item.name || "该公司"} PDL 公司资料`
+      ).slice(0, 500),
+      matchedFields: ["company", "officialWebsite", "country", "business"],
     }));
     // 人员化：按 job_title_levels 拉决策人（owner/cxo/vp/director），产出带真实姓名的联系候选。
     // 人员搜索失败降级为 warning，不影响公司候选。
@@ -1198,25 +1421,32 @@ const peopledatalabs = defineProvider({
       const people = await pdlSearchPeople(tools, base, cred.apiKey, {
         levels: PDL_DECISION_LEVELS,
         country,
-        limit: Math.min(query.limit, 10)
+        limit: Math.min(query.limit, 10),
       });
       personLeads = pdlPersonLeads(people, query);
-      if (!personLeads.length) warnings.push("PDL 人员搜索未返回决策人（可能额度不足或该地区无人员覆盖）");
+      if (!personLeads.length)
+        warnings.push("PDL 人员搜索未返回决策人（可能额度不足或该地区无人员覆盖）");
     } catch (error) {
-      warnings.push(`PDL 人员搜索降级：${error instanceof Error ? error.message : String(error)}`.slice(0, 300));
+      warnings.push(
+        `PDL 人员搜索降级：${error instanceof Error ? error.message : String(error)}`.slice(0, 300),
+      );
     }
     return providerPage([...personLeads, ...companyLeads], {
       rawCount: companies.length + personLeads.length,
-      warnings
+      warnings,
     });
   },
   async enrich({ domain }, cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.peopledatalabs.com/v5").replace(/\/+$/, "");
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://api.peopledatalabs.com/v5"
+    ).replace(/\/+$/, "");
     // 按公司域名锁定，再按决策人级别筛选，拿"这家公司的老板/采购"。
     const people = await pdlSearchPeople(tools, base, cred.apiKey, {
       levels: PDL_DECISION_LEVELS,
       website: domain,
-      limit: 10
+      limit: 10,
     });
     const ranked = pdlRankPeople(people);
     const person = ranked[0];
@@ -1232,19 +1462,23 @@ const peopledatalabs = defineProvider({
       providerRecordId: person.id || email || `${domain}:${name}`,
       evidenceSummary: pdlPeopleEvidence(domain, ranked),
       matchedFields: ["officialWebsite", "contact", "contactInfo"],
-      confidence: Math.min(100, (email ? 80 : 64) + (tier >= 2 ? 6 : 0))
+      confidence: Math.min(100, (email ? 80 : 64) + (tier >= 2 ? 6 : 0)),
     };
   },
   async health(cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.peopledatalabs.com/v5").replace(/\/+$/, "");
+    const base = (
+      cred.baseUrl ||
+      this.defaultBaseUrl ||
+      "https://api.peopledatalabs.com/v5"
+    ).replace(/\/+$/, "");
     const response = await tools.http.fetch(`${base}/company/search`, {
       method: "POST",
       headers: { "X-Api-Key": cred.apiKey, "content-type": "application/json" },
-      body: JSON.stringify({ query: { bool: { must: [{ match_all: {} }] } }, size: 1 })
+      body: JSON.stringify({ query: { bool: { must: [{ match_all: {} }] } }, size: 1 }),
     });
     if (!response.ok) throw providerHttpStatusError(response, "People Data Labs");
     return { ok: true, message: "People Data Labs 连接通过" };
-  }
+  },
 });
 
 interface PdlCompany {
@@ -1279,11 +1513,9 @@ async function pdlSearchPeople(
   tools: ProviderRuntimeTools,
   base: string,
   apiKey: string,
-  input: { levels: string[]; country?: string; website?: string; limit: number }
+  input: { levels: string[]; country?: string; website?: string; limit: number },
 ): Promise<PdlPerson[]> {
-  const must: Array<Record<string, unknown>> = [
-    { terms: { job_title_levels: input.levels } }
-  ];
+  const must: Array<Record<string, unknown>> = [{ terms: { job_title_levels: input.levels } }];
   if (input.website) {
     must.push({ term: { job_company_website: input.website.toLowerCase() } });
   }
@@ -1295,8 +1527,8 @@ async function pdlSearchPeople(
     headers: { "X-Api-Key": apiKey, "content-type": "application/json" },
     body: JSON.stringify({
       query: { bool: { must } },
-      size: Math.max(1, Math.min(input.limit, 25))
-    })
+      size: Math.max(1, Math.min(input.limit, 25)),
+    }),
   });
   if (!response.ok) throw providerHttpStatusError(response, "People Data Labs");
   const data = (await response.json()) as { data?: PdlPerson[] };
@@ -1316,34 +1548,46 @@ function pdlRankPeople(people: PdlPerson[]) {
     .sort((left, right) => {
       const leftContact = pdlPersonContact(left);
       const rightContact = pdlPersonContact(right);
-      return decisionMakerTier(right.job_title || "") - decisionMakerTier(left.job_title || "")
-        || Number(Boolean(rightContact.email)) - Number(Boolean(leftContact.email))
-        || String(rightContact.name || "").localeCompare(String(leftContact.name || ""));
+      return (
+        decisionMakerTier(right.job_title || "") - decisionMakerTier(left.job_title || "") ||
+        Number(Boolean(rightContact.email)) - Number(Boolean(leftContact.email)) ||
+        String(rightContact.name || "").localeCompare(String(leftContact.name || ""))
+      );
     });
 }
 
 function pdlPersonLeads(people: PdlPerson[], query: NormalizedProviderQuery): RawLead[] {
-  return pdlRankPeople(people).slice(0, Math.min(query.limit, 10)).map((person): RawLead => {
-    const { name, email } = pdlPersonContact(person);
-    const domain = (person.job_company_website || "").replace(/^https?:\/\//, "");
-    return {
-      company: person.job_company_name || name || "Unknown",
-      officialWebsite: domain ? `https://${domain}` : "",
-      country: person.location_country || firstToken(query.countries) || "未知",
-      business: person.job_company_industry || query.productKeywords.join(", ") || query.industries.join(", ") || "待核实业务",
-      contact: name || "待维护",
-      contactInfo: email,
-      description: `${name || "该人员"}${person.job_title ? `（${person.job_title}）` : ""} · PDL 决策人资料。`.slice(0, 240),
-      confidence: email ? 80 : 66,
-      providerRecordId: person.id || email || `${domain}:${name}`,
-      sourceUrl: "",
-      recordType: "contact_evidence",
-      evidenceSummary: pdlPersonEvidence(person).slice(0, 500),
-      matchedFields: email
-        ? ["company", "officialWebsite", "country", "business", "contact", "contactInfo"]
-        : ["company", "officialWebsite", "country", "business", "contact"]
-    };
-  });
+  return pdlRankPeople(people)
+    .slice(0, Math.min(query.limit, 10))
+    .map((person): RawLead => {
+      const { name, email } = pdlPersonContact(person);
+      const domain = (person.job_company_website || "").replace(/^https?:\/\//, "");
+      return {
+        company: person.job_company_name || name || "Unknown",
+        officialWebsite: domain ? `https://${domain}` : "",
+        country: person.location_country || firstToken(query.countries) || "未知",
+        business:
+          person.job_company_industry ||
+          query.productKeywords.join(", ") ||
+          query.industries.join(", ") ||
+          "待核实业务",
+        contact: name || "待维护",
+        contactInfo: email,
+        description:
+          `${name || "该人员"}${person.job_title ? `（${person.job_title}）` : ""} · PDL 决策人资料。`.slice(
+            0,
+            240,
+          ),
+        confidence: email ? 80 : 66,
+        providerRecordId: person.id || email || `${domain}:${name}`,
+        sourceUrl: "",
+        recordType: "contact_evidence",
+        evidenceSummary: pdlPersonEvidence(person).slice(0, 500),
+        matchedFields: email
+          ? ["company", "officialWebsite", "country", "business", "contact", "contactInfo"]
+          : ["company", "officialWebsite", "country", "business", "contact"],
+      };
+    });
 }
 
 function pdlPersonEvidence(person: PdlPerson) {
@@ -1352,19 +1596,30 @@ function pdlPersonEvidence(person: PdlPerson) {
     `PDL 决策人：${name || "未署名"}`,
     person.job_title ? `职位 ${person.job_title}` : "",
     email ? `邮箱 ${email}` : "",
-    person.job_company_name ? `公司 ${person.job_company_name}` : ""
-  ].filter(Boolean).join("丨");
+    person.job_company_name ? `公司 ${person.job_company_name}` : "",
+  ]
+    .filter(Boolean)
+    .join("丨");
 }
 
 function pdlPeopleEvidence(domain: string, ranked: PdlPerson[]) {
   const describe = (person: PdlPerson) => {
     const { name, email } = pdlPersonContact(person);
-    return [name || "未署名", person.job_title ? `（${person.job_title}）` : "", email ? ` ${email}` : ""].join("");
+    return [
+      name || "未署名",
+      person.job_title ? `（${person.job_title}）` : "",
+      email ? ` ${email}` : "",
+    ].join("");
   };
-  return truncateText([
-    `PDL 返回域名 ${domain} 的 ${ranked.length} 个决策人候选`,
-    ranked.slice(0, 5).map(describe).join("；")
-  ].filter(Boolean).join("丨"), 1000);
+  return truncateText(
+    [
+      `PDL 返回域名 ${domain} 的 ${ranked.length} 个决策人候选`,
+      ranked.slice(0, 5).map(describe).join("；"),
+    ]
+      .filter(Boolean)
+      .join("丨"),
+    1000,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1385,14 +1640,19 @@ const hunter = defineProvider({
   networkPolicy: {
     allowedHosts: ["api.hunter.io"],
     allowedPathPrefixes: ["/v2/"],
-    allowedMethods: ["GET"]
+    allowedMethods: ["GET"],
   },
   async search({ query }, cred, tools) {
     // Hunter 需要域名或公司名；这里以公司名（客户类型/行业组合）做一次示例查询。
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.hunter.io/v2").replace(/\/+$/, "");
+    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.hunter.io/v2").replace(
+      /\/+$/,
+      "",
+    );
     const company = firstToken(query.productKeywords) || firstToken(query.industries);
     if (!company) return providerPage([], { requestCount: 0 });
-    const response = await tools.http.fetch(`${base}/domain-search?company=${encodeURIComponent(company)}&limit=10&api_key=${encodeURIComponent(cred.apiKey)}`);
+    const response = await tools.http.fetch(
+      `${base}/domain-search?company=${encodeURIComponent(company)}&limit=10&api_key=${encodeURIComponent(cred.apiKey)}`,
+    );
     if (!response.ok) throw providerHttpStatusError(response, "Hunter");
     const data = (await response.json()) as HunterDomainResponse;
     const d = data.data;
@@ -1400,7 +1660,8 @@ const hunter = defineProvider({
     const ranked = hunterRankEmails(d.emails || []);
     const email = ranked[0];
     // 决策人（老板/采购）优先，而不是盲取 emails[0]（那往往只是 info@ 通用邮箱）。
-    return providerPage([{
+    return providerPage([
+      {
         company: d.organization || companyFromDomain(d.domain),
         officialWebsite: `https://${d.domain}`,
         country: d.country || firstToken(query.countries) || "未知",
@@ -1409,31 +1670,45 @@ const hunter = defineProvider({
         contactInfo: email?.value || "",
         description: `Hunter 域名邮箱发现：${d.domain}，找到 ${d.emails?.length || 0} 个公开邮箱。`,
         confidence: email ? Math.max(60, email.confidence || 74) : 58,
-        providerRecordId: email?.value ? `${d.domain}:${email.value.toLocaleLowerCase("en-US")}` : d.domain,
+        providerRecordId: email?.value
+          ? `${d.domain}:${email.value.toLocaleLowerCase("en-US")}`
+          : d.domain,
         sourceUrl: "",
         recordType: email ? "contact_evidence" : "company_candidate",
         evidenceSummary: hunterEvidenceSummary(d.domain, ranked),
         matchedFields: email
           ? ["company", "officialWebsite", "country", "contact", "contactInfo"]
-          : ["company", "officialWebsite", "country"]
-      }]);
+          : ["company", "officialWebsite", "country"],
+      },
+    ]);
   },
   async health(cred, tools) {
-    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.hunter.io/v2").replace(/\/+$/, "");
-    const response = await tools.http.fetch(`${base}/account?api_key=${encodeURIComponent(cred.apiKey)}`);
+    const base = (cred.baseUrl || this.defaultBaseUrl || "https://api.hunter.io/v2").replace(
+      /\/+$/,
+      "",
+    );
+    const response = await tools.http.fetch(
+      `${base}/account?api_key=${encodeURIComponent(cred.apiKey)}`,
+    );
     if (!response.ok) throw providerHttpStatusError(response, "Hunter");
-    const data = (await response.json().catch(() => ({}))) as { data?: { requests?: { searches?: { available?: number; used?: number } } } };
+    const data = (await response.json().catch(() => ({}))) as {
+      data?: { requests?: { searches?: { available?: number; used?: number } } };
+    };
     const searches = data.data?.requests?.searches;
     return {
       ok: true,
       message: "Hunter 连接通过",
-      usage: usage(searches ? `本月搜索额度 ${searches.used ?? 0}/${searches.available ?? "-"}` : "")
+      usage: usage(
+        searches ? `本月搜索额度 ${searches.used ?? 0}/${searches.available ?? "-"}` : "",
+      ),
     };
   },
   async enrich({ domain }, cred, tools) {
     const base = (cred.baseUrl || "https://api.hunter.io/v2").replace(/\/+$/, "");
     // limit 从 1 提到 10：只有拿到完整邮箱列表才可能挑出决策人。
-    const response = await tools.http.fetch(`${base}/domain-search?domain=${encodeURIComponent(domain)}&limit=10&api_key=${encodeURIComponent(cred.apiKey)}`);
+    const response = await tools.http.fetch(
+      `${base}/domain-search?domain=${encodeURIComponent(domain)}&limit=10&api_key=${encodeURIComponent(cred.apiKey)}`,
+    );
     if (!response.ok) throw providerHttpStatusError(response, "Hunter");
     const data = (await response.json()) as HunterDomainResponse;
     const ranked = hunterRankEmails(data.data?.emails || []);
@@ -1450,10 +1725,13 @@ const hunter = defineProvider({
       evidenceSummary: hunterEvidenceSummary(domain, ranked),
       matchedFields: ["officialWebsite", "contact", "contactInfo"],
       // 决策人职位额外加分，让上层更容易把它当作"可用联系人"而不是通用邮箱。
-      confidence: Math.min(100, (typeof email.confidence === "number" ? email.confidence : 70) + (tier >= 2 ? 8 : 0)),
-      ...(verification ? {} : {})
+      confidence: Math.min(
+        100,
+        (typeof email.confidence === "number" ? email.confidence : 70) + (tier >= 2 ? 8 : 0),
+      ),
+      ...(verification ? {} : {}),
     };
-  }
+  },
 });
 
 interface HunterEmail {
@@ -1469,26 +1747,37 @@ interface HunterEmail {
 function hunterRankEmails(emails: HunterEmail[]) {
   return [...emails]
     .filter((item) => Boolean(item.value))
-    .sort((left, right) =>
-      decisionMakerTier(right.position || "") - decisionMakerTier(left.position || "")
-      || (right.confidence || 0) - (left.confidence || 0)
-      || String(left.value).localeCompare(String(right.value))
+    .sort(
+      (left, right) =>
+        decisionMakerTier(right.position || "") - decisionMakerTier(left.position || "") ||
+        (right.confidence || 0) - (left.confidence || 0) ||
+        String(left.value).localeCompare(String(right.value)),
     );
 }
 
 function hunterEvidenceSummary(domain: string, ranked: HunterEmail[]) {
-  const decisionMakers = ranked.filter((item) => decisionMakerTier(item.position || "") >= 2).slice(0, 4);
+  const decisionMakers = ranked
+    .filter((item) => decisionMakerTier(item.position || "") >= 2)
+    .slice(0, 4);
   const others = ranked.filter((item) => decisionMakerTier(item.position || "") < 2).slice(0, 4);
-  const describe = (item: HunterEmail) => [
-    contactName(item.first_name, item.last_name) || "未署名",
-    item.position ? `（${item.position}）` : "",
-    ` ${item.value}`
-  ].join("");
-  return truncateText([
-    `Hunter 返回域名 ${domain} 的 ${ranked.length} 个公开邮箱`,
-    decisionMakers.length ? `决策人优先：${decisionMakers.map(describe).join("；")}` : "未识别出决策人职位，已按置信度排序",
-    others.length ? `其他：${others.map(describe).join("；")}` : ""
-  ].filter(Boolean).join("丨"), 1000);
+  const describe = (item: HunterEmail) =>
+    [
+      contactName(item.first_name, item.last_name) || "未署名",
+      item.position ? `（${item.position}）` : "",
+      ` ${item.value}`,
+    ].join("");
+  return truncateText(
+    [
+      `Hunter 返回域名 ${domain} 的 ${ranked.length} 个公开邮箱`,
+      decisionMakers.length
+        ? `决策人优先：${decisionMakers.map(describe).join("；")}`
+        : "未识别出决策人职位，已按置信度排序",
+      others.length ? `其他：${others.map(describe).join("；")}` : "",
+    ]
+      .filter(Boolean)
+      .join("丨"),
+    1000,
+  );
 }
 
 interface HunterDomainResponse {
@@ -1504,12 +1793,43 @@ interface HunterDomainResponse {
 
 function countryToGl(country: string) {
   const map: Record<string, string> = {
-    germany: "de", 德国: "de", uk: "gb", "united kingdom": "gb", 英国: "gb", 英格兰: "gb",
-    turkey: "tr", 土耳其: "tr", india: "in", 印度: "in", uae: "ae", 阿联酋: "ae",
-    usa: "us", 美国: "us", "united states": "us", france: "fr", 法国: "fr", italy: "it", 意大利: "it",
-    spain: "es", 西班牙: "es", netherlands: "nl", 荷兰: "nl", poland: "pl", 波兰: "pl",
-    russia: "ru", 俄罗斯: "ru", brazil: "br", 巴西: "br", mexico: "mx", 墨西哥: "mx",
-    china: "cn", 中国: "cn", japan: "jp", 日本: "jp", korea: "kr", 韩国: "kr"
+    germany: "de",
+    德国: "de",
+    uk: "gb",
+    "united kingdom": "gb",
+    英国: "gb",
+    英格兰: "gb",
+    turkey: "tr",
+    土耳其: "tr",
+    india: "in",
+    印度: "in",
+    uae: "ae",
+    阿联酋: "ae",
+    usa: "us",
+    美国: "us",
+    "united states": "us",
+    france: "fr",
+    法国: "fr",
+    italy: "it",
+    意大利: "it",
+    spain: "es",
+    西班牙: "es",
+    netherlands: "nl",
+    荷兰: "nl",
+    poland: "pl",
+    波兰: "pl",
+    russia: "ru",
+    俄罗斯: "ru",
+    brazil: "br",
+    巴西: "br",
+    mexico: "mx",
+    墨西哥: "mx",
+    china: "cn",
+    中国: "cn",
+    japan: "jp",
+    日本: "jp",
+    korea: "kr",
+    韩国: "kr",
   };
   return map[country.trim().toLowerCase()] || "";
 }
@@ -1533,7 +1853,7 @@ export const LEAD_PROVIDERS: LeadProvider[] = [
   ...ASSISTED_SOURCE_PROVIDERS,
   apollo,
   peopledatalabs,
-  hunter
+  hunter,
 ];
 
 export const DEFAULT_LEAD_SEARCH_PROVIDER_IDS = [
@@ -1545,31 +1865,41 @@ export const DEFAULT_LEAD_SEARCH_PROVIDER_IDS = [
   "eu_ted",
   "world_bank_procurement",
   "fr_company_search",
-  "usaspending_awards"
+  "usaspending_awards",
 ] as const;
 
-const DEFAULT_LEAD_SEARCH_PROVIDER_ID_SET = new Set<string>(
-  DEFAULT_LEAD_SEARCH_PROVIDER_IDS
-);
+const DEFAULT_LEAD_SEARCH_PROVIDER_ID_SET = new Set<string>(DEFAULT_LEAD_SEARCH_PROVIDER_IDS);
 
 /** 决策人职位分级：3 = 老板/一把手，2 = 采购/供应链，1 = 其他管理岗，0 = 非决策或非采购向。 */
 const DECISION_MAKER_TIERS: Array<{ tier: number; pattern: RegExp }> = [
-  { tier: 3, pattern: /(owner|proprietor|founder|co-?founder|ceo|chief executive|managing director|president|partner|principal|总经理|董事长|老板)/iu },
+  {
+    tier: 3,
+    pattern:
+      /(owner|proprietor|founder|co-?founder|ceo|chief executive|managing director|president|partner|principal|总经理|董事长|老板)/iu,
+  },
   { tier: 3, pattern: /\b(general manager|gm)\b/iu },
-  { tier: 2, pattern: /(purchas\w*|procure\w*|buyer|buying|sourcing|supply chain|import(?:s|ing)?|采购|供应链|进口)/iu },
+  {
+    tier: 2,
+    pattern:
+      /(purchas\w*|procure\w*|buyer|buying|sourcing|supply chain|import(?:s|ing)?|采购|供应链|进口)/iu,
+  },
   { tier: 2, pattern: /\b(head of|director of)\b/iu },
-  { tier: 1, pattern: /\b(director|manager|lead|head)\b/iu }
+  { tier: 1, pattern: /\b(director|manager|lead|head)\b/iu },
 ];
 
 /** 纯销售/行政向的职位对"找老板或采购"没有价值，降级为 0。 */
-const NON_DECISION_POSITION_PATTERN = /\b(sales|marketing|account(?:ing)?|support|customer service|hr|human resources|recruit\w*|admin\w*|intern|assistant)\b/iu;
+const NON_DECISION_POSITION_PATTERN =
+  /\b(sales|marketing|account(?:ing)?|support|customer service|hr|human resources|recruit\w*|admin\w*|intern|assistant)\b/iu;
 
 export function decisionMakerTier(position: string) {
   const text = String(position || "").trim();
   if (!text) return 0;
   let tier = 0;
   for (const item of DECISION_MAKER_TIERS) {
-    if (item.pattern.test(text)) { tier = item.tier; break; }
+    if (item.pattern.test(text)) {
+      tier = item.tier;
+      break;
+    }
   }
   if (tier <= 1 && NON_DECISION_POSITION_PATTERN.test(text)) return 0;
   return tier;
@@ -1577,9 +1907,20 @@ export function decisionMakerTier(position: string) {
 
 /** 传给 Apollo / PDL 的决策人职位关键词。 */
 export const DECISION_MAKER_TITLE_KEYWORDS = [
-  "owner", "founder", "ceo", "managing director", "general manager", "president",
-  "purchasing manager", "procurement manager", "head of purchasing", "buyer", "sourcing manager",
-  "supply chain manager", "import manager", "director"
+  "owner",
+  "founder",
+  "ceo",
+  "managing director",
+  "general manager",
+  "president",
+  "purchasing manager",
+  "procurement manager",
+  "head of purchasing",
+  "buyer",
+  "sourcing manager",
+  "supply chain manager",
+  "import manager",
+  "director",
 ];
 
 function contactName(first?: string, last?: string) {
@@ -1615,7 +1956,7 @@ export function providerMeta(provider: LeadProvider) {
     // 是否可作为"企业搜索"源参与发现阶段。必须与 provider-runtime 的
     // assertProviderOperationPolicy 判定保持一致（web/company/ai 三者之一）。
     // Hunter 这类只有 email/enrich 的源是纯补全源，不能进搜索链，否则运行时直接报错。
-    searchCapable: provider.capabilities.some((item) => ["web", "company", "ai"].includes(item))
+    searchCapable: provider.capabilities.some((item) => ["web", "company", "ai"].includes(item)),
   };
 }
 
@@ -1637,16 +1978,17 @@ export function defaultSearchProviderIdsFor(
     enabled: boolean;
     ready: boolean;
     accessMode: string;
-  }>
+  }>,
 ): string[] {
   return statuses
-    .filter((item) =>
-      (item.recommended || item.contactCapable)
-      && item.searchCapable !== false
-      && item.enabled
-      && item.ready
-      && item.accessMode === "api"
-      && item.id !== "ai_search"
+    .filter(
+      (item) =>
+        (item.recommended || item.contactCapable) &&
+        item.searchCapable !== false &&
+        item.enabled &&
+        item.ready &&
+        item.accessMode === "api" &&
+        item.id !== "ai_search",
     )
     .map((item) => item.id);
 }

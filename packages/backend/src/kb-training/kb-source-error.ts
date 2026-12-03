@@ -6,7 +6,10 @@
  * 错误类下沉到最底层，两个模块都只依赖它。
  */
 export class KbSourceExtractError extends Error {
-  constructor(message: string, readonly status = 400) {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
     super(message);
     this.name = "KbSourceExtractError";
   }

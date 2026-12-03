@@ -5,7 +5,7 @@ import {
   buildOutreachResearchLinks,
   listOutreachJourneyOverview,
   resolveOutreachJourneyEntity,
-  setBackgroundResearchRepository
+  setBackgroundResearchRepository,
 } from "./outreach-journey.js";
 import { developmentEmailAngles } from "./development-email-skill.js";
 import { memoryStore, type CrmStore } from "./store.js";
@@ -21,10 +21,12 @@ const OWNER = "u_admin";
 const TEAM = "europe";
 
 function isolatedStore(): CrmStore {
-  const store = Object.fromEntries(Object.entries(memoryStore).map(([key, value]) => [
-    key,
-    Array.isArray(value) ? structuredClone(value) : value
-  ])) as unknown as CrmStore;
+  const store = Object.fromEntries(
+    Object.entries(memoryStore).map(([key, value]) => [
+      key,
+      Array.isArray(value) ? structuredClone(value) : value,
+    ]),
+  ) as unknown as CrmStore;
   store.websiteOpportunities = [];
   store.prospectTouchpoints = [];
   store.outboundEmailLogs = [];
@@ -50,7 +52,7 @@ function makeCandidate(overrides: Partial<WebsiteOpportunity> = {}): WebsiteOppo
     website: "https://tanaka-scale-vietnam.com",
     status: "new",
     createdAt: now,
-    ...overrides
+    ...overrides,
   } as WebsiteOpportunity;
 }
 
@@ -70,7 +72,7 @@ function makeSendTouchpoint(overrides: Partial<ProspectTouchpoint> = {}): Prospe
     occurredAt: at,
     createdAt: at,
     eventType: "send",
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -91,7 +93,7 @@ function makeReplyTouchpoint(overrides: Partial<ProspectTouchpoint> = {}): Prosp
     createdAt: at,
     eventType: "reply",
     replyClassification: "interested_nurture",
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -112,7 +114,7 @@ function makeEmailLog(overrides: Partial<OutboundEmailLog> = {}): OutboundEmailL
     openCount: 0,
     clickCount: 0,
     createdAt: at,
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -155,12 +157,15 @@ async function main() {
     store.websiteOpportunities = [makeCandidate()];
     store.outboundEmailLogs = [
       makeEmailLog({ sentAt: daysAgo(5) }),
-      makeEmailLog({ sentAt: daysAgo(1) })
+      makeEmailLog({ sentAt: daysAgo(1) }),
     ];
     const view = await buildOutreachJourney(store, "prospect_candidate", "cand_1");
     check(view?.stage.key === "following_up", "发出 2 封后阶段应为 following_up");
     check(view?.emails.length === 2, "发送历史应聚合出 2 封");
-    check(view?.emails[0]?.index === 1 && view?.emails[1]?.index === 2, "发送历史应按时间排序并编号");
+    check(
+      view?.emails[0]?.index === 1 && view?.emails[1]?.index === 2,
+      "发送历史应按时间排序并编号",
+    );
   }
 
   // ── 4. 已回复·可推进 ────────────────────────────────────────────
@@ -170,10 +175,13 @@ async function main() {
     store.outboundEmailLogs = [makeEmailLog({ sentAt: daysAgo(3) })];
     store.prospectTouchpoints = [
       makeSendTouchpoint({ occurredAt: daysAgo(3) }),
-      makeReplyTouchpoint({ occurredAt: daysAgo(1), replyClassification: "clear_demand" })
+      makeReplyTouchpoint({ occurredAt: daysAgo(1), replyClassification: "clear_demand" }),
     ];
     const view = await buildOutreachJourney(store, "prospect_candidate", "cand_1");
-    check(view?.stage.key === "replied_interested", "收到明确需求回复后阶段应为 replied_interested");
+    check(
+      view?.stage.key === "replied_interested",
+      "收到明确需求回复后阶段应为 replied_interested",
+    );
     check(view?.stage.canSend === true, "可推进阶段仍允许继续发信");
     check(view?.replies.length === 1, "回复记录应被聚合");
     check(view?.replies[0]?.classificationLabel === "明确需求", "回复分类应翻译成中文标签");
@@ -185,7 +193,7 @@ async function main() {
     store.websiteOpportunities = [makeCandidate()];
     store.outboundEmailLogs = [makeEmailLog({ sentAt: daysAgo(3) })];
     store.prospectTouchpoints = [
-      makeReplyTouchpoint({ occurredAt: daysAgo(1), replyClassification: "unsubscribed" })
+      makeReplyTouchpoint({ occurredAt: daysAgo(1), replyClassification: "unsubscribed" }),
     ];
     const view = await buildOutreachJourney(store, "prospect_candidate", "cand_1");
     check(view?.stage.key === "replied_negative", "要求退订时阶段应为 replied_negative");
@@ -199,7 +207,11 @@ async function main() {
     store.websiteOpportunities = [makeCandidate()];
     store.outboundEmailLogs = [makeEmailLog({ sentAt: daysAgo(3), bouncedAt: daysAgo(3) })];
     store.prospectTouchpoints = [
-      makeReplyTouchpoint({ occurredAt: daysAgo(3), eventType: "bounce", replyClassification: "bounced" })
+      makeReplyTouchpoint({
+        occurredAt: daysAgo(3),
+        eventType: "bounce",
+        replyClassification: "bounced",
+      }),
     ];
     const view = await buildOutreachJourney(store, "prospect_candidate", "cand_1");
     check(view?.stage.key === "bounced", "退信时阶段应为 bounced");
@@ -220,45 +232,58 @@ async function main() {
   {
     const store = isolatedStore();
     store.websiteOpportunities = [makeCandidate({ leadId: "lead_1", status: "synced" })];
-    store.leads = [{
-      id: "lead_1",
-      company: "Tanaka Scale Vietnam",
-      contact: "Kenji",
-      country: "Vietnam",
-      email: "info@tanaka-scale-vietnam.com",
-      convertedCustomerId: "cust_1",
-      externalId: "cand_1",
-      ownerId: OWNER,
-      teamId: TEAM
-    } as unknown as Lead];
-    store.customers = [{
-      id: "cust_1",
-      company: "Tanaka Scale Vietnam",
-      contact: "Kenji",
-      country: "Vietnam",
-      email: "info@tanaka-scale-vietnam.com",
-      ownerId: OWNER,
-      teamId: TEAM,
-      stage: "新客户",
-      amount: 0,
-      health: 80,
-      nextReminder: "",
-      wecomBound: false,
-      billingName: "",
-      billingAddress: "",
-      documentContact: "",
-      defaultPortDischarge: "",
-      defaultIncoterm: "",
-      defaultPaymentTerm: ""
-    } as unknown as CustomerLike];
+    store.leads = [
+      {
+        id: "lead_1",
+        company: "Tanaka Scale Vietnam",
+        contact: "Kenji",
+        country: "Vietnam",
+        email: "info@tanaka-scale-vietnam.com",
+        convertedCustomerId: "cust_1",
+        externalId: "cand_1",
+        ownerId: OWNER,
+        teamId: TEAM,
+      } as unknown as Lead,
+    ];
+    store.customers = [
+      {
+        id: "cust_1",
+        company: "Tanaka Scale Vietnam",
+        contact: "Kenji",
+        country: "Vietnam",
+        email: "info@tanaka-scale-vietnam.com",
+        ownerId: OWNER,
+        teamId: TEAM,
+        stage: "新客户",
+        amount: 0,
+        health: 80,
+        nextReminder: "",
+        wecomBound: false,
+        billingName: "",
+        billingAddress: "",
+        documentContact: "",
+        defaultPortDischarge: "",
+        defaultIncoterm: "",
+        defaultPaymentTerm: "",
+      } as unknown as CustomerLike,
+    ];
     // 线索阶段发出的信（prospectCandidateId 为空、leadId 有值）必须能被候选档案看到；
     // 两条链路（触达记录 / 投递台账）指向同一封信，时间戳必须完全一致才能合并成一条
     const leadStageSentAt = daysAgo(2);
     store.prospectTouchpoints = [
-      makeSendTouchpoint({ prospectCandidateId: "", leadId: "lead_1", occurredAt: leadStageSentAt })
+      makeSendTouchpoint({
+        prospectCandidateId: "",
+        leadId: "lead_1",
+        occurredAt: leadStageSentAt,
+      }),
     ];
     store.outboundEmailLogs = [
-      makeEmailLog({ entityType: "lead", entityId: "lead_1", source: "lead_batch_send", sentAt: leadStageSentAt })
+      makeEmailLog({
+        entityType: "lead",
+        entityId: "lead_1",
+        source: "lead_batch_send",
+        sentAt: leadStageSentAt,
+      }),
     ];
     const view = await buildOutreachJourney(store, "prospect_candidate", "cand_1");
     check(view?.emails.length === 1, "线索阶段发出的信也应归到同一客户的档案里");
@@ -277,30 +302,90 @@ async function main() {
     const store = isolatedStore();
     store.websiteOpportunities = [makeCandidate({ contact: "待维护" })];
     const entity = resolveOutreachJourneyEntity(store, "prospect_candidate", "cand_1")!;
-    const first = buildOutreachJourneyDraft(entity, {
-      key: "not_contacted", label: "", tone: "", description: "", nextStepLabel: "", canSend: true,
-      blockReason: "", outboundCount: 0, lastSentAt: "", lastReplyAt: "", lastReplyClassification: "", lastReplyLabel: ""
-    }, []);
+    const first = buildOutreachJourneyDraft(
+      entity,
+      {
+        key: "not_contacted",
+        label: "",
+        tone: "",
+        description: "",
+        nextStepLabel: "",
+        canSend: true,
+        blockReason: "",
+        outboundCount: 0,
+        lastSentAt: "",
+        lastReplyAt: "",
+        lastReplyClassification: "",
+        lastReplyLabel: "",
+      },
+      [],
+    );
     check(first.stepIndex === 1, "未接触时草稿应是第 1 封");
     check(/^Hi there,/u.test(first.body), "联系人字段是占位值时不能写出「Hi 待维护」");
     check(first.tips.length > 0, "草稿应带发送建议");
 
-    const second = buildOutreachJourneyDraft(entity, {
-      key: "first_touch_sent", label: "", tone: "", description: "", nextStepLabel: "", canSend: true,
-      blockReason: "", outboundCount: 1, lastSentAt: "", lastReplyAt: "", lastReplyClassification: "", lastReplyLabel: ""
-    }, [{
-      messageId: "m1", index: 1, subject: "Potential cooperation", bodyPreview: "", body: "", recipient: "",
-      sentAt: daysAgo(1), source: "", sourceLabel: "", batchId: "", batchName: "", dispatchStatus: "sent",
-      dispatchError: "", openCount: 0, clickCount: 0, firstOpenedAt: "", lastOpenedAt: "", lastClickedAt: "",
-      repliedAt: "", bouncedAt: ""
-    }] as never);
+    const second = buildOutreachJourneyDraft(
+      entity,
+      {
+        key: "first_touch_sent",
+        label: "",
+        tone: "",
+        description: "",
+        nextStepLabel: "",
+        canSend: true,
+        blockReason: "",
+        outboundCount: 1,
+        lastSentAt: "",
+        lastReplyAt: "",
+        lastReplyClassification: "",
+        lastReplyLabel: "",
+      },
+      [
+        {
+          messageId: "m1",
+          index: 1,
+          subject: "Potential cooperation",
+          bodyPreview: "",
+          body: "",
+          recipient: "",
+          sentAt: daysAgo(1),
+          source: "",
+          sourceLabel: "",
+          batchId: "",
+          batchName: "",
+          dispatchStatus: "sent",
+          dispatchError: "",
+          openCount: 0,
+          clickCount: 0,
+          firstOpenedAt: "",
+          lastOpenedAt: "",
+          lastClickedAt: "",
+          repliedAt: "",
+          bouncedAt: "",
+        },
+      ] as never,
+    );
     check(second.stepIndex === 2, "已发首触时草稿应是第 2 封");
     check(second.subject.startsWith("Re:"), "第 2 封应复用上一封主题作为回复线索");
 
-    const third = buildOutreachJourneyDraft(entity, {
-      key: "following_up", label: "", tone: "", description: "", nextStepLabel: "", canSend: true,
-      blockReason: "", outboundCount: 2, lastSentAt: "", lastReplyAt: "", lastReplyClassification: "", lastReplyLabel: ""
-    }, [] as never);
+    const third = buildOutreachJourneyDraft(
+      entity,
+      {
+        key: "following_up",
+        label: "",
+        tone: "",
+        description: "",
+        nextStepLabel: "",
+        canSend: true,
+        blockReason: "",
+        outboundCount: 2,
+        lastSentAt: "",
+        lastReplyAt: "",
+        lastReplyClassification: "",
+        lastReplyLabel: "",
+      },
+      [] as never,
+    );
     check(third.stepIndex === 3, "跟进中时草稿应是第 3 封");
     check(/close|closing the loop/iu.test(third.body), "第 3 封应是收尾信");
   }
@@ -328,85 +413,136 @@ async function main() {
     const view = await buildOutreachJourney(store, "prospect_candidate", "cand_1");
     check(view?.research.latest === null, "没有背调仓库时应返回空背调而不是抛错");
     check(Array.isArray(view?.research.history), "背调历史应始终是数组");
-    check(Array.isArray(view?.research.links) && view?.research.links.length === 0, "没有背调仓库时关联应为空数组");
-    check(view?.research.coverage.total === 0 && view?.research.coverage.linked === 0, "空仓库时覆盖率应全为 0");
+    check(
+      Array.isArray(view?.research.links) && view?.research.links.length === 0,
+      "没有背调仓库时关联应为空数组",
+    );
+    check(
+      view?.research.coverage.total === 0 && view?.research.coverage.linked === 0,
+      "空仓库时覆盖率应全为 0",
+    );
   }
 
   // ── 12. 背调 × 开发信关联：按写信时刻配对 + 角度引用验证 ─────────
   {
     const recordA = {
-      id: "bgr_a", teamId: TEAM, ownerId: OWNER, entityType: "lead", entityId: "lead_1",
-      company: "Tanaka Scale Vietnam", country: "Vietnam", score: 72,
-      verdict: "有明确采购需求", summary: "They run OIML certified weighing equipment and import load cells.",
-      engine: "ai_search", crmOnly: false,
+      id: "bgr_a",
+      teamId: TEAM,
+      ownerId: OWNER,
+      entityType: "lead",
+      entityId: "lead_1",
+      company: "Tanaka Scale Vietnam",
+      country: "Vietnam",
+      score: 72,
+      verdict: "有明确采购需求",
+      summary: "They run OIML certified weighing equipment and import load cells.",
+      engine: "ai_search",
+      crmOnly: false,
       payloadJson: JSON.stringify({
         facts: [
           { label: "Industry", value: "weighing equipment" },
-          { label: "Certification", value: "OIML certification" }
+          { label: "Certification", value: "OIML certification" },
         ],
-        opportunities: ["expanding weighing equipment lines"]
+        opportunities: ["expanding weighing equipment lines"],
       }),
-      createdAt: daysAgo(10), createdBy: OWNER
+      createdAt: daysAgo(10),
+      createdBy: OWNER,
     };
     const recordB = {
       ...recordA,
-      id: "bgr_b", score: 85, verdict: "高意向",
+      id: "bgr_b",
+      score: 85,
+      verdict: "高意向",
       summary: "Procurement of platform scales; no certification mentioned.",
       payloadJson: JSON.stringify({ facts: [{ label: "Demand", value: "platform scales" }] }),
-      createdAt: daysAgo(2)
+      createdAt: daysAgo(2),
     };
     // 用与生产完全相同的角度提取器，把 recordA 会产出的关键词先算出来，再拼一封"真的引用了"的信
     const anglesA = developmentEmailAngles(
       "Industry weighing equipment Certification OIML certification",
       "expanding weighing equipment lines",
-      recordA.summary
+      recordA.summary,
     );
     const citedKeyword = anglesA[0]?.keyword || "weighing equipment";
 
     const emails = [
-      { index: 1, messageId: "m0", subject: "First hello", sentAt: daysAgo(15), body: "Hello there.", bodyPreview: "Hello there." },
       {
-        index: 2, messageId: "m1", subject: `${citedKeyword} partnership`, sentAt: daysAgo(8),
-        body: `We noticed your focus on ${citedKeyword} and would like to introduce our range.`,
-        bodyPreview: ""
+        index: 1,
+        messageId: "m0",
+        subject: "First hello",
+        sentAt: daysAgo(15),
+        body: "Hello there.",
+        bodyPreview: "Hello there.",
       },
-      { index: 3, messageId: "m2", subject: "Checking in", sentAt: daysAgo(1), body: "Hello again, any update on my previous note?", bodyPreview: "" }
+      {
+        index: 2,
+        messageId: "m1",
+        subject: `${citedKeyword} partnership`,
+        sentAt: daysAgo(8),
+        body: `We noticed your focus on ${citedKeyword} and would like to introduce our range.`,
+        bodyPreview: "",
+      },
+      {
+        index: 3,
+        messageId: "m2",
+        subject: "Checking in",
+        sentAt: daysAgo(1),
+        body: "Hello again, any update on my previous note?",
+        bodyPreview: "",
+      },
     ] as never;
 
     const links = buildOutreachResearchLinks(emails as never, [recordB as never, recordA as never]);
     check(links.length === 3, "每封已发信都应有一条关联记录");
     check(links[0]?.linked === false, "早于第一次背调的信应标记为无背调依据");
-    check(links[1]?.linked === true && links[1]?.researchId === "bgr_a", "第 2 封应配对写信时刻最近的一次背调（A）");
+    check(
+      links[1]?.linked === true && links[1]?.researchId === "bgr_a",
+      "第 2 封应配对写信时刻最近的一次背调（A）",
+    );
     check(links[1]?.researchAgeDays === 2, "背调新鲜度应为 2 天");
     check(links[1]?.factsCount === 2, "应统计到 A 留档的 2 条结构化事实");
     check(
       (links[1]?.angles.length || 0) === anglesA.length && anglesA.length > 0,
-      "角度集应与写信蓝图同一提取器同口径"
+      "角度集应与写信蓝图同一提取器同口径",
     );
     check(links[1]?.verified === true, "正文/主题里引用了角度关键词时应判定为已验证");
     check(
       links[1]?.angles.every((angle) => angle.used === (angle.keyword === citedKeyword)) ?? false,
-      "只有真正写进信里的角度才应标记 used"
+      "只有真正写进信里的角度才应标记 used",
     );
     check(links[2]?.researchId === "bgr_b", "第 3 封应配对最新的背调（B）而不是 A");
     check(links[2]?.verified === false, "没引用任何角度的信不应误判为已验证");
 
     // 集成：档案聚合里 links / coverage 一并输出
     const store = isolatedStore();
-    store.leads = [{
-      id: "lead_1", teamId: TEAM, ownerId: OWNER, company: "Tanaka Scale Vietnam",
-      contact: "Kenji", email: "info@tanaka-scale-vietnam.com", country: "Vietnam", deletedAt: ""
-    }] as never;
+    store.leads = [
+      {
+        id: "lead_1",
+        teamId: TEAM,
+        ownerId: OWNER,
+        company: "Tanaka Scale Vietnam",
+        contact: "Kenji",
+        email: "info@tanaka-scale-vietnam.com",
+        country: "Vietnam",
+        deletedAt: "",
+      },
+    ] as never;
     store.outboundEmailLogs = [
-      makeEmailLog({ entityType: "lead", entityId: "lead_1", sentAt: daysAgo(8) })
+      makeEmailLog({ entityType: "lead", entityId: "lead_1", sentAt: daysAgo(8) }),
     ];
     setBackgroundResearchRepository({
-      list: async () => [recordA as never, recordB as never]
+      list: async () => [recordA as never, recordB as never],
     } as never);
     const view = await buildOutreachJourney(store, "lead", "lead_1");
     check(view?.research.links.length === 1, "档案聚合应输出关联明细");
-    check(view?.research.links[0]?.researchId === "bgr_a", "写信时刻（8 天前）在 B 之后之前 → 应配对当时的 A 而不是最新的 B");
-    check(view?.research.coverage.total === 1 && view?.research.coverage.linked === 1, "覆盖率应正确计数");
+    check(
+      view?.research.links[0]?.researchId === "bgr_a",
+      "写信时刻（8 天前）在 B 之后之前 → 应配对当时的 A 而不是最新的 B",
+    );
+    check(
+      view?.research.coverage.total === 1 && view?.research.coverage.linked === 1,
+      "覆盖率应正确计数",
+    );
     setBackgroundResearchRepository(null);
   }
 

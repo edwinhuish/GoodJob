@@ -11,32 +11,33 @@ async function loginAsSales(page: import("@playwright/test").Page) {
 async function apiFromPage<T>(
   page: import("@playwright/test").Page,
   path: string,
-  init: { method?: string; body?: unknown } = {}
+  init: { method?: string; body?: unknown } = {},
 ) {
-  return page.evaluate(async ({ requestPath, requestInit }) => {
-    const method = requestInit.method || "GET";
-    const csrfToken = document.cookie
-      .split("; ")
-      .find((part) => part.startsWith("gj_csrf="))
-      ?.split("=")
-      .slice(1)
-      .join("=");
-    const response = await fetch(requestPath, {
-      method,
-      headers: {
-        "content-type": "application/json",
-        ...(!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()) && csrfToken
-          ? { "x-csrf-token": decodeURIComponent(csrfToken) }
-          : {})
-      },
-      body: requestInit.body === undefined
-        ? undefined
-        : JSON.stringify(requestInit.body)
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.message || `Request failed: ${response.status}`);
-    return result;
-  }, { requestPath: path, requestInit: init }) as Promise<T>;
+  return page.evaluate(
+    async ({ requestPath, requestInit }) => {
+      const method = requestInit.method || "GET";
+      const csrfToken = document.cookie
+        .split("; ")
+        .find((part) => part.startsWith("gj_csrf="))
+        ?.split("=")
+        .slice(1)
+        .join("=");
+      const response = await fetch(requestPath, {
+        method,
+        headers: {
+          "content-type": "application/json",
+          ...(!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()) && csrfToken
+            ? { "x-csrf-token": decodeURIComponent(csrfToken) }
+            : {}),
+        },
+        body: requestInit.body === undefined ? undefined : JSON.stringify(requestInit.body),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || `Request failed: ${response.status}`);
+      return result;
+    },
+    { requestPath: path, requestInit: init },
+  ) as Promise<T>;
 }
 
 async function openProspectList(page: import("@playwright/test").Page) {
@@ -59,9 +60,9 @@ test("identity bootstrap streams progress and ends with details folded", async (
       method: "POST",
       body: {
         urls: [`https://identity-ui-${suffix}.example.test`],
-        useAi: false
-      }
-    }
+        useAi: false,
+      },
+    },
   );
   const candidate = preview.opportunities[0]!;
   const candidateId = String(candidate.id);
@@ -72,7 +73,7 @@ test("identity bootstrap streams progress and ends with details folded", async (
     country: "Global",
     ownerId: "u_sales_shirley",
     teamId: "europe",
-    identityBootstrapAttempts: []
+    identityBootstrapAttempts: [],
   });
   await apiFromPage(page, `/api/prospect-list/${encodeURIComponent(candidateId)}/details`, {
     method: "PATCH",
@@ -84,8 +85,8 @@ test("identity bootstrap streams progress and ends with details folded", async (
       contact: candidate.contact,
       contactInfo: candidate.contactInfo,
       description: "Identity bootstrap UI regression",
-      requestId: `identity-ui-details-${suffix}`
-    }
+      requestId: `identity-ui-details-${suffix}`,
+    },
   });
 
   const now = new Date().toISOString();
@@ -113,136 +114,145 @@ test("identity bootstrap streams progress and ends with details folded", async (
     tenantProspectId: "",
     errorCode: "",
     errorMessage: "",
-    events: [{
-      id: `${attemptId}:event:1`,
-      sequence: 1,
-      stage: "validation",
-      status: "completed",
-      label: "权威注册号已校验",
-      detail: `GLEIF LEI · ${lei}`,
-      createdAt: now
-    }, {
-      id: `${attemptId}:event:2`,
-      sequence: 2,
-      stage: "campaign",
-      status: "completed",
-      label: "正式搜索上下文已建立",
-      detail: `Campaign campaign_ui_${suffix} / Run run_ui_${suffix}`,
-      createdAt: now
-    }],
+    events: [
+      {
+        id: `${attemptId}:event:1`,
+        sequence: 1,
+        stage: "validation",
+        status: "completed",
+        label: "权威注册号已校验",
+        detail: `GLEIF LEI · ${lei}`,
+        createdAt: now,
+      },
+      {
+        id: `${attemptId}:event:2`,
+        sequence: 2,
+        stage: "campaign",
+        status: "completed",
+        label: "正式搜索上下文已建立",
+        detail: `Campaign campaign_ui_${suffix} / Run run_ui_${suffix}`,
+        createdAt: now,
+      },
+    ],
     createdBy: "u_sales_shirley",
     createdAt: now,
     updatedAt: now,
-    endedAt: ""
+    endedAt: "",
   };
-  const providers = [{
-    id: "gleif",
-    name: "GLEIF LEI",
-    jurisdiction: "GLOBAL",
-    market: "Global",
-    identifierLabel: "LEI",
-    example: "20 位 LEI",
-    profileCode: "gleif-company-identity",
-    scheme: "iso-17442",
-    requiresKey: false,
-    credentialKind: "none",
-    setupNote: "免费官方接口，无需注册或配置凭据。",
-    catalogStatus: "active",
-    docsUrl: "https://www.gleif.org/en/lei-data/gleif-api",
-    runtime: {
+  const providers = [
+    {
       id: "gleif",
-      name: "GLEIF 法人库",
+      name: "GLEIF LEI",
+      jurisdiction: "GLOBAL",
+      market: "Global",
+      identifierLabel: "LEI",
+      example: "20 位 LEI",
+      profileCode: "gleif-company-identity",
+      scheme: "iso-17442",
       requiresKey: false,
-      hasApiKey: false,
-      ready: true,
-      enabled: true,
-      accessMode: "api"
-    }
-  }];
+      credentialKind: "none",
+      setupNote: "免费官方接口，无需注册或配置凭据。",
+      catalogStatus: "active",
+      docsUrl: "https://www.gleif.org/en/lei-data/gleif-api",
+      runtime: {
+        id: "gleif",
+        name: "GLEIF 法人库",
+        requiresKey: false,
+        hasApiKey: false,
+        ready: true,
+        enabled: true,
+        accessMode: "api",
+      },
+    },
+  ];
   let reconcileCount = 0;
-  await page.route(
-    `**/api/prospect-list/${candidateId}/identity-bootstrap**`,
-    async (route) => {
-      const request = route.request();
-      const path = new URL(request.url()).pathname;
-      if (request.method() === "GET") {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            candidateId,
-            formallyResolved: false,
-            providers,
-            attempts: []
-          })
-        });
-        return;
-      }
-      if (path.endsWith("/reconcile")) {
-        reconcileCount += 1;
-        const ended = reconcileCount >= 2;
-        const attempt = {
-          ...baseAttempt,
-          taskStatus: ended ? "ended" : "running",
-          outcome: ended ? "not_found" : "pending",
-          errorCode: ended ? "AUTHORITY_IDENTIFIER_NOT_FOUND" : "",
-          errorMessage: ended ? "权威来源未找到与该注册号完全一致的企业" : "",
-          endedAt: ended ? new Date().toISOString() : "",
-          events: [...baseAttempt.events, {
+  await page.route(`**/api/prospect-list/${candidateId}/identity-bootstrap**`, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          candidateId,
+          formallyResolved: false,
+          providers,
+          attempts: [],
+        }),
+      });
+      return;
+    }
+    if (path.endsWith("/reconcile")) {
+      reconcileCount += 1;
+      const ended = reconcileCount >= 2;
+      const attempt = {
+        ...baseAttempt,
+        taskStatus: ended ? "ended" : "running",
+        outcome: ended ? "not_found" : "pending",
+        errorCode: ended ? "AUTHORITY_IDENTIFIER_NOT_FOUND" : "",
+        errorMessage: ended ? "权威来源未找到与该注册号完全一致的企业" : "",
+        endedAt: ended ? new Date().toISOString() : "",
+        events: [
+          ...baseAttempt.events,
+          {
             id: `${attemptId}:event:3`,
             sequence: 3,
             stage: "provider",
             status: ended ? "failed" : "completed",
             label: ended ? "权威来源未找到该注册号" : "权威来源已返回候选",
-            detail: ended ? "未建立任何正式企业身份" : "已取得 1 条实时原始候选，正在执行强标识解析",
-            createdAt: new Date().toISOString()
-          }]
-        };
-        Object.assign(candidate, { identityBootstrapAttempts: [attempt] });
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            taskStatus: attempt.taskStatus,
-            taskStatusLabel: ended ? "已结束" : "进行中",
-            attempt,
-            candidate,
-            progress: {
-              status: ended ? "succeeded_empty" : "running",
-              terminal: ended,
-              progress: ended ? 100 : 62,
-              currentAction: ended ? "权威来源搜索已结束" : "正在归一强注册标识",
-              sourceCount: 1,
-              settledSources: ended ? 1 : 0,
-              candidateCount: 1,
-              verifiedCount: 0,
-              filteredCount: ended ? 1 : 0,
-              candidates: [{
+            detail: ended
+              ? "未建立任何正式企业身份"
+              : "已取得 1 条实时原始候选，正在执行强标识解析",
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      };
+      Object.assign(candidate, { identityBootstrapAttempts: [attempt] });
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          taskStatus: attempt.taskStatus,
+          taskStatusLabel: ended ? "已结束" : "进行中",
+          attempt,
+          candidate,
+          progress: {
+            status: ended ? "succeeded_empty" : "running",
+            terminal: ended,
+            progress: ended ? 100 : 62,
+            currentAction: ended ? "权威来源搜索已结束" : "正在归一强注册标识",
+            sourceCount: 1,
+            settledSources: ended ? 1 : 0,
+            candidateCount: 1,
+            verifiedCount: 0,
+            filteredCount: ended ? 1 : 0,
+            candidates: [
+              {
                 id: `candidate_live_${suffix}`,
                 company: "Live Authority Candidate",
                 country: "DE",
                 source: "GLEIF",
-                verificationLevel: "待强标识解析"
-              }]
-            }
-          })
-        });
-        return;
-      }
-      Object.assign(candidate, { identityBootstrapAttempts: [baseAttempt] });
-      await route.fulfill({
-        status: 201,
-        contentType: "application/json",
-        body: JSON.stringify({
-          replayed: false,
-          taskStatus: "running",
-          taskStatusLabel: "进行中",
-          attempt: baseAttempt,
-          candidateId
-        })
+                verificationLevel: "待强标识解析",
+              },
+            ],
+          },
+        }),
       });
+      return;
     }
-  );
+    Object.assign(candidate, { identityBootstrapAttempts: [baseAttempt] });
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        replayed: false,
+        taskStatus: "running",
+        taskStatusLabel: "进行中",
+        attempt: baseAttempt,
+        candidateId,
+      }),
+    });
+  });
 
   await page.reload();
   await expect(page.locator("body")).toHaveClass(/is-authenticated/);
@@ -253,7 +263,10 @@ test("identity bootstrap streams progress and ends with details folded", async (
   const panel = page.locator(".prospect-identity-panel");
   await expect(panel).toContainText("正式身份引导");
   await expect(page.locator("#prospectIdentityProvider")).toBeVisible();
-  await expect(page.locator("#prospectIdentityRegistration")).toHaveAttribute("placeholder", "20 位 LEI");
+  await expect(page.locator("#prospectIdentityRegistration")).toHaveAttribute(
+    "placeholder",
+    "20 位 LEI",
+  );
   await expect(page.locator("#prospectIdentityProviderHint")).toContainText("无需注册或配置凭据");
   await page.locator("#prospectIdentityRegistration").fill(lei);
   await page.locator("#prospectIdentityStartButton").click();
@@ -263,7 +276,9 @@ test("identity bootstrap streams progress and ends with details folded", async (
   await expect(panel).toContainText("进度 62%");
   await expect(panel).toContainText("正在归一强注册标识");
 
-  await expect(panel.locator(".prospect-probe-head .badge")).toHaveText("已结束", { timeout: 8_000 });
+  await expect(panel.locator(".prospect-probe-head .badge")).toHaveText("已结束", {
+    timeout: 8_000,
+  });
   await expect(panel).not.toContainText("部分完成");
   const details = panel.locator("details.prospect-identity-detail");
   await expect(details).not.toHaveAttribute("open", "");
@@ -275,8 +290,8 @@ test("identity bootstrap streams progress and ends with details folded", async (
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(panel).toBeVisible();
-  const overflow = await page.evaluate(() =>
-    document.documentElement.scrollWidth > window.innerWidth
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
   );
   expect(overflow).toBe(false);
 });

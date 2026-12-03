@@ -3,8 +3,17 @@ import type { AgentGoalSpec } from "./agent-goal.js";
 export type Role = "sales" | "manager" | "admin" | "super_admin";
 
 export type AgentRisk = "read" | "draft" | "write" | "external";
-export type AgentStepStatus = "ready" | "needs_confirmation" | "queued" | "running" | "done" | "failed" | "skipped";
-export type AgentRunStatus = "planning" | "awaiting_confirmation" | "running" | "paused" | "waiting_user" | "completed" | "failed" | "cancelled";
+export type AgentStepStatus =
+  "ready" | "needs_confirmation" | "queued" | "running" | "done" | "failed" | "skipped";
+export type AgentRunStatus =
+  | "planning"
+  | "awaiting_confirmation"
+  | "running"
+  | "paused"
+  | "waiting_user"
+  | "completed"
+  | "failed"
+  | "cancelled";
 export type AgentEventType = "plan" | "step" | "approval" | "result" | "error" | "assistant";
 
 export interface AgentRunRecord {
@@ -73,7 +82,8 @@ export interface AgentMissionCheckpointRecord {
   createdAt: string;
 }
 
-export type AgentMemoryType = "user_preference" | "company_knowledge" | "customer_memory" | "team_playbook";
+export type AgentMemoryType =
+  "user_preference" | "company_knowledge" | "customer_memory" | "team_playbook";
 export type AgentMemoryStatus = "proposed" | "active" | "archived";
 export type AgentMemoryScope = "personal" | "team" | "customer" | "company";
 
@@ -96,7 +106,8 @@ export interface AgentMemoryRecord {
   updatedAt: string;
 }
 
-export type AgentKnowledgeKind = "system" | "module" | "workflow" | "policy" | "field" | "playbook" | "failure_case";
+export type AgentKnowledgeKind =
+  "system" | "module" | "workflow" | "policy" | "field" | "playbook" | "failure_case";
 export type AgentKnowledgeScope = "system" | "team" | "company";
 export type AgentKnowledgeStatus = "draft" | "review" | "published" | "archived";
 export type AgentKnowledgeSourceType = "system_file" | "manual" | "agent_feedback" | "distillation";
@@ -133,7 +144,14 @@ export interface AgentKnowledgeDocument {
   updatedAt: string;
 }
 
-export type AgentTriggerEventType = "lead_overdue" | "customer_reply" | "stalled_deal" | "next_action_due" | "health_decline" | "communication_unread" | "prospect_completed";
+export type AgentTriggerEventType =
+  | "lead_overdue"
+  | "customer_reply"
+  | "stalled_deal"
+  | "next_action_due"
+  | "health_decline"
+  | "communication_unread"
+  | "prospect_completed";
 export type AgentTriggerMode = "notify" | "internal" | "approval";
 export type AgentTriggerRuleStatus = "active" | "paused";
 
@@ -203,7 +221,8 @@ export interface AgentEvaluationRunRecord {
 }
 
 export type OutreachSequenceChannel = "email" | "communication";
-export type OutreachSequenceStatus = "active" | "paused" | "completed" | "stopped" | "cancelled" | "failed";
+export type OutreachSequenceStatus =
+  "active" | "paused" | "completed" | "stopped" | "cancelled" | "failed";
 
 export interface OutreachSequenceStepSnapshot {
   index: number;
@@ -333,7 +352,18 @@ export interface SalesDistillation {
   sampleCount?: number;
 }
 
-export type SalesTrainingStatus = "queued" | "collecting" | "cleaning" | "labeling" | "training" | "evaluating" | "awaiting_review" | "published" | "paused" | "failed" | "cancelled";
+export type SalesTrainingStatus =
+  | "queued"
+  | "collecting"
+  | "cleaning"
+  | "labeling"
+  | "training"
+  | "evaluating"
+  | "awaiting_review"
+  | "published"
+  | "paused"
+  | "failed"
+  | "cancelled";
 export type SalesTrainingMaturity = "observation" | "trial" | "production" | "stable";
 export type SalesTrainingSampleLabel = "positive" | "negative" | "neutral";
 
@@ -397,7 +427,15 @@ export interface SalesTrainingRun {
   currentAction: string;
   maturity: SalesTrainingMaturity;
   metrics: SalesDistillationMetrics;
-  sampleStats: { source: number; valid: number; rejected: number; positive: number; negative: number; neutral: number; holdout: number };
+  sampleStats: {
+    source: number;
+    valid: number;
+    rejected: number;
+    positive: number;
+    negative: number;
+    neutral: number;
+    holdout: number;
+  };
   samples: SalesTrainingSample[];
   rounds: SalesTrainingRound[];
   events: SalesTrainingEvent[];
@@ -480,7 +518,10 @@ export interface SessionUser {
   name: string;
   email: string;
   role: Role;
-  iamPermissions?: Record<string, Array<"self" | "org_unit" | "org_subtree" | "tenant" | "public_pool">>;
+  iamPermissions?: Record<
+    string,
+    Array<"self" | "org_unit" | "org_subtree" | "tenant" | "public_pool">
+  >;
   iamRoleNames?: string[];
   dkimDomain?: string;
   dkimSelector?: string;
@@ -548,21 +589,40 @@ export const defaultDocumentAssetPlacement: DocumentAssetPlacement = {
   vertical: "template",
   offsetX: 0,
   offsetY: 0,
-  scale: 100
+  scale: 100,
 };
 
 export function normalizeDocumentAssetPlacement(value: unknown): DocumentAssetPlacement {
-  const parsed = typeof value === "string" ? (() => { try { return JSON.parse(value) as unknown; } catch { return {}; } })() : value;
-  const source = parsed && typeof parsed === "object" ? parsed as Partial<DocumentAssetPlacement> : {};
+  const parsed =
+    typeof value === "string"
+      ? (() => {
+          try {
+            return JSON.parse(value) as unknown;
+          } catch {
+            return {};
+          }
+        })()
+      : value;
+  const source =
+    parsed && typeof parsed === "object" ? (parsed as Partial<DocumentAssetPlacement>) : {};
   const horizontal = ["template", "left", "center", "right"].includes(String(source.horizontal))
-    ? source.horizontal as DocumentAssetPlacementHorizontal
+    ? (source.horizontal as DocumentAssetPlacementHorizontal)
     : defaultDocumentAssetPlacement.horizontal;
   const vertical = ["template", "top", "middle", "bottom"].includes(String(source.vertical))
-    ? source.vertical as DocumentAssetPlacementVertical
+    ? (source.vertical as DocumentAssetPlacementVertical)
     : defaultDocumentAssetPlacement.vertical;
-  const offsetX = Math.max(-200, Math.min(200, Number.isFinite(Number(source.offsetX)) ? Math.round(Number(source.offsetX)) : 0));
-  const offsetY = Math.max(-200, Math.min(200, Number.isFinite(Number(source.offsetY)) ? Math.round(Number(source.offsetY)) : 0));
-  const scale = Math.max(50, Math.min(150, Number.isFinite(Number(source.scale)) ? Math.round(Number(source.scale)) : 100));
+  const offsetX = Math.max(
+    -200,
+    Math.min(200, Number.isFinite(Number(source.offsetX)) ? Math.round(Number(source.offsetX)) : 0),
+  );
+  const offsetY = Math.max(
+    -200,
+    Math.min(200, Number.isFinite(Number(source.offsetY)) ? Math.round(Number(source.offsetY)) : 0),
+  );
+  const scale = Math.max(
+    50,
+    Math.min(150, Number.isFinite(Number(source.scale)) ? Math.round(Number(source.scale)) : 100),
+  );
   return { horizontal, vertical, offsetX, offsetY, scale };
 }
 
@@ -576,7 +636,16 @@ export type DocumentLogoPlacements = Record<string, DocumentAssetPlacement>;
 export const documentLogoPlacementKeyPattern = /^[a-z0-9-]{1,24}:[A-Z]{1,12}$/;
 
 export function normalizeDocumentLogoPlacements(value: unknown): DocumentLogoPlacements {
-  const parsed = typeof value === "string" ? (() => { try { return JSON.parse(value) as unknown; } catch { return {}; } })() : value;
+  const parsed =
+    typeof value === "string"
+      ? (() => {
+          try {
+            return JSON.parse(value) as unknown;
+          } catch {
+            return {};
+          }
+        })()
+      : value;
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
   const result: DocumentLogoPlacements = {};
   let count = 0;
@@ -831,16 +900,9 @@ export interface CustomerAcquisitionSourceEvent {
   createdAt: string;
 }
 
-export type CustomerIntelligenceStatus =
-  | "pending"
-  | "accepted"
-  | "rejected";
+export type CustomerIntelligenceStatus = "pending" | "accepted" | "rejected";
 
-export type CustomerIntelligenceFieldKey =
-  | "company"
-  | "country"
-  | "contact"
-  | "documentContact";
+export type CustomerIntelligenceFieldKey = "company" | "country" | "contact" | "documentContact";
 
 export interface CustomerIntelligenceField {
   key: CustomerIntelligenceFieldKey;
@@ -879,7 +941,8 @@ export interface CustomerIntelligenceSuggestion {
 }
 
 export type LeadStatus = "new" | "following" | "converted" | "invalid";
-export type LeadActivityType = "call" | "wechat" | "whatsapp" | "linkedin" | "email" | "meeting" | "note" | "stage" | "system";
+export type LeadActivityType =
+  "call" | "wechat" | "whatsapp" | "linkedin" | "email" | "meeting" | "note" | "stage" | "system";
 export type LeadSourceType = "outbound" | "inbound" | "offline" | "referral" | "import";
 
 export interface Lead {
@@ -973,12 +1036,12 @@ export interface WhatsAppBinding {
   lastMessageAt: string;
   unreadCount: number;
   createdAt: string;
-  bindingMode?: "web-scan" | "twilio-api" | "manual";  // 绑定模式
-  userId?: string;  // 绑定此账号的用户ID（web-scan 模式用）
-  sessionData?: string;  // WhatsApp Web 会话数据（web-scan 模式用）
-  twilioPhoneNumber?: string;  // Twilio 分配的号码（twilio-api 模式用）
-  connectionStatus?: "connected" | "disconnected" | "qr-pending" | "error";  // 连接状态
-  lastConnectedAt?: string;  // 最后连接时间
+  bindingMode?: "web-scan" | "twilio-api" | "manual"; // 绑定模式
+  userId?: string; // 绑定此账号的用户ID（web-scan 模式用）
+  sessionData?: string; // WhatsApp Web 会话数据（web-scan 模式用）
+  twilioPhoneNumber?: string; // Twilio 分配的号码（twilio-api 模式用）
+  connectionStatus?: "connected" | "disconnected" | "qr-pending" | "error"; // 连接状态
+  lastConnectedAt?: string; // 最后连接时间
 }
 
 export interface Todo {
@@ -1227,11 +1290,7 @@ export type ProspectReplyClassification =
   | "auto_unknown";
 
 export type ProspectOutreachState =
-  | "uncontacted"
-  | "awaiting_reply"
-  | "replied"
-  | "suppressed"
-  | "contact_invalid";
+  "uncontacted" | "awaiting_reply" | "replied" | "suppressed" | "contact_invalid";
 
 export interface ProspectTouchpoint {
   id: string;
@@ -1257,11 +1316,7 @@ export interface ProspectTouchpoint {
 
 export type ProspectTouchpointEventType = "send" | "open" | "click" | "reply" | "bounce";
 
-export type OutboundEmailEntityType =
-  | "prospect_candidate"
-  | "lead"
-  | "customer"
-  | "unknown";
+export type OutboundEmailEntityType = "prospect_candidate" | "lead" | "customer" | "unknown";
 
 /**
  * 开发信发送台账：以 Message-ID 为主键把"发出去的每一封邮件"登记下来，
@@ -1303,7 +1358,7 @@ export interface OutboundEmailLog {
  * 冻结后 items 不可再改，改动需 cancel 后重建。
  */
 export type ProspectOutreachBatchStatus =
-  | "draft" | "approved" | "paused" | "completed" | "cancelled";
+  "draft" | "approved" | "paused" | "completed" | "cancelled";
 
 /**
  * 客户开发阶段（canonical 定义放这里，避免 types → outreach-journey 的类型循环；
@@ -1541,11 +1596,7 @@ export type ProcurementEvidenceType =
   | "project_tender"
   | "manual_confirmation";
 
-export type ProcurementSignalStatus =
-  | "needs_review"
-  | "confirmed"
-  | "dismissed"
-  | "expired";
+export type ProcurementSignalStatus = "needs_review" | "confirmed" | "dismissed" | "expired";
 
 export interface ProcurementSignal {
   id: string;
@@ -1583,11 +1634,7 @@ export interface ProcurementSignal {
 }
 
 export type DealRecommendationStatus =
-  | "generated"
-  | "dismissed"
-  | "linked_existing_deal"
-  | "converted_by_user"
-  | "expired";
+  "generated" | "dismissed" | "linked_existing_deal" | "converted_by_user" | "expired";
 
 export interface DealRecommendation {
   id: string;
@@ -1662,10 +1709,7 @@ export type ProspectStrategySuggestionType =
   | "review_icp_exclusions"
   | "review_icp_weights";
 
-export type ProspectStrategySuggestionStatus =
-  | "pending"
-  | "accepted"
-  | "rejected";
+export type ProspectStrategySuggestionStatus = "pending" | "accepted" | "rejected";
 
 export interface ProspectStrategySuggestion {
   id: string;
@@ -1708,18 +1752,10 @@ export interface ProviderEvidenceSnapshot {
 }
 
 export type ProspectIdentityAuthorityProvider =
-  | "gleif"
-  | "companies_house"
-  | "sec_edgar"
-  | "fr_company_search";
+  "gleif" | "companies_house" | "sec_edgar" | "fr_company_search";
 
 export type ProspectIdentityBootstrapStage =
-  | "validation"
-  | "campaign"
-  | "provider"
-  | "identity"
-  | "coverage"
-  | "binding";
+  "validation" | "campaign" | "provider" | "identity" | "coverage" | "binding";
 
 export interface ProspectIdentityBootstrapEvent {
   id: string;
@@ -1739,12 +1775,7 @@ export interface ProspectIdentityBootstrapAttempt {
   registrationNumber: string;
   normalizedIdentifier: string;
   taskStatus: "running" | "ended";
-  outcome:
-    | "pending"
-    | "linked"
-    | "not_found"
-    | "identity_conflict"
-    | "failed";
+  outcome: "pending" | "linked" | "not_found" | "identity_conflict" | "failed";
   campaignId: string;
   campaignVersion: number;
   strategyId: string;
@@ -1843,17 +1874,10 @@ export interface WebsiteProbeAttempt {
   createdAt: string;
 }
 
-export type ProviderFieldAuthorityLevel =
-  | "official"
-  | "corroborated"
-  | "discovery"
-  | "assisted";
+export type ProviderFieldAuthorityLevel = "official" | "corroborated" | "discovery" | "assisted";
 
 export type ProspectVerificationCheckStatus =
-  | "passed"
-  | "partial"
-  | "unverified"
-  | "manual_required";
+  "passed" | "partial" | "unverified" | "manual_required";
 
 export interface ProspectVerificationCheck {
   code: string;
@@ -1877,12 +1901,7 @@ export interface ProspectVerificationReport {
 export interface ProspectSearchReportSource {
   url: string;
   title: string;
-  authenticity:
-    | "official"
-    | "registry"
-    | "reputable_directory"
-    | "search_result"
-    | "weak";
+  authenticity: "official" | "registry" | "reputable_directory" | "search_result" | "weak";
   verifiedFields: string[];
   finding: string;
 }
@@ -1934,10 +1953,7 @@ export type ProspectContactEvidenceSourceKind =
   | "manual";
 
 export type ProspectContactEvidenceVerification =
-  | "verified"
-  | "source_confirmed"
-  | "syntax_valid"
-  | "unverified";
+  "verified" | "source_confirmed" | "syntax_valid" | "unverified";
 
 /** 逐条联系方式类型：随 extracted_contacts_json 保存，不新增数据库列/表 */
 export type ExtractedContactChannelType = "email" | "phone" | "whatsapp" | "linkedin" | "social";
@@ -1950,9 +1966,7 @@ export type ExtractedContactChannelType = "email" | "phone" | "whatsapp" | "link
  * 旧 JSON 没有该字段：前端按 identity_unconfirmed 显示，绝不自动升级为已确认。
  */
 export type ExtractedContactIdentityAttribution =
-  | "identity_confirmed"
-  | "identity_unconfirmed"
-  | "company_channel";
+  "identity_confirmed" | "identity_unconfirmed" | "company_channel";
 
 /** 单条联系方式：值 + 类型 + 来源页 + 逐字证据 + 来源验证状态 + 身份归属状态 */
 export interface ExtractedContactChannel {
@@ -2032,12 +2046,7 @@ export interface ExtractedWebsiteContact {
 }
 
 export type ProspectContactEnrichmentSourceStatus =
-  | "queued"
-  | "running"
-  | "completed"
-  | "failed"
-  | "blocked"
-  | "skipped";
+  "queued" | "running" | "completed" | "failed" | "blocked" | "skipped";
 
 export interface ProspectContactEnrichmentSourceResult {
   id: string;
@@ -2120,11 +2129,7 @@ export interface ProspectWebsiteDiscoveryAttempt {
   providerId: string;
   status: "completed" | "failed";
   outcome:
-    | "source_provided"
-    | "discovered"
-    | "not_found"
-    | "provider_unavailable"
-    | "provider_failed";
+    "source_provided" | "discovered" | "not_found" | "provider_unavailable" | "provider_failed";
   query: string;
   selectedWebsite: string;
   reasonCode: string;
@@ -2192,7 +2197,8 @@ export interface WebsiteOpportunity {
 
 export type LeadSourceTier = "free" | "byok_free" | "paid";
 
-export type ProviderAccessMode = "api" | "bulk_file" | "website_controlled" | "manual_assisted" | "disabled";
+export type ProviderAccessMode =
+  "api" | "bulk_file" | "website_controlled" | "manual_assisted" | "disabled";
 
 export interface ProviderCatalogItem {
   id: string;
@@ -2301,12 +2307,7 @@ export interface MarketTradeObservation {
   createdAt: string;
 }
 
-export type ProspectCampaignStatus =
-  | "draft"
-  | "active"
-  | "paused"
-  | "completed"
-  | "archived";
+export type ProspectCampaignStatus = "draft" | "active" | "paused" | "completed" | "archived";
 
 export interface ProspectCampaignVersionSnapshot {
   goal: string;
@@ -2426,11 +2427,7 @@ export interface ProspectStrategy {
 }
 
 export type ProspectStrategyEventType =
-  | "created"
-  | "updated"
-  | "approved"
-  | "disabled"
-  | "owner_transferred";
+  "created" | "updated" | "approved" | "disabled" | "owner_transferred";
 
 export interface ProspectStrategyEvent {
   id: string;
@@ -2617,13 +2614,7 @@ export interface ProspectSearchRun {
 }
 
 export type ProspectSuperSearchStatus =
-  | "queued"
-  | "running"
-  | "paused"
-  | "cancelled"
-  | "succeeded"
-  | "partial_success"
-  | "failed";
+  "queued" | "running" | "paused" | "cancelled" | "succeeded" | "partial_success" | "failed";
 
 export type ProspectSuperSearchDepth = "balanced" | "deep" | "extreme";
 
@@ -2811,11 +2802,26 @@ export interface ProspectSuperSearchEvent {
   teamId: string;
   ownerId: string;
   sequence: number;
-  type: "created" | "round_started" | "round_completed" | "paused" | "resumed" | "cancelled" | "completed" | "failed"
-    | "ai_planning_started" | "ai_planning_completed" | "ai_planning_fallback"
-    | "deep_mining_started" | "deep_query_started" | "deep_evidence_found"
-    | "deep_relation_found" | "deep_probe_queued" | "deep_probe_completed"
-    | "deep_candidate_converged" | "deep_mining_completed";
+  type:
+    | "created"
+    | "round_started"
+    | "round_completed"
+    | "paused"
+    | "resumed"
+    | "cancelled"
+    | "completed"
+    | "failed"
+    | "ai_planning_started"
+    | "ai_planning_completed"
+    | "ai_planning_fallback"
+    | "deep_mining_started"
+    | "deep_query_started"
+    | "deep_evidence_found"
+    | "deep_relation_found"
+    | "deep_probe_queued"
+    | "deep_probe_completed"
+    | "deep_candidate_converged"
+    | "deep_mining_completed";
   message: string;
   metadata?: Record<string, string | number | boolean | null>;
   createdAt: string;
@@ -2898,10 +2904,7 @@ export interface ProspectRunQueueChildBinding {
   createdAt: string;
 }
 
-export type ProspectExecutionLeaseStatus =
-  | "active"
-  | "released"
-  | "expired";
+export type ProspectExecutionLeaseStatus = "active" | "released" | "expired";
 
 export type ProspectExecutionAttemptStatus =
   | "claimed"
@@ -2911,10 +2914,7 @@ export type ProspectExecutionAttemptStatus =
   | "request_outcome_unknown"
   | "cancelled_late";
 
-export type ProspectExecutionCostKind =
-  | "actual"
-  | "estimated"
-  | "unknown";
+export type ProspectExecutionCostKind = "actual" | "estimated" | "unknown";
 
 export type ProspectExecutionEventType =
   | "kernel_started"
@@ -2966,9 +2966,7 @@ export interface ProspectExecutionCheckpoint {
   updatedAt: string;
 }
 
-export type ProspectStrategySourcePositionStatus =
-  | "continuable"
-  | "exhausted";
+export type ProspectStrategySourcePositionStatus = "continuable" | "exhausted";
 
 export interface ProspectStrategySourcePosition {
   id: string;
@@ -3063,30 +3061,16 @@ export type ProspectProviderRequestStatus =
   | "cancelled_late";
 
 export type ProspectProviderRequestSettlementKind =
-  | ""
-  | "success"
-  | "failure"
-  | "cancelled_before_dispatch"
-  | "cancelled_late";
+  "" | "success" | "failure" | "cancelled_before_dispatch" | "cancelled_late";
 
 export type ProspectProviderRequestDispatchOperation =
-  | "dispatch"
-  | "query_by_idempotency_key"
-  | "query_by_external_request_id";
+  "dispatch" | "query_by_idempotency_key" | "query_by_external_request_id";
 
 export type ProspectProviderRequestDispatchStatus =
-  | "started"
-  | "confirmed"
-  | "response_received"
-  | "outcome_unknown"
-  | "rejected";
+  "started" | "confirmed" | "response_received" | "outcome_unknown" | "rejected";
 
 export type ProspectProviderAccountingProvenance =
-  | "unknown"
-  | "estimated"
-  | "provider_reported"
-  | "portal_export"
-  | "invoice_confirmed";
+  "unknown" | "estimated" | "provider_reported" | "portal_export" | "invoice_confirmed";
 
 export interface ProspectProviderRequestLedger {
   id: string;
@@ -3285,30 +3269,15 @@ export interface ProspectCandidateProcessingState {
 }
 
 export type OrganizationIdentityClaimKind =
-  | "legal_name"
-  | "official_domain"
-  | "lei"
-  | "registration_number"
-  | "vat";
+  "legal_name" | "official_domain" | "lei" | "registration_number" | "vat";
 
-export type OrganizationStrongIdentifierKind =
-  | "lei"
-  | "registration_number"
-  | "vat";
+export type OrganizationStrongIdentifierKind = "lei" | "registration_number" | "vat";
 
 export type OrganizationIdentityEntityType =
-  | "legal_entity"
-  | "branch"
-  | "establishment"
-  | "vat_group"
-  | "tax_representative"
-  | "unknown";
+  "legal_entity" | "branch" | "establishment" | "vat_group" | "tax_representative" | "unknown";
 
 export type OrganizationIdentityResolutionResult =
-  | "new_entity"
-  | "exact_match"
-  | "insufficient_identity"
-  | "conflict";
+  "new_entity" | "exact_match" | "insufficient_identity" | "conflict";
 
 export interface Organization {
   id: string;
@@ -3337,9 +3306,7 @@ export interface OrganizationIdentityClaim {
   entityType: OrganizationIdentityEntityType;
   subjectRef: string;
   classification:
-    | "association_fact"
-    | "strong_identifier_eligible"
-    | "strong_identifier_unverified";
+    "association_fact" | "strong_identifier_eligible" | "strong_identifier_unverified";
   normalizerVersion: string;
   validatorVersion: string;
   authorityProfileCode: string;
@@ -3410,23 +3377,11 @@ export interface OrganizationSourceBinding {
 }
 
 export type ProspectCoverageClassification =
-  | "net_new"
-  | "new_intelligence"
-  | "due_review"
-  | "duplicate"
-  | "excluded";
+  "net_new" | "new_intelligence" | "due_review" | "duplicate" | "excluded";
 
-export type TenantProspectStatus =
-  | "active"
-  | "excluded"
-  | "do_not_contact"
-  | "converted";
+export type TenantProspectStatus = "active" | "excluded" | "do_not_contact" | "converted";
 
-export type TenantProspectQueueState =
-  | "none"
-  | "pending"
-  | "suppressed"
-  | "converted";
+export type TenantProspectQueueState = "none" | "pending" | "suppressed" | "converted";
 
 export interface TenantProspect {
   id: string;
@@ -3499,10 +3454,7 @@ export interface ProspectCoverageEvent {
   createdAt: string;
 }
 
-export type ProspectEvidenceKind =
-  | "company_verification"
-  | "icp"
-  | "contact";
+export type ProspectEvidenceKind = "company_verification" | "icp" | "contact";
 
 export type ProspectEvidenceField =
   | "legal_name"
@@ -3549,19 +3501,9 @@ export interface ProspectEvidence {
 }
 
 export type ProspectCandidateQualificationField =
-  | "company"
-  | "business"
-  | "country"
-  | "website"
-  | "contact"
-  | "contactInfo"
-  | "description";
+  "company" | "business" | "country" | "website" | "contact" | "contactInfo" | "description";
 
-export type ProspectCandidateQualificationStage =
-  | "company"
-  | "icp"
-  | "channel"
-  | "contactability";
+export type ProspectCandidateQualificationStage = "company" | "icp" | "channel" | "contactability";
 
 export interface ProspectCandidateQualificationRevision {
   id: string;
@@ -3598,11 +3540,7 @@ export interface ProspectCandidateQualificationCheckpoint {
 }
 
 export type CompanyVerificationStatus =
-  | "verified_active"
-  | "verified_inactive"
-  | "partially_verified"
-  | "conflicting"
-  | "unverified";
+  "verified_active" | "verified_inactive" | "partially_verified" | "conflicting" | "unverified";
 
 export interface CompanyVerificationSnapshot {
   id: string;
@@ -3613,11 +3551,7 @@ export interface CompanyVerificationSnapshot {
   reasonCodes: string[];
   authorityCodes: string[];
   evidenceSnapshotHash: string;
-  reviewStatus:
-    | "not_required"
-    | "pending_review"
-    | "approved"
-    | "rejected";
+  reviewStatus: "not_required" | "pending_review" | "approved" | "rejected";
   reviewedBy: string;
   reviewedAt: string;
   validUntil: string;
@@ -3639,8 +3573,7 @@ export type ProspectIcpDimension =
   | "freshness";
 
 export type ProspectIcpWeights = Record<ProspectIcpDimension, number>;
-export type ProspectIcpDimensionScores =
-  Record<ProspectIcpDimension, number>;
+export type ProspectIcpDimensionScores = Record<ProspectIcpDimension, number>;
 
 export interface ProspectIcpPolicySnapshot {
   id: string;
@@ -3662,11 +3595,7 @@ export interface ProspectIcpPolicySnapshot {
   createdAt: string;
 }
 
-export type ProspectIcpResult =
-  | "qualified"
-  | "borderline"
-  | "not_qualified"
-  | "blocked";
+export type ProspectIcpResult = "qualified" | "borderline" | "not_qualified" | "blocked";
 
 export interface ProspectIcpAssessmentSnapshot {
   id: string;
@@ -3694,10 +3623,7 @@ export interface ProspectIcpAssessmentSnapshot {
   createdAt: string;
 }
 
-export type ProspectContactType =
-  | "named_person"
-  | "department"
-  | "company_public";
+export type ProspectContactType = "named_person" | "department" | "company_public";
 
 export interface ProspectContact {
   id: string;
@@ -3717,20 +3643,10 @@ export interface ProspectContact {
   createdAt: string;
 }
 
-export type ProspectContactChannelType =
-  | "email"
-  | "phone"
-  | "whatsapp"
-  | "website_form";
+export type ProspectContactChannelType = "email" | "phone" | "whatsapp" | "website_form";
 
 export type ProspectContactVerificationStatus =
-  | "discovered"
-  | "syntax_valid"
-  | "domain_valid"
-  | "verified"
-  | "bounced"
-  | "opted_out"
-  | "invalid";
+  "discovered" | "syntax_valid" | "domain_valid" | "verified" | "bounced" | "opted_out" | "invalid";
 
 export interface ProspectContactChannel {
   id: string;
@@ -3771,10 +3687,7 @@ export interface ProspectContactVerificationSnapshot {
 }
 
 export type ProspectSuppressionScope =
-  | "contact_channel"
-  | "contact_all"
-  | "organization_channel"
-  | "organization_all";
+  "contact_channel" | "contact_all" | "organization_channel" | "organization_all";
 
 export interface ProspectSuppressionEvent {
   id: string;
@@ -3800,11 +3713,7 @@ export interface ProspectSuppressionEvent {
 }
 
 export type ProspectContactabilityStatus =
-  | "blocked"
-  | "review_required"
-  | "eligible"
-  | "approved_contactable"
-  | "stale";
+  "blocked" | "review_required" | "eligible" | "approved_contactable" | "stale";
 
 export interface ProspectContactabilityDecision {
   id: string;
@@ -3834,10 +3743,7 @@ export interface OrganizationIdentityConflict {
   teamId: string;
   ownerId: string;
   rawRecordId: string;
-  conflictType:
-    | "identifier_split"
-    | "identifier_slot_conflict"
-    | "binding_conflict";
+  conflictType: "identifier_split" | "identifier_slot_conflict" | "binding_conflict";
   organizationIds: string[];
   identifierKeys: string[];
   status: "open";
@@ -3870,11 +3776,7 @@ export interface OrganizationCanonicalMapping {
 }
 
 export type OrganizationAliasType =
-  | "legal_name"
-  | "trading_name"
-  | "brand"
-  | "previous_name"
-  | "localized_name";
+  "legal_name" | "trading_name" | "brand" | "previous_name" | "localized_name";
 
 export interface OrganizationAliasFact {
   id: string;
@@ -3897,11 +3799,7 @@ export interface OrganizationAliasFact {
 }
 
 export type OrganizationRelationType =
-  | "direct_parent"
-  | "ultimate_parent"
-  | "branch_of"
-  | "brand_of"
-  | "affiliate";
+  "direct_parent" | "ultimate_parent" | "branch_of" | "brand_of" | "affiliate";
 
 export interface OrganizationRelationFact {
   id: string;
@@ -3986,14 +3884,9 @@ export interface ProspectExecutionThrottleBucket {
   updatedAt: string;
 }
 
-export type MarketOpportunityBatchStatus =
-  | "metrics_ready"
-  | "partial"
-  | "insufficient_data";
+export type MarketOpportunityBatchStatus = "metrics_ready" | "partial" | "insufficient_data";
 
-export type MarketOpportunitySnapshotStatus =
-  | "metrics_ready"
-  | "insufficient_data";
+export type MarketOpportunitySnapshotStatus = "metrics_ready" | "insufficient_data";
 
 export interface MarketOpportunityEvidence {
   observationId: string;
@@ -4094,13 +3987,7 @@ export interface MarketOpportunityCalculationEvent {
 }
 
 export type AgentJobStatus =
-  | "queued"
-  | "running"
-  | "retry_scheduled"
-  | "succeeded"
-  | "failed"
-  | "cancelled"
-  | "dead_letter";
+  "queued" | "running" | "retry_scheduled" | "succeeded" | "failed" | "cancelled" | "dead_letter";
 
 export interface AgentJob {
   id: string;
@@ -4350,14 +4237,7 @@ export interface Order {
 }
 
 export type OrderEventType =
-  | "created"
-  | "status"
-  | "note"
-  | "file"
-  | "shipment"
-  | "document"
-  | "payment"
-  | "sync";
+  "created" | "status" | "note" | "file" | "shipment" | "document" | "payment" | "sync";
 
 export interface OrderEvent {
   id: string;
@@ -4386,7 +4266,7 @@ export const ORDER_FILE_KINDS = [
   "product_photo",
   "customs",
   "payment",
-  "other"
+  "other",
 ] as const;
 
 export type OrderFileKind = (typeof ORDER_FILE_KINDS)[number];
@@ -4478,7 +4358,20 @@ export interface Deal {
   packagingPlanId?: string;
 }
 
-export type DealEventType = "created" | "updated" | "stage" | "follow_up" | "quote" | "sample" | "negotiation" | "payment" | "document" | "won" | "lost" | "archived" | "restored";
+export type DealEventType =
+  | "created"
+  | "updated"
+  | "stage"
+  | "follow_up"
+  | "quote"
+  | "sample"
+  | "negotiation"
+  | "payment"
+  | "document"
+  | "won"
+  | "lost"
+  | "archived"
+  | "restored";
 
 export interface DealEvent {
   id: string;
@@ -4538,7 +4431,12 @@ export interface Reminder {
   teamId: string;
   channel: "站内" | "邮件" | "企业微信";
   status: "enabled" | "disabled";
-  ruleType?: "quote_no_reply" | "sample_feedback" | "inactive_customer" | "high_value_revisit" | "custom_due";
+  ruleType?:
+    | "quote_no_reply"
+    | "sample_feedback"
+    | "inactive_customer"
+    | "high_value_revisit"
+    | "custom_due";
   targetStage?: string;
   days?: number;
   timeUnit?: "minute" | "day" | "hour" | "week";
@@ -4624,7 +4522,10 @@ export interface TradeDocumentImportEvidence {
 export type TradeDocumentRecognitionSource = "import" | "ocr";
 
 export interface TradeDocumentRecognitionFieldRule {
-  field: Exclude<keyof TradeDocumentImportDraft, "items" | "type" | "language" | "templateStyle" | "customerId" | "dealId" | "title">;
+  field: Exclude<
+    keyof TradeDocumentImportDraft,
+    "items" | "type" | "language" | "templateStyle" | "customerId" | "dealId" | "title"
+  >;
   labels: string[];
 }
 
@@ -4641,7 +4542,23 @@ export interface TradeDocumentRecognitionTemplate {
     sellerHint?: string;
   };
   fieldRules: TradeDocumentRecognitionFieldRule[];
-  itemColumnRules: Partial<Record<"product" | "model" | "material" | "finish" | "hsCode" | "quantity" | "unit" | "unitPrice" | "amount" | "originCountry" | "weightKg" | "packageCount", string[]>>;
+  itemColumnRules: Partial<
+    Record<
+      | "product"
+      | "model"
+      | "material"
+      | "finish"
+      | "hsCode"
+      | "quantity"
+      | "unit"
+      | "unitPrice"
+      | "amount"
+      | "originCountry"
+      | "weightKg"
+      | "packageCount",
+      string[]
+    >
+  >;
   sampleAnalysisId: string;
   createdBy: string;
   teamId: string;
@@ -4832,7 +4749,8 @@ export interface TradeDocument {
   importAnalysisId?: string;
   importSourceFileName?: string;
   importSourceSha256?: string;
-  type: "PI" | "CI" | "PO" | "CUSTOMS" | "PL" | "CONTRACT" | "QUOTATION" | "COO" | "SHIPPING" | "MARKS";
+  type:
+    "PI" | "CI" | "PO" | "CUSTOMS" | "PL" | "CONTRACT" | "QUOTATION" | "COO" | "SHIPPING" | "MARKS";
   title: string;
   number: string;
   issueDate: string;
@@ -4857,7 +4775,18 @@ export interface TradeDocument {
   bankInfo: string;
   notes: string;
   language: "EN" | "ES" | "RU" | "AR" | "ZH";
-  templateStyle: "executive" | "classic" | "compact" | "indigo" | "emerald" | "rose" | "slate" | "amber" | "longtec" | "custom-b" | "custom-c";
+  templateStyle:
+    | "executive"
+    | "classic"
+    | "compact"
+    | "indigo"
+    | "emerald"
+    | "rose"
+    | "slate"
+    | "amber"
+    | "longtec"
+    | "custom-b"
+    | "custom-c";
   /**
    * 定制C 的补充字段（湛蓝制式单据）。
    * 只有一个 JSON 列承载，避免为每家客户的制式单据往 trade_documents 上加一排空列；
@@ -5204,7 +5133,18 @@ export interface InternalMessage {
   type: "system" | "manual";
   subject: string;
   content: string;
-  relatedType: "daily_report" | "message" | "lead" | "email_return" | "quote_history" | "integration_approval" | "integration_call" | "integration_connection" | "integration_event" | "integration_connector" | "";
+  relatedType:
+    | "daily_report"
+    | "message"
+    | "lead"
+    | "email_return"
+    | "quote_history"
+    | "integration_approval"
+    | "integration_call"
+    | "integration_connection"
+    | "integration_event"
+    | "integration_connector"
+    | "";
   relatedId: string;
   idempotencyKey?: string;
   readAt: string;

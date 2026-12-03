@@ -4,12 +4,31 @@
  * 由 prototype-api.ts 拆分而来：代码逐字迁移。本模块只包含函数、类型和字面量初始化的状态，
  * 加载期执行的代码（顶层语句与依赖其他变量的初始化）都留在入口 prototype-api.ts，按原顺序执行。
  */
-import { closeShipmentModal, confirmAction, editingShipmentId, openShipmentModal, pendingTrackingImageUrl, state } from "../prototype-api";
-import { type Shipment, type ShipmentItem, type ShipmentStatus, type TradeDocument, type TradeDocumentHistoryResponse } from "./models";
+import {
+  closeShipmentModal,
+  confirmAction,
+  editingShipmentId,
+  openShipmentModal,
+  pendingTrackingImageUrl,
+  state,
+} from "../prototype-api";
+import {
+  type Shipment,
+  type ShipmentItem,
+  type ShipmentStatus,
+  type TradeDocument,
+  type TradeDocumentHistoryResponse,
+} from "./models";
 import { escapeHtml, qs, qsa } from "./shared";
 import { api, setButtonPending, toast } from "./ui";
 import { COURIER_MAP, SHIPMENT_STATUS_LABEL } from "./products";
-import { type ShipIconName, copyToClipboard, formatShipmentDate, renderGlobalMap, shIcon } from "./insights";
+import {
+  type ShipIconName,
+  copyToClipboard,
+  formatShipmentDate,
+  renderGlobalMap,
+  shIcon,
+} from "./insights";
 import { courierBadge, recordLog, stepperNodesHtml } from "./logs";
 import { openContainerLoadForShipment } from "./container-load";
 
@@ -19,13 +38,16 @@ let shipmentStatusFilterValue = "";
 
 export function renderShipments() {
   const all = state.shipments.slice();
-  state.selectedShipmentIds = state.selectedShipmentIds.filter((id) => all.some((s) => s.id === id));
+  state.selectedShipmentIds = state.selectedShipmentIds.filter((id) =>
+    all.some((s) => s.id === id),
+  );
   const search = (qs<HTMLInputElement>("#shipmentSearch")?.value || "").trim().toLowerCase();
 
   const filtered = all.filter((s) => {
     if (shipmentStatusFilterValue && s.status !== shipmentStatusFilterValue) return false;
     if (search) {
-      const hay = `${s.shipmentNo} ${s.trackingCode} ${s.customerName} ${s.dealTitle} ${COURIER_MAP[s.courier]?.label || ""}`.toLowerCase();
+      const hay =
+        `${s.shipmentNo} ${s.trackingCode} ${s.customerName} ${s.dealTitle} ${COURIER_MAP[s.courier]?.label || ""}`.toLowerCase();
       if (!hay.includes(search)) return false;
     }
     return true;
@@ -35,17 +57,34 @@ export function renderShipments() {
   if (chips) {
     const order: ShipmentStatus[] = ["draft", "shipped", "in_transit", "delivered", "exception"];
     const counts: Record<string, number> = { all: all.length };
-    order.forEach((st) => { counts[st] = all.filter((s) => s.status === st).length; });
-    chips.innerHTML = `<button class="sh-chip ${shipmentStatusFilterValue === "" ? "is-active" : ""}" data-status="">全部 <i>${counts.all}</i></button>` +
-      order.map((st) => `<button class="sh-chip sh-chip-${st} ${shipmentStatusFilterValue === st ? "is-active" : ""}" data-status="${st}">${shIcon(st as ShipIconName)}<span>${SHIPMENT_STATUS_LABEL[st]}</span> <i>${counts[st]}</i></button>`).join("");
+    order.forEach((st) => {
+      counts[st] = all.filter((s) => s.status === st).length;
+    });
+    chips.innerHTML =
+      `<button class="sh-chip ${shipmentStatusFilterValue === "" ? "is-active" : ""}" data-status="">全部 <i>${counts.all}</i></button>` +
+      order
+        .map(
+          (st) =>
+            `<button class="sh-chip sh-chip-${st} ${shipmentStatusFilterValue === st ? "is-active" : ""}" data-status="${st}">${shIcon(st as ShipIconName)}<span>${SHIPMENT_STATUS_LABEL[st]}</span> <i>${counts[st]}</i></button>`,
+        )
+        .join("");
     chips.querySelectorAll<HTMLButtonElement>(".sh-chip").forEach((b) => {
-      b.addEventListener("click", () => { shipmentStatusFilterValue = b.dataset.status || ""; renderShipments(); });
+      b.addEventListener("click", () => {
+        shipmentStatusFilterValue = b.dataset.status || "";
+        renderShipments();
+      });
     });
   }
 
-  const setCount = (id: string, v: number) => { const el = qs<HTMLElement>(id); if (el) el.textContent = String(v); };
+  const setCount = (id: string, v: number) => {
+    const el = qs<HTMLElement>(id);
+    if (el) el.textContent = String(v);
+  };
   setCount("#shipmentCount", all.length);
-  setCount("#shipmentInTransit", all.filter((s) => s.status === "shipped" || s.status === "in_transit").length);
+  setCount(
+    "#shipmentInTransit",
+    all.filter((s) => s.status === "shipped" || s.status === "in_transit").length,
+  );
   setCount("#shipmentDelivered", all.filter((s) => s.status === "delivered").length);
   setCount("#shipmentException", all.filter((s) => s.status === "exception").length);
 
@@ -123,7 +162,7 @@ function shipmentRowHtml(s: Shipment): string {
     <div class="sh-row-actions">
       ${s.orderId ? `<button class="sh-btn ghost" data-shipment-order="${escapeHtml(s.orderId)}" type="button"><span>订单</span></button>` : ""}
       <button class="sh-btn" data-shipment-edit="${escapeHtml(s.id)}" type="button">${shIcon("edit")}<span>编辑</span></button>
-      <button class="sh-btn ghost ${canTrack ? "sh-track-btn" : ""}" data-shipment-track="${escapeHtml(s.id)}" type="button" ${canTrack ? "" : "disabled title=\"需先填写运单号\""}>${shIcon("track")}<span>真实查询</span></button>
+      <button class="sh-btn ghost ${canTrack ? "sh-track-btn" : ""}" data-shipment-track="${escapeHtml(s.id)}" type="button" ${canTrack ? "" : 'disabled title="需先填写运单号"'}>${shIcon("track")}<span>真实查询</span></button>
       <button class="sh-btn ghost" data-shipment-delete="${escapeHtml(s.id)}" type="button">${shIcon("trash")}<span>删除</span></button>
     </div>
   </article>`;
@@ -139,18 +178,36 @@ function shipmentCountdown(eta: string): string {
 }
 
 function advanceButtonsHtml(s: Shipment): string {
-  const nextMap: Record<string, ShipmentStatus> = { draft: "shipped", shipped: "in_transit", in_transit: "delivered" };
-  const labels: Record<string, string> = { shipped: "标记已发货", in_transit: "标记运输中", delivered: "标记已签收" };
+  const nextMap: Record<string, ShipmentStatus> = {
+    draft: "shipped",
+    shipped: "in_transit",
+    in_transit: "delivered",
+  };
+  const labels: Record<string, string> = {
+    shipped: "标记已发货",
+    in_transit: "标记运输中",
+    delivered: "标记已签收",
+  };
   const btns: string[] = [];
   const next = nextMap[s.status];
-  if (next) btns.push(`<button class="sh-advance-btn" data-advance="${next}" type="button">${shIcon(next as ShipIconName)}<span>${labels[next]}</span></button>`);
-  if (s.status !== "exception") btns.push(`<button class="sh-advance-btn danger" data-advance="exception" type="button">${shIcon("exception")}<span>标记异常</span></button>`);
-  if (s.status === "exception") btns.push(`<button class="sh-advance-btn" data-advance="in_transit" type="button">${shIcon("in_transit")}<span>恢复运输中</span></button>`);
+  if (next)
+    btns.push(
+      `<button class="sh-advance-btn" data-advance="${next}" type="button">${shIcon(next as ShipIconName)}<span>${labels[next]}</span></button>`,
+    );
+  if (s.status !== "exception")
+    btns.push(
+      `<button class="sh-advance-btn danger" data-advance="exception" type="button">${shIcon("exception")}<span>标记异常</span></button>`,
+    );
+  if (s.status === "exception")
+    btns.push(
+      `<button class="sh-advance-btn" data-advance="in_transit" type="button">${shIcon("in_transit")}<span>恢复运输中</span></button>`,
+    );
   return btns.join("");
 }
 
 function statusSourceBadge(s: Shipment): string {
-  if (s.statusSource === "carrier") return `<span class="sh-src-badge sh-src-carrier">承运商数据</span>`;
+  if (s.statusSource === "carrier")
+    return `<span class="sh-src-badge sh-src-carrier">承运商数据</span>`;
   if (s.status === "draft") return `<span class="sh-src-badge">手动录入</span>`;
   return `<span class="sh-src-badge">手动状态</span>`;
 }
@@ -163,14 +220,17 @@ function trackingTimelineHtml(s: Shipment): string {
   }
   const items = [...events]
     .sort((a, b) => (a.time < b.time ? 1 : -1))
-    .map((e) => `
+    .map(
+      (e) => `
       <li class="sh-tl-item sh-tl-${e.status}">
         <span class="sh-tl-dot"></span>
         <div class="sh-tl-body">
           <p class="sh-tl-desc">${escapeHtml(e.description)}</p>
           <p class="sh-tl-meta"><span>${escapeHtml(e.location)}</span><span>${formatSyncTime(e.time)}</span></p>
         </div>
-      </li>`).join("");
+      </li>`,
+    )
+    .join("");
   const last = formatSyncTime(s.lastSyncedAt);
   return `<div class="sh-drawer-sec"><h4>物流轨迹 <span class="sh-tl-src">· 承运商数据 ${last}</span></h4><ul class="sh-timeline">${items}</ul></div>`;
 }
@@ -181,10 +241,15 @@ export function openShipmentDrawer(s: Shipment) {
   const scrim = qs<HTMLElement>("#shipmentScrim");
   if (!drawer || !inner) return;
   const courier = COURIER_MAP[s.courier];
-  const canTrack = !!s.trackingCode?.trim();
   const latestEvent = [...(s.trackingEvents || [])].sort((a, b) => (a.time < b.time ? 1 : -1))[0];
   const stepper = stepperNodesHtml(s);
-  const items = (s.items || []).map((it) => `<tr><td>${escapeHtml(it.productName || "—")}</td><td>${escapeHtml(it.model || "—")}</td><td>${escapeHtml(it.hsCode || "—")}</td><td>${it.quantity || 0} ${escapeHtml(it.unit || "")}</td><td>${it.netWeight || 0}/${it.grossWeight || 0}kg</td></tr>`).join("") || `<tr><td colspan="5" class="sh-dim">无货物明细</td></tr>`;
+  const items =
+    (s.items || [])
+      .map(
+        (it) =>
+          `<tr><td>${escapeHtml(it.productName || "—")}</td><td>${escapeHtml(it.model || "—")}</td><td>${escapeHtml(it.hsCode || "—")}</td><td>${it.quantity || 0} ${escapeHtml(it.unit || "")}</td><td>${it.netWeight || 0}/${it.grossWeight || 0}kg</td></tr>`,
+      )
+      .join("") || `<tr><td colspan="5" class="sh-dim">无货物明细</td></tr>`;
   inner.innerHTML = `
     <header class="sh-drawer-head">
       <div>
@@ -229,12 +294,21 @@ export function openShipmentDrawer(s: Shipment) {
   drawer.setAttribute("aria-hidden", "false");
   if (scrim) scrim.hidden = false;
   qs<HTMLElement>("#shipmentDrawerClose")?.addEventListener("click", closeShipmentDrawer);
-  qs<HTMLElement>("#shipmentDrawerEdit")?.addEventListener("click", () => { closeShipmentDrawer(); openShipmentModal(s); });
+  qs<HTMLElement>("#shipmentDrawerEdit")?.addEventListener("click", () => {
+    closeShipmentDrawer();
+    openShipmentModal(s);
+  });
   qs<HTMLElement>("#shipmentDrawerTrack")?.addEventListener("click", () => void syncShipmentNow(s));
   qs<HTMLElement>("#shipmentDrawerSite")?.addEventListener("click", () => openCarrierSite(s));
-  qs<HTMLElement>("#shipmentDrawerLoad")?.addEventListener("click", () => { closeShipmentDrawer(); void openContainerLoadForShipment(s); });
+  qs<HTMLElement>("#shipmentDrawerLoad")?.addEventListener("click", () => {
+    closeShipmentDrawer();
+    void openContainerLoadForShipment(s);
+  });
   inner.querySelectorAll<HTMLButtonElement>("[data-advance]").forEach((b) => {
-    b.addEventListener("click", () => { const st = b.dataset.advance as ShipmentStatus; void updateShipmentStatus(s.id, st); });
+    b.addEventListener("click", () => {
+      const st = b.dataset.advance as ShipmentStatus;
+      void updateShipmentStatus(s.id, st);
+    });
   });
   scrim?.addEventListener("click", closeShipmentDrawer, { once: true });
 }
@@ -242,7 +316,10 @@ export function openShipmentDrawer(s: Shipment) {
 function closeShipmentDrawer() {
   const drawer = qs<HTMLElement>("#shipmentDrawer");
   const scrim = qs<HTMLElement>("#shipmentScrim");
-  if (drawer) { drawer.classList.remove("is-open"); drawer.setAttribute("aria-hidden", "true"); }
+  if (drawer) {
+    drawer.classList.remove("is-open");
+    drawer.setAttribute("aria-hidden", "true");
+  }
   if (scrim) scrim.hidden = true;
 }
 
@@ -251,19 +328,25 @@ async function updateShipmentStatus(id: string, status: ShipmentStatus) {
   if (!s) return;
   const payload = { ...s, id, status };
   try {
-    const result = await api<{ shipment: Shipment; shipments: Shipment[] }>("/api/tools/shipments", {
-      method: "POST",
-      body: JSON.stringify(payload)
-    });
+    const result = await api<{ shipment: Shipment; shipments: Shipment[] }>(
+      "/api/tools/shipments",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
     state.shipments = result.shipments || state.shipments;
     renderShipments();
     const cur = state.shipments.find((x) => x.id === id);
-    if (cur && qs<HTMLElement>("#shipmentDrawer")?.classList.contains("is-open")) openShipmentDrawer(cur);
+    if (cur && qs<HTMLElement>("#shipmentDrawer")?.classList.contains("is-open"))
+      openShipmentDrawer(cur);
     toast("状态已更新", "ok");
     void recordLog({
-      level: "success", category: "shipment", action: "change_status",
+      level: "success",
+      category: "shipment",
+      action: "change_status",
       message: `发货单「${s.shipmentNo || s.dealTitle}」状态变更为「${SHIPMENT_STATUS_LABEL[status]}」`,
-      meta: { id: s.id, status }
+      meta: { id: s.id, status },
     });
   } catch (err) {
     toast(err instanceof Error ? err.message : "更新失败", "error");
@@ -285,7 +368,8 @@ export function addShipmentItemRow(item?: Partial<ShipmentItem>) {
   const tbody = qs<HTMLElement>("#shipmentItemBody");
   if (!tbody) return;
   const id = item?.id || `si_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const val = (k: keyof ShipmentItem, fallback = "") => (item && item[k] != null ? String(item[k]) : fallback);
+  const val = (k: keyof ShipmentItem, fallback = "") =>
+    item && item[k] != null ? String(item[k]) : fallback;
   const tr = document.createElement("tr");
   tr.dataset.itemId = id;
   tr.innerHTML = `
@@ -302,15 +386,21 @@ export function addShipmentItemRow(item?: Partial<ShipmentItem>) {
     <td><input type="number" data-field="volume" value="${escapeHtml(val("volume"))}" min="0" step="0.001"></td>
     <td class="item-del"><button class="btn btn-ghost" data-item-remove type="button">×</button></td>`;
   tbody.appendChild(tr);
-  tr.querySelector<HTMLButtonElement>("[data-item-remove]")?.addEventListener("click", () => tr.remove());
+  tr.querySelector<HTMLButtonElement>("[data-item-remove]")?.addEventListener("click", () =>
+    tr.remove(),
+  );
 }
 
 function collectShipmentItems(): ShipmentItem[] {
   const tbody = qs<HTMLElement>("#shipmentItemBody");
   if (!tbody) return [];
   return Array.from(tbody.querySelectorAll("tr")).map((tr) => {
-    const get = (k: string) => (tr.querySelector<HTMLInputElement>(`[data-field="${k}"]`)?.value || "").trim();
-    const num = (k: string) => { const n = Number(get(k)); return Number.isFinite(n) ? n : 0; };
+    const get = (k: string) =>
+      (tr.querySelector<HTMLInputElement>(`[data-field="${k}"]`)?.value || "").trim();
+    const num = (k: string) => {
+      const n = Number(get(k));
+      return Number.isFinite(n) ? n : 0;
+    };
     return {
       id: tr.dataset.itemId || `si_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       productName: get("productName"),
@@ -324,7 +414,7 @@ function collectShipmentItems(): ShipmentItem[] {
       width: num("width"),
       height: num("height"),
       volume: num("volume"),
-      note: ""
+      note: "",
     };
   });
 }
@@ -332,10 +422,16 @@ export async function searchDeals(keyword: string) {
   const results = qs<HTMLElement>("#shipmentDealResults");
   if (!results) return;
   const kw = keyword.trim();
-  if (!kw) { results.hidden = true; results.innerHTML = ""; return; }
+  if (!kw) {
+    results.hidden = true;
+    results.innerHTML = "";
+    return;
+  }
   try {
-    const data = await api<{ deals: Array<{ id: string; title: string; product: string; customerId: string }> }>(
-      `/api/deals/closed?status=${encodeURIComponent("成交")}&keyword=${encodeURIComponent(kw)}&pageSize=8`
+    const data = await api<{
+      deals: Array<{ id: string; title: string; product: string; customerId: string }>;
+    }>(
+      `/api/deals/closed?status=${encodeURIComponent("成交")}&keyword=${encodeURIComponent(kw)}&pageSize=8`,
     );
     const deals = data.deals || [];
     if (!deals.length) {
@@ -343,11 +439,15 @@ export async function searchDeals(keyword: string) {
       results.hidden = false;
       return;
     }
-    results.innerHTML = deals.map((d) => `
+    results.innerHTML = deals
+      .map(
+        (d) => `
       <div class="deal-result" data-deal-id="${escapeHtml(d.id)}" data-deal-title="${escapeHtml(d.title)}">
         <b>${escapeHtml(d.title)}</b>
         <small>${escapeHtml(d.product || "")}</small>
-      </div>`).join("");
+      </div>`,
+      )
+      .join("");
     results.hidden = false;
     results.querySelectorAll<HTMLElement>(".deal-result[data-deal-id]").forEach((el) => {
       el.addEventListener("click", () => {
@@ -363,27 +463,46 @@ export async function searchDeals(keyword: string) {
 
 export function shipmentDestinationDefaults(dealId: string, customerName: string) {
   const deal = dealId ? state.deals.find((item) => item.id === dealId) : undefined;
-  const customer = state.customers.find((item) =>
-    (deal?.customerId && item.id === deal.customerId)
-    || (customerName && item.company.trim().toLocaleLowerCase() === customerName.trim().toLocaleLowerCase())
+  const customer = state.customers.find(
+    (item) =>
+      (deal?.customerId && item.id === deal.customerId) ||
+      (customerName &&
+        item.company.trim().toLocaleLowerCase() === customerName.trim().toLocaleLowerCase()),
   );
-  const documents = Array.from(new Map(
-    [...(state.tradeDocuments || []), ...(state.globalRouteDocuments || [])].map((document) => [document.id, document])
-  ).values());
-  const related = documents.filter((document) =>
-    (dealId && document.dealId === dealId)
-    || (customer?.id && document.customerId === customer.id)
-    || (customerName && document.buyer.trim().toLocaleLowerCase() === customerName.trim().toLocaleLowerCase())
-  ).sort((left, right) => {
-    const priorities: Partial<Record<TradeDocument["type"], number>> = { SHIPPING: 0, PL: 1, CI: 2, CUSTOMS: 3 };
-    const priority = (document: TradeDocument) => priorities[document.type] ?? 9;
-    return priority(left) - priority(right) || (right.updatedAt || "").localeCompare(left.updatedAt || "");
-  });
+  const documents = Array.from(
+    new Map(
+      [...(state.tradeDocuments || []), ...(state.globalRouteDocuments || [])].map((document) => [
+        document.id,
+        document,
+      ]),
+    ).values(),
+  );
+  const related = documents
+    .filter(
+      (document) =>
+        (dealId && document.dealId === dealId) ||
+        (customer?.id && document.customerId === customer.id) ||
+        (customerName &&
+          document.buyer.trim().toLocaleLowerCase() === customerName.trim().toLocaleLowerCase()),
+    )
+    .sort((left, right) => {
+      const priorities: Partial<Record<TradeDocument["type"], number>> = {
+        SHIPPING: 0,
+        PL: 1,
+        CI: 2,
+        CUSTOMS: 3,
+      };
+      const priority = (document: TradeDocument) => priorities[document.type] ?? 9;
+      return (
+        priority(left) - priority(right) ||
+        (right.updatedAt || "").localeCompare(left.updatedAt || "")
+      );
+    });
   const document = related.find((item) => item.portDischarge || item.buyerAddress);
   return {
     country: customer?.country === "未知" ? "" : customer?.country || "",
     port: document?.portDischarge || customer?.defaultPortDischarge || "",
-    address: document?.buyerAddress || customer?.billingAddress || ""
+    address: document?.buyerAddress || customer?.billingAddress || "",
   };
 }
 
@@ -405,7 +524,10 @@ function selectDeal(id: string, title: string) {
   const customerEl = qs<HTMLInputElement>("#shipmentCustomerName");
   if (idEl) idEl.value = id;
   if (titleEl) titleEl.value = title;
-  if (hint) { hint.textContent = `已关联：${title}`; hint.style.color = "var(--ink)"; }
+  if (hint) {
+    hint.textContent = `已关联：${title}`;
+    hint.style.color = "var(--ink)";
+  }
   // 反查客户名（用于列表展示，若后端未回传）
   const deal = state.deals?.find((d) => d.id === id);
   if (customerEl && deal?.customerId) {
@@ -437,21 +559,32 @@ export async function syncShipmentNow(shipment: Shipment) {
     return;
   }
   try {
-    const result = await api<{ shipment: Shipment; shipments: Shipment[]; synced: boolean; reason?: string }>(
-      `/api/tools/shipments/${encodeURIComponent(shipment.id)}/sync`,
-      { method: "POST", body: "{}" }
-    );
+    const result = await api<{
+      shipment: Shipment;
+      shipments: Shipment[];
+      synced: boolean;
+      reason?: string;
+    }>(`/api/tools/shipments/${encodeURIComponent(shipment.id)}/sync`, {
+      method: "POST",
+      body: "{}",
+    });
     state.shipments = result.shipments || state.shipments;
     renderShipments();
     const cur = state.shipments.find((x) => x.id === shipment.id);
-    if (cur && qs<HTMLElement>("#shipmentDrawer")?.classList.contains("is-open")) openShipmentDrawer(cur);
+    if (cur && qs<HTMLElement>("#shipmentDrawer")?.classList.contains("is-open"))
+      openShipmentDrawer(cur);
     if (result.synced) {
       const ev = (cur?.trackingEvents || []).length;
-      toast(`已获取承运商真实轨迹：${SHIPMENT_STATUS_LABEL[cur?.status || "draft"]}（${ev} 个轨迹节点）`, "ok");
+      toast(
+        `已获取承运商真实轨迹：${SHIPMENT_STATUS_LABEL[cur?.status || "draft"]}（${ev} 个轨迹节点）`,
+        "ok",
+      );
       void recordLog({
-        level: "success", category: "shipment", action: "sync_tracking",
+        level: "success",
+        category: "shipment",
+        action: "sync_tracking",
         message: `发货单「${cur?.shipmentNo || cur?.dealTitle}」已获取承运商真实轨迹，状态「${SHIPMENT_STATUS_LABEL[cur?.status || "draft"]}」`,
-        meta: { id: cur?.id, status: cur?.status }
+        meta: { id: cur?.id, status: cur?.status },
       });
     } else {
       toast(result.reason || "无需同步", "info");
@@ -466,7 +599,7 @@ export async function syncAllShipments() {
   try {
     const result = await api<{ updated: number; total: number; shipments: Shipment[] }>(
       "/api/tools/shipments/sync-all",
-      { method: "POST", body: "{}" }
+      { method: "POST", body: "{}" },
     );
     if (result.shipments && result.shipments.length) state.shipments = result.shipments;
     const active = qs<HTMLElement>(".view.active")?.id;
@@ -483,7 +616,9 @@ export async function syncAllShipments() {
 
 export async function syncGlobalRouteDocuments(): Promise<void> {
   try {
-    const result = await api<TradeDocumentHistoryResponse>("/api/trade-documents/history?page=1&pageSize=50");
+    const result = await api<TradeDocumentHistoryResponse>(
+      "/api/trade-documents/history?page=1&pageSize=50",
+    );
     state.globalRouteDocuments = result.documents || [];
     if (qs<HTMLElement>("#global-map.active")) renderGlobalMap();
   } catch (err) {
@@ -511,14 +646,21 @@ interface BatteryCertWarning {
 
 function batteryWarningSummary(warnings: BatteryCertWarning[]): string {
   return warnings
-    .map((w) => `${w.productName || w.productModel || "未命名产品"}${w.productModel ? `（${w.productModel}）` : ""}`)
+    .map(
+      (w) =>
+        `${w.productName || w.productModel || "未命名产品"}${w.productModel ? `（${w.productModel}）` : ""}`,
+    )
     .join("、");
 }
 
 export async function saveShipment() {
   const trackingCode = (qs<HTMLInputElement>("#shipmentTrackingCode")?.value || "").trim();
-  if (!trackingCode) { toast("请填写运单号（可上传图片 AI 识别）", "error"); return; }
-  const get = (sel: string) => (qs<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(sel)?.value || "").trim();
+  if (!trackingCode) {
+    toast("请填写运单号（可上传图片 AI 识别）", "error");
+    return;
+  }
+  const get = (sel: string) =>
+    (qs<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(sel)?.value || "").trim();
   const dealId = qs<HTMLInputElement>("#shipmentDealId")?.value || "";
   const dealSearchValue = qs<HTMLInputElement>("#shipmentDealSearch")?.value || "";
   // 只有真正选中了成交商机，才将搜索框内容作为商机标题；否则清空，避免搜索过程中的临时文本被保存
@@ -540,15 +682,23 @@ export async function saveShipment() {
     shippedAt: get("#shipmentShippedAt"),
     estimatedArrival: get("#shipmentEta"),
     note: get("#shipmentNote"),
-    items: collectShipmentItems()
+    items: collectShipmentItems(),
   };
   const btn = qs<HTMLButtonElement>("#shipmentSaveButton");
-  if (btn) { btn.disabled = true; btn.textContent = "保存中…"; }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "保存中…";
+  }
   const wasEditing = !!editingShipmentId;
   try {
-    const result = await api<{ shipment: Shipment; shipments: Shipment[]; warnings?: BatteryCertWarning[]; batteryPolicy?: "warn" | "block" }>("/api/tools/shipments", {
+    const result = await api<{
+      shipment: Shipment;
+      shipments: Shipment[];
+      warnings?: BatteryCertWarning[];
+      batteryPolicy?: "warn" | "block";
+    }>("/api/tools/shipments", {
       method: "POST",
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     });
     state.shipments = result.shipments || [];
     closeShipmentModal();
@@ -557,40 +707,68 @@ export async function saveShipment() {
     // 含电池 SKU 缺电池运输证书：warn 策略下放行，但仍要提示本次被放行的产品。
     const warnings = result.warnings || [];
     if (warnings.length) {
-      toast(`含电池产品缺少有效运输证书：${batteryWarningSummary(warnings)}；本次已按「仅告警放行」策略保存，请尽快补齐证书以免影响后续出货。`, "warn");
+      toast(
+        `含电池产品缺少有效运输证书：${batteryWarningSummary(warnings)}；本次已按「仅告警放行」策略保存，请尽快补齐证书以免影响后续出货。`,
+        "warn",
+      );
     }
     void recordLog({
-      level: "success", category: "shipment", action: wasEditing ? "update_shipment" : "create_shipment",
+      level: "success",
+      category: "shipment",
+      action: wasEditing ? "update_shipment" : "create_shipment",
       message: `${wasEditing ? "更新" : "新增"}发货单「${payload.shipmentNo || payload.dealTitle}」`,
-      meta: { id: result.shipment?.id, shipmentNo: payload.shipmentNo, status: payload.status, batteryWarnings: warnings.length }
+      meta: {
+        id: result.shipment?.id,
+        shipmentNo: payload.shipmentNo,
+        status: payload.status,
+        batteryWarnings: warnings.length,
+      },
     });
   } catch (err) {
     if ((err as Error & { status?: number }).status === 409) {
       // 409 = block 策略拦截。api() 抛错时不带响应体，只能给出后端返回的原因与处置建议。
-      toast(`${err instanceof Error ? err.message : "含电池产品缺少有效运输证书，已阻止出货"}。补齐运输证书后重新提交，或请管理员把团队策略调整为「仅告警放行」。`, "error");
+      toast(
+        `${err instanceof Error ? err.message : "含电池产品缺少有效运输证书，已阻止出货"}。补齐运输证书后重新提交，或请管理员把团队策略调整为「仅告警放行」。`,
+        "error",
+      );
       return;
     }
     toast(err instanceof Error ? err.message : "保存失败", "error");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "保存"; }
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "保存";
+    }
   }
 }
 
 export async function deleteShipment(id: string) {
   const shipment = state.shipments.find((s) => s.id === id);
-  if (!await confirmAction({
-    title: "删除发货单",
-    message: `将删除发货单「${shipment?.shipmentNo || shipment?.dealTitle || "未命名"}」。`,
-    consequences: ["发货状态和物流记录会被移除", "此操作无法撤销"],
-    confirmLabel: "删除发货单"
-  })) return;
+  if (
+    !(await confirmAction({
+      title: "删除发货单",
+      message: `将删除发货单「${shipment?.shipmentNo || shipment?.dealTitle || "未命名"}」。`,
+      consequences: ["发货状态和物流记录会被移除", "此操作无法撤销"],
+      confirmLabel: "删除发货单",
+    }))
+  )
+    return;
   try {
-    const result = await api<{ shipments: Shipment[] }>(`/api/tools/shipments/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const result = await api<{ shipments: Shipment[] }>(
+      `/api/tools/shipments/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
     state.shipments = result.shipments || state.shipments.filter((s) => s.id !== id);
     closeShipmentModal();
     renderShipments();
     toast("已删除发货单", "ok");
-    void recordLog({ level: "warning", category: "shipment", action: "delete_shipment", message: `删除发货单「${shipment?.shipmentNo || shipment?.dealTitle || "未命名"}」`, meta: { id } });
+    void recordLog({
+      level: "warning",
+      category: "shipment",
+      action: "delete_shipment",
+      message: `删除发货单「${shipment?.shipmentNo || shipment?.dealTitle || "未命名"}」`,
+      meta: { id },
+    });
   } catch (err) {
     toast(err instanceof Error ? err.message : "删除失败", "error");
   }
@@ -602,21 +780,29 @@ export async function bulkDeleteShipments() {
     toast("请先勾选要删除的发货单", "error");
     return;
   }
-  const names = state.shipments.filter((s) => ids.includes(s.id)).map((s) => s.shipmentNo || s.dealTitle);
-  if (!await confirmAction({
-    title: `批量删除 ${ids.length} 张发货单`,
-    message: "发货单及其物流记录将被永久移除。",
-    detail: `${names.slice(0, 6).join("、")}${names.length > 6 ? `等 ${ids.length} 张` : ""}`,
-    consequences: ["选中的发货状态与物流信息会被删除", "此操作无法撤销"],
-    confirmLabel: `删除 ${ids.length} 张发货单`,
-    verificationText: String(ids.length)
-  })) return;
+  const names = state.shipments
+    .filter((s) => ids.includes(s.id))
+    .map((s) => s.shipmentNo || s.dealTitle);
+  if (
+    !(await confirmAction({
+      title: `批量删除 ${ids.length} 张发货单`,
+      message: "发货单及其物流记录将被永久移除。",
+      detail: `${names.slice(0, 6).join("、")}${names.length > 6 ? `等 ${ids.length} 张` : ""}`,
+      consequences: ["选中的发货状态与物流信息会被删除", "此操作无法撤销"],
+      confirmLabel: `删除 ${ids.length} 张发货单`,
+      verificationText: String(ids.length),
+    }))
+  )
+    return;
   const button = qs<HTMLButtonElement>("#shipmentBulkDelete");
   try {
     setButtonPending(button, true, "删除", `正在删除 ${ids.length} 张`);
     let shipments = state.shipments;
     for (const id of ids) {
-      const result = await api<{ shipments: Shipment[] }>(`/api/tools/shipments/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const result = await api<{ shipments: Shipment[] }>(
+        `/api/tools/shipments/${encodeURIComponent(id)}`,
+        { method: "DELETE" },
+      );
       if (result.shipments) shipments = result.shipments;
     }
     state.shipments = shipments;

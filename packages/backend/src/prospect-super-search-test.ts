@@ -3,22 +3,18 @@ import { publicUser } from "./auth.js";
 import {
   activateProspectCampaign,
   createProspectCampaign,
-  prospectCampaignEtag
+  prospectCampaignEtag,
 } from "./prospect-campaigns.js";
 import {
   approveProspectStrategy,
   prospectStrategyEtag,
-  updateProspectStrategy
+  updateProspectStrategy,
 } from "./prospect-strategies.js";
-import {
-  createProspectRun,
-  prospectRunEtag,
-  transitionProspectRun
-} from "./prospect-runs.js";
+import { createProspectRun, prospectRunEtag, transitionProspectRun } from "./prospect-runs.js";
 import {
   enhanceProspectSearchRoundPlan,
   planProspectSearchRound,
-  validateProspectSearchQueryPlan
+  validateProspectSearchQueryPlan,
 } from "./prospect-search-planner.js";
 import {
   createProspectSuperSearch,
@@ -30,15 +26,10 @@ import {
   ProspectSuperSearchRunner,
   refreshProspectSuperSearchMissionResults,
   superSearchDetail,
-  transitionProspectSuperSearch
+  transitionProspectSuperSearch,
 } from "./prospect-super-search.js";
 import { getStore } from "./store.js";
-import type {
-  ProspectExecutionAttempt,
-  ProspectExecutionLease,
-  Role,
-  User
-} from "./types.js";
+import type { ProspectExecutionAttempt, ProspectExecutionLease, Role, User } from "./types.js";
 
 function testUser(id: string, teamId: string, role: Role): User {
   return {
@@ -50,7 +41,7 @@ function testUser(id: string, teamId: string, role: Role): User {
     teamId,
     avatar: id.slice(0, 2).toUpperCase(),
     status: "active",
-    authVersion: 1
+    authVersion: 1,
   };
 }
 
@@ -76,7 +67,7 @@ const original = {
   executionLeases: [...store.prospectExecutionLeases],
   persist: store.persist,
   persistMutation: store.persistMutation,
-  persistProspectExecutionMutation: store.persistProspectExecutionMutation
+  persistProspectExecutionMutation: store.persistProspectExecutionMutation,
 };
 
 const owner = testUser("super_search_owner", "super_search_team", "sales");
@@ -118,7 +109,7 @@ try {
     currency: "",
     webSearchMode: "off",
     mapSearchMode: "off",
-    aiDiscoveryMode: "off"
+    aiDiscoveryMode: "off",
   });
   assert.equal(preview.maxRounds, 8);
   assert.equal(preview.providerCount, 2);
@@ -136,7 +127,7 @@ try {
     currency: "",
     webSearchMode: "api",
     mapSearchMode: "off",
-    aiDiscoveryMode: "off"
+    aiDiscoveryMode: "off",
   });
   assert.equal(webPreview.webSearchMode, "api");
   assert.equal(webPreview.webProviderCount, 1);
@@ -154,7 +145,7 @@ try {
     currency: "USD",
     webSearchMode: "off",
     mapSearchMode: "google_places",
-    aiDiscoveryMode: "off"
+    aiDiscoveryMode: "off",
   });
   assert.equal(mapPreview.mapSearchMode, "google_places");
   assert.deepEqual(mapPreview.mapProviderIds, ["google_places"]);
@@ -171,7 +162,7 @@ try {
     currency: "",
     webSearchMode: "off",
     mapSearchMode: "off",
-    aiDiscoveryMode: "model"
+    aiDiscoveryMode: "model",
   });
   assert.equal(aiDiscoveryPreview.aiDiscoveryMode, "model");
   assert.deepEqual(aiDiscoveryPreview.aiDiscoveryProviderIds, ["ai_search"]);
@@ -186,69 +177,92 @@ try {
     customerTypes: [],
     exclusionKeywords: [],
     exclusionDomains: [],
-    timeWindow: { mode: "all" as const, from: "", to: "" }
+    timeWindow: { mode: "all" as const, from: "", to: "" },
   };
   const plannerInput = {
     baseQuery: plannerBase,
     missionId: "pssm_00000000-0000-4000-8000-000000000001",
     maxRounds: 8,
     depth: "deep" as const,
-    providerIds: ["gleif", "wikidata"]
+    providerIds: ["gleif", "wikidata"],
   };
   const plannedRounds = [1, 2, 3, 4].map((roundNo) =>
-    planProspectSearchRound({ ...plannerInput, roundNo })
+    planProspectSearchRound({ ...plannerInput, roundNo }),
   );
   assert.equal(new Set(plannedRounds.map((item) => item.metadata.fingerprint)).size, 4);
   assert.notDeepEqual(plannedRounds[0]?.resolvedQuery, plannedRounds[1]?.resolvedQuery);
-  assert.ok(plannedRounds[1]?.resolvedQuery.purchaseScenarioTerms.some((term) =>
-    ["handler", "vertriebspartner", "distributeur", "revendeur"].includes(term)
-  ));
-  assert.ok(plannedRounds[2]?.resolvedQuery.purchaseScenarioTerms.some((term) =>
-    ["rfq", "tender", "procurement", "ausschreibung", "appel d'offres", "licitacion", "solicitud de cotizacion"].includes(term)
-  ));
+  assert.ok(
+    plannedRounds[1]?.resolvedQuery.purchaseScenarioTerms.some((term) =>
+      ["handler", "vertriebspartner", "distributeur", "revendeur"].includes(term),
+    ),
+  );
+  assert.ok(
+    plannedRounds[2]?.resolvedQuery.purchaseScenarioTerms.some((term) =>
+      [
+        "rfq",
+        "tender",
+        "procurement",
+        "ausschreibung",
+        "appel d'offres",
+        "licitacion",
+        "solicitud de cotizacion",
+      ].includes(term),
+    ),
+  );
   assert.deepEqual(
     planProspectSearchRound({ ...plannerInput, roundNo: 2 }).resolvedQuery.countries,
-    plannedRounds[1]?.resolvedQuery.countries
+    plannedRounds[1]?.resolvedQuery.countries,
   );
   assert.ok(plannedRounds.every((item) => item.queryCells.length <= 48));
-  assert.ok(plannedRounds.every((item) =>
-    item.resolvedQuery.countries.length === 1
-    && item.resolvedQuery.languages.length === 1
-    && item.resolvedQuery.customerTypes.length === 1
-    && item.resolvedQuery.purchaseScenarioTerms.length === 1
-    && item.queryCells.length === plannerInput.providerIds.length
-    && item.queryCells.every((cell) =>
-      cell.market === item.resolvedQuery.countries[0]
-      && cell.language === item.resolvedQuery.languages[0]
-      && cell.customerType === item.resolvedQuery.customerTypes[0]
-    )
-  ));
-  assert.equal(
-    new Set(plannedRounds.flatMap((item) =>
-      item.queryCells.map((cell) => cell.fingerprint)
-    )).size,
-    plannedRounds.length * plannerInput.providerIds.length
+  assert.ok(
+    plannedRounds.every(
+      (item) =>
+        item.resolvedQuery.countries.length === 1 &&
+        item.resolvedQuery.languages.length === 1 &&
+        item.resolvedQuery.customerTypes.length === 1 &&
+        item.resolvedQuery.purchaseScenarioTerms.length === 1 &&
+        item.queryCells.length === plannerInput.providerIds.length &&
+        item.queryCells.every(
+          (cell) =>
+            cell.market === item.resolvedQuery.countries[0] &&
+            cell.language === item.resolvedQuery.languages[0] &&
+            cell.customerType === item.resolvedQuery.customerTypes[0],
+        ),
+    ),
   );
-  assert.ok(plannedRounds.every((item) => ![
-    ...item.resolvedQuery.customerTypes,
-    ...item.resolvedQuery.purchaseScenarioTerms
-  ].includes("all")));
+  assert.equal(
+    new Set(plannedRounds.flatMap((item) => item.queryCells.map((cell) => cell.fingerprint))).size,
+    plannedRounds.length * plannerInput.providerIds.length,
+  );
+  assert.ok(
+    plannedRounds.every(
+      (item) =>
+        ![
+          ...item.resolvedQuery.customerTypes,
+          ...item.resolvedQuery.purchaseScenarioTerms,
+        ].includes("all"),
+    ),
+  );
   validateProspectSearchQueryPlan({
     metadata: plannedRounds[0]!.metadata,
-    resolvedQuery: plannedRounds[0]!.resolvedQuery
+    resolvedQuery: plannedRounds[0]!.resolvedQuery,
   });
-  assert.throws(() => validateProspectSearchQueryPlan({
-    metadata: plannedRounds[0]!.metadata,
-    resolvedQuery: {
-      ...plannedRounds[0]!.resolvedQuery,
-      positiveKeywords: ["tampered"]
-    }
-  }), /完整性校验失败/u);
+  assert.throws(
+    () =>
+      validateProspectSearchQueryPlan({
+        metadata: plannedRounds[0]!.metadata,
+        resolvedQuery: {
+          ...plannedRounds[0]!.resolvedQuery,
+          positiveKeywords: ["tampered"],
+        },
+      }),
+    /完整性校验失败/u,
+  );
   const aiEnhancedPlan = enhanceProspectSearchRoundPlan(plannedRounds[1]!, {
     synonyms: ["industrial process pump"],
     purchaseScenarioTerms: ["regional pump partner"],
     customerTypes: ["technical distributor"],
-    languages: ["de"]
+    languages: ["de"],
   });
   assert.equal(aiEnhancedPlan.metadata.planningMode, "ai_enhanced");
   assert.notEqual(aiEnhancedPlan.metadata.fingerprint, plannedRounds[1]?.metadata.fingerprint);
@@ -258,7 +272,7 @@ try {
   assert.equal(aiEnhancedPlan.resolvedQuery.purchaseScenarioTerms.length, 1);
   validateProspectSearchQueryPlan({
     metadata: aiEnhancedPlan.metadata,
-    resolvedQuery: aiEnhancedPlan.resolvedQuery
+    resolvedQuery: aiEnhancedPlan.resolvedQuery,
   });
 
   const created = await createProspectCampaign({
@@ -274,12 +288,14 @@ try {
         applicationScenarios: ["water treatment"],
         icpRules: ["B2B distributor"],
         exclusionRules: ["consumer only"],
-        sourceProviderIds: ["gleif"]
-      }
+        sourceProviderIds: ["gleif"],
+      },
     },
-    requestId: "super-search-campaign-create"
+    requestId: "super-search-campaign-create",
   });
-  const strategy = store.prospectStrategies.find((item) => item.campaignId === created.campaign.id)!;
+  const strategy = store.prospectStrategies.find(
+    (item) => item.campaignId === created.campaign.id,
+  )!;
   await updateProspectStrategy({
     store,
     user: publicUser(owner),
@@ -289,202 +305,228 @@ try {
       query: {
         synonyms: ["Industriepumpe"],
         industryTerms: ["Wasseraufbereitung"],
-        purchaseScenarioTerms: ["Lieferant", "Ausschreibung"]
+        purchaseScenarioTerms: ["Lieferant", "Ausschreibung"],
       },
-      providerPlan: [{
-        providerId: "gleif",
-        priority: 1,
-        pageLimit: 1,
-        resultLimit: 20,
-        budgetLimit: null,
-        currency: ""
-      }]
+      providerPlan: [
+        {
+          providerId: "gleif",
+          priority: 1,
+          pageLimit: 1,
+          resultLimit: 20,
+          budgetLimit: null,
+          currency: "",
+        },
+      ],
     },
-    requestId: "super-search-strategy-update"
+    requestId: "super-search-strategy-update",
   });
   await approveProspectStrategy({
     store,
     user: publicUser(owner),
     strategyId: strategy.id,
     ifMatch: prospectStrategyEtag(strategy),
-    requestId: "super-search-strategy-approve"
+    requestId: "super-search-strategy-approve",
   });
   await activateProspectCampaign({
     store,
     user: publicUser(owner),
     campaignId: created.campaign.id,
     ifMatch: prospectCampaignEtag(created.campaign),
-    requestId: "super-search-campaign-activate"
+    requestId: "super-search-campaign-activate",
   });
 
   await assert.rejects(
-    () => createProspectSuperSearch({
-      store,
-      user: publicUser(owner),
-      body: {
-        strategyId: strategy.id,
-        targetCandidateCount: 20,
-        maxDurationMinutes: 60,
-        depth: "balanced",
-        costLimit: 0,
-        currency: "",
-        aiMode: "off",
-        webSearchMode: "api",
-        mapSearchMode: "off",
-        aiDiscoveryMode: "off"
-      }
-    }),
-    (error: unknown) => error instanceof ProspectSuperSearchError
-      && error.code === "SUPER_SEARCH_WEB_PROVIDER_REQUIRED"
+    () =>
+      createProspectSuperSearch({
+        store,
+        user: publicUser(owner),
+        body: {
+          strategyId: strategy.id,
+          targetCandidateCount: 20,
+          maxDurationMinutes: 60,
+          depth: "balanced",
+          costLimit: 0,
+          currency: "",
+          aiMode: "off",
+          webSearchMode: "api",
+          mapSearchMode: "off",
+          aiDiscoveryMode: "off",
+        },
+      }),
+    (error: unknown) =>
+      error instanceof ProspectSuperSearchError &&
+      error.code === "SUPER_SEARCH_WEB_PROVIDER_REQUIRED",
   );
-  strategy.providerPlan = [{
-    providerId: "serper",
-    priority: 1,
-    pageLimit: 1,
-    resultLimit: 20,
-    budgetLimit: null,
-    currency: ""
-  }];
+  strategy.providerPlan = [
+    {
+      providerId: "serper",
+      priority: 1,
+      pageLimit: 1,
+      resultLimit: 20,
+      budgetLimit: null,
+      currency: "",
+    },
+  ];
   await assert.rejects(
-    () => createProspectSuperSearch({
-      store,
-      user: publicUser(owner),
-      body: {
-        strategyId: strategy.id,
-        targetCandidateCount: 20,
-        maxDurationMinutes: 60,
-        depth: "balanced",
-        costLimit: 0,
-        currency: "",
-        aiMode: "off",
-        webSearchMode: "off",
-        mapSearchMode: "off",
-        aiDiscoveryMode: "off"
-      }
-    }),
-    (error: unknown) => error instanceof ProspectSuperSearchError
-      && error.code === "SUPER_SEARCH_WEB_PROVIDER_NOT_ALLOWED"
+    () =>
+      createProspectSuperSearch({
+        store,
+        user: publicUser(owner),
+        body: {
+          strategyId: strategy.id,
+          targetCandidateCount: 20,
+          maxDurationMinutes: 60,
+          depth: "balanced",
+          costLimit: 0,
+          currency: "",
+          aiMode: "off",
+          webSearchMode: "off",
+          mapSearchMode: "off",
+          aiDiscoveryMode: "off",
+        },
+      }),
+    (error: unknown) =>
+      error instanceof ProspectSuperSearchError &&
+      error.code === "SUPER_SEARCH_WEB_PROVIDER_NOT_ALLOWED",
   );
-  strategy.providerPlan = [{
-    providerId: "gleif",
-    priority: 1,
-    pageLimit: 1,
-    resultLimit: 20,
-    budgetLimit: null,
-    currency: ""
-  }];
+  strategy.providerPlan = [
+    {
+      providerId: "gleif",
+      priority: 1,
+      pageLimit: 1,
+      resultLimit: 20,
+      budgetLimit: null,
+      currency: "",
+    },
+  ];
   await assert.rejects(
-    () => createProspectSuperSearch({
-      store,
-      user: publicUser(owner),
-      body: {
-        strategyId: strategy.id,
-        targetCandidateCount: 20,
-        maxDurationMinutes: 60,
-        depth: "balanced",
-        costLimit: 0,
-        currency: "",
-        aiMode: "off",
-        webSearchMode: "off",
-        mapSearchMode: "google_places",
-        aiDiscoveryMode: "off"
-      }
-    }),
-    (error: unknown) => error instanceof ProspectSuperSearchError
-      && error.code === "SUPER_SEARCH_MAP_PROVIDER_REQUIRED"
+    () =>
+      createProspectSuperSearch({
+        store,
+        user: publicUser(owner),
+        body: {
+          strategyId: strategy.id,
+          targetCandidateCount: 20,
+          maxDurationMinutes: 60,
+          depth: "balanced",
+          costLimit: 0,
+          currency: "",
+          aiMode: "off",
+          webSearchMode: "off",
+          mapSearchMode: "google_places",
+          aiDiscoveryMode: "off",
+        },
+      }),
+    (error: unknown) =>
+      error instanceof ProspectSuperSearchError &&
+      error.code === "SUPER_SEARCH_MAP_PROVIDER_REQUIRED",
   );
-  strategy.providerPlan = [{
-    providerId: "google_places",
-    priority: 1,
-    pageLimit: 1,
-    resultLimit: 20,
-    budgetLimit: 20,
-    currency: "USD"
-  }];
+  strategy.providerPlan = [
+    {
+      providerId: "google_places",
+      priority: 1,
+      pageLimit: 1,
+      resultLimit: 20,
+      budgetLimit: 20,
+      currency: "USD",
+    },
+  ];
   await assert.rejects(
-    () => createProspectSuperSearch({
-      store,
-      user: publicUser(owner),
-      body: {
-        strategyId: strategy.id,
-        targetCandidateCount: 20,
-        maxDurationMinutes: 60,
-        depth: "balanced",
-        costLimit: 20,
-        currency: "USD",
-        aiMode: "off",
-        webSearchMode: "off",
-        mapSearchMode: "off",
-        aiDiscoveryMode: "off"
-      }
-    }),
-    (error: unknown) => error instanceof ProspectSuperSearchError
-      && error.code === "SUPER_SEARCH_MAP_PROVIDER_NOT_ALLOWED"
+    () =>
+      createProspectSuperSearch({
+        store,
+        user: publicUser(owner),
+        body: {
+          strategyId: strategy.id,
+          targetCandidateCount: 20,
+          maxDurationMinutes: 60,
+          depth: "balanced",
+          costLimit: 20,
+          currency: "USD",
+          aiMode: "off",
+          webSearchMode: "off",
+          mapSearchMode: "off",
+          aiDiscoveryMode: "off",
+        },
+      }),
+    (error: unknown) =>
+      error instanceof ProspectSuperSearchError &&
+      error.code === "SUPER_SEARCH_MAP_PROVIDER_NOT_ALLOWED",
   );
-  strategy.providerPlan = [{
-    providerId: "gleif",
-    priority: 1,
-    pageLimit: 1,
-    resultLimit: 20,
-    budgetLimit: null,
-    currency: ""
-  }];
+  strategy.providerPlan = [
+    {
+      providerId: "gleif",
+      priority: 1,
+      pageLimit: 1,
+      resultLimit: 20,
+      budgetLimit: null,
+      currency: "",
+    },
+  ];
   await assert.rejects(
-    () => createProspectSuperSearch({
-      store,
-      user: publicUser(owner),
-      body: {
-        strategyId: strategy.id,
-        targetCandidateCount: 20,
-        maxDurationMinutes: 60,
-        depth: "balanced",
-        costLimit: 0,
-        currency: "",
-        aiMode: "off",
-        webSearchMode: "off",
-        mapSearchMode: "off",
-        aiDiscoveryMode: "model"
-      }
-    }),
-    (error: unknown) => error instanceof ProspectSuperSearchError
-      && error.code === "SUPER_SEARCH_AI_DISCOVERY_PROVIDER_REQUIRED"
+    () =>
+      createProspectSuperSearch({
+        store,
+        user: publicUser(owner),
+        body: {
+          strategyId: strategy.id,
+          targetCandidateCount: 20,
+          maxDurationMinutes: 60,
+          depth: "balanced",
+          costLimit: 0,
+          currency: "",
+          aiMode: "off",
+          webSearchMode: "off",
+          mapSearchMode: "off",
+          aiDiscoveryMode: "model",
+        },
+      }),
+    (error: unknown) =>
+      error instanceof ProspectSuperSearchError &&
+      error.code === "SUPER_SEARCH_AI_DISCOVERY_PROVIDER_REQUIRED",
   );
-  strategy.providerPlan = [{
-    providerId: "ai_search",
-    priority: 1,
-    pageLimit: 1,
-    resultLimit: 20,
-    budgetLimit: null,
-    currency: ""
-  }];
+  strategy.providerPlan = [
+    {
+      providerId: "ai_search",
+      priority: 1,
+      pageLimit: 1,
+      resultLimit: 20,
+      budgetLimit: null,
+      currency: "",
+    },
+  ];
   await assert.rejects(
-    () => createProspectSuperSearch({
-      store,
-      user: publicUser(owner),
-      body: {
-        strategyId: strategy.id,
-        targetCandidateCount: 20,
-        maxDurationMinutes: 60,
-        depth: "balanced",
-        costLimit: 0,
-        currency: "",
-        aiMode: "off",
-        webSearchMode: "off",
-        mapSearchMode: "off",
-        aiDiscoveryMode: "off"
-      }
-    }),
-    (error: unknown) => error instanceof ProspectSuperSearchError
-      && error.code === "SUPER_SEARCH_AI_DISCOVERY_PROVIDER_NOT_ALLOWED"
+    () =>
+      createProspectSuperSearch({
+        store,
+        user: publicUser(owner),
+        body: {
+          strategyId: strategy.id,
+          targetCandidateCount: 20,
+          maxDurationMinutes: 60,
+          depth: "balanced",
+          costLimit: 0,
+          currency: "",
+          aiMode: "off",
+          webSearchMode: "off",
+          mapSearchMode: "off",
+          aiDiscoveryMode: "off",
+        },
+      }),
+    (error: unknown) =>
+      error instanceof ProspectSuperSearchError &&
+      error.code === "SUPER_SEARCH_AI_DISCOVERY_PROVIDER_NOT_ALLOWED",
   );
-  strategy.providerPlan = [{
-    providerId: "gleif",
-    priority: 1,
-    pageLimit: 1,
-    resultLimit: 20,
-    budgetLimit: null,
-    currency: ""
-  }];
+  strategy.providerPlan = [
+    {
+      providerId: "gleif",
+      priority: 1,
+      pageLimit: 1,
+      resultLimit: 20,
+      budgetLimit: null,
+      currency: "",
+    },
+  ];
 
   const missionResult = await createProspectSuperSearch({
     store,
@@ -499,10 +541,12 @@ try {
       aiMode: "off",
       webSearchMode: "off",
       mapSearchMode: "off",
-      aiDiscoveryMode: "off"
-    }
+      aiDiscoveryMode: "off",
+    },
   });
-  const mission = store.prospectSuperSearchMissions.find((item) => item.id === missionResult.mission.id)!;
+  const mission = store.prospectSuperSearchMissions.find(
+    (item) => item.id === missionResult.mission.id,
+  )!;
   assert.equal(mission.status, "running");
   assert.equal(mission.currentRound, 1);
   assert.equal(missionResult.rounds.length, 1);
@@ -516,8 +560,9 @@ try {
   assert.equal(missionResult.rounds[0]?.queryTheme, "baseline");
   assert.equal(missionResult.rounds[0]?.queryPlanFingerprint?.length, 64);
   assert.equal(
-    store.prospectSearchRuns.find((item) => item.id === mission.currentRunId)?.executionSnapshot.queryPlan?.missionId,
-    mission.id
+    store.prospectSearchRuns.find((item) => item.id === mission.currentRunId)?.executionSnapshot
+      .queryPlan?.missionId,
+    mission.id,
   );
   assert.equal(listProspectSuperSearches(store, publicUser(peer)).total, 0);
   assert.equal(listProspectSuperSearches(store, publicUser(manager)).total, 1);
@@ -528,7 +573,7 @@ try {
     user: publicUser(owner),
     missionId: mission.id,
     ifMatch: prospectSuperSearchEtag(mission),
-    action: "pause"
+    action: "pause",
   });
   assert.equal(paused.mission.status, "paused");
   const resumed = await transitionProspectSuperSearch({
@@ -536,7 +581,7 @@ try {
     user: publicUser(owner),
     missionId: mission.id,
     ifMatch: prospectSuperSearchEtag(paused.mission),
-    action: "resume"
+    action: "resume",
   });
   assert.equal(resumed.mission.status, "running");
 
@@ -561,28 +606,30 @@ try {
   assert.ok(completed.events.some((item) => item.type === "completed"));
   assert.deepEqual(
     completed.rounds.map((item) => item.queryTheme),
-    ["baseline", "local_channel", "procurement", "project_engineering"]
+    ["baseline", "local_channel", "procurement", "project_engineering"],
   );
   assert.equal(new Set(completed.rounds.map((item) => item.queryPlanFingerprint)).size, 4);
   assert.ok(completed.rounds.every((item) => item.queryCells?.length === 1));
-  assert.ok(completed.rounds.every((item) =>
-    item.queryCells?.every((cell) => cell.status === "succeeded_empty" && cell.rawCount === 0)
-  ));
-  const storedCompletedMission = store.prospectSuperSearchMissions.find((item) => item.id === completed.mission.id)!;
+  assert.ok(
+    completed.rounds.every((item) =>
+      item.queryCells?.every((cell) => cell.status === "succeeded_empty" && cell.rawCount === 0),
+    ),
+  );
+  const storedCompletedMission = store.prospectSuperSearchMissions.find(
+    (item) => item.id === completed.mission.id,
+  )!;
   const revisionBeforeRefresh = storedCompletedMission.revision;
   refreshProspectSuperSearchMissionResults(store, completed.mission.id);
   assert.equal(
     storedCompletedMission.revision,
     revisionBeforeRefresh,
-    "refresh without metric changes must not create a new mission revision"
+    "refresh without metric changes must not create a new mission revision",
   );
 
-  const costRound = store.prospectSuperSearchRounds.find((item) =>
-    item.id === completed.rounds[0]!.id
+  const costRound = store.prospectSuperSearchRounds.find(
+    (item) => item.id === completed.rounds[0]!.id,
   )!;
-  const costShard = store.prospectRunShards.find((item) =>
-    item.runId === costRound.runId
-  )!;
+  const costShard = store.prospectRunShards.find((item) => item.runId === costRound.runId)!;
   const costAttempt = (overrides: Partial<ProspectExecutionAttempt>): ProspectExecutionAttempt => ({
     id: `pea_${Math.random().toString(16).slice(2)}`,
     teamId: mission.teamId,
@@ -610,7 +657,7 @@ try {
     finishedAt: costRound.completedAt,
     createdAt: costRound.createdAt,
     version: 1,
-    ...overrides
+    ...overrides,
   });
   store.prospectExecutionAttempts.push(costAttempt({}));
   storedCompletedMission.currency = "USD";
@@ -624,22 +671,24 @@ try {
   storedCompletedMission.costLimit = 0.2;
   assert.equal(
     prospectSuperSearchConvergenceReason(store, storedCompletedMission),
-    "已达到费用上限"
+    "已达到费用上限",
   );
-  store.prospectExecutionAttempts.push(costAttempt({
-    id: "pea-super-search-unknown-cost",
-    checkpointCallNo: 2,
-    providerAttemptNo: 2,
-    costKind: "unknown",
-    costAmount: null,
-    currency: ""
-  }));
+  store.prospectExecutionAttempts.push(
+    costAttempt({
+      id: "pea-super-search-unknown-cost",
+      checkpointCallNo: 2,
+      providerAttemptNo: 2,
+      costKind: "unknown",
+      costAmount: null,
+      currency: "",
+    }),
+  );
   storedCompletedMission.costLimit = 10;
   refreshProspectSuperSearchMissionResults(store, completed.mission.id);
   assert.equal(costRound.costUnknownCount, 1);
   assert.equal(
     prospectSuperSearchConvergenceReason(store, storedCompletedMission),
-    "费用回执不完整，已停止后续调用"
+    "费用回执不完整，已停止后续调用",
   );
 
   const standard = await createProspectRun({
@@ -649,7 +698,7 @@ try {
     ifMatch: prospectStrategyEtag(strategy),
     idempotencyKey: "standard-search-without-ai-0001",
     body: { reason: "验证标准搜索不依赖 AI" },
-    requestId: "standard-search-without-ai"
+    requestId: "standard-search-without-ai",
   });
   const standardRun = store.prospectSearchRuns.find((item) => item.id === standard.run.id)!;
   assert.equal(standardRun.executionSnapshot.queryPlan, undefined);
@@ -661,7 +710,7 @@ try {
     ifMatch: prospectRunEtag(standardRun),
     action: "cancel",
     body: { reason: "测试完成" },
-    requestId: "standard-search-without-ai-cancel"
+    requestId: "standard-search-without-ai-cancel",
   });
 
   const stalledResult = await createProspectSuperSearch({
@@ -677,24 +726,22 @@ try {
       aiMode: "off",
       webSearchMode: "off",
       mapSearchMode: "off",
-      aiDiscoveryMode: "off"
-    }
+      aiDiscoveryMode: "off",
+    },
   });
-  const stalledMission = store.prospectSuperSearchMissions.find((item) =>
-    item.id === stalledResult.mission.id
+  const stalledMission = store.prospectSuperSearchMissions.find(
+    (item) => item.id === stalledResult.mission.id,
   )!;
-  const stalledRun = store.prospectSearchRuns.find((item) =>
-    item.id === stalledMission.currentRunId
+  const stalledRun = store.prospectSearchRuns.find(
+    (item) => item.id === stalledMission.currentRunId,
   )!;
   const oldProgressAt = new Date(Date.now() - 3 * 60_000).toISOString();
   stalledMission.deadlineAt = new Date(Date.now() + 60 * 60_000).toISOString();
   stalledRun.updatedAt = oldProgressAt;
-  const stalledShard = store.prospectRunShards.find((item) =>
-    item.runId === stalledRun.id
-  )!;
+  const stalledShard = store.prospectRunShards.find((item) => item.runId === stalledRun.id)!;
   stalledShard.updatedAt = oldProgressAt;
-  const stalledJobId = store.prospectRunQueueChildBindings.find((item) =>
-    item.runId === stalledRun.id && item.shardId === stalledShard.id
+  const stalledJobId = store.prospectRunQueueChildBindings.find(
+    (item) => item.runId === stalledRun.id && item.shardId === stalledShard.id,
   )!.jobId;
   const heartbeatOnlyLease: ProspectExecutionLease = {
     id: "lease-super-search-heartbeat-only",
@@ -716,7 +763,7 @@ try {
     requestStartedAt: oldProgressAt,
     releasedAt: "",
     releaseReason: "",
-    version: 2
+    version: 2,
   };
   store.prospectExecutionLeases.push(heartbeatOnlyLease);
   const originalStallMs = process.env.PROSPECT_SUPER_SEARCH_STALL_MS;
@@ -727,7 +774,7 @@ try {
       cancelledRunId = runId;
       stalledRun.status = "cancelled";
       stalledRun.updatedAt = new Date().toISOString();
-    }
+    },
   });
   await stalledRunner.tick();
   if (originalStallMs === undefined) {
@@ -747,12 +794,12 @@ try {
     .filter((item) => item.missionId === completed.mission.id)
     .slice(-2)
     .forEach((item) => {
-    item.yieldRate = 0.01;
-    item.duplicateRate = 0.95;
-  });
+      item.yieldRate = 0.01;
+      item.duplicateRate = 0.95;
+    });
   assert.equal(
     prospectSuperSearchConvergenceReason(store, completed.mission),
-    "连续两轮新增率过低且重复率过高，搜索已收敛"
+    "连续两轮新增率过低且重复率过高，搜索已收敛",
   );
 
   // 空转短路：没有进行中的任务时，tick 不得触发 readBarrier（整库重载 + 全量深拷贝）。
@@ -786,40 +833,90 @@ try {
     store.readBarrier = originalReadBarrier;
   }
 
-  console.log(JSON.stringify({
-    ok: true,
-    idleTickSkipsReload: true,
-    previewCells: preview.maximumCells,
-    missionStatus: completed.mission.status,
-    rounds: completed.rounds.length,
-    ownerIsolation: true,
-    pauseResume: true,
-    maxRoundConvergence: true,
-    lowYieldConvergence: true,
-    roundPlansUnique: true,
-    standardSearchWithoutAi: true,
-    stalledRunCancelled: true,
-    singleSourceFailureDegraded: true
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        idleTickSkipsReload: true,
+        previewCells: preview.maximumCells,
+        missionStatus: completed.mission.status,
+        rounds: completed.rounds.length,
+        ownerIsolation: true,
+        pauseResume: true,
+        maxRoundConvergence: true,
+        lowYieldConvergence: true,
+        roundPlansUnique: true,
+        standardSearchWithoutAi: true,
+        stalledRunCancelled: true,
+        singleSourceFailureDegraded: true,
+      },
+      null,
+      2,
+    ),
+  );
 } finally {
   store.users.splice(0, store.users.length, ...original.users);
   store.prospectCampaigns.splice(0, store.prospectCampaigns.length, ...original.campaigns);
-  store.prospectCampaignVersions.splice(0, store.prospectCampaignVersions.length, ...original.versions);
-  store.prospectCampaignEvents.splice(0, store.prospectCampaignEvents.length, ...original.campaignEvents);
+  store.prospectCampaignVersions.splice(
+    0,
+    store.prospectCampaignVersions.length,
+    ...original.versions,
+  );
+  store.prospectCampaignEvents.splice(
+    0,
+    store.prospectCampaignEvents.length,
+    ...original.campaignEvents,
+  );
   store.prospectStrategies.splice(0, store.prospectStrategies.length, ...original.strategies);
-  store.prospectStrategyEvents.splice(0, store.prospectStrategyEvents.length, ...original.strategyEvents);
+  store.prospectStrategyEvents.splice(
+    0,
+    store.prospectStrategyEvents.length,
+    ...original.strategyEvents,
+  );
   store.prospectSearchRuns.splice(0, store.prospectSearchRuns.length, ...original.runs);
   store.prospectRunShards.splice(0, store.prospectRunShards.length, ...original.shards);
   store.prospectRunEvents.splice(0, store.prospectRunEvents.length, ...original.runEvents);
-  store.prospectRunQueueParentBindings.splice(0, store.prospectRunQueueParentBindings.length, ...original.parentBindings);
-  store.prospectRunQueueChildBindings.splice(0, store.prospectRunQueueChildBindings.length, ...original.childBindings);
+  store.prospectRunQueueParentBindings.splice(
+    0,
+    store.prospectRunQueueParentBindings.length,
+    ...original.parentBindings,
+  );
+  store.prospectRunQueueChildBindings.splice(
+    0,
+    store.prospectRunQueueChildBindings.length,
+    ...original.childBindings,
+  );
   store.agentJobs.splice(0, store.agentJobs.length, ...original.jobs);
-  store.agentJobIdempotencyAliases.splice(0, store.agentJobIdempotencyAliases.length, ...original.aliases);
-  store.prospectSuperSearchMissions.splice(0, store.prospectSuperSearchMissions.length, ...original.missions);
-  store.prospectSuperSearchRounds.splice(0, store.prospectSuperSearchRounds.length, ...original.rounds);
-  store.prospectSuperSearchEvents.splice(0, store.prospectSuperSearchEvents.length, ...original.events);
-  store.prospectExecutionAttempts.splice(0, store.prospectExecutionAttempts.length, ...original.executionAttempts);
-  store.prospectExecutionLeases.splice(0, store.prospectExecutionLeases.length, ...original.executionLeases);
+  store.agentJobIdempotencyAliases.splice(
+    0,
+    store.agentJobIdempotencyAliases.length,
+    ...original.aliases,
+  );
+  store.prospectSuperSearchMissions.splice(
+    0,
+    store.prospectSuperSearchMissions.length,
+    ...original.missions,
+  );
+  store.prospectSuperSearchRounds.splice(
+    0,
+    store.prospectSuperSearchRounds.length,
+    ...original.rounds,
+  );
+  store.prospectSuperSearchEvents.splice(
+    0,
+    store.prospectSuperSearchEvents.length,
+    ...original.events,
+  );
+  store.prospectExecutionAttempts.splice(
+    0,
+    store.prospectExecutionAttempts.length,
+    ...original.executionAttempts,
+  );
+  store.prospectExecutionLeases.splice(
+    0,
+    store.prospectExecutionLeases.length,
+    ...original.executionLeases,
+  );
   store.persist = original.persist;
   store.persistMutation = original.persistMutation;
   store.persistProspectExecutionMutation = original.persistProspectExecutionMutation;

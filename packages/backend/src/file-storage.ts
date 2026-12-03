@@ -62,7 +62,8 @@ export interface StoredFile {
 export interface FileReferenceRecord {
   id: string;
   fileId: string;
-  entityType: "order" | "customer" | "lead" | "kb" | "mail" | "supplier" | "product" | "finance_invoice";
+  entityType:
+    "order" | "customer" | "lead" | "kb" | "mail" | "supplier" | "product" | "finance_invoice";
   entityId: string;
   kind: string;
   createdBy: string;
@@ -137,25 +138,59 @@ export interface UploadSessionRecord {
   updatedAt: string;
 }
 
-
 // ---------------------------------------------------------------------------
 // 类型嗅探：按魔数认，不按扩展名（invoice.pdf.exe 必须被挡在门外）
 // ---------------------------------------------------------------------------
 
 const MAGIC_TYPES: Array<{ ext: string; mime: string; test: (buffer: Buffer) => boolean }> = [
-  { ext: "pdf", mime: "application/pdf", test: (b) => b.subarray(0, 5).toString("latin1") === "%PDF-" },
-  { ext: "png", mime: "image/png", test: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  {
+    ext: "pdf",
+    mime: "application/pdf",
+    test: (b) => b.subarray(0, 5).toString("latin1") === "%PDF-",
+  },
+  {
+    ext: "png",
+    mime: "image/png",
+    test: (b) =>
+      b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  },
   { ext: "jpg", mime: "image/jpeg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
-  { ext: "gif", mime: "image/gif", test: (b) => ["GIF87a", "GIF89a"].includes(b.subarray(0, 6).toString("latin1")) },
-  { ext: "webp", mime: "image/webp", test: (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP" },
-  { ext: "heic", mime: "image/heic", test: (b) => b.subarray(4, 8).toString("latin1") === "ftyp" && ["heic", "heix", "hevc", "mif1", "msf1"].includes(b.subarray(8, 12).toString("latin1")) },
-  { ext: "zip", mime: "application/zip", test: (b) => b[0] === 0x50 && b[1] === 0x4b && [0x03, 0x05, 0x07].includes(b[2] ?? -1) }
+  {
+    ext: "gif",
+    mime: "image/gif",
+    test: (b) => ["GIF87a", "GIF89a"].includes(b.subarray(0, 6).toString("latin1")),
+  },
+  {
+    ext: "webp",
+    mime: "image/webp",
+    test: (b) =>
+      b.subarray(0, 4).toString("latin1") === "RIFF" &&
+      b.subarray(8, 12).toString("latin1") === "WEBP",
+  },
+  {
+    ext: "heic",
+    mime: "image/heic",
+    test: (b) =>
+      b.subarray(4, 8).toString("latin1") === "ftyp" &&
+      ["heic", "heix", "hevc", "mif1", "msf1"].includes(b.subarray(8, 12).toString("latin1")),
+  },
+  {
+    ext: "zip",
+    mime: "application/zip",
+    test: (b) => b[0] === 0x50 && b[1] === 0x4b && [0x03, 0x05, 0x07].includes(b[2] ?? -1),
+  },
 ];
 
 /** OOXML 三种格式魔数完全一样，只能靠扩展名细分；其余按魔数认。 */
-export function sniffFileType(buffer: Buffer, fileName: string): { ext: string; mime: string } | null {
+export function sniffFileType(
+  buffer: Buffer,
+  fileName: string,
+): { ext: string; mime: string } | null {
   if (!buffer.length) return null;
-  const declared = String(fileName || "").toLowerCase().match(/\.([a-z0-9]{1,8})$/u)?.[1] || "";
+  const declared =
+    String(fileName || "")
+      .toLowerCase()
+      .match(/\.([a-z0-9]{1,8})$/u)?.[1] || "";
 
   // OOXML（docx/xlsx/pptx）与 zip 的魔数完全一样，只能靠声明的扩展名细分；
   // 声明成非 OOXML（比如 .pdf）的 PK 文件一律记成 zip，避免「后缀是 pdf、内容是压缩包」。
@@ -163,9 +198,11 @@ export function sniffFileType(buffer: Buffer, fileName: string): { ext: string; 
     const ooxml: Record<string, string> = {
       docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+      pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     };
-    return ooxml[declared] ? { ext: declared, mime: ooxml[declared] } : { ext: "zip", mime: "application/zip" };
+    return ooxml[declared]
+      ? { ext: declared, mime: ooxml[declared] }
+      : { ext: "zip", mime: "application/zip" };
   }
 
   // OLE2 复合文档：97-2003 的 doc/xls/ppt，以及 WPS 自己的 wps/et/dps。
@@ -181,7 +218,7 @@ export function sniffFileType(buffer: Buffer, fileName: string): { ext: string; 
       et: "application/x-wps-et",
       ett: "application/x-wps-et",
       dps: "application/x-wps-dps",
-      dpt: "application/x-wps-dps"
+      dpt: "application/x-wps-dps",
     };
     return ole[declared] ? { ext: declared, mime: ole[declared] } : null;
   }
@@ -192,7 +229,8 @@ export function sniffFileType(buffer: Buffer, fileName: string): { ext: string; 
   }
   if (declared === "txt" || declared === "csv") {
     const text = buffer.subarray(0, Math.min(buffer.length, 2048)).toString("utf8");
-    if (!/\u0000/u.test(text)) return { ext: declared, mime: declared === "csv" ? "text/csv" : "text/plain" };
+    if (!/\u0000/u.test(text))
+      return { ext: declared, mime: declared === "csv" ? "text/csv" : "text/plain" };
   }
   return null;
 }
@@ -203,16 +241,30 @@ export function isPreviewable(mime: string) {
 
 /** RFC 5987：中文文件名在 Chrome 下必须走 filename*，否则乱码成 %E4%B8... */
 export function contentDisposition(originalName: string, inline = false) {
-  const fallback = String(originalName || "file").replace(/[^\x20-\x7e]/gu, "_").replace(/["\\]/gu, "_").slice(0, 120) || "file";
-  const encoded = encodeURIComponent(String(originalName || "file")).replace(/['()*]/gu, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  const fallback =
+    String(originalName || "file")
+      .replace(/[^\x20-\x7e]/gu, "_")
+      .replace(/["\\]/gu, "_")
+      .slice(0, 120) || "file";
+  const encoded = encodeURIComponent(String(originalName || "file")).replace(
+    /['()*]/gu,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
   return `${inline ? "inline" : "attachment"}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
 /** 文件名清洗：Windows 非法字符、控制字符、超长（按字节截断，中文 3 字节/字） */
 export function sanitizeOriginalName(value: string) {
   // Windows 路径的 \ 在 POSIX 上不算分隔符，先手动切一刀再 basename
-  const leaf = String(value || "").split(/[\\/]/u).pop() || "";
-  let name = path.basename(leaf).replace(/[\u0000-\u001f\u007f]/gu, "").replace(/[\\/:"*?<>|]/gu, "_").trim();
+  const leaf =
+    String(value || "")
+      .split(/[\\/]/u)
+      .pop() || "";
+  let name = path
+    .basename(leaf)
+    .replace(/[\u0000-\u001f\u007f]/gu, "")
+    .replace(/[\\/:"*?<>|]/gu, "_")
+    .trim();
   name = name.replace(/^\.+/u, "").slice(0, 180);
   if (!name) return "file";
   while (Buffer.byteLength(name, "utf8") > 255) name = name.slice(0, -1);
@@ -265,14 +317,28 @@ export interface AccessOptions {
  */
 export function evaluateFileAccess(
   user: AccessUser,
-  file: Pick<StoredFile, "status" | "visibility" | "ownerId" | "teamId" | "createdBy" | "legalHold">,
+  file: Pick<
+    StoredFile,
+    "status" | "visibility" | "ownerId" | "teamId" | "createdBy" | "legalHold"
+  >,
   references: ReferenceOwner[],
-  options: AccessOptions
+  options: AccessOptions,
 ): AccessDecision {
   const isOwner = user.id === file.ownerId || user.id === file.createdBy;
   const canManage = options.isAdmin || isOwner || options.hasManagePermission;
-  const deny = (reason: string, code: 403 | 404 = 403): AccessDecision => ({ ok: false, code, reason, visible: false, canManage: false });
-  const allow = (reason: string): AccessDecision => ({ ok: true, reason, visible: true, canManage });
+  const deny = (reason: string, code: 403 | 404 = 403): AccessDecision => ({
+    ok: false,
+    code,
+    reason,
+    visible: false,
+    canManage: false,
+  });
+  const allow = (reason: string): AccessDecision => ({
+    ok: true,
+    reason,
+    visible: true,
+    canManage,
+  });
 
   if (options.action === "manage") {
     return canManage ? allow("manage") : deny("没有管理这份文件的权限");
@@ -285,7 +351,9 @@ export function evaluateFileAccess(
   if (file.visibility === "team") {
     return user.teamId && user.teamId === file.teamId ? allow("team") : deny("不在同一团队");
   }
-  const visible = references.some((reference) => options.canSee(reference.ownerId, reference.teamId));
+  const visible = references.some((reference) =>
+    options.canSee(reference.ownerId, reference.teamId),
+  );
   return visible ? allow("reference") : deny("没有可访问的关联业务");
 }
 
@@ -297,7 +365,9 @@ export function resolveStorageRoot() {
   // 默认放仓库根目录的 storage（backend/src 与 backend/dist 都是上两级）。
   // 根目录下按 key 的首段分家：files/ 本体、将来的 derived/ 派生件，换根时整体搬走即可。
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(process.env.GOODJOB_FILE_ROOT || path.resolve(moduleDir, "..", "..", "storage"));
+  return path.resolve(
+    process.env.GOODJOB_FILE_ROOT || path.resolve(moduleDir, "..", "..", "storage"),
+  );
 }
 
 /** key 只能落在 root 之内；拒绝 .. / 绝对路径 / 软链 */
@@ -361,7 +431,9 @@ export class LocalStorageDriver {
     const written = await fsp.readFile(tmp);
     if (written.length !== buffer.length) {
       await fsp.rm(tmp, { force: true });
-      throw Object.assign(new Error("文件写入不完整，请检查磁盘空间"), { code: "STORAGE_INCOMPLETE" });
+      throw Object.assign(new Error("文件写入不完整，请检查磁盘空间"), {
+        code: "STORAGE_INCOMPLETE",
+      });
     }
     await this.renameInto(tmp, target);
     return { sha256: createHash("sha256").update(written).digest("hex"), size: written.length };
@@ -616,7 +688,12 @@ export async function ensureFileStorageSchema(pool: Pool) {
 
   // 分片会话后补的列（老库上表已存在，只能 ensureColumn 补，不能改上面的 CREATE）
   await ensureFileColumn(pool, "upload_sessions", "file_id", "VARCHAR(64) NOT NULL DEFAULT ''");
-  await ensureFileColumn(pool, "upload_sessions", "context_type", "VARCHAR(16) NOT NULL DEFAULT ''");
+  await ensureFileColumn(
+    pool,
+    "upload_sessions",
+    "context_type",
+    "VARCHAR(16) NOT NULL DEFAULT ''",
+  );
   await ensureFileColumn(pool, "upload_sessions", "context_id", "VARCHAR(64) NOT NULL DEFAULT ''");
   await ensureFileColumn(pool, "upload_sessions", "kind", "VARCHAR(30) NOT NULL DEFAULT 'other'");
   await ensureFileColumn(pool, "upload_sessions", "sha256", "CHAR(64) NOT NULL DEFAULT ''");
@@ -627,7 +704,7 @@ export async function ensureFileStorageSchema(pool: Pool) {
 async function ensureFileColumn(pool: Pool, table: string, column: string, definition: string) {
   const [rows] = await pool.query<RowDataPacket[]>(
     "SELECT COUNT(*) AS count FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?",
-    [table, column]
+    [table, column],
   );
   if (Number(rows[0]?.count || 0) > 0) return;
   try {
@@ -690,22 +767,22 @@ function mapFile(row: RowDataPacket | Record<string, unknown>): StoredFile {
     ownerId: String(record.owner_id || ""),
     teamId: String(record.team_id || ""),
     quotaOwnerId: String(record.quota_owner_id || ""),
-    visibility: (String(record.visibility || "inherit") as FileVisibility),
+    visibility: String(record.visibility || "inherit") as FileVisibility,
     tags: parseJson<string[]>(record.tags_json, []),
     remark: parseJson<Record<string, unknown>>(record.remark_json, {}),
     versionGroupId: String(record.version_group_id || ""),
     isCurrent: Number(record.is_current ?? 1) === 1,
-    deriveStatus: (String(record.derive_status || "none") as FileDeriveStatus),
+    deriveStatus: String(record.derive_status || "none") as FileDeriveStatus,
     deriveError: String(record.derive_error || ""),
     legalHold: Number(record.legal_hold || 0) === 1,
     retainUntil: toIso(record.retain_until),
-    status: (String(record.status || "active") as FileStatus),
+    status: String(record.status || "active") as FileStatus,
     recycledAt: toIso(record.recycled_at),
     recycledBy: String(record.recycled_by || ""),
     recycleReason: String(record.recycle_reason || ""),
     createdBy: String(record.created_by || ""),
     createdAt: toIso(record.created_at),
-    updatedAt: toIso(record.updated_at)
+    updatedAt: toIso(record.updated_at),
   };
 }
 
@@ -715,7 +792,8 @@ function mapUploadSession(row: RowDataPacket | Record<string, unknown>): UploadS
   const raw = record.received_json;
   try {
     const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (Array.isArray(parsed)) received = parsed.map((value) => Number(value)).filter((value) => Number.isInteger(value));
+    if (Array.isArray(parsed))
+      received = parsed.map((value) => Number(value)).filter((value) => Number.isInteger(value));
   } catch {
     received = [];
   }
@@ -737,7 +815,7 @@ function mapUploadSession(row: RowDataPacket | Record<string, unknown>): UploadS
     sha256: String(record.sha256 || ""),
     expiresAt: toIso(record.expires_at),
     createdAt: toIso(record.created_at),
-    updatedAt: toIso(record.updated_at)
+    updatedAt: toIso(record.updated_at),
   };
 }
 
@@ -750,7 +828,7 @@ function mapDerivative(row: RowDataPacket | Record<string, unknown>): FileDeriva
     storageKey: String(record.storage_key || ""),
     status: String(record.status || "processing") as DeriveRowStatus,
     error: String(record.error || ""),
-    createdAt: toIso(record.created_at)
+    createdAt: toIso(record.created_at),
   };
 }
 
@@ -762,14 +840,14 @@ function mapShare(row: RowDataPacket | Record<string, unknown>): ShareLinkRecord
     fileId: String(record.file_id || ""),
     createdBy: String(record.created_by || ""),
     teamId: String(record.team_id || ""),
-    mode: (String(record.mode || "preview") as ShareMode),
+    mode: String(record.mode || "preview") as ShareMode,
     passwordHash: String(record.password_hash || ""),
     expiresAt: toIso(record.expires_at),
     maxViews: Number(record.max_views || 0),
     viewCount: Number(record.view_count || 0),
     watermarkText: String(record.watermark_text || ""),
     revokedAt: toIso(record.revoked_at),
-    createdAt: toIso(record.created_at)
+    createdAt: toIso(record.created_at),
   };
 }
 
@@ -783,13 +861,12 @@ function mapAccessLog(row: RowDataPacket | Record<string, unknown>): FileAccessL
     ip: String(record.ip || ""),
     userAgent: String(record.user_agent || ""),
     requestId: String(record.request_id || ""),
-    at: toIso(record.at)
+    at: toIso(record.at),
   };
 }
 
 export class MysqlFileRepository {
   constructor(private readonly pool: Pool) {}
-
 
   async createFile(input: CreateFileInput): Promise<StoredFile> {
     const now = new Date();
@@ -800,11 +877,25 @@ export class MysqlFileRepository {
         status, created_by, created_at, updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?,?)`,
       [
-        id, input.key, input.tenantId || "default", input.sha256, input.size, input.mime, input.originalName,
-        input.clientToken || null, input.ownerId, input.teamId, input.quotaOwnerId,
-        input.visibility || "inherit", JSON.stringify(input.tags || []), JSON.stringify(input.remark || {}),
-        input.versionGroupId || id, input.createdBy, now, now
-      ]
+        id,
+        input.key,
+        input.tenantId || "default",
+        input.sha256,
+        input.size,
+        input.mime,
+        input.originalName,
+        input.clientToken || null,
+        input.ownerId,
+        input.teamId,
+        input.quotaOwnerId,
+        input.visibility || "inherit",
+        JSON.stringify(input.tags || []),
+        JSON.stringify(input.remark || {}),
+        input.versionGroupId || id,
+        input.createdBy,
+        now,
+        now,
+      ],
     );
     const created = await this.findFile(id);
     if (!created) throw new Error("文件记录写入失败");
@@ -812,13 +903,19 @@ export class MysqlFileRepository {
   }
 
   async findFile(id: string): Promise<StoredFile | null> {
-    const [rows] = await this.pool.query<RowDataPacket[]>("SELECT * FROM files WHERE id = ? LIMIT 1", [id]);
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      "SELECT * FROM files WHERE id = ? LIMIT 1",
+      [id],
+    );
     return rows[0] ? mapFile(rows[0]) : null;
   }
 
   async findByClientToken(token: string): Promise<StoredFile | null> {
     if (!token) return null;
-    const [rows] = await this.pool.query<RowDataPacket[]>("SELECT * FROM files WHERE client_token = ? LIMIT 1", [token]);
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      "SELECT * FROM files WHERE client_token = ? LIMIT 1",
+      [token],
+    );
     return rows[0] ? mapFile(rows[0]) : null;
   }
 
@@ -826,20 +923,23 @@ export class MysqlFileRepository {
     if (!sha256) return null;
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT * FROM files WHERE sha256 = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1",
-      [sha256]
+      [sha256],
     );
     return rows[0] ? mapFile(rows[0]) : null;
   }
 
   async countByKey(key: string) {
-    const [rows] = await this.pool.query<RowDataPacket[]>("SELECT COUNT(*) AS total FROM files WHERE storage_key = ?", [key]);
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      "SELECT COUNT(*) AS total FROM files WHERE storage_key = ?",
+      [key],
+    );
     return Number(rows[0]?.total || 0);
   }
 
   async recycle(id: string, actor: string, reason: string) {
     const [result] = await this.pool.query(
       "UPDATE files SET status='recycled', recycled_at=?, recycled_by=?, recycle_reason=?, updated_at=?, row_version=row_version+1 WHERE id=? AND status='active'",
-      [new Date(), actor, reason.slice(0, 40), new Date(), id]
+      [new Date(), actor, reason.slice(0, 40), new Date(), id],
     );
     return Number((result as { affectedRows?: number }).affectedRows || 0) > 0;
   }
@@ -847,7 +947,7 @@ export class MysqlFileRepository {
   async restore(id: string) {
     const [result] = await this.pool.query(
       "UPDATE files SET status='active', recycled_at=NULL, recycled_by='', recycle_reason='', updated_at=?, row_version=row_version+1 WHERE id=? AND status='recycled'",
-      [new Date(), id]
+      [new Date(), id],
     );
     return Number((result as { affectedRows?: number }).affectedRows || 0) > 0;
   }
@@ -859,7 +959,7 @@ export class MysqlFileRepository {
   async listReferences(fileId: string): Promise<FileReferenceRecord[]> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT * FROM file_references WHERE file_id = ? ORDER BY created_at ASC",
-      [fileId]
+      [fileId],
     );
     return rows.map((row) => ({
       id: String(row.id),
@@ -868,25 +968,39 @@ export class MysqlFileRepository {
       entityId: String(row.entity_id),
       kind: String(row.kind || "other"),
       createdBy: String(row.created_by || ""),
-      createdAt: toIso(row.created_at)
+      createdAt: toIso(row.created_at),
     }));
   }
 
   async countReferences(fileId: string) {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT COUNT(*) AS total FROM file_references WHERE file_id = ?",
-      [fileId]
+      [fileId],
     );
     return Number(rows[0]?.total || 0);
   }
 
-  async addReference(input: { fileId: string; entityType: string; entityId: string; kind: string; createdBy: string }) {
+  async addReference(input: {
+    fileId: string;
+    entityType: string;
+    entityId: string;
+    kind: string;
+    createdBy: string;
+  }) {
     const id = `fref_${randomUUID().replace(/-/gu, "").slice(0, 20)}`;
     try {
       await this.pool.query(
         `INSERT INTO file_references (id, file_id, entity_type, entity_id, kind, created_by, created_at)
          VALUES (?,?,?,?,?,?,?)`,
-        [id, input.fileId, input.entityType, input.entityId, input.kind || "other", input.createdBy, new Date()]
+        [
+          id,
+          input.fileId,
+          input.entityType,
+          input.entityId,
+          input.kind || "other",
+          input.createdBy,
+          new Date(),
+        ],
       );
     } catch (error) {
       if ((error as { code?: string }).code === "ER_DUP_ENTRY") return { id, duplicated: true };
@@ -908,13 +1022,16 @@ export class MysqlFileRepository {
   async removeReferencesForEntity(entityType: string, entityId: string) {
     const [result] = await this.pool.query(
       "DELETE FROM file_references WHERE entity_type = ? AND entity_id = ?",
-      [entityType, entityId]
+      [entityType, entityId],
     );
     return Number((result as { affectedRows?: number }).affectedRows || 0);
   }
 
   async updateReferenceKind(id: string, kind: string) {
-    const [result] = await this.pool.query("UPDATE file_references SET kind = ? WHERE id = ?", [kind.slice(0, 30), id]);
+    const [result] = await this.pool.query("UPDATE file_references SET kind = ? WHERE id = ?", [
+      kind.slice(0, 30),
+      id,
+    ]);
     return Number((result as { affectedRows?: number }).affectedRows || 0) > 0;
   }
 
@@ -924,7 +1041,7 @@ export class MysqlFileRepository {
               r.created_by AS reference_created_by, r.created_at AS reference_created_at
        FROM file_references r JOIN files f ON f.id = r.file_id
        WHERE r.entity_type = ? AND r.entity_id = ? ORDER BY r.created_at ASC LIMIT ?`,
-      [entityType, entityId, Math.max(1, Math.min(limit, 500))]
+      [entityType, entityId, Math.max(1, Math.min(limit, 500))],
     );
     return rows.map((row) => ({
       reference: {
@@ -934,9 +1051,9 @@ export class MysqlFileRepository {
         entityId: String(entityId),
         kind: String(row.reference_kind || "other"),
         createdBy: String(row.reference_created_by || ""),
-        createdAt: toIso(row.reference_created_at)
+        createdAt: toIso(row.reference_created_at),
       } satisfies FileReferenceRecord,
-      file: mapFile(row)
+      file: mapFile(row),
     }));
   }
 
@@ -952,7 +1069,7 @@ export class MysqlFileRepository {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT f.*, 0 AS ref_count FROM files f ${where}
        ORDER BY f.created_at DESC LIMIT ? OFFSET ?`,
-      params
+      params,
     );
     return rows.map((row) => ({ ...mapFile(row), referenceCount: 0 }));
   }
@@ -965,17 +1082,17 @@ export class MysqlFileRepository {
         SUM(status='recycled') AS recycled,
         SUM(derive_status='failed') AS derive_failed
        FROM files ${scope}`,
-      params
+      params,
     );
     const [orphans] = await this.pool.query<RowDataPacket[]>(
       `SELECT COUNT(*) AS total FROM files f ${ownerId ? "WHERE f.owner_id = ? AND" : "WHERE"} f.status='active'
          AND NOT EXISTS (SELECT 1 FROM file_references r WHERE r.file_id = f.id)`,
-      params
+      params,
     );
     const [owners] = await this.pool.query<RowDataPacket[]>(
       `SELECT owner_id, COUNT(*) AS total, COALESCE(SUM(size),0) AS bytes FROM files ${scope}
        GROUP BY owner_id ORDER BY bytes DESC LIMIT 10`,
-      params
+      params,
     );
     return {
       total: Number(summary[0]?.total || 0),
@@ -983,16 +1100,35 @@ export class MysqlFileRepository {
       recycled: Number(summary[0]?.recycled || 0),
       deriveFailed: Number(summary[0]?.derive_failed || 0),
       orphanCount: Number(orphans[0]?.total || 0),
-      topOwners: owners.map((row) => ({ ownerId: String(row.owner_id || ""), total: Number(row.total || 0), bytes: Number(row.bytes || 0) }))
+      topOwners: owners.map((row) => ({
+        ownerId: String(row.owner_id || ""),
+        total: Number(row.total || 0),
+        bytes: Number(row.bytes || 0),
+      })),
     };
   }
 
-  async logAccess(input: { fileId: string; userId: string; action: string; ip?: string; userAgent?: string; requestId?: string }) {
+  async logAccess(input: {
+    fileId: string;
+    userId: string;
+    action: string;
+    ip?: string;
+    userAgent?: string;
+    requestId?: string;
+  }) {
     try {
       await this.pool.query(
         `INSERT INTO file_access_logs (file_id, user_id, action, ip, user_agent, request_id, at)
          VALUES (?,?,?,?,?,?,?)`,
-        [input.fileId, input.userId, input.action, (input.ip || "").slice(0, 64), (input.userAgent || "").slice(0, 200), (input.requestId || "").slice(0, 64), new Date()]
+        [
+          input.fileId,
+          input.userId,
+          input.action,
+          (input.ip || "").slice(0, 64),
+          (input.userAgent || "").slice(0, 200),
+          (input.requestId || "").slice(0, 64),
+          new Date(),
+        ],
       );
     } catch {
       // 审计失败不能挡住下载本身
@@ -1033,7 +1169,9 @@ export class MysqlFileRepository {
       params.push(input.ownerId);
     }
     if (input.entityType && input.entityId) {
-      where.push("EXISTS (SELECT 1 FROM file_references r WHERE r.file_id = f.id AND r.entity_type = ? AND r.entity_id = ?)");
+      where.push(
+        "EXISTS (SELECT 1 FROM file_references r WHERE r.file_id = f.id AND r.entity_type = ? AND r.entity_id = ?)",
+      );
       params.push(input.entityType, input.entityId);
     }
     if (input.onlyOrphans) {
@@ -1051,17 +1189,17 @@ export class MysqlFileRepository {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT f.*, (SELECT COUNT(*) FROM file_references r WHERE r.file_id = f.id) AS ref_count
        FROM files f WHERE ${clause} ORDER BY f.created_at DESC LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+      [...params, limit, offset],
     );
     const [counted] = await this.pool.query<RowDataPacket[]>(
       `SELECT COUNT(*) AS total FROM files f WHERE ${clause}`,
-      params
+      params,
     );
     return {
       items: rows.map((row) => ({ ...mapFile(row), referenceCount: Number(row.ref_count || 0) })),
       total: Number(counted[0]?.total || 0),
       limit,
-      offset
+      offset,
     };
   }
 
@@ -1075,13 +1213,20 @@ export class MysqlFileRepository {
     if (!unique.length) return names;
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT id, original_name FROM files WHERE id IN (?)",
-      [unique]
+      [unique],
     );
     rows.forEach((row) => names.set(String(row.id), String(row.original_name || "")));
     return names;
   }
 
-  async accessLogs(input: { fileId?: string; userId?: string; action?: string; limit?: number; offset?: number; since?: Date }) {
+  async accessLogs(input: {
+    fileId?: string;
+    userId?: string;
+    action?: string;
+    limit?: number;
+    offset?: number;
+    since?: Date;
+  }) {
     const limit = Math.max(1, Math.min(input.limit || 50, 200));
     const offset = Math.max(0, input.offset || 0);
     const where: string[] = ["1=1"];
@@ -1105,11 +1250,11 @@ export class MysqlFileRepository {
     const clause = where.join(" AND ");
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT * FROM file_access_logs WHERE ${clause} ORDER BY at DESC LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+      [...params, limit, offset],
     );
     const [counted] = await this.pool.query<RowDataPacket[]>(
       `SELECT COUNT(*) AS total FROM file_access_logs WHERE ${clause}`,
-      params
+      params,
     );
     return { items: rows.map(mapAccessLog), total: Number(counted[0]?.total || 0), limit, offset };
   }
@@ -1134,10 +1279,18 @@ export class MysqlFileRepository {
       `INSERT INTO share_links (id, token, file_id, created_by, team_id, mode, password_hash, expires_at, max_views, view_count, watermark_text, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,0,?,?)`,
       [
-        id, input.token, input.fileId, input.createdBy, input.teamId, input.mode,
-        input.passwordHash || "", input.expiresAt || null, Math.max(0, input.maxViews || 0),
-        (input.watermarkText || "").slice(0, 120), new Date()
-      ]
+        id,
+        input.token,
+        input.fileId,
+        input.createdBy,
+        input.teamId,
+        input.mode,
+        input.passwordHash || "",
+        input.expiresAt || null,
+        Math.max(0, input.maxViews || 0),
+        (input.watermarkText || "").slice(0, 120),
+        new Date(),
+      ],
     );
     const created = await this.findShareById(id);
     if (!created) throw new Error("分享链接创建失败");
@@ -1145,32 +1298,41 @@ export class MysqlFileRepository {
   }
 
   async findShareById(id: string): Promise<ShareLinkRecord | null> {
-    const [rows] = await this.pool.query<RowDataPacket[]>("SELECT * FROM share_links WHERE id = ? LIMIT 1", [id]);
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      "SELECT * FROM share_links WHERE id = ? LIMIT 1",
+      [id],
+    );
     return rows[0] ? mapShare(rows[0]) : null;
   }
 
   async findShareByToken(token: string): Promise<ShareLinkRecord | null> {
-    const [rows] = await this.pool.query<RowDataPacket[]>("SELECT * FROM share_links WHERE token = ? LIMIT 1", [token]);
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      "SELECT * FROM share_links WHERE token = ? LIMIT 1",
+      [token],
+    );
     return rows[0] ? mapShare(rows[0]) : null;
   }
 
   async listShares(fileId: string): Promise<ShareLinkRecord[]> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT * FROM share_links WHERE file_id = ? ORDER BY created_at DESC LIMIT 100",
-      [fileId]
+      [fileId],
     );
     return rows.map(mapShare);
   }
 
   /** 分享管理列表：按文件归属范围取，避免普通用户看到别人的分享 */
-  async listSharesInScope(scope: { userId: string; teamId: string; isAdmin: boolean }, limit = 100) {
+  async listSharesInScope(
+    scope: { userId: string; teamId: string; isAdmin: boolean },
+    limit = 100,
+  ) {
     const where = scope.isAdmin ? "1=1" : "(s.created_by = ? OR s.team_id = ?)";
     const params = scope.isAdmin ? [limit] : [scope.userId, scope.teamId, limit];
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT s.*, f.original_name, f.mime, f.status AS file_status FROM share_links s
        LEFT JOIN files f ON f.id = s.file_id
        WHERE ${where} ORDER BY s.created_at DESC LIMIT ?`,
-      params
+      params,
     );
     return rows.map((row) => ({
       ...mapShare(row),
@@ -1178,7 +1340,7 @@ export class MysqlFileRepository {
       mime: String(row.mime || ""),
       // 文件被删/回收后 LEFT JOIN 回来是空串：列表不能继续显示「有效」，
       // 外链点开其实是 410，状态必须跟真实可用性一致
-      fileStatus: String(row.file_status || "")
+      fileStatus: String(row.file_status || ""),
     }));
   }
 
@@ -1191,13 +1353,16 @@ export class MysqlFileRepository {
     const [result] = await this.pool.query<ResultSetHeader>(
       `UPDATE share_links SET view_count = view_count + 1
        WHERE id = ? AND revoked_at IS NULL AND (max_views = 0 OR view_count < max_views)`,
-      [id]
+      [id],
     );
     return result.affectedRows > 0;
   }
 
   async revokeShare(id: string) {
-    await this.pool.query("UPDATE share_links SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL", [new Date(), id]);
+    await this.pool.query(
+      "UPDATE share_links SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
+      [new Date(), id],
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -1207,7 +1372,7 @@ export class MysqlFileRepository {
   async versionsOf(groupId: string): Promise<StoredFile[]> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT * FROM files WHERE version_group_id = ? AND status <> 'deleted' ORDER BY created_at DESC LIMIT 100",
-      [groupId]
+      [groupId],
     );
     return rows.map(mapFile);
   }
@@ -1216,11 +1381,11 @@ export class MysqlFileRepository {
   async setCurrentVersion(groupId: string, fileId: string) {
     await this.pool.query(
       "UPDATE files SET is_current = 0, updated_at = ?, row_version = row_version + 1 WHERE version_group_id = ? AND id <> ? AND is_current = 1",
-      [new Date(), groupId, fileId]
+      [new Date(), groupId, fileId],
     );
     await this.pool.query(
       "UPDATE files SET is_current = 1, updated_at = ?, row_version = row_version + 1 WHERE id = ?",
-      [new Date(), fileId]
+      [new Date(), fileId],
     );
   }
 
@@ -1232,11 +1397,11 @@ export class MysqlFileRepository {
        JOIN file_references keep
          ON keep.entity_type = r.entity_type AND keep.entity_id = r.entity_id AND keep.kind = r.kind AND keep.file_id = ?
        WHERE r.file_id = ?`,
-      [toFileId, fromFileId]
+      [toFileId, fromFileId],
     );
     const [result] = await this.pool.query<ResultSetHeader>(
       "UPDATE file_references SET file_id = ? WHERE file_id = ?",
-      [toFileId, fromFileId]
+      [toFileId, fromFileId],
     );
     return result.affectedRows;
   }
@@ -1248,14 +1413,14 @@ export class MysqlFileRepository {
   async setLegalHold(id: string, hold: boolean, retainUntil?: Date | null) {
     await this.pool.query(
       "UPDATE files SET legal_hold = ?, retain_until = ?, updated_at = ?, row_version = row_version + 1 WHERE id = ?",
-      [hold ? 1 : 0, retainUntil || null, new Date(), id]
+      [hold ? 1 : 0, retainUntil || null, new Date(), id],
     );
   }
 
   async transferOwner(fromUserId: string, toUserId: string, toTeamId: string) {
     const [result] = await this.pool.query<ResultSetHeader>(
       "UPDATE files SET owner_id = ?, team_id = ?, updated_at = ?, row_version = row_version + 1 WHERE owner_id = ?",
-      [toUserId, toTeamId, new Date(), fromUserId]
+      [toUserId, toTeamId, new Date(), fromUserId],
     );
     return result.affectedRows;
   }
@@ -1266,26 +1431,29 @@ export class MysqlFileRepository {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT id, storage_key, sha256, size, original_name FROM files
        WHERE status='active' AND id > ? ORDER BY id ASC LIMIT ?`,
-      [input.afterId || "", limit]
+      [input.afterId || "", limit],
     );
     return rows.map((row) => ({
       id: String(row.id),
       key: String(row.storage_key),
       sha256: String(row.sha256 || ""),
       size: Number(row.size || 0),
-      originalName: String(row.original_name || "")
+      originalName: String(row.original_name || ""),
     }));
   }
 
   async getSetting(key: string) {
-    const [rows] = await this.pool.query<RowDataPacket[]>("SELECT v FROM storage_settings WHERE k = ? LIMIT 1", [key]);
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      "SELECT v FROM storage_settings WHERE k = ? LIMIT 1",
+      [key],
+    );
     return rows[0] ? String(rows[0].v || "") : "";
   }
 
   async setSetting(key: string, value: string) {
     await this.pool.query(
       "INSERT INTO storage_settings (k, v) VALUES (?,?) ON DUPLICATE KEY UPDATE v = VALUES(v)",
-      [key, value]
+      [key, value],
     );
   }
 
@@ -1299,7 +1467,7 @@ export class MysqlFileRepository {
       `SELECT f.id, f.storage_key FROM files f WHERE f.status='active'
         AND NOT EXISTS (SELECT 1 FROM file_references r WHERE r.file_id = f.id)
         ORDER BY f.created_at ASC LIMIT ?`,
-      [Math.max(1, Math.min(limit, 500))]
+      [Math.max(1, Math.min(limit, 500))],
     );
     return rows.map((row) => ({ id: String(row.id), key: String(row.storage_key) }));
   }
@@ -1312,7 +1480,7 @@ export class MysqlFileRepository {
   async deleteDerivatives(fileId: string): Promise<string[]> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT storage_key FROM file_derivatives WHERE file_id = ?",
-      [fileId]
+      [fileId],
     );
     const keys = rows.map((row) => String(row.storage_key || "")).filter(Boolean);
     await this.pool.query("DELETE FROM file_derivatives WHERE file_id = ?", [fileId]);
@@ -1358,26 +1526,30 @@ export class MysqlFileRepository {
           input.sha256 || "",
           input.expiresAt,
           new Date(),
-          new Date()
-        ]
+          new Date(),
+        ],
       );
     } catch (error) {
       // 同一个 clientToken 重复开会话 = 断网重试，把原会话还给客户端即可
-      if ((error as { code?: string }).code === "ER_DUP_ENTRY") return this.findUploadSessionByToken(input.clientToken);
+      if ((error as { code?: string }).code === "ER_DUP_ENTRY")
+        return this.findUploadSessionByToken(input.clientToken);
       throw error;
     }
     return this.findUploadSession(id);
   }
 
   async findUploadSession(id: string): Promise<UploadSessionRecord | null> {
-    const [rows] = await this.pool.query<RowDataPacket[]>("SELECT * FROM upload_sessions WHERE id = ? LIMIT 1", [id]);
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      "SELECT * FROM upload_sessions WHERE id = ? LIMIT 1",
+      [id],
+    );
     return rows[0] ? mapUploadSession(rows[0]) : null;
   }
 
   async findUploadSessionByToken(token: string): Promise<UploadSessionRecord | null> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT * FROM upload_sessions WHERE client_token = ? LIMIT 1",
-      [token]
+      [token],
     );
     return rows[0] ? mapUploadSession(rows[0]) : null;
   }
@@ -1385,37 +1557,38 @@ export class MysqlFileRepository {
   async countOpenUploadSessions(ownerId: string) {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT COUNT(*) AS total FROM upload_sessions WHERE owner_id = ? AND status = 'open'",
-      [ownerId]
+      [ownerId],
     );
     return Number(rows[0]?.total || 0);
   }
 
   async touchUploadSession(id: string, received: number[]) {
     const sorted = [...new Set(received)].sort((a, b) => a - b);
-    await this.pool.query("UPDATE upload_sessions SET received_json = ?, updated_at = ? WHERE id = ?", [
-      JSON.stringify(sorted),
-      new Date(),
-      id
-    ]);
+    await this.pool.query(
+      "UPDATE upload_sessions SET received_json = ?, updated_at = ? WHERE id = ?",
+      [JSON.stringify(sorted), new Date(), id],
+    );
     return sorted;
   }
 
   async finishUploadSession(id: string, fileId: string) {
-    await this.pool.query("UPDATE upload_sessions SET status = 'completed', file_id = ?, updated_at = ? WHERE id = ?", [
-      fileId,
-      new Date(),
-      id
-    ]);
+    await this.pool.query(
+      "UPDATE upload_sessions SET status = 'completed', file_id = ?, updated_at = ? WHERE id = ?",
+      [fileId, new Date(), id],
+    );
   }
 
   async abortUploadSession(id: string) {
-    await this.pool.query("UPDATE upload_sessions SET status = 'aborted', updated_at = ? WHERE id = ?", [new Date(), id]);
+    await this.pool.query(
+      "UPDATE upload_sessions SET status = 'aborted', updated_at = ? WHERE id = ?",
+      [new Date(), id],
+    );
   }
 
   async expiredUploadSessions(limit = 50) {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT * FROM upload_sessions WHERE status = 'open' AND expires_at IS NOT NULL AND expires_at < ? ORDER BY created_at ASC LIMIT ?",
-      [new Date(), Math.max(1, Math.min(limit, 200))]
+      [new Date(), Math.max(1, Math.min(limit, 200))],
     );
     return rows.map(mapUploadSession);
   }
@@ -1436,32 +1609,39 @@ export class MysqlFileRepository {
       `INSERT INTO file_derivatives (id, file_id, kind, storage_key, status, error, created_at)
        VALUES (?,?,?,?,?,?,?)
        ON DUPLICATE KEY UPDATE status = VALUES(status), storage_key = VALUES(storage_key), error = VALUES(error)`,
-      [id, input.fileId, input.kind, input.storageKey || "", input.status, (input.error || "").slice(0, 300), new Date()]
+      [
+        id,
+        input.fileId,
+        input.kind,
+        input.storageKey || "",
+        input.status,
+        (input.error || "").slice(0, 300),
+        new Date(),
+      ],
     );
   }
 
   async findDerivative(fileId: string, kind: DeriveKind): Promise<FileDerivativeRecord | null> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT * FROM file_derivatives WHERE file_id = ? AND kind = ? LIMIT 1",
-      [fileId, kind]
+      [fileId, kind],
     );
     return rows[0] ? mapDerivative(rows[0]) : null;
   }
 
-  async derivativesFor(fileId: string): Promise<FileDerivativeRecord[]> {    const [rows] = await this.pool.query<RowDataPacket[]>(
+  async derivativesFor(fileId: string): Promise<FileDerivativeRecord[]> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT * FROM file_derivatives WHERE file_id = ? ORDER BY created_at ASC",
-      [fileId]
+      [fileId],
     );
     return rows.map(mapDerivative);
   }
 
   async markDeriveStatus(fileId: string, status: FileDeriveStatus, error = "") {
-    await this.pool.query("UPDATE files SET derive_status = ?, derive_error = ?, updated_at = ? WHERE id = ?", [
-      status,
-      (error || "").slice(0, 300),
-      new Date(),
-      fileId
-    ]);
+    await this.pool.query(
+      "UPDATE files SET derive_status = ?, derive_error = ?, updated_at = ? WHERE id = ?",
+      [status, (error || "").slice(0, 300), new Date(), fileId],
+    );
   }
 
   /**
@@ -1469,10 +1649,13 @@ export class MysqlFileRepository {
    * 只重排「重启中断」这一类，真失败（比如没装 LibreOffice）不该每次重启都重试一遍。
    */
   async resetInterruptedDerivations(reason: string) {
-    await this.pool.query("UPDATE file_derivatives SET status = 'failed', error = ? WHERE status = 'processing'", [reason]);
+    await this.pool.query(
+      "UPDATE file_derivatives SET status = 'failed', error = ? WHERE status = 'processing'",
+      [reason],
+    );
     const [result] = await this.pool.query(
       "UPDATE files SET derive_status = 'failed', derive_error = ?, updated_at = ? WHERE derive_status = 'processing'",
-      [reason, new Date()]
+      [reason, new Date()],
     );
     return Number((result as { affectedRows?: number }).affectedRows || 0);
   }
@@ -1480,7 +1663,7 @@ export class MysqlFileRepository {
   async filesWithDeriveStatus(status: FileDeriveStatus, limit = 200) {
     const [rows] = await this.pool.query<RowDataPacket[]>(
       "SELECT * FROM files WHERE derive_status = ? AND status = 'active' ORDER BY created_at ASC LIMIT ?",
-      [status, Math.max(1, Math.min(limit, 500))]
+      [status, Math.max(1, Math.min(limit, 500))],
     );
     return rows.map(mapFile);
   }

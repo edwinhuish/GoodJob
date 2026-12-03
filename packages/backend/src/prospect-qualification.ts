@@ -1,8 +1,4 @@
-import {
-  createHash,
-  createHmac,
-  randomUUID
-} from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { canonicalJsonStringify } from "./canonical-json.js";
 import type { CrmStore } from "./store.js";
 import type {
@@ -27,13 +23,11 @@ import type {
   ProspectIcpWeights,
   ProspectSuppressionEvent,
   ProspectSuppressionScope,
-  WebsiteOpportunity
+  WebsiteOpportunity,
 } from "./types.js";
 
-export const PROSPECT_QUALIFICATION_CONTRACT =
-  "prospect-qualification-gate-v2";
-export const PROSPECT_ICP_SCORING_CONTRACT =
-  "prospect-icp-scoring-v1";
+export const PROSPECT_QUALIFICATION_CONTRACT = "prospect-qualification-gate-v2";
+export const PROSPECT_ICP_SCORING_CONTRACT = "prospect-icp-scoring-v1";
 
 const DEFAULT_ICP_WEIGHTS: ProspectIcpWeights = {
   productApplicationMatch: 30,
@@ -42,7 +36,7 @@ const DEFAULT_ICP_WEIGHTS: ProspectIcpWeights = {
   companyAuthenticity: 15,
   purchasingChannelCapability: 15,
   contactability: 10,
-  freshness: 5
+  freshness: 5,
 };
 
 const ACTIVE_VALUES = new Set([
@@ -52,7 +46,7 @@ const ACTIVE_VALUES = new Set([
   "in_operation",
   "正常",
   "存续",
-  "在营"
+  "在营",
 ]);
 const INACTIVE_VALUES = new Set([
   "inactive",
@@ -61,7 +55,7 @@ const INACTIVE_VALUES = new Set([
   "struck_off",
   "closed",
   "注销",
-  "吊销"
+  "吊销",
 ]);
 
 export const PROSPECT_QUALIFICATION_ARRAYS = [
@@ -75,24 +69,21 @@ export const PROSPECT_QUALIFICATION_ARRAYS = [
   "prospectContactChannels",
   "prospectContactVerificationSnapshots",
   "prospectSuppressionEvents",
-  "prospectContactabilityDecisions"
+  "prospectContactabilityDecisions",
 ] as const;
 
 export const PROSPECT_QUALIFICATION_RECORD_TYPES = {
   prospectEvidence: "prospect_evidence",
-  prospectCandidateQualificationRevisions:
-    "prospect_candidate_qualification_revision",
-  prospectCandidateQualificationCheckpoints:
-    "prospect_candidate_qualification_checkpoint",
+  prospectCandidateQualificationRevisions: "prospect_candidate_qualification_revision",
+  prospectCandidateQualificationCheckpoints: "prospect_candidate_qualification_checkpoint",
   companyVerificationSnapshots: "company_verification_snapshot",
   prospectIcpPolicySnapshots: "prospect_icp_policy_snapshot",
   prospectIcpAssessmentSnapshots: "prospect_icp_assessment_snapshot",
   prospectContacts: "prospect_contact",
   prospectContactChannels: "prospect_contact_channel",
-  prospectContactVerificationSnapshots:
-    "prospect_contact_verification_snapshot",
+  prospectContactVerificationSnapshots: "prospect_contact_verification_snapshot",
   prospectSuppressionEvents: "prospect_suppression_event",
-  prospectContactabilityDecisions: "prospect_contactability_decision"
+  prospectContactabilityDecisions: "prospect_contactability_decision",
 } as const;
 
 type QualificationRecord =
@@ -259,25 +250,24 @@ function sha256(value: unknown) {
 }
 
 function qualificationSecret() {
-  const value = process.env.PROSPECT_QUALIFICATION_MASTER_SECRET
-    || process.env.PROSPECT_COVERAGE_MASTER_SECRET
-    || process.env.ORGANIZATION_IDENTITY_MASTER_SECRET
-    || (process.env.NODE_ENV === "production"
+  const value =
+    process.env.PROSPECT_QUALIFICATION_MASTER_SECRET ||
+    process.env.PROSPECT_COVERAGE_MASTER_SECRET ||
+    process.env.ORGANIZATION_IDENTITY_MASTER_SECRET ||
+    (process.env.NODE_ENV === "production"
       ? ""
       : "goodjob-prospect-qualification-development-secret-v1");
   if (Buffer.byteLength(value, "utf8") < 32) {
     fail(
       "QUALIFICATION_SECRET_INVALID",
-      "PROSPECT_QUALIFICATION_MASTER_SECRET 必须至少包含 32 字节"
+      "PROSPECT_QUALIFICATION_MASTER_SECRET 必须至少包含 32 字节",
     );
   }
   return value;
 }
 
 function hmac(value: unknown) {
-  return createHmac("sha256", qualificationSecret())
-    .update(canonical(value))
-    .digest("hex");
+  return createHmac("sha256", qualificationSecret()).update(canonical(value)).digest("hex");
 }
 
 function required(value: string | undefined, label: string) {
@@ -303,14 +293,10 @@ function normalizeList(values: readonly string[]) {
 }
 
 function commandRequestHash(command: ProspectQualificationCommand) {
-  const {
-    idempotencyKey: _idempotencyKey,
-    createdAt: _createdAt,
-    ...request
-  } = command;
+  const { idempotencyKey: _idempotencyKey, createdAt: _createdAt, ...request } = command;
   return hmac({
     contract: PROSPECT_QUALIFICATION_CONTRACT,
-    request
+    request,
   });
 }
 
@@ -320,7 +306,7 @@ function idempotencyHash(command: ProspectQualificationCommand) {
     operation: command.kind,
     teamId: command.teamId,
     ownerId: command.ownerId,
-    key: required(command.idempotencyKey, "幂等键")
+    key: required(command.idempotencyKey, "幂等键"),
   });
 }
 
@@ -328,56 +314,41 @@ function id(prefix: string) {
   return `${prefix}_${randomUUID().replaceAll("-", "")}`;
 }
 
-function recordHash(
-  recordType: string,
-  value: Omit<QualificationRecord, "recordHash">
-) {
+function recordHash(recordType: string, value: Omit<QualificationRecord, "recordHash">) {
   return hmac({
     contract: PROSPECT_QUALIFICATION_CONTRACT,
     recordType,
-    value
+    value,
   });
 }
 
-function finalize<T extends Omit<QualificationRecord, "recordHash">>(
-  recordType: string,
-  value: T
-) {
+function finalize<T extends Omit<QualificationRecord, "recordHash">>(recordType: string, value: T) {
   return {
     ...value,
-    recordHash: recordHash(recordType, value)
+    recordHash: recordHash(recordType, value),
   } as T & { recordHash: string };
 }
 
 function findReplay<T extends QualificationRecord>(
   rows: readonly T[],
-  command: ProspectQualificationCommand
+  command: ProspectQualificationCommand,
 ) {
   const keyHash = idempotencyHash(command);
   const requestHash = commandRequestHash(command);
-  const existing = rows.find((item) =>
-    item.idempotencyKeyHash === keyHash
-  );
+  const existing = rows.find((item) => item.idempotencyKeyHash === keyHash);
   if (existing && existing.requestHash !== requestHash) {
-    fail(
-      "QUALIFICATION_IDEMPOTENCY_CONFLICT",
-      "同一幂等键已用于不同资格请求"
-    );
+    fail("QUALIFICATION_IDEMPOTENCY_CONFLICT", "同一幂等键已用于不同资格请求");
   }
   return { existing, keyHash, requestHash };
 }
 
-function requireProspect(
-  store: CrmStore,
-  teamId: string,
-  prospectId: string
-) {
-  const prospect = store.tenantProspects.find((item) =>
-    item.teamId === teamId && item.id === prospectId
+function requireProspect(store: CrmStore, teamId: string, prospectId: string) {
+  const prospect = store.tenantProspects.find(
+    (item) => item.teamId === teamId && item.id === prospectId,
   );
   if (!prospect) fail("PROSPECT_NOT_FOUND", "候选不存在");
-  const organization = store.organizations.find((item) =>
-    item.teamId === teamId && item.id === prospect.organizationId
+  const organization = store.organizations.find(
+    (item) => item.teamId === teamId && item.id === prospect.organizationId,
   );
   if (!organization) {
     fail("ORGANIZATION_NOT_FOUND", "候选关联企业不存在");
@@ -385,21 +356,18 @@ function requireProspect(
   return { prospect, organization };
 }
 
-function ownerEvidence(
-  store: CrmStore,
-  command: BaseCommand,
-  evidenceIds: readonly string[]
-) {
+function ownerEvidence(store: CrmStore, command: BaseCommand, evidenceIds: readonly string[]) {
   const ids = normalizeList(evidenceIds);
   if (!ids.length) {
     fail("EVIDENCE_REQUIRED", "至少需要一条来源证据");
   }
   const rows = ids.map((evidenceId) => {
-    const evidence = store.prospectEvidence.find((item) =>
-      item.id === evidenceId
-      && item.teamId === command.teamId
-      && item.ownerId === command.ownerId
-      && item.prospectId === command.prospectId
+    const evidence = store.prospectEvidence.find(
+      (item) =>
+        item.id === evidenceId &&
+        item.teamId === command.teamId &&
+        item.ownerId === command.ownerId &&
+        item.prospectId === command.prospectId,
     );
     if (!evidence) {
       fail("EVIDENCE_NOT_FOUND", "证据不存在或不属于当前业务员");
@@ -409,12 +377,11 @@ function ownerEvidence(
   return rows;
 }
 
-function latestByCreatedAt<T extends { createdAt: string }>(
-  values: readonly T[]
-) {
-  return values.reduce<T | undefined>((latest, current) =>
-    !latest || current.createdAt >= latest.createdAt ? current : latest,
-  undefined);
+function latestByCreatedAt<T extends { createdAt: string }>(values: readonly T[]) {
+  return values.reduce<T | undefined>(
+    (latest, current) => (!latest || current.createdAt >= latest.createdAt ? current : latest),
+    undefined,
+  );
 }
 
 function isExpired(expiresAt: string, at: string) {
@@ -428,7 +395,7 @@ const QUALIFICATION_FIELDS = new Set<ProspectCandidateQualificationField>([
   "website",
   "contact",
   "contactInfo",
-  "description"
+  "description",
 ]);
 
 const QUALIFICATION_STAGE_FIELDS: Record<
@@ -438,7 +405,7 @@ const QUALIFICATION_STAGE_FIELDS: Record<
   company: new Set(["company", "country", "website"]),
   icp: new Set(["company", "business", "country", "website", "description"]),
   channel: new Set(["company", "website", "contact", "contactInfo"]),
-  contactability: QUALIFICATION_FIELDS
+  contactability: QUALIFICATION_FIELDS,
 };
 
 function normalizedBasisText(value: string) {
@@ -454,15 +421,18 @@ function normalizedBasisWebsite(value: string) {
     const path = url.pathname.replace(/\/+$/u, "");
     return `${host}${path === "/" ? "" : path}`;
   } catch {
-    return normalizedBasisText(raw).replace(/^https?:\/\//u, "")
-      .replace(/^www\./u, "").replace(/\/+$/u, "");
+    return normalizedBasisText(raw)
+      .replace(/^https?:\/\//u, "")
+      .replace(/^www\./u, "")
+      .replace(/\/+$/u, "");
   }
 }
 
 export function prospectCandidateQualificationBasisHash(
-  candidate: Pick<WebsiteOpportunity,
-    "company" | "business" | "country" | "website" | "contact"
-    | "contactInfo" | "description">
+  candidate: Pick<
+    WebsiteOpportunity,
+    "company" | "business" | "country" | "website" | "contact" | "contactInfo" | "description"
+  >,
 ) {
   return sha256({
     company: normalizedBasisText(candidate.company),
@@ -471,17 +441,19 @@ export function prospectCandidateQualificationBasisHash(
     website: normalizedBasisWebsite(candidate.website),
     contact: normalizedBasisText(candidate.contact),
     contactInfo: normalizedBasisText(candidate.contactInfo),
-    description: normalizedBasisText(candidate.description)
+    description: normalizedBasisText(candidate.description),
   });
 }
 
 export function prospectCandidateQualificationChangedFields(
-  before: Pick<WebsiteOpportunity,
-    "company" | "business" | "country" | "website" | "contact"
-    | "contactInfo" | "description">,
-  after: Pick<WebsiteOpportunity,
-    "company" | "business" | "country" | "website" | "contact"
-    | "contactInfo" | "description">
+  before: Pick<
+    WebsiteOpportunity,
+    "company" | "business" | "country" | "website" | "contact" | "contactInfo" | "description"
+  >,
+  after: Pick<
+    WebsiteOpportunity,
+    "company" | "business" | "country" | "website" | "contact" | "contactInfo" | "description"
+  >,
 ) {
   const changed: ProspectCandidateQualificationField[] = [];
   const textFields = [
@@ -490,44 +462,45 @@ export function prospectCandidateQualificationChangedFields(
     "country",
     "contact",
     "contactInfo",
-    "description"
+    "description",
   ] as const;
   for (const field of textFields) {
-    if (normalizedBasisText(before[field])
-      !== normalizedBasisText(after[field])) changed.push(field);
+    if (normalizedBasisText(before[field]) !== normalizedBasisText(after[field]))
+      changed.push(field);
   }
-  if (normalizedBasisWebsite(before.website)
-    !== normalizedBasisWebsite(after.website)) changed.push("website");
+  if (normalizedBasisWebsite(before.website) !== normalizedBasisWebsite(after.website))
+    changed.push("website");
   return changed.sort();
 }
 
 function candidateRevisionRows(
   store: CrmStore,
-  candidate: Pick<WebsiteOpportunity,
-    "id" | "teamId" | "ownerId" | "tenantProspectId">
+  candidate: Pick<WebsiteOpportunity, "id" | "teamId" | "ownerId" | "tenantProspectId">,
 ) {
-  return store.prospectCandidateQualificationRevisions.filter((item) =>
-    item.teamId === candidate.teamId
-    && item.ownerId === candidate.ownerId
-    && item.prospectId === candidate.tenantProspectId
-    && item.candidateId === candidate.id
+  return store.prospectCandidateQualificationRevisions.filter(
+    (item) =>
+      item.teamId === candidate.teamId &&
+      item.ownerId === candidate.ownerId &&
+      item.prospectId === candidate.tenantProspectId &&
+      item.candidateId === candidate.id,
   );
 }
 
 export function latestProspectCandidateQualificationRevision(
   store: CrmStore,
-  candidate: Pick<WebsiteOpportunity,
-    "id" | "teamId" | "ownerId" | "tenantProspectId">
+  candidate: Pick<WebsiteOpportunity, "id" | "teamId" | "ownerId" | "tenantProspectId">,
 ) {
-  return candidateRevisionRows(store, candidate)
-    .sort((left, right) => right.revision - left.revision)[0] || null;
+  return (
+    candidateRevisionRows(store, candidate).sort(
+      (left, right) => right.revision - left.revision,
+    )[0] || null
+  );
 }
 
 export function prospectCandidateQualificationStageCurrent(
   store: CrmStore,
-  candidate: Pick<WebsiteOpportunity,
-    "id" | "teamId" | "ownerId" | "tenantProspectId">,
-  stage: ProspectCandidateQualificationStage
+  candidate: Pick<WebsiteOpportunity, "id" | "teamId" | "ownerId" | "tenantProspectId">,
+  stage: ProspectCandidateQualificationStage,
 ) {
   const affected = QUALIFICATION_STAGE_FIELDS[stage];
   const latestRelevant = candidateRevisionRows(store, candidate)
@@ -535,12 +508,13 @@ export function prospectCandidateQualificationStageCurrent(
     .sort((left, right) => right.revision - left.revision)[0];
   if (!latestRelevant) return true;
   const checkpoint = store.prospectCandidateQualificationCheckpoints
-    .filter((item) =>
-      item.teamId === candidate.teamId
-      && item.ownerId === candidate.ownerId
-      && item.prospectId === candidate.tenantProspectId
-      && item.candidateId === candidate.id
-      && item.stage === stage
+    .filter(
+      (item) =>
+        item.teamId === candidate.teamId &&
+        item.ownerId === candidate.ownerId &&
+        item.prospectId === candidate.tenantProspectId &&
+        item.candidateId === candidate.id &&
+        item.stage === stage,
     )
     .sort((left, right) => right.revision - left.revision)[0];
   return Boolean(checkpoint && checkpoint.revision >= latestRelevant.revision);
@@ -548,36 +522,30 @@ export function prospectCandidateQualificationStageCurrent(
 
 function amendCandidateQualificationBasis(
   store: CrmStore,
-  command: Extract<ProspectQualificationCommand,
-    { kind: "amend_candidate_qualification_basis" }>
+  command: Extract<ProspectQualificationCommand, { kind: "amend_candidate_qualification_basis" }>,
 ) {
-  const replay = findReplay(
-    store.prospectCandidateQualificationRevisions,
-    command
-  );
+  const replay = findReplay(store.prospectCandidateQualificationRevisions, command);
   if (replay.existing) return replay.existing;
-  const { organization } = requireProspect(
-    store,
-    command.teamId,
-    command.prospectId
-  );
+  const { organization } = requireProspect(store, command.teamId, command.prospectId);
   const candidateId = required(command.candidateId, "候选资料");
   const changedFields = [...new Set(command.changedFields)].sort();
-  if (!changedFields.length
-    || changedFields.some((field) => !QUALIFICATION_FIELDS.has(field))) {
+  if (!changedFields.length || changedFields.some((field) => !QUALIFICATION_FIELDS.has(field))) {
     fail("QUALIFICATION_INPUT_INVALID", "候选资料修订字段无效");
   }
-  if (!/^[a-f0-9]{64}$/u.test(command.beforeBasisHash)
-    || !/^[a-f0-9]{64}$/u.test(command.afterBasisHash)
-    || command.beforeBasisHash === command.afterBasisHash) {
+  if (
+    !/^[a-f0-9]{64}$/u.test(command.beforeBasisHash) ||
+    !/^[a-f0-9]{64}$/u.test(command.afterBasisHash) ||
+    command.beforeBasisHash === command.afterBasisHash
+  ) {
     fail("QUALIFICATION_INPUT_INVALID", "候选资料修订摘要无效");
   }
   const previous = store.prospectCandidateQualificationRevisions
-    .filter((item) =>
-      item.teamId === command.teamId
-      && item.ownerId === command.ownerId
-      && item.prospectId === command.prospectId
-      && item.candidateId === candidateId
+    .filter(
+      (item) =>
+        item.teamId === command.teamId &&
+        item.ownerId === command.ownerId &&
+        item.prospectId === command.prospectId &&
+        item.candidateId === candidateId,
     )
     .sort((left, right) => right.revision - left.revision)[0];
   const revision = finalize("prospect_candidate_qualification_revision", {
@@ -594,7 +562,7 @@ function amendCandidateQualificationBasis(
     changedBy: command.actorId,
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt: iso(command.createdAt || new Date().toISOString(), "创建时间")
+    createdAt: iso(command.createdAt || new Date().toISOString(), "创建时间"),
   });
   store.prospectCandidateQualificationRevisions.push(revision);
   return revision;
@@ -602,40 +570,35 @@ function amendCandidateQualificationBasis(
 
 function checkpointCandidateQualification(
   store: CrmStore,
-  command: Extract<ProspectQualificationCommand,
-    { kind: "checkpoint_candidate_qualification" }>
+  command: Extract<ProspectQualificationCommand, { kind: "checkpoint_candidate_qualification" }>,
 ) {
-  const replay = findReplay(
-    store.prospectCandidateQualificationCheckpoints,
-    command
-  );
+  const replay = findReplay(store.prospectCandidateQualificationCheckpoints, command);
   if (replay.existing) return replay.existing;
-  const { organization } = requireProspect(
-    store,
-    command.teamId,
-    command.prospectId
-  );
+  const { organization } = requireProspect(store, command.teamId, command.prospectId);
   const candidateId = required(command.candidateId, "候选资料");
-  const latestRevision = store.prospectCandidateQualificationRevisions
-    .filter((item) =>
-      item.teamId === command.teamId
-      && item.ownerId === command.ownerId
-      && item.prospectId === command.prospectId
-      && item.candidateId === candidateId
-    )
-    .sort((left, right) => right.revision - left.revision)[0]?.revision || 0;
+  const latestRevision =
+    store.prospectCandidateQualificationRevisions
+      .filter(
+        (item) =>
+          item.teamId === command.teamId &&
+          item.ownerId === command.ownerId &&
+          item.prospectId === command.prospectId &&
+          item.candidateId === candidateId,
+      )
+      .sort((left, right) => right.revision - left.revision)[0]?.revision || 0;
   if (command.revision !== latestRevision) {
     fail("QUALIFICATION_CHECKPOINT_STALE", "候选资料已再次变化，请重新完成资格步骤");
   }
   const sourceFactId = required(command.sourceFactId, "资格事实");
-  const sourceExists = PROSPECT_QUALIFICATION_ARRAYS
-    .filter((key) => ![
-      "prospectCandidateQualificationRevisions",
-      "prospectCandidateQualificationCheckpoints"
-    ].includes(key))
-    .some((key) => store[key].some((item) =>
-      item.id === sourceFactId && item.teamId === command.teamId
-    ));
+  const sourceExists = PROSPECT_QUALIFICATION_ARRAYS.filter(
+    (key) =>
+      ![
+        "prospectCandidateQualificationRevisions",
+        "prospectCandidateQualificationCheckpoints",
+      ].includes(key),
+  ).some((key) =>
+    store[key].some((item) => item.id === sourceFactId && item.teamId === command.teamId),
+  );
   if (!sourceExists) fail("QUALIFICATION_SOURCE_FACT_NOT_FOUND", "检查点引用的资格事实不存在");
   const checkpoint = finalize("prospect_candidate_qualification_checkpoint", {
     id: id("pcqc"),
@@ -649,42 +612,32 @@ function checkpointCandidateQualification(
     sourceFactId,
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt: iso(command.createdAt || new Date().toISOString(), "创建时间")
+    createdAt: iso(command.createdAt || new Date().toISOString(), "创建时间"),
   });
   store.prospectCandidateQualificationCheckpoints.push(checkpoint);
   return checkpoint;
 }
 
 function evidenceSnapshotHash(evidence: readonly ProspectEvidence[]) {
-  return sha256(evidence
-    .map((item) => ({
-      id: item.id,
-      recordHash: item.recordHash
-    }))
-    .sort((left, right) => left.id.localeCompare(right.id)));
+  return sha256(
+    evidence
+      .map((item) => ({
+        id: item.id,
+        recordHash: item.recordHash,
+      }))
+      .sort((left, right) => left.id.localeCompare(right.id)),
+  );
 }
 
 function appendEvidence(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "append_evidence" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "append_evidence" }>,
 ) {
   const replay = findReplay(store.prospectEvidence, command);
   if (replay.existing) return replay.existing;
-  const { organization } = requireProspect(
-    store,
-    command.teamId,
-    command.prospectId
-  );
-  const normalizedValue = required(command.value, "证据值")
-    .trim()
-    .toLowerCase();
-  const createdAt = iso(
-    command.createdAt || new Date().toISOString(),
-    "创建时间"
-  );
+  const { organization } = requireProspect(store, command.teamId, command.prospectId);
+  const normalizedValue = required(command.value, "证据值").trim().toLowerCase();
+  const createdAt = iso(command.createdAt || new Date().toISOString(), "创建时间");
   const evidence = finalize("prospect_evidence", {
     id: id("pe"),
     teamId: command.teamId,
@@ -696,7 +649,7 @@ function appendEvidence(
     normalizedValue,
     valueHash: hmac({
       field: command.field,
-      value: normalizedValue
+      value: normalizedValue,
     }),
     sourceType: command.sourceType,
     providerCode: required(command.providerCode, "Provider"),
@@ -707,7 +660,7 @@ function appendEvidence(
     expiresAt: optionalIso(command.expiresAt, "证据失效时间"),
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt
+    createdAt,
   });
   store.prospectEvidence.push(evidence);
   return evidence;
@@ -715,58 +668,40 @@ function appendEvidence(
 
 function computeCompanyVerification(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "compute_company_verification" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "compute_company_verification" }>,
 ) {
   const replay = findReplay(store.companyVerificationSnapshots, command);
   if (replay.existing) return replay.existing;
-  const { organization } = requireProspect(
-    store,
-    command.teamId,
-    command.prospectId
+  const { organization } = requireProspect(store, command.teamId, command.prospectId);
+  const createdAt = iso(command.createdAt || new Date().toISOString(), "创建时间");
+  const evidence = ownerEvidence(store, command, command.evidenceIds).filter(
+    (item) => !isExpired(item.expiresAt, createdAt),
   );
-  const createdAt = iso(
-    command.createdAt || new Date().toISOString(),
-    "创建时间"
-  );
-  const evidence = ownerEvidence(store, command, command.evidenceIds)
-    .filter((item) => !isExpired(item.expiresAt, createdAt));
   if (!evidence.length) {
     fail("EVIDENCE_EXPIRED", "企业核验证据均已过期");
   }
 
-  const authoritative = evidence.filter((item) =>
-    item.sourceType === "authoritative_registry"
-  );
+  const authoritative = evidence.filter((item) => item.sourceType === "authoritative_registry");
   const statusValues = authoritative
     .filter((item) => item.field === "operating_status")
     .map((item) => item.normalizedValue);
   const hasActive = statusValues.some((value) => ACTIVE_VALUES.has(value));
-  const hasInactive = statusValues.some((value) =>
-    INACTIVE_VALUES.has(value)
+  const hasInactive = statusValues.some((value) => INACTIVE_VALUES.has(value));
+  const hasStrongIdentifier = authoritative.some((item) => item.field === "registration_number");
+  const hasOfficialDomain = evidence.some(
+    (item) => item.field === "official_domain" && item.sourceType === "official_website",
   );
-  const hasStrongIdentifier = authoritative.some((item) =>
-    item.field === "registration_number"
+  const independentSources = new Set(
+    evidence.map((item) => `${item.providerCode}\u0000${item.sourceRef}`),
   );
-  const hasOfficialDomain = evidence.some((item) =>
-    item.field === "official_domain"
-    && item.sourceType === "official_website"
-  );
-  const independentSources = new Set(evidence.map((item) =>
-    `${item.providerCode}\u0000${item.sourceRef}`
-  ));
-  const conflictFields: ProspectEvidenceField[] = [
-    "registration_number",
-    "jurisdiction"
-  ];
-  const hasConflict = conflictFields.some((field) =>
-    new Set(evidence
-      .filter((item) => item.field === field)
-      .map((item) => item.normalizedValue)
-    ).size > 1
-  ) || (hasActive && hasInactive);
+  const conflictFields: ProspectEvidenceField[] = ["registration_number", "jurisdiction"];
+  const hasConflict =
+    conflictFields.some(
+      (field) =>
+        new Set(evidence.filter((item) => item.field === field).map((item) => item.normalizedValue))
+          .size > 1,
+    ) ||
+    (hasActive && hasInactive);
 
   let status: CompanyVerificationSnapshot["status"] = "unverified";
   const reasonCodes: string[] = [];
@@ -793,27 +728,25 @@ function computeCompanyVerification(
     organizationId: organization.id,
     status,
     reasonCodes,
-    authorityCodes: normalizeList(evidence.map((item) =>
-      item.authorityCode
-    )),
+    authorityCodes: normalizeList(evidence.map((item) => item.authorityCode)),
     evidenceSnapshotHash: evidenceSnapshotHash(evidence),
-    reviewStatus: status === "partially_verified"
-      || status === "conflicting"
-      ? "pending_review" as const
-      : "not_required" as const,
+    reviewStatus:
+      status === "partially_verified" || status === "conflicting"
+        ? ("pending_review" as const)
+        : ("not_required" as const),
     reviewedBy: "",
     reviewedAt: "",
     validUntil: iso(command.validUntil, "核验有效期"),
-    previousSnapshotId: latestByCreatedAt(
-      store.companyVerificationSnapshots.filter((item) =>
-        item.teamId === command.teamId
-        && item.prospectId === command.prospectId
-      )
-    )?.id || "",
+    previousSnapshotId:
+      latestByCreatedAt(
+        store.companyVerificationSnapshots.filter(
+          (item) => item.teamId === command.teamId && item.prospectId === command.prospectId,
+        ),
+      )?.id || "",
     contractVersion: PROSPECT_QUALIFICATION_CONTRACT,
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt
+    createdAt,
   });
   store.companyVerificationSnapshots.push(snapshot);
   return snapshot;
@@ -821,31 +754,22 @@ function computeCompanyVerification(
 
 function reviewCompanyVerification(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "review_company_verification" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "review_company_verification" }>,
 ) {
   const replay = findReplay(store.companyVerificationSnapshots, command);
   if (replay.existing) return replay.existing;
   requireProspect(store, command.teamId, command.prospectId);
-  const source = store.companyVerificationSnapshots.find((item) =>
-    item.id === command.snapshotId
-    && item.teamId === command.teamId
-    && item.prospectId === command.prospectId
+  const source = store.companyVerificationSnapshots.find(
+    (item) =>
+      item.id === command.snapshotId &&
+      item.teamId === command.teamId &&
+      item.prospectId === command.prospectId,
   );
   if (!source) fail("VERIFICATION_NOT_FOUND", "企业核验快照不存在");
-  if (command.decision === "approved"
-    && source.status !== "partially_verified") {
-    fail(
-      "VERIFICATION_REVIEW_INVALID",
-      "只有部分核验结论可以人工批准"
-    );
+  if (command.decision === "approved" && source.status !== "partially_verified") {
+    fail("VERIFICATION_REVIEW_INVALID", "只有部分核验结论可以人工批准");
   }
-  const createdAt = iso(
-    command.createdAt || new Date().toISOString(),
-    "创建时间"
-  );
+  const createdAt = iso(command.createdAt || new Date().toISOString(), "创建时间");
   const { recordHash: _sourceRecordHash, ...sourceValue } = source;
   const snapshot = finalize("company_verification_snapshot", {
     ...sourceValue,
@@ -856,16 +780,14 @@ function reviewCompanyVerification(
     previousSnapshotId: source.id,
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt
+    createdAt,
   });
   store.companyVerificationSnapshots.push(snapshot);
   return snapshot;
 }
 
 function validateWeights(weights: ProspectIcpWeights) {
-  const keys = Object.keys(DEFAULT_ICP_WEIGHTS) as Array<
-    keyof ProspectIcpWeights
-  >;
+  const keys = Object.keys(DEFAULT_ICP_WEIGHTS) as Array<keyof ProspectIcpWeights>;
   const total = keys.reduce((sum, key) => {
     const weight = Number(weights[key]);
     if (!Number.isFinite(weight) || weight < 0 || weight > 100) {
@@ -880,18 +802,16 @@ function validateWeights(weights: ProspectIcpWeights) {
 
 function publishIcpPolicy(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "publish_icp_policy" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "publish_icp_policy" }>,
 ) {
   const replay = findReplay(store.prospectIcpPolicySnapshots, command);
   if (replay.existing) return replay.existing;
   requireProspect(store, command.teamId, command.prospectId);
-  const campaignVersion = store.prospectCampaignVersions.find((item) =>
-    item.teamId === command.teamId
-    && item.campaignId === command.campaignId
-    && item.version === command.campaignVersion
+  const campaignVersion = store.prospectCampaignVersions.find(
+    (item) =>
+      item.teamId === command.teamId &&
+      item.campaignId === command.campaignId &&
+      item.version === command.campaignVersion,
   );
   if (!campaignVersion) {
     fail("CAMPAIGN_VERSION_NOT_FOUND", "获客项目版本不存在");
@@ -901,17 +821,16 @@ function publishIcpPolicy(
   const qualifiedThreshold = command.qualifiedThreshold ?? 70;
   const borderlineThreshold = command.borderlineThreshold ?? 55;
   const productMinimum = command.productMinimum ?? 18;
-  if (borderlineThreshold < 0
-    || qualifiedThreshold > 100
-    || borderlineThreshold >= qualifiedThreshold
-    || productMinimum < 0
-    || productMinimum > weights.productApplicationMatch) {
+  if (
+    borderlineThreshold < 0 ||
+    qualifiedThreshold > 100 ||
+    borderlineThreshold >= qualifiedThreshold ||
+    productMinimum < 0 ||
+    productMinimum > weights.productApplicationMatch
+  ) {
     fail("ICP_POLICY_INVALID", "ICP 阈值配置无效");
   }
-  const createdAt = iso(
-    command.createdAt || new Date().toISOString(),
-    "创建时间"
-  );
+  const createdAt = iso(command.createdAt || new Date().toISOString(), "创建时间");
   const policyBase = {
     teamId: command.teamId,
     ownerId: command.ownerId,
@@ -923,7 +842,7 @@ function publishIcpPolicy(
     borderlineThreshold,
     productMinimum,
     hardExclusions: normalizeList(command.hardExclusions || []),
-    scoringContractVersion: PROSPECT_ICP_SCORING_CONTRACT
+    scoringContractVersion: PROSPECT_ICP_SCORING_CONTRACT,
   };
   const policy = finalize("prospect_icp_policy_snapshot", {
     id: id("icpp"),
@@ -931,16 +850,13 @@ function publishIcpPolicy(
     policyHash: sha256(policyBase),
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt
+    createdAt,
   });
   store.prospectIcpPolicySnapshots.push(policy);
   return policy;
 }
 
-function validateDimensionScores(
-  scores: ProspectIcpDimensionScores,
-  weights: ProspectIcpWeights
-) {
+function validateDimensionScores(scores: ProspectIcpDimensionScores, weights: ProspectIcpWeights) {
   const keys = Object.keys(weights) as Array<keyof ProspectIcpWeights>;
   return keys.reduce((total, key) => {
     const score = Number(scores[key]);
@@ -951,49 +867,32 @@ function validateDimensionScores(
   }, 0);
 }
 
-function latestCompanyVerification(
-  store: CrmStore,
-  teamId: string,
-  prospectId: string
-) {
-  return latestByCreatedAt(store.companyVerificationSnapshots.filter((item) =>
-    item.teamId === teamId && item.prospectId === prospectId
-  ));
+function latestCompanyVerification(store: CrmStore, teamId: string, prospectId: string) {
+  return latestByCreatedAt(
+    store.companyVerificationSnapshots.filter(
+      (item) => item.teamId === teamId && item.prospectId === prospectId,
+    ),
+  );
 }
 
 function assessIcp(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "assess_icp" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "assess_icp" }>,
 ) {
   const replay = findReplay(store.prospectIcpAssessmentSnapshots, command);
   if (replay.existing) return replay.existing;
-  const { prospect, organization } = requireProspect(
-    store,
-    command.teamId,
-    command.prospectId
-  );
-  const policy = store.prospectIcpPolicySnapshots.find((item) =>
-    item.id === command.policyId
-    && item.teamId === command.teamId
-    && item.ownerId === command.ownerId
+  const { prospect, organization } = requireProspect(store, command.teamId, command.prospectId);
+  const policy = store.prospectIcpPolicySnapshots.find(
+    (item) =>
+      item.id === command.policyId &&
+      item.teamId === command.teamId &&
+      item.ownerId === command.ownerId,
   );
   if (!policy) fail("ICP_POLICY_NOT_FOUND", "ICP 规则快照不存在");
   const evidence = ownerEvidence(store, command, command.evidenceIds);
-  const totalScore = validateDimensionScores(
-    command.dimensionScores,
-    policy.weights
-  );
-  const hardGateReasonCodes = new Set(normalizeList(
-    command.hardGateReasonCodes || []
-  ));
-  const company = latestCompanyVerification(
-    store,
-    command.teamId,
-    command.prospectId
-  );
+  const totalScore = validateDimensionScores(command.dimensionScores, policy.weights);
+  const hardGateReasonCodes = new Set(normalizeList(command.hardGateReasonCodes || []));
+  const company = latestCompanyVerification(store, command.teamId, command.prospectId);
   if (prospect.status !== "active") {
     hardGateReasonCodes.add("PROSPECT_NOT_ACTIVE");
   }
@@ -1003,12 +902,10 @@ function assessIcp(
     hardGateReasonCodes.add("COMPANY_INACTIVE");
   } else if (company.status === "conflicting") {
     hardGateReasonCodes.add("COMPANY_IDENTITY_CONFLICT");
-  } else if (company.status === "partially_verified"
-    && company.reviewStatus !== "approved") {
+  } else if (company.status === "partially_verified" && company.reviewStatus !== "approved") {
     hardGateReasonCodes.add("COMPANY_REVIEW_REQUIRED");
   }
-  if (command.dimensionScores.productApplicationMatch
-    < policy.productMinimum) {
+  if (command.dimensionScores.productApplicationMatch < policy.productMinimum) {
     hardGateReasonCodes.add("PRODUCT_MINIMUM_NOT_MET");
   }
   if (!evidence.some((item) => item.field === "product_match")) {
@@ -1025,10 +922,7 @@ function assessIcp(
   } else {
     result = "not_qualified";
   }
-  const createdAt = iso(
-    command.createdAt || new Date().toISOString(),
-    "创建时间"
-  );
+  const createdAt = iso(command.createdAt || new Date().toISOString(), "创建时间");
   const assessment = finalize("prospect_icp_assessment_snapshot", {
     id: id("icpa"),
     teamId: command.teamId,
@@ -1047,18 +941,20 @@ function assessIcp(
     reviewStatus: "pending_review" as const,
     reviewedBy: "",
     reviewedAt: "",
-    previousAssessmentId: latestByCreatedAt(
-      store.prospectIcpAssessmentSnapshots.filter((item) =>
-        item.teamId === command.teamId
-        && item.ownerId === command.ownerId
-        && item.prospectId === command.prospectId
-        && item.policyId === policy.id
-      )
-    )?.id || "",
+    previousAssessmentId:
+      latestByCreatedAt(
+        store.prospectIcpAssessmentSnapshots.filter(
+          (item) =>
+            item.teamId === command.teamId &&
+            item.ownerId === command.ownerId &&
+            item.prospectId === command.prospectId &&
+            item.policyId === policy.id,
+        ),
+      )?.id || "",
     scoringContractVersion: PROSPECT_ICP_SCORING_CONTRACT,
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt
+    createdAt,
   });
   store.prospectIcpAssessmentSnapshots.push(assessment);
   return assessment;
@@ -1066,28 +962,23 @@ function assessIcp(
 
 function reviewIcp(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "review_icp" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "review_icp" }>,
 ) {
   const replay = findReplay(store.prospectIcpAssessmentSnapshots, command);
   if (replay.existing) return replay.existing;
   requireProspect(store, command.teamId, command.prospectId);
-  const source = store.prospectIcpAssessmentSnapshots.find((item) =>
-    item.id === command.assessmentId
-    && item.teamId === command.teamId
-    && item.ownerId === command.ownerId
-    && item.prospectId === command.prospectId
+  const source = store.prospectIcpAssessmentSnapshots.find(
+    (item) =>
+      item.id === command.assessmentId &&
+      item.teamId === command.teamId &&
+      item.ownerId === command.ownerId &&
+      item.prospectId === command.prospectId,
   );
   if (!source) fail("ICP_ASSESSMENT_NOT_FOUND", "ICP 评分快照不存在");
   if (command.decision === "approved" && source.result !== "qualified") {
     fail("ICP_REVIEW_INVALID", "只有合格的 ICP 评估可以批准");
   }
-  const createdAt = iso(
-    command.createdAt || new Date().toISOString(),
-    "创建时间"
-  );
+  const createdAt = iso(command.createdAt || new Date().toISOString(), "创建时间");
   const { recordHash: _sourceRecordHash, ...sourceValue } = source;
   const assessment = finalize("prospect_icp_assessment_snapshot", {
     ...sourceValue,
@@ -1098,34 +989,23 @@ function reviewIcp(
     previousAssessmentId: source.id,
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt
+    createdAt,
   });
   store.prospectIcpAssessmentSnapshots.push(assessment);
   return assessment;
 }
 
-function requireSourceEvidence(
-  store: CrmStore,
-  command: BaseCommand,
-  evidenceId: string
-) {
+function requireSourceEvidence(store: CrmStore, command: BaseCommand, evidenceId: string) {
   return ownerEvidence(store, command, [evidenceId])[0]!;
 }
 
 function addContact(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "add_contact" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "add_contact" }>,
 ) {
   const replay = findReplay(store.prospectContacts, command);
   if (replay.existing) return replay.existing;
-  const { organization } = requireProspect(
-    store,
-    command.teamId,
-    command.prospectId
-  );
+  const { organization } = requireProspect(store, command.teamId, command.prospectId);
   requireSourceEvidence(store, command, command.sourceEvidenceId);
   const name = String(command.name || "").trim();
   const department = String(command.department || "").trim();
@@ -1150,19 +1030,13 @@ function addContact(
     sourceEvidenceId: command.sourceEvidenceId,
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt: iso(
-      command.createdAt || new Date().toISOString(),
-      "创建时间"
-    )
+    createdAt: iso(command.createdAt || new Date().toISOString(), "创建时间"),
   });
   store.prospectContacts.push(contact);
   return contact;
 }
 
-function normalizeChannelValue(
-  channelType: ProspectContactChannelType,
-  value: string
-) {
+function normalizeChannelValue(channelType: ProspectContactChannelType, value: string) {
   const raw = required(value, "联系方式");
   if (channelType === "email") return raw.toLowerCase();
   if (channelType === "phone" || channelType === "whatsapp") {
@@ -1183,31 +1057,25 @@ function normalizeChannelValue(
   }
 }
 
-function ownerContact(
-  store: CrmStore,
-  command: BaseCommand,
-  contactId: string
-) {
-  const contact = store.prospectContacts.find((item) =>
-    item.id === contactId
-    && item.teamId === command.teamId
-    && item.ownerId === command.ownerId
-    && item.prospectId === command.prospectId
+function ownerContact(store: CrmStore, command: BaseCommand, contactId: string) {
+  const contact = store.prospectContacts.find(
+    (item) =>
+      item.id === contactId &&
+      item.teamId === command.teamId &&
+      item.ownerId === command.ownerId &&
+      item.prospectId === command.prospectId,
   );
   if (!contact) fail("CONTACT_NOT_FOUND", "联系人不存在或不可见");
   return contact;
 }
 
-function ownerChannel(
-  store: CrmStore,
-  command: BaseCommand,
-  channelId: string
-) {
-  const channel = store.prospectContactChannels.find((item) =>
-    item.id === channelId
-    && item.teamId === command.teamId
-    && item.ownerId === command.ownerId
-    && item.prospectId === command.prospectId
+function ownerChannel(store: CrmStore, command: BaseCommand, channelId: string) {
+  const channel = store.prospectContactChannels.find(
+    (item) =>
+      item.id === channelId &&
+      item.teamId === command.teamId &&
+      item.ownerId === command.ownerId &&
+      item.prospectId === command.prospectId,
   );
   if (!channel) {
     fail("CONTACT_CHANNEL_NOT_FOUND", "联系方式不存在或不可见");
@@ -1217,10 +1085,7 @@ function ownerChannel(
 
 function addContactChannel(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "add_contact_channel" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "add_contact_channel" }>,
 ) {
   const replay = findReplay(store.prospectContactChannels, command);
   if (replay.existing) return replay.existing;
@@ -1229,17 +1094,18 @@ function addContactChannel(
   const value = normalizeChannelValue(command.channelType, command.value);
   const normalizedValueHash = hmac({
     channelType: command.channelType,
-    value
+    value,
   });
-  const duplicate = store.prospectContactChannels.find((item) =>
-    item.teamId === command.teamId
-    && item.ownerId === command.ownerId
-    && item.organizationId === contact.organizationId
-    // 同一邮箱/号码可能由同公司不同人共用；必须连同 contactId 一起判重，
-    // 否则第二个联系人的渠道会被判重并挂到第一个联系人名下。
-    && item.contactId === contact.id
-    && item.channelType === command.channelType
-    && item.normalizedValueHash === normalizedValueHash
+  const duplicate = store.prospectContactChannels.find(
+    (item) =>
+      item.teamId === command.teamId &&
+      item.ownerId === command.ownerId &&
+      item.organizationId === contact.organizationId &&
+      // 同一邮箱/号码可能由同公司不同人共用；必须连同 contactId 一起判重，
+      // 否则第二个联系人的渠道会被判重并挂到第一个联系人名下。
+      item.contactId === contact.id &&
+      item.channelType === command.channelType &&
+      item.normalizedValueHash === normalizedValueHash,
   );
   if (duplicate) return duplicate;
   const channel = finalize("prospect_contact_channel", {
@@ -1256,10 +1122,7 @@ function addContactChannel(
     acquiredAt: iso(command.acquiredAt, "联系方式取得时间"),
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt: iso(
-      command.createdAt || new Date().toISOString(),
-      "创建时间"
-    )
+    createdAt: iso(command.createdAt || new Date().toISOString(), "创建时间"),
   });
   store.prospectContactChannels.push(channel);
   return channel;
@@ -1267,34 +1130,24 @@ function addContactChannel(
 
 function verifyContactChannel(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "verify_contact_channel" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "verify_contact_channel" }>,
 ) {
-  const replay = findReplay(
-    store.prospectContactVerificationSnapshots,
-    command
-  );
+  const replay = findReplay(store.prospectContactVerificationSnapshots, command);
   if (replay.existing) return replay.existing;
   const channel = ownerChannel(store, command, command.channelId);
   const current = latestByCreatedAt(
-    store.prospectContactVerificationSnapshots.filter((item) =>
-      item.teamId === command.teamId
-      && item.ownerId === command.ownerId
-      && item.channelId === channel.id
-    )
+    store.prospectContactVerificationSnapshots.filter(
+      (item) =>
+        item.teamId === command.teamId &&
+        item.ownerId === command.ownerId &&
+        item.channelId === channel.id,
+    ),
   );
-  const terminal = new Set<ProspectContactVerificationStatus>([
-    "bounced",
-    "opted_out",
-    "invalid"
-  ]);
-  if (current && terminal.has(current.status)
-    && current.status !== command.status) {
+  const terminal = new Set<ProspectContactVerificationStatus>(["bounced", "opted_out", "invalid"]);
+  if (current && terminal.has(current.status) && current.status !== command.status) {
     fail(
       "CONTACT_VERIFICATION_TRANSITION_INVALID",
-      "终止状态的联系方式不能直接恢复，请新建并重新核验"
+      "终止状态的联系方式不能直接恢复，请新建并重新核验",
     );
   }
   const verification = finalize("prospect_contact_verification_snapshot", {
@@ -1313,10 +1166,7 @@ function verifyContactChannel(
     previousVerificationId: current?.id || "",
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt: iso(
-      command.createdAt || new Date().toISOString(),
-      "创建时间"
-    )
+    createdAt: iso(command.createdAt || new Date().toISOString(), "创建时间"),
   });
   store.prospectContactVerificationSnapshots.push(verification);
   return verification;
@@ -1324,56 +1174,41 @@ function verifyContactChannel(
 
 function suppressionScopeKey(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "set_suppression" }
-  >,
-  organizationId: string
+  command: Extract<ProspectQualificationCommand, { kind: "set_suppression" }>,
+  organizationId: string,
 ) {
   if (command.scope === "organization_all") {
     return {
       contactId: "",
       channelId: "",
       channelType: "" as const,
-      rawKey: `organization:${organizationId}:all`
+      rawKey: `organization:${organizationId}:all`,
     };
   }
   if (command.scope === "organization_channel") {
-    const channelType = command.channelType
-      || (command.channelId
-        ? ownerChannel(store, command, command.channelId).channelType
-        : undefined);
+    const channelType =
+      command.channelType ||
+      (command.channelId ? ownerChannel(store, command, command.channelId).channelType : undefined);
     if (!channelType) {
-      fail(
-        "SUPPRESSION_INPUT_INVALID",
-        "企业通道抑制必须指定通道类型"
-      );
+      fail("SUPPRESSION_INPUT_INVALID", "企业通道抑制必须指定通道类型");
     }
     return {
       contactId: "",
       channelId: "",
       channelType,
-      rawKey: `organization:${organizationId}:${channelType}`
+      rawKey: `organization:${organizationId}:${channelType}`,
     };
   }
-  const contact = ownerContact(
-    store,
-    command,
-    required(command.contactId, "联系人")
-  );
+  const contact = ownerContact(store, command, required(command.contactId, "联系人"));
   if (command.scope === "contact_all") {
     return {
       contactId: contact.id,
       channelId: "",
       channelType: "" as const,
-      rawKey: `contact:${contact.id}:all`
+      rawKey: `contact:${contact.id}:all`,
     };
   }
-  const channel = ownerChannel(
-    store,
-    command,
-    required(command.channelId, "联系方式")
-  );
+  const channel = ownerChannel(store, command, required(command.channelId, "联系方式"));
   if (channel.contactId !== contact.id) {
     fail("SUPPRESSION_INPUT_INVALID", "联系方式不属于指定联系人");
   }
@@ -1381,39 +1216,29 @@ function suppressionScopeKey(
     contactId: contact.id,
     channelId: channel.id,
     channelType: channel.channelType,
-    rawKey:
-      `channel:${channel.channelType}:${channel.normalizedValueHash}`
+    rawKey: `channel:${channel.channelType}:${channel.normalizedValueHash}`,
   };
 }
 
 function setSuppression(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "set_suppression" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "set_suppression" }>,
 ) {
   const replay = findReplay(store.prospectSuppressionEvents, command);
   if (replay.existing) return replay.existing;
-  const { organization } = requireProspect(
-    store,
-    command.teamId,
-    command.prospectId
-  );
+  const { organization } = requireProspect(store, command.teamId, command.prospectId);
   const scope = suppressionScopeKey(store, command, organization.id);
   const scopeKeyHash = hmac({
     teamId: command.teamId,
     scope: command.scope,
-    key: scope.rawKey
+    key: scope.rawKey,
   });
   const previous = latestByCreatedAt(
-    store.prospectSuppressionEvents.filter((item) =>
-      item.teamId === command.teamId
-      && item.scopeKeyHash === scopeKeyHash
-    )
+    store.prospectSuppressionEvents.filter(
+      (item) => item.teamId === command.teamId && item.scopeKeyHash === scopeKeyHash,
+    ),
   );
-  if (command.action === "revoked"
-    && (!previous || previous.action !== "imposed")) {
+  if (command.action === "revoked" && (!previous || previous.action !== "imposed")) {
     fail("SUPPRESSION_REVOKE_INVALID", "没有可撤销的有效抑制记录");
   }
   const event = finalize("prospect_suppression_event", {
@@ -1435,10 +1260,7 @@ function setSuppression(
     createdBy: required(command.actorId, "操作人"),
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt: iso(
-      command.createdAt || new Date().toISOString(),
-      "创建时间"
-    )
+    createdAt: iso(command.createdAt || new Date().toISOString(), "创建时间"),
   });
   store.prospectSuppressionEvents.push(event);
   return event;
@@ -1452,16 +1274,17 @@ function latestAssessment(
     prospectId: string;
     campaignId: string;
     campaignVersion: number;
-  }
+  },
 ) {
   return latestByCreatedAt(
-    store.prospectIcpAssessmentSnapshots.filter((item) =>
-      item.teamId === input.teamId
-      && item.ownerId === input.ownerId
-      && item.prospectId === input.prospectId
-      && item.campaignId === input.campaignId
-      && item.campaignVersion === input.campaignVersion
-    )
+    store.prospectIcpAssessmentSnapshots.filter(
+      (item) =>
+        item.teamId === input.teamId &&
+        item.ownerId === input.ownerId &&
+        item.prospectId === input.prospectId &&
+        item.campaignId === input.campaignId &&
+        item.campaignVersion === input.campaignVersion,
+    ),
   );
 }
 
@@ -1473,44 +1296,45 @@ function activeSuppressionHashes(
     contactId: string;
     channel: ProspectContactChannel;
     at: string;
-  }
+  },
 ) {
   const keys = [
     hmac({
       teamId: input.teamId,
       scope: "organization_all",
-      key: `organization:${input.organizationId}:all`
+      key: `organization:${input.organizationId}:all`,
     }),
     hmac({
       teamId: input.teamId,
       scope: "organization_channel",
-      key:
-        `organization:${input.organizationId}:${input.channel.channelType}`
+      key: `organization:${input.organizationId}:${input.channel.channelType}`,
     }),
     hmac({
       teamId: input.teamId,
       scope: "contact_all",
-      key: `contact:${input.contactId}:all`
+      key: `contact:${input.contactId}:all`,
     }),
     hmac({
       teamId: input.teamId,
       scope: "contact_channel",
-      key:
-        `channel:${input.channel.channelType}:`
-        + input.channel.normalizedValueHash
-    })
+      key: `channel:${input.channel.channelType}:` + input.channel.normalizedValueHash,
+    }),
   ];
-  return keys.filter((key) => {
-    const latest = latestByCreatedAt(
-      store.prospectSuppressionEvents.filter((item) =>
-        item.teamId === input.teamId && item.scopeKeyHash === key
-      )
-    );
-    return Boolean(latest
-      && latest.action === "imposed"
-      && latest.effectiveAt <= input.at
-      && !isExpired(latest.expiresAt, input.at));
-  }).sort();
+  return keys
+    .filter((key) => {
+      const latest = latestByCreatedAt(
+        store.prospectSuppressionEvents.filter(
+          (item) => item.teamId === input.teamId && item.scopeKeyHash === key,
+        ),
+      );
+      return Boolean(
+        latest &&
+        latest.action === "imposed" &&
+        latest.effectiveAt <= input.at &&
+        !isExpired(latest.expiresAt, input.at),
+      );
+    })
+    .sort();
 }
 
 function evaluateGateState(
@@ -1523,42 +1347,43 @@ function evaluateGateState(
     campaignVersion: number;
     channelId: string;
     at: string;
-  }
+  },
 ) {
-  const { prospect, organization } = requireProspect(
+  const { prospect, organization } = requireProspect(store, input.teamId, input.prospectId);
+  const channel = ownerChannel(
     store,
-    input.teamId,
-    input.prospectId
+    {
+      ...input,
+      actorId: input.ownerId,
+      idempotencyKey: "gate-evaluation",
+    },
+    input.channelId,
   );
-  const channel = ownerChannel(store, {
-    ...input,
-    actorId: input.ownerId,
-    idempotencyKey: "gate-evaluation"
-  }, input.channelId);
-  const contact = ownerContact(store, {
-    ...input,
-    actorId: input.ownerId,
-    idempotencyKey: "gate-evaluation"
-  }, channel.contactId);
-  const company = latestCompanyVerification(
+  const contact = ownerContact(
     store,
-    input.teamId,
-    input.prospectId
+    {
+      ...input,
+      actorId: input.ownerId,
+      idempotencyKey: "gate-evaluation",
+    },
+    channel.contactId,
   );
+  const company = latestCompanyVerification(store, input.teamId, input.prospectId);
   const assessment = latestAssessment(store, input);
   const verification = latestByCreatedAt(
-    store.prospectContactVerificationSnapshots.filter((item) =>
-      item.teamId === input.teamId
-      && item.ownerId === input.ownerId
-      && item.channelId === channel.id
-    )
+    store.prospectContactVerificationSnapshots.filter(
+      (item) =>
+        item.teamId === input.teamId &&
+        item.ownerId === input.ownerId &&
+        item.channelId === channel.id,
+    ),
   );
   const suppressions = activeSuppressionHashes(store, {
     teamId: input.teamId,
     organizationId: organization.id,
     contactId: contact.id,
     channel,
-    at: input.at
+    at: input.at,
   });
   const blocked = new Set<string>();
   const review = new Set<string>();
@@ -1566,8 +1391,7 @@ function evaluateGateState(
   if (!["active", "converted"].includes(prospect.status)) {
     blocked.add("PROSPECT_NOT_ACTIVE");
   }
-  if (prospect.exclusionMode !== "none"
-    || prospect.queueState === "suppressed") {
+  if (prospect.exclusionMode !== "none" || prospect.queueState === "suppressed") {
     blocked.add("PROSPECT_SUPPRESSED_OR_EXCLUDED");
   }
   if (!company || isExpired(company.validUntil, input.at)) {
@@ -1578,19 +1402,19 @@ function evaluateGateState(
     blocked.add("COMPANY_IDENTITY_CONFLICT");
   } else if (company.status === "unverified") {
     blocked.add("COMPANY_UNVERIFIED");
-  } else if (company.status === "partially_verified"
-    && company.reviewStatus !== "approved") {
+  } else if (company.status === "partially_verified" && company.reviewStatus !== "approved") {
     review.add("COMPANY_REVIEW_REQUIRED");
   }
 
   if (!assessment) {
     review.add("ICP_ASSESSMENT_MISSING");
-  } else if (assessment.result === "blocked"
-    || assessment.result === "not_qualified"
-    || assessment.reviewStatus === "rejected") {
+  } else if (
+    assessment.result === "blocked" ||
+    assessment.result === "not_qualified" ||
+    assessment.reviewStatus === "rejected"
+  ) {
     blocked.add("ICP_NOT_QUALIFIED");
-  } else if (assessment.result !== "qualified"
-    || assessment.reviewStatus !== "approved") {
+  } else if (assessment.result !== "qualified" || assessment.reviewStatus !== "approved") {
     review.add("ICP_REVIEW_REQUIRED");
   }
 
@@ -1605,10 +1429,10 @@ function evaluateGateState(
   if (suppressions.length) blocked.add("SUPPRESSED");
 
   const status = blocked.size
-    ? "blocked" as const
+    ? ("blocked" as const)
     : review.size
-      ? "review_required" as const
-      : "eligible" as const;
+      ? ("review_required" as const)
+      : ("eligible" as const);
   const reasonCodes = [...blocked, ...review].sort();
   const dependencyHash = sha256({
     contract: PROSPECT_QUALIFICATION_CONTRACT,
@@ -1621,21 +1445,15 @@ function evaluateGateState(
       exclusionScope: prospect.exclusionScope,
       exclusionMode: prospect.exclusionMode,
       excludedUntil: prospect.excludedUntil,
-      queueState: prospect.queueState === "suppressed"
-        ? "suppressed"
-        : "not_suppressed"
+      queueState: prospect.queueState === "suppressed" ? "suppressed" : "not_suppressed",
     },
-    company: company
-      ? { id: company.id, recordHash: company.recordHash }
-      : null,
-    assessment: assessment
-      ? { id: assessment.id, recordHash: assessment.recordHash }
-      : null,
+    company: company ? { id: company.id, recordHash: company.recordHash } : null,
+    assessment: assessment ? { id: assessment.id, recordHash: assessment.recordHash } : null,
     channel: { id: channel.id, recordHash: channel.recordHash },
     verification: verification
       ? { id: verification.id, recordHash: verification.recordHash }
       : null,
-    suppressions
+    suppressions,
   });
   return {
     prospect,
@@ -1643,23 +1461,17 @@ function evaluateGateState(
     channel,
     status,
     reasonCodes,
-    dependencyHash
+    dependencyHash,
   };
 }
 
 function evaluateContactability(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "evaluate_contactability" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "evaluate_contactability" }>,
 ) {
   const replay = findReplay(store.prospectContactabilityDecisions, command);
   if (replay.existing) return replay.existing;
-  const createdAt = iso(
-    command.createdAt || new Date().toISOString(),
-    "创建时间"
-  );
+  const createdAt = iso(command.createdAt || new Date().toISOString(), "创建时间");
   const result = evaluateGateState(store, {
     teamId: command.teamId,
     ownerId: command.ownerId,
@@ -1667,7 +1479,7 @@ function evaluateContactability(
     campaignId: command.campaignId,
     campaignVersion: command.campaignVersion,
     channelId: command.channelId,
-    at: createdAt
+    at: createdAt,
   });
   const decision = finalize("prospect_contactability_decision", {
     id: id("pcd"),
@@ -1683,20 +1495,22 @@ function evaluateContactability(
     dependencyHash: result.dependencyHash,
     approvedBy: "",
     approvedAt: "",
-    previousDecisionId: latestByCreatedAt(
-      store.prospectContactabilityDecisions.filter((item) =>
-        item.teamId === command.teamId
-        && item.ownerId === command.ownerId
-        && item.prospectId === command.prospectId
-        && item.campaignId === command.campaignId
-        && item.campaignVersion === command.campaignVersion
-        && item.channelId === command.channelId
-      )
-    )?.id || "",
+    previousDecisionId:
+      latestByCreatedAt(
+        store.prospectContactabilityDecisions.filter(
+          (item) =>
+            item.teamId === command.teamId &&
+            item.ownerId === command.ownerId &&
+            item.prospectId === command.prospectId &&
+            item.campaignId === command.campaignId &&
+            item.campaignVersion === command.campaignVersion &&
+            item.channelId === command.channelId,
+        ),
+      )?.id || "",
     contractVersion: PROSPECT_QUALIFICATION_CONTRACT,
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt
+    createdAt,
   });
   store.prospectContactabilityDecisions.push(decision);
   return decision;
@@ -1704,33 +1518,25 @@ function evaluateContactability(
 
 function approveContactability(
   store: CrmStore,
-  command: Extract<
-    ProspectQualificationCommand,
-    { kind: "approve_contactability" }
-  >
+  command: Extract<ProspectQualificationCommand, { kind: "approve_contactability" }>,
 ) {
   const replay = findReplay(store.prospectContactabilityDecisions, command);
   if (replay.existing) return replay.existing;
-  const source = store.prospectContactabilityDecisions.find((item) =>
-    item.id === command.decisionId
-    && item.teamId === command.teamId
-    && item.ownerId === command.ownerId
-    && item.prospectId === command.prospectId
+  const source = store.prospectContactabilityDecisions.find(
+    (item) =>
+      item.id === command.decisionId &&
+      item.teamId === command.teamId &&
+      item.ownerId === command.ownerId &&
+      item.prospectId === command.prospectId,
   );
   if (!source) fail("CONTACTABILITY_NOT_FOUND", "可联系门禁结论不存在");
   if (source.status !== "eligible") {
     fail("CONTACTABILITY_APPROVAL_INVALID", "只有待人工确认的可联系记录可批准");
   }
   if (source.contractVersion !== PROSPECT_QUALIFICATION_CONTRACT) {
-    fail(
-      "CONTACTABILITY_STALE",
-      "可联系门禁规则版本已升级，请按当前规则重新执行评估后再批准"
-    );
+    fail("CONTACTABILITY_STALE", "可联系门禁规则版本已升级，请按当前规则重新执行评估后再批准");
   }
-  const createdAt = iso(
-    command.createdAt || new Date().toISOString(),
-    "创建时间"
-  );
+  const createdAt = iso(command.createdAt || new Date().toISOString(), "创建时间");
   const current = evaluateGateState(store, {
     teamId: source.teamId,
     ownerId: source.ownerId,
@@ -1738,14 +1544,10 @@ function approveContactability(
     campaignId: source.campaignId,
     campaignVersion: source.campaignVersion,
     channelId: source.channelId,
-    at: createdAt
+    at: createdAt,
   });
-  if (current.status !== "eligible"
-    || current.dependencyHash !== source.dependencyHash) {
-    fail(
-      "CONTACTABILITY_STALE",
-      "资格事实已变化，请重新执行可联系门禁"
-    );
+  if (current.status !== "eligible" || current.dependencyHash !== source.dependencyHash) {
+    fail("CONTACTABILITY_STALE", "资格事实已变化，请重新执行可联系门禁");
   }
   const { recordHash: _sourceRecordHash, ...sourceValue } = source;
   const decision = finalize("prospect_contactability_decision", {
@@ -1757,7 +1559,7 @@ function approveContactability(
     previousDecisionId: source.id,
     idempotencyKeyHash: replay.keyHash,
     requestHash: replay.requestHash,
-    createdAt
+    createdAt,
   });
   store.prospectContactabilityDecisions.push(decision);
   return decision;
@@ -1765,15 +1567,16 @@ function approveContactability(
 
 export function applyProspectQualificationCommand(
   store: CrmStore,
-  command: ProspectQualificationCommand
+  command: ProspectQualificationCommand,
 ): ProspectQualificationCommandResult {
   required(command.teamId, "团队");
   required(command.ownerId, "业务员");
   required(command.actorId, "操作人");
   required(command.prospectId, "候选");
-  const beforeCount = PROSPECT_QUALIFICATION_ARRAYS.reduce((count, key) =>
-    count + store[key].length,
-  0);
+  const beforeCount = PROSPECT_QUALIFICATION_ARRAYS.reduce(
+    (count, key) => count + store[key].length,
+    0,
+  );
   let record: QualificationRecord;
   switch (command.kind) {
     case "amend_candidate_qualification_basis":
@@ -1822,9 +1625,9 @@ export function applyProspectQualificationCommand(
   return {
     kind: command.kind,
     record,
-    replayed: PROSPECT_QUALIFICATION_ARRAYS.reduce((count, key) =>
-      count + store[key].length,
-    0) === beforeCount
+    replayed:
+      PROSPECT_QUALIFICATION_ARRAYS.reduce((count, key) => count + store[key].length, 0) ===
+      beforeCount,
   };
 }
 
@@ -1834,63 +1637,66 @@ export function listOwnerProspectQualification(
     teamId: string;
     ownerId: string;
     prospectId: string;
-  }
+  },
 ) {
   requireProspect(store, input.teamId, input.prospectId);
-  const ownerFilter = <T extends {
-    teamId: string;
-    ownerId: string;
-    prospectId: string;
-  }>(rows: readonly T[]) => rows.filter((item) =>
-    item.teamId === input.teamId
-    && item.ownerId === input.ownerId
-    && item.prospectId === input.prospectId
-  );
+  const ownerFilter = <
+    T extends {
+      teamId: string;
+      ownerId: string;
+      prospectId: string;
+    },
+  >(
+    rows: readonly T[],
+  ) =>
+    rows.filter(
+      (item) =>
+        item.teamId === input.teamId &&
+        item.ownerId === input.ownerId &&
+        item.prospectId === input.prospectId,
+    );
   return {
     evidence: ownerFilter(store.prospectEvidence),
     candidateRevisions: store.prospectCandidateQualificationRevisions.filter(
-      (item) => item.teamId === input.teamId
-        && item.ownerId === input.ownerId
-        && item.prospectId === input.prospectId
+      (item) =>
+        item.teamId === input.teamId &&
+        item.ownerId === input.ownerId &&
+        item.prospectId === input.prospectId,
     ),
-    candidateCheckpoints:
-      store.prospectCandidateQualificationCheckpoints.filter((item) =>
-        item.teamId === input.teamId
-        && item.ownerId === input.ownerId
-        && item.prospectId === input.prospectId
-      ),
-    companyVerification: latestCompanyVerification(
-      store,
-      input.teamId,
-      input.prospectId
-    ) || null,
-    icpPolicies: store.prospectIcpPolicySnapshots.filter((item) =>
-      item.teamId === input.teamId && item.ownerId === input.ownerId
+    candidateCheckpoints: store.prospectCandidateQualificationCheckpoints.filter(
+      (item) =>
+        item.teamId === input.teamId &&
+        item.ownerId === input.ownerId &&
+        item.prospectId === input.prospectId,
+    ),
+    companyVerification: latestCompanyVerification(store, input.teamId, input.prospectId) || null,
+    icpPolicies: store.prospectIcpPolicySnapshots.filter(
+      (item) => item.teamId === input.teamId && item.ownerId === input.ownerId,
     ),
     icpAssessments: ownerFilter(store.prospectIcpAssessmentSnapshots),
     contacts: ownerFilter(store.prospectContacts),
     channels: ownerFilter(store.prospectContactChannels),
-    contactVerifications: ownerFilter(
-      store.prospectContactVerificationSnapshots
-    ),
-    suppressions: store.prospectSuppressionEvents.filter((item) =>
-      item.teamId === input.teamId
-      && item.prospectId === input.prospectId
-      && (item.ownerId === input.ownerId
-        || item.scope.startsWith("organization_"))
-    ).map((item) => item.ownerId === input.ownerId
-      ? item
-      : {
-          id: item.id,
-          scope: item.scope,
-          action: item.action,
-          reasonCode: "SUPPRESSED",
-          effectiveAt: item.effectiveAt,
-          expiresAt: item.expiresAt
-        }),
-    contactabilityDecisions: ownerFilter(
-      store.prospectContactabilityDecisions
-    )
+    contactVerifications: ownerFilter(store.prospectContactVerificationSnapshots),
+    suppressions: store.prospectSuppressionEvents
+      .filter(
+        (item) =>
+          item.teamId === input.teamId &&
+          item.prospectId === input.prospectId &&
+          (item.ownerId === input.ownerId || item.scope.startsWith("organization_")),
+      )
+      .map((item) =>
+        item.ownerId === input.ownerId
+          ? item
+          : {
+              id: item.id,
+              scope: item.scope,
+              action: item.action,
+              reasonCode: "SUPPRESSED",
+              effectiveAt: item.effectiveAt,
+              expiresAt: item.expiresAt,
+            },
+      ),
+    contactabilityDecisions: ownerFilter(store.prospectContactabilityDecisions),
   };
 }
 
@@ -1904,29 +1710,30 @@ export function currentContactabilityDecision(
     campaignVersion: number;
     channelId: string;
     at?: string;
-  }
+  },
 ) {
   const latest = latestByCreatedAt(
-    store.prospectContactabilityDecisions.filter((item) =>
-      item.teamId === input.teamId
-      && item.ownerId === input.ownerId
-      && item.prospectId === input.prospectId
-      && item.campaignId === input.campaignId
-      && item.campaignVersion === input.campaignVersion
-      && item.channelId === input.channelId
-    )
+    store.prospectContactabilityDecisions.filter(
+      (item) =>
+        item.teamId === input.teamId &&
+        item.ownerId === input.ownerId &&
+        item.prospectId === input.prospectId &&
+        item.campaignId === input.campaignId &&
+        item.campaignVersion === input.campaignVersion &&
+        item.channelId === input.channelId,
+    ),
   );
   if (!latest) return null;
   const current = evaluateGateState(store, {
     ...input,
-    at: iso(input.at || new Date().toISOString(), "检查时间")
+    at: iso(input.at || new Date().toISOString(), "检查时间"),
   });
-  const contractChanged = latest.contractVersion
-    !== PROSPECT_QUALIFICATION_CONTRACT;
-  if (!contractChanged
-    && latest.dependencyHash === current.dependencyHash
-    && (latest.status !== "approved_contactable"
-      || current.status === "eligible")) {
+  const contractChanged = latest.contractVersion !== PROSPECT_QUALIFICATION_CONTRACT;
+  if (
+    !contractChanged &&
+    latest.dependencyHash === current.dependencyHash &&
+    (latest.status !== "approved_contactable" || current.status === "eligible")
+  ) {
     return latest;
   }
   return {
@@ -1934,10 +1741,8 @@ export function currentContactabilityDecision(
     status: "stale" as const,
     reasonCodes: normalizeList([
       ...latest.reasonCodes,
-      contractChanged
-        ? "QUALIFICATION_CONTRACT_CHANGED"
-        : "QUALIFICATION_FACTS_CHANGED"
-    ])
+      contractChanged ? "QUALIFICATION_CONTRACT_CHANGED" : "QUALIFICATION_FACTS_CHANGED",
+    ]),
   };
 }
 
@@ -1951,10 +1756,7 @@ export function validateProspectQualificationState(store: CrmStore) {
       }
       seen.add(scopedId);
       const { recordHash: actual, ...withoutHash } = item;
-      if (actual !== recordHash(
-        PROSPECT_QUALIFICATION_RECORD_TYPES[key],
-        withoutHash as never
-      )) {
+      if (actual !== recordHash(PROSPECT_QUALIFICATION_RECORD_TYPES[key], withoutHash as never)) {
         fail("QUALIFICATION_DATA_INTEGRITY", "资格事实摘要校验失败");
       }
       if ("prospectId" in item) {
@@ -1962,15 +1764,12 @@ export function validateProspectQualificationState(store: CrmStore) {
       } else {
         const campaignVersion = store.prospectCampaignVersions.find(
           (version) =>
-            version.teamId === item.teamId
-            && version.campaignId === item.campaignId
-            && version.version === item.campaignVersion
+            version.teamId === item.teamId &&
+            version.campaignId === item.campaignId &&
+            version.version === item.campaignVersion,
         );
         if (!campaignVersion) {
-          fail(
-            "QUALIFICATION_DATA_INTEGRITY",
-            "ICP 规则关联的项目版本不存在"
-          );
+          fail("QUALIFICATION_DATA_INTEGRITY", "ICP 规则关联的项目版本不存在");
         }
       }
       if ("ownerId" in item && !item.ownerId) {

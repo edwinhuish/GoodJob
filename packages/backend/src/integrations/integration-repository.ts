@@ -6,18 +6,37 @@ import {
   assertConnectionScopeInvariant,
   assertConnectionTransition,
   type ConnectionStatus,
-  type IntegrationConnection
+  type IntegrationConnection,
 } from "./integration-types.js";
 
-export interface CreateConnectionInput extends Omit<IntegrationConnection, "revision" | "lastHealthAt" | "lastErrorCode" | "lastErrorMessage" | "serverInfoJson" | "warningMessage" | "createdAt" | "updatedAt" | "disconnectedAt"> {
+export interface CreateConnectionInput extends Omit<
+  IntegrationConnection,
+  | "revision"
+  | "lastHealthAt"
+  | "lastErrorCode"
+  | "lastErrorMessage"
+  | "serverInfoJson"
+  | "warningMessage"
+  | "createdAt"
+  | "updatedAt"
+  | "disconnectedAt"
+> {
   createdAt?: string;
 }
 
 export interface IntegrationRepository {
   createConnection(input: CreateConnectionInput): Promise<IntegrationConnection>;
   getConnection(id: string, scope: DataScope): Promise<IntegrationConnection | null>;
-  listConnections(scope: DataScope, options?: { status?: ConnectionStatus; limit?: number; offset?: number }): Promise<IntegrationConnection[]>;
-  transitionConnection(id: string, scope: DataScope, expectedStatus: ConnectionStatus, nextStatus: ConnectionStatus): Promise<IntegrationConnection>;
+  listConnections(
+    scope: DataScope,
+    options?: { status?: ConnectionStatus; limit?: number; offset?: number },
+  ): Promise<IntegrationConnection[]>;
+  transitionConnection(
+    id: string,
+    scope: DataScope,
+    expectedStatus: ConnectionStatus,
+    nextStatus: ConnectionStatus,
+  ): Promise<IntegrationConnection>;
 }
 
 interface ConnectionRow extends RowDataPacket {
@@ -67,7 +86,7 @@ function mapConnection(row: ConnectionRow): IntegrationConnection {
     warningMessage: row.warning_message || "",
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
-    disconnectedAt: iso(row.disconnected_at)
+    disconnectedAt: iso(row.disconnected_at),
   };
 }
 
@@ -78,13 +97,16 @@ function scopeClause(scope: DataScope, alias = "") {
     if (!scope.teamId) throw new Error("团队数据范围缺少 teamId");
     const ownerIds = [...new Set(scope.ownerIds || [])];
     return ownerIds.length
-      ? { sql: `${prefix}team_id = ? AND ${prefix}owner_id IN (${ownerIds.map(() => "?").join(",")})`, values: [scope.teamId, ...ownerIds] }
+      ? {
+          sql: `${prefix}team_id = ? AND ${prefix}owner_id IN (${ownerIds.map(() => "?").join(",")})`,
+          values: [scope.teamId, ...ownerIds],
+        }
       : { sql: `${prefix}team_id = ?`, values: [scope.teamId] };
   }
   if (!scope.teamId || !scope.ownerId) throw new Error("个人数据范围缺少 teamId 或 ownerId");
   return {
     sql: `${prefix}team_id = ? AND ${prefix}owner_id = ?`,
-    values: [scope.teamId, scope.ownerId]
+    values: [scope.teamId, scope.ownerId],
   };
 }
 
@@ -118,16 +140,26 @@ export class MysqlIntegrationRepository implements IntegrationRepository {
            last_error_message, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, '', '', ?, ?)`,
         [
-          input.id, input.connectorId, input.teamId, input.ownerId, input.scope,
-          input.scopeId, input.status, input.displayName, webhookPublicId, now, now
-        ]
+          input.id,
+          input.connectorId,
+          input.teamId,
+          input.ownerId,
+          input.scope,
+          input.scopeId,
+          input.status,
+          input.displayName,
+          webhookPublicId,
+          now,
+          now,
+        ],
       );
     });
-    const scope: DataScope = input.scope === "platform"
-      ? { type: "platform" }
-      : input.scope === "team"
-        ? { type: "team", teamId: input.teamId }
-        : { type: "personal", teamId: input.teamId, ownerId: input.ownerId };
+    const scope: DataScope =
+      input.scope === "platform"
+        ? { type: "platform" }
+        : input.scope === "team"
+          ? { type: "team", teamId: input.teamId }
+          : { type: "personal", teamId: input.teamId, ownerId: input.ownerId };
     const created = await this.getConnection(input.id, scope);
     if (!created) throw integrationNotFound("连接已创建但无法按当前范围读取");
     return created;
@@ -137,14 +169,14 @@ export class MysqlIntegrationRepository implements IntegrationRepository {
     const scoped = scopeClause(scope);
     const [rows] = await this.pool.query<ConnectionRow[]>(
       `SELECT * FROM integration_connections WHERE id = ? AND ${scoped.sql} LIMIT 1`,
-      [id, ...scoped.values]
+      [id, ...scoped.values],
     );
     return rows[0] ? mapConnection(rows[0]) : null;
   }
 
   async listConnections(
     scope: DataScope,
-    options: { status?: ConnectionStatus; limit?: number; offset?: number } = {}
+    options: { status?: ConnectionStatus; limit?: number; offset?: number } = {},
   ): Promise<IntegrationConnection[]> {
     const scoped = scopeClause(scope);
     const limit = Math.max(1, Math.min(100, Number(options.limit || 50)));
@@ -155,7 +187,7 @@ export class MysqlIntegrationRepository implements IntegrationRepository {
       `SELECT * FROM integration_connections
        WHERE ${scoped.sql}${statusSql}
        ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`,
-      values
+      values,
     );
     return rows.map(mapConnection);
   }
@@ -164,7 +196,7 @@ export class MysqlIntegrationRepository implements IntegrationRepository {
     id: string,
     scope: DataScope,
     expectedStatus: ConnectionStatus,
-    nextStatus: ConnectionStatus
+    nextStatus: ConnectionStatus,
   ): Promise<IntegrationConnection> {
     assertConnectionTransition(expectedStatus, nextStatus);
     const scoped = scopeClause(scope);
@@ -176,7 +208,7 @@ export class MysqlIntegrationRepository implements IntegrationRepository {
          SET connection_status = ?, revision_no = revision_no + 1,
              updated_at = ?, disconnected_at = COALESCE(?, disconnected_at)
          WHERE id = ? AND connection_status = ? AND ${scoped.sql}`,
-        [nextStatus, now, disconnectedAt, id, expectedStatus, ...scoped.values]
+        [nextStatus, now, disconnectedAt, id, expectedStatus, ...scoped.values],
       );
       return result.affectedRows;
     });

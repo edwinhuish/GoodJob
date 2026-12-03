@@ -2,10 +2,29 @@
 import { hostname } from "node:os";
 import { codexCodeModeHost, resolveCodexBinary } from "./codex-adapter.js";
 import { resolveWorkbuddyBinary } from "./workbuddy-adapter.js";
-import { browserServiceConfiguration, isBrowserCdpReady, isBrowserMcpReady, startBrowserService } from "./browser-service.js";
+import {
+  browserServiceConfiguration,
+  isBrowserCdpReady,
+  isBrowserMcpReady,
+  startBrowserService,
+} from "./browser-service.js";
 import { GoodJobRunnerClient } from "./client.js";
-import { loadConfig, normalizeServerUrl, normalizeWorkspace, runnerConfigPath, saveConfig } from "./config.js";
-import { detectCodexVersion, detectWorkbuddyVersion, runnerCliIssue, runnerIdentity, RUNNER_VERSION, runOneClaim, startRunner } from "./runner.js";
+import {
+  loadConfig,
+  normalizeServerUrl,
+  normalizeWorkspace,
+  runnerConfigPath,
+  saveConfig,
+} from "./config.js";
+import {
+  detectCodexVersion,
+  detectWorkbuddyVersion,
+  runnerCliIssue,
+  runnerIdentity,
+  RUNNER_VERSION,
+  runOneClaim,
+  startRunner,
+} from "./runner.js";
 
 function values(args: string[], name: string) {
   const found: string[] = [];
@@ -31,7 +50,10 @@ function usage() {
 
 async function main() {
   const [command = "help", ...args] = process.argv.slice(2);
-  if (["help", "--help", "-h"].includes(command)) { usage(); return; }
+  if (["help", "--help", "-h"].includes(command)) {
+    usage();
+    return;
+  }
   if (command === "pair") {
     const serverUrl = normalizeServerUrl(value(args, "--server"));
     const code = value(args, "--code").trim();
@@ -42,11 +64,23 @@ async function main() {
     if (!identity.codexVersion && !identity.workbuddyVersion) {
       throw new Error("本机未检测到 Codex CLI 或 WorkBuddy CLI，请先安装其中之一");
     }
-    const cliLabel = identity.codexVersion && identity.workbuddyVersion ? "Codex + WorkBuddy" : identity.codexVersion ? "Codex" : "WorkBuddy";
+    const cliLabel =
+      identity.codexVersion && identity.workbuddyVersion
+        ? "Codex + WorkBuddy"
+        : identity.codexVersion
+          ? "Codex"
+          : "WorkBuddy";
     const displayName = value(args, "--name") || `${hostname()} · ${cliLabel}`;
     const client = new GoodJobRunnerClient({ serverUrl });
     const paired = await client.pair({ ...identity, code, displayName });
-    await saveConfig({ serverUrl, runnerId: paired.runner.id, token: paired.token, displayName: paired.runner.displayName, workspaces, createdAt: new Date().toISOString() });
+    await saveConfig({
+      serverUrl,
+      runnerId: paired.runner.id,
+      token: paired.token,
+      displayName: paired.runner.displayName,
+      workspaces,
+      createdAt: new Date().toISOString(),
+    });
     console.log(`配对成功：${paired.runner.displayName}`);
     console.log(`授权目录：${workspaces.join(", ")}`);
     console.log(`配置文件：${runnerConfigPath()}`);
@@ -62,7 +96,10 @@ async function main() {
     const client = new GoodJobRunnerClient({ serverUrl: config.serverUrl, token: config.token });
     // 上报时带上 CLI 故障原因：`goodjob-runner status` 往往就是用户发现"CLI 到底能不能用"时跑的命令，
     // 顺手把结论同步给 CRM，集成中心和新增客户弹窗就能显示同一份原因。
-    const state = await client.heartbeat({ ...(await runnerIdentity(config.workspaces)), lastError: runnerCliIssue() });
+    const state = await client.heartbeat({
+      ...(await runnerIdentity(config.workspaces)),
+      lastError: runnerCliIssue(),
+    });
     console.log(`CRM：${config.serverUrl}`);
     console.log(`设备：${config.displayName}`);
     console.log(`Codex：${codexVersion || "未检测到"}`);
@@ -75,9 +112,13 @@ async function main() {
     if (command === "doctor") {
       const browser = browserServiceConfiguration();
       console.log(`执行文件：${codexBinary}`);
-      console.log(`工具宿主：${codexCodeModeHost(codexBinary) || "缺失（终端与浏览器工具不可用）"}`);
-      console.log(`独立浏览器：${await isBrowserMcpReady(browser) ? "运行中" : "未运行（启动 Runner 后自动运行）"}`);
-      console.log(`独立 Chrome：${await isBrowserCdpReady(browser) ? "运行中" : "未运行"}`);
+      console.log(
+        `工具宿主：${codexCodeModeHost(codexBinary) || "缺失（终端与浏览器工具不可用）"}`,
+      );
+      console.log(
+        `独立浏览器：${(await isBrowserMcpReady(browser)) ? "运行中" : "未运行（启动 Runner 后自动运行）"}`,
+      );
+      console.log(`独立 Chrome：${(await isBrowserCdpReady(browser)) ? "运行中" : "未运行"}`);
       console.log(`浏览器 MCP：${browser.url}`);
       console.log(`Chrome CDP：${browser.cdpUrl}（仅本机）`);
       console.log(`浏览器资料：${browser.dataDir}`);
@@ -88,9 +129,15 @@ async function main() {
   }
   if (command === "once") {
     const identity = await runnerIdentity(config.workspaces);
-    const browserService = identity.capabilities.includes("codex") ? await startBrowserService() : null;
+    const browserService = identity.capabilities.includes("codex")
+      ? await startBrowserService()
+      : null;
     try {
-      console.log(await runOneClaim(config, undefined, browserService?.configuration.url || "") ? "任务执行完成" : "当前没有待执行任务");
+      console.log(
+        (await runOneClaim(config, undefined, browserService?.configuration.url || ""))
+          ? "任务执行完成"
+          : "当前没有待执行任务",
+      );
     } finally {
       await browserService?.stop();
     }

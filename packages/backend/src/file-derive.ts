@@ -9,7 +9,7 @@ import {
   LocalStorageDriver,
   type DeriveKind,
   type MysqlFileRepository,
-  type StoredFile
+  type StoredFile,
 } from "./file-storage.js";
 
 // ---------------------------------------------------------------------------
@@ -42,22 +42,40 @@ const OFFICE_MIMES = new Set([
   // WPS Office 专有格式：扩展名是主要判据，这里补 mime 只是因为上传时的探测会给出这三个值
   "application/x-wps",
   "application/x-wps-et",
-  "application/x-wps-dps"
+  "application/x-wps-dps",
 ]);
 
 // WPS 专有格式（.wps/.et/.dps 等）也在这里：客户用 WPS 做单很常见。
 // 注意 .wps 有歧义——既可能是 WPS Office 也可能是 Microsoft Works，两者 LibreOffice 都有导入器，
 // 但排版保真度不高，所以失败文案要引导用户「另存为 docx」而不是只说失败。
 const OFFICE_EXTS = new Set([
-  "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf",
-  "wps", "wpt", "et", "ett", "dps", "dpt"
+  "doc",
+  "docx",
+  "xls",
+  "xlsx",
+  "ppt",
+  "pptx",
+  "odt",
+  "ods",
+  "odp",
+  "rtf",
+  "wps",
+  "wpt",
+  "et",
+  "ett",
+  "dps",
+  "dpt",
 ]);
 
 /** WPS 自己的二进制格式：LibreOffice 能试，但保真度低，失败时要给出可操作建议 */
 const WPS_NATIVE_EXTS = new Set(["wps", "wpt", "et", "ett", "dps", "dpt"]);
 
 export function fileExt(name: string) {
-  return String(name || "").toLowerCase().match(/\.([a-z0-9]{1,8})$/u)?.[1] || "";
+  return (
+    String(name || "")
+      .toLowerCase()
+      .match(/\.([a-z0-9]{1,8})$/u)?.[1] || ""
+  );
 }
 
 export function isWpsNativeFile(name: string) {
@@ -119,7 +137,11 @@ export function libreOfficeCandidates(): string[] {
     const programFiles = envPath("ProgramFiles") || "C:\\Program Files";
     const programFilesX86 = envPath("ProgramFiles(x86)") || "C:\\Program Files (x86)";
     const localAppData = envPath("LOCALAPPDATA");
-    const bases = [programFiles, programFilesX86, localAppData ? path.join(localAppData, "Programs") : ""];
+    const bases = [
+      programFiles,
+      programFilesX86,
+      localAppData ? path.join(localAppData, "Programs") : "",
+    ];
     for (const base of bases) {
       if (!base) continue;
       list.push(path.join(base, "LibreOffice", "program", "soffice.com"));
@@ -133,10 +155,15 @@ export function libreOfficeCandidates(): string[] {
       // 免管理员密码的装法：解压到用户目录，install 脚本会走这里
       path.join(os.homedir(), "Applications/LibreOffice.app/Contents/MacOS/soffice"),
       "/opt/homebrew/bin/soffice",
-      "/usr/local/bin/soffice"
+      "/usr/local/bin/soffice",
     );
   }
-  list.push("/usr/bin/soffice", "/usr/bin/libreoffice", "/usr/lib/libreoffice/program/soffice", "/snap/bin/libreoffice");
+  list.push(
+    "/usr/bin/soffice",
+    "/usr/bin/libreoffice",
+    "/usr/lib/libreoffice/program/soffice",
+    "/snap/bin/libreoffice",
+  );
   return list;
 }
 
@@ -159,22 +186,45 @@ export function probeDeriveCapabilities(force = false): DeriveCapabilities {
     magick: isMac
       ? ""
       : firstExisting([
-        envPath("GOODJOB_MAGICK_BIN"),
-        "/usr/bin/magick",
-        "/usr/local/bin/magick",
-        "/opt/homebrew/bin/magick",
-        "/usr/bin/convert",
-        isWin ? path.join(envPath("ProgramFiles") || "C:\\Program Files", "ImageMagick-7.1.1-Q16-HDRI", "magick.exe") : ""
-      ]),
+          envPath("GOODJOB_MAGICK_BIN"),
+          "/usr/bin/magick",
+          "/usr/local/bin/magick",
+          "/opt/homebrew/bin/magick",
+          "/usr/bin/convert",
+          isWin
+            ? path.join(
+                envPath("ProgramFiles") || "C:\\Program Files",
+                "ImageMagick-7.1.1-Q16-HDRI",
+                "magick.exe",
+              )
+            : "",
+        ]),
     pdftoppm: firstExisting([
       envPath("GOODJOB_PDFTOPPM"),
       "/opt/homebrew/bin/pdftoppm",
       "/usr/local/bin/pdftoppm",
       "/usr/bin/pdftoppm",
-      isWin ? path.join(envPath("ProgramFiles") || "C:\\Program Files", "poppler", "Library", "bin", "pdftoppm.exe") : "",
-      isWin ? path.join(envPath("ProgramFiles") || "C:\\Program Files", "poppler", "bin", "pdftoppm.exe") : "",
-      isWin && envPath("LOCALAPPDATA") ? path.join(envPath("LOCALAPPDATA"), "poppler", "bin", "pdftoppm.exe") : ""
-    ])
+      isWin
+        ? path.join(
+            envPath("ProgramFiles") || "C:\\Program Files",
+            "poppler",
+            "Library",
+            "bin",
+            "pdftoppm.exe",
+          )
+        : "",
+      isWin
+        ? path.join(
+            envPath("ProgramFiles") || "C:\\Program Files",
+            "poppler",
+            "bin",
+            "pdftoppm.exe",
+          )
+        : "",
+      isWin && envPath("LOCALAPPDATA")
+        ? path.join(envPath("LOCALAPPDATA"), "poppler", "bin", "pdftoppm.exe")
+        : "",
+    ]),
   };
   return cachedCapabilities;
 }
@@ -185,7 +235,9 @@ export interface ImageDecoder {
 }
 
 /** 当前平台上可用的图片编解码器；null = 只能下载原图 */
-export function imageDecoder(caps: DeriveCapabilities = probeDeriveCapabilities()): ImageDecoder | null {
+export function imageDecoder(
+  caps: DeriveCapabilities = probeDeriveCapabilities(),
+): ImageDecoder | null {
   if (caps.sips) return { kind: "sips", bin: caps.sips };
   if (caps.magick) return { kind: "magick", bin: caps.magick };
   return null;
@@ -205,7 +257,7 @@ export function fontConfigFile(): string {
   const candidates = [
     envPath("GOODJOB_FONTCONFIG_FILE"),
     // src 与 dist 都在 packages/backend 下一层，resources 目录恒定相邻
-    path.resolve(moduleDir, "..", "resources", "fontconfig", filename)
+    path.resolve(moduleDir, "..", "resources", "fontconfig", filename),
   ];
   return candidates.find((candidate) => candidate && existsSync(candidate)) || "";
 }
@@ -225,12 +277,18 @@ export function fontConfigEnv(): NodeJS.ProcessEnv {
 
 export function isOfficeFile(mime: string, name: string) {
   if (OFFICE_MIMES.has(mime)) return true;
-  const ext = String(name || "").toLowerCase().match(/\.([a-z0-9]{1,8})$/u)?.[1] || "";
+  const ext =
+    String(name || "")
+      .toLowerCase()
+      .match(/\.([a-z0-9]{1,8})$/u)?.[1] || "";
   return OFFICE_EXTS.has(ext);
 }
 
 export function isHeicFile(mime: string, name: string) {
-  const ext = String(name || "").toLowerCase().match(/\.([a-z0-9]{1,8})$/u)?.[1] || "";
+  const ext =
+    String(name || "")
+      .toLowerCase()
+      .match(/\.([a-z0-9]{1,8})$/u)?.[1] || "";
   return mime === "image/heic" || mime === "image/heif" || ext === "heic" || ext === "heif";
 }
 
@@ -250,17 +308,19 @@ export function previewCapabilityIssue(file: Pick<StoredFile, "mime" | "original
 }
 
 /** 每种文件要产出哪些派生件；带 required 标记的失败才让整体算失败 */
-export function planDerivations(file: Pick<StoredFile, "mime" | "originalName">): Array<{ kind: DeriveKind; required: boolean; ext: string }> {
+export function planDerivations(
+  file: Pick<StoredFile, "mime" | "originalName">,
+): Array<{ kind: DeriveKind; required: boolean; ext: string }> {
   if (isOfficeFile(file.mime, file.originalName)) {
     return [
       { kind: "preview_pdf", required: true, ext: "pdf" },
-      { kind: "thumb", required: false, ext: "jpg" }
+      { kind: "thumb", required: false, ext: "jpg" },
     ];
   }
   if (isHeicFile(file.mime, file.originalName)) {
     return [
       { kind: "image_jpg", required: true, ext: "jpg" },
-      { kind: "thumb", required: false, ext: "jpg" }
+      { kind: "thumb", required: false, ext: "jpg" },
     ];
   }
   if (file.mime === "application/pdf") {
@@ -286,7 +346,7 @@ interface RunResult {
 export function runCommand(
   command: string,
   args: string[],
-  options: { timeoutMs?: number; cwd?: string; env?: NodeJS.ProcessEnv } = {}
+  options: { timeoutMs?: number; cwd?: string; env?: NodeJS.ProcessEnv } = {},
 ): Promise<RunResult> {
   const timeoutMs = options.timeoutMs ?? DERIVE_TIMEOUT_MS;
   const isWin = process.platform === "win32";
@@ -303,10 +363,14 @@ export function runCommand(
         windowsHide: true,
         stdio: ["ignore", "ignore", "pipe"],
         cwd: options.cwd,
-        env: { ...process.env, ...(options.env || {}) }
+        env: { ...process.env, ...(options.env || {}) },
       });
     } catch (error) {
-      resolve({ code: null, timedOut: false, stderr: error instanceof Error ? error.message : "启动失败" });
+      resolve({
+        code: null,
+        timedOut: false,
+        stderr: error instanceof Error ? error.message : "启动失败",
+      });
       return;
     }
 
@@ -317,9 +381,16 @@ export function runCommand(
       if (isWin) {
         // /T = 连子进程一起杀，/F = 强制；不这么做 soffice.bin 会一直攥着 profile 锁
         try {
-          spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }).on("error", () => undefined);
+          spawn("taskkill", ["/pid", String(pid), "/T", "/F"], {
+            windowsHide: true,
+            stdio: "ignore",
+          }).on("error", () => undefined);
         } catch {
-          try { child.kill(); } catch { /* 已经没了 */ }
+          try {
+            child.kill();
+          } catch {
+            /* 已经没了 */
+          }
         }
         return;
       }
@@ -354,7 +425,8 @@ export function runCommand(
 }
 
 export function shortError(result: RunResult, fallback: string) {
-  if (result.timedOut) return `${fallback}：超过 ${Math.round(DERIVE_TIMEOUT_MS / 1000)} 秒未完成，已强制结束`;
+  if (result.timedOut)
+    return `${fallback}：超过 ${Math.round(DERIVE_TIMEOUT_MS / 1000)} 秒未完成，已强制结束`;
   // 外部工具的 stderr 只写日志，不拼进用户可见文案：sips 报的是 "Try 'sips --help' for help"，
   // soffice 报的是 Java/profile 路径，业务用户看了等于没说，还顺带暴露部署细节。
   if (result.stderr) console.error(`[file-derive] ${fallback}：${result.stderr.slice(0, 500)}`);
@@ -397,7 +469,7 @@ export class DeriveQueue {
       running: this.running.size,
       capabilities: probeDeriveCapabilities(),
       // 没注入字体配置时，Office 转出来的 PDF 会丢中文，所以要让设置页看得见
-      fontconfig: fontConfigEnv().FONTCONFIG_FILE || ""
+      fontconfig: fontConfigEnv().FONTCONFIG_FILE || "",
     };
   }
 
@@ -463,11 +535,21 @@ export class DeriveQueue {
       for (const plan of kinds) {
         try {
           await this.buildDerivative(file, plan.kind, plan.ext);
-          await repository.upsertDerivative({ fileId: file.id, kind: plan.kind, status: "ready", storageKey: derivativeKey(file, plan.kind, plan.ext) });
+          await repository.upsertDerivative({
+            fileId: file.id,
+            kind: plan.kind,
+            status: "ready",
+            storageKey: derivativeKey(file, plan.kind, plan.ext),
+          });
         } catch (error) {
           const message = error instanceof Error ? error.message : "转换失败";
           if (plan.required) failures.push(message);
-          await repository.upsertDerivative({ fileId: file.id, kind: plan.kind, status: "failed", error: message });
+          await repository.upsertDerivative({
+            fileId: file.id,
+            kind: plan.kind,
+            status: "failed",
+            error: message,
+          });
         }
       }
       if (failures.length) await repository.markDeriveStatus(file.id, "failed", failures[0]);
@@ -486,7 +568,10 @@ export class DeriveQueue {
     const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), "gj-derive-"));
     // 送给转换器的临时文件后缀要按**内容**纠正，不能只看原始后缀：
     // WPS 常见把 OOXML 存成 .doc/.wps/.et，若按后缀解析，LibreOffice 会当 97-2003 老格式处理而失败。
-    const sourcePath = path.join(workDir, `source${conversionExtension(source, file.originalName)}`);
+    const sourcePath = path.join(
+      workDir,
+      `source${conversionExtension(source, file.originalName)}`,
+    );
     await fsp.writeFile(sourcePath, source);
     try {
       let produced: Buffer | null = null;
@@ -501,7 +586,12 @@ export class DeriveQueue {
         if (isOfficeFile(file.mime, file.originalName)) {
           // Office 的缩略图从刚转出来的 PDF 取第一页，避免再让 soffice 跑一次
           if (!caps.libreoffice) throw new Error("服务器缺少 Office 转换组件，暂时不能生成缩略图");
-          const pdf = await this.convertWithLibreOffice(caps.libreoffice, sourcePath, workDir, "pdf");
+          const pdf = await this.convertWithLibreOffice(
+            caps.libreoffice,
+            sourcePath,
+            workDir,
+            "pdf",
+          );
           const pdfPath = path.join(workDir, "source.pdf");
           await fsp.writeFile(pdfPath, pdf);
           produced = await this.pdfThumb(caps, pdfPath, workDir);
@@ -510,7 +600,9 @@ export class DeriveQueue {
         } else {
           const decoder = imageDecoder(caps);
           if (!decoder) throw new Error("缺少图片处理组件，无法生成缩略图");
-          produced = await this.convertImage(decoder, sourcePath, path.join(workDir, "thumb.jpg"), { maxSize: DERIVE_THUMB_SIZE });
+          produced = await this.convertImage(decoder, sourcePath, path.join(workDir, "thumb.jpg"), {
+            maxSize: DERIVE_THUMB_SIZE,
+          });
         }
       } else {
         throw new Error("暂不支持该派生类型");
@@ -528,7 +620,12 @@ export class DeriveQueue {
     }
   }
 
-  private async convertWithLibreOffice(binary: string, sourcePath: string, workDir: string, target: "pdf") {
+  private async convertWithLibreOffice(
+    binary: string,
+    sourcePath: string,
+    workDir: string,
+    target: "pdf",
+  ) {
     // soffice 要独占用户 profile：把它指到临时目录，避免和桌面端 LibreOffice 抢锁。
     // 这里必须用 pathToFileURL：Windows 的 profileDir 是 `C:\Users\...`，直接拼 `file://C:\...`
     // 不是合法 URL，soffice 会静默忽略该参数，于是去抢用户桌面版的 profile 锁而转换失败。
@@ -547,21 +644,28 @@ export class DeriveQueue {
         target,
         "--outdir",
         workDir,
-        sourcePath
+        sourcePath,
       ],
-      { timeoutMs: DERIVE_TIMEOUT_MS, cwd: workDir, env: fontConfigEnv() }
+      { timeoutMs: DERIVE_TIMEOUT_MS, cwd: workDir, env: fontConfigEnv() },
     );
     if (result.timedOut) throw new Error(shortError(result, "Office 转 PDF 超时"));
     if (result.code !== 0) {
       // WPS 专有格式转换失败时，用户真正该做的是「另存为 OOXML 再传」，别只丢一句失败
-      throw new Error(isWpsNativeFile(sourcePath) ? WPS_NATIVE_HINT : shortError(result, "Office 转 PDF 失败"));
+      throw new Error(
+        isWpsNativeFile(sourcePath) ? WPS_NATIVE_HINT : shortError(result, "Office 转 PDF 失败"),
+      );
     }
-    const produced = path.join(workDir, `${path.basename(sourcePath, path.extname(sourcePath))}.pdf`);
+    const produced = path.join(
+      workDir,
+      `${path.basename(sourcePath, path.extname(sourcePath))}.pdf`,
+    );
     const buffer = await fsp.readFile(produced).catch(() => null);
     if (!buffer) {
-      throw new Error(isWpsNativeFile(sourcePath)
-        ? WPS_NATIVE_HINT
-        : "转换没有产出 PDF，源文件可能已损坏，可下载原件确认");
+      throw new Error(
+        isWpsNativeFile(sourcePath)
+          ? WPS_NATIVE_HINT
+          : "转换没有产出 PDF，源文件可能已损坏，可下载原件确认",
+      );
     }
     return buffer;
   }
@@ -572,18 +676,34 @@ export class DeriveQueue {
    * sips 是 `-s format jpeg -Z 900 in --out out`，IM 是 `in -resize 900x900 -quality 82 out`。
    * 混用会「探测到能力、每次调用都失败」，这类错比没装更难查。
    */
-  private async convertImage(decoder: ImageDecoder, sourcePath: string, outPath: string, options: { maxSize?: number } = {}) {
-    const args = decoder.kind === "sips"
-      ? [
-        ...(options.maxSize ? ["-Z", String(options.maxSize)] : []),
-        "-s", "format", "jpeg", "-s", "formatOptions", "82", sourcePath, "--out", outPath
-      ]
-      : [
-        // `>` 前缀表示「只在超过时缩小」，否则小图会被放大糊掉
-        ...(options.maxSize ? ["-resize", `${options.maxSize}x${options.maxSize}>`] : []),
-        "-quality", "82",
-        sourcePath, outPath
-      ];
+  private async convertImage(
+    decoder: ImageDecoder,
+    sourcePath: string,
+    outPath: string,
+    options: { maxSize?: number } = {},
+  ) {
+    const args =
+      decoder.kind === "sips"
+        ? [
+            ...(options.maxSize ? ["-Z", String(options.maxSize)] : []),
+            "-s",
+            "format",
+            "jpeg",
+            "-s",
+            "formatOptions",
+            "82",
+            sourcePath,
+            "--out",
+            outPath,
+          ]
+        : [
+            // `>` 前缀表示「只在超过时缩小」，否则小图会被放大糊掉
+            ...(options.maxSize ? ["-resize", `${options.maxSize}x${options.maxSize}>`] : []),
+            "-quality",
+            "82",
+            sourcePath,
+            outPath,
+          ];
     const result = await runCommand(decoder.bin, args, { timeoutMs: 20_000 });
     if (result.code !== 0) throw new Error(shortError(result, "图片转换失败"));
     const buffer = await fsp.readFile(outPath).catch(() => null);
@@ -599,8 +719,20 @@ export class DeriveQueue {
       const outPath = path.join(workDir, "pdf-thumb.jpg");
       const result = await runCommand(
         caps.sips,
-        ["-s", "format", "jpeg", "-s", "formatOptions", "82", "-Z", String(DERIVE_THUMB_SIZE), pdfPath, "--out", outPath],
-        { timeoutMs: 20_000 }
+        [
+          "-s",
+          "format",
+          "jpeg",
+          "-s",
+          "formatOptions",
+          "82",
+          "-Z",
+          String(DERIVE_THUMB_SIZE),
+          pdfPath,
+          "--out",
+          outPath,
+        ],
+        { timeoutMs: 20_000 },
       );
       if (result.code === 0) {
         const produced = await fsp.readFile(outPath).catch(() => null);
@@ -614,10 +746,12 @@ export class DeriveQueue {
       const result = await runCommand(
         caps.pdftoppm,
         ["-jpeg", "-f", "1", "-l", "1", "-scale-to", String(DERIVE_THUMB_SIZE), pdfPath, prefix],
-        { timeoutMs: 20_000 }
+        { timeoutMs: 20_000 },
       );
       if (result.code === 0) {
-        const produced = await fsp.readFile(`${prefix}-1.jpg`).catch(() => null) || await fsp.readFile(`${prefix}-01.jpg`).catch(() => null);
+        const produced =
+          (await fsp.readFile(`${prefix}-1.jpg`).catch(() => null)) ||
+          (await fsp.readFile(`${prefix}-01.jpg`).catch(() => null));
         if (produced) return produced;
       }
     }
@@ -627,9 +761,23 @@ export class DeriveQueue {
       const outPath = path.join(workDir, "im-thumb.jpg");
       const result = await runCommand(
         caps.magick,
-        ["-density", "120", `${pdfPath}[0]`, "-background", "white", "-alpha", "remove", "-alpha", "off",
-          "-resize", `${DERIVE_THUMB_SIZE}x${DERIVE_THUMB_SIZE}>`, "-quality", "82", outPath],
-        { timeoutMs: 20_000 }
+        [
+          "-density",
+          "120",
+          `${pdfPath}[0]`,
+          "-background",
+          "white",
+          "-alpha",
+          "remove",
+          "-alpha",
+          "off",
+          "-resize",
+          `${DERIVE_THUMB_SIZE}x${DERIVE_THUMB_SIZE}>`,
+          "-quality",
+          "82",
+          outPath,
+        ],
+        { timeoutMs: 20_000 },
       );
       if (result.code === 0) {
         const produced = await fsp.readFile(outPath).catch(() => null);
@@ -638,9 +786,13 @@ export class DeriveQueue {
     }
     if (caps.qlmanage) {
       // macOS 兜底：QuickLook 能出第一页 PNG（多页缩略图需要 poppler，未装就只能一页）
-      const result = await runCommand(caps.qlmanage, ["-t", "-s", String(DERIVE_THUMB_SIZE), "-o", workDir, pdfPath], {
-        timeoutMs: 20_000
-      });
+      const result = await runCommand(
+        caps.qlmanage,
+        ["-t", "-s", String(DERIVE_THUMB_SIZE), "-o", workDir, pdfPath],
+        {
+          timeoutMs: 20_000,
+        },
+      );
       if (result.code !== 0) throw new Error(shortError(result, "PDF 缩略图生成失败"));
       const name = `${path.basename(pdfPath)}.png`;
       const produced = await fsp.readFile(path.join(workDir, name)).catch(() => null);

@@ -6,10 +6,22 @@
  */
 import { activateNavView, closeModal, confirmAction, openModal, state } from "../prototype-api";
 import {
-  type CommissionCalculation, type CommissionItem, type CommissionOwner, type CommissionProduct, type CommissionRule,
-  type Customer, type CustomsDocument, type CustomsGenerationSource, type Deal, type DealEvent, type DealItem,
-  type DealRecommendation, type DocumentLetterhead, type MonthlySalesRecord, type TradeDocument,
-  type TradeDocumentItem
+  type CommissionCalculation,
+  type CommissionItem,
+  type CommissionOwner,
+  type CommissionProduct,
+  type CommissionRule,
+  type Customer,
+  type CustomsDocument,
+  type CustomsGenerationSource,
+  type Deal,
+  type DealEvent,
+  type DealItem,
+  type DealRecommendation,
+  type DocumentLetterhead,
+  type MonthlySalesRecord,
+  type TradeDocument,
+  type TradeDocumentItem,
 } from "./models";
 import { refreshDashboardOnly } from "./dashboard";
 import { badge, cookieValue, currencyAmount, escapeHtml, qs, qsa } from "./shared";
@@ -19,45 +31,65 @@ import { api, setButtonPending, toast } from "./ui";
 import { customerDocumentName } from "./leads";
 import { renderCommission } from "./commission";
 import {
-  defaultTradeDocument, documentTypeLabel, fillDocumentEditor, formatDocumentTableMoney, openQuoteHistoryForDeal,
-  todayDateInput
+  defaultTradeDocument,
+  documentTypeLabel,
+  fillDocumentEditor,
+  formatDocumentTableMoney,
+  openQuoteHistoryForDeal,
+  todayDateInput,
 } from "./trade-documents";
 import { openOrderDetail } from "./orders";
 import {
-  ensurePackagingPlansLoaded, openPackagingPlanPicker, packagingPlanById, packagingPlanHoverBadge,
-  packagingPlanItemsTable
+  ensurePackagingPlansLoaded,
+  openPackagingPlanPicker,
+  packagingPlanById,
+  packagingPlanHoverBadge,
+  packagingPlanItemsTable,
 } from "./packaging-plans";
 import { packagingPlanSummary } from "./models";
 
 export function renderPipeline(deals: Deal[]) {
   const strip = qs<HTMLElement>("#pipeline .pipeline-strip");
   if (!strip) return;
-  const activeDeals = deals.filter((deal) => !deal.archivedAt && deal.stage !== "成交" && deal.stage !== "丢单");
+  const activeDeals = deals.filter(
+    (deal) => !deal.archivedAt && deal.stage !== "成交" && deal.stage !== "丢单",
+  );
   const stages = ["询盘", "已联系", "已报价", "样品", "谈判"];
   if (!stages.includes(state.pipelineStageFilter)) state.pipelineStageFilter = stages[0];
   const today = todayDateInput();
   const filtered = activeDeals.filter((deal) => {
     const customer = state.customers.find((item) => item.id === deal.customerId);
-    const haystack = `${deal.title} ${dealProductsText(deal)} ${customer?.company || ""} ${customer?.companyFullName || ""} ${customer?.id || ""}`.toLowerCase();
-    if (state.pipelineSearch && !haystack.includes(state.pipelineSearch.toLowerCase())) return false;
-    if (state.pipelineDueFilter === "overdue") return Boolean(deal.nextActionAt && deal.nextActionAt < today);
+    const haystack =
+      `${deal.title} ${dealProductsText(deal)} ${customer?.company || ""} ${customer?.companyFullName || ""} ${customer?.id || ""}`.toLowerCase();
+    if (state.pipelineSearch && !haystack.includes(state.pipelineSearch.toLowerCase()))
+      return false;
+    if (state.pipelineDueFilter === "overdue")
+      return Boolean(deal.nextActionAt && deal.nextActionAt < today);
     if (state.pipelineDueFilter === "today") return deal.nextActionAt === today;
-    if (state.pipelineDueFilter === "future") return Boolean(deal.nextActionAt && deal.nextActionAt > today);
+    if (state.pipelineDueFilter === "future")
+      return Boolean(deal.nextActionAt && deal.nextActionAt > today);
     return true;
   });
   renderPipelineSummary(activeDeals);
   renderPipelineStageTabs(stages, filtered);
-  strip.innerHTML = stages.map((stage) => {
-    const stageDeals = filtered.filter((deal) => deal.stage === stage);
-    const stageAmount = stageDeals.reduce((sum, deal) => sum + deal.amount, 0);
-    const overdue = stageDeals.filter((deal) => deal.nextActionAt && deal.nextActionAt < today).length;
-    return `<section class="stage ${stage === state.pipelineStageFilter ? "mobile-active" : ""}" data-pipeline-stage="${stage}" aria-label="${stage}阶段">
+  strip.innerHTML = stages
+    .map((stage) => {
+      const stageDeals = filtered.filter((deal) => deal.stage === stage);
+      const stageAmount = stageDeals.reduce((sum, deal) => sum + deal.amount, 0);
+      const overdue = stageDeals.filter(
+        (deal) => deal.nextActionAt && deal.nextActionAt < today,
+      ).length;
+      return `<section class="stage ${stage === state.pipelineStageFilter ? "mobile-active" : ""}" data-pipeline-stage="${stage}" aria-label="${stage}阶段">
       <div class="stage-head"><span class="stage-head-main"><b>${stage}</b><small>${stageDeals.length} 个 · ${dealMoney(stageAmount, stageDeals[0]?.currency || "USD")}${overdue ? ` · ${overdue} 个逾期` : ""}</small></span><b>${stageDeals.length}</b></div>
-      ${stageDeals.map((deal) => {
-      const customer = state.customers.find((item) => item.id === deal.customerId);
-      const isOverdue = Boolean(deal.nextActionAt && deal.nextActionAt < today);
-      const hasDocument = state.tradeDocuments.some((document) => document.dealId === deal.id);
-      return `<article class="deal" data-deal-id="${escapeHtml(deal.id)}" tabindex="0">
+      ${
+        stageDeals
+          .map((deal) => {
+            const customer = state.customers.find((item) => item.id === deal.customerId);
+            const isOverdue = Boolean(deal.nextActionAt && deal.nextActionAt < today);
+            const hasDocument = state.tradeDocuments.some(
+              (document) => document.dealId === deal.id,
+            );
+            return `<article class="deal" data-deal-id="${escapeHtml(deal.id)}" tabindex="0">
         <b>${escapeHtml(deal.title)}</b>
         <span class="deal-customer">${escapeHtml(customer?.company || "客户待确认")} · ${escapeHtml(customer?.country || "未知国家")}</span>
         <span class="deal-product">${escapeHtml(dealItemsSummary(deal))}</span>
@@ -78,9 +110,12 @@ export function renderPipeline(deals: Deal[]) {
           </div>
         </div>
       </article>`;
-    }).join("") || `<div class="deal-empty">当前阶段暂无匹配商机</div>`}
+          })
+          .join("") || `<div class="deal-empty">当前阶段暂无匹配商机</div>`
+      }
     </section>`;
-  }).join("");
+    })
+    .join("");
   qsa<HTMLElement>(".deal[data-deal-id]", strip).forEach((card) => {
     const open = () => openDealDrawer(card.dataset.dealId || "");
     card.addEventListener("click", (event) => {
@@ -92,25 +127,53 @@ export function renderPipeline(deals: Deal[]) {
     });
   });
   qsa<HTMLButtonElement>("[data-record-deal]", strip).forEach((button) => {
-    button.addEventListener("click", () => openDealEventModal(button.closest<HTMLElement>(".deal")?.dataset.dealId || ""));
+    button.addEventListener("click", () =>
+      openDealEventModal(button.closest<HTMLElement>(".deal")?.dataset.dealId || ""),
+    );
   });
   qsa<HTMLButtonElement>("[data-copy-deal]", strip).forEach((button) => {
-    button.addEventListener("click", (event) => void duplicateDeal(button.closest<HTMLElement>(".deal")?.dataset.dealId || "", event.currentTarget as HTMLButtonElement));
+    button.addEventListener(
+      "click",
+      (event) =>
+        void duplicateDeal(
+          button.closest<HTMLElement>(".deal")?.dataset.dealId || "",
+          event.currentTarget as HTMLButtonElement,
+        ),
+    );
   });
   qsa<HTMLButtonElement>("[data-print-deal-document]", strip).forEach((button) => {
-    button.addEventListener("click", () => void printDealDocument(button.closest<HTMLElement>(".deal")?.dataset.dealId || ""));
+    button.addEventListener(
+      "click",
+      () => void printDealDocument(button.closest<HTMLElement>(".deal")?.dataset.dealId || ""),
+    );
   });
   qsa<HTMLButtonElement>("[data-generate-deal-quotation]", strip).forEach((button) => {
-    button.addEventListener("click", () => void printDealDocument(button.closest<HTMLElement>(".deal")?.dataset.dealId || "", "QUOTATION"));
+    button.addEventListener(
+      "click",
+      () =>
+        void printDealDocument(
+          button.closest<HTMLElement>(".deal")?.dataset.dealId || "",
+          "QUOTATION",
+        ),
+    );
   });
   qsa<HTMLButtonElement>("[data-generate-customs]", strip).forEach((button) => {
-    button.addEventListener("click", () => void generateCustomsDocument(button.closest<HTMLElement>(".deal")?.dataset.dealId || ""));
+    button.addEventListener(
+      "click",
+      () =>
+        void generateCustomsDocument(button.closest<HTMLElement>(".deal")?.dataset.dealId || ""),
+    );
   });
   qsa<HTMLButtonElement>("[data-move-deal]", strip).forEach((button) => {
-    button.addEventListener("click", () => openDealStageModal(button.closest<HTMLElement>(".deal")?.dataset.dealId || ""));
+    button.addEventListener("click", () =>
+      openDealStageModal(button.closest<HTMLElement>(".deal")?.dataset.dealId || ""),
+    );
   });
   qsa<HTMLButtonElement>("[data-lost-deal]", strip).forEach((button) => {
-    button.addEventListener("click", () => void markDealLost(button.closest<HTMLElement>(".deal")?.dataset.dealId || ""));
+    button.addEventListener(
+      "click",
+      () => void markDealLost(button.closest<HTMLElement>(".deal")?.dataset.dealId || ""),
+    );
   });
 }
 
@@ -126,7 +189,9 @@ function renderPipelineSummary(activeDeals: Deal[]) {
   const box = qs<HTMLElement>("#pipelineSummary");
   if (!box) return;
   const today = todayDateInput();
-  const overdue = activeDeals.filter((deal) => deal.nextActionAt && deal.nextActionAt < today).length;
+  const overdue = activeDeals.filter(
+    (deal) => deal.nextActionAt && deal.nextActionAt < today,
+  ).length;
   const todayCount = activeDeals.filter((deal) => deal.nextActionAt === today).length;
   const missing = activeDeals.filter((deal) => !deal.nextActionAt || !deal.expectedCloseAt).length;
   const currencies = [...new Set(activeDeals.map((deal) => deal.currency || "USD"))];
@@ -137,20 +202,50 @@ function renderPipelineSummary(activeDeals: Deal[]) {
     : String(currencies.length);
   const amountUnit = singleCurrency ? currencies[0] : "种币种";
   const amountNote = singleCurrency
-    ? (missing ? `${missing} 个日期待补齐` : "日期完整")
+    ? missing
+      ? `${missing} 个日期待补齐`
+      : "日期完整"
     : `分币种查看 · ${missing ? `${missing} 个日期待补齐` : "日期完整"}`;
   box.innerHTML = [
-    { label: "活跃商机", value: String(activeDeals.length), unit: "个", note: "仅含待推进五阶段", tone: "" },
-    { label: "动作逾期", value: String(overdue), unit: "个", note: overdue ? "优先处理已过期承诺" : "暂无逾期动作", tone: overdue ? "is-alert" : "" },
-    { label: "今天到期", value: String(todayCount), unit: "个", note: "今天应完成的下一动作", tone: todayCount ? "is-brand" : "" },
-    { label: "在手金额", value: amountValue, unit: amountUnit, note: amountNote, tone: "" }
-  ].map(({ label, value, unit, note, tone }) => `<div class="pipeline-summary-item ${tone}"><span>${label}</span><b>${value}${unit ? `<em>${unit}</em>` : ""}</b><small>${note}</small></div>`).join("");
+    {
+      label: "活跃商机",
+      value: String(activeDeals.length),
+      unit: "个",
+      note: "仅含待推进五阶段",
+      tone: "",
+    },
+    {
+      label: "动作逾期",
+      value: String(overdue),
+      unit: "个",
+      note: overdue ? "优先处理已过期承诺" : "暂无逾期动作",
+      tone: overdue ? "is-alert" : "",
+    },
+    {
+      label: "今天到期",
+      value: String(todayCount),
+      unit: "个",
+      note: "今天应完成的下一动作",
+      tone: todayCount ? "is-brand" : "",
+    },
+    { label: "在手金额", value: amountValue, unit: amountUnit, note: amountNote, tone: "" },
+  ]
+    .map(
+      ({ label, value, unit, note, tone }) =>
+        `<div class="pipeline-summary-item ${tone}"><span>${label}</span><b>${value}${unit ? `<em>${unit}</em>` : ""}</b><small>${note}</small></div>`,
+    )
+    .join("");
 }
 
 function renderPipelineStageTabs(stages: string[], deals: Deal[]) {
   const box = qs<HTMLElement>("#pipelineStageTabs");
   if (!box) return;
-  box.innerHTML = stages.map((stage) => `<button type="button" class="${stage === state.pipelineStageFilter ? "active" : ""}" data-pipeline-stage-tab="${stage}">${stage} ${deals.filter((deal) => deal.stage === stage).length}</button>`).join("");
+  box.innerHTML = stages
+    .map(
+      (stage) =>
+        `<button type="button" class="${stage === state.pipelineStageFilter ? "active" : ""}" data-pipeline-stage-tab="${stage}">${stage} ${deals.filter((deal) => deal.stage === stage).length}</button>`,
+    )
+    .join("");
   qsa<HTMLButtonElement>("[data-pipeline-stage-tab]", box).forEach((button) => {
     button.addEventListener("click", () => {
       state.pipelineStageFilter = button.dataset.pipelineStageTab || stages[0];
@@ -164,38 +259,67 @@ export function controlledDocumentImageUrl(value: string | undefined) {
   return /^\/uploads\/[A-Za-z0-9._-]+\.(?:png|jpe?g)$/i.test(imageUrl) ? imageUrl : "";
 }
 
-function sellerProfileMatchScore(profile: DocumentLetterhead, customer: Customer | undefined, currency: string, type: TradeDocument["type"]) {
+function sellerProfileMatchScore(
+  profile: DocumentLetterhead,
+  customer: Customer | undefined,
+  currency: string,
+  type: TradeDocument["type"],
+) {
   if (!profile.enabled) return -1;
   const normalize = (value: string) => value.trim().toLocaleLowerCase();
   const country = normalize(customer?.country || "");
   const countries = (profile.matchCountries || []).map(normalize).filter(Boolean);
-  const currencies = (profile.matchCurrencies || []).map((value) => value.trim().toUpperCase()).filter(Boolean);
+  const currencies = (profile.matchCurrencies || [])
+    .map((value) => value.trim().toUpperCase())
+    .filter(Boolean);
   const documentTypes = profile.matchDocumentTypes || [];
   if (countries.length && !countries.includes(country)) return -1;
   if (currencies.length && !currencies.includes(currency.trim().toUpperCase())) return -1;
   if (documentTypes.length && !documentTypes.includes(type)) return -1;
-  return (countries.length ? 1000 : 0)
-    + (currencies.length ? 200 : 0)
-    + (documentTypes.length ? 50 : 0)
-    + Math.max(0, Math.min(100, profile.matchPriority || 0))
-    + (profile.isDefault ? 1 : 0);
+  return (
+    (countries.length ? 1000 : 0) +
+    (currencies.length ? 200 : 0) +
+    (documentTypes.length ? 50 : 0) +
+    Math.max(0, Math.min(100, profile.matchPriority || 0)) +
+    (profile.isDefault ? 1 : 0)
+  );
 }
 
-export function matchedSellerProfile(customer: Customer | undefined, currency: string, type: TradeDocument["type"], explicitId = "", sellerName = "") {
+export function matchedSellerProfile(
+  customer: Customer | undefined,
+  currency: string,
+  type: TradeDocument["type"],
+  explicitId = "",
+  sellerName = "",
+) {
   const available = state.documentAssets.letterheads.filter((item) => item.enabled);
   if (explicitId) return available.find((item) => item.id === explicitId);
-  const normalizedSeller = sellerName.trim().toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const normalizedSeller = sellerName
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "");
   if (normalizedSeller) {
-    const namedProfile = available.find((item) => item.companyName.trim().toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") === normalizedSeller);
+    const namedProfile = available.find(
+      (item) =>
+        item.companyName
+          .trim()
+          .toLocaleLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, "") === normalizedSeller,
+    );
     if (namedProfile) return namedProfile;
   }
   return available
     .map((item) => ({ item, score: sellerProfileMatchScore(item, customer, currency, type) }))
     .filter((entry) => entry.score >= 0)
-    .sort((left, right) => right.score - left.score || right.item.updatedAt.localeCompare(left.item.updatedAt))[0]?.item;
+    .sort(
+      (left, right) =>
+        right.score - left.score || right.item.updatedAt.localeCompare(left.item.updatedAt),
+    )[0]?.item;
 }
 
-function sellerProfileDocumentDefaults(profile: DocumentLetterhead | undefined): Partial<TradeDocument> {
+function sellerProfileDocumentDefaults(
+  profile: DocumentLetterhead | undefined,
+): Partial<TradeDocument> {
   if (!profile) return {};
   return {
     seller: profile.companyName,
@@ -208,28 +332,49 @@ function sellerProfileDocumentDefaults(profile: DocumentLetterhead | undefined):
     ...(profile.bankInfo ? { bankInfo: profile.bankInfo } : {}),
     letterheadId: profile.id,
     stampId: profile.stampId || "",
-    signatureId: profile.signatureId || ""
+    signatureId: profile.signatureId || "",
   };
 }
 
-export function sellerProfileMatchReason(profile: DocumentLetterhead, customer: Customer | undefined, currency: string, type: TradeDocument["type"]) {
+export function sellerProfileMatchReason(
+  profile: DocumentLetterhead,
+  customer: Customer | undefined,
+  currency: string,
+  type: TradeDocument["type"],
+) {
   const reasons = [
     profile.matchCountries?.length && customer?.country ? `国家 ${customer.country}` : "",
     profile.matchCurrencies?.length ? `币种 ${currency}` : "",
     profile.matchDocumentTypes?.length ? `单据 ${documentTypeLabel(type)}` : "",
-    profile.isDefault ? "默认公司" : ""
+    profile.isDefault ? "默认公司" : "",
   ].filter(Boolean);
   return reasons.join(" · ") || "通用匹配";
 }
 
-function tradeDocumentFromDeal(deal: Deal, customer: Customer, requestedType?: TradeDocument["type"]): TradeDocument {
+function tradeDocumentFromDeal(
+  deal: Deal,
+  customer: Customer,
+  requestedType?: TradeDocument["type"],
+): TradeDocument {
   const type: TradeDocument["type"] = requestedType || (deal.stage === "成交" ? "CI" : "PI");
   const date = todayDateInput();
   const product = dealProductsText(deal) || deal.title;
   const documentItems = dealItemsOf(deal).map((dealItem, index) => {
-    const normalizedProduct = dealItem.product.trim().toLowerCase().replace(/[\s_-]+/g, " ");
-    const matchedProduct = state.products.find((item) => item.id === dealItem.productId || [item.nameZh, item.nameEn, item.model]
-      .some((value) => value.trim().toLowerCase().replace(/[\s_-]+/g, " ") === normalizedProduct));
+    const normalizedProduct = dealItem.product
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]+/g, " ");
+    const matchedProduct = state.products.find(
+      (item) =>
+        item.id === dealItem.productId ||
+        [item.nameZh, item.nameEn, item.model].some(
+          (value) =>
+            value
+              .trim()
+              .toLowerCase()
+              .replace(/[\s_-]+/g, " ") === normalizedProduct,
+        ),
+    );
     return {
       id: `deal_item_${deal.id}_${index + 1}`,
       productId: matchedProduct?.id || dealItem.productId || "",
@@ -242,7 +387,7 @@ function tradeDocumentFromDeal(deal: Deal, customer: Customer, requestedType?: T
       unitPrice: Math.round(dealItem.unitPrice * 100) / 100,
       originCountry: "",
       weightKg: matchedProduct?.packWeight || 0,
-      packageCount: 0
+      packageCount: 0,
     };
   });
   const defaults = defaultTradeDocument(type);
@@ -253,10 +398,18 @@ function tradeDocumentFromDeal(deal: Deal, customer: Customer, requestedType?: T
     id: "__new__",
     customerId: customer.id,
     dealId: deal.id,
-    revision: Math.max(0, ...state.tradeDocuments.filter((document) => document.dealId === deal.id && document.type === type).map((document) => document.revision || 1)) + 1,
+    revision:
+      Math.max(
+        0,
+        ...state.tradeDocuments
+          .filter((document) => document.dealId === deal.id && document.type === type)
+          .map((document) => document.revision || 1),
+      ) + 1,
     type,
     title: `${customer.company} ${product} ${type}`,
-    number: `${type}-${date.replace(/-/g, "")}-${Math.floor(Date.now() / 1000).toString().slice(-4)}`,
+    number: `${type}-${date.replace(/-/g, "")}-${Math.floor(Date.now() / 1000)
+      .toString()
+      .slice(-4)}`,
     issueDate: date,
     buyer: customerDocumentName(customer),
     buyerAddress: customer.billingAddress?.trim() || "",
@@ -265,12 +418,13 @@ function tradeDocumentFromDeal(deal: Deal, customer: Customer, requestedType?: T
     incoterm: customer.defaultIncoterm?.trim() || defaults.incoterm,
     paymentTerm: customer.defaultPaymentTerm?.trim() || defaults.paymentTerm,
     portDischarge: customer.defaultPortDischarge?.trim() || "",
-    includeProductImages: documentItems.some((item) => Boolean(item.imageUrl)) || defaults.includeProductImages,
+    includeProductImages:
+      documentItems.some((item) => Boolean(item.imageUrl)) || defaults.includeProductImages,
     status: "ready",
     audits: [],
     sendRecords: [],
     updatedAt: new Date().toISOString(),
-    items: documentItems
+    items: documentItems,
   };
 }
 
@@ -302,8 +456,13 @@ async function generateCustomsDocument(id: string) {
 
   try {
     toast("正在生成报关资料...");
-    const result = await api<{ customsDocument: CustomsDocument; customer: Customer; deal: Deal; source: CustomsGenerationSource }>(`/api/deals/${id}/generate-customs`, {
-      method: "POST"
+    const result = await api<{
+      customsDocument: CustomsDocument;
+      customer: Customer;
+      deal: Deal;
+      source: CustomsGenerationSource;
+    }>(`/api/deals/${id}/generate-customs`, {
+      method: "POST",
     });
 
     openCustomsDocumentModal(result.customsDocument, result.customer, result.deal, result.source);
@@ -333,16 +492,18 @@ function customsDocumentValidation(customsDoc: CustomsDocument): CustomsValidati
     ["exitPort", "出境口岸"],
     ["destinationCountry", "运抵国"],
     ["contractNo", "合同号"],
-    ["paymentTerm", "付款条件"]
+    ["paymentTerm", "付款条件"],
   ];
   required.forEach(([field, label]) => {
     if (!String(customsDoc[field] || "").trim()) issues.push({ label, field });
   });
-  ([
-    ["packageCount", "包装件数"],
-    ["grossWeight", "总毛重"],
-    ["netWeight", "总净重"]
-  ] as Array<[keyof CustomsDocument, string]>).forEach(([field, label]) => {
+  (
+    [
+      ["packageCount", "包装件数"],
+      ["grossWeight", "总毛重"],
+      ["netWeight", "总净重"],
+    ] as Array<[keyof CustomsDocument, string]>
+  ).forEach(([field, label]) => {
     if (Number(customsDoc[field] || 0) <= 0) issues.push({ label, field });
   });
   if (!customsDoc.items.length) issues.push({ label: "货物明细" });
@@ -354,7 +515,7 @@ function customsDocumentValidation(customsDoc: CustomsDocument): CustomsValidati
       ["quantity", "数量", item.quantity > 0],
       ["unit", "单位", Boolean(item.unit.trim())],
       ["weightKg", "重量", item.weightKg > 0],
-      ["packageCount", "包装数", item.packageCount > 0]
+      ["packageCount", "包装数", item.packageCount > 0],
     ];
     itemRules.forEach(([itemField, label, valid]) => {
       if (!valid) issues.push({ label: `${prefix}${label}`, itemIndex, itemField });
@@ -374,10 +535,10 @@ const CUSTOMS_PREVIEW_DOCUMENTS = [
   { key: "packing", label: "装箱单" },
   { key: "contract", label: "销售合同" },
   { key: "authorization", label: "委托书" },
-  { key: "guide", label: "填制规范" }
+  { key: "guide", label: "填制规范" },
 ] as const;
 
-type CustomsPreviewDocumentKey = typeof CUSTOMS_PREVIEW_DOCUMENTS[number]["key"];
+type CustomsPreviewDocumentKey = (typeof CUSTOMS_PREVIEW_DOCUMENTS)[number]["key"];
 
 function customsPreviewText(value: unknown, required = true) {
   const text = String(value ?? "").trim();
@@ -387,7 +548,8 @@ function customsPreviewText(value: unknown, required = true) {
 
 function customsPreviewNumber(value: unknown, required = true) {
   const number = Number(value || 0);
-  if (!Number.isFinite(number) || (required && number <= 0)) return `<span class="customs-pack-preview-missing">待补充</span>`;
+  if (!Number.isFinite(number) || (required && number <= 0))
+    return `<span class="customs-pack-preview-missing">待补充</span>`;
   return number.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
 }
 
@@ -412,23 +574,31 @@ function customsPreviewInfoCell(label: string, value: string, wide = false) {
 }
 
 function renderCustomsPreviewSheet(customsDoc: CustomsDocument, key: CustomsPreviewDocumentKey) {
-  const itemAmount = (item: TradeDocumentItem) => Number(item.quantity || 0) * Number(item.unitPrice || 0);
+  const itemAmount = (item: TradeDocumentItem) =>
+    Number(item.quantity || 0) * Number(item.unitPrice || 0);
   const totalAmount = customsDoc.items.reduce((sum, item) => sum + itemAmount(item), 0);
   const totalQuantity = customsDoc.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-  const totalPackages = customsDoc.items.reduce((sum, item) => sum + Number(item.packageCount || 0), 0);
+  const totalPackages = customsDoc.items.reduce(
+    (sum, item) => sum + Number(item.packageCount || 0),
+    0,
+  );
   const totalWeight = customsDoc.items.reduce((sum, item) => sum + Number(item.weightKg || 0), 0);
-  const itemRows = customsDoc.items.length ? customsDoc.items : [{
-    id: "preview_empty",
-    product: "",
-    model: "",
-    hsCode: "",
-    quantity: 0,
-    unit: "",
-    unitPrice: 0,
-    originCountry: "",
-    weightKg: 0,
-    packageCount: 0
-  }];
+  const itemRows = customsDoc.items.length
+    ? customsDoc.items
+    : [
+        {
+          id: "preview_empty",
+          product: "",
+          model: "",
+          hsCode: "",
+          quantity: 0,
+          unit: "",
+          unitPrice: 0,
+          originCountry: "",
+          weightKg: 0,
+          packageCount: 0,
+        },
+      ];
 
   if (key === "declaration") {
     return `${customsPreviewHead("中华人民共和国海关出口货物报关单", "", customsDoc)}
@@ -500,7 +670,7 @@ function renderCustomsPreviewSheet(customsDoc: CustomsDocument, key: CustomsPrev
       </div>
       <div class="customs-pack-table-wrap"><table class="customs-pack-table">
         <thead><tr><th>箱号 Ctn.No.</th><th>货物名称 Description</th><th>箱数 Pkg</th><th>数量 Quantity</th><th>单位 Unit</th><th>毛重 kg</th><th>净重 kg</th></tr></thead>
-        <tbody>${itemRows.map((item, index) => `<tr><td class="num">${index + 1}</td><td>${customsPreviewText(item.productEnglish || item.product)}</td><td class="num">${customsPreviewNumber(item.packageCount)}</td><td class="num">${customsPreviewNumber(item.quantity)}</td><td>${customsPreviewText(item.unit)}</td><td class="num">${customsPreviewNumber(item.weightKg)}</td><td class="num">${customsPreviewNumber(Number(item.weightKg || 0) * .9)}</td></tr>`).join("")}</tbody>
+        <tbody>${itemRows.map((item, index) => `<tr><td class="num">${index + 1}</td><td>${customsPreviewText(item.productEnglish || item.product)}</td><td class="num">${customsPreviewNumber(item.packageCount)}</td><td class="num">${customsPreviewNumber(item.quantity)}</td><td>${customsPreviewText(item.unit)}</td><td class="num">${customsPreviewNumber(item.weightKg)}</td><td class="num">${customsPreviewNumber(Number(item.weightKg || 0) * 0.9)}</td></tr>`).join("")}</tbody>
         <tfoot><tr><td colspan="2">TOTAL</td><td class="num">${customsPreviewNumber(totalPackages)}</td><td class="num">${customsPreviewNumber(totalQuantity)}</td><td></td><td class="num">${customsPreviewNumber(totalWeight)}</td><td class="num">${customsPreviewNumber(customsDoc.netWeight)}</td></tr></tfoot>
       </table></div>`;
   }
@@ -548,7 +718,7 @@ function renderCustomsPreviewSheet(customsDoc: CustomsDocument, key: CustomsPrev
     ["贸易国（地区）", "填报与境内企业签订贸易合同的外方所属国家或地区。"],
     ["包装种类", "根据货物实际包装填报，如纸箱、木箱、托盘。"],
     ["商品编号", "填报准确的 10 位 HS 编码。"],
-    ["申报要素", "品牌、型号等要素必须与实际货物及包装标识一致。"]
+    ["申报要素", "品牌、型号等要素必须与实际货物及包装标识一致。"],
   ];
   return `${customsPreviewHead("海关出口货物报关单填制规范", "", customsDoc)}
     <div class="customs-pack-section-head"><b>填制项目</b><span>正式申报前复核</span></div>
@@ -563,8 +733,13 @@ function closeCustomsPreviewPage() {
 function openCustomsPreviewPage(customsDoc: CustomsDocument, customer: Customer, deal: Deal) {
   closeCustomsPreviewPage();
   const issues = customsDocumentValidation(customsDoc);
-  const totalAmount = customsDoc.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
-  document.body.insertAdjacentHTML("beforeend", `
+  const totalAmount = customsDoc.items.reduce(
+    (sum, item) => sum + item.quantity * item.unitPrice,
+    0,
+  );
+  document.body.insertAdjacentHTML(
+    "beforeend",
+    `
     <section class="customs-pack-preview-page" id="customsPreviewPage" role="dialog" aria-modal="true" aria-label="报关资料预览">
       <header class="customs-pack-preview-topbar">
         <button type="button" class="btn" id="customsPreviewBackButton">返回编辑</button>
@@ -581,32 +756,57 @@ function openCustomsPreviewPage(customsDoc: CustomsDocument, customer: Customer,
         </nav>
         <main class="customs-pack-preview-stage"><article class="customs-pack-preview-sheet" id="customsPreviewSheet"></article></main>
       </div>
-    </section>`);
+    </section>`,
+  );
   document.body.classList.add("customs-preview-open");
 
   const render = (key: CustomsPreviewDocumentKey) => {
     const sheet = qs<HTMLElement>("#customsPreviewSheet");
     if (sheet) sheet.innerHTML = renderCustomsPreviewSheet(customsDoc, key);
-    qsa<HTMLButtonElement>("[data-customs-preview-key]", qs("#customsPreviewPage")!).forEach((button) => {
-      button.classList.toggle("active", button.dataset.customsPreviewKey === key);
-    });
+    qsa<HTMLButtonElement>("[data-customs-preview-key]", qs("#customsPreviewPage")!).forEach(
+      (button) => {
+        button.classList.toggle("active", button.dataset.customsPreviewKey === key);
+      },
+    );
   };
-  qsa<HTMLButtonElement>("[data-customs-preview-key]", qs("#customsPreviewPage")!).forEach((button) => {
-    button.addEventListener("click", () => render((button.dataset.customsPreviewKey || "declaration") as CustomsPreviewDocumentKey));
-  });
-  qs<HTMLButtonElement>("#customsPreviewBackButton")?.addEventListener("click", closeCustomsPreviewPage);
-  qs<HTMLButtonElement>("#customsPreviewExportButton")?.addEventListener("click", () => void exportCustomsDocument(customsDoc));
+  qsa<HTMLButtonElement>("[data-customs-preview-key]", qs("#customsPreviewPage")!).forEach(
+    (button) => {
+      button.addEventListener("click", () =>
+        render((button.dataset.customsPreviewKey || "declaration") as CustomsPreviewDocumentKey),
+      );
+    },
+  );
+  qs<HTMLButtonElement>("#customsPreviewBackButton")?.addEventListener(
+    "click",
+    closeCustomsPreviewPage,
+  );
+  qs<HTMLButtonElement>("#customsPreviewExportButton")?.addEventListener(
+    "click",
+    () => void exportCustomsDocument(customsDoc),
+  );
   render("declaration");
 }
 
-function openCustomsDocumentModal(customsDoc: CustomsDocument, customer: Customer, deal: Deal, source: CustomsGenerationSource) {
-  const field = (name: keyof CustomsDocument, label: string, value: unknown, options: { type?: string; wide?: boolean; min?: number; step?: number } = {}) => `
+function openCustomsDocumentModal(
+  customsDoc: CustomsDocument,
+  customer: Customer,
+  deal: Deal,
+  source: CustomsGenerationSource,
+) {
+  const field = (
+    name: keyof CustomsDocument,
+    label: string,
+    value: unknown,
+    options: { type?: string; wide?: boolean; min?: number; step?: number } = {},
+  ) => `
     <label class="customs-field ${options.wide ? "wide" : ""}">
       <span>${label}</span>
       <input data-customs-field="${String(name)}" type="${options.type || "text"}" value="${escapeHtml(String(value ?? ""))}"${options.min !== undefined ? ` min="${options.min}"` : ""}${options.step !== undefined ? ` step="${options.step}"` : ""}>
     </label>`;
 
-  openModal(`${customer.company} · 报关资料包`, `
+  openModal(
+    `${customer.company} · 报关资料包`,
+    `
     <div class="customs-workspace">
       <header class="customs-workspace-head">
         <div>
@@ -687,22 +887,34 @@ function openCustomsDocumentModal(customsDoc: CustomsDocument, customer: Custome
         </div>
       </section>
     </div>
-  `, `
+  `,
+    `
     <button class="btn" data-modal-close>取消</button>
     <button class="btn" id="previewCustomsButton">预览资料</button>
     <button class="btn primary" id="exportCustomsButton">检查资料</button>
-  `);
+  `,
+  );
 
   qs<HTMLElement>("#appModal .modal")?.classList.add("customs-workspace-modal");
-  let workingDocument: CustomsDocument = { ...customsDoc, items: customsDoc.items.map((item) => ({ ...item })) };
+  let workingDocument: CustomsDocument = {
+    ...customsDoc,
+    items: customsDoc.items.map((item) => ({ ...item })),
+  };
   const itemsEditor = qs<HTMLElement>("#customsItemsEditor")!;
 
   const collectDraft = (): CustomsDocument => {
-    const textValue = (name: keyof CustomsDocument) => qs<HTMLInputElement>(`[data-customs-field="${String(name)}"]`)?.value.trim() || "";
-    const numberValue = (name: keyof CustomsDocument) => Number(qs<HTMLInputElement>(`[data-customs-field="${String(name)}"]`)?.value || 0);
+    const textValue = (name: keyof CustomsDocument) =>
+      qs<HTMLInputElement>(`[data-customs-field="${String(name)}"]`)?.value.trim() || "";
+    const numberValue = (name: keyof CustomsDocument) =>
+      Number(qs<HTMLInputElement>(`[data-customs-field="${String(name)}"]`)?.value || 0);
     const items = qsa<HTMLElement>("[data-customs-item]", itemsEditor).map((row, index) => {
-      const itemText = (name: string) => row.querySelector<HTMLInputElement>(`[data-customs-item-field="${name}"]`)?.value.trim() || "";
-      const itemNumber = (name: string) => Number(row.querySelector<HTMLInputElement>(`[data-customs-item-field="${name}"]`)?.value || 0);
+      const itemText = (name: string) =>
+        row.querySelector<HTMLInputElement>(`[data-customs-item-field="${name}"]`)?.value.trim() ||
+        "";
+      const itemNumber = (name: string) =>
+        Number(
+          row.querySelector<HTMLInputElement>(`[data-customs-item-field="${name}"]`)?.value || 0,
+        );
       return {
         id: row.dataset.customsItem || `customs_item_${Date.now()}_${index}`,
         product: itemText("product"),
@@ -715,7 +927,7 @@ function openCustomsDocumentModal(customsDoc: CustomsDocument, customer: Custome
         unitPrice: itemNumber("unitPrice"),
         originCountry: itemText("originCountry"),
         weightKg: itemNumber("weightKg"),
-        packageCount: Math.round(itemNumber("packageCount"))
+        packageCount: Math.round(itemNumber("packageCount")),
       };
     });
     return {
@@ -747,7 +959,7 @@ function openCustomsDocumentModal(customsDoc: CustomsDocument, customer: Custome
       grossWeight: numberValue("grossWeight"),
       netWeight: numberValue("netWeight"),
       updatedAt: new Date().toISOString(),
-      items
+      items,
     };
   };
 
@@ -757,15 +969,29 @@ function openCustomsDocumentModal(customsDoc: CustomsDocument, customer: Custome
     const issues = validationIssues.map((issue) => issue.label);
     const totalChecks = 14 + Math.max(1, workingDocument.items.length) * 6;
     const score = Math.max(0, Math.round(((totalChecks - issues.length) / totalChecks) * 100));
-    const totalAmount = workingDocument.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+    const totalAmount = workingDocument.items.reduce(
+      (sum, item) => sum + item.quantity * item.unitPrice,
+      0,
+    );
     const workspace = qs<HTMLElement>("#appModal .customs-workspace");
-    qsa<HTMLElement>(".is-missing, .has-missing", workspace || undefined).forEach((node) => node.classList.remove("is-missing", "has-missing"));
-    qsa<HTMLInputElement>("[aria-invalid='true']", workspace || undefined).forEach((input) => input.removeAttribute("aria-invalid"));
+    qsa<HTMLElement>(".is-missing, .has-missing", workspace || undefined).forEach((node) =>
+      node.classList.remove("is-missing", "has-missing"),
+    );
+    qsa<HTMLInputElement>("[aria-invalid='true']", workspace || undefined).forEach((input) =>
+      input.removeAttribute("aria-invalid"),
+    );
     validationIssues.forEach((issue) => {
       const input = issue.field
-        ? qs<HTMLInputElement>(`[data-customs-field="${String(issue.field)}"]`, workspace || undefined)
+        ? qs<HTMLInputElement>(
+            `[data-customs-field="${String(issue.field)}"]`,
+            workspace || undefined,
+          )
         : issue.itemIndex !== undefined && issue.itemField
-          ? qsa<HTMLElement>("[data-customs-item]", itemsEditor)[issue.itemIndex]?.querySelector<HTMLInputElement>(`[data-customs-item-field="${String(issue.itemField)}"]`) || null
+          ? qsa<HTMLElement>("[data-customs-item]", itemsEditor)[
+              issue.itemIndex
+            ]?.querySelector<HTMLInputElement>(
+              `[data-customs-item-field="${String(issue.itemField)}"]`,
+            ) || null
           : null;
       input?.classList.add("is-missing");
       input?.setAttribute("aria-invalid", "true");
@@ -773,30 +999,53 @@ function openCustomsDocumentModal(customsDoc: CustomsDocument, customer: Custome
       input?.closest("[data-customs-item]")?.classList.add("has-missing");
     });
     qs<HTMLElement>("#customsReadinessValue")!.textContent = `${score}%`;
-    qs<HTMLElement>("#customsTotalAmount")!.textContent = `${workingDocument.currency || "USD"} ${formatDocumentTableMoney(totalAmount)}`;
-  qs<HTMLElement>("#customsIssueCount")!.textContent = issues.length ? `${issues.length}项待补` : "检查通过";
+    qs<HTMLElement>("#customsTotalAmount")!.textContent =
+      `${workingDocument.currency || "USD"} ${formatDocumentTableMoney(totalAmount)}`;
+    qs<HTMLElement>("#customsIssueCount")!.textContent = issues.length
+      ? `${issues.length}项待补`
+      : "检查通过";
     qs<HTMLElement>("#customsIssueList")!.innerHTML = validationIssues.length
-      ? validationIssues.slice(0, 12).map((issue, index) => `<button type="button" data-customs-issue-index="${index}">${escapeHtml(issue.label)}</button>`).join("") + (validationIssues.length > 12 ? `<small>另有 ${validationIssues.length - 12} 项，请继续检查商品明细。</small>` : "")
+      ? validationIssues
+          .slice(0, 12)
+          .map(
+            (issue, index) =>
+              `<button type="button" data-customs-issue-index="${index}">${escapeHtml(issue.label)}</button>`,
+          )
+          .join("") +
+        (validationIssues.length > 12
+          ? `<small>另有 ${validationIssues.length - 12} 项，请继续检查商品明细。</small>`
+          : "")
       : `<div class="customs-ready-state"><b>资料检查通过</b></div>`;
-    qsa<HTMLButtonElement>("[data-customs-issue-index]", qs("#customsIssueList")!).forEach((button) => {
-      button.addEventListener("click", () => {
-        const issue = validationIssues[Number(button.dataset.customsIssueIndex || 0)];
-        const input = issue?.field
-          ? qs<HTMLInputElement>(`[data-customs-field="${String(issue.field)}"]`, workspace || undefined)
-          : issue?.itemIndex !== undefined && issue.itemField
-            ? qsa<HTMLElement>("[data-customs-item]", itemsEditor)[issue.itemIndex]?.querySelector<HTMLInputElement>(`[data-customs-item-field="${String(issue.itemField)}"]`) || null
-            : null;
-        input?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
-        window.setTimeout(() => input?.focus(), 180);
-      });
-    });
+    qsa<HTMLButtonElement>("[data-customs-issue-index]", qs("#customsIssueList")!).forEach(
+      (button) => {
+        button.addEventListener("click", () => {
+          const issue = validationIssues[Number(button.dataset.customsIssueIndex || 0)];
+          const input = issue?.field
+            ? qs<HTMLInputElement>(
+                `[data-customs-field="${String(issue.field)}"]`,
+                workspace || undefined,
+              )
+            : issue?.itemIndex !== undefined && issue.itemField
+              ? qsa<HTMLElement>("[data-customs-item]", itemsEditor)[
+                  issue.itemIndex
+                ]?.querySelector<HTMLInputElement>(
+                  `[data-customs-item-field="${String(issue.itemField)}"]`,
+                ) || null
+              : null;
+          input?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+          window.setTimeout(() => input?.focus(), 180);
+        });
+      },
+    );
     const exportButton = qs<HTMLButtonElement>("#exportCustomsButton")!;
     exportButton.disabled = Boolean(issues.length);
     exportButton.textContent = issues.length ? `还需补齐 ${issues.length} 项` : "导出 Excel 资料包";
   };
 
   const renderItems = () => {
-    itemsEditor.innerHTML = workingDocument.items.map((item, index) => `
+    itemsEditor.innerHTML = workingDocument.items
+      .map(
+        (item, index) => `
       <div class="customs-item-edit-row" data-customs-item="${escapeHtml(item.id || `item_${index}`)}">
         <span class="customs-item-index">${index + 1}</span>
         <label class="product"><span>中文品名</span><input data-customs-item-field="product" value="${escapeHtml(item.product)}"></label>
@@ -812,14 +1061,31 @@ function openCustomsDocumentModal(customsDoc: CustomsDocument, customer: Custome
         <label><span>包装数</span><input data-customs-item-field="packageCount" type="number" min="0" value="${item.packageCount || 0}"></label>
         <button type="button" class="customs-item-remove" title="删除商品" aria-label="删除第${index + 1}行">×</button>
       </div>
-    `).join("");
-    qsa<HTMLInputElement>("[data-customs-item-field]", itemsEditor).forEach((input) => input.addEventListener("input", updateReadiness));
+    `,
+      )
+      .join("");
+    qsa<HTMLInputElement>("[data-customs-item-field]", itemsEditor).forEach((input) =>
+      input.addEventListener("input", updateReadiness),
+    );
     qsa<HTMLButtonElement>(".customs-item-remove", itemsEditor).forEach((button, index) => {
       button.addEventListener("click", () => {
         workingDocument = collectDraft();
         workingDocument.items.splice(index, 1);
         if (!workingDocument.items.length) {
-          workingDocument.items.push({ id: `customs_item_${Date.now()}`, product: "", productEnglish: "", model: "", hsCode: "", brand: "无品牌", quantity: 1, unit: "PCS", unitPrice: 0, originCountry: "中国", weightKg: 0, packageCount: 0 });
+          workingDocument.items.push({
+            id: `customs_item_${Date.now()}`,
+            product: "",
+            productEnglish: "",
+            model: "",
+            hsCode: "",
+            brand: "无品牌",
+            quantity: 1,
+            unit: "PCS",
+            unitPrice: 0,
+            originCountry: "中国",
+            weightKg: 0,
+            packageCount: 0,
+          });
         }
         renderItems();
         updateReadiness();
@@ -827,18 +1093,43 @@ function openCustomsDocumentModal(customsDoc: CustomsDocument, customer: Custome
     });
   };
 
-  qsa<HTMLInputElement>("[data-customs-field]").forEach((input) => input.addEventListener("input", updateReadiness));
+  qsa<HTMLInputElement>("[data-customs-field]").forEach((input) =>
+    input.addEventListener("input", updateReadiness),
+  );
   qs<HTMLButtonElement>("#customsAddItemButton")?.addEventListener("click", () => {
     workingDocument = collectDraft();
-    workingDocument.items.push({ id: `customs_item_${Date.now()}`, product: "", productEnglish: "", model: "", hsCode: "", brand: "无品牌", quantity: 1, unit: "PCS", unitPrice: 0, originCountry: "中国", weightKg: 0, packageCount: 0 });
+    workingDocument.items.push({
+      id: `customs_item_${Date.now()}`,
+      product: "",
+      productEnglish: "",
+      model: "",
+      hsCode: "",
+      brand: "无品牌",
+      quantity: 1,
+      unit: "PCS",
+      unitPrice: 0,
+      originCountry: "中国",
+      weightKg: 0,
+      packageCount: 0,
+    });
     renderItems();
     updateReadiness();
   });
   qs<HTMLButtonElement>("#customsRecalculateButton")?.addEventListener("click", () => {
     workingDocument = collectDraft();
-    const packageCount = workingDocument.items.reduce((sum, item) => sum + Number(item.packageCount || 0), 0);
-    const grossWeight = workingDocument.items.reduce((sum, item) => sum + Number(item.weightKg || 0), 0);
-    const values: Record<string, number> = { packageCount, grossWeight, netWeight: Math.round(grossWeight * 0.9 * 100) / 100 };
+    const packageCount = workingDocument.items.reduce(
+      (sum, item) => sum + Number(item.packageCount || 0),
+      0,
+    );
+    const grossWeight = workingDocument.items.reduce(
+      (sum, item) => sum + Number(item.weightKg || 0),
+      0,
+    );
+    const values: Record<string, number> = {
+      packageCount,
+      grossWeight,
+      netWeight: Math.round(grossWeight * 0.9 * 100) / 100,
+    };
     Object.entries(values).forEach(([name, value]) => {
       const input = qs<HTMLInputElement>(`[data-customs-field="${name}"]`);
       if (input) input.value = String(value);
@@ -874,9 +1165,9 @@ async function exportCustomsDocument(customsDoc: CustomsDocument) {
       credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
-        ...(csrfToken ? { "x-csrf-token": csrfToken } : {})
+        ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
       },
-      body: JSON.stringify({ customsDocument: customsDoc })
+      body: JSON.stringify({ customsDocument: customsDoc }),
     });
 
     if (!response.ok) {
@@ -910,20 +1201,22 @@ function openDealStageModal(id: string) {
     return;
   }
   const stages = ["询盘", "已联系", "已报价", "样品", "谈判", "成交"] as const;
-  const currentStageIndex = stages.indexOf(deal.stage as typeof stages[number]);
+  const currentStageIndex = stages.indexOf(deal.stage as (typeof stages)[number]);
   if (currentStageIndex < 0) {
     toast(`「${deal.stage}」不能继续推进，请使用丢单复盘或归档`, "error");
     return;
   }
   const nextStage = stages[Math.min(currentStageIndex + 1, stages.length - 1)];
   const resultLabel: Record<string, string> = {
-    "已联系": "本次联系结果",
-    "已报价": "报价依据或发送结果",
-    "样品": "样品安排与反馈计划",
-    "谈判": "客户异议与当前谈判条件",
-    "成交": "客户确认结果"
+    已联系: "本次联系结果",
+    已报价: "报价依据或发送结果",
+    样品: "样品安排与反馈计划",
+    谈判: "客户异议与当前谈判条件",
+    成交: "客户确认结果",
   };
-  openModal(`${deal.stage} → ${nextStage}`, `
+  openModal(
+    `${deal.stage} → ${nextStage}`,
+    `
     <div class="form-grid">
       <div class="form-field full"><label>${resultLabel[nextStage] || "本次推进结果"}</label><textarea id="dealStageResultInput" rows="4" placeholder="记录本次推进的事实依据"></textarea></div>
       <div class="form-field full"><label>下一步动作</label><input id="dealStageNextActionInput" value="${escapeHtml(nextDealAction(nextStage))}"></div>
@@ -931,17 +1224,19 @@ function openDealStageModal(id: string) {
       <div class="form-field"><label>预计成交日期${["已报价", "样品", "谈判", "成交"].includes(nextStage) ? "（必填）" : ""}</label><input id="dealStageExpectedCloseAtInput" type="date" value="${escapeHtml(deal.expectedCloseAt || defaultFutureDate(21))}"></div>
       ${nextStage === "成交" ? `<div class="form-field full"><label>成交依据</label><textarea id="dealWonReasonInput" rows="3" placeholder="例如：客户已确认 PI、金额、付款条件与订单日期"></textarea></div>` : ""}
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="confirmDealStageButton">确认进入${nextStage}</button>`);
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="confirmDealStageButton">确认进入${nextStage}</button>`,
+  );
   qs("#confirmDealStageButton")?.addEventListener("click", () => void moveDeal(id, nextStage));
 }
 
 function nextDealAction(stage: string) {
   const map: Record<string, string> = {
-    "已联系": "确认产品、数量与报价要求",
-    "已报价": "跟进报价反馈并确认异议",
-    "样品": "确认样品寄出与反馈日期",
-    "谈判": "确认价格、账期、交期和贸易条款",
-    "成交": "确认定金与订单交付"
+    已联系: "确认产品、数量与报价要求",
+    已报价: "跟进报价反馈并确认异议",
+    样品: "确认样品寄出与反馈日期",
+    谈判: "确认价格、账期、交期和贸易条款",
+    成交: "确认定金与订单交付",
   };
   return map[stage] || "安排下一步跟进";
 }
@@ -978,7 +1273,14 @@ async function moveDeal(id: string, nextStage: string) {
   try {
     result = await api<{ deal: Deal; customer?: Customer }>(`/api/deals/${id}/stage`, {
       method: "PATCH",
-      body: JSON.stringify({ stage: nextStage, result: resultText, nextAction, nextActionAt, expectedCloseAt, wonReason })
+      body: JSON.stringify({
+        stage: nextStage,
+        result: resultText,
+        nextAction,
+        nextActionAt,
+        expectedCloseAt,
+        wonReason,
+      }),
     });
   } catch (error) {
     setButtonPending(button, false, idleLabel, idleLabel);
@@ -986,7 +1288,9 @@ async function moveDeal(id: string, nextStage: string) {
     return;
   }
   if (result.customer) {
-    const customerIndex = state.customers.findIndex((customer) => customer.id === result.customer!.id);
+    const customerIndex = state.customers.findIndex(
+      (customer) => customer.id === result.customer!.id,
+    );
     if (customerIndex >= 0) state.customers[customerIndex] = result.customer;
   }
   closeModal();
@@ -1023,7 +1327,9 @@ async function duplicateDeal(id: string, button: HTMLButtonElement | null = null
   if (button?.disabled) return;
   setButtonPending(button, true, "复制商机", "复制中…");
   try {
-    const result = await api<{ deal: Deal }>(`/api/deals/${encodeURIComponent(id)}/duplicate`, { method: "POST" });
+    const result = await api<{ deal: Deal }>(`/api/deals/${encodeURIComponent(id)}/duplicate`, {
+      method: "POST",
+    });
     toast(`已复制为「${result.deal.title}」，新商机在询盘阶段，时间线与单据不随复制`);
     await refreshDealsData();
     void refreshDashboardOnly();
@@ -1046,14 +1352,16 @@ async function restoreDeal(id: string, button: HTMLButtonElement | null = null) 
     consequences: [
       "仅取消归档标记，商机回到关闭商机列表（待归档）",
       "阶段保持不变，不重新进入推进管道",
-      "客户成交状态、佣金与报表等关联数据不变更"
+      "客户成交状态、佣金与报表等关联数据不变更",
     ],
-    confirmLabel: "确认恢复"
+    confirmLabel: "确认恢复",
   });
   if (!confirmed) return;
   setButtonPending(button, true, "恢复", "恢复中…");
   try {
-    const result = await api<{ deal: Deal }>(`/api/deals/${encodeURIComponent(id)}/restore`, { method: "POST" });
+    const result = await api<{ deal: Deal }>(`/api/deals/${encodeURIComponent(id)}/restore`, {
+      method: "POST",
+    });
     Object.assign(deal, result.deal);
     toast(`「${result.deal.title}」已恢复（仅取消归档）`);
     await refreshDealsData();
@@ -1078,17 +1386,22 @@ async function deleteDeal(id: string, button: HTMLButtonElement | null = null) {
       "商机的全部阶段与跟进时间线将一并删除",
       "关联该商机的待办会同时清除",
       "如已生成 PI/CI/报关资料等单据，需先处理单据后才能删除",
-      "删除后无法恢复，客户资料不受影响"
+      "删除后无法恢复，客户资料不受影响",
     ],
     confirmLabel: "确认删除",
-    tone: "danger"
+    tone: "danger",
   });
   if (!confirmed) return;
   setButtonPending(button, true, "删除商机", "删除中…");
   try {
-    const result = await api<{ removed: { events: number; todos: number; quoteHistory: number } }>(`/api/deals/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const result = await api<{ removed: { events: number; todos: number; quoteHistory: number } }>(
+      `/api/deals/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
     if (state.selectedDealId === id) closeDealDrawer();
-    toast(`商机已删除${result.removed.todos ? `，同时清除了 ${result.removed.todos} 条相关待办` : ""}`);
+    toast(
+      `商机已删除${result.removed.todos ? `，同时清除了 ${result.removed.todos} 条相关待办` : ""}`,
+    );
     await refreshDealsData();
     void refreshDashboardOnly();
   } catch (error) {
@@ -1100,13 +1413,17 @@ async function deleteDeal(id: string, button: HTMLButtonElement | null = null) {
 function markDealLost(id: string) {
   const deal = state.deals.find((item) => item.id === id);
   if (!deal) return;
-  openModal("丢单复盘", `
+  openModal(
+    "丢单复盘",
+    `
     <div class="form-grid">
       <div class="form-field"><label>丢单原因分类</label><select id="dealLostCategoryInput"><option>价格原因</option><option>产品不匹配</option><option>交期原因</option><option>付款条件</option><option>客户项目取消</option><option>竞争对手</option><option>其他</option></select></div>
       <div class="form-field"><label>复访日期（可选）</label><input id="dealRevisitAtInput" type="date"></div>
       <div class="form-field full"><label>具体原因</label><textarea id="dealLostReasonInput" rows="4" placeholder="记录客户反馈、竞争情况和后续可能性"></textarea></div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn danger" id="confirmDealLostButton">确认丢单</button>`);
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn danger" id="confirmDealLostButton">确认丢单</button>`,
+  );
   qs("#confirmDealLostButton")?.addEventListener("click", () => void submitDealLost(id));
 }
 
@@ -1125,7 +1442,7 @@ async function submitDealLost(id: string) {
   try {
     result = await api<{ deal: Deal }>(`/api/deals/${id}/lost`, {
       method: "POST",
-      body: JSON.stringify({ category, reason, revisitAt })
+      body: JSON.stringify({ category, reason, revisitAt }),
     });
   } catch (error) {
     setButtonPending(button, false, "确认丢单", "确认丢单");
@@ -1144,7 +1461,12 @@ export function formatDateTime(value?: string) {
   if (!value) return "未记录";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleString("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export async function refreshClosedDeals() {
@@ -1153,9 +1475,15 @@ export async function refreshClosedDeals() {
     pageSize: "10",
     keyword: state.closedDealKeyword,
     status: state.closedDealStatus,
-    month: state.closedDealMonth
+    month: state.closedDealMonth,
   });
-  const result = await api<{ deals: Deal[]; total: number; page: number; pageSize: number; counts: { won: number; lost: number; revisit: number; archived: number } }>(`/api/deals/closed?${params.toString()}`);
+  const result = await api<{
+    deals: Deal[];
+    total: number;
+    page: number;
+    pageSize: number;
+    counts: { won: number; lost: number; revisit: number; archived: number };
+  }>(`/api/deals/closed?${params.toString()}`);
   state.closedDeals = result.deals;
   state.closedDealTotal = result.total;
   state.closedDealCounts = result.counts;
@@ -1166,19 +1494,27 @@ function renderArchivedDeals(deals: Deal[], total: number, page: number, pageSiz
   const box = qs<HTMLElement>("#pipeline-archived-deals");
   if (!box) return;
   const summary = qs<HTMLElement>("#pipelineClosedSummary");
-  if (summary) summary.textContent = `已成交 ${state.closedDealCounts.won} · 已丢单 ${state.closedDealCounts.lost} · 待复访 ${state.closedDealCounts.revisit} · 已归档 ${(state.closedDealCounts as { archived?: number }).archived || 0}`;
-  box.innerHTML = deals.length ? deals.map((deal) => {
-    const customer = state.customers.find((item) => item.id === deal.customerId);
-    const product = dealItemsSummary(deal);
-    const review = deal.stage === "丢单"
-      ? `${deal.lostReasonCategory || "未分类"}：${deal.lostReason || "待补充复盘"}${deal.revisitAt ? ` · ${deal.revisitAt} 复访` : ""}`
-      : `${deal.wonReason || "已成交"}${deal.archivedAt ? " · 已归档" : " · 待归档"}`;
-    return `<tr data-closed-deal-id="${escapeHtml(deal.id)}"><td><b>${escapeHtml(deal.title)}</b><span>${escapeHtml(customer?.company || "客户待确认")} · ${escapeHtml(product)}</span></td><td>${dealMoney(deal.amount, deal.currency)}</td><td>${badge(deal.stage, deal.stage === "丢单" ? "red" : "green")}</td><td>${escapeHtml(formatDateTime(deal.closedAt || deal.archivedAt))}</td><td>${escapeHtml(review)}${deal.archivedAt ? ` <button type="button" class="btn" data-restore-deal="${escapeHtml(deal.id)}">恢复</button>` : ""}</td></tr>`;
-  }).join("") : `<tr><td colspan="5" class="empty-cell">当前筛选下暂无关闭商机。</td></tr>`;
-  qsa<HTMLElement>("[data-closed-deal-id]", box).forEach((row) => row.addEventListener("click", (event) => {
-    if ((event.target as HTMLElement).closest("button")) return;
-    openDealDrawer(row.dataset.closedDealId || "");
-  }));
+  if (summary)
+    summary.textContent = `已成交 ${state.closedDealCounts.won} · 已丢单 ${state.closedDealCounts.lost} · 待复访 ${state.closedDealCounts.revisit} · 已归档 ${(state.closedDealCounts as { archived?: number }).archived || 0}`;
+  box.innerHTML = deals.length
+    ? deals
+        .map((deal) => {
+          const customer = state.customers.find((item) => item.id === deal.customerId);
+          const product = dealItemsSummary(deal);
+          const review =
+            deal.stage === "丢单"
+              ? `${deal.lostReasonCategory || "未分类"}：${deal.lostReason || "待补充复盘"}${deal.revisitAt ? ` · ${deal.revisitAt} 复访` : ""}`
+              : `${deal.wonReason || "已成交"}${deal.archivedAt ? " · 已归档" : " · 待归档"}`;
+          return `<tr data-closed-deal-id="${escapeHtml(deal.id)}"><td><b>${escapeHtml(deal.title)}</b><span>${escapeHtml(customer?.company || "客户待确认")} · ${escapeHtml(product)}</span></td><td>${dealMoney(deal.amount, deal.currency)}</td><td>${badge(deal.stage, deal.stage === "丢单" ? "red" : "green")}</td><td>${escapeHtml(formatDateTime(deal.closedAt || deal.archivedAt))}</td><td>${escapeHtml(review)}${deal.archivedAt ? ` <button type="button" class="btn" data-restore-deal="${escapeHtml(deal.id)}">恢复</button>` : ""}</td></tr>`;
+        })
+        .join("")
+    : `<tr><td colspan="5" class="empty-cell">当前筛选下暂无关闭商机。</td></tr>`;
+  qsa<HTMLElement>("[data-closed-deal-id]", box).forEach((row) =>
+    row.addEventListener("click", (event) => {
+      if ((event.target as HTMLElement).closest("button")) return;
+      openDealDrawer(row.dataset.closedDealId || "");
+    }),
+  );
   qsa<HTMLButtonElement>("[data-restore-deal]", box).forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -1202,9 +1538,15 @@ export async function refreshDealArchive() {
     keyword: state.dealArchiveKeyword,
     status: "archived",
     stage: state.dealArchiveStage,
-    month: state.dealArchiveMonth
+    month: state.dealArchiveMonth,
   });
-  const result = await api<{ deals: Deal[]; total: number; page: number; pageSize: number; counts: { won: number; lost: number; revisit: number; archived: number } }>(`/api/deals/closed?${params.toString()}`);
+  const result = await api<{
+    deals: Deal[];
+    total: number;
+    page: number;
+    pageSize: number;
+    counts: { won: number; lost: number; revisit: number; archived: number };
+  }>(`/api/deals/closed?${params.toString()}`);
   state.dealArchive = result.deals;
   state.dealArchiveTotal = result.total;
   state.dealArchiveCounts = { won: result.counts.won, lost: result.counts.lost };
@@ -1221,18 +1563,25 @@ function renderDealArchive(deals: Deal[], total: number, page: number, pageSize:
       <div><span class="stat-label">已成交归档</span><b class="stat-value">${state.dealArchiveCounts.won}</b><span class="stat-note">恢复后阶段保持成交</span></div>
       <div><span class="stat-label">已丢单归档</span><b class="stat-value">${state.dealArchiveCounts.lost}</b><span class="stat-note">恢复后阶段保持丢单</span></div>`;
   }
-  body.innerHTML = deals.length ? deals.map((deal) => {
-    const customer = state.customers.find((item) => item.id === deal.customerId);
-    const product = dealItemsSummary(deal);
-    const review = deal.stage === "丢单"
-      ? `${deal.lostReasonCategory || "未分类"}：${deal.lostReason || "待补充复盘"}${deal.revisitAt ? ` · ${deal.revisitAt} 复访` : ""}`
-      : `${deal.wonReason || "已成交"}`;
-    return `<tr data-archive-deal-id="${escapeHtml(deal.id)}"><td class="deal-archive-deal"><b>${escapeHtml(deal.title)}</b><span>${escapeHtml(customer?.company || "客户待确认")} · ${escapeHtml(product)}</span></td><td>${dealMoney(deal.amount, deal.currency)}</td><td>${badge(deal.stage, deal.stage === "丢单" ? "red" : "green")}</td><td>${escapeHtml(formatDateTime(deal.closedAt || deal.archivedAt))}</td><td class="deal-archive-review">${escapeHtml(review)}</td><td><div class="deal-archive-actions"><button type="button" class="btn" data-archive-view="${escapeHtml(deal.id)}">查看</button><button type="button" class="btn" data-archive-restore="${escapeHtml(deal.id)}">恢复</button></div></td></tr>`;
-  }).join("") : `<tr><td colspan="6" class="empty-cell">当前筛选下暂无归档商机。</td></tr>`;
-  qsa<HTMLElement>("[data-archive-deal-id]", body).forEach((row) => row.addEventListener("click", (event) => {
-    if ((event.target as HTMLElement).closest("button")) return;
-    openArchivedDealInPipeline(row.dataset.archiveDealId || "");
-  }));
+  body.innerHTML = deals.length
+    ? deals
+        .map((deal) => {
+          const customer = state.customers.find((item) => item.id === deal.customerId);
+          const product = dealItemsSummary(deal);
+          const review =
+            deal.stage === "丢单"
+              ? `${deal.lostReasonCategory || "未分类"}：${deal.lostReason || "待补充复盘"}${deal.revisitAt ? ` · ${deal.revisitAt} 复访` : ""}`
+              : `${deal.wonReason || "已成交"}`;
+          return `<tr data-archive-deal-id="${escapeHtml(deal.id)}"><td class="deal-archive-deal"><b>${escapeHtml(deal.title)}</b><span>${escapeHtml(customer?.company || "客户待确认")} · ${escapeHtml(product)}</span></td><td>${dealMoney(deal.amount, deal.currency)}</td><td>${badge(deal.stage, deal.stage === "丢单" ? "red" : "green")}</td><td>${escapeHtml(formatDateTime(deal.closedAt || deal.archivedAt))}</td><td class="deal-archive-review">${escapeHtml(review)}</td><td><div class="deal-archive-actions"><button type="button" class="btn" data-archive-view="${escapeHtml(deal.id)}">查看</button><button type="button" class="btn" data-archive-restore="${escapeHtml(deal.id)}">恢复</button></div></td></tr>`;
+        })
+        .join("")
+    : `<tr><td colspan="6" class="empty-cell">当前筛选下暂无归档商机。</td></tr>`;
+  qsa<HTMLElement>("[data-archive-deal-id]", body).forEach((row) =>
+    row.addEventListener("click", (event) => {
+      if ((event.target as HTMLElement).closest("button")) return;
+      openArchivedDealInPipeline(row.dataset.archiveDealId || "");
+    }),
+  );
   qsa<HTMLButtonElement>("[data-archive-view]", body).forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -1242,7 +1591,10 @@ function renderDealArchive(deals: Deal[], total: number, page: number, pageSize:
   qsa<HTMLButtonElement>("[data-archive-restore]", body).forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      void restoreDealFromArchive(button.dataset.archiveRestore || "", event.currentTarget as HTMLButtonElement);
+      void restoreDealFromArchive(
+        button.dataset.archiveRestore || "",
+        event.currentTarget as HTMLButtonElement,
+      );
     });
   });
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -1289,7 +1641,7 @@ export function dealEventLabel(type: string) {
     won: "确认成交",
     lost: "丢单复盘",
     archived: "归档",
-    restored: "恢复归档"
+    restored: "恢复归档",
   };
   return labels[type] || type;
 }
@@ -1320,8 +1672,12 @@ function renderDealDrawer(id: string) {
     return;
   }
   const customer = state.customers.find((item) => item.id === deal.customerId);
-  const events = state.dealEvents.filter((event) => event.dealId === deal.id).sort((left, right) => right.createdAt.localeCompare(left.createdAt));
-  const documents = state.tradeDocuments.filter((document) => document.dealId === deal.id).sort((left, right) => right.revision - left.revision);
+  const events = state.dealEvents
+    .filter((event) => event.dealId === deal.id)
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  const documents = state.tradeDocuments
+    .filter((document) => document.dealId === deal.id)
+    .sort((left, right) => right.revision - left.revision);
   const closed = deal.stage === "成交" || deal.stage === "丢单";
   drawer.innerHTML = `
     <div class="deal-detail-head">
@@ -1338,7 +1694,12 @@ function renderDealDrawer(id: string) {
     </div>
     <div class="deal-detail-products">
       <div class="section-head"><div><h3>产品明细</h3><span class="subline">${dealItemsOf(deal).length} 项 · ${dealMoney(deal.amount, deal.currency)}</span></div></div>
-      ${dealItemsOf(deal).map((item) => `<div class="deal-detail-product-row"><span><b>${escapeHtml(item.product)}</b><small>${escapeHtml(item.model || "型号未填写")}</small></span><span>${item.quantity} × ${dealMoney(item.unitPrice, deal.currency)}</span><strong>${dealMoney(item.quantity * item.unitPrice, deal.currency)}</strong></div>`).join("")}
+      ${dealItemsOf(deal)
+        .map(
+          (item) =>
+            `<div class="deal-detail-product-row"><span><b>${escapeHtml(item.product)}</b><small>${escapeHtml(item.model || "型号未填写")}</small></span><span>${item.quantity} × ${dealMoney(item.unitPrice, deal.currency)}</span><strong>${dealMoney(item.quantity * item.unitPrice, deal.currency)}</strong></div>`,
+        )
+        .join("")}
     </div>
     ${renderDealPackagingPlan(deal)}
     <div id="dealWinGauge"><div style="padding:12px;text-align:center;color:var(--muted);font-size:12px;">AI 赢率分析中...</div></div>
@@ -1355,12 +1716,20 @@ function renderDealDrawer(id: string) {
       <button class="btn danger" id="drawerDeleteDealButton">删除商机</button>
     </div>
     <div class="section-head" style="margin-top:16px"><div><h3>商机时间线</h3><span class="subline">阶段、报价、样品、谈判、回款与关闭记录</span></div></div>
-    <div class="deal-timeline">${events.length ? events.map((event) => `
+    <div class="deal-timeline">${
+      events.length
+        ? events
+            .map(
+              (event) => `
       <div class="deal-event ${["follow_up", "quote", "sample", "negotiation", "payment"].includes(event.type) ? "manual" : ""}">
         <b>${escapeHtml(dealEventLabel(event.type))}${event.fromStage && event.toStage && event.fromStage !== event.toStage ? ` · ${escapeHtml(event.fromStage)} → ${escapeHtml(event.toStage)}` : ""}</b>
         <p>${escapeHtml(event.content)}</p>
         <span>${escapeHtml(event.operatorName || "未知操作人")} · ${escapeHtml(formatDateTime(event.createdAt))}${event.nextAction ? ` · 下一步：${escapeHtml(event.nextAction)} ${escapeHtml(event.nextActionAt || "")}` : ""}</span>
-      </div>`).join("") : `<div class="deal-empty">暂无时间线记录</div>`}</div>
+      </div>`,
+            )
+            .join("")
+        : `<div class="deal-empty">暂无时间线记录</div>`
+    }</div>
   `;
   qs("#closeDealDrawerButton", drawer)?.addEventListener("click", closeDealDrawer);
   qs("#drawerOpenOrderButton", drawer)?.addEventListener("click", () => {
@@ -1369,19 +1738,51 @@ function renderDealDrawer(id: string) {
     closeDealDrawer();
     void openOrderDetail(orderId);
   });
-  qs("#drawerAdvanceDealButton", drawer)?.addEventListener("click", () => openDealStageModal(deal.id));
-  qs("#drawerRecordDealButton", drawer)?.addEventListener("click", () => openDealEventModal(deal.id));
+  qs("#drawerAdvanceDealButton", drawer)?.addEventListener("click", () =>
+    openDealStageModal(deal.id),
+  );
+  qs("#drawerRecordDealButton", drawer)?.addEventListener("click", () =>
+    openDealEventModal(deal.id),
+  );
   qs("#drawerEditDealButton", drawer)?.addEventListener("click", () => openDealModal(deal));
-  qs("#drawerQuoteHistoryButton", drawer)?.addEventListener("click", () => openQuoteHistoryForDeal(deal.id));
-  qs("#drawerGenerateQuotationButton", drawer)?.addEventListener("click", () => void printDealDocument(deal.id, "QUOTATION"));
-  qs("#drawerPrintDealButton", drawer)?.addEventListener("click", () => void printDealDocument(deal.id));
-  qs("#drawerGenerateCustomsButton", drawer)?.addEventListener("click", () => void generateCustomsDocument(deal.id));
-  qs("#drawerArchiveDealButton", drawer)?.addEventListener("click", () => void archiveDeal(deal.id));
-  qs("#drawerDuplicateDealButton", drawer)?.addEventListener("click", (event) => void duplicateDeal(deal.id, event.currentTarget as HTMLButtonElement));
-  qs("#drawerRestoreDealButton", drawer)?.addEventListener("click", (event) => void restoreDeal(deal.id, event.currentTarget as HTMLButtonElement));
-  qs("#drawerDeleteDealButton", drawer)?.addEventListener("click", (event) => void deleteDeal(deal.id, event.currentTarget as HTMLButtonElement));
-  qs("#drawerPickPackagingPlanButton", drawer)?.addEventListener("click", () => openDealPackagingPlanPicker(deal));
-  qs("#drawerClearPackagingPlanButton", drawer)?.addEventListener("click", () => void setDealPackagingPlan(deal.id, ""));
+  qs("#drawerQuoteHistoryButton", drawer)?.addEventListener("click", () =>
+    openQuoteHistoryForDeal(deal.id),
+  );
+  qs("#drawerGenerateQuotationButton", drawer)?.addEventListener(
+    "click",
+    () => void printDealDocument(deal.id, "QUOTATION"),
+  );
+  qs("#drawerPrintDealButton", drawer)?.addEventListener(
+    "click",
+    () => void printDealDocument(deal.id),
+  );
+  qs("#drawerGenerateCustomsButton", drawer)?.addEventListener(
+    "click",
+    () => void generateCustomsDocument(deal.id),
+  );
+  qs("#drawerArchiveDealButton", drawer)?.addEventListener(
+    "click",
+    () => void archiveDeal(deal.id),
+  );
+  qs("#drawerDuplicateDealButton", drawer)?.addEventListener(
+    "click",
+    (event) => void duplicateDeal(deal.id, event.currentTarget as HTMLButtonElement),
+  );
+  qs("#drawerRestoreDealButton", drawer)?.addEventListener(
+    "click",
+    (event) => void restoreDeal(deal.id, event.currentTarget as HTMLButtonElement),
+  );
+  qs("#drawerDeleteDealButton", drawer)?.addEventListener(
+    "click",
+    (event) => void deleteDeal(deal.id, event.currentTarget as HTMLButtonElement),
+  );
+  qs("#drawerPickPackagingPlanButton", drawer)?.addEventListener("click", () =>
+    openDealPackagingPlanPicker(deal),
+  );
+  qs("#drawerClearPackagingPlanButton", drawer)?.addEventListener(
+    "click",
+    () => void setDealPackagingPlan(deal.id, ""),
+  );
   // 方案库若还没到（抽屉可能先于接口返回渲染），到手后补渲染一次。
   // 必须判「加载前」再加 .then：loadPackagingPlans 命中缓存会立即 resolve，
   // 无条件挂 .then 就等于每次渲染都排一次自我重渲染，微任务永不结束 → 页面主线程死锁。
@@ -1390,7 +1791,8 @@ function renderDealDrawer(id: string) {
   if (!state.packagingPlansLoaded && dealPlanRetryKey !== retryKey) {
     dealPlanRetryKey = retryKey;
     void ensurePackagingPlansLoaded().then(() => {
-      if (qs("#dealPackagingPlanBlock") && qs("#dealDrawer")?.classList.contains("open")) renderDealDrawer(deal.id);
+      if (qs("#dealPackagingPlanBlock") && qs("#dealDrawer")?.classList.contains("open"))
+        renderDealDrawer(deal.id);
     });
   }
   void loadDealWinProbability(deal.id);
@@ -1430,7 +1832,7 @@ function openDealPackagingPlanPicker(deal: Deal) {
     onSelect: (plan) => {
       if (!plan) return;
       void setDealPackagingPlan(deal.id, plan.id);
-    }
+    },
   });
 }
 
@@ -1438,9 +1840,9 @@ async function setDealPackagingPlan(dealId: string, planId: string) {
   try {
     const result = await api<{ deal: Deal }>(`/api/deals/${dealId}/packaging-plan`, {
       method: "PATCH",
-      body: JSON.stringify({ planId })
+      body: JSON.stringify({ planId }),
     });
-    state.deals = state.deals.map((item) => item.id === result.deal.id ? result.deal : item);
+    state.deals = state.deals.map((item) => (item.id === result.deal.id ? result.deal : item));
     toast(planId ? "已关联包装方案" : "已解除包装方案关联");
     renderPipeline(state.deals);
     renderDealDrawer(dealId);
@@ -1479,14 +1881,21 @@ async function loadDealWinProbability(dealId: string) {
           </div>
         </div>
         <div class="gauge-factors">
-          ${result.factors.map((factor) => {
-            const fc = factor.score >= 61 ? "var(--green)" : factor.score >= 31 ? "var(--amber)" : "var(--rose)";
-            return `<div class="gauge-factor">
+          ${result.factors
+            .map((factor) => {
+              const fc =
+                factor.score >= 61
+                  ? "var(--green)"
+                  : factor.score >= 31
+                    ? "var(--amber)"
+                    : "var(--rose)";
+              return `<div class="gauge-factor">
               <span class="gauge-factor-name">${escapeHtml(factor.name)}</span>
               <div class="gauge-factor-bar"><div class="gauge-factor-fill" style="width:0;background:${fc}" data-target="${factor.score}"></div></div>
               <span class="gauge-factor-score">${factor.score}</span>
             </div>`;
-          }).join("")}
+            })
+            .join("")}
         </div>
         <div class="gauge-advice">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a4 4 0 0 0-4 4v1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2V6a4 4 0 0 0-4-4z"/><path d="M9 14l2 2 4-4"/></svg>
@@ -1512,8 +1921,17 @@ function openDealEventModal(id: string) {
     toast("商机数据已变化，请刷新后重试", "error");
     return;
   }
-  const defaultType = deal.stage === "已报价" ? "quote" : deal.stage === "样品" ? "sample" : deal.stage === "谈判" ? "negotiation" : "follow_up";
-  openModal("记录商机进展", `
+  const defaultType =
+    deal.stage === "已报价"
+      ? "quote"
+      : deal.stage === "样品"
+        ? "sample"
+        : deal.stage === "谈判"
+          ? "negotiation"
+          : "follow_up";
+  openModal(
+    "记录商机进展",
+    `
     <div class="form-grid">
       <div class="form-field"><label>记录类型</label><select id="dealEventTypeInput">
         <option value="follow_up" ${defaultType === "follow_up" ? "selected" : ""}>跟进</option>
@@ -1526,7 +1944,9 @@ function openDealEventModal(id: string) {
       <div class="form-field full"><label>本次进展</label><textarea id="dealEventContentInput" rows="4" placeholder="记录客户反馈、报价结果、样品状态或谈判结论"></textarea></div>
       <div class="form-field full"><label>下一步动作</label><input id="dealEventNextActionInput" value="${escapeHtml(deal.nextAction)}"></div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveDealEventButton">保存进展</button>`);
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveDealEventButton">保存进展</button>`,
+  );
   qs("#saveDealEventButton")?.addEventListener("click", () => void saveDealEvent(id));
 }
 
@@ -1545,7 +1965,7 @@ async function saveDealEvent(id: string) {
   try {
     await api(`/api/deals/${id}/events`, {
       method: "POST",
-      body: JSON.stringify({ type, content, nextAction, nextActionAt })
+      body: JSON.stringify({ type, content, nextAction, nextActionAt }),
     });
   } catch (error) {
     setButtonPending(button, false, "保存进展", "保存进展");
@@ -1560,36 +1980,43 @@ async function saveDealEvent(id: string) {
 export function openDealModal(
   editing?: Deal,
   recommendation?: DealRecommendation,
-  customerId?: string
+  customerId?: string,
 ) {
-  const selectedCustomerId = editing?.customerId
-    || customerId
-    || recommendation?.customerId
-    || "";
+  const selectedCustomerId = editing?.customerId || customerId || recommendation?.customerId || "";
   const defaultCustomer = selectedCustomerId
     ? state.customers.find((item) => item.id === selectedCustomerId)
     : undefined;
   const title = editing?.title || recommendation?.suggestedTitle || "";
-  const existingItems = dealItemsOf(editing || {
-    id: "",
-    customerId: selectedCustomerId,
-    title,
-    stage: "询盘",
-    product: recommendation?.suggestedProduct || "",
-    quantity: recommendation?.suggestedQuantity || 30,
-    unitPrice: recommendation?.suggestedUnitPrice || (recommendation?.suggestedAmount ? recommendation.suggestedAmount / Math.max(1, recommendation.suggestedQuantity || 1) : 600),
-    amount: recommendation?.suggestedAmount || 18000,
-    currency: recommendation?.currency || "USD",
-    amountType: "estimate",
-    nextAction: recommendation?.nextAction || "",
-    nextActionAt: recommendation?.nextActionAt || "",
-    expectedCloseAt: recommendation?.expectedCloseAt || "",
-    stageChangedAt: ""
-  });
-  const productOptions = state.products.flatMap((product) => [product.nameZh, product.nameEn, product.model].filter(Boolean))
+  const existingItems = dealItemsOf(
+    editing || {
+      id: "",
+      customerId: selectedCustomerId,
+      title,
+      stage: "询盘",
+      product: recommendation?.suggestedProduct || "",
+      quantity: recommendation?.suggestedQuantity || 30,
+      unitPrice:
+        recommendation?.suggestedUnitPrice ||
+        (recommendation?.suggestedAmount
+          ? recommendation.suggestedAmount / Math.max(1, recommendation.suggestedQuantity || 1)
+          : 600),
+      amount: recommendation?.suggestedAmount || 18000,
+      currency: recommendation?.currency || "USD",
+      amountType: "estimate",
+      nextAction: recommendation?.nextAction || "",
+      nextActionAt: recommendation?.nextActionAt || "",
+      expectedCloseAt: recommendation?.expectedCloseAt || "",
+      stageChangedAt: "",
+    },
+  );
+  const productOptions = state.products
+    .flatMap((product) => [product.nameZh, product.nameEn, product.model].filter(Boolean))
     .filter((value, index, list) => list.indexOf(value) === index)
-    .map((value) => `<option value="${escapeHtml(value)}"></option>`).join("");
-  openModal(editing ? "编辑商机" : "新增商机", `
+    .map((value) => `<option value="${escapeHtml(value)}"></option>`)
+    .join("");
+  openModal(
+    editing ? "编辑商机" : "新增商机",
+    `
     <div class="form-grid">
       <input id="dealIdInput" type="hidden" value="${escapeHtml(editing?.id || "")}">
       <input id="dealRecommendationIdInput" type="hidden" value="${escapeHtml(editing ? "" : recommendation?.id || "")}">
@@ -1622,7 +2049,9 @@ export function openDealModal(
         <small class="form-hint">选中后会在商机详情里摊开包装件明细，做单据时也能直接带出这套装箱方式</small>
       </div>
     </div>
-  `, `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveDealButton">${editing ? "保存修改" : "保存商机"}</button>`);
+  `,
+    `<button class="btn" data-modal-close>取消</button><button class="btn primary" id="saveDealButton">${editing ? "保存修改" : "保存商机"}</button>`,
+  );
   qs<HTMLElement>("#appModal .modal")?.classList.add("deal-editor-modal");
   bindDealCustomerPicker();
   bindDealItemsEditor();
@@ -1638,7 +2067,7 @@ function bindDealPackagingPlanField() {
   const clear = qs<HTMLButtonElement>("#dealClearPackagingPlanButton");
   const sync = () => {
     const plan = packagingPlanById(hidden.value);
-    if (label) label.textContent = hidden.value ? (plan?.name || "已关联包装方案") : "未选择包装方案";
+    if (label) label.textContent = hidden.value ? plan?.name || "已关联包装方案" : "未选择包装方案";
     if (clear) clear.hidden = !hidden.value;
   };
   qs<HTMLButtonElement>("#dealPickPackagingPlanButton")?.addEventListener("click", () => {
@@ -1649,7 +2078,7 @@ function bindDealPackagingPlanField() {
         if (!plan) return;
         hidden.value = plan.id;
         sync();
-      }
+      },
     });
   });
   qs<HTMLButtonElement>("#dealClearPackagingPlanButton")?.addEventListener("click", () => {
@@ -1678,19 +2107,31 @@ function bindDealItemsEditor() {
   const update = () => {
     let amount = 0;
     qsa<HTMLElement>(".deal-item-row", list).forEach((row) => {
-      const subtotal = Number(qs<HTMLInputElement>("[data-deal-item-quantity]", row)?.value || 0)
-        * Number(qs<HTMLInputElement>("[data-deal-item-price]", row)?.value || 0);
+      const subtotal =
+        Number(qs<HTMLInputElement>("[data-deal-item-quantity]", row)?.value || 0) *
+        Number(qs<HTMLInputElement>("[data-deal-item-price]", row)?.value || 0);
       amount += subtotal;
       const node = qs<HTMLElement>("[data-deal-item-subtotal]", row);
-      if (node) node.textContent = subtotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (node)
+        node.textContent = subtotal.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
     });
-    total.textContent = amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    total.textContent = amount.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
   };
   const bindRow = (row: HTMLElement) => {
     qsa<HTMLInputElement>("input", row).forEach((input) => input.addEventListener("input", update));
     qs<HTMLInputElement>("[data-deal-item-product]", row)?.addEventListener("change", (event) => {
       const value = (event.currentTarget as HTMLInputElement).value.trim().toLowerCase();
-      const product = state.products.find((item) => [item.nameZh, item.nameEn, item.model].some((field) => field.trim().toLowerCase() === value));
+      const product = state.products.find((item) =>
+        [item.nameZh, item.nameEn, item.model].some(
+          (field) => field.trim().toLowerCase() === value,
+        ),
+      );
       if (!product) return;
       row.dataset.productId = product.id;
       const model = qs<HTMLInputElement>("[data-deal-item-model]", row);
@@ -1710,7 +2151,16 @@ function bindDealItemsEditor() {
   };
   qsa<HTMLElement>(".deal-item-row", list).forEach(bindRow);
   qs<HTMLButtonElement>("#addDealItemButton")?.addEventListener("click", () => {
-    list.insertAdjacentHTML("beforeend", renderDealItemEditorRow({ id: `deal_item_${crypto.randomUUID()}`, product: "", model: "", quantity: 1, unitPrice: 0 }));
+    list.insertAdjacentHTML(
+      "beforeend",
+      renderDealItemEditorRow({
+        id: `deal_item_${crypto.randomUUID()}`,
+        product: "",
+        model: "",
+        quantity: 1,
+        unitPrice: 0,
+      }),
+    );
     const row = list.lastElementChild as HTMLElement | null;
     if (row) {
       bindRow(row);
@@ -1725,7 +2175,11 @@ function filteredDealCustomers(keyword: string) {
   const normalized = keyword.trim().toLowerCase();
   if (!normalized) return state.customers.slice(0, 8);
   return state.customers
-    .filter((customer) => `${customer.company} ${customer.companyFullName || ""} ${customer.contact} ${customer.country} ${customer.id}`.toLowerCase().includes(normalized))
+    .filter((customer) =>
+      `${customer.company} ${customer.companyFullName || ""} ${customer.contact} ${customer.country} ${customer.id}`
+        .toLowerCase()
+        .includes(normalized),
+    )
     .slice(0, 8);
 }
 
@@ -1733,12 +2187,18 @@ function renderDealCustomerOptions(keyword = "") {
   const box = qs<HTMLElement>("#dealCustomerOptions");
   if (!box) return;
   const customers = filteredDealCustomers(keyword);
-  box.innerHTML = customers.length ? customers.map((customer) => `
+  box.innerHTML = customers.length
+    ? customers
+        .map(
+          (customer) => `
     <button type="button" data-deal-customer-id="${escapeHtml(customer.id)}">
       <b>${escapeHtml(customer.company)}</b>
       <span>${escapeHtml(customer.contact || "待维护")} · ${escapeHtml(customer.country || "未知国家")}</span>
     </button>
-  `).join("") : `<div class="deal-customer-empty">没有匹配客户，请先到客户管理创建客户</div>`;
+  `,
+        )
+        .join("")
+    : `<div class="deal-customer-empty">没有匹配客户，请先到客户管理创建客户</div>`;
   qsa<HTMLButtonElement>("[data-deal-customer-id]", box).forEach((button) => {
     button.addEventListener("mousedown", (event) => event.preventDefault());
     button.addEventListener("click", () => {
@@ -1765,7 +2225,9 @@ function bindDealCustomerPicker() {
     box.classList.add("active");
   });
   input.addEventListener("input", () => {
-    const exact = state.customers.find((customer) => customer.company.toLowerCase() === input.value.trim().toLowerCase());
+    const exact = state.customers.find(
+      (customer) => customer.company.toLowerCase() === input.value.trim().toLowerCase(),
+    );
     idInput.value = exact?.id || "";
     renderDealCustomerOptions(input.value);
     box.classList.add("active");
@@ -1802,7 +2264,7 @@ async function saveDeal() {
     product: qs<HTMLInputElement>("[data-deal-item-product]", row)?.value.trim() || "",
     model: qs<HTMLInputElement>("[data-deal-item-model]", row)?.value.trim() || "",
     quantity: Number(qs<HTMLInputElement>("[data-deal-item-quantity]", row)?.value || 0),
-    unitPrice: Number(qs<HTMLInputElement>("[data-deal-item-price]", row)?.value || 0)
+    unitPrice: Number(qs<HTMLInputElement>("[data-deal-item-price]", row)?.value || 0),
   }));
   const customerText = qs<HTMLInputElement>("#dealCustomerInput")?.value.trim() || "";
   const customerId = qs<HTMLInputElement>("#dealCustomerIdInput")?.value.trim() || "";
@@ -1810,7 +2272,16 @@ async function saveDeal() {
     toast("请填写商机名称", "error");
     return;
   }
-  if (!items.length || items.some((item) => !item.product || !Number.isInteger(item.quantity) || item.quantity <= 0 || item.unitPrice < 0)) {
+  if (
+    !items.length ||
+    items.some(
+      (item) =>
+        !item.product ||
+        !Number.isInteger(item.quantity) ||
+        item.quantity <= 0 ||
+        item.unitPrice < 0,
+    )
+  ) {
     toast("请完整填写每项产品、数量和单价", "error");
     return;
   }
@@ -1824,11 +2295,18 @@ async function saveDeal() {
     toast("请填写下一动作和日期", "error");
     return;
   }
-  const product = items.length > 2 ? `${items.slice(0, 2).map((item) => item.product).join("、")} 等 ${items.length} 项` : items.map((item) => item.product).join("、");
+  const product =
+    items.length > 2
+      ? `${items
+          .slice(0, 2)
+          .map((item) => item.product)
+          .join("、")} 等 ${items.length} 项`
+      : items.map((item) => item.product).join("、");
   const quantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const unitPrice = items.length === 1 ? items[0].unitPrice : 0;
-  const amount = Math.round(items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0) * 100) / 100;
-  const result = await api<{ deal: Deal }>(dealId ? `/api/deals/${dealId}` : "/api/deals", {
+  const amount =
+    Math.round(items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0) * 100) / 100;
+  await api<{ deal: Deal }>(dealId ? `/api/deals/${dealId}` : "/api/deals", {
     method: dealId ? "PATCH" : "POST",
     body: JSON.stringify({
       title,
@@ -1843,8 +2321,8 @@ async function saveDeal() {
       nextActionAt,
       expectedCloseAt: qs<HTMLInputElement>("#dealExpectedCloseAtInput")?.value || "",
       packagingPlanId: qs<HTMLInputElement>("#dealPackagingPlanInput")?.value || "",
-      ...(!dealId && recommendationId ? { recommendationId } : {})
-    })
+      ...(!dealId && recommendationId ? { recommendationId } : {}),
+    }),
   });
   closeModal();
   await refreshDealsData();
@@ -1853,12 +2331,25 @@ async function saveDeal() {
 }
 
 export function commissionStatusLabel(status: string) {
-  const map: Record<string, string> = { draft: "待确认", confirmed: "已确认", reviewed: "已复核", locked: "已锁定", pending: "待计算", calculated: "已计算" };
+  const map: Record<string, string> = {
+    draft: "待确认",
+    confirmed: "已确认",
+    reviewed: "已复核",
+    locked: "已锁定",
+    pending: "待计算",
+    calculated: "已计算",
+  };
   return map[status] || status;
 }
 
 export function commissionStatusTone(status: string) {
-  if (status === "locked" || status === "reviewed" || status === "confirmed" || status === "calculated") return "green";
+  if (
+    status === "locked" ||
+    status === "reviewed" ||
+    status === "confirmed" ||
+    status === "calculated"
+  )
+    return "green";
   if (status === "draft" || status === "pending") return "amber";
   return "gray";
 }
@@ -1880,20 +2371,32 @@ export function commissionExchangeSourceLabel(source?: string) {
 
 export function findCommissionProductForRecord(record: MonthlySalesRecord) {
   const normalized = record.productName.trim().toLowerCase();
-  return state.commissionProducts.find((product) => product.id === record.productId)
-    || state.commissionProducts.find((product) => product.status === "active" && (
-      product.name.toLowerCase() === normalized ||
-      product.model.toLowerCase() === normalized ||
-      normalized.includes(product.name.toLowerCase()) ||
-      (product.model && normalized.includes(product.model.toLowerCase()))
-    ));
+  return (
+    state.commissionProducts.find((product) => product.id === record.productId) ||
+    state.commissionProducts.find(
+      (product) =>
+        product.status === "active" &&
+        (product.name.toLowerCase() === normalized ||
+          product.model.toLowerCase() === normalized ||
+          normalized.includes(product.name.toLowerCase()) ||
+          (product.model && normalized.includes(product.model.toLowerCase()))),
+    )
+  );
 }
 
 export function activeRuleForProduct(productId = "") {
   return state.commissionRules
     .filter((rule) => rule.productId === productId && rule.enabled)
-    .filter((rule) => (!rule.effectiveFrom || rule.effectiveFrom <= state.commissionMonth) && (!rule.effectiveTo || rule.effectiveTo >= state.commissionMonth))
-    .sort((left, right) => (right.effectiveFrom || "").localeCompare(left.effectiveFrom || "") || right.createdAt.localeCompare(left.createdAt))[0];
+    .filter(
+      (rule) =>
+        (!rule.effectiveFrom || rule.effectiveFrom <= state.commissionMonth) &&
+        (!rule.effectiveTo || rule.effectiveTo >= state.commissionMonth),
+    )
+    .sort(
+      (left, right) =>
+        (right.effectiveFrom || "").localeCompare(left.effectiveFrom || "") ||
+        right.createdAt.localeCompare(left.createdAt),
+    )[0];
 }
 
 export function estimateCommissionForRecord(record: MonthlySalesRecord) {
@@ -1902,15 +2405,23 @@ export function estimateCommissionForRecord(record: MonthlySalesRecord) {
   const sales = Number(record.settlementAmount || record.salesAmount || 0);
   if (!rule || rule.ruleType === "none") return 0;
   if (rule.ruleType === "rate") return sales * Number(rule.rate || 0);
-  if (rule.ruleType === "fixed") return Number(record.quantity || 1) * Number(rule.fixedAmount || 0);
+  if (rule.ruleType === "fixed")
+    return Number(record.quantity || 1) * Number(rule.fixedAmount || 0);
   if (rule.ruleType === "gross_profit") {
     const cost = Number(product?.costPrice || 0) * Number(record.quantity || 0);
     return Math.max(0, sales - cost) * Number(rule.grossProfitRate || 0);
   }
   if (rule.ruleType === "tier") {
     try {
-      const tiers = JSON.parse(rule.tierJson || "[]") as Array<{ from?: number; to?: number; rate?: number }>;
-      const matched = tiers.find((tier) => sales >= Number(tier.from || 0) && sales < Number(tier.to || Number.MAX_SAFE_INTEGER));
+      const tiers = JSON.parse(rule.tierJson || "[]") as Array<{
+        from?: number;
+        to?: number;
+        rate?: number;
+      }>;
+      const matched = tiers.find(
+        (tier) =>
+          sales >= Number(tier.from || 0) && sales < Number(tier.to || Number.MAX_SAFE_INTEGER),
+      );
       return sales * Number(matched?.rate || 0);
     } catch {
       return 0;
@@ -1921,9 +2432,31 @@ export function estimateCommissionForRecord(record: MonthlySalesRecord) {
 
 export async function refreshCommissionData() {
   const [products, records, calculations] = await Promise.all([
-    api<{ products: CommissionProduct[]; rules: CommissionRule[]; canManage: boolean; canSelectOwner: boolean; owners: CommissionOwner[] }>("/api/commission/products"),
-    api<{ records: MonthlySalesRecord[]; owners?: CommissionOwner[]; canSelectOwner?: boolean; selectedOwnerId?: string }>(`/api/commission/sales-records?month=${encodeURIComponent(state.commissionMonth)}&ownerId=${encodeURIComponent(state.selectedCommissionOwnerId || "")}`),
-    api<{ calculations: CommissionCalculation[]; items: CommissionItem[]; canReview: boolean; canSelectOwner?: boolean; owners?: CommissionOwner[]; selectedOwnerId?: string }>(`/api/commission/calculations?month=${encodeURIComponent(state.commissionMonth)}&ownerId=${encodeURIComponent(state.selectedCommissionOwnerId || "")}`)
+    api<{
+      products: CommissionProduct[];
+      rules: CommissionRule[];
+      canManage: boolean;
+      canSelectOwner: boolean;
+      owners: CommissionOwner[];
+    }>("/api/commission/products"),
+    api<{
+      records: MonthlySalesRecord[];
+      owners?: CommissionOwner[];
+      canSelectOwner?: boolean;
+      selectedOwnerId?: string;
+    }>(
+      `/api/commission/sales-records?month=${encodeURIComponent(state.commissionMonth)}&ownerId=${encodeURIComponent(state.selectedCommissionOwnerId || "")}`,
+    ),
+    api<{
+      calculations: CommissionCalculation[];
+      items: CommissionItem[];
+      canReview: boolean;
+      canSelectOwner?: boolean;
+      owners?: CommissionOwner[];
+      selectedOwnerId?: string;
+    }>(
+      `/api/commission/calculations?month=${encodeURIComponent(state.commissionMonth)}&ownerId=${encodeURIComponent(state.selectedCommissionOwnerId || "")}`,
+    ),
   ]);
   state.commissionProducts = products.products;
   state.commissionRules = products.rules;
@@ -1931,8 +2464,11 @@ export async function refreshCommissionData() {
   state.commissionCanSelectOwner = products.canSelectOwner;
   state.commissionOwners = products.owners || records.owners || calculations.owners || [];
   state.selectedCommissionOwnerId = state.commissionCanSelectOwner
-    ? (records.selectedOwnerId || calculations.selectedOwnerId || state.selectedCommissionOwnerId || "all")
-    : (state.user?.id || "");
+    ? records.selectedOwnerId ||
+      calculations.selectedOwnerId ||
+      state.selectedCommissionOwnerId ||
+      "all"
+    : state.user?.id || "";
   state.commissionRecords = records.records;
   state.commissionCalculations = calculations.calculations;
   state.commissionItems = calculations.items;

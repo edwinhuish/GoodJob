@@ -9,7 +9,12 @@
 
 /** 本地时区下的 `YYYY-MM-DD`。 */
 export function localDate(timezone: string, value: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(value);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(value);
 }
 
 /**
@@ -18,12 +23,23 @@ export function localDate(timezone: string, value: Date = new Date()): string {
  * —— 返回过去时刻会让定时任务每 60 秒触发一次。
  */
 export function nextDaily(hour: number, minute: number, timezone: string): string {
-  const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
   const start = Date.now() + 60_000;
   for (let offset = 0; offset <= 48 * 60; offset += 1) {
     const candidate = new Date(start + offset * 60_000);
-    const parts = Object.fromEntries(formatter.formatToParts(candidate).map((part) => [part.type, part.value]));
-    if (Number(parts.hour) === hour && Number(parts.minute) === minute) return candidate.toISOString();
+    const parts = Object.fromEntries(
+      formatter.formatToParts(candidate).map((part) => [part.type, part.value]),
+    );
+    if (Number(parts.hour) === hour && Number(parts.minute) === minute)
+      return candidate.toISOString();
   }
   return new Date(start + 24 * 3_600_000).toISOString();
 }

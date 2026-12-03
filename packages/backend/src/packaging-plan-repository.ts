@@ -87,7 +87,9 @@ export interface PackagingPlanInput {
 }
 
 function text(value: unknown, max: number) {
-  return String(value ?? "").trim().slice(0, max);
+  return String(value ?? "")
+    .trim()
+    .slice(0, max);
 }
 
 function amount(value: unknown, max: number) {
@@ -98,12 +100,20 @@ function amount(value: unknown, max: number) {
 }
 
 export function normalizePackagingPlanScope(value: unknown): PackagingPlanScope {
-  const scope = String(value ?? "").trim().toLowerCase();
-  return (PACKAGING_PLAN_SCOPES as string[]).includes(scope) ? scope as PackagingPlanScope : "general";
+  const scope = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return (PACKAGING_PLAN_SCOPES as string[]).includes(scope)
+    ? (scope as PackagingPlanScope)
+    : "general";
 }
 
 /** 单箱体积（m³）= 长×宽×高 / 1,000,000，保留 3 位。前后端必须同口径 */
-export function packagingItemVolumeCbm(item: { lengthCm?: number; widthCm?: number; heightCm?: number }) {
+export function packagingItemVolumeCbm(item: {
+  lengthCm?: number;
+  widthCm?: number;
+  heightCm?: number;
+}) {
   const length = Number(item.lengthCm) || 0;
   const width = Number(item.widthCm) || 0;
   const height = Number(item.heightCm) || 0;
@@ -119,8 +129,9 @@ export function packagingItemVolumeCbm(item: { lengthCm?: number; widthCm?: numb
  * - 最多 60 行：再多就不是「包装方案」而是整柜明细了
  */
 export function normalizePackagingPlanItems(value: unknown): PackagingPlanItem[] {
-  const rows = Array.isArray(value) ? value as PackagingPlanItemInput[] : [];
-  return rows.slice(0, 60)
+  const rows = Array.isArray(value) ? (value as PackagingPlanItemInput[]) : [];
+  return rows
+    .slice(0, 60)
     .map((row, index) => ({
       id: text(row?.id, 80) || `pkg_item_${Date.now()}_${index + 1}`,
       label: text(row?.label, 120),
@@ -130,11 +141,17 @@ export function normalizePackagingPlanItems(value: unknown): PackagingPlanItem[]
       widthCm: amount(row?.widthCm, 1000),
       heightCm: amount(row?.heightCm, 1000),
       netWeightKg: amount(row?.netWeightKg, 100000),
-      grossWeightKg: amount(row?.grossWeightKg, 100000)
+      grossWeightKg: amount(row?.grossWeightKg, 100000),
     }))
-    .filter((row) => Boolean(row.label || row.contents || row.model)
-      || row.lengthCm > 0 || row.widthCm > 0 || row.heightCm > 0
-      || row.netWeightKg > 0 || row.grossWeightKg > 0);
+    .filter(
+      (row) =>
+        Boolean(row.label || row.contents || row.model) ||
+        row.lengthCm > 0 ||
+        row.widthCm > 0 ||
+        row.heightCm > 0 ||
+        row.netWeightKg > 0 ||
+        row.grossWeightKg > 0,
+    );
 }
 
 /** 方案统计：单据/商机悬浮层和列表页共用这一份口径 */
@@ -143,9 +160,13 @@ export function packagingPlanStats(plan: Pick<PackagingPlan, "items">) {
   const volume = items.reduce((sum, item) => sum + packagingItemVolumeCbm(item), 0);
   return {
     packages: items.length,
-    netWeightKg: Math.round(items.reduce((sum, item) => sum + (Number(item.netWeightKg) || 0), 0) * 1000) / 1000,
-    grossWeightKg: Math.round(items.reduce((sum, item) => sum + (Number(item.grossWeightKg) || 0), 0) * 1000) / 1000,
-    volumeCbm: Math.round(volume * 1000) / 1000
+    netWeightKg:
+      Math.round(items.reduce((sum, item) => sum + (Number(item.netWeightKg) || 0), 0) * 1000) /
+      1000,
+    grossWeightKg:
+      Math.round(items.reduce((sum, item) => sum + (Number(item.grossWeightKg) || 0), 0) * 1000) /
+      1000,
+    volumeCbm: Math.round(volume * 1000) / 1000,
   };
 }
 
@@ -162,7 +183,11 @@ export function normalizePackagingPlanCode(value: unknown) {
 }
 
 function packagingPlanCodeSequence(code: string) {
-  const matched = /^PKG-(\d{1,9})$/u.exec(String(code || "").trim().toUpperCase());
+  const matched = /^PKG-(\d{1,9})$/u.exec(
+    String(code || "")
+      .trim()
+      .toUpperCase(),
+  );
   return matched ? Number(matched[1]) : 0;
 }
 
@@ -247,7 +272,7 @@ function mapRow(row: Record<string, unknown>): PackagingPlan {
     remark: String(row.remark || ""),
     items,
     createdAt: isoDate(row.created_at),
-    updatedAt: isoDate(row.updated_at)
+    updatedAt: isoDate(row.updated_at),
   };
 }
 
@@ -257,7 +282,7 @@ export class MysqlPackagingPlanRepository implements PackagingPlanRepository {
   async list(teamId: string) {
     const [rows] = await this.pool.query(
       `SELECT * FROM packaging_plans WHERE team_id = ? ORDER BY updated_at DESC, created_at DESC`,
-      [teamId]
+      [teamId],
     );
     return (rows as Record<string, unknown>[]).map(mapRow);
   }
@@ -265,7 +290,7 @@ export class MysqlPackagingPlanRepository implements PackagingPlanRepository {
   async get(teamId: string, id: string) {
     const [rows] = await this.pool.query(
       `SELECT * FROM packaging_plans WHERE team_id = ? AND id = ? LIMIT 1`,
-      [teamId, id]
+      [teamId, id],
     );
     const row = (rows as Record<string, unknown>[])[0];
     return row ? mapRow(row) : null;
@@ -275,7 +300,7 @@ export class MysqlPackagingPlanRepository implements PackagingPlanRepository {
   private async resolveCode(teamId: string, requested: string) {
     const [rows] = await this.pool.query(
       `SELECT plan_code FROM packaging_plans WHERE team_id = ? AND plan_code <> ''`,
-      [teamId]
+      [teamId],
     );
     const used = (rows as Array<{ plan_code: string }>).map((row) => row.plan_code);
     const wanted = normalizePackagingPlanCode(requested);
@@ -299,7 +324,10 @@ export class MysqlPackagingPlanRepository implements PackagingPlanRepository {
         (id, owner_id, team_id, plan_code, name, scope, product_id, product_name, product_model, summary, remark, items_json, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?)`,
       [
-        id, ownerId, teamId, code,
+        id,
+        ownerId,
+        teamId,
+        code,
         text(input.name, 200) || "未命名包装方案",
         scope,
         scope === "product" ? text(input.productId, 80) : "",
@@ -308,39 +336,66 @@ export class MysqlPackagingPlanRepository implements PackagingPlanRepository {
         text(input.summary, 300),
         text(input.remark, 2000),
         JSON.stringify(items),
-        sqlDate(now), sqlDate(now)
-      ]
+        sqlDate(now),
+        sqlDate(now),
+      ],
     );
     return {
-      id, ownerId, teamId, code, name: text(input.name, 200) || "未命名包装方案", scope,
+      id,
+      ownerId,
+      teamId,
+      code,
+      name: text(input.name, 200) || "未命名包装方案",
+      scope,
       productId: scope === "product" ? text(input.productId, 80) : "",
       productName: scope === "product" ? text(input.productName, 200) : "",
       productModel: scope === "product" ? text(input.productModel, 120) : "",
-      summary: text(input.summary, 300), remark: text(input.remark, 2000),
-      items, createdAt: now.toISOString(), updatedAt: now.toISOString()
+      summary: text(input.summary, 300),
+      remark: text(input.remark, 2000),
+      items,
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
     } satisfies PackagingPlan;
   }
 
   async update(teamId: string, id: string, input: PackagingPlanInput) {
     const current = await this.get(teamId, id);
     if (!current) return null;
-    const scope = input.scope === undefined ? current.scope : normalizePackagingPlanScope(input.scope);
-    const items = input.items === undefined ? current.items : normalizePackagingPlanItems(input.items);
-    const code = input.code === undefined || normalizePackagingPlanCode(input.code) === current.code
-      ? current.code
-      : await this.resolveCode(teamId, input.code);
+    const scope =
+      input.scope === undefined ? current.scope : normalizePackagingPlanScope(input.scope);
+    const items =
+      input.items === undefined ? current.items : normalizePackagingPlanItems(input.items);
+    const code =
+      input.code === undefined || normalizePackagingPlanCode(input.code) === current.code
+        ? current.code
+        : await this.resolveCode(teamId, input.code);
     const next: PackagingPlan = {
       ...current,
       code,
-      name: input.name === undefined ? current.name : (text(input.name, 200) || current.name),
+      name: input.name === undefined ? current.name : text(input.name, 200) || current.name,
       scope,
-      productId: scope === "product" ? (input.productId === undefined ? current.productId : text(input.productId, 80)) : "",
-      productName: scope === "product" ? (input.productName === undefined ? current.productName : text(input.productName, 200)) : "",
-      productModel: scope === "product" ? (input.productModel === undefined ? current.productModel : text(input.productModel, 120)) : "",
+      productId:
+        scope === "product"
+          ? input.productId === undefined
+            ? current.productId
+            : text(input.productId, 80)
+          : "",
+      productName:
+        scope === "product"
+          ? input.productName === undefined
+            ? current.productName
+            : text(input.productName, 200)
+          : "",
+      productModel:
+        scope === "product"
+          ? input.productModel === undefined
+            ? current.productModel
+            : text(input.productModel, 120)
+          : "",
       summary: input.summary === undefined ? current.summary : text(input.summary, 300),
       remark: input.remark === undefined ? current.remark : text(input.remark, 2000),
       items,
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
     };
     await this.pool.query(
       `UPDATE packaging_plans SET
@@ -348,10 +403,19 @@ export class MysqlPackagingPlanRepository implements PackagingPlanRepository {
         summary = ?, remark = ?, items_json = CAST(? AS JSON), updated_at = ?
        WHERE team_id = ? AND id = ?`,
       [
-        next.code, next.name, next.scope, next.productId, next.productName, next.productModel,
-        next.summary, next.remark, JSON.stringify(next.items), new Date(next.updatedAt),
-        teamId, id
-      ]
+        next.code,
+        next.name,
+        next.scope,
+        next.productId,
+        next.productName,
+        next.productModel,
+        next.summary,
+        next.remark,
+        JSON.stringify(next.items),
+        new Date(next.updatedAt),
+        teamId,
+        id,
+      ],
     );
     return next;
   }
@@ -360,14 +424,14 @@ export class MysqlPackagingPlanRepository implements PackagingPlanRepository {
     if (!ids.length) return [];
     const [rows] = await this.pool.query(
       `SELECT id FROM packaging_plans WHERE team_id = ? AND id IN (?)`,
-      [teamId, ids]
+      [teamId, ids],
     );
     const found = (rows as Array<{ id: string }>).map((row) => row.id);
     if (!found.length) return [];
-    await this.pool.query(
-      `DELETE FROM packaging_plans WHERE team_id = ? AND id IN (?)`,
-      [teamId, found]
-    );
+    await this.pool.query(`DELETE FROM packaging_plans WHERE team_id = ? AND id IN (?)`, [
+      teamId,
+      found,
+    ]);
     return found;
   }
 }

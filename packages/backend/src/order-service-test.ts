@@ -8,10 +8,10 @@ import {
   nextOrderNo,
   recalcShippedQty,
   sumOrderItems,
-  syncOrderFulfillment
+  syncOrderFulfillment,
 } from "./order-service.js";
 import type { CrmStore } from "./store.js";
-import type { Deal, Order, OrderItem, Shipment, TradeDocument } from "./types.js";
+import type { Deal, Order, Shipment, TradeDocument } from "./types.js";
 
 function emptyStore(): CrmStore {
   return {
@@ -24,7 +24,7 @@ function emptyStore(): CrmStore {
     tradeDocuments: [],
     customers: [],
     deals: [],
-    knowledgeAssets: []
+    knowledgeAssets: [],
   } as unknown as CrmStore;
 }
 
@@ -36,9 +36,7 @@ const deal = {
   product: "空压机",
   quantity: 10,
   unitPrice: 1250.5,
-  items: [
-    { id: "i1", product: "空压机", model: "AC-10", quantity: 10, unitPrice: 1250.5 }
-  ],
+  items: [{ id: "i1", product: "空压机", model: "AC-10", quantity: 10, unitPrice: 1250.5 }],
   amount: 12505,
   currency: "USD",
   amountType: "won",
@@ -49,7 +47,7 @@ const deal = {
   expectedCloseAt: "",
   stageChangedAt: new Date().toISOString(),
   closedAt: new Date().toISOString(),
-  wonReason: "客户已付定金"
+  wonReason: "客户已付定金",
 } as Deal;
 
 const store = emptyStore();
@@ -61,11 +59,16 @@ store.customers.push({
   teamId: "t1",
   defaultIncoterm: "FOB",
   defaultPaymentTerm: "30% T/T",
-  defaultPortDischarge: "Istanbul"
+  defaultPortDischarge: "Istanbul",
 } as any);
 
 // 1) 自动建单：金额按明细汇总，条款来自客户默认值
-const created = ensureOrderForWonDeal({ store, deal, customer: store.customers[0], operatorId: "u1" });
+const created = ensureOrderForWonDeal({
+  store,
+  deal,
+  customer: store.customers[0],
+  operatorId: "u1",
+});
 assert.equal(created.created, true);
 assert.equal(created.order.status, "pending");
 assert.equal(created.order.amount, 12505);
@@ -78,7 +81,12 @@ assert.notEqual(created.order.companyOrderNo, created.order.orderNo);
 assert.equal(deal.orderId, created.order.id);
 
 // 2) 幂等：重复调用不产生第二张
-const again = ensureOrderForWonDeal({ store, deal, customer: store.customers[0], operatorId: "u1" });
+const again = ensureOrderForWonDeal({
+  store,
+  deal,
+  customer: store.customers[0],
+  operatorId: "u1",
+});
 assert.equal(again.created, false);
 assert.equal(store.orders.length, 1);
 
@@ -92,7 +100,7 @@ let check = checkOrderTransition({
   reason: "",
   documents: [],
   docsWaiver: false,
-  secondConfirm: false
+  secondConfirm: false,
 });
 assert.equal(check.ok, false);
 assert.match(String(check.message), /Incoterm/u);
@@ -107,7 +115,7 @@ check = checkOrderTransition({
   reason: "",
   documents: [],
   docsWaiver: false,
-  secondConfirm: false
+  secondConfirm: false,
 });
 assert.equal(check.ok, true);
 created.order.status = "confirmed";
@@ -127,26 +135,28 @@ const shipment: Shipment = {
   shippedAt: new Date().toISOString(),
   estimatedArrival: "",
   note: "",
-  items: [{
-    id: "si1",
-    orderItemId: created.items[0].id,
-    productName: "空压机",
-    model: "AC-10",
-    hsCode: "",
-    quantity: 10,
-    unit: "SET",
-    netWeight: 0,
-    grossWeight: 0,
-    length: 0,
-    width: 0,
-    height: 0,
-    volume: 0,
-    note: ""
-  }],
+  items: [
+    {
+      id: "si1",
+      orderItemId: created.items[0].id,
+      productName: "空压机",
+      model: "AC-10",
+      hsCode: "",
+      quantity: 10,
+      unit: "SET",
+      netWeight: 0,
+      grossWeight: 0,
+      length: 0,
+      width: 0,
+      height: 0,
+      volume: 0,
+      note: "",
+    },
+  ],
   orderId: created.order.id,
   ownerId: "u1",
   teamId: "t1",
-  updatedAt: new Date().toISOString()
+  updatedAt: new Date().toISOString(),
 };
 store.shipments.push(shipment);
 const synced = syncOrderFulfillment({ store, orderId: created.order.id, operatorId: "u1" });
@@ -176,9 +186,7 @@ assert.equal(Math.round(derived.shippingProgress * 100), 30);
 
 // 9) 完成前必须 CI + PL，或显式豁免
 created.order.status = "delivered";
-const docs: TradeDocument[] = [
-  { id: "d1", type: "CI", status: "approved" } as TradeDocument
-];
+const docs: TradeDocument[] = [{ id: "d1", type: "CI", status: "approved" } as TradeDocument];
 let completeCheck = checkOrderTransition({
   order: created.order,
   toStatus: "completed",
@@ -186,7 +194,7 @@ let completeCheck = checkOrderTransition({
   reason: "",
   documents: docs,
   docsWaiver: false,
-  secondConfirm: false
+  secondConfirm: false,
 });
 assert.equal(completeCheck.ok, false);
 assert.equal(completeCheck.status, 422);
@@ -197,7 +205,7 @@ completeCheck = checkOrderTransition({
   reason: "客户同意电子归档",
   documents: docs,
   docsWaiver: true,
-  secondConfirm: false
+  secondConfirm: false,
 });
 assert.equal(completeCheck.ok, true);
 
@@ -210,7 +218,7 @@ const manualShip = checkOrderTransition({
   reason: "",
   documents: [],
   docsWaiver: false,
-  secondConfirm: false
+  secondConfirm: false,
 });
 assert.equal(manualShip.status, 400);
 created.order.status = "shipped";
@@ -221,7 +229,7 @@ const cancelCheck = checkOrderTransition({
   reason: "客户弃单",
   documents: [],
   docsWaiver: false,
-  secondConfirm: false
+  secondConfirm: false,
 });
 assert.equal(cancelCheck.status, 409);
 assert.equal(cancelCheck.needsSecondConfirm, true);
@@ -233,8 +241,11 @@ assert.notEqual(nextOrderNo(store), created.order.orderNo);
 
 // 12) 明细空时金额为 0，且确认被拒
 assert.equal(sumOrderItems([]), 0);
-const emptyItems: OrderItem[] = [];
-assert.equal(buildOrderItemsFromDeal("x", { ...deal, items: [], product: "", quantity: 0, unitPrice: 0 }, "").length, 1);
+assert.equal(
+  buildOrderItemsFromDeal("x", { ...deal, items: [], product: "", quantity: 0, unitPrice: 0 }, "")
+    .length,
+  1,
+);
 
 // 13) 状态回退：目标阶段之后的时间必须清空，否则详情页时间条自相矛盾
 const rollback = {
@@ -242,7 +253,7 @@ const rollback = {
   confirmedAt: "2026-10-01T00:00:00.000Z",
   shippedAt: "2026-10-03T00:00:00.000Z",
   deliveredAt: "2026-10-09T00:00:00.000Z",
-  completedAt: "2026-10-10T00:00:00.000Z"
+  completedAt: "2026-10-10T00:00:00.000Z",
 } as Order;
 clearForwardTimestamps(rollback, "shipped");
 assert.equal(rollback.deliveredAt, "");
@@ -255,7 +266,7 @@ assert.equal(rollback.shippedAt, "");
 const cancelledHistory = {
   ...created.order,
   confirmedAt: "2026-10-01T00:00:00.000Z",
-  shippedAt: "2026-10-03T00:00:00.000Z"
+  shippedAt: "2026-10-03T00:00:00.000Z",
 } as Order;
 clearForwardTimestamps(cancelledHistory, "cancelled");
 assert.equal(cancelledHistory.confirmedAt, "2026-10-01T00:00:00.000Z");

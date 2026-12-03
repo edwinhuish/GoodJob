@@ -165,11 +165,15 @@ interface OcrPayload {
 function ocrUnavailable(reason: string): KbSourceExtractError {
   return new KbSourceExtractError(
     `这份 PDF 是扫描件（没有文字层）。本机 OCR 不可用：${reason}。请把要点贴进正文框，或先转成带文字的 PDF / Word`,
-    422
+    422,
   );
 }
 
-function runCommand(command: string, args: string[], timeoutMs: number): Promise<{ stdout: string; stderr: string }> {
+function runCommand(
+  command: string,
+  args: string[],
+  timeoutMs: number,
+): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
@@ -183,8 +187,12 @@ function runCommand(command: string, args: string[], timeoutMs: number): Promise
     }, timeoutMs);
     child.stdout?.setEncoding("utf8");
     child.stderr?.setEncoding("utf8");
-    child.stdout?.on("data", (chunk: string) => { stdout += chunk; });
-    child.stderr?.on("data", (chunk: string) => { stderr += chunk; });
+    child.stdout?.on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr?.on("data", (chunk: string) => {
+      stderr += chunk;
+    });
     child.on("error", (error) => {
       if (settled) return;
       settled = true;
@@ -224,9 +232,10 @@ function ensureOcrBinary(): Promise<string> {
       // -O 编译约 3-5 秒；只发生在第一次遇到扫描件时，之后一直命中缓存。
       await runCommand("swiftc", ["-O", source, "-o", binary], COMPILE_TIMEOUT_MS);
     } catch (error) {
-      const reason = error instanceof Error && error.message === "timeout"
-        ? "编译 OCR 组件超时"
-        : "编译 OCR 组件失败（需要 Xcode 命令行工具：xcode-select --install）";
+      const reason =
+        error instanceof Error && error.message === "timeout"
+          ? "编译 OCR 组件超时"
+          : "编译 OCR 组件失败（需要 Xcode 命令行工具：xcode-select --install）";
       throw ocrUnavailable(reason);
     }
     return binary;
@@ -250,9 +259,8 @@ export interface KbPdfOcrResult {
  * @param pages 0 基页序号；不传 = 全部页（受 `KB_PDF_OCR_MAX_PAGES` 限制）
  */
 export async function ocrPdfPages(buffer: Buffer, pages?: number[]): Promise<KbPdfOcrResult> {
-  const requested = pages && pages.length
-    ? pages.filter((index) => Number.isInteger(index) && index >= 0)
-    : null;
+  const requested =
+    pages && pages.length ? pages.filter((index) => Number.isInteger(index) && index >= 0) : null;
   const limited = requested ? requested.slice(0, KB_PDF_OCR_MAX_PAGES) : null;
   // 1 基页码交给助手：它对 PDF 更像人话，报错时也方便对照。
   const spec = limited ? limited.map((index) => index + 1).join(",") : "";
@@ -285,7 +293,9 @@ export async function ocrPdfPages(buffer: Buffer, pages?: number[]): Promise<KbP
     const read = Number(payload.pagesRead || 0);
     const warnings: string[] = [];
     if (total > read) {
-      warnings.push(`扫描件共 ${total} 页，本次只识别了 ${read} 页（单份上限 ${KB_PDF_OCR_MAX_PAGES} 页），其余页请拆成另一份资料`);
+      warnings.push(
+        `扫描件共 ${total} 页，本次只识别了 ${read} 页（单份上限 ${KB_PDF_OCR_MAX_PAGES} 页），其余页请拆成另一份资料`,
+      );
     }
     // 助手返回的是「识别了哪几页」，按页码落到对应下标上。
     const texts: string[] = [];

@@ -80,7 +80,10 @@ function splitSqlStatements(sql: string) {
 }
 
 function identifierList(value: string) {
-  return value.split(",").map((item) => item.trim().replace(/^`|`$/g, "")).filter(Boolean);
+  return value
+    .split(",")
+    .map((item) => item.trim().replace(/^`|`$/g, ""))
+    .filter(Boolean);
 }
 
 function mysqlUnescape(value: string) {
@@ -93,7 +96,7 @@ function mysqlUnescape(value: string) {
     Z: "\x1a",
     "\\": "\\",
     "'": "'",
-    '"': '"'
+    '"': '"',
   };
   let output = "";
   for (let index = 0; index < value.length; index += 1) {
@@ -194,7 +197,9 @@ function parseValueTuples(value: string) {
 }
 
 function createTableColumns(statement: string) {
-  const match = statement.match(/^CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(?:`[^`]+`\.)?`?([A-Za-z0-9_]+)`?\s*\(([\s\S]*)\)(?:\s+[^)]*)?$/i);
+  const match = statement.match(
+    /^CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(?:`[^`]+`\.)?`?([A-Za-z0-9_]+)`?\s*\(([\s\S]*)\)(?:\s+[^)]*)?$/i,
+  );
   if (!match) return null;
   const columns: string[] = [];
   for (const line of match[2].split(/\r?\n/)) {
@@ -205,7 +210,9 @@ function createTableColumns(statement: string) {
 }
 
 function insertRows(statement: string, knownColumns: Map<string, string[]>) {
-  const match = statement.match(/^(?:INSERT|REPLACE)\s+(?:(?:LOW_PRIORITY|DELAYED|HIGH_PRIORITY|IGNORE)\s+)*INTO\s+(?:`[^`]+`\.)?`?([A-Za-z0-9_]+)`?\s*(?:\(([^)]*)\))?\s+VALUES\s+([\s\S]+)$/i);
+  const match = statement.match(
+    /^(?:INSERT|REPLACE)\s+(?:(?:LOW_PRIORITY|DELAYED|HIGH_PRIORITY|IGNORE)\s+)*INTO\s+(?:`[^`]+`\.)?`?([A-Za-z0-9_]+)`?\s*(?:\(([^)]*)\))?\s+VALUES\s+([\s\S]+)$/i,
+  );
   if (!match) return null;
   const table = match[1];
   const columns = match[2] ? identifierList(match[2]) : knownColumns.get(table) || [];
@@ -238,7 +245,7 @@ export function parseMysqlDump(sql: string, batchSize = 50): MysqlDumpPlan {
       batches.push({
         table: insert.table,
         columns: insert.columns,
-        rows: insert.rows.slice(index, index + batchSize)
+        rows: insert.rows.slice(index, index + batchSize),
       });
     }
   }
@@ -250,7 +257,8 @@ export function parseMysqlDump(sql: string, batchSize = 50): MysqlDumpPlan {
 export async function readMysqlDumpFile(file: File) {
   if (file.size > 500 * 1024 * 1024) throw new Error("MySQL 文件不能超过 500 MB");
   if (/\.sql\.gz$/i.test(file.name) || /gzip/i.test(file.type)) {
-    if (typeof DecompressionStream === "undefined") throw new Error("当前浏览器不支持读取 gzip 文件，请先解压为 .sql");
+    if (typeof DecompressionStream === "undefined")
+      throw new Error("当前浏览器不支持读取 gzip 文件，请先解压为 .sql");
     const stream = file.stream().pipeThrough(new DecompressionStream("gzip"));
     return new Response(stream).text();
   }

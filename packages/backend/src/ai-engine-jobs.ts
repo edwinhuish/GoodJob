@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, RowDataPacket } from "mysql2/promise";
-import type { AiEngineAdapter, EmailEngineSource, ResearchEngineSource } from "./ai-engine-settings.js";
+import type {
+  AiEngineAdapter,
+  EmailEngineSource,
+  ResearchEngineSource,
+} from "./ai-engine-settings.js";
 
 // ---------------------------------------------------------------------------
 // AI 引擎作业（ai_engine_jobs）
@@ -102,11 +106,17 @@ function rowToJob(row: AiEngineJobRow): AiEngineJob {
     teamId: row.team_id,
     ownerId: row.owner_id,
     createdBy: row.created_by,
-    kind: row.kind === "email" || row.kind === "search" || row.kind === "tender" ? row.kind : "research",
+    kind:
+      row.kind === "email" || row.kind === "search" || row.kind === "tender"
+        ? row.kind
+        : "research",
     entityType: row.entity_type,
     entityId: row.entity_id,
     source: row.source as AiEngineJob["source"],
-    adapter: row.adapter === "workbuddy" || row.adapter === "codex" || row.adapter === "muse" ? row.adapter : "",
+    adapter:
+      row.adapter === "workbuddy" || row.adapter === "codex" || row.adapter === "muse"
+        ? row.adapter
+        : "",
     runnerId: row.runner_id,
     cliTaskId: row.cli_task_id,
     status: row.status === "succeeded" || row.status === "failed" ? row.status : "running",
@@ -116,7 +126,7 @@ function rowToJob(row: AiEngineJobRow): AiEngineJob {
     errorMessage: row.error_message,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
-    finishedAt: toIso(row.finished_at)
+    finishedAt: toIso(row.finished_at),
   };
 }
 
@@ -132,10 +142,23 @@ export class MysqlAiEngineJobRepository {
          created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), NOW(3))`,
       [
-        id, job.teamId, job.ownerId, job.createdBy, job.kind, job.entityType, job.entityId,
-        job.source, job.adapter, job.runnerId, job.cliTaskId, job.status, job.engine,
-        job.requestJson, job.resultJson, job.errorMessage
-      ]
+        id,
+        job.teamId,
+        job.ownerId,
+        job.createdBy,
+        job.kind,
+        job.entityType,
+        job.entityId,
+        job.source,
+        job.adapter,
+        job.runnerId,
+        job.cliTaskId,
+        job.status,
+        job.engine,
+        job.requestJson,
+        job.resultJson,
+        job.errorMessage,
+      ],
     );
     return id;
   }
@@ -143,7 +166,7 @@ export class MysqlAiEngineJobRepository {
   async get(id: string) {
     const [rows] = await this.pool.query<AiEngineJobRow[]>(
       "SELECT * FROM ai_engine_jobs WHERE id = ? LIMIT 1",
-      [id]
+      [id],
     );
     return rows[0] ? rowToJob(rows[0]) : null;
   }
@@ -154,7 +177,7 @@ export class MysqlAiEngineJobRepository {
       `SELECT * FROM ai_engine_jobs
         WHERE status = 'running' AND cli_task_id <> ''
         ORDER BY created_at DESC LIMIT ?`,
-      [Math.max(1, Math.min(200, limit))]
+      [Math.max(1, Math.min(200, limit))],
     );
     return rows.map(rowToJob);
   }
@@ -162,7 +185,7 @@ export class MysqlAiEngineJobRepository {
   async setCliTask(id: string, runnerId: string, cliTaskId: string, engine: string) {
     await this.pool.query(
       "UPDATE ai_engine_jobs SET runner_id = ?, cli_task_id = ?, engine = ?, updated_at = NOW(3) WHERE id = ?",
-      [runnerId, cliTaskId, engine.slice(0, 200), id]
+      [runnerId, cliTaskId, engine.slice(0, 200), id],
     );
   }
 
@@ -171,7 +194,7 @@ export class MysqlAiEngineJobRepository {
       `UPDATE ai_engine_jobs
           SET status = ?, result_json = ?, error_message = ?, finished_at = NOW(3), updated_at = NOW(3)
         WHERE id = ?`,
-      [status, resultJson, errorMessage.slice(0, 1000), id]
+      [status, resultJson, errorMessage.slice(0, 1000), id],
     );
   }
 
@@ -180,7 +203,7 @@ export class MysqlAiEngineJobRepository {
       `SELECT * FROM ai_engine_jobs
         WHERE team_id = ? AND owner_id = ? AND kind = ?
         ORDER BY created_at DESC LIMIT ?`,
-      [teamId, ownerId, kind, Math.max(1, Math.min(100, limit))]
+      [teamId, ownerId, kind, Math.max(1, Math.min(100, limit))],
     );
     return rows.map(rowToJob);
   }
@@ -194,7 +217,7 @@ export class MysqlAiEngineJobRepository {
       `SELECT * FROM ai_engine_jobs
         WHERE team_id = ? AND kind = ?
         ORDER BY created_at DESC LIMIT ?`,
-      [teamId, kind, Math.max(1, Math.min(100, limit))]
+      [teamId, kind, Math.max(1, Math.min(100, limit))],
     );
     return rows.map(rowToJob);
   }
@@ -209,7 +232,7 @@ export class MysqlAiEngineJobRepository {
         WHERE team_id = ? AND kind = ? AND status = 'running'
           AND updated_at > NOW() - INTERVAL 30 MINUTE
         ORDER BY created_at DESC LIMIT ?`,
-      [teamId, kind, Math.max(1, Math.min(500, limit))]
+      [teamId, kind, Math.max(1, Math.min(500, limit))],
     );
     return Array.from(new Set(rows.map((row) => row.entity_id).filter(Boolean)));
   }

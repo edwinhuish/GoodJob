@@ -14,9 +14,9 @@ const page = await provider.search(
       industries: ["lighting"],
       customerTypes: ["company"],
       excludeKeywords: [],
-      limit: 5
+      limit: 5,
     },
-    cursor: ""
+    cursor: "",
   },
   { apiKey: "" },
   {
@@ -25,27 +25,37 @@ const page = await provider.search(
         requests.push(url);
         const action = new URL(url).searchParams.get("action");
         if (action === "wbsearchentities") {
-          return new Response(JSON.stringify({
-            search: [{
-              id: "Q123",
-              label: "Northstar Lighting",
-              description: "American lighting company",
-              concepturi: "https://www.wikidata.org/wiki/Q123"
-            }]
-          }), { status: 200, headers: { "content-type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              search: [
+                {
+                  id: "Q123",
+                  label: "Northstar Lighting",
+                  description: "American lighting company",
+                  concepturi: "https://www.wikidata.org/wiki/Q123",
+                },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
         }
-        return new Response(JSON.stringify({
-          entities: {
-            Q123: {
-              claims: {
-                P856: [{ mainsnak: { datavalue: { value: "https://northstar-lighting.example" } } }]
-              }
-            }
-          }
-        }), { status: 200, headers: { "content-type": "application/json" } });
-      }
-    }
-  }
+        return new Response(
+          JSON.stringify({
+            entities: {
+              Q123: {
+                claims: {
+                  P856: [
+                    { mainsnak: { datavalue: { value: "https://northstar-lighting.example" } } },
+                  ],
+                },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    },
+  },
 );
 
 assert.equal(requests.length, 2);

@@ -16,22 +16,32 @@ function libreOfficeCandidates() {
     "/usr/bin/soffice",
     "/usr/bin/libreoffice",
     "/Applications/LibreOffice.app/Contents/MacOS/soffice",
-    home ? path.join(home, ".cache/codex-runtimes/codex-primary-runtime/dependencies/bin/override/soffice") : "",
+    home
+      ? path.join(
+          home,
+          ".cache/codex-runtimes/codex-primary-runtime/dependencies/bin/override/soffice",
+        )
+      : "",
     "soffice",
-    "libreoffice"
+    "libreoffice",
   ].filter((value): value is string => Boolean(value));
   return [...new Set(candidates)].filter((value) => !value.includes(path.sep) || existsSync(value));
 }
 
 function runLibreOffice(binary: string, args: string[]) {
   return new Promise<void>((resolve, reject) => {
-    execFile(binary, args, { timeout: 45_000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }, (error, _stdout, stderr) => {
-      if (!error) {
-        resolve();
-        return;
-      }
-      reject(Object.assign(error, { stderr }));
-    });
+    execFile(
+      binary,
+      args,
+      { timeout: 45_000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
+      (error, _stdout, stderr) => {
+        if (!error) {
+          resolve();
+          return;
+        }
+        reject(Object.assign(error, { stderr }));
+      },
+    );
   });
 }
 
@@ -57,7 +67,7 @@ export async function renderExcelBufferToPdf(excelBuffer: Buffer) {
           "pdf",
           "--outdir",
           workDir,
-          inputPath
+          inputPath,
         ]);
         const pdf = await readFile(outputPath);
         if (pdf.length < 100 || pdf.subarray(0, 4).toString() !== "%PDF") {
@@ -68,10 +78,13 @@ export async function renderExcelBufferToPdf(excelBuffer: Buffer) {
         lastError = error;
       }
     }
-    const detail = lastError instanceof Error && "code" in lastError && lastError.code !== "ENOENT"
-      ? `：${lastError.message}`
-      : "";
-    throw new ExcelPreviewUnavailableError(`服务器未安装或无法运行 LibreOffice，暂时不能预览 Excel${detail}`);
+    const detail =
+      lastError instanceof Error && "code" in lastError && lastError.code !== "ENOENT"
+        ? `：${lastError.message}`
+        : "";
+    throw new ExcelPreviewUnavailableError(
+      `服务器未安装或无法运行 LibreOffice，暂时不能预览 Excel${detail}`,
+    );
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }

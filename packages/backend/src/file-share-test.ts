@@ -19,7 +19,7 @@ import {
   shareCookieValue,
   sharePageHtml,
   verifySharePassword,
-  watermarkPdf
+  watermarkPdf,
 } from "./file-share.js";
 import type { ShareLinkRecord } from "./file-storage.js";
 
@@ -44,7 +44,7 @@ const baseShare = (patch: Partial<ShareLinkRecord> = {}): ShareLinkRecord => ({
   watermarkText: "上海朋绎 · 2026-10-28",
   revokedAt: "",
   createdAt: new Date().toISOString(),
-  ...patch
+  ...patch,
 });
 
 check("token 够长、URL 安全、不重复", () => {
@@ -77,8 +77,14 @@ check("密码哈希：正确通过、错误拒绝、不存明文", () => {
 check("shareBlockReason 四种状态", () => {
   assert.equal(shareBlockReason(baseShare()), "");
   assert.equal(shareBlockReason(baseShare({ revokedAt: new Date().toISOString() })), "revoked");
-  assert.equal(shareBlockReason(baseShare({ expiresAt: new Date(Date.now() - 1000).toISOString() })), "expired");
-  assert.equal(shareBlockReason(baseShare({ expiresAt: new Date(Date.now() + 60_000).toISOString() })), "");
+  assert.equal(
+    shareBlockReason(baseShare({ expiresAt: new Date(Date.now() - 1000).toISOString() })),
+    "expired",
+  );
+  assert.equal(
+    shareBlockReason(baseShare({ expiresAt: new Date(Date.now() + 60_000).toISOString() })),
+    "",
+  );
   assert.equal(shareBlockReason(baseShare({ maxViews: 3, viewCount: 3 })), "exhausted");
   assert.equal(shareBlockReason(baseShare({ maxViews: 3, viewCount: 2 })), "");
   // maxViews=0 = 不限次数，不能算用尽
@@ -99,7 +105,11 @@ check("通行 cookie：值可重算、长度不同直接拒", () => {
 });
 
 check("水印文字含日期与可追溯编号", () => {
-  const text = buildWatermarkText({ customerName: "上海朋绎机械", token: "abcdef123456", now: new Date("2026-10-28T08:00:00Z") });
+  const text = buildWatermarkText({
+    customerName: "上海朋绎机械",
+    token: "abcdef123456",
+    now: new Date("2026-10-28T08:00:00Z"),
+  });
   assert.match(text, /上海朋绎机械/u);
   assert.match(text, /2026-10-28/u);
   assert.match(text, /abcdef/u);
@@ -110,27 +120,69 @@ check("水印文字含日期与可追溯编号", () => {
 });
 
 check("分享页：拦截/密码/预览/下载四种形态", () => {
-  const blocked = sharePageHtml({ title: "x", token: "t", watermark: "", fileName: "", mime: "", mode: "preview", behind: false, blockText: "该分享链接已过期" });
+  const blocked = sharePageHtml({
+    title: "x",
+    token: "t",
+    watermark: "",
+    fileName: "",
+    mime: "",
+    mode: "preview",
+    behind: false,
+    blockText: "该分享链接已过期",
+  });
   assert.ok(blocked.includes("该分享链接已过期"));
   assert.ok(!blocked.includes("<iframe"), "链接失效时不该渲染 iframe");
 
-  const locked = sharePageHtml({ title: "x", token: "t", watermark: "w", fileName: "a.pdf", mime: "application/pdf", mode: "preview", behind: false, needsPassword: true });
+  const locked = sharePageHtml({
+    title: "x",
+    token: "t",
+    watermark: "w",
+    fileName: "a.pdf",
+    mime: "application/pdf",
+    mode: "preview",
+    behind: false,
+    needsPassword: true,
+  });
   assert.ok(locked.includes("<form"), "需要密码时必须给输入框");
   assert.ok(locked.includes("密码不正确") === false);
 
-  const preview = sharePageHtml({ title: "x", token: "t", watermark: "上海朋绎 · 2026-10-28", fileName: "PI.pdf", mime: "application/pdf", mode: "preview", behind: false });
+  const preview = sharePageHtml({
+    title: "x",
+    token: "t",
+    watermark: "上海朋绎 · 2026-10-28",
+    fileName: "PI.pdf",
+    mime: "application/pdf",
+    mode: "preview",
+    behind: false,
+  });
   assert.ok(preview.includes("<iframe"), "预览模式要有 iframe");
   assert.ok(preview.includes('class="wm"'), "预览模式必须有水印叠层");
   assert.ok(preview.includes("仅供查看"));
   assert.ok(!preview.includes("?download=1"), "预览模式不能给下载按钮");
 
-  const download = sharePageHtml({ title: "x", token: "t", watermark: "w", fileName: "PI.pdf", mime: "application/pdf", mode: "download", behind: false });
+  const download = sharePageHtml({
+    title: "x",
+    token: "t",
+    watermark: "w",
+    fileName: "PI.pdf",
+    mime: "application/pdf",
+    mode: "download",
+    behind: false,
+  });
   assert.ok(download.includes("?download=1"));
   // 下载模式的水印烧在文件里，页面不再叠层（否则双重水印）
   assert.ok(!download.includes('class="wm"'));
 
   // 文件名进入 HTML 必须转义：单证名字里有 < > 是真实存在的
-  const escaped = sharePageHtml({ title: "x", token: "t", watermark: "w", fileName: '<img src=x onerror="alert(1)">.pdf', mime: "application/pdf", mode: "preview", behind: false });
+  const escaped = sharePageHtml({
+    title: "x",
+    token: "t",
+    watermark: "w",
+    fileName: '<img src=x onerror="alert(1)">.pdf',
+    mime: "application/pdf",
+    mode: "preview",
+    behind: false,
+  });
   assert.ok(!escaped.includes("<img src=x"), "文件名没有转义，等于给了 XSS");
   assert.ok(escaped.includes("&lt;img"));
 });
@@ -170,7 +222,11 @@ check("没有中文字形时降级成 ASCII，不让下载整条链路 500", () 
   assert.doesNotMatch(fallback, /[\u4e00-\u9fff]/u, "降级后不能残留中文，否则标准字体仍然编码不了");
   // 必须整串都是可打印 ASCII：塞控制字符（\u0000 之类）同样会让 WinAnsi 编码失败，
   // 只断言「没有中文」抓不到这种变异
-  assert.match(fallback, /^[\x20-\x7e]+$/u, `降级结果必须是可打印 ASCII，实际 ${JSON.stringify(fallback)}`);
+  assert.match(
+    fallback,
+    /^[\x20-\x7e]+$/u,
+    `降级结果必须是可打印 ASCII，实际 ${JSON.stringify(fallback)}`,
+  );
   assert.match(fallback, /2026-10-28/u);
   assert.match(fallback, /abcdef/u);
   // 整段中文剥完什么都不剩时，必须给一个能画出来的非空串
@@ -212,10 +268,15 @@ check("TTC 集合拆包：重写 table 偏移，直接切片会得到坏字体",
 
 check("中文字体候选按平台给（Windows 必须有单文件 .ttf）", () => {
   const candidates = cjkFontCandidates();
-  assert.ok(candidates.some((item) => item.endsWith(".ttf") || item.endsWith(".otf")),
-    "候选里至少要有一个单文件字体，pdf-lib 嵌不了 ttc");
+  assert.ok(
+    candidates.some((item) => item.endsWith(".ttf") || item.endsWith(".otf")),
+    "候选里至少要有一个单文件字体，pdf-lib 嵌不了 ttc",
+  );
   if (process.platform === "darwin") {
-    assert.ok(candidates.some((item) => item.includes("Arial Unicode")), "macOS 首选 Arial Unicode");
+    assert.ok(
+      candidates.some((item) => item.includes("Arial Unicode")),
+      "macOS 首选 Arial Unicode",
+    );
   }
   // Windows/Linux 的分支在本机跑不到，用源码结构守住：改坏了这里会红
   const here = path.dirname(fileURLToPath(import.meta.url));
@@ -230,7 +291,11 @@ check("中文字体候选按平台给（Windows 必须有单文件 .ttf）", () 
   writeFileSync(bogus, Buffer.from("this is definitely not a font file"));
   const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");
   const originalFont = process.env.GOODJOB_WATERMARK_FONT;
-  Object.defineProperty(process, "platform", { value: "win32", configurable: true, writable: true });
+  Object.defineProperty(process, "platform", {
+    value: "win32",
+    configurable: true,
+    writable: true,
+  });
   process.env.GOODJOB_WATERMARK_FONT = bogus;
   resetWatermarkFontCache();
   try {
