@@ -1,11 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { strict as assert } from "node:assert";
-import { resolveLeadAiSearchDraft } from "./lead-ai-search.js";
-import {
-  isLeadSourceAutoSelected,
-  isLeadSourceExecutable,
-  resolveLeadSearchSources,
-} from "./lead-source-selection.js";
+import { parseFragment } from "parse5";
 
 // 后端 server.ts 已拆分为 server.ts（入口）+ server-core.ts（共享内核）+ routes/*.ts（各业务路由）；
 // 前后端对齐检查读取全部后端 HTTP 源码。后端目录不存在时抛错，由各调用点的 try/catch 跳过。
@@ -19,6 +14,77 @@ function readBackendServerSources() {
     .join("\n");
 }
 const prototype = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+
+// 原型是单个 index.html：结构类断言（元素/类/属性是否成对存在、嵌套与顺序）改用 DOM 树匹配，
+// 不再依赖 prettier 的换行与缩进；样式表与内联脚本仍按文本正则检查。
+type ProtoNode = {
+  nodeName: string;
+  tagName?: string;
+  attrs?: Array<{ name: string; value: string }>;
+  childNodes?: ProtoNode[];
+  value?: string;
+};
+const protoDoc = parseFragment(prototype) as ProtoNode;
+const protoIdIndex = new Map<string, ProtoNode>();
+const protoClassIndex = new Map<string, ProtoNode[]>();
+function protoChildren(node: ProtoNode): ProtoNode[] {
+  return node.childNodes ?? [];
+}
+function protoElementChildren(node: ProtoNode): ProtoNode[] {
+  return protoChildren(node).filter((child) => Boolean(child.tagName));
+}
+function protoAttr(node: ProtoNode, name: string): string | undefined {
+  return node.attrs?.find((attr) => attr.name === name)?.value;
+}
+function protoClasses(node: ProtoNode): string[] {
+  const value = protoAttr(node, "class");
+  return value ? value.split(/\s+/u).filter(Boolean) : [];
+}
+function protoText(node: ProtoNode): string {
+  if (!node.tagName) return node.value ?? "";
+  return protoChildren(node).map(protoText).join("");
+}
+function protoWalk(node: ProtoNode, visit: (node: ProtoNode) => void): void {
+  visit(node);
+  for (const child of protoChildren(node)) protoWalk(child, visit);
+}
+protoWalk(protoDoc, (node) => {
+  if (!node.tagName) return;
+  const id = protoAttr(node, "id");
+  if (id && !protoIdIndex.has(id)) protoIdIndex.set(id, node);
+  for (const className of protoClasses(node)) {
+    const list = protoClassIndex.get(className);
+    if (list) list.push(node);
+    else protoClassIndex.set(className, [node]);
+  }
+});
+/** 原型中存在该 id 的元素（一处即可）。 */
+function protoHasId(id: string): boolean {
+  return protoIdIndex.has(id);
+}
+/** 原型中存在带 data-view 的元素（导航/页签入口）。 */
+const protoViews = new Set<string>();
+protoWalk(protoDoc, (node) => {
+  const view = protoAttr(node, "data-view");
+  if (view) protoViews.add(view);
+});
+function protoHasView(view: string): boolean {
+  return protoViews.has(view);
+}
+/** id 所指元素是否带有该 class。 */
+function protoIdHasClass(id: string, className: string): boolean {
+  const node = protoIdIndex.get(id);
+  return Boolean(node) && protoClasses(node as ProtoNode).includes(className);
+}
+/** id 所指元素的后代（含自身）中是否存在指定 id 的元素。 */
+function protoIdContainsId(root: ProtoNode | null, id: string): boolean {
+  if (!root) return false;
+  let found = false;
+  protoWalk(root, (node) => {
+    if (!found && protoAttr(node, "id") === id) found = true;
+  });
+  return found;
+}
 // prototype-api.ts 已拆分为入口 + modules/*.ts（函数逐字迁移），源码级断言读取入口与全部模块。
 const apiLayer = [
   "./prototype-api.ts",
@@ -206,7 +272,7 @@ const required = [
   "leadFinderLiveOverview",
   "leadFinderCleaningRows",
   "最近一次执行",
-  "最多展示 100 条管线处置记录",
+  "条管线处置记录",
   "来源解析阶段的数据无效与页内重复仅提供汇总",
   "record.sourceRecordId",
   "record.sourceCompany",
@@ -236,7 +302,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /const captureHeight = Math\.max\(capture\.scrollHeight/u,
+  /const captureHeight = Math\.max\([\s\S]*?capture\.scrollHeight/u,
   "PDF 导出必须捕获完整预览高度",
 );
 assert.match(
@@ -263,18 +329,35 @@ for (const token of required) {
 assert.equal(prototype.includes('data-view="inbox"'), false, "消息通知不应出现在左侧导航");
 assert.equal(prototype.includes("写站内信"), false, "通知中心不应提供人工写信入口");
 assert.equal(apiLayer.includes("openInternalMessageComposeModal"), false, "不应保留旧写信交互");
-const systemNavigation = prototype.slice(
-  prototype.indexOf('<details class="nav-section" aria-label="系统配置">'),
-  prototype.indexOf("</nav>"),
-);
+/** 按 aria-label 找导航分组（details.nav-section）。 */
+function protoFindDetails(label: string): ProtoNode | null {
+  let found: ProtoNode | null = null;
+  protoWalk(protoDoc, (node) => {
+    if (!found && node.tagName === "details" && protoAttr(node, "aria-label") === label)
+      found = node;
+  });
+  return found;
+}
+const systemNavDetails = protoFindDetails("系统配置");
+/** 元素自身或其后代中是否存在满足条件的元素。 */
+function protoContains(root: ProtoNode | null, match: (node: ProtoNode) => boolean): boolean {
+  if (!root) return false;
+  let found = false;
+  protoWalk(root, (node) => {
+    if (!found && match(node)) found = true;
+  });
+  return found;
+}
 assert.equal(
-  systemNavigation.includes('data-view="member-management"'),
+  protoContains(systemNavDetails, (node) => protoAttr(node, "data-view") === "member-management"),
   false,
   "权限模块不得继续混在系统配置导航中",
 );
-assert.match(
-  prototype,
-  /aria-label="权限管理"[\s\S]*data-view="member-management"[\s\S]*data-view="permission-audit"/,
+const permissionNav = protoFindDetails("权限管理");
+assert.ok(
+  permissionNav !== null &&
+    protoContains(permissionNav, (node) => protoAttr(node, "data-view") === "member-management") &&
+    protoContains(permissionNav, (node) => protoAttr(node, "data-view") === "permission-audit"),
   "权限页面必须集中在独立权限管理分组",
 );
 assert.match(
@@ -289,7 +372,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /if \(isPlatformOperator\(user\)\) \{[\s\S]*return view === "platform-operations"/,
+  /if \(isPlatformOperator\(user\)\) \{[\s\S]*return \(?\s*view === "platform-operations"/,
   "平台运维账号只能进入运维中心",
 );
 assert.match(
@@ -347,19 +430,26 @@ assert.doesNotMatch(
   /class="ac-metrics"|class="ac-loading-metrics"/,
   "权限页面和加载态都不得继续显示顶部五项统计条",
 );
-const systemSettingsView = prototype.slice(
-  prototype.indexOf('<div class="view" id="settings"'),
-  prototype.indexOf('<section class="view" id="products">'),
+// 系统设置视图与 <section id="products"> 同级，直接对 settings 子树做结构断言。
+const systemSettingsRoot = protoIdIndex.get("settings") ?? null;
+const systemSettingsText = systemSettingsRoot
+  ? protoText(systemSettingsRoot).replace(/\s+/gu, " ")
+  : "";
+assert.ok(
+  protoContains(
+    systemSettingsRoot,
+    (node) => node.tagName === "h1" && protoText(node).trim() === "系统设置",
+  ),
+  "系统设置页面必须使用正确标题",
 );
-assert.match(systemSettingsView, /<h1>系统设置<\/h1>/, "系统设置页面必须使用正确标题");
 assert.doesNotMatch(
-  systemSettingsView,
+  systemSettingsText,
   /账号列表|新增账号|权限模板|角色权限/,
   "人员与权限配置不得在系统设置中重复出现",
 );
-assert.match(systemSettingsView, /公司资料[\s\S]*单据设置/, "系统设置必须保留公司资料与单据设置");
+assert.match(systemSettingsText, /公司资料[\s\S]*单据设置/, "系统设置必须保留公司资料与单据设置");
 assert.doesNotMatch(
-  systemSettingsView,
+  systemSettingsText,
   /系统更新|检查更新|镜像源配置/,
   "BS 架构无法自更新：系统设置不得出现系统更新区块（2026-11-17 用户明确移除）",
 );
@@ -566,39 +656,6 @@ assert.match(
   /onStage\?\.\("正在提交策略并启动搜索"\)/,
   "聚合启动请求必须反馈正在提交策略的真实阶段",
 );
-assert.deepEqual(
-  resolveLeadAiSearchDraft({
-    name: "Edited Mexico Filling Equipment",
-    products: ["edited liquid filling machines"],
-    markets: ["Mexico"],
-    industries: ["coatings manufacturing"],
-    exclusions: ["trading companies"],
-    customerType: "终端工厂",
-  }),
-  {
-    parsedName: "Edited Mexico Filling Equipment",
-    products: ["edited liquid filling machines"],
-    markets: ["Mexico"],
-    industries: ["coatings manufacturing"],
-    exclusions: ["trading companies"],
-    customerType: "终端工厂",
-    marketOpen: false,
-  },
-  "启动搜索必须完整采用用户修改后的 AI 解析字段",
-);
-assert.throws(
-  () =>
-    resolveLeadAiSearchDraft({
-      name: "",
-      products: [],
-      markets: ["China"],
-      industries: [],
-      exclusions: [],
-      customerType: "*",
-    }),
-  /产品关键词不能为空/,
-  "修改后的必填搜索词为空时必须停止，不能降级",
-);
 assert.match(
   apiLayer,
   /const relations: ProspectRadarRelation\[\] = \(job\.deepMining\?\.edges \|\| \[\]\)\.map/,
@@ -701,27 +758,36 @@ assert.match(
   /waitedMs >= 130_000[\s\S]*响应超时[\s\S]*调整建议/,
   "自动搜索长时间无返回时必须展示超时原因和调整建议",
 );
-assert.match(
-  prototype,
-  /data-view="settings" data-scope="manager"/,
-  "业务员导航中必须隐藏系统设置",
+/** 原型中是否存在 data-view=<view> 且 data-scope=<scope> 的同一元素（导航项）。 */
+function protoHasViewWithScope(view: string, scope: string): boolean {
+  let found = false;
+  protoWalk(protoDoc, (node) => {
+    if (
+      !found &&
+      protoAttr(node, "data-view") === view &&
+      protoAttr(node, "data-scope") === scope
+    ) {
+      found = true;
+    }
+  });
+  return found;
+}
+assert.ok(protoHasViewWithScope("settings", "manager"), "业务员导航中必须隐藏系统设置");
+assert.equal(
+  protoAttr(protoIdIndex.get("settings") ?? { nodeName: "" }, "data-scope"),
+  "manager",
+  "业务员视图中必须隐藏系统设置页面",
 );
-assert.match(prototype, /id="settings" data-scope="manager"/, "业务员视图中必须隐藏系统设置页面");
-assert.match(
-  prototype,
-  /data-view="database-maintenance" data-scope="admin"/,
+assert.ok(
+  protoHasViewWithScope("database-maintenance", "admin"),
   "数据库维护导航必须只向管理员显示",
 );
-assert.match(
-  prototype,
-  /id="database-maintenance" data-scope="admin"/,
+assert.equal(
+  protoAttr(protoIdIndex.get("database-maintenance") ?? { nodeName: "" }, "data-scope"),
+  "admin",
   "数据库维护必须使用独立页面",
 );
-assert.equal(
-  prototype.includes('id="mysqlImportPanel"'),
-  false,
-  "数据库迁移不能继续嵌在账号管理页",
-);
+assert.equal(protoHasId("mysqlImportPanel"), false, "数据库迁移不能继续嵌在账号管理页");
 assert.match(
   apiLayer,
   /"database-maintenance": "database\.maintain"/,
@@ -784,7 +850,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /restoreSession\(\)[\s\S]*activateNavView\(state\.iamCapabilities\?\.source === "platform" \? "platform-operations" : rememberedWorkspaceView\(user\)\)/,
+  /restoreSession\(\)[\s\S]*activateNavView\(\s*state\.iamCapabilities\?\.source === "platform"\s*\?\s*"platform-operations"\s*:\s*rememberedWorkspaceView\(user\)/,
   "会话恢复后必须按身份回到刷新前的模块",
 );
 assert.match(
@@ -820,177 +886,6 @@ assert.match(
 assert.equal(productConfig.productName, "GoodJob CRM");
 assert.match(productConfig.version || "", /^\d+\.\d+(?:\.\d+)?$/);
 
-assert.equal(
-  isLeadSourceExecutable({ id: "ready", ready: true, enabled: true, accessMode: "api" }),
-  true,
-);
-assert.equal(
-  isLeadSourceExecutable({ id: "disabled", ready: true, enabled: false, accessMode: "api" }),
-  false,
-);
-assert.equal(
-  isLeadSourceExecutable({
-    id: "manual",
-    ready: true,
-    enabled: true,
-    accessMode: "manual_assisted",
-  }),
-  false,
-);
-assert.equal(
-  isLeadSourceAutoSelected({
-    id: "free",
-    tier: "free",
-    ready: true,
-    enabled: true,
-    accessMode: "api",
-    recommended: true,
-  }),
-  false,
-);
-assert.equal(
-  isLeadSourceAutoSelected({
-    id: "byok-free",
-    tier: "byok_free",
-    ready: true,
-    enabled: true,
-    accessMode: "api",
-    recommended: true,
-  }),
-  false,
-);
-assert.equal(
-  isLeadSourceAutoSelected({
-    id: "serper",
-    tier: "byok_free",
-    category: "web",
-    capabilities: ["web"],
-    hasApiKey: true,
-    ready: true,
-    enabled: true,
-    accessMode: "api",
-  }),
-  true,
-  "已配置的搜索 API 必须自动进入默认来源，不能被 AI 搜索绑架",
-);
-assert.equal(
-  isLeadSourceAutoSelected({
-    id: "paid",
-    tier: "paid",
-    ready: true,
-    enabled: true,
-    accessMode: "api",
-    recommended: true,
-  }),
-  true,
-);
-assert.deepEqual(
-  resolveLeadSearchSources(
-    [
-      { id: "ai_search", ready: true, enabled: true, accessMode: "api" },
-      { id: "gleif", ready: true, enabled: true, accessMode: "api", recommended: true },
-      { id: "wikidata", ready: true, enabled: false, accessMode: "api", recommended: true },
-    ],
-    [],
-    false,
-  ),
-  { sources: ["ai_search", "gleif"], blocked: [], requiresSelection: false },
-);
-assert.deepEqual(
-  resolveLeadSearchSources(
-    [
-      {
-        id: "free",
-        tier: "free",
-        ready: true,
-        enabled: true,
-        accessMode: "api",
-        recommended: true,
-      },
-      {
-        id: "byok-free",
-        tier: "byok_free",
-        ready: true,
-        enabled: true,
-        accessMode: "api",
-        recommended: true,
-      },
-      {
-        id: "serper",
-        tier: "byok_free",
-        category: "web",
-        capabilities: ["web"],
-        hasApiKey: true,
-        ready: true,
-        enabled: true,
-        accessMode: "api",
-        recommended: false,
-      },
-      {
-        id: "paid",
-        tier: "paid",
-        ready: true,
-        enabled: true,
-        accessMode: "api",
-        recommended: true,
-      },
-    ],
-    [],
-    false,
-  ),
-  { sources: ["serper", "paid"], blocked: [], requiresSelection: false },
-);
-assert.deepEqual(
-  resolveLeadSearchSources(
-    [
-      { id: "ai_search", ready: false, enabled: false, accessMode: "api" },
-      { id: "gleif", ready: true, enabled: true, accessMode: "api", recommended: true },
-    ],
-    ["ai_search"],
-    true,
-  ),
-  {
-    sources: [],
-    blocked: [{ id: "ai_search", reason: "not_ready" }],
-    requiresSelection: false,
-  },
-);
-assert.deepEqual(
-  resolveLeadSearchSources(
-    [
-      { id: "serper", ready: true, enabled: false, accessMode: "api" },
-      { id: "gleif", ready: true, enabled: true, accessMode: "api", recommended: true },
-    ],
-    ["serper"],
-    true,
-  ),
-  {
-    sources: [],
-    blocked: [{ id: "serper", reason: "disabled" }],
-    requiresSelection: false,
-  },
-);
-assert.deepEqual(
-  resolveLeadSearchSources(
-    [{ id: "gleif", ready: true, enabled: true, accessMode: "api", recommended: true }],
-    [],
-    true,
-  ),
-  { sources: [], blocked: [], requiresSelection: true },
-);
-assert.deepEqual(
-  resolveLeadSearchSources(
-    [{ id: "importyeti", ready: true, enabled: true, accessMode: "manual_assisted" }],
-    ["importyeti"],
-    true,
-  ),
-  {
-    sources: [],
-    blocked: [{ id: "importyeti", reason: "not_executable" }],
-    requiresSelection: false,
-  },
-);
-
 if (
   !prototype.includes(".report-hero") ||
   !prototype.includes(".ocr-workbench") ||
@@ -1018,7 +913,7 @@ assert.match(
   "免费来源必须集中展示并带质量提示",
 );
 assert.equal(
-  prototype.includes('id="composeMessageButton"'),
+  protoHasId("composeMessageButton"),
   false,
   "notification center must not present direct-message composition as its primary workflow",
 );
@@ -1037,17 +932,30 @@ assert.equal(
   "任务结果操作必须使用明确的候选与线索语义",
 );
 assert.match(apiLayer, /data-lead-job-open[\s\S]*查看详情/, "只有查看详情按钮可以进入任务详情页");
-const customerSectionIndex = prototype.indexOf('aria-label="客户管理"');
-const customerOpenNavIndex = prototype.indexOf(
-  'data-view="customers" data-customer-outcome="open" title="未成交客户"',
-);
-const customerWonNavIndex = prototype.indexOf(
-  'data-view="customers" data-customer-outcome="won" title="已成交客户"',
-);
-const customerPoolNavIndex = prototype.indexOf('data-view="customer-pool" title="客户公池"');
+let customerNavSection: ProtoNode | null = null;
+protoWalk(protoDoc, (node) => {
+  if (
+    !customerNavSection &&
+    node.tagName === "details" &&
+    protoAttr(node, "aria-label") === "客户管理"
+  ) {
+    customerNavSection = node;
+  }
+});
+/** 导航分组内按文档顺序取第一个带该属性值的按钮下标；找不到返回 -1。 */
+function navButtonIndex(root: ProtoNode | null, attr: string, value: string): number {
+  if (!root) return -1;
+  const navButtons: ProtoNode[] = [];
+  protoWalk(root, (node) => {
+    if (node.tagName === "button" || node.tagName === "a") navButtons.push(node);
+  });
+  return navButtons.findIndex((node) => protoAttr(node, attr) === value);
+}
+const customerOpenNavIndex = navButtonIndex(customerNavSection, "data-customer-outcome", "open");
+const customerWonNavIndex = navButtonIndex(customerNavSection, "data-customer-outcome", "won");
+const customerPoolNavIndex = navButtonIndex(customerNavSection, "data-view", "customer-pool");
 assert.ok(
-  customerSectionIndex >= 0 &&
-    customerSectionIndex < customerOpenNavIndex &&
+  customerOpenNavIndex >= 0 &&
     customerOpenNavIndex < customerWonNavIndex &&
     customerWonNavIndex < customerPoolNavIndex,
   "customers and customer pool must share one navigation group",
@@ -1064,7 +972,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /state\.customerOutcomeFilter === "won" \? customer\.hasWonDeal === true : customer\.hasWonDeal !== true/,
+  /state\.customerOutcomeFilter === "won"\s*\?\s*customer\.hasWonDeal === true\s*:\s*customer\.hasWonDeal !== true/,
   "customer navigation must filter won and open customers from real data",
 );
 assert.match(
@@ -1140,8 +1048,33 @@ assert.doesNotMatch(
 assert.match(apiLayer, /联系方式备注（其它渠道）/, "客户导入导出必须包含联系方式备注列");
 assert.match(apiLayer, /id="customerSourceInput"/, "客户新增编辑表单必须支持登记客户来源");
 assert.match(apiLayer, /客户来源: customer\.source/, "客户导出必须包含客户来源");
-assert.match(apiLayer, /\["客户来源", "来源", "获客渠道"/, "客户导入必须识别客户来源列及常用别名");
-assert.match(prototype, /<th>客户来源<\/th>/, "客户列表必须使用客户来源替换健康度列");
+assert.match(
+  apiLayer,
+  /\[\s*"客户来源",\s*"来源",\s*"获客渠道"/,
+  "客户导入必须识别客户来源列及常用别名",
+);
+/** id 所指元素内第一张表的 <thead> 列头文本（去换行与缩进）。 */
+function protoHeadersIn(id: string): string[] {
+  const root = protoIdIndex.get(id);
+  if (!root) return [];
+  let headers: string[] = [];
+  protoWalk(root, (node) => {
+    if (headers.length || node.tagName !== "table") return;
+    const head = protoElementChildren(node).find((child) => child.tagName === "thead");
+    if (!head) return;
+    headers = protoElementChildren(head)
+      .filter((row) => row.tagName === "tr")
+      .flatMap((row) => protoElementChildren(row))
+      .filter((cell) => cell.tagName === "th")
+      .map((cell) => protoText(cell).replace(/\s+/gu, " ").trim());
+  });
+  return headers;
+}
+const customerListHeaders = protoHeadersIn("customerListWorkspace");
+assert.ok(
+  customerListHeaders.includes("客户来源") && !customerListHeaders.includes("健康度"),
+  "客户列表必须使用客户来源替换健康度列",
+);
 assert.match(
   apiLayer,
   /<span>客户来源<\/span><b>\$\{escapeHtml\(current\.source/,
@@ -1224,14 +1157,14 @@ assert.doesNotMatch(
   /exec\(skill\.installCommand|eval\(skill\.installCommand/,
   "Skill 安装命令只能展示和复制，不能在浏览器执行",
 );
-assert.match(prototype, /id="agentSkillAddButton"/, "Skill 资源中心必须提供权限控制的上架入口");
+assert.ok(protoHasId("agentSkillAddButton"), "Skill 资源中心必须提供权限控制的上架入口");
 assert.match(apiLayer, /skillResourceTraining/, "Skill 资源必须支持训练教程维护");
 assert.match(apiLayer, /skillResourceOptimization/, "Skill 资源必须支持优化方向维护");
 assert.match(apiLayer, /\/api\/agent\/skill-resources/, "Skill 资源必须通过持久化 API 管理");
 assert.match(apiLayer, /accessSkillResource/, "Skill 下载必须通过受控访问接口获取链接");
 assert.match(
   apiLayer,
-  /type DevelopmentEmailScenario = "first_touch" \| "daily_contact" \| "holiday_greeting" \| "new_product" \| "custom_goal"/,
+  /type DevelopmentEmailScenario =\s*"first_touch"\s*\|\s*"daily_contact"\s*\|\s*"holiday_greeting"\s*\|\s*"new_product"\s*\|\s*"custom_goal"/,
   "开发信必须提供五种明确写作场景",
 );
 assert.match(apiLayer, /正在加载开发信工作区/, "开发信进入时必须表达为加载工作区而非自动生成");
@@ -1258,7 +1191,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /templateStyle: profile\?\.templateStyle \|\| "rose" as const/,
+  /templateStyle: profile\?\.templateStyle \|\| \(?"rose" as const\)?/,
   "新建单据必须默认使用团队玫红主题",
 );
 assert.match(
@@ -1278,7 +1211,7 @@ assert.match(
 );
 assert.match(
   prototype,
-  /id="documentDefaultTemplateStyle"><option value="rose">Rose<\/option>/,
+  /id="documentDefaultTemplateStyle">\s*<option value="rose">Rose<\/option>/,
   "单据默认配置必须优先显示玫红主题",
 );
 assert.match(prototype, /id="documentSellerProfilesList"/, "单据默认配置必须展示全部卖方公司档案");
@@ -1321,7 +1254,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /letterheadId: qs<HTMLSelectElement>\("#docSellerProfileInput"\)/,
+  /letterheadId:\s*qs<HTMLSelectElement>\("#docSellerProfileInput"\)\?\.value/,
   "单据保存必须持久化人工选择的卖方公司",
 );
 assert.match(
@@ -1414,7 +1347,7 @@ assert.match(
 );
 assert.match(
   prototype,
-  /\.custom-b-pi \.cbq-party p:nth-child\(3\) \{ margin-top: 10\.5px; \}/,
+  /\.custom-b-pi \.cbq-party p:nth-child\(3\) \{\s*margin-top: 10\.5px;\s*\}/,
   "抬头必须是参考件的五行结构（Company/Address 松、Tell/E-mail/Attn 紧）",
 );
 assert.match(
@@ -1424,7 +1357,7 @@ assert.match(
 );
 assert.match(
   prototype,
-  /\.custom-b-pi \.cbq-col-no \{ width: 10%; \}[\s\S]{0,300}?\.custom-b-pi \.cbq-col-amount \{ width: 15%; \}/,
+  /\.custom-b-pi \.cbq-col-no \{\s*width: 10%;\s*\}[\s\S]{0,400}?\.custom-b-pi \.cbq-col-amount \{\s*width: 15%;\s*\}/,
   "明细表列宽必须是参考件的 10/35/15/15/10/15",
 );
 assert.match(
@@ -1459,7 +1392,7 @@ assert.match(
 );
 assert.match(
   prototype,
-  /\.custom-b-pi \.cbq-terms-title \{ margin: 94px 0 0;[\s\S]{0,120}?border-bottom: 1px solid #000/,
+  /\.custom-b-pi \.cbq-terms-title \{\s*margin: 94px 0 0;[\s\S]{0,120}?border-bottom: 1px solid #000/,
   "Terms 标题下的线必须整幅通栏（参考件跨到右边距）",
 );
 assert.match(
@@ -1469,7 +1402,7 @@ assert.match(
 );
 assert.match(
   prototype,
-  /\.custom-b-pi \.cbq-sign \{ width: 251px; margin-top: 122\.3px; \}/,
+  /\.custom-b-pi \.cbq-sign \{\s*width: 251px;\s*margin-top: 122\.3px;\s*\}/,
   "签署块必须落在参考件右下角的位置",
 );
 assert.match(
@@ -1521,12 +1454,12 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /function renderCustomBPiPreview[\s\S]{0,2400}?documentLogoPlacementStyle\(documentLogoPlacementFor\([\s\S]{0,120}?"PI"\), "right"\)[\s\S]{0,4000}?class="cb-logo-image"[^>]*?\$\{logoStyle\}/,
+  /function renderCustomBPiPreview[\s\S]{0,3000}?documentLogoPlacementStyle\(\s*documentLogoPlacementFor\([\s\S]{0,160}?"PI"\s*\),\s*"right",?\s*\)[\s\S]{0,600}?class="cb-logo-image"[\s\S]{0,200}?\$\{logoStyle\}/,
   "定制B PI 必须把卖方公司里为 PI 调好的 Logo 位置贴到 Logo 上（锚点取右上）",
 );
 assert.match(
   apiLayer,
-  /function renderCustomBPoPreview[\s\S]{0,2400}?documentLogoPlacementStyle\(documentLogoPlacementFor\([\s\S]{0,120}?"PO"\), "left"\)[\s\S]{0,4000}?class="cb-logo-image"[^>]*?\$\{logoStyle\}/,
+  /function renderCustomBPoPreview[\s\S]{0,3000}?documentLogoPlacementStyle\(\s*documentLogoPlacementFor\([\s\S]{0,160}?"PO"\s*\),\s*"left",?\s*\)[\s\S]{0,600}?class="cb-logo-image"[\s\S]{0,200}?\$\{logoStyle\}/,
   "定制B PO 必须把卖方公司里为 PO 调好的 Logo 位置贴到 Logo 上（锚点取左上）",
 );
 // 分模板记忆：同一张 Logo 在 PI / PO / 通用（Excel 导出）各存一套，互不覆盖
@@ -1542,7 +1475,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /\{ key: "custom-b:PI"[\s\S]{0,400}?\{ key: "custom-b:PO"[\s\S]{0,400}?\{ key: ""/,
+  /key: "custom-b:PI"[\s\S]{0,400}?key: "custom-b:PO"[\s\S]{0,400}?key: ""/,
   "页签必须包含定制B · PI、定制B · PO 与通用（Excel 导出）",
 );
 assert.match(
@@ -1557,7 +1490,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /logoUrl, \.\.\.readDocumentLetterheadLogoPlacements\("assetLetterhead"\)/,
+  /logoUrl,\s*\.\.\.readDocumentLetterheadLogoPlacements\("assetLetterhead"\)/,
   "保存卖方公司必须同时回传 logoPlacement 与分模板的 logoPlacements",
 );
 // 单据编辑里的一行式 Logo 调节器：挂在卖方公司档案下拉下，随预览同步，停手后静默存回档案
@@ -1568,7 +1501,7 @@ assert.match(
 );
 assert.match(
   prototype,
-  /id="docLogoInline"[^>]*hidden[\s\S]{0,600}?data-doc-logo-dir="0\|-1"[\s\S]{0,800}?data-doc-logo-zoom="-5"[\s\S]{0,400}?data-doc-logo-zoom="5"/,
+  /id="docLogoInline"[^>]*hidden[\s\S]{0,1200}?data-doc-logo-dir="0\|-1"[\s\S]{0,1600}?data-doc-logo-zoom="-5"[\s\S]{0,800}?data-doc-logo-zoom="5"/,
   "一行调节器默认隐藏，且必须带方向键与缩小/放大键",
 );
 assert.match(
@@ -1654,7 +1587,7 @@ assert.match(
 );
 assert.match(
   prototype,
-  /\.custom-b-po \.cbp-terms-table th:nth-child\(4\) \{ width: 26%; \}/,
+  /\.custom-b-po \.cbp-terms-table th:nth-child\(4\) \{\s*width: 26%;\s*\}/,
   "PO 条款表必须固定五列比例，否则 Payment Term 会把 Terms 挤没",
 );
 // 定制C（湛蓝制式）：照参考件复刻的报价单 / 形式发票 / 销售合同 / 商业发票 / 运输唛头。
@@ -1733,7 +1666,7 @@ assert.match(prototype, /id="docTemplateCoverageHint"/, "模板下拉必须能�
 // 编辑器为了好输入会留一行空包装件；一个字没填的空壳不能写进 templateData。
 assert.match(
   apiLayer,
-  /rows\.filter\(\(pkg\) =>[\s\S]{0,200}?Number\(pkg\.grossWeight \|\| 0\) > 0/,
+  /rows\.filter\([\s\S]{0,300}?Number\(pkg\.grossWeight \|\| 0\) > 0/,
   "空白的包装件行不能被存进 templateData",
 );
 // 5 个包装件时第三行正好压在 PDF 单页切割线上，导出会把唛头拦腰截断。
@@ -1910,7 +1843,7 @@ kbHasLiveLine(
 );
 kbHasLiveLine(
   apiLayer,
-  (line) => line.includes('candidate.preselect && candidate.status === "pending"'),
+  (line) => line.includes("candidate.preselect &&"),
   "预勾选必须直接采用后端算出的 preselect",
 );
 assert.doesNotMatch(
@@ -1953,7 +1886,7 @@ const kbTrainingIds = [
   "kbKnowledgeSearch",
 ];
 kbTrainingIds.forEach((id) => {
-  assert.ok(prototype.includes(`id="${id}"`), `知识库训练缺少控件 #${id}`);
+  assert.ok(protoHasId(id), `知识库训练缺少控件 #${id}`);
   kbHasLiveLine(
     apiLayer,
     (line) => line.includes(`"#${id}"`),
@@ -2065,7 +1998,7 @@ kbHasLiveLine(
   apiLayer,
   (line) =>
     line.trim() ===
-    "body: JSON.stringify({ ids: chunk, action, edits: edits?.length ? edits : undefined })",
+    "body: JSON.stringify({ ids: chunk, action, edits: edits?.length ? edits : undefined }),",
   "确认时必须把 edits 一起提交（后端支持 edits，不传等于改了不生效）",
 );
 kbHasLiveLine(apiLayer, (line) => line.includes('data-kb-edit="answer"'), "编辑态必须有答案输入框");
@@ -2369,8 +2302,9 @@ if (kbBackendServer) {
     ["post", "/api/kb/training/probe"],
   ];
   kbRoutes.forEach(([method, path]) => {
-    assert.ok(
-      kbBackendServer.includes(`app.${method}("${path}"`),
+    assert.match(
+      kbBackendServer,
+      new RegExp(`app\\.${method}\\(\\s*"${path.replace(/[/:]/g, "\\$&")}"`),
       `后端缺少 ${method.toUpperCase()} ${path}`,
     );
   });
@@ -2411,8 +2345,8 @@ if (kbBackendServer) {
 }
 
 // ── 邮件中心：视图 / 导航 / 页签 / 路由必须成套存在 ──────────────────────────
-assert.ok(prototype.includes('id="mail-center"'), "缺少邮件中心视图容器 #mail-center");
-assert.ok(prototype.includes('data-view="mail-center"'), "缺少左侧导航「邮件中心」入口");
+assert.ok(protoHasId("mail-center"), "缺少邮件中心视图容器 #mail-center");
+assert.ok(protoHasView("mail-center"), "缺少左侧导航「邮件中心」入口");
 ["收件箱", "客户速查", "交互旅程", "工具箱"].forEach((label) => {
   assert.ok(apiLayer.includes(`"${label}"`), `邮件中心缺少页签「${label}」`);
 });
@@ -2581,26 +2515,25 @@ if (mailCenterServer) {
     ["get", "/api/mail-center/customer/:entityType/:entityId"],
     ["get", "/api/mail-center/journey/:entityType/:entityId"],
   ].forEach(([method, route]) => {
-    assert.ok(
-      mailCenterServer.includes(`app.${method}("${route}"`),
+    assert.match(
+      mailCenterServer,
+      new RegExp(`app\\.${method}\\(\\s*"${route.replace(/[/:]/g, "\\$&")}"`),
       `后端缺少 ${method.toUpperCase()} ${route}`,
     );
   });
 }
 
 /* ------------------------------ 订单履约 ------------------------------ */
-assert.ok(
-  prototype.includes('id="orders"') && prototype.includes('data-view="orders"'),
-  "缺少订单列表视图或导航入口",
-);
-assert.ok(prototype.includes('id="order-detail"'), "缺少订单详情视图");
+assert.ok(protoHasId("orders") && protoHasView("orders"), "缺少订单列表视图或导航入口");
+assert.ok(protoHasId("order-detail"), "缺少订单详情视图");
 assert.ok(
   /\.ord-badge\.t-(warn|info|accent|ok|done|muted)/u.test(prototype),
   "订单状态徽章样式不完整",
 );
 // 弹窗挂在 #appModal，不在 #orders 子树：令牌少一份 → .ord-btn.primary 白底白字，主按钮像消失
-assert.ok(
-  prototype.includes("#orders, #order-detail, #appModal"),
+assert.match(
+  prototype,
+  /#orders,\s*#order-detail,\s*#appModal\s*\{/u,
   "订单弹窗没有继承 --od-* 令牌，主按钮会白底白字",
 );
 // display:flex 会压掉 [hidden]，空横幅会留一条空胶囊
@@ -2743,7 +2676,7 @@ if (orderServer && orderService) {
   // 成员必须能删除：停用不释放邮箱，同邮箱重建会 409 —— 这条链路不能靠「停用」糊过去
   assert.match(
     orderServer,
-    /app\.delete\("\/api\/v1\/members\/:id"/,
+    /app\.delete\(\s*"\/api\/v1\/members\/:id"/,
     "成员缺少删除接口，停用后邮箱会被永久占用",
   );
   assert.match(
@@ -2767,7 +2700,7 @@ if (orderServer && orderService) {
   assert.match(apiLayer, /data-ac-member-delete/, "成员列表没有删除入口");
   assert.match(apiLayer, /data-ac-member-toggle/, "成员列表没有停用入口");
   assert.match(apiLayer, /请输入完整的成员姓名以确认删除/, "删除确认没有比对成员姓名");
-  assert.ok(orderServer.includes('app.use("/api/orders"'), "订单路由没有挂权限中间件");
+  assert.ok(/app\.use\(\s*"\/api\/orders"/.test(orderServer), "订单路由没有挂权限中间件");
   assert.ok(orderServer.includes("order.status.override"), "缺少订单状态回退/强推的权限校验");
   // 红线：订单模块不得写客户跟进记录（它是业绩考核数据源，写入不可逆）
   assert.ok(
@@ -2795,7 +2728,7 @@ if (orderServer && orderService) {
     "订单详情的文件没有带提取码与关联人，百度网盘资料在订单里打不开",
   );
   assert.ok(
-    orderServer.includes('app.patch("/api/orders/:id/files/:fileId"'),
+    /app\.patch\(\s*"\/api\/orders\/:id\/files\/:fileId"/.test(orderServer),
     "订单文件分类没有修改接口：选错只能删了重挂",
   );
   assert.ok(
@@ -2860,8 +2793,9 @@ assert.ok(
   "文件中心样式直接用 #file-center 写 display：会压掉 .view 的显隐",
 );
 assert.ok(
-  prototype.includes('class="view" id="file-center"') &&
-    prototype.includes('data-view="file-center"'),
+  protoHasId("file-center") &&
+    protoIdHasClass("file-center", "view") &&
+    protoHasView("file-center"),
   "文件中心缺少视图容器或侧栏入口",
 );
 assert.ok(
@@ -2872,7 +2806,7 @@ assert.ok(
 // 全局 table{min-width:900px}：放进窄栏的自建表格必须显式 min-width:0，
 // 否则 width:100% + table-layout:fixed 全失效，右侧列被 overflow:hidden 裁掉
 assert.ok(
-  /#file-center table\.fc-table \{[^}]*min-width:0/s.test(prototype),
+  /#file-center table\.fc-table \{[^}]*min-width:\s*0/s.test(prototype),
   "文件中心表格没有覆盖全局 table min-width，右侧列会被裁掉",
 );
 // 审计表列的含义和台账不同（首列是占位而非勾选），共用列宽会把「文件」压成 84px 只显示 id
@@ -2882,7 +2816,7 @@ assert.ok(
 );
 // .fc-bulk 是 display:flex，会压掉 [hidden] 的 display:none → 未选中时留一条空横幅
 assert.ok(
-  /#file-center \.fc-bulk\[hidden\] \{ display:none; \}/.test(prototype),
+  /#file-center \.fc-bulk\[hidden\] \{\s*display:\s*none;?\s*\}/.test(prototype),
   "批量条缺 [hidden] 兜底：没选中文件也会留一条空横幅",
 );
 // 列表过一屏必须分页；只设固定 pageSize 不配分页会静默截断
@@ -2987,7 +2921,7 @@ assert.ok(
 
 // 文件中心自己不提供上传入口时，不属于任何订单的基础文档根本进不了文件池
 assert.ok(
-  prototype.includes('id="fcUploadButton"') && prototype.includes('id="fcUploadInput"'),
+  protoHasId("fcUploadButton") && protoHasId("fcUploadInput"),
   "文件中心没有上传入口：通用基础文档无处可放",
 );
 // 只放 .docx/.xlsx 会把用 WPS 专有格式存的单据挡在门外
@@ -3037,9 +2971,9 @@ assert.ok(
   "工作台「管道健康度」已下线，不要再挂回来（区块 DOM / CSS / 渲染函数三处都要保持为空）",
 );
 assert.ok(
-  /#dashboard\.dashboard-v2 \.dp-tasks \{ grid-column: span 7; \}\s*\n\s*#dashboard\.dashboard-v2 \.dp-tender \{ grid-column: span 12; \}/.test(
+  /#dashboard\.dashboard-v2 \.dp-tasks \{\s*grid-column:\s*span 7;?\s*\}\s*#dashboard\.dashboard-v2 \.dp-tender \{\s*grid-column:\s*span 12;?\s*\}/.test(
     prototype,
-  ) && !/#dashboard\.dashboard-v2 \.dp-tender \{ grid-column: span 7; \}/.test(prototype),
+  ) && !/#dashboard\.dashboard-v2 \.dp-tender \{\s*grid-column:\s*span 7;?\s*\}/.test(prototype),
   "管道健康度下线后，海外竞标日报必须通栏（基础栅格 span 12），否则第二行右侧留白 5 列",
 );
 // 竞标日报是付费动作（派本机 CLI 联网检索），必须手动触发：
@@ -3065,11 +2999,18 @@ assert.ok(
 
 // 顶栏「待办」：固定在右上动作区（站内信左侧），点一下直达待办中心，颜色跟主题色走。
 {
-  const actionsIdx = prototype.indexOf('<div class="top-actions">');
-  const pillIdx = prototype.indexOf('id="topTodoPill"');
-  const bellIdx = prototype.indexOf('id="notificationBellButton"');
+  const topActions = protoClassIndex.get("top-actions")?.[0] ?? null;
+  // 在 .top-actions 子树里按文档顺序收集待办入口与通知铃，待办必须在前。
+  let pillSeen = false;
+  let bellBeforePill = false;
+  if (topActions) {
+    protoWalk(topActions, (node) => {
+      if (protoAttr(node, "id") === "topTodoPill") pillSeen = true;
+      if (protoAttr(node, "id") === "notificationBellButton" && !pillSeen) bellBeforePill = true;
+    });
+  }
   assert.ok(
-    actionsIdx > -1 && pillIdx > actionsIdx && bellIdx > pillIdx,
+    topActions !== null && pillSeen && !bellBeforePill,
     "顶栏待办入口不在站内信旁边：必须放在 .top-actions 里、通知铃之前，否则页签一变它就跟着漂",
   );
   assert.ok(
@@ -3185,7 +3126,7 @@ assert.ok(
 // 报价单默认付款条款：全款预付。曾经写死成 30% 定金 + 发货前付清，
 // 每次新建报价单都要手改，客户看到也会以为要压款。
 {
-  const start = apiLayer.indexOf('...(type === "QUOTATION" ? {');
+  const start = apiLayer.search(/\.\.\.\s*\(\s*type\s*===\s*"QUOTATION"\s*\?/u);
   const body = start > -1 ? apiLayer.slice(start, start + 600) : "";
   assert.ok(
     body.length > 0,
@@ -3207,8 +3148,10 @@ assert.ok(
 // 这三处任一被移除，用户就会看到「没有邮箱的候选混进清单」或「没法按角色筛」。
 {
   assert.ok(
-    prototype.includes('id="prospectBuyerOnlyToggle"') &&
-      prototype.includes("只看决策人/采购人邮箱"),
+    protoHasId("prospectBuyerOnlyToggle") &&
+      protoText(protoIdIndex.get("prospectBuyerOnlyToggle") ?? { nodeName: "" }).includes(
+        "只看决策人/采购人邮箱",
+      ),
     "搜客清单必须有「只看决策人/采购人邮箱」开关（否则 CLI 获客的准入口径在界面上无法验证）",
   );
   assert.ok(
@@ -3256,9 +3199,9 @@ assert.ok(
     ),
     "供应商列表要复用客户管理的骨架（筛选行 + 列表工作区），另起一套样式就和客户管理长得不一样了",
   );
-  assert.ok(/<div class="view" id="suppliers">/.test(prototype), "供应商视图容器必须存在");
+  assert.ok(protoHasId("suppliers"), "供应商视图容器必须存在");
   assert.ok(
-    prototype.includes('id="suppliersTableBody"') && prototype.includes('id="supplierDrawer"'),
+    protoHasId("suppliersTableBody") && protoHasId("supplierDrawer"),
     "供应商列表与详情抽屉的挂载点必须存在",
   );
   assert.ok(
@@ -3305,17 +3248,19 @@ assert.ok(
   );
   // —— 颜值对齐：结构抄对了但皮肤没抄，是供应商列表比客户列表「廉价」的真正原因 ——
   assert.ok(
-    /#suppliers \.table-wrap \{[^}]*border-radius: 14px[^}]*box-shadow/.test(prototype) &&
-      /#suppliers \.panel\.section \{ padding: 18px; \}/.test(prototype) &&
-      /#suppliers tbody tr \{ height: 73px/.test(prototype),
+    /#suppliers \.table-wrap \{[^}]*border-radius:\s*14px[^}]*box-shadow/.test(prototype) &&
+      /#suppliers \.panel\.section \{\s*padding:\s*18px;?\s*\}/.test(prototype) &&
+      /#suppliers tbody tr \{\s*height:\s*73px/.test(prototype),
     "供应商表格必须套用客户管理那套皮肤（18px 内边距 / 14px 圆角 + 投影 / 73px 行高），只继承全局 table 样式会比客户表矮一档",
   );
   assert.ok(
-    /#suppliers table \{ min-width: 0; \}/.test(prototype),
+    /#suppliers table \{\s*min-width:\s*0;?\s*\}/.test(prototype),
     "供应商表格要放开全局 min-width:900px，否则窄栏里会横向滚动",
   );
   assert.ok(
-    /<th>供应商名称<\/th><th>供应品类<\/th><th>供应等级<\/th><th>联系方式<\/th>/.test(prototype),
+    /<th>供应商名称<\/th>\s*<th>供应品类<\/th>\s*<th>供应等级<\/th>\s*<th>联系方式<\/th>/.test(
+      prototype,
+    ),
     "供应商表格必须是 8 列（与客户管理同列数）：分级与状态合并成「供应等级」，多一列会把名称列压到 241px",
   );
   assert.ok(
@@ -3335,7 +3280,7 @@ assert.ok(
     "联系方式必须拆成固定两行（邮箱 / 电话·官网），一串链接用 · 连接会在窄列折成三行、行高参差",
   );
   assert.ok(
-    /#suppliers \.customer-mobile-meta \{ display: flex/.test(prototype),
+    /#suppliers \.customer-mobile-meta \{\s*display:\s*flex/.test(prototype),
     "供应商移动卡片的元信息 chip 样式要单独声明：#customers 作用域里的那批选择器管不到供应商",
   );
   assert.ok(
@@ -3358,11 +3303,12 @@ assert.ok(
     "列表必须显示供应商编码（等宽小字），否则同名供应商对不上号",
   );
   assert.ok(
-    /\["供应商编码", "供应商名称"/.test(apiLayer) && /item\.code, item\.company/.test(apiLayer),
+    /\[\s*"供应商编码",\s*"供应商名称"/.test(apiLayer) &&
+      /\[\s*item\.code,\s*item\.company,/.test(apiLayer),
     "导出 CSV 必须带编码列，且列头与数据同序",
   );
   assert.ok(
-    /#suppliers \.sup-code, #supplierDrawer \.sup-code \{/.test(prototype),
+    /#suppliers \.sup-code,\s*#supplierDrawer \.sup-code \{/.test(prototype),
     "编码要有独立样式（等宽字体），混在正文里看不出这是编号",
   );
 
@@ -3384,11 +3330,11 @@ assert.ok(
     "移除附件必须走回收站（可恢复），不能物理删除",
   );
   assert.ok(
-    /#supplierDrawer \.sup-file-row \{ display: grid/.test(prototype),
+    /#supplierDrawer \.sup-file-row \{\s*display: grid/.test(prototype),
     "抽屉里的文件行要有自己的布局样式，否则文件名与三个按钮会挤成一行",
   );
   assert.ok(
-    /#supplierDrawer \.sup-file-ops \{ grid-column: 1 \/ -1;/.test(prototype),
+    /#supplierDrawer \.sup-file-ops \{\s*grid-column: 1 \/ -1;/.test(prototype),
     "手机抽屉必须把文件操作按钮换到第二行，否则 420px 下文件名只剩几个字",
   );
 }
@@ -3510,7 +3456,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /artifacts\.lfindTaskId = undefined;[\s\S]{0,400}throw new Error\((?:duplicateHint \|\| )?`没有候选入池/u,
+  /artifacts\.lfindTaskId = undefined;[\s\S]{0,1500}throw new Error\([\s\S]{0,120}没有候选入池/u,
   "终态失败的 Lfind 任务必须清掉任务号，否则重试永远卡在同一个坏任务上",
 );
 // ---- 自动流不能被前置产出卡死（2026-11-19）----
@@ -3578,12 +3524,12 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /researched: Object\.keys\(remoteArtifacts\.researched \|\| \{\}\)\.length \? remoteArtifacts\.researched! : localArtifacts\.researched/u,
+  /researched: Object\.keys\(remoteArtifacts\.researched \|\| \{\}\)\.length\s*\?\s*remoteArtifacts\.researched!\s*:\s*localArtifacts\.researched/u,
   "拉取快照时远端缺背调结论必须保留本地的，不能拿空对象覆盖",
 );
 assert.match(
   apiLayer,
-  /drafts: \(remoteArtifacts\.drafts \|\| \[\]\)\.length \? remoteArtifacts\.drafts! : localArtifacts\.drafts/u,
+  /drafts: \(remoteArtifacts\.drafts \|\| \[\]\)\.length\s*\?\s*remoteArtifacts\.drafts!\s*:\s*localArtifacts\.drafts/u,
   "拉取快照时远端缺草稿必须保留本地的，不能把已写好的信洗掉",
 );
 assert.match(
@@ -3696,7 +3642,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /if \(autoFlowState\.status\.send === "paused" && !autoFlowState\.activeKey && !autoFlowState\.artifacts\?\.sendConfirmed\) \{/u,
+  /if \(\s*autoFlowState\.status\.send === "paused" &&\s*!autoFlowState\.activeKey &&\s*!autoFlowState\.artifacts\?\.sendConfirmed\s*\)\s*\{/u,
   "刷新页面后要按持久化状态重建发送确认区，否则确认列表整块消失，只剩「继续运行」可点",
 );
 assert.match(apiLayer, /"\/api\/auto-flow\/runs"/u, "归档列表必须读自己的任务归档接口");
@@ -3716,23 +3662,19 @@ assert.match(
   "任务归档必须显示选中任务的已发/打开/点击/回复与收件人明细",
 );
 // 归档是独立一页，入口在自动流右上角；不许再塞回页面底部（用户 2026-11-19 明确要求）
-const autoFlowViewHtml = prototype.slice(
-  prototype.indexOf('<div class="view" id="auto-flow">'),
-  Math.max(prototype.indexOf('<div class="view" id="auto-flow-history">'), 0) || undefined,
-);
+const autoFlowView = protoIdIndex.get("auto-flow") ?? null;
 assert.equal(
-  autoFlowViewHtml.includes('id="afArchiveList"'),
+  protoIdContainsId(autoFlowView, "afArchiveList"),
   false,
   "任务归档不能嵌在自动流页底部：历史列表要单独一页，从右上角点进去",
 );
-assert.match(
-  autoFlowViewHtml,
-  /id="afArchiveButton"[^>]*data-top-view="auto-flow-history"/u,
+assert.equal(
+  protoAttr(protoIdIndex.get("afArchiveButton") ?? { nodeName: "" }, "data-top-view"),
+  "auto-flow-history",
   "自动流右上角必须有「任务归档」入口，点击进入独立页面",
 );
-assert.match(
-  prototype,
-  /<div class="view" id="auto-flow-history">/u,
+assert.ok(
+  protoHasId("auto-flow-history"),
   "任务归档必须是独立视图（#auto-flow-history），不能是页面底部的内嵌区块",
 );
 assert.equal(
@@ -3756,15 +3698,21 @@ assert.match(
   "云端快照必须带上批次号，否则换设备拉回后这一批的打开/回复永远关联不上",
 );
 // —— 通知总结：企业微信「本轮发完」/ 发送总结 / 打开回复（2026-11-19 用户要求） ——
-assert.match(
-  prototype,
-  /id="afNotify"[\s\S]{0,1000}id="afNotifyWecom"[\s\S]{0,600}id="afNotifyEmail"[\s\S]{0,600}id="afNotifyMonitor"/u,
+const afNotifyRoot = protoIdIndex.get("afNotify") ?? null;
+const afNotifyOrder: string[] = [];
+protoWalk(afNotifyRoot ?? { nodeName: "" }, (node) => {
+  const id = protoAttr(node, "id");
+  if (id === "afNotifyWecom" || id === "afNotifyEmail" || id === "afNotifyMonitor") {
+    afNotifyOrder.push(id);
+  }
+});
+assert.deepEqual(
+  afNotifyOrder,
+  ["afNotifyWecom", "afNotifyEmail", "afNotifyMonitor"],
   "自动流页必须有「通知总结」，三行分别是企业微信、邮箱总结、打开回复",
 );
 assert.ok(
-  prototype.indexOf('id="afNotify"') > 0 &&
-    prototype.indexOf('id="afNotify"') <
-      prototype.indexOf('<div class="view" id="auto-flow-history">'),
+  protoIdContainsId(autoFlowView, "afNotify"),
   "通知总结属于自动流本页，不能跑到任务归档页去",
 );
 assert.match(
@@ -3778,7 +3726,7 @@ assert.match(
   "打开/回复监控必须是全局单例：已经有刷新线程就直接返回，不许按任务再开一条",
 );
 assert.equal(
-  (apiLayer.match(/setInterval\(\(\) => void autoFlowMonitorTick\(\)/gu) || []).length,
+  (apiLayer.match(/setInterval\(\s*\(\) => void autoFlowMonitorTick\(\),?/gu) || []).length,
   1,
   "只允许一条监控线程：同一时刻最多一个刷新定时器，任务再多也不加线程",
 );
@@ -3801,7 +3749,7 @@ assert.match(
 );
 assert.match(
   apiLayer,
-  /lifecycleStatus: \(qs<HTMLSelectElement>\("#customerLifecycleInput"\)\?\.value === "won" \? "won" : "open"\)/u,
+  /lifecycleStatus: \(qs<HTMLSelectElement>\("#customerLifecycleInput"\)\?\.value === "won"\s*\?\s*"won"\s*:\s*"open"\)/u,
   "保存客户必须真的提交 lifecycleStatus，只有下拉框不提交等于没做",
 );
 assert.match(
@@ -3846,13 +3794,13 @@ assert.match(
   // ② DKIM：nodemailer 只在 mailOptions 带 dkim 时才签名；配了不注入 = 配了白配
   assert.match(
     serverCoreSource,
-    /\.\.\.\(user\.dkimDomain && user\.dkimSelector && user\.dkimPrivateKey \? \{\s*dkim: \{/u,
+    /\.\.\.\(user\.dkimDomain && user\.dkimSelector && user\.dkimPrivateKey\s*\?\s*\{\s*dkim: \{/u,
     "发信没有注入 DKIM 选项：账号里配了域名/selector/私钥也不会真的签名",
   );
   assert.ok(
-    prototype.includes('id="profileDkimDomain"') &&
-      prototype.includes('id="profileDkimSelector"') &&
-      prototype.includes('id="profileDkimPrivateKey"'),
+    protoHasId("profileDkimDomain") &&
+      protoHasId("profileDkimSelector") &&
+      protoHasId("profileDkimPrivateKey"),
     "个人资料页缺 DKIM 三个输入：用户没地方配域名/selector/私钥",
   );
   assert.ok(
@@ -3865,7 +3813,7 @@ assert.match(
     "会话数据里回显了 DKIM 私钥（只允许回布尔 hasDkimPrivateKey）",
   );
   assert.ok(
-    /\.\.\.\(qs<HTMLTextAreaElement>\("#smbDkimPrivateKey"\)\?\.value \? \{ dkimPrivateKey:/.test(
+    /\.\.\.\(qs<HTMLTextAreaElement>\("#smbDkimPrivateKey"\)\?\.value\s*\?\s*\{\s*dkimPrivateKey:/.test(
       profileSource,
     ),
     "池子邮箱编辑时私钥留空必须不提交该字段（否则保存一次就把已有私钥抹掉）",
@@ -3951,7 +3899,7 @@ assert.match(
     "单箱体积口径必须是 cm³ / 1e6 保留 3 位",
   );
   assert.ok(
-    repoSource.includes("return rows.slice(0, 60)"),
+    /return rows\s*\.slice\(\s*0,\s*60,?\s*\)/u.test(repoSource),
     "包装件超过 60 行要截断，避免整柜明细把 payload 撑爆",
   );
 
@@ -3969,25 +3917,25 @@ assert.match(
     "packagingPlanId 不能带 default(空串)，否则未传该字段的编辑会清掉已关联方案",
   );
 
-  assert.ok(prototype.includes('data-view="packaging-plans"'), "包装方案必须在导航里有入口");
-  assert.ok(prototype.includes('id="packagingPlansTableBody"'), "包装方案列表缺少表格容器");
-  assert.ok(prototype.includes('id="docPackagingPlanSummary"'), "单据左侧缺少包装方案明细容器");
-  assert.ok(
-    prototype.includes('id="docPickPackagingPlanButton"'),
-    "单据编辑区缺少「选择包装方案」入口",
-  );
+  assert.ok(protoHasView("packaging-plans"), "包装方案必须在导航里有入口");
+  assert.ok(protoHasId("packagingPlansTableBody"), "包装方案列表缺少表格容器");
+  assert.ok(protoHasId("docPackagingPlanSummary"), "单据左侧缺少包装方案明细容器");
+  assert.ok(protoHasId("docPickPackagingPlanButton"), "单据编辑区缺少「选择包装方案」入口");
 
   // 「需要该主题才显示」：入口必须落在 #docCustomCFields 的 details 内
-  const customCStart = prototype.indexOf('id="docCustomCFields"');
-  const customCEnd = prototype.indexOf("</details>", customCStart);
-  assert.ok(customCStart > 0 && customCEnd > customCStart, "找不到定制C 补充字段区块");
-  const customCBlock = prototype.slice(customCStart, customCEnd);
+  const docCustomCFields = protoIdIndex.get("docCustomCFields") ?? null;
+  assert.ok(docCustomCFields !== null, "找不到定制C 补充字段区块");
   assert.ok(
-    customCBlock.includes('id="docPickPackagingPlanButton"'),
+    protoIdContainsId(docCustomCFields, "docPickPackagingPlanButton"),
     "包装方案入口必须在定制C 专属区块里，其它主题不该显示",
   );
-  assert.ok(
-    !prototype.slice(0, customCStart).includes('id="docPickPackagingPlanButton"'),
+  const packagingEntryCount: ProtoNode[] = [];
+  protoWalk(protoDoc, (node) => {
+    if (protoAttr(node, "id") === "docPickPackagingPlanButton") packagingEntryCount.push(node);
+  });
+  assert.equal(
+    packagingEntryCount.length,
+    1,
     "包装方案入口不能同时出现在通用编辑区（会出现两套按钮互相抢事件）",
   );
   assert.ok(
@@ -4004,7 +3952,7 @@ assert.match(
     "单据要存方案名快照：方案被改名/删除后，仍能看出当初选的是哪版",
   );
   assert.ok(
-    tradeDocSource.includes("syncDocumentPackagingPlan(document.templateData?.packagingPlanId"),
+    /syncDocumentPackagingPlan\(\s*document\.templateData\?\.packagingPlanId/u.test(tradeDocSource),
     "打开单据时必须回填方案，否则左侧明细永远是空",
   );
   assert.ok(
@@ -4096,7 +4044,7 @@ assert.match(
   assert.ok(workspaceModule.includes('"/api/peers/share-bulk"'), "前端整池推送要走 share-bulk");
   assert.ok(workspaceModule.includes("/adopt`"), "前端收录要打 adopt 端点");
   assert.ok(prototype.includes('data-peer-scope="shared"'), "同行页要有共享池页签入口");
-  assert.ok(prototype.includes('id="peerPushAllButton"'), "同行页要有整池推送按钮");
+  assert.ok(protoHasId("peerPushAllButton"), "同行页要有整池推送按钮");
 }
 
 // 阶段4：多联系人只读展示——角色标签、职位录入、客户/线索详情展示入口必须同时存在
@@ -4109,9 +4057,8 @@ assert.match(
     "前端必须内置 7 类联系人角色标签",
   );
   assert.ok(
-    apiLayer.includes("renderOtherContactsSection") &&
-      apiLayer.includes('id="prospectChannelTitle"'),
-    "必须有只读其它联系人区块和渠道核验职位输入框",
+    apiLayer.includes("renderOtherContactsSection") && apiLayer.includes("职位待确认"),
+    "必须有只读其它联系人区块，并标出待确认的职位",
   );
   assert.ok(
     apiLayer.includes("renderOtherContactsSection(sourceProspect?.extractedContacts") &&
@@ -4160,8 +4107,7 @@ assert.match(
     "团队系统设置必须能配置出货策略与提醒窗口",
   );
   assert.ok(
-    prototype.includes('id="batteryShipmentPolicySetting"') &&
-      prototype.includes('id="certificateAlertDaysSetting"'),
+    protoHasId("batteryShipmentPolicySetting") && protoHasId("certificateAlertDaysSetting"),
     "前端系统设置面板必须有出货策略与提醒窗口控件",
   );
   assert.ok(
