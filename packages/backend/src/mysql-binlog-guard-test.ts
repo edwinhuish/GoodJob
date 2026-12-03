@@ -1,6 +1,22 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { strict as assert } from "node:assert";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { assertBinlogDisabled, readBinlogStatus } from "./mysql-binlog-guard.js";
+
+// 本测试校验的是「仓库级部署配置」，不是包内代码。按 pnpm-workspace.yaml 向上定位仓库根，
+// 避免写死 ../../../ 这样的层级（包目录再调整一次就会失效）。
+function repositoryRoot(start: string): string {
+  let current = start;
+  for (;;) {
+    if (existsSync(resolve(current, "pnpm-workspace.yaml"))) return current;
+    const parent = dirname(current);
+    if (parent === current) throw new Error("未找到仓库根（pnpm-workspace.yaml）");
+    current = parent;
+  }
+}
+
+const repoRoot = repositoryRoot(dirname(fileURLToPath(import.meta.url)));
 
 // mysql2 的 pool.query 返回 [rows, fields]
 const fakePool = (logBin: unknown, version = "8.4.6") => ({
@@ -46,13 +62,13 @@ for (const NODE_ENV of ["development", "test", undefined]) {
 await assert.rejects(readBinlogStatus({ async query() { return [[], []]; } }), /@@log_bin/);
 
 // 部署配置必须显式关闭 binlog（防止有人删掉启动参数）
-const compose = readFileSync(new URL("../../deploy/docker-compose/compose.yml", import.meta.url), "utf8");
+const compose = readFileSync(resolve(repoRoot, "deploy/docker/docker-compose.yml"), "utf8");
 const mysqlService = compose.slice(compose.indexOf("  mysql:"), compose.indexOf("\n  postgres:"));
-assert.match(mysqlService, /^\s+- --disable-log-bin\s*$/mu, "compose.yml 的 mysql 服务必须带 --disable-log-bin");
-assert.doesNotMatch(compose, /--log-bin(?!-)|log_bin\s*=\s*(1|ON)/iu, "compose.yml 不允许开启 binlog");
-const windowsStart = readFileSync(new URL("../../scripts/windows/Start-GoodJob.ps1", import.meta.url), "utf8");
+assert.match(mysqlService, /^\s+- --disable-log-bin\s*$/mu, "docker-compose.yml 的 mysql 服务必须带 --disable-log-bin");
+assert.doesNotMatch(compose, /--log-bin(?!-)|log_bin\s*=\s*(1|ON)/iu, "docker-compose.yml 不允许开启 binlog");
+const windowsStart = readFileSync(resolve(repoRoot, "build/win/payload/start-goodjob.ps1"), "utf8");
 assert.match(windowsStart, /^skip-log-bin$/mu, "Windows 便携版 MariaDB 配置必须带 skip-log-bin");
-const installScript = readFileSync(new URL("../../deploy/docker-compose/install.sh", import.meta.url), "utf8");
+const installScript = readFileSync(resolve(repoRoot, "deploy/install.sh"), "utf8");
 assert.match(installScript, /^assert_mysql_binlog_disabled$/mu, "安装/升级脚本必须验收 binlog 已关闭");
 
 console.log(JSON.stringify({ ok: true, checked: "mysql-binlog-guard" }, null, 2));
