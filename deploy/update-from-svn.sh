@@ -57,8 +57,8 @@ fi
 load_env
 
 repository="$(image_repository backend)"
-version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$SOURCE_ROOT/packages/frontend/public/product-config.json" | head -n 1)"
-[[ -n "$version" ]] || die "无法从 product-config.json 读取版本号"
+version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$SOURCE_ROOT/packages/frontend/package.json" | head -n 1)"
+[[ -n "$version" ]] || die "无法从 packages/frontend/package.json 读取版本号"
 release="$version"
 
 log "拉取发布镜像：$repository:$release"

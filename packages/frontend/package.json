@@ -1,5 +1,6 @@
 {
   "name": "goodjob-crm-frontend",
+  "productName": "GoodJob CRM",
   "version": "1.0.0",
   "private": true,
   "license": "Apache-2.0",

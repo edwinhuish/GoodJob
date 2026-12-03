@@ -55,10 +55,7 @@ const README_FIRST = `GoodJob CRM Windows x64 便携版
 // ── 任务一：构建 Windows x64 便携包 ─────────────────────────────────────
 async function packagePortable(versionArgument) {
   const productConfig = JSON.parse(
-    await fs.readFile(
-      path.join(PROJECT_ROOT, "packages", "frontend", "public", "product-config.json"),
-      "utf8",
-    ),
+    await fs.readFile(path.join(PROJECT_ROOT, "packages", "frontend", "package.json"), "utf8"),
   );
   const VERSION = versionArgument || productConfig.version;
   if (!/^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/u.test(VERSION)) {

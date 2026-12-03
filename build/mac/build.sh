@@ -2,7 +2,7 @@
 # GoodJob CRM macOS 打包脚本（单文件，自带独立运行时）。
 #
 # 用法：bash build/mac/build.sh [版本号]
-#   版本号省略时取 packages/frontend/public/product-config.json 的 version。
+#   版本号省略时取 packages/frontend/package.json 的 version。
 #
 # 运行时：脚本自行下载 Node.js 官方发行包（内含 npm/npx）与 pnpm 独立二进制到
 # .runtime-cache/，全程不调用系统已安装的 node / npm / pnpm。
@@ -96,7 +96,7 @@ log "运行时：$("${NODE_BIN}" --version) / pnpm $("${PNPM_BIN}" --version)"
 # --- 3. 取版本号 ---
 VERSION="${1:-}"
 if [[ -z "${VERSION}" ]]; then
-  VERSION="$("${NODE_BIN}" -p "require('./packages/frontend/public/product-config.json').version")"
+  VERSION="$("${NODE_BIN}" -p "require('./packages/frontend/package.json').version")"
 fi
 [[ -n "${VERSION}" ]] || fail "无法确定版本号"
 

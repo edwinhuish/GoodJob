@@ -11,6 +11,7 @@ import { syncWhatsAppFrameTheme } from "./customers";
 import { activeTodos, qs, storage } from "./shared";
 import { api, toast } from "./ui";
 import { applyAuthedUser, canAccessWorkspaceView, hasIamCapability } from "./auth";
+import productConfig from "../../package.json";
 
 export function openSecondaryDropdownForView(view: string) {
   const activeButton = qs<HTMLButtonElement>(`.sidebar button[data-view="${CSS.escape(view)}"]`);
@@ -347,18 +348,11 @@ export function renderTopbarStats() {
 
 export async function loadProductConfig() {
   const versionNode = qs<HTMLElement>("#loginProductVersion");
-  try {
-    const response = await fetch("/product-config.json", { cache: "no-store" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const config = (await response.json()) as { productName?: string; version?: string };
-    const productName = String(config.productName || "GoodJob CRM").trim();
-    const version = String(config.version || "").trim();
-    if (versionNode)
-      versionNode.textContent = version ? `${productName} · 版本 ${version}` : productName;
-    if (version) document.title = `${productName} ${version} · 外贸客户管理系统`;
-  } catch {
-    if (versionNode) versionNode.textContent = "GoodJob CRM";
-  }
+  const productName = String(productConfig.productName || "GoodJob CRM").trim();
+  const version = String(productConfig.version || "").trim();
+  if (versionNode)
+    versionNode.textContent = version ? `${productName} · 版本 ${version}` : productName;
+  if (version) document.title = `${productName} ${version} · 外贸客户管理系统`;
 }
 
 export function resolveTopbarSearchView(rawValue: string) {

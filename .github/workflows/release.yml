@@ -43,9 +43,9 @@ jobs:
             exit 1
           fi
           version="${tag#v}"
-          product_version=$(node -p "require('./packages/frontend/public/product-config.json').version")
+          product_version=$(node -p "require('./packages/frontend/package.json').version")
           if [[ "$version" != "$product_version" ]]; then
-            echo "tag 版本（$version）与 packages/frontend/public/product-config.json（$product_version）不一致"
+            echo "tag 版本（$version）与 packages/frontend/package.json（$product_version）不一致"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"

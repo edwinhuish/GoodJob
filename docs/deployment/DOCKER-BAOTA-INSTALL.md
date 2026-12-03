@@ -369,8 +369,8 @@ cp -a ./deploy/. /opt/goodjobcrm/ops/runtime/deploy/
 执行用户选择 `root`，周期选择“手动执行”或按你的发布节奏设置；结果在计划任务日志或
 `/opt/goodjobcrm/shared/baota-update.log` 查看。
 
-入口 `update-from-svn.sh` 会 `svn update` 拉取源码与部署配置，按 `product-config.json`
-的版本号从 GHCR 拉取对应镜像，然后备份 MySQL、上传文件和 Communication 媒体，执行迁移、
+入口 `update-from-svn.sh` 会 `svn update` 拉取源码与部署配置，按
+`packages/frontend/package.json` 的版本号从 GHCR 拉取对应镜像，然后备份 MySQL、上传文件和 Communication 媒体，执行迁移、
 健康检查和应用回退；不会在服务器上编译，也不会执行 `docker compose down -v` 或删除 GoodJob 数据卷。
 服务器需能访问 GHCR；若镜像仓库为私有，请先执行 `docker login ghcr.io`。
 

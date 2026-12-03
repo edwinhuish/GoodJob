@@ -35,7 +35,7 @@ const integrationCenter = readFileSync(
   "utf8",
 );
 const productConfig = JSON.parse(
-  readFileSync(new URL("../public/product-config.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 ) as {
   productName?: string;
   version?: string;

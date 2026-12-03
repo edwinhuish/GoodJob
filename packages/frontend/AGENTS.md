@@ -14,7 +14,7 @@
 | `src/self-test.ts`                                                           | 前端自测入口（`pnpm test` 第一段）                        |
 | `src/*-test.ts`                                                              | 与模块同名并列的自测脚本                                  |
 | `src/planet.ts`、`customer-map.ts`、`prospect-radar.ts`、`lead-ai-search.ts` | 可视化与线索工具                                          |
-| `public/product-config.json`                                                 | 版本号等产品配置，打包脚本从读取这里取版本                |
+| `package.json`                                                               | 产品名与版本号，代码 import 后由 Vite 编译期内联          |
 | `tests/*.spec.ts`                                                            | Playwright 端到端用例                                     |
 | `vite.config.ts`                                                             | 开发代理配置                                              |
 | `playwright.config.ts`                                                       | e2e 配置，自带后端 + 前端 webServer                       |
@@ -38,5 +38,6 @@
 
 - 构建产物只有 `dist/`，由后端或网关静态托管；不要在 `src` 里写绝对路径的资源引用。
 - 新增后端接口时同步改 `prototype-api.ts` 的类型，不要在各模块里各写一份 `fetch`。
-- 版本号只从 `public/product-config.json` 读，不要在代码里硬编码。
+- 版本号与产品名只从 `package.json` 读（`productName` / `version`），代码里 `import` 后由
+  Vite 编译期内联为常量；打包与部署脚本同样读 `package.json`。
 - `modules/` 下是平铺的 57 个文件，新增模块沿用同名文件 + `navigation.ts` 注册的既有做法。
