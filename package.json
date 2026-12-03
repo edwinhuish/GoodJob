@@ -44,10 +44,12 @@
     "typecheck": "turbo run typecheck",
     "test": "pnpm -r --if-present run test",
     "test:e2e": "pnpm --filter goodjob-crm-frontend run test:e2e",
-    "deps:install-libreoffice": "node scripts/install-libreoffice.mjs"
+    "deps:install-libreoffice": "node scripts/install-libreoffice.mjs",
+    "release": "bumpp packages/*/package.json package.json"
   },
   "devDependencies": {
     "archiver": "^8.0.0",
+    "bumpp": "^12.3.0",
     "concurrently": "^9.2.1",
     "eslint": "^9.39.4",
     "eslint-config-prettier": "^10.1.9",
