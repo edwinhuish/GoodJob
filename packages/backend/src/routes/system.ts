@@ -40,6 +40,11 @@ import {
 import { getStore } from "../store.js";
 import { getTodayExchangeRates } from "../exchange-rates.js";
 import {
+  RUNTIME_SETTING_SPECS,
+  runtimeSettingsStatus,
+  saveRuntimeSettings,
+} from "../runtime-settings.js";
+import {
   applyUpdate,
   checkForUpdate,
   getLastCheckResult,
@@ -551,6 +556,35 @@ export function registerSystemRoutes(app: Express) {
         store.teamSystemSettings.push(settings);
       await store.persist();
       res.json({ ocr: publicTradeDocumentOcrProvider(next), canManage: true });
+    }),
+  );
+
+  app.get("/api/runtime-settings", requireAuth, (req, res) => {
+    res.json({
+      settings: runtimeSettingsStatus(),
+      canManage: hasIamPermission(req.user!, "system.settings.manage"),
+    });
+  });
+
+  app.put(
+    "/api/runtime-settings",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+      if (!hasIamPermission(req.user!, "system.settings.manage")) {
+        res.status(403).json({ message: "当前账号没有系统设置权限" });
+        return;
+      }
+      const body = z.record(z.string(), z.unknown()).parse(req.body ?? {});
+      const known = new Set(RUNTIME_SETTING_SPECS.map((spec) => spec.key));
+      const patch: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(body)) {
+        if (!known.has(key)) continue;
+        // secret 字段收到掩码时保留原值，避免把 **** 当成新密钥保存
+        if (typeof value === "string" && value.includes("****")) continue;
+        patch[key] = value;
+      }
+      await saveRuntimeSettings(patch);
+      res.json({ settings: runtimeSettingsStatus(), canManage: true });
     }),
   );
 
