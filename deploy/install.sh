@@ -3,6 +3,13 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
+# 首次安装自动生成 .env：以仓库根 .env.example 为模板，必填项留给部署者后续修改。
+if [[ ! -f "$ENV_FILE" ]]; then
+  install -d -m 0700 "$SHARED_DIR"
+  install -m 0600 "$PACKAGE_ROOT/.env.example" "$ENV_FILE"
+  log "已从 .env.example 生成 $ENV_FILE，请按需填写 DOMAIN 等必填项"
+fi
+"$SCRIPT_DIR/generate-secrets.sh"
 load_env
 "$SCRIPT_DIR/preflight.sh"
 
@@ -118,7 +125,7 @@ log "安装宝塔一键更新入口"
 runtime_dir="$APP_ROOT/ops/runtime-$new_release"
 install -d -m 0700 "$APP_ROOT/ops" "$runtime_dir/deploy"
 cp -a "$PACKAGE_ROOT/deploy/." "$runtime_dir/deploy/"
-for entry in configure.sh preflight.sh install.sh backup.sh restore.sh manage.sh rollback.sh update-from-svn.sh; do
+for entry in preflight.sh install.sh backup.sh restore.sh manage.sh rollback.sh update-from-svn.sh; do
   install -m 0700 "$runtime_dir/deploy/root-command.sh" "$runtime_dir/$entry"
 done
 ln -sfn "$runtime_dir" "$APP_ROOT/ops/runtime"

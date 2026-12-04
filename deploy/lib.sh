@@ -24,7 +24,7 @@ PACKAGE_ROOT="${GOODJOB_PACKAGE_ROOT:-$(resolve_package_root || true)}"
 [[ -n "$PACKAGE_ROOT" ]] || die "无法定位部署包根目录（缺少 deploy/docker/docker-compose.yml），可用 GOODJOB_PACKAGE_ROOT 指定"
 
 SHARED_DIR="$APP_ROOT/shared"
-ENV_FILE="$SHARED_DIR/deploy.env"
+ENV_FILE="$SHARED_DIR/.env"
 SECRETS_DIR="$SHARED_DIR/secrets"
 STATE_DIR="$SHARED_DIR/state"
 BACKUP_DIR="$SHARED_DIR/backups"
@@ -39,9 +39,9 @@ require_root() {
 }
 
 load_env() {
-  [[ -f "$ENV_FILE" ]] || die "尚未配置，请先运行 ./configure.sh"
+  [[ -f "$ENV_FILE" ]] || die "尚未配置：请先把仓库根目录的 .env.example 复制为 $ENV_FILE 并填写必填项（域名、管理员邮箱等），再重新执行"
   set -a
-  # deploy.env 由 configure.sh 生成，只允许 root 写入。
+  # .env 由部署者填写或安装脚本自动生成，只允许 root 写入。
   source "$ENV_FILE"
   set +a
   export GOODJOB_SHARED_DIR="$SHARED_DIR"
@@ -151,10 +151,25 @@ validate_image_repository() {
   done
 }
 
-secret_value() {
-  local file="$SECRETS_DIR/$1"
-  [[ -s "$file" ]] || die "Secret 不存在或为空：$file"
-  cat "$file"
+# 幂等写入 .env 中的变量：变量已存在且非空时保持不变，否则补上给定值。
+# 用法：ensure_env_value KEY VALUE
+ensure_env_value() {
+  local key="$1" value="$2"
+  if grep -qE "^[[:space:]]*${key}=" "$ENV_FILE"; then
+    local current
+    current="$(grep -E "^[[:space:]]*${key}=" "$ENV_FILE" | tail -n 1 | cut -d= -f2-)"
+    [[ -n "$current" ]] && return 0
+    sed -i "s|^[[:space:]]*${key}=.*|${key}=${value}|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+  fi
+}
+
+# 幂等写入 secret 文件：文件已存在且非空时不覆盖。
+ensure_secret_file() {
+  local name="$1" value="$2"
+  local file="$SECRETS_DIR/$name"
+  [[ -s "$file" ]] || printf '%s' "$value" > "$file"
 }
 
 wait_for_url() {

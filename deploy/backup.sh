@@ -39,7 +39,7 @@ log "备份上传文件、Logo、公章、签名与 Communication 媒体"
 archive_volume goodjobcrm_uploads_data "$target/uploads.tar.gz"
 archive_volume goodjobcrm_communication_media "$target/communication-media.tar.gz"
 
-cp -p "$ENV_FILE" "$target/deploy.env"
+cp -p "$ENV_FILE" "$target/.env"
 cp -a "$SECRETS_DIR" "$target/secrets"
 chmod -R go-rwx "$target"
 (cd "$target" && find . -type f ! -name SHA256SUMS -print \

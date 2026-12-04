@@ -51,8 +51,11 @@ DEPLOY_DIR="$SOURCE_ROOT/deploy"
 [[ -f "$DEPLOY_DIR/update-from-svn.sh" ]] || die "仓库缺少更新脚本，无法继续"
 
 if [[ ! -f "$ENV_FILE" ]]; then
-  log "首次部署，开始配置域名和超级管理员"
-  (cd "$SOURCE_ROOT" && "$DEPLOY_DIR/configure.sh")
+  log "首次部署，自动从 .env.example 生成 $ENV_FILE"
+  install -d -m 0700 "$SHARED_DIR"
+  install -m 0600 "$SOURCE_ROOT/.env.example" "$ENV_FILE"
+  log "请填写 $ENV_FILE 中的 DOMAIN、管理员邮箱等必填项后重新执行"
+  exit 0
 fi
 load_env
 
