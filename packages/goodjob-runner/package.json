@@ -1,6 +1,6 @@
 {
   "name": "@goodjob/local-runner",
-  "version": "4.0.2-beta.5",
+  "version": "4.0.2-beta.6",
   "description": "GoodJob CRM local execution bridge",
   "license": "Apache-2.0",
   "type": "module",
