@@ -127,11 +127,25 @@ services:
       GOODJOB_UPLOADS_DIR: ${GOODJOB_UPLOADS_DIR:-/app/uploads}
       MYSQL_LOCAL_BACKUP_ENABLED: ${MYSQL_LOCAL_BACKUP_ENABLED:-false}
       GOODJOB_RELEASE_ID: ${GOODJOB_RELEASE_ID}
+      # 应用加密密钥：由 deploy/generate-secrets.sh 写入 .env，经 ${VAR} 注入。
+      # 变更会导致既有密文无法解密，部署后不要修改。
+      JWT_SECRET: ${JWT_SECRET}
+      PLATFORM_MFA_ENCRYPTION_KEY: ${PLATFORM_MFA_ENCRYPTION_KEY}
+      PROVIDER_CREDENTIAL_KEY: ${PROVIDER_CREDENTIAL_KEY}
+      EMAIL_TRACKING_SECRET: ${EMAIL_TRACKING_SECRET}
+      AGENT_JOB_ENCRYPTION_KEY: ${AGENT_JOB_ENCRYPTION_KEY}
+      TRADE_OBSERVATION_CURSOR_SECRET: ${TRADE_OBSERVATION_CURSOR_SECRET}
+      MARKET_OPPORTUNITY_CURSOR_SECRET: ${MARKET_OPPORTUNITY_CURSOR_SECRET}
+      PROSPECT_RUN_IDEMPOTENCY_SECRET: ${PROSPECT_RUN_IDEMPOTENCY_SECRET}
+      PROSPECT_RUN_CURSOR_SECRET: ${PROSPECT_RUN_CURSOR_SECRET}
+      ORGANIZATION_IDENTITY_MASTER_SECRET: ${ORGANIZATION_IDENTITY_MASTER_SECRET}
+      PROSPECT_SOURCE_RAW_ENVELOPE_SECRET: ${PROSPECT_SOURCE_RAW_ENVELOPE_SECRET}
+      PROSPECT_COVERAGE_MASTER_SECRET: ${PROSPECT_COVERAGE_MASTER_SECRET}
+      MYSQL_DATA_IMPORT_TOKEN: ${MYSQL_DATA_IMPORT_TOKEN}
     secrets: &backend_secrets
       - mysql_password
       - initial_admin_password
       - admin_credentials
-      - crm_runtime_env
     networks:
       - private
     depends_on:
@@ -172,7 +186,6 @@ services:
       - mysql_password
       - postgres_password
       - communication_session_key
-      - crm_runtime_env
     networks:
       - private
     depends_on:
@@ -220,7 +233,6 @@ services:
     secrets:
       - mysql_password
       - communication_session_key
-      - crm_runtime_env
     volumes:
       - communication_media:/data/media
     networks:
@@ -277,8 +289,6 @@ secrets:
     file: ${GOODJOB_SHARED_DIR}/secrets/admin_credentials.tsv
   communication_session_key:
     file: ${GOODJOB_SHARED_DIR}/secrets/communication_session_key
-  crm_runtime_env:
-    file: ${GOODJOB_SHARED_DIR}/secrets/crm_runtime_env
 
 volumes:
   mysql_data:

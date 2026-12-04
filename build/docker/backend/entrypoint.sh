@@ -7,10 +7,6 @@ read_secret() {
   printf '%s' "$value"
 }
 
-set -a
-. /run/secrets/crm_runtime_env
-set +a
-
 export DB_APP_PASSWORD="$(read_secret /run/secrets/mysql_password)"
 export INITIAL_ADMIN_PASSWORD="$(read_secret /run/secrets/initial_admin_password)"
 if [ -f /run/secrets/admin_credentials ]; then
