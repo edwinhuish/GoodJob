@@ -72,8 +72,10 @@ GoodJob CRM：面向外贸销售团队的客户管理系统。pnpm monorepo，Ty
 
 ## 安全与凭据
 
-- `deploy.env`、`secrets/` 下的文件、`packages/whatsapp-plugin/.data/` 都不得提交。
-- 生产密钥由 `deploy/configure.sh` 交互生成，不写进仓库任何样例文件。
+- `shared/.env`、`secrets/` 下的文件、`packages/whatsapp-plugin/.data/` 都不得提交。
+- 部署只有一份 `.env`（以仓库根 `.env.example` 为模板，`install.sh` 复制到 `shared/`）；
+  生产密钥由 `deploy/generate-secrets.sh` 生成写入 `.env` 与 `secrets/`，不写进样例文件。
+- 物流查询等业务配置在网页端「系统设置」中修改，保存后立即生效，不写进 `.env`。
 - 前端不得直连数据库或第三方厂商 API；外部调用统一经后端。
 
 ## 文档约定

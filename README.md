@@ -81,13 +81,15 @@ build/
     ├── build.mjs               # 必须依赖 Node 的步骤（编译、ZIP、依赖树、sha256 清单、签名）
     └── payload/                # 打进产物的资源（cmd/ps1/psm1/公钥）
 
+.env.example                    # 唯一部署环境变量模板（install.sh 复制为 shared/.env）
+
 deploy/
 ├── docker/
-│   ├── docker-compose.yml      # Docker Compose 编排（只引用 GHCR 镜像，不写 build）
-│   └── .env.example            # 部署环境变量样例（密码不写入）
+│   └── docker-compose.yml      # Docker Compose 编排（只引用 GHCR 镜像，不写 build）
 ├── lib.sh                      # 公共函数库：包根解析、Compose 调用、数据卷归档/恢复
 ├── root-command.sh             # 部署包根入口转发器
-└── install.sh / configure.sh / preflight.sh / manage.sh / backup.sh /
+├── generate-secrets.sh         # 生成并写入 shared/.env 与 secrets/ 密钥（幂等）
+└── install.sh / preflight.sh / manage.sh / backup.sh /
     restore.sh / rollback.sh / update-from-svn.sh / install-docker-ubuntu.sh
 
 docs/                           # 项目文档（详见 docs/README.md）
@@ -125,7 +127,7 @@ sha256 清单、Ed25519 签名）才调用同目录的 `build/mac/build.mjs`、`
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `install-docker-ubuntu.sh`   | Ubuntu 一键安装 Docker 并拉起服务                                                                           |
 | `install.sh`                 | 首次安装部署（含迁移与启动）                                                                                |
-| `configure.sh`               | 生成/更新 `shared/deploy.env` 与密钥                                                                        |
+| `generate-secrets.sh`        | 生成并写入 `shared/.env` 与 `secrets/` 密钥（幂等）                                                         |
 | `preflight.sh`               | 部署前环境与端口体检                                                                                        |
 | `manage.sh`                  | 日常起停、状态、日志、升级容器                                                                              |
 | `backup.sh` / `restore.sh`   | 数据卷备份与恢复                                                                                            |

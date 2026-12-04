@@ -4,25 +4,10 @@
 
 发货管理中的「真实查询」会由 backend 调用 17TRACK API，返回承运商实际提供的最新扫描位置和轨迹。物流服务通常不会返回收货人的精确门牌地址，界面中的「收货地址」仍来自 CRM 发货单或关联单据，不能把两者混为一谈。
 
-首次配置时可填写 17TRACK API Token；如果暂时留空，应用仍可安装，但点击真实查询时会提示未配置 Token：
+申请 Token 后，登录 CRM，在「系统设置 → 物流查询」选择「17TRACK 真实轨迹」并填写 Token，
+点击保存即可生效，无需重启服务。未填写 Token 时应用仍可正常运行，点击真实查询会提示未配置。
 
-```text
-17TRACK API Token（可留空，之后可补配）
-```
-
-申请 Token 后，在服务器执行以下命令写入受限运行密钥，再重启 backend：
-
-```bash
-read -r -s TRACKING_TOKEN
-printf '\\n'
-printf 'TRACKING_PROVIDER=17track\\nTRACKING_17TRACK_TOKEN=%s\\n' "$TRACKING_TOKEN" >> /opt/goodjobcrm/shared/secrets/crm_runtime_env
-unset TRACKING_TOKEN
-chmod 0640 /opt/goodjobcrm/shared/secrets/crm_runtime_env
-cd /root/GoodJob-CRM-Registry-3.6.1
-./manage.sh restart
-```
-
-不要把 Token 写入前端、Compose 文件、公开仓库或聊天记录。
+不要把 Token 写入 `.env`、前端代码、Compose 文件、公开仓库或聊天记录。
 
 这是 GoodJob CRM 的最小 Docker 部署包。安装包只包含部署脚本和 Compose 配置，服务器会从 GHCR 仓库拉取三个镜像，不包含源码、数据库备份或业务数据。
 
@@ -49,7 +34,8 @@ ghcr.io/edwinhuish/goodjob-gateway:3.6.1
 首次全新安装会创建 1 个超级管理员和 50 个团队管理员：
 
 ```text
-超级管理员：使用 ./configure.sh 时填写的邮箱和密码
+超级管理员：`.env` 中的 `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_NAME`，初始密码见
+/opt/goodjobcrm/shared/secrets/initial_admin_password
 50 个团队管理员凭据：/opt/goodjobcrm/shared/secrets/admin_credentials.tsv
 ```
 
@@ -116,27 +102,23 @@ GoodJob-CRM-Registry-3.6.1.tar.gz: OK
 
 ## 4. 首次配置
 
-```bash
-./configure.sh
-```
-
-按提示填写：
+部署只有一份 `.env`。首次执行 `./install.sh` 时会以仓库根的 `.env.example` 为模板，
+自动生成 `/opt/goodjobcrm/shared/.env`；需要调整时直接编辑这个文件，填入以下几项：
 
 ```text
-GoodJob 专属域名：crm.nanmianyun.com
-当前是否已经启用 HTTPS：y
-首次超级管理员邮箱：admin@goodjob.com
-首次超级管理员姓名：GoodJob Admin
-首次超级管理员密码：设置一个至少 12 位的强密码
+DOMAIN=crm.nanmianyun.com
+PUBLIC_SCHEME=https
+PUBLIC_ORIGIN=https://crm.nanmianyun.com
+SESSION_COOKIE_SECURE=true
+INITIAL_ADMIN_EMAIL=admin@goodjob.com
+INITIAL_ADMIN_NAME=GoodJob Admin
 ```
 
-密码输入时终端不会回显。配置脚本会在服务器本地生成数据库密码、JWT 密钥和其他运行密钥，保存到：
+数据库密码、JWT 密钥等运行密钥由 `generate-secrets.sh` 自动生成并写入 `.env` 与
+`/opt/goodjobcrm/shared/secrets`，不要复制、上传或公开这个目录。MySQL 内存上限等容器调优
+在 `deploy/docker/docker-compose.yml` 中修改，不写进 `.env`。
 
-```text
-/opt/goodjobcrm/shared/secrets
-```
-
-不要复制、上传或公开这个目录。当前版本默认 MySQL 容器内存上限为 `768m`。
+物流查询（17TRACK Token）等业务配置登录 CRM 后在「系统设置」里修改，保存即生效，无需重启。
 
 ## 5. 预检与首次启动
 
@@ -277,7 +259,8 @@ https://crm.nanmianyun.com
 超级管理员登录：
 
 ````text
-使用 `./configure.sh` 中填写的邮箱和密码
+使用 `.env` 中 `INITIAL_ADMIN_EMAIL` 对应的邮箱和初始密码（见
+`/opt/goodjobcrm/shared/secrets/initial_admin_password`）
 
 50 个团队管理员的账号密码：
 
@@ -297,7 +280,7 @@ column -t -s $'\t' /opt/goodjobcrm/shared/secrets/admin_credentials.tsv
 
 ```bash
 cd /opt/goodjobcrm/current/deploy
-docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/deploy.env -f docker/docker-compose.yml \
+docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/.env -f docker/docker-compose.yml \
   exec -T mysql sh -c 'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -e "SELECT @@log_bin"'
 ````
 
@@ -305,7 +288,7 @@ docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/deplo
 它们不再被使用，确认 `@@log_bin` 为 0 后可以删除以释放磁盘：
 
 ```bash
-docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/deploy.env -f docker/docker-compose.yml \
+docker compose --project-name goodjobcrm --env-file /opt/goodjobcrm/shared/.env -f docker/docker-compose.yml \
   exec -T mysql sh -c 'ls -lh /var/lib/mysql/binlog.* 2>/dev/null; rm -f /var/lib/mysql/binlog.[0-9]* /var/lib/mysql/binlog.index'
 ```
 
@@ -390,17 +373,8 @@ cd /root/GoodJob-CRM-Registry-3.6.2
 
 更新脚本会拉取三个新镜像、先备份 MySQL、执行数据库迁移并启动新容器。数据保存在 MySQL Docker 卷和 `/opt/goodjobcrm/shared`，正常更新不会删除业务数据。
 
-如果之前手动调整过 MySQL 内存，更新前确认：
-
-```bash
-grep '^MYSQL_MEMORY_LIMIT=' /opt/goodjobcrm/shared/deploy.env
-```
-
-应为：
-
-```text
-MYSQL_MEMORY_LIMIT=768m
-```
+如果之前手动调整过 MySQL 内存，更新前确认 `deploy/docker/docker-compose.yml` 中 MySQL 服务的
+内存上限（`deploy.resources.limits.memory`）仍符合预期，例如 `768m`。容器调优不写在 `.env` 中。
 
 应用镜像回滚：
 
