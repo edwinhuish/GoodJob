@@ -63,6 +63,13 @@ GoodJob CRM：面向外贸销售团队的客户管理系统。pnpm monorepo，Ty
 - 改打包或部署脚本时，至少跑 `bash -n`（mac/deploy）或 `node --check`（`.mjs`），
   再用临时目录验证一次实际行为，不要只靠语法检查。
 
+## 提交规范
+
+- 每次修改都是一个独立、可回滚的修改单元：开发、自测、验证完成后**立即 `git commit`**。
+- 一个 commit 只做一件事；禁止把多个不相关修改合进同一个 commit。
+- 提交信息说明**改了什么、为什么改**（遵循仓库已有的 `type(scope): 摘要` 风格）。
+- 默认**只 commit，不 push**，除非用户明确要求推送。
+
 ## 安全与凭据
 
 - `deploy.env`、`secrets/` 下的文件、`packages/whatsapp-plugin/.data/` 都不得提交。
