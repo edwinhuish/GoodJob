@@ -257,7 +257,7 @@ jobs:
       - name: 下载 macOS 产物
         if: needs.build-macos.result == 'success'
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: macos-package
           path: dist-packages
@@ -265,7 +265,7 @@ jobs:
       - name: 下载 Windows 产物
         if: needs.build-windows.result == 'success'
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-package
           path: dist-packages
