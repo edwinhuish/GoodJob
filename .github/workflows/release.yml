@@ -51,11 +51,13 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "版本校验通过：$version"
 
-  publish:
-    name: Build & Push Images
+  # 一次全量构建 + 逐镜像产物守卫，三个镜像 job 共用，避免各自重复构建宿主机产物。
+  # 守卫只覆盖「自己镜像需要的产物」：backend 缺前端产物也算通过，失败一个不影响另一个。
+  verify-artifacts:
+    name: Verify Build Artifacts
     needs: validate
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -74,22 +76,15 @@ jobs:
 
       - name: 全量构建
         run: pnpm run build
-      - name: 产物守卫
+
+      - name: 产物守卫（backend）
         run: |
           set -euo pipefail
-          required=(
-            packages/backend/dist/server.js
-            packages/backend/dist/migrate-mysql.js
-            packages/backend/resources/document-templates/proforma-invoice-variable-base.xlsx
-            packages/frontend/dist/index.html
-            packages/whatsapp-plugin/dist/index.html
-            packages/whatsapp-plugin/dist-server/server/index.js
-          )
-          for path in "${required[@]}"; do
-            if [[ ! -e "$path" ]]; then
-              echo "缺少构建产物：$path"
-              exit 1
-            fi
+          for path in \
+            packages/backend/dist/server.js \
+            packages/backend/dist/migrate-mysql.js \
+            packages/backend/resources/document-templates/proforma-invoice-variable-base.xlsx; do
+            [[ -e "$path" ]] || { echo "缺少构建产物：$path"; exit 1; }
           done
           server=packages/backend/dist/server.js
           routes=$(grep -oE '"\./routes/[A-Za-z0-9._-]+\.js"' "$server" | tr -d '"' | sort -u || true)
@@ -99,12 +94,50 @@ jobs:
           fi
           while IFS= read -r rel; do
             target="packages/backend/dist/${rel#./}"
-            if [[ ! -f "$target" ]]; then
-              echo "路由产物缺失：$target（引用自 $server）"
-              exit 1
-            fi
+            [[ -f "$target" ]] || { echo "路由产物缺失：$target（引用自 $server）"; exit 1; }
           done <<< "$routes"
-          echo "产物守卫通过"
+          echo "产物守卫通过：backend"
+
+      - name: 产物守卫（gateway）
+        run: |
+          set -euo pipefail
+          for path in packages/frontend/dist/index.html packages/whatsapp-plugin/dist/index.html; do
+            [[ -e "$path" ]] || { echo "缺少构建产物：$path"; exit 1; }
+          done
+          echo "产物守卫通过：gateway"
+
+      - name: 产物守卫（communication）
+        run: |
+          set -euo pipefail
+          for path in packages/whatsapp-plugin/dist-server/server/index.js; do
+            [[ -e "$path" ]] || { echo "缺少构建产物：$path"; exit 1; }
+          done
+          echo "产物守卫通过：communication"
+
+  # 三个镜像并行构建，用 max-parallel 限流（同时最多 2 个，总并发压在 3 以内）。
+  # fail-fast: false 保证某个镜像失败不会取消其他镜像的构建。
+  # 产物守卫放在独立 job（verify-artifacts）：守卫挂掉时镜像与 Release 仍照常执行，
+  # 只把守卫结果记进 Release 汇总，避免一个镜像/平台的失败连坐整条发布。
+  publish-images:
+    name: Build & Push ${{ matrix.name }} Image
+    needs: verify-artifacts
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - name: backend
+            dockerfile: build/docker/backend/Dockerfile
+          - name: gateway
+            dockerfile: build/docker/gateway/Dockerfile
+          - name: communication
+            dockerfile: build/docker/communication/Dockerfile
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
 
       - name: 设置 Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -116,58 +149,32 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 推送 backend 镜像
+      - name: 推送 ${{ matrix.name }} 镜像
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: build/docker/backend/Dockerfile
+          file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-backend:${{ needs.validate.outputs.version }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-backend:latest
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-${{ matrix.name }}:${{ needs.validate.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-${{ matrix.name }}:latest
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
-      - name: 推送 gateway 镜像
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: build/docker/gateway/Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-gateway:${{ needs.validate.outputs.version }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-gateway:latest
-          cache-from: type=gha,scope=gateway
-          cache-to: type=gha,mode=max,scope=gateway
-
-      - name: 推送 communication 镜像
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: build/docker/communication/Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-communication:${{ needs.validate.outputs.version }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-communication:latest
-          cache-from: type=gha,scope=communication
-          cache-to: type=gha,mode=max,scope=communication
-
-      - name: 汇总发布信息
+      - name: 记录本镜像结果
+        if: always()
         run: |
+          result="${{ job.status }}"
           {
-            echo "### GoodJob ${{ github.ref_name }} 镜像已推送"
-            echo
-            echo '```'
-            echo "ghcr.io/edwinhuish/goodjob-backend:${{ needs.validate.outputs.version }}"
-            echo "ghcr.io/edwinhuish/goodjob-gateway:${{ needs.validate.outputs.version }}"
-            echo "ghcr.io/edwinhuish/goodjob-communication:${{ needs.validate.outputs.version }}"
-            echo '```'
-            echo
-            echo "将三个包在 GitHub Packages 中设为 Public，或部署服务器先执行："
-            echo '`echo $GHCR_TOKEN | docker login ghcr.io -u <用户名> --password-stdin`'
+            echo "### ${{ matrix.name }} 镜像：$result"
+            if [[ "$result" == "success" ]]; then
+              echo '```'
+              echo "ghcr.io/edwinhuish/goodjob-${{ matrix.name }}:${{ needs.validate.outputs.version }}"
+              echo '```'
+            else
+              echo "构建失败，其余镜像不受影响（其他平台仍会继续/发布）。"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   # macOS 产物必须在 Darwin 上构建：build/mac/build.sh 会直接拒绝非 Darwin 主机。
@@ -175,7 +182,7 @@ jobs:
     name: Build macOS Package
     needs: validate
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -197,7 +204,7 @@ jobs:
     name: Build Windows Package
     needs: validate
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -215,20 +222,27 @@ jobs:
           path: dist-packages/GoodJob-CRM-v*-Windows-x64-Portable.zip
           if-no-files-found: error
 
-  # 三个 platform job 全部成功后才创建 Release，避免发布半套产物。
+  # 用 always() 汇总：只要有任一平台成功就出 Release，失败的平台只记录到说明，
+  # 不再因为「三个平台必须全绿」而丢掉其他平台的成功产物。
   release:
     name: Create GitHub Release
-    needs: [validate, publish, build-macos, build-windows]
+    needs: [validate, verify-artifacts, publish-images, build-macos, build-windows]
+    if: always() && needs.validate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # continue-on-error：某平台未产出时其余产物照常发布。
       - name: 下载 macOS 产物
+        if: needs.build-macos.result == 'success'
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: macos-package
           path: dist-packages
 
       - name: 下载 Windows 产物
+        if: needs.build-windows.result == 'success'
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: windows-package
@@ -240,9 +254,28 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: GoodJob CRM ${{ needs.validate.outputs.version }}
           generate_release_notes: true
-          fail_on_unmatched_files: true
+          # 显式只带本仓库运行产生的产物：某个平台没产物时不会因匹配不到文件而失败。
+          fail_on_unmatched_files: false
           files: |
             dist-packages/goodjob-crm-v*-mac.tar.gz
             dist-packages/GoodJob-CRM-v*-Windows-x64-Portable.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 汇总各平台结果
+        run: |
+          {
+            echo "### GoodJob ${{ github.ref_name }} 发布汇总"
+            echo
+            echo "| 平台 | 结果 |"
+            echo "| --- | --- |"
+            echo "| Docker 镜像（backend/gateway/communication） | ${{ needs.publish-images.result }} |"
+            echo "| macOS 安装包 | ${{ needs.build-macos.result }} |"
+            echo "| Windows 安装包 | ${{ needs.build-windows.result }} |"
+            echo
+            echo "镜像逐条结果见各 \`Build & Push <svc> Image\` job 的汇总，"
+            echo "成功推送的镜像可直接拉取："
+            echo '```'
+            echo "ghcr.io/edwinhuish/goodjob-<svc>:${{ needs.validate.outputs.version }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

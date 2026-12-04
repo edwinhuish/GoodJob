@@ -1,0 +1,133 @@
+name: Docker Images
+
+# 仅 main 分支推送时构建 latest 镜像，用于「合入即部署最新版」。
+# 正式版本镜像仍由 release.yml 在打 tag 时按版本号发布，两者互不影响。
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: docker-images-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_OWNER: edwinhuish
+  NPM_CONFIG_FUND: "false"
+  NPM_CONFIG_AUDIT: "false"
+  PUPPETEER_SKIP_DOWNLOAD: "true"
+
+jobs:
+  # 用 turbo 自身依赖图判断哪些镜像需要重建，替代手工维护的路径映射：
+  # 新增共享包并改动它时，下游包会自动被算作受影响。
+  detect-changes:
+    name: Detect Affected Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      backend: ${{ steps.affected.outputs.backend }}
+      gateway: ${{ steps.affected.outputs.gateway }}
+      communication: ${{ steps.affected.outputs.communication }}
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          # turbo 需要对比历史提交，浅克隆会导致计算不出受影响包。
+          fetch-depth: 0
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 计算受影响包
+        id: affected
+        run: |
+          set -euo pipefail
+          before="${{ github.event.before }}"
+          # 首次推送（before 全 0）或手动触发时，退化为全量构建。
+          if [[ -z "$before" || "$before" =~ ^0+$ ]]; then
+            echo "无有效对比基线，构建全部镜像"
+            pkgs=$(pnpm turbo run build --dry=json | jq -r '.packages[]')
+          else
+            pkgs=$(pnpm turbo run build --filter="...[${before}]" --dry=json | jq -r '.packages[]')
+          fi
+          echo "受影响包："
+          echo "$pkgs"
+
+          has() { grep -qx "$1" <<< "$pkgs"; }
+          # gateway 镜像包含 frontend 与 whatsapp-plugin 前端产物。
+          if has goodjob-crm-backend; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          fi
+          if has goodjob-crm-frontend || has whatsapp-crm-plugin; then
+            echo "gateway=true" >> "$GITHUB_OUTPUT"
+          fi
+          if has whatsapp-crm-plugin; then
+            echo "communication=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: detect-changes
+    if: needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.gateway == 'true' || needs.detect-changes.outputs.communication == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            dockerfile: build/docker/backend/Dockerfile
+            changed: ${{ needs.detect-changes.outputs.backend }}
+          - name: gateway
+            dockerfile: build/docker/gateway/Dockerfile
+            changed: ${{ needs.detect-changes.outputs.gateway }}
+          - name: communication
+            dockerfile: build/docker/communication/Dockerfile
+            changed: ${{ needs.detect-changes.outputs.communication }}
+    steps:
+      - name: 判断是否需要构建
+        id: gate
+        run: echo "run=${{ matrix.changed }}" >> "$GITHUB_OUTPUT"
+
+      - name: 检出代码
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+
+      - name: 设置 Docker Buildx
+        if: steps.gate.outputs.run == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录 GHCR
+        if: steps.gate.outputs.run == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 构建并推送 ${{ matrix.name }}
+        if: steps.gate.outputs.run == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-${{ matrix.name }}:latest
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
