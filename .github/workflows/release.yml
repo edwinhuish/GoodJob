@@ -120,7 +120,9 @@ jobs:
   # 只把守卫结果记进 Release 汇总，避免一个镜像/平台的失败连坐整条发布。
   publish-images:
     name: Build & Push ${{ matrix.name }} Image
-    needs: verify-artifacts
+    # 必须直接 needs validate：GitHub Actions 只能读取直接依赖 job 的 outputs，
+    # 仅 needs verify-artifacts 时拿不到 validate.outputs.version，tag 会变成 "svc:"。
+    needs: [validate, verify-artifacts]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -139,6 +141,19 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
+      # 守卫：validate 的 version 为空时 buildx 只会报 invalid reference format，
+      # 这里提前失败并打印实际取值，便于区分「outputs 丢失」和「tag 拼错」。
+      - name: 校验镜像版本号
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$VERSION" ]]; then
+            echo "validate.outputs.version 为空；validate 结果：${{ needs.validate.result }}"
+            exit 1
+          fi
+          echo "镜像版本号：$VERSION"
+
       - name: 设置 Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -150,6 +165,10 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 推送 ${{ matrix.name }} 镜像
+        env:
+          # 不要在 action 的 with: 里用 needs.*：矩阵 job 通过 needs 取值会解析为空的坑，
+          # 统一经 env 传入再用 ${{ env.VERSION }}，避免 tag 变成 "goodjob-backend:"。
+          VERSION: ${{ needs.validate.outputs.version }}
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -157,20 +176,22 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-${{ matrix.name }}:${{ needs.validate.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-${{ matrix.name }}:${{ env.VERSION }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/goodjob-${{ matrix.name }}:latest
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
       - name: 记录本镜像结果
         if: always()
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
         run: |
           result="${{ job.status }}"
           {
             echo "### ${{ matrix.name }} 镜像：$result"
             if [[ "$result" == "success" ]]; then
               echo '```'
-              echo "ghcr.io/edwinhuish/goodjob-${{ matrix.name }}:${{ needs.validate.outputs.version }}"
+              echo "ghcr.io/edwinhuish/goodjob-${{ matrix.name }}:$VERSION"
               echo '```'
             else
               echo "构建失败，其余镜像不受影响（其他平台仍会继续/发布）。"
@@ -211,9 +232,10 @@ jobs:
 
       - name: 构建 Windows 便携包
         shell: pwsh
-        run: ./build/win/build.ps1 -Task package -Version ${{ needs.validate.outputs.version }}
         env:
+          VERSION: ${{ needs.validate.outputs.version }}
           PUPPETEER_SKIP_DOWNLOAD: "true"
+        run: ./build/win/build.ps1 -Task package -Version $VERSION
 
       - name: 上传 Windows 产物
         uses: actions/upload-artifact@v4
@@ -250,19 +272,23 @@ jobs:
 
       - name: 创建 GitHub Release
         uses: softprops/action-gh-release@v2
+        env:
+          # 用 env 传版本号：矩阵/下游 job 在 action input 中直接引用 needs.* 会解析为空。
+          VERSION: ${{ needs.validate.outputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ github.ref_name }}
-          name: GoodJob CRM ${{ needs.validate.outputs.version }}
+          name: GoodJob CRM ${{ env.VERSION }}
           generate_release_notes: true
           # 显式只带本仓库运行产生的产物：某个平台没产物时不会因匹配不到文件而失败。
           fail_on_unmatched_files: false
           files: |
             dist-packages/goodjob-crm-v*-mac.tar.gz
             dist-packages/GoodJob-CRM-v*-Windows-x64-Portable.zip
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 汇总各平台结果
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
         run: |
           {
             echo "### GoodJob ${{ github.ref_name }} 发布汇总"
@@ -276,6 +302,6 @@ jobs:
             echo "镜像逐条结果见各 \`Build & Push <svc> Image\` job 的汇总，"
             echo "成功推送的镜像可直接拉取："
             echo '```'
-            echo "ghcr.io/edwinhuish/goodjob-<svc>:${{ needs.validate.outputs.version }}"
+            echo "ghcr.io/edwinhuish/goodjob-<svc>:$VERSION"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
