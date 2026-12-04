@@ -20,6 +20,9 @@ GoodJob CRM：面向外贸销售团队的客户管理系统。pnpm monorepo，Ty
 | `deploy/`   | 生产部署的 Compose、环境样例与运维脚本         | 开发期工具                  |
 | `docs/`     | 项目级文档，按主题分子目录                     | 各包的 README、运行时技能包 |
 
+- `build/build.mjs` 是平台无关的构建层：用 `pnpm --filter <包> run build` 复用各包自身
+  构建脚本，得到后端 / 前端 / Communication 的产物。mac / win 打包脚本都先调用它，不要
+  在打包脚本里重新实现编译。
 - `build/common.mjs`、`build/archive.mjs` 是两个平台共用的打包能力，平台专有逻辑在
   `build/mac/`、`build/win/`。改公共函数后两个平台都要验证。
 - `deploy/lib.sh` 是所有运维脚本共用的函数库（包根解析、Compose 调用、数据卷归档/恢复）。
@@ -38,10 +41,19 @@ GoodJob CRM：面向外贸销售团队的客户管理系统。pnpm monorepo，Ty
 - 容器镜像只由 CI（`.github/workflows/release.yml`）从 `build/docker` 构建并推送到
   `ghcr.io/edwinhuish/goodjob-{backend,gateway,communication}`。服务器只按 tag 拉取，
   不在本地编译。不要在生产脚本里加 `docker compose build`。
+- 本地构建镜像用 `build/docker/build.sh [服务...]`，它对每个镜像直接执行 `docker build`
+  （不依赖 Docker Compose）；Dockerfile 先 builder 阶段在容器内跑各包 build 脚本，再
+  runtime 阶段装生产依赖并放入产物。runtime 是最后阶段，`docker build` 不带 target 时默认
+  产出它，与 CI 一致。
 - Windows 安装包是自包含 portable 产物，客户机没有 Node；`build/*/payload` 里的脚本
   只能是 shell / cmd / PowerShell。
-- `build/win/build.mjs` 会从仓库根复制 `LICENSE`、`NOTICE` 与 `docs/THIRD_PARTY_NOTICES.md`
-  进产物。移动这几个文件必须同步改该处路径。
+- `build/mac/build.mjs`、`build/win/build.mjs` 会从仓库根复制 `LICENSE`、`NOTICE` 与
+  `docs/THIRD_PARTY_NOTICES.md` 进产物。移动上述文件必须同步改对应路径。
+- 平台入口脚本只做环境引导：`build/mac/build.sh`、`build/win/build.ps1` 负责下载并校验
+  Node / pnpm、导出 `GOODJOB_*` 环境变量、`pnpm install`，随后只调用各自的 `build.mjs`；
+  打包步骤（组装、嵌入运行时、归档）全部在 `build.mjs` 内完成，不要往入口脚本里加业务逻辑。
+- Windows 的启动/停止/诊断/更新脚本由 `build/win/build.ps1` 从 `build/win/payload` 安装到
+  `runtime/` 与包根，调整载荷文件名或映射需同步改 `build.ps1`。
 
 ## 测试
 

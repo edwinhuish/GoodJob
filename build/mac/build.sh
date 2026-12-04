@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# GoodJob CRM macOS 打包脚本（单文件，自带独立运行时）。
+# GoodJob CRM macOS 打包脚本（环境引导器）。
 #
 # 用法：bash build/mac/build.sh [版本号]
 #   版本号省略时取 packages/frontend/package.json 的 version。
 #
 # 运行时：脚本自行下载 Node.js 官方发行包（内含 npm/npx）与 pnpm 独立二进制到
 # .runtime-cache/，全程不调用系统已安装的 node / npm / pnpm。
-# 打包逻辑在 build/mac/build.mjs，通用能力在 build/。
+# 本脚本只负责准备运行时并安装依赖；全部打包逻辑（编译、混淆、依赖树、组装、
+# 嵌入 Node、归档）在 build/mac/build.mjs 中完成。
 # 产物：dist-packages/goodjob-crm-v<version>-mac.tar.gz
 set -euo pipefail
 
@@ -93,20 +94,18 @@ export GOODJOB_RUNTIME_CACHE="${CACHE_ROOT}"
 
 log "运行时：$("${NODE_BIN}" --version) / pnpm $("${PNPM_BIN}" --version)"
 
-# --- 3. 取版本号 ---
-VERSION="${1:-}"
-if [[ -z "${VERSION}" ]]; then
-  VERSION="$("${NODE_BIN}" -p "require('./packages/frontend/package.json').version")"
-fi
-[[ -n "${VERSION}" ]] || fail "无法确定版本号"
-
-# --- 4. 安装依赖 ---
+# --- 3. 安装依赖 ---
 log "安装依赖（pnpm install --frozen-lockfile）"
 "${PNPM_BIN}" install --frozen-lockfile || fail "依赖安装失败"
 
-# --- 5. 执行打包逻辑 ---
-BUILD_JS="${SCRIPT_DIR}/build.mjs"
-[[ -f "${BUILD_JS}" ]] || fail "找不到打包逻辑：${BUILD_JS}"
+# --- 4. 打包（全部逻辑在 build/mac/build.mjs） ---
+JS_PATH="${SCRIPT_DIR}/build.mjs"
+[[ -f "${JS_PATH}" ]] || fail "找不到打包逻辑：${JS_PATH}"
 
-log "执行打包（版本 ${VERSION}）"
-"${NODE_BIN}" "${BUILD_JS}" "${VERSION}" || fail "打包失败"
+JS_ARGS=("${JS_PATH}" build)
+if [[ -n "${1:-}" ]]; then
+  JS_ARGS+=("$1")
+fi
+
+log "执行任务：build"
+"${NODE_BIN}" "${JS_ARGS[@]}" || fail "构建失败"

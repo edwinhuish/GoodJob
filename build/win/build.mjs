@@ -8,7 +8,6 @@ import {
   CACHE_ROOT,
   DIST_DIR,
   NPM_BIN,
-  PNPM_BIN,
   PROJECT_ROOT,
   copyTree,
   downloadCached,
@@ -28,6 +27,7 @@ import {
   writeSha256Manifest,
 } from "../common.mjs";
 import { createZipWithRoot, extractZipFile, requireSingleTopLevelDir } from "../archive.mjs";
+import { buildWorkspace } from "../build.mjs";
 
 const BUILD_ROOT = path.join(PROJECT_ROOT, ".build", "win");
 const PAYLOAD_DIR = path.join(PROJECT_ROOT, "build", "win", "payload");
@@ -52,7 +52,7 @@ const README_FIRST = `GoodJob CRM Windows x64 便携版
 支持：Windows 10 1809+ / Windows 11，x64。
 `;
 
-// ── 任务一：构建 Windows x64 便携包 ─────────────────────────────────────
+// ── 任务一：构建 Windows x64 便携包（只组装目录，不打包 ZIP）─────────────
 async function packagePortable(versionArgument) {
   const productConfig = JSON.parse(
     await fs.readFile(path.join(PROJECT_ROOT, "packages", "frontend", "package.json"), "utf8"),
@@ -66,12 +66,11 @@ async function packagePortable(versionArgument) {
   const PACKAGE_ROOT = path.join(BUILD_ROOT, `GoodJob-CRM-Windows-v${VERSION}`);
   const APP_ROOT = path.join(PACKAGE_ROOT, "app");
   const RUNTIME_ROOT = path.join(PACKAGE_ROOT, "runtime");
-  const OUTPUT_FILE = path.join(DIST_DIR, `GoodJob-CRM-v${VERSION}-Windows-x64-Portable.zip`);
 
-  log("1/9 构建 CRM 与 Communication");
-  await run(PNPM_BIN, ["run", "build"]);
+  log("1/8 构建 CRM 与 Communication");
+  await buildWorkspace();
 
-  log("2/9 创建最小生产依赖树");
+  log("2/8 创建最小生产依赖树");
   await removeTree(BUILD_ROOT);
   await Promise.all([
     ensureDir(APP_ROOT),
@@ -156,7 +155,7 @@ async function packagePortable(versionArgument) {
     await copyTree(path.join(packageDir, "dist"), path.join(target, "dist"));
   }
 
-  log("3/9 组装仅运行所需应用文件");
+  log("3/8 组装仅运行所需应用文件");
   await copyTree(
     path.join(PROJECT_ROOT, "packages", "backend", "dist"),
     path.join(APP_ROOT, "backend", "dist"),
@@ -213,7 +212,7 @@ async function packagePortable(versionArgument) {
     "utf8",
   );
 
-  log("4/9 清理 npm 文档、缓存与开发残留");
+  log("4/8 清理 npm 文档、缓存与开发残留");
   await pruneNodeModules(path.join(APP_ROOT, "node_modules"));
   await pruneAppLeftovers(APP_ROOT);
 
@@ -229,7 +228,7 @@ async function packagePortable(versionArgument) {
     fail(`生产依赖树混入非 Windows x64 原生模块：\n${nativeModules.slice(0, 10).join("\n")}`);
   }
 
-  log("5/9 下载并校验 Node.js Windows x64");
+  log("5/8 下载并校验 Node.js Windows x64");
   const nodeCache = path.join(CACHE_ROOT, NODE_ARCHIVE);
   await downloadCached(
     `https://nodejs.org/dist/${NODE_VERSION}/${NODE_ARCHIVE}`,
@@ -248,7 +247,7 @@ async function packagePortable(versionArgument) {
     path.join(RUNTIME_ROOT, "node", "LICENSE"),
   );
 
-  log("6/9 下载并校验 MariaDB Windows x64 便携版");
+  log("6/8 下载并校验 MariaDB Windows x64 便携版");
   const mariaCache = path.join(CACHE_ROOT, MARIADB_ARCHIVE);
   await downloadCached(
     `https://archive.mariadb.org/mariadb-${MARIADB_VERSION}/winx64-packages/${MARIADB_ARCHIVE}`,
@@ -285,19 +284,7 @@ async function packagePortable(versionArgument) {
     await fs.rm(path.join(binDir, name), { force: true, recursive: true });
   }
 
-  log("7/9 安装启动、停止、诊断与事务更新脚本");
-  for (const name of await fs.readdir(PAYLOAD_DIR)) {
-    if (name.endsWith(".cmd")) continue;
-    await fs.copyFile(path.join(PAYLOAD_DIR, name), path.join(RUNTIME_ROOT, name));
-  }
-  for (const [template, target] of [
-    ["start-goodjob.cmd", "START-GOODJOB.cmd"],
-    ["stop-goodjob.cmd", "STOP-GOODJOB.cmd"],
-    ["diagnose-goodjob.cmd", "DIAGNOSE-GOODJOB.cmd"],
-    ["update-goodjob.cmd", "UPDATE-GOODJOB.cmd"],
-  ]) {
-    await fs.copyFile(path.join(PAYLOAD_DIR, template), path.join(PACKAGE_ROOT, target));
-  }
+  log("7/8 启动、停止、诊断与事务更新脚本已由 build.ps1 安装");
 
   const publicKeyPath =
     process.env.GOODJOB_UPDATE_PUBLIC_KEY || path.join(PAYLOAD_DIR, "update-public-key.pem");
@@ -314,7 +301,7 @@ async function packagePortable(versionArgument) {
 
   await fs.writeFile(path.join(PACKAGE_ROOT, "README-FIRST.txt"), README_FIRST, "utf8");
 
-  log("8/9 生成逐文件完整性清单并做黑名单审计");
+  log("8/8 生成逐文件完整性清单并做黑名单审计");
   await writeSha256Manifest(APP_ROOT);
 
   const forbidden = (await walkEntries(APP_ROOT)).filter((entry) => {
@@ -352,7 +339,27 @@ async function packagePortable(versionArgument) {
     if (!existsSync(file)) fail(`包缺少 ${file}`);
   }
 
-  log("9/9 创建 Windows ZIP");
+  // 启动器、runtime 内 ps1 与公钥由 build.ps1 在本任务退出后安装，
+  // 因此 ZIP 打包放在 build.ps1 安装完成后的 archive 任务里。
+  log(`目录已就绪：${PACKAGE_ROOT}`);
+  log("下一步：build.ps1 安装启动器后调用 archive 生成 ZIP");
+}
+
+// ── 任务二：把已组装完成的便携包目录归档为 ZIP ──────────────────────────
+// 由 build.ps1 在安装启动器之后调用，保证 ZIP 内含 .cmd 启动器与 runtime 脚本。
+async function archivePortable(versionArgument) {
+  if (!versionArgument) fail("缺少版本号：archive <版本号>");
+  if (!/^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$/u.test(versionArgument)) {
+    fail(`版本号格式无效：${versionArgument}`);
+  }
+  const PACKAGE_ROOT = path.join(BUILD_ROOT, `GoodJob-CRM-Windows-v${versionArgument}`);
+  const OUTPUT_FILE = path.join(
+    DIST_DIR,
+    `GoodJob-CRM-v${versionArgument}-Windows-x64-Portable.zip`,
+  );
+  if (!existsSync(PACKAGE_ROOT)) fail(`找不到打包目录：${PACKAGE_ROOT}`);
+
+  log("创建 Windows ZIP");
   await fs.rm(OUTPUT_FILE, { force: true });
   await fs.rm(`${OUTPUT_FILE}.sha256`, { force: true });
   await ensureDir(DIST_DIR);
@@ -559,6 +566,7 @@ async function buildUpdateMirror(version, mirrorArgument, assetBaseUrl = "") {
 async function main() {
   const [task = "package", ...rest] = positionalArgs();
   if (task === "package") return packagePortable(rest[0] || "");
+  if (task === "archive") return archivePortable(rest[0] || "");
   if (task === "test") return testPackage(rest[0] || "");
   if (task === "mirror") return buildUpdateMirror(rest[0] || "", rest[1] || "", rest[2] || "");
   fail(`未知任务：${task}`);

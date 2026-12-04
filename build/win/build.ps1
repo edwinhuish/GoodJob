@@ -6,10 +6,14 @@
 .DESCRIPTION
     自行下载 Node.js 官方发行包与 pnpm 独立二进制到 .runtime-cache\，
     全程不调用系统已安装的 node / npm / pnpm。
-    实际打包逻辑在 build\win\build.mjs，通用能力在 build\ 复用。
+    构建入口、任务编排与启动器安装在本脚本内完成；只有必须依赖 Node 的步骤
+    （各包编译、ZIP 压缩/解压、依赖树落盘、sha256 清单、Ed25519 签名）才调用
+    build\win\build.mjs，通用能力在 build\ 复用。
+    package 任务只组装便携包目录；本脚本安装启动器后再调用 build.mjs 的 archive
+    生成最终 ZIP，确保 ZIP 内含 .cmd 启动器与 runtime 脚本。
 
 .PARAMETER Task
-    package  构建 Windows x64 便携包（默认）
+    package  构建 Windows x64 便携包（默认）：组装目录 → 安装启动器 → 归档 ZIP
     test     校验已构建的便携包结构
     mirror   生成签名更新镜像
 
@@ -131,3 +135,36 @@ switch ($Task) {
 Write-Log "执行任务：$Task"
 & $NodeExe @jsArgs
 if ($LASTEXITCODE -ne 0) { Fail "任务 $Task 失败" }
+
+# ── 5. 安装启动、停止、诊断与事务更新脚本，然后归档 ZIP ─────────────────
+# 安装必须在归档之前完成：package 只组装目录，ZIP 由 archive 任务生成，
+# 这样 ZIP 才会包含 runtime 内的 ps1 与包根的 .cmd 启动器。
+if ($Task -eq "package") {
+    $ProductVersion = $Version
+    if (-not $ProductVersion) {
+        $frontendPkg = Join-Path $ProjectRoot "packages\frontend\package.json"
+        $ProductVersion = (Get-Content -Raw $frontendPkg | ConvertFrom-Json).version
+    }
+    $PackageRoot = Join-Path $ProjectRoot ".build\win\GoodJob-CRM-Windows-v$ProductVersion"
+    $RuntimeRoot = Join-Path $PackageRoot "runtime"
+    $PayloadDir = Join-Path $ScriptDir "payload"
+    if (-not (Test-Path $PackageRoot)) { Fail "找不到打包目录：$PackageRoot" }
+    if (-not (Test-Path $RuntimeRoot)) { Fail "找不到运行时目录：$RuntimeRoot" }
+
+    Write-Log "安装启动、停止、诊断与事务更新脚本"
+    Get-ChildItem -Path $PayloadDir -File | Where-Object { $_.Extension -ne ".cmd" } |
+        ForEach-Object { Copy-Item $_.FullName (Join-Path $RuntimeRoot $_.Name) -Force }
+    $launchers = @{
+        "start-goodjob.cmd"    = "START-GOODJOB.cmd"
+        "stop-goodjob.cmd"     = "STOP-GOODJOB.cmd"
+        "diagnose-goodjob.cmd" = "DIAGNOSE-GOODJOB.cmd"
+        "update-goodjob.cmd"   = "UPDATE-GOODJOB.cmd"
+    }
+    foreach ($template in $launchers.Keys) {
+        Copy-Item (Join-Path $PayloadDir $template) (Join-Path $PackageRoot $launchers[$template]) -Force
+    }
+
+    Write-Log "归档 Windows ZIP"
+    & $NodeExe $JsPath "archive" $ProductVersion
+    if ($LASTEXITCODE -ne 0) { Fail "归档失败" }
+}
