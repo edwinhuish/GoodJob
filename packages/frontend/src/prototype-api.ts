@@ -218,6 +218,7 @@ import {
   stopCliWaitTicker,
 } from "./modules/ai-engine-settings";
 import { initWecomPush, loadWecomPushSettings } from "./modules/notify-wecom";
+import { initRuntimeSettings } from "./modules/runtime-settings";
 import {
   openWhatsAppCustomerPicker,
   refreshWhatsAppWorkspace,
@@ -5859,6 +5860,7 @@ function installEvents() {
   );
   initAiEngineCliActions();
   initWecomPush();
+  initRuntimeSettings();
   qs<HTMLSelectElement>("#tradeDocumentOcrProvider")?.addEventListener("change", () => {
     tradeDocumentOcrProvider = {
       ...tradeDocumentOcrProvider,

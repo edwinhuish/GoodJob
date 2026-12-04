@@ -77955,6 +77955,52 @@
                 </div>
               </div>
             </section>
+
+            <section class="panel section" id="runtimeSettingsSection">
+              <div class="section-head">
+                <div class="section-title">
+                  <span class="icon"
+                    ><svg viewBox="0 0 24 24">
+                      <path d="M3 7h13M3 12h9M3 17h6" />
+                      <circle cx="19" cy="7" r="2" />
+                      <circle cx="15" cy="17" r="2" /></svg
+                  ></span>
+                  <div>
+                    <h2>物流查询</h2>
+                    <p class="section-subtitle">
+                      对接 17TRACK 查询真实物流轨迹；保存后立即生效，不用重启服务。
+                    </p>
+                  </div>
+                </div>
+                <div class="head-actions">
+                  <span class="badge amber" id="runtimeSettingsStatus">未配置</span
+                  ><button class="btn primary" id="runtimeSettingsSaveButton">保存物流配置</button>
+                </div>
+              </div>
+              <div class="company-profile-form" style="margin-top: 14px">
+                <label
+                  ><span>查询方式</span
+                  ><select id="runtimeTrackingProvider">
+                    <option value="17track">17TRACK 真实轨迹</option>
+                    <option value="mock">模拟轨迹（仅演示）</option>
+                  </select></label
+                >
+                <label
+                  ><span>17TRACK Token</span
+                  ><input
+                    id="runtimeTracking17TrackToken"
+                    type="password"
+                    autocomplete="off"
+                    placeholder="在 17track.net 控制台获取的 API Token"
+                /></label>
+              </div>
+              <p class="system-setting-help">
+                填写 Token 后可在运单里查看真实轨迹；Token 只写入服务器，不会在这里显示明文。
+              </p>
+              <p class="system-setting-help" id="runtimeSettingsReadonlyHint" hidden>
+                当前账号没有修改权限，仅可查看。
+              </p>
+            </section>
           </div>
         </section>
 

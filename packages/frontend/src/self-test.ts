@@ -131,6 +131,8 @@ const required = [
   "暂停滚动",
   "下载日志",
   "prototype-api.ts",
+  "runtimeSettingsSaveButton",
+  "/api/runtime-settings",
   "/api/auth/login",
   "/api/dashboard/summary",
   "DASHBOARD_LIVE_REFRESH_MS",
