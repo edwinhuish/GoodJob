@@ -271,7 +271,7 @@ jobs:
           path: dist-packages
 
       - name: 创建 GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         env:
           # 用 env 传版本号：矩阵/下游 job 在 action input 中直接引用 needs.* 会解析为空。
           VERSION: ${{ needs.validate.outputs.version }}
