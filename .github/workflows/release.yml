@@ -169,7 +169,7 @@ jobs:
           # 不要在 action 的 with: 里用 needs.*：矩阵 job 通过 needs 取值会解析为空的坑，
           # 统一经 env 传入再用 ${{ env.VERSION }}，避免 tag 变成 "goodjob-backend:"。
           VERSION: ${{ needs.validate.outputs.version }}
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}

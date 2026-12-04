@@ -122,7 +122,7 @@ jobs:
 
       - name: 构建并推送 ${{ matrix.name }}
         if: steps.gate.outputs.run == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
