@@ -64,19 +64,21 @@ powershell -ExecutionPolicy Bypass -File .\setup-node-env.ps1
 
 ```text
 build/
-├── docker/                     # 容器镜像定义：CI 从这里构建并推送 GHCR
+├── docker/                     # 容器镜像定义：CI 从这里构建并推送 GHCR，也可本地 build
+│   ├── build.sh                # 本地构建入口：直接 docker build 三个镜像（不需要 compose）
 │   ├── backend/                # Dockerfile + entrypoint.sh
 │   ├── communication/          # Dockerfile + entrypoint.sh
 │   └── gateway/                # Dockerfile + nginx.conf + 宝塔反代片段
+├── build.mjs                   # 平台无关：调用各包自身 build 脚本（后端 / 前端 / Communication）
 ├── common.mjs                  # 平台无关：日志、命令执行、复制、剪枝、sha256 清单
 ├── archive.mjs                 # 平台无关：tar.gz / zip 打包与 zip 解压
-├── mac/                        # macOS 构建
-│   ├── build.sh                # 唯一构建入口（准备 Node/pnpm 运行时后调用 build.mjs）
-│   ├── build.mjs               # macOS 打包逻辑
+├── mac/                        # macOS 打包
+│   ├── build.sh                # 唯一构建入口（准备 Node/pnpm 运行时、组装与归档编排）
+│   ├── build.mjs               # 必须依赖 Node 的步骤（编译、混淆、pnpm deploy、node_modules 复制、tar.gz）
 │   └── payload/                # 打进产物的资源（launcher.sh）
-└── win/                        # Windows 构建
-    ├── build.ps1               # 唯一构建入口（-Task package|test|mirror）
-    ├── build.mjs               # Windows 打包 / 校验 / 镜像逻辑
+└── win/                        # Windows 打包
+    ├── build.ps1               # 唯一构建入口（-Task package|test|mirror，安装启动器等载荷）
+    ├── build.mjs               # 必须依赖 Node 的步骤（编译、ZIP、依赖树、sha256 清单、签名）
     └── payload/                # 打进产物的资源（cmd/ps1/psm1/公钥）
 
 deploy/
@@ -104,15 +106,17 @@ docs/                           # 项目文档（详见 docs/README.md）
 
 镜像统一由 CI（`.github/workflows/release.yml`）从 `build/docker` 构建并推送到
 `ghcr.io/edwinhuish/goodjob-{backend,gateway,communication}`；服务器只按版本号拉取镜像，
-不在本地编译。
+不在本地编译。需要本地出镜像时用 `build/docker/build.sh [服务...]`，它会直接对每个镜像
+执行 `docker build`（不需要 Docker Compose）；Dockerfile 的 builder 阶段会在容器内跑各包
+build 脚本，再交给 runtime 阶段，客户机或开发机无需预装 Node/pnpm。
 
 `build/mac/payload` 与 `build/win/payload` 是安装包的载荷模板：它们会被复制进最终产物，
 在客户机器上运行，客户机没有 Node，所以只能是 shell / cmd / PowerShell。
-`build/mac/build.sh` 与 `build/win/build.ps1` 是唯一的构建入口，各自下载独立的
-Node.js 与 pnpm 到 `.runtime-cache/`，不依赖系统已安装的 node / npm / pnpm。
-平台无关的打包能力放在 `build/common.mjs` 与 `build/archive.mjs`：两个入口只负责运行时准备，
-实际打包分别由同目录的 `build/mac/build.mjs`、`build/win/build.mjs` 执行，公共部分（命令执行、
-复制、剪枝、sha256 清单、归档解压）从 `build/` 根目录复用。
+`build/mac/build.sh` 与 `build/win/build.ps1` 是唯一的构建入口，负责运行时准备、包结构组装、
+载荷安装与归档编排，各自下载独立的 Node.js 与 pnpm 到 `.runtime-cache/`，不依赖系统已安装的
+node / npm / pnpm。平台无关的打包能力放在 `build/common.mjs` 与 `build/archive.mjs`；只有必须
+依赖 Node 的步骤（各包编译、后端混淆、ZIP 压缩/解压、pnpm deploy 依赖树、符号链接复制、
+sha256 清单、Ed25519 签名）才调用同目录的 `build/mac/build.mjs`、`build/win/build.mjs`。
 
 运维脚本只放在 `deploy/`，仅随部署包分发，不注册到根 `package.json`；开发脚本只放在
 根 `scripts/`，只在开发机使用。两类脚本不混放。

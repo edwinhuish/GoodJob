@@ -29,5 +29,6 @@
 - 新增项目级文档写入 `docs/`，按主题建子目录，不要散落在 `deploy/` 或各 package 下。
 - 包内文档（`packages/*/docs/`）留在包内，不并入 `docs/`；它们和包一起发布，用相对路径引用。
 - 移动文档后同步更新调用方：`build/win/build.mjs` 会从 `docs/THIRD_PARTY_NOTICES.md`
-  复制到 Windows 产物；README 与 package README 中的链接需一并修正。
+  复制到 Windows 产物，`build/win/build.ps1` 会从 `build/win/payload` 安装启动器等脚本；
+  README 与 package README 中的链接需一并修正。
 - 各层模块约定见对应的 `AGENTS.md`。

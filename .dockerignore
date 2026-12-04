@@ -15,6 +15,11 @@ backups
 database-backups
 database-backup
 dist-packages
+# 镜像内由 turbo prune 的 builder 阶段重新编译，宿主机产物不参与（resources / skills 必须保留）。
+packages/*/dist
+packages/*/dist-server
+*.tsbuildinfo
+.turbo
 test-results
 playwright-report
 *.sql
