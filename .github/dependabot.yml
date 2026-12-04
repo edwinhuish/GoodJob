@@ -1,0 +1,45 @@
+# Dependabot 依赖更新机器人：每周检查一次，有可用更新时自动开 PR 并交给 CI 校验。
+# 只做检查与提 PR，不自动合并；合并仍需人工判断，避免传递依赖破坏构建。
+version: 2
+updates:
+  # pnpm monorepo：Dependabot 会同时更新各 workspace 的 package.json 与根 pnpm-lock.yaml。
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Shanghai
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      include: scope
+    labels:
+      - dependencies
+    groups:
+      # 补丁与次版本更新合到一个 PR，减少 PR 数量；主版本更新仍单独开 PR，便于逐个评估。
+      npm-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # 与 package.json engines（node >=22.5）绑定的运行时类型版本手动升级。
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # CI 用到的 GitHub Actions 也在依赖之列。
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Shanghai
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - dependencies
+      - github-actions
