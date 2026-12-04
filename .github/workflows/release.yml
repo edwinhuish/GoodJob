@@ -214,7 +214,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: "true"
 
       - name: 上传 macOS 产物
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: macos-package
           path: dist-packages/goodjob-crm-v*-mac.tar.gz
@@ -238,7 +238,7 @@ jobs:
         run: ./build/win/build.ps1 -Task package -Version $VERSION
 
       - name: 上传 Windows 产物
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-package
           path: dist-packages/GoodJob-CRM-v*-Windows-x64-Portable.zip
