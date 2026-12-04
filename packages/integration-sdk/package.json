@@ -1,6 +1,6 @@
 {
   "name": "@goodjob/integration-connector-sdk",
-  "version": "4.0.2-beta.3",
+  "version": "4.0.2-beta.4",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
