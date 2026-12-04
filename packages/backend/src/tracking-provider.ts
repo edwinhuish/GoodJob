@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { runtimeSettingSecret, runtimeSettingString } from "./runtime-settings.js";
 import type { ShipmentStatus } from "./types.js";
 
 /**
@@ -136,13 +137,13 @@ class SeventeenTrackGateway implements TrackingProvider {
   name = "17track";
 
   supports(): boolean {
-    return Boolean(process.env.TRACKING_17TRACK_TOKEN?.trim());
+    return Boolean(runtimeSettingSecret("tracking17TrackToken"));
   }
 
   private async request(path: string, payload: unknown) {
-    const token = process.env.TRACKING_17TRACK_TOKEN?.trim();
+    const token = runtimeSettingSecret("tracking17TrackToken");
     if (!token) {
-      throw new Error("未配置真实物流查询 Token，请在服务器配置 TRACKING_17TRACK_TOKEN");
+      throw new Error("未配置真实物流查询 Token，请在「系统设置」中填写 17TRACK Token");
     }
     const response = await fetch(`https://api.17track.net/track/v2.1/${path}`, {
       method: "POST",
@@ -245,8 +246,7 @@ const REAL_PROVIDER = new SeventeenTrackGateway();
 const MOCK_PROVIDER = new MockCarrierGateway();
 
 export function getTrackingProvider(_courier: string): TrackingProvider {
-  if (process.env.TRACKING_PROVIDER === "mock" || process.env.NODE_ENV === "test")
-    return MOCK_PROVIDER;
+  if (runtimeSettingString("trackingProvider") === "mock") return MOCK_PROVIDER;
   return REAL_PROVIDER;
 }
 

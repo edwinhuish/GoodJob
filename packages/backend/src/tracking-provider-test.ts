@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { applyRuntimeSettings } from "./runtime-settings.js";
 import { buildTrackingUpdate, getTrackingProvider, isSyncable } from "./tracking-provider.js";
 
 process.env.NODE_ENV = "test";
-delete process.env.TRACKING_17TRACK_TOKEN;
+applyRuntimeSettings({ trackingProvider: "mock" });
 
 const provider = getTrackingProvider("dhl");
 assert.equal(provider.name, "mock-carrier");
@@ -26,6 +27,11 @@ assert.equal(update.syncError, "");
 assert.equal(update.trackingEvents.length, snapshot.events.length);
 
 process.env.NODE_ENV = "production";
+applyRuntimeSettings({ trackingProvider: "mock" });
+assert.equal(getTrackingProvider("dhl").name, "mock-carrier");
+
+applyRuntimeSettings({});
+delete process.env.TRACKING_PROVIDER;
 const realProvider = getTrackingProvider("dhl");
 await assert.rejects(
   () => realProvider.query({ courier: "dhl", trackingCode: "TEST-TRACKING-001" }),

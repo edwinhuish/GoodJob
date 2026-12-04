@@ -347,6 +347,7 @@ import {
 } from "./email-tracking.js";
 import "./app-settings.js"; // 保持模块加载顺序与拆分前一致
 import { EMAIL_TRACKING_BASE_URL_KEY, getAppSetting } from "./app-settings.js";
+import { loadRuntimeSettingsFromDb } from "./runtime-settings.js";
 import { loadDeploySecrets } from "./deploy-config.js";
 import { InboundMailWatcher } from "./inbound-mail-watcher.js";
 import { recordCrmEmailTouchpoint } from "./email-touchpoints.js";
@@ -8797,6 +8798,8 @@ export async function startServer() {
     validateProviderCredentialSecurity();
     // 追踪公网地址支持「设置页运行时配置」优先于 env（app_settings 持久化）
     setEmailTrackingRuntimeBaseUrl(await getAppSetting(EMAIL_TRACKING_BASE_URL_KEY));
+    // 网页端可配置的运行时设置（物流查询方式 / 17TRACK Token 等），启动时从 app_settings 回填
+    await loadRuntimeSettingsFromDb();
     validateEmailTrackingSecurity();
     validateAgentJobSecurity();
     validateTradeObservationCursorSecurity();
