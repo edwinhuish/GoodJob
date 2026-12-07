@@ -50,7 +50,7 @@
   "devDependencies": {
     "archiver": "^8.0.0",
     "bumpp": "^12.3.0",
-    "concurrently": "^9.2.1",
+    "concurrently": "^10.1.0",
     "eslint": "^9.39.4",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",
