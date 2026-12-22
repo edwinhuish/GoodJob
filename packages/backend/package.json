@@ -142,7 +142,7 @@
     "imapflow": "^1.6.5",
     "jsonwebtoken": "^9.0.2",
     "mailparser": "^3.9.14",
-    "mysql2": "^3.22.5",
+    "mysql2": "^3.25.0",
     "nodemailer": "^9.0.3",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
